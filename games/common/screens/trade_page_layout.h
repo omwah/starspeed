@@ -85,7 +85,21 @@ struct trade_page_layout {
     colour_set colours;
     sheet_pieces pieces;
 
-    // The pictures of the 23 items.
+    /// What the page has: the tables of a deal, by the family of the items on each (the first is
+    /// the components page, the second the resources page; one family leaves the page without the
+    /// resources page and the button to it), and whether it has the values view. The original
+    /// games' page has two tables and the values view.
+    std::vector<std::string> tables{"components", "resources"};
+    bool values_view = true;
+    /// The page's buttons, not counting the lists' four scroll arrows: the deal, the clear, the
+    /// other table (only where the species has a second table's goods), the engine room, the values
+    /// view (if the page has one) and the way out: six, or five without the values view.
+    std::size_t page_buttons() const { return values_view ? 6 : 5; }
+    /// How far from the middle place the value marker goes: the places of the marker are an odd
+    /// number (13 in the original games' page, down to 3), the middle one for what is even.
+    std::size_t marker_reach() const { return value_bar.marker_places.size() / 2; }
+
+    // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet
     std::vector<int> item_picture;       ///< which picture each item has
 
@@ -110,7 +124,8 @@ struct trade_page_layout {
         render::rect clear;
         trade_page_cut frame; ///< its four sides
         int marker_y = 0;
-        std::vector<int> marker_places; ///< across: 13, from more offered to more asked
+        std::vector<int> marker_places; ///< across: 13 (or an odd number from 3 to 11), from more
+                                        ///< offered to more asked
         render::rect light;             ///< the marker's light: x from the marker's place, y, size
     } value_bar;
 
@@ -124,7 +139,8 @@ struct trade_page_layout {
         int rows = 0;
         trade_page_place hit; ///< a row's area (width, height) where there are no click areas
         std::vector<trade_page_place> left_slots, right_slots, offer_slots, request_slots;
-        /// The page's fourteen click areas: its buttons (6), then the rows of each list.
+        /// The page's click areas: its buttons (as many as the components page has: 6 in the
+        /// original games), then the rows of each list.
         std::vector<trade_page_button> hits;
     } resources;
 

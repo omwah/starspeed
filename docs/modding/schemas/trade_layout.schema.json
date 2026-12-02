@@ -4,8 +4,13 @@
   "description": "A pack's trading page, in layouts/trade.json: where everything on it goes, what it is cut from, its colours and its words. Places are in the units of its space. Experimental.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar", "resources", "values", "words"],
+  "required": ["space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar", "resources", "words"],
+  "if": {"properties": {"values_view": {"const": false}}, "required": ["values_view"]},
+  "then": {"not": {"required": ["values"]}},
+  "else": {"required": ["values"]},
   "properties": {
+    "values_view": {"description": "Whether the page has the values view (default true, as in the original games). Without it the page has five buttons, not six, and no \"values\" record or \"value_*\" words: leave them out.", "type": "boolean"},
+    "tables": {"description": "The tables of a deal, each named for the family of the items on it: the components page's family, then the resources page's (default [\"components\", \"resources\"]). One family leaves the page without the resources page. The parts and the tank's contents of the game's list of items must be of the first family and the carried goods of the second.", "type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/name"}},
     "space": {
       "description": "The page's size in units: [across, down].",
       "type": "array", "minItems": 2, "maxItems": 2,
@@ -61,7 +66,7 @@
       "type": "object", "additionalProperties": false, "required": ["cuts", "pictures"],
       "properties": {
         "cuts": {"description": "The items' pictures, as rectangles of the sheet.", "type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/rect"}},
-        "pictures": {"description": "Which of the cuts each of the 23 items has.", "type": "array", "minItems": 23, "maxItems": 23, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+        "pictures": {"description": "Which of the cuts each item has: one for each item of the game's list (23 in the original games; the reader is told how many).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
       }
     },
     "page": {
@@ -82,7 +87,7 @@
         "offer": {"description": "The table's places for what is offered.", "$ref": "#/$defs/places"},
         "request": {"description": "The table's places for what is asked for.", "$ref": "#/$defs/places"},
         "table_line": {"$ref": "#/$defs/corners"},
-        "buttons": {"description": "The page's six buttons, then the scroll arrows: the left list's up and down, the right list's up and down.", "type": "array", "minItems": 10, "maxItems": 10, "items": {"$ref": "#/$defs/button"}},
+        "buttons": {"description": "The page's buttons (six, or five without the values view), then the scroll arrows: the left list's up and down, the right list's up and down.", "type": "array", "minItems": 9, "maxItems": 10, "items": {"$ref": "#/$defs/button"}},
         "button_moves": {"description": "Where the arrow keys move the mark: for pages of 2 to 6 buttons, for each of six buttons, up, down, right and left; the button (from 1), or 0 to stay.", "type": "array", "maxItems": 120, "items": {"type": "integer", "minimum": 0, "maximum": 6}},
         "button_face": {
           "description": "From a button's corner: its picture, its words, and their shadow from the words.",
@@ -99,7 +104,7 @@
         "clear": {"$ref": "#/$defs/rect"},
         "frame": {"description": "Its four sides, by their corners.", "$ref": "#/$defs/corners"},
         "marker_y": {"$ref": "#/$defs/coordinate"},
-        "marker_places": {"description": "The marker's 13 places across, from the offer worth most more to worth most less.", "type": "array", "minItems": 13, "maxItems": 13, "items": {"$ref": "#/$defs/coordinate"}},
+        "marker_places": {"description": "The marker's places across, from the offer worth most more to worth most less: 13 as in the original games, or an odd number down to 3 (the middle place is for what is even).", "type": "array", "minItems": 3, "maxItems": 13, "items": {"$ref": "#/$defs/coordinate"}},
         "light": {"description": "The marker's light: x from the marker's place, then y, width and height.", "$ref": "#/$defs/rect"}
       }
     },
@@ -122,7 +127,7 @@
         "right": {"$ref": "#/$defs/places"},
         "offer": {"$ref": "#/$defs/places"},
         "request": {"$ref": "#/$defs/places"},
-        "hits": {"description": "The click areas: the six buttons', then each row of the left list, then of the right (6 + 2 x rows); the mark is drawn round a row's.", "type": "array", "minItems": 8, "maxItems": 38, "items": {"$ref": "#/$defs/button"}}
+        "hits": {"description": "The click areas: the page's buttons' (six, or five without the values view), then each row of the left list, then of the right (buttons + 2 x rows); the mark is drawn round a row's.", "type": "array", "minItems": 7, "maxItems": 38, "items": {"$ref": "#/$defs/button"}}
       }
     },
     "values": {
@@ -150,13 +155,13 @@
     },
     "words": {
       "type": "object", "additionalProperties": false,
-      "required": ["title", "resource_title", "buttons", "resource_buttons", "value_buttons", "value_trade", "value_resources", "value_other", "value_valued", "value_offered", "count", "price", "resource_count", "items"],
+      "required": ["title", "resource_title", "buttons", "resource_buttons", "count", "price", "resource_count", "items"],
       "properties": {
         "title": {"$ref": "#/$defs/words"},
         "resource_title": {"$ref": "#/$defs/words"},
-        "buttons": {"description": "Six for a species without resources, then six for one with them.", "type": "array", "minItems": 12, "maxItems": 12, "items": {"$ref": "#/$defs/words"}},
-        "resource_buttons": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
-        "value_buttons": {"description": "Next, previous, back (components), back (resources).", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
+        "buttons": {"description": "The words of the buttons: a set for a species without goods for the second table, then a set for one with them. A set has as many words as the page has buttons: six, or five without the values view.", "type": "array", "minItems": 10, "maxItems": 12, "items": {"$ref": "#/$defs/words"}},
+        "resource_buttons": {"description": "The resources page's buttons' words: four, or three without the values view.", "type": "array", "minItems": 3, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
+        "value_buttons": {"description": "Next, previous, back (components), back (resources). Only with the values view.", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
         "value_trade": {"description": "After the species' name, over the values of its components.", "$ref": "#/$defs/words"},
         "value_resources": {"description": "After the species' name, over the values of its resources.", "$ref": "#/$defs/words"},
         "value_other": {"$ref": "#/$defs/words"},
@@ -165,7 +170,7 @@
         "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad, to at most 32 places).", "$ref": "#/$defs/words"},
         "price": {"description": "A row of the species' list: %d the price.", "$ref": "#/$defs/words"},
         "resource_count": {"$ref": "#/$defs/words"},
-        "items": {"description": "The 23 items' names, for the caption.", "type": "array", "minItems": 23, "maxItems": 23, "items": {"$ref": "#/$defs/words"}}
+        "items": {"description": "The items' names, for the caption: one for each item of the game's list (23 in the original games).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}}
       }
     }
   },

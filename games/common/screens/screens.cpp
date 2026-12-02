@@ -428,10 +428,7 @@ std::string trade_screen::item_name(int item) const {
 
 std::vector<int> trade_screen::left_items() const {
     std::vector<int> out;
-    const int first = category_ == trade::category::components ? 0 : trade::first_resource;
-    const int last =
-        category_ == trade::category::components ? trade::component_count : trade::item_count;
-    for (int i = first; i < last; ++i) {
+    for (const int i : session_.committed().items().on_table(category_)) {
         if (session_.species_buys(i) && session_.committed().count(i) > 0)
             out.push_back(i);
     }
@@ -440,10 +437,7 @@ std::vector<int> trade_screen::left_items() const {
 
 std::vector<int> trade_screen::right_items() const {
     std::vector<int> out;
-    const int first = category_ == trade::category::components ? 0 : trade::first_resource;
-    const int last =
-        category_ == trade::category::components ? trade::fuel_item + 1 : trade::item_count;
-    for (int i = first; i < last; ++i) {
+    for (const int i : session_.committed().items().on_table(category_)) {
         if (session_.prices().sells[static_cast<std::size_t>(i)] != 0)
             out.push_back(i);
     }
@@ -559,8 +553,9 @@ void trade_screen::draw(screen_context& ctx) {
     const auto requested_line = "GET: " + names(session_.requested(category_));
     draw_text(ctx, 10, 140, offered_line.substr(0, 64), ctx.colors.dim);
     draw_text(ctx, 10, 150, requested_line.substr(0, 64), ctx.colors.dim);
+    const int currency = session_.committed().items().currency_item();
     draw_text(ctx, 10, 166,
-              "CASINGS: " + std::to_string(session_.available(trade::currency_item)) +
+              "CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency)) +
                   "   FUEL: " + std::to_string(session_.fuel_level()),
               ctx.colors.text);
     draw_text(ctx, 10, 178, message_, ctx.colors.highlight);

@@ -18,12 +18,14 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `fonts` | `labels` and `buttons`: a font of the pack by `name` (`fonts/<name>.json`) and `index` among those kept under it |
 | `colours` | palette entries: `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over` |
 | `pieces` | rectangles of the sheet: `button`, `marked_button`, `marker`, `bar` (a list's scroll bar), `blink_area` and, if the pack wants it, `blinked_button` |
-| `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each of the 23 items has |
+| `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each item has: one for each item of the game's [list of items](items.md) (23 in the original games) |
 | `page` | the components page (below) |
-| `value_bar` | the bar under the table: what it clears, its frame, the marker's 13 `marker_places` across and its `marker_y`, and the marker's `light` |
+| `value_bar` | the bar under the table: what it clears, its frame, the marker's `marker_places` across (13 in the original games, or an odd number down to 3) and its `marker_y`, and the marker's `light` |
 | `resources` | the resources page: what it clears, its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
-| `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place |
-| `words` | the page's words: titles, the buttons' words, the values view's words, the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names |
+| `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place. Left out by a page without the values view |
+| `words` | the page's words: titles, the buttons' words, the values view's words (not for a page without it), the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names, one for each item |
+| `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`) |
+| `values_view` | optional, default `true`: `false` for a page without the values view (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
@@ -33,14 +35,14 @@ them (`heading_lines`), the rows each list shows (`rows`), each list's column (`
 cleared under its rows, where its scroll bar's picture goes and the inside of the bar, filled from its top as far as
 the list is seen), each list's rows by their corners (`left_rows`, `right_rows`, at least `rows` of them), a row's
 words from its corner (`list_text`), the table's places (`offer`, `request`) and the line between them
-(`table_line`), the ten `buttons` (the page's six, then the left list's up and down arrows and the right list's), the
+(`table_line`), the `buttons` (the page's six, or five without the values view, then the left list's up and down arrows and the right list's), the
 moves of the mark between the buttons by the arrow keys (`button_moves`), where a button's picture, words and their
 shadow go from its corner (`button_face`), the box round the resting row from its corner (`mark`), and the `caption`
 (the name of what the mark rests on).
 
-A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its six
-buttons' areas, then each row of its left list, then of its right: there must be exactly 6 + 2 x `resources.rows` of
-them. A click on the resources page is taken by these areas, and the mark is drawn round a row's area. (`hit`, a
+A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its
+buttons' areas (as many as the page has buttons: six, or five), then each row of its left list, then of its right: there
+must be exactly 6 + 2 x `resources.rows` of them (5 + 2 x `resources.rows` without the values view). A click on the resources page is taken by these areas, and the mark is drawn round a row's area. (`hit`, a
 `[width, height]` from a row's place, must be given as well, but the rows are hit by their areas in `hits`.)
 
 ## Blinking
@@ -50,18 +52,40 @@ original does this by swapping the two colours inside the button (`blink_area`),
 entries. A sheet of RGBA art has no palette entries to swap, so it draws the button in its other colour too and names
 it as `blinked_button`, which is then drawn instead.
 
+## The page's own shape
+
+The original games' page has two tables (the parts and the fuel, the goods), 13 places of the value marker, six
+buttons and the values view. A pack's page may differ, by these keys, none of which changes the original games' record:
+
+* **Marker places.** `value_bar.marker_places` may have any odd number of places from 3 to 13. The middle place is for
+  an offer worth what is asked; the marker goes as many places either way as there are on each side of the middle, and
+  no further.
+* **No values view.** `"values_view": false` gives a page of five buttons: the deal, the clear, the other table (when
+  the species has goods for it), the engine room and the way out, and on the resources page the deal, the clear and the
+  way back. It has no `values` record, no `value_buttons`, `value_trade`, `value_resources`, `value_other`,
+  `value_valued` or `value_offered` words (these keys are refused), five `page.buttons` before the four arrows, `words.buttons`
+  of two sets of five, three `resource_buttons` and 5 + 2 x `resources.rows` `resources.hits`.
+* **Tables by family.** `tables` names the family of the items on each table: the first for the parts and the tank's
+  contents, the second for carried goods. Every item of the game's list must be of one of them, and a carried item
+  may not be on the first or a part on the second; the launcher refuses a game whose list and page disagree, naming
+  the item. A page named for one family has no resources page (and no button to it), so its game has no carried goods.
+* **The items.** The pictures and names are one for each item of the game's [list of items](items.md), and the lists
+  and the table are those of the game's items: the parts and the tank's contents on the components table, the carried
+  goods on the resources table.
+
 ## What is fixed
 
-The page's model is the rules': 23 items in two families (18 components and fuel, 4 resources), 13 places of the
-value marker, six buttons and four scroll arrows. Which button does what is the rules' too.
+Four scroll arrows (two to each list). Which button does what is the rules' too: the buttons are, in order, the deal, the
+clear, the other table (only where the species has goods for it), the engine room, the values view (if the page has one)
+and the way out.
 
 ## What is refused
 
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `pieces.blinked_button`, a font's `index` and a button's
-`number`.
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `pieces.blinked_button`, a font's `index`
+and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 
 A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack cannot give
 yet.

@@ -33,6 +33,32 @@ public:
                 return static_cast<int>(i);
         return -1;
     }
+    /// What a button of the page does.
+    enum class button_action { deal, clear, other_table, engine_room, values, leave, back };
+    /// What each button does, in order, on the components page (`resources_page` false: with the
+    /// button to the other table where the species has goods for it, `resources_too`) or on the
+    /// resources page. The values view's buttons are the view's own. The original games' page has
+    /// the values view; a page without it has one button less.
+    static std::vector<button_action> button_actions(bool resources_page, bool resources_too,
+                                                     bool values_view) {
+        using a = button_action;
+        std::vector<a> out;
+        if (resources_page) {
+            out = {a::deal, a::clear};
+            if (values_view)
+                out.push_back(a::values);
+            out.push_back(a::back);
+            return out;
+        }
+        out = {a::deal, a::clear};
+        if (resources_too)
+            out.push_back(a::other_table);
+        out.push_back(a::engine_room);
+        if (values_view)
+            out.push_back(a::values);
+        out.push_back(a::leave);
+        return out;
+    }
     /// A key's way between the buttons.
     enum class way { up, down, right, left };
     /// The button an arrow moves the mark to from `from` on a page of `shown` buttons (2 to 6); `from` where the table
@@ -46,8 +72,9 @@ public:
         return moves[at] - 1;
     }
     /// Whether the species buys or sells any resource (the page then has its resources view).
-    static bool trades_resources(const trade::price_row& prices) {
-        for (int i = trade::first_resource; i < trade::item_count; ++i)
+    static bool trades_resources(const trade::price_row& prices,
+                                 const trade::item_table& items = *trade::item_table::original()) {
+        for (const int i : items.on_table(trade::category::resources))
             if (prices.sells[static_cast<std::size_t>(i)] != 0 || prices.buys[static_cast<std::size_t>(i)] != 0)
                 return true;
         return false;
@@ -55,7 +82,7 @@ public:
     /// The resources the species sells (`selling`) or the player has to give, in item order: the rows of the resources view's lists.
     static std::vector<int> resource_items(const trade::session& session, bool selling) {
         std::vector<int> out;
-        for (int i = trade::first_resource; i < trade::item_count; ++i)
+        for (const int i : session.committed().items().on_table(trade::category::resources))
             if (selling ? session.prices().sells[static_cast<std::size_t>(i)] != 0 : session.available(i) != 0)
                 out.push_back(i);
         return out;
@@ -155,6 +182,8 @@ private:
     int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
     ui::screen_action press(int button);
     int buttons_shown() const; ///< how many buttons the page has up
+    /// What each button the page has up does (the page's, not the values view's).
+    std::vector<trade_page::button_action> actions() const;
     /// The keys go to the buttons, the first of them marked; or to the lists, at the top of the left one.
     void keys_to_buttons();
     void keys_to_lists();

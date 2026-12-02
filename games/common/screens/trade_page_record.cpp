@@ -27,12 +27,14 @@ constexpr int coordinate_limit = 4096;
 constexpr std::size_t max_places = 64;
 /// The most bytes a word may have.
 constexpr std::size_t max_word = 256;
-/// The buttons a page has: its six, then the lists' four scroll arrows.
-constexpr std::size_t page_buttons = 10;
-/// The places of the value marker (the rules' 13).
-constexpr std::size_t marker_places = 13;
-/// The resources page's buttons before its rows' click areas.
-constexpr std::size_t resource_buttons = 6;
+/// The scroll arrows the lists have after the page's buttons.
+constexpr std::size_t scroll_arrows = 4;
+/// The most places of the value marker (the original games' 13) and the fewest: an odd number, the
+/// middle one for what is even.
+constexpr std::size_t most_marker_places = 13;
+constexpr std::size_t fewest_marker_places = 3;
+/// The most families a page's tables are named by: the components page's and the resources page's.
+constexpr std::size_t most_tables = 2;
 /// The entries of the table of the mark's moves between the buttons: for pages of 2 to 6
 /// buttons, six buttons of four ways each.
 constexpr std::size_t button_move_entries = 5 * 6 * 4;
@@ -40,7 +42,15 @@ constexpr std::size_t button_move_entries = 5 * 6 * 4;
 /// Reads the parts of a record, keeping the first fault it finds and the place it was found at.
 class record_reader {
 public:
-    explicit record_reader(std::string file) : file_(std::move(file)) {}
+    explicit record_reader(std::string file, std::size_t items)
+        : items(items), file_(std::move(file)) {}
+
+    /// How many items the game has: the pictures and the names are one for each.
+    const std::size_t items;
+    /// Whether the page has the values view (so six buttons and its words, or five without them).
+    bool values_view = true;
+    /// The buttons the page has apart from the lists' scroll arrows.
+    std::size_t buttons() const { return values_view ? 6 : 5; }
 
     bool failed() const { return fault_.has_value(); }
     core::error fault() const { return {core::errc::invalid, file_ + ": " + *fault_}; }
@@ -291,8 +301,8 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
         r.list<render::rect>(items.at("cuts"), "items.cuts", 1, 256,
                              [&](const json& v, const std::string& at) { return r.rect(v, at); });
     const int last = static_cast<int>(l.item_cuts.size()) - 1;
-    l.item_picture = r.list<int>(items.at("pictures"), "items.pictures", trade::item_count,
-                                 trade::item_count, [&](const json& v, const std::string& at) {
+    l.item_picture = r.list<int>(items.at("pictures"), "items.pictures", r.items, r.items,
+                                 [&](const json& v, const std::string& at) {
                                      return r.number(v, at, 0, std::max(last, 0));
                                  });
 }
@@ -329,8 +339,9 @@ void read_page(record_reader& r, const json& in, trade_page_layout& l) {
     l.offer_slots = r.places(p.at("offer"), "page.offer");
     l.request_slots = r.places(p.at("request"), "page.request");
     l.table_line = r.segment(p.at("table_line"), "page.table_line");
+    const std::size_t buttons = r.buttons() + scroll_arrows;
     l.buttons = r.list<trade_page_button>(
-        p.at("buttons"), "page.buttons", page_buttons, page_buttons,
+        p.at("buttons"), "page.buttons", buttons, buttons,
         [&](const json& v, const std::string& at) { return r.button(v, at); });
     l.button_moves =
         r.list<std::uint8_t>(p.at("button_moves"), "page.button_moves", 0, button_move_entries,
@@ -354,8 +365,12 @@ void read_value_bar(record_reader& r, const json& in, trade_page_layout& l) {
     l.value_bar.clear = r.rect(b.at("clear"), "value_bar.clear");
     l.value_bar.frame = r.corners(b.at("frame"), "value_bar.frame");
     l.value_bar.marker_y = r.coordinate(b.at("marker_y"), "value_bar.marker_y");
-    l.value_bar.marker_places = r.numbers(b.at("marker_places"), "value_bar.marker_places",
-                                          marker_places, &record_reader::coordinate);
+    l.value_bar.marker_places = r.list<int>(
+        b.at("marker_places"), "value_bar.marker_places", fewest_marker_places, most_marker_places,
+        [&](const json& v, const std::string& at) { return r.coordinate(v, at); });
+    if (!r.failed() && l.value_bar.marker_places.size() % 2 == 0)
+        r.refuse("value_bar.marker_places",
+                 "must have an odd number of places, the middle one for what is even");
     l.value_bar.light = r.rect(b.at("light"), "value_bar.light");
 }
 
@@ -380,13 +395,15 @@ void read_resources(record_reader& r, const json& in, trade_page_layout& l) {
     out.right_slots = r.places(p.at("right"), "resources.right");
     out.offer_slots = r.places(p.at("offer"), "resources.offer");
     out.request_slots = r.places(p.at("request"), "resources.request");
-    const auto areas = resource_buttons + 2 * static_cast<std::size_t>(std::max(out.rows, 1));
+    const auto areas = r.buttons() + 2 * static_cast<std::size_t>(std::max(out.rows, 1));
     out.hits = r.list<trade_page_button>(
         p.at("hits"), "resources.hits", areas, areas,
         [&](const json& v, const std::string& at) { return r.button(v, at); });
 }
 
 void read_values(record_reader& r, const json& in, trade_page_layout& l) {
+    if (!r.values_view)
+        return;
     const auto& p = in.at("values");
     auto& out = l.values;
     if (!r.object(p, "values",
@@ -414,42 +431,97 @@ void read_values(record_reader& r, const json& in, trade_page_layout& l) {
 
 void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     const auto& w = in.at("words");
-    if (!r.object(w, "words",
-                  {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
-                   "value_trade", "value_resources", "value_other", "value_valued", "value_offered",
-                   "count", "price", "resource_count", "items"}))
+    const bool good =
+        r.values_view
+            ? r.object(w, "words",
+                       {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
+                        "value_trade", "value_resources", "value_other", "value_valued",
+                        "value_offered", "count", "price", "resource_count", "items"})
+            : r.object(w, "words",
+                       {"title", "resource_title", "buttons", "resource_buttons", "count", "price",
+                        "resource_count", "items"});
+    if (!good)
         return;
     a.title = r.words(w.at("title"), "words.title");
     a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
-    a.labels = r.word_list(w.at("buttons"), "words.buttons", 12);
-    a.resource_labels = r.word_list(w.at("resource_buttons"), "words.resource_buttons", 4);
-    a.value_labels = r.word_list(w.at("value_buttons"), "words.value_buttons", 4);
-    a.value_trade_words = r.words(w.at("value_trade"), "words.value_trade");
-    a.value_resource_words = r.words(w.at("value_resources"), "words.value_resources");
-    a.value_other = r.words(w.at("value_other"), "words.value_other");
-    a.value_valued = r.words(w.at("value_valued"), "words.value_valued");
-    a.value_offered = r.words(w.at("value_offered"), "words.value_offered");
+    a.labels = r.word_list(w.at("buttons"), "words.buttons", 2 * r.buttons());
+    a.resource_labels =
+        r.word_list(w.at("resource_buttons"), "words.resource_buttons", r.values_view ? 4 : 3);
+    if (r.values_view) {
+        a.value_labels = r.word_list(w.at("value_buttons"), "words.value_buttons", 4);
+        a.value_trade_words = r.words(w.at("value_trade"), "words.value_trade");
+        a.value_resource_words = r.words(w.at("value_resources"), "words.value_resources");
+        a.value_other = r.words(w.at("value_other"), "words.value_other");
+        a.value_valued = r.words(w.at("value_valued"), "words.value_valued");
+        a.value_offered = r.words(w.at("value_offered"), "words.value_offered");
+    }
     a.count_format = r.format(w.at("count"), "words.count");
     a.price_format = r.format(w.at("price"), "words.price");
     a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
-    a.item_names = r.word_list(w.at("items"), "words.items", trade::item_count);
+    a.item_names = r.word_list(w.at("items"), "words.items", r.items);
 }
 
 } // namespace
 
-core::result<trade_page::assets> read_trade_page_record(std::string_view text,
-                                                        const std::string& file) {
+std::string trade_page_items_problem(const trade_page_layout& layout,
+                                     const trade::item_table& items) {
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& item = items.at(static_cast<int>(i));
+        const auto table = std::ranges::find(layout.tables, item.family);
+        const std::string who = "item '" + item.id + "' (family '" + item.family + "')";
+        if (table == layout.tables.end())
+            return who + " is on no table of the page: tables names " +
+                   (layout.tables.size() == 1
+                        ? "'" + layout.tables[0] + "'"
+                        : "'" + layout.tables[0] + "' and '" + layout.tables[1] + "'");
+        const bool carried = item.kind == trade::item_kind::carried;
+        if (table == layout.tables.begin() && carried)
+            return who + " is carried goods, which belong on the second table of the page";
+        if (table != layout.tables.begin() && !carried)
+            return who +
+                   " is a part or the tank's contents, which belong on the first table of the page";
+    }
+    return {};
+}
+
+core::result<trade_page::assets>
+read_trade_page_record(std::string_view text, const std::string& file, std::size_t items) {
     const auto in = json::parse(text, nullptr, false);
-    record_reader r(file);
+    record_reader r(file, items);
     trade_page::assets out;
     if (in.is_discarded())
         return core::fail(core::errc::invalid, file + ": is not JSON");
-    if (!r.object(in, "",
-                  {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
-                   "resources", "values", "words"},
-                  {"shape"}))
+    // (Whether the page has the values view decides which other keys it needs.)
+    if (in.is_object() && in.contains("values_view")) {
+        const auto& flag = in.at("values_view");
+        if (!flag.is_boolean())
+            r.refuse("values_view", "must be true or false");
+        else
+            r.values_view = flag.get<bool>();
+    }
+    const bool good = r.values_view
+                          ? r.object(in, "",
+                                     {"space", "pictures", "fonts", "colours", "pieces", "items",
+                                      "page", "value_bar", "resources", "values", "words"},
+                                     {"shape", "values_view", "tables"})
+                          : r.object(in, "",
+                                     {"space", "pictures", "fonts", "colours", "pieces", "items",
+                                      "page", "value_bar", "resources", "words"},
+                                     {"shape", "values_view", "tables"});
+    if (!good || r.failed())
         return std::unexpected(r.fault());
     auto& l = out.layout;
+    l.values_view = r.values_view;
+    if (in.contains("tables")) {
+        l.tables = r.list<std::string>(
+            in.at("tables"), "tables", 1, most_tables,
+            [&](const json& v, const std::string& at) { return r.words(v, at, true); });
+        for (std::size_t i = 0; i < l.tables.size() && !r.failed(); ++i)
+            for (std::size_t k = 0; k < i; ++k)
+                if (l.tables[k] == l.tables[i])
+                    r.refuse("tables[" + std::to_string(i) + "]",
+                             "names the family of the table before it");
+    }
     read_space(r, in, l);
     read_fonts_and_colours(r, in, l);
     read_pieces(r, in, l);

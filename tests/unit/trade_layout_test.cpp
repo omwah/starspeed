@@ -223,15 +223,17 @@ trade_page::assets test_assets(trade_page_layout layout) {
     a.backdrop = backdrop;
     a.label_font = a.button_font = block_font();
     a.layout = std::move(layout);
-    for (int i = 0; i < 12; ++i)
+    for (std::size_t i = 0; i < 2 * a.layout.page_buttons(); ++i)
         a.labels.push_back("B" + std::to_string(i));
     a.resource_labels = {"R0", "R1", "R2", "R3"};
     a.value_labels = {"V0", "V1", "V2", "V3"};
+    if (!a.layout.values_view)
+        a.resource_labels.pop_back(), a.value_labels.clear();
     a.value_trade_words = " TRADE", a.value_other = "OTHER", a.value_resource_words = " RES";
     a.value_valued = "VALUED", a.value_offered = "OFFERED";
     a.title = "TITLE", a.resource_title = "RTITLE";
     a.count_format = "%d", a.price_format = "%d", a.resource_count_format = "%2d";
-    for (int i = 0; i < 23; ++i)
+    for (std::size_t i = 0; i < a.layout.item_picture.size(); ++i)
         a.item_names.push_back("ITEM" + std::to_string(i));
     return a;
 }
@@ -375,6 +377,15 @@ json record_json(const trade_page::assets& a) {
                {"items", a.item_names}}}};
     if (l.pieces.blinked_button)
         out["pieces"]["blinked_button"] = rect(*l.pieces.blinked_button);
+    if (l.tables != std::vector<std::string>{"components", "resources"})
+        out["tables"] = l.tables;
+    if (!l.values_view) {
+        out["values_view"] = false;
+        out.erase("values");
+        for (const char* key : {"value_buttons", "value_trade", "value_resources", "value_other",
+                                "value_valued", "value_offered"})
+            out["words"].erase(key);
+    }
     return out;
 }
 
@@ -425,7 +436,13 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_TRUE(refused([](json& j) { j["colours"]["text"] = 256; },
                         "colours.text: must be a whole number from 0 to 255"));
     EXPECT_TRUE(refused([](json& j) { j["value_bar"]["marker_places"].erase(0); },
-                        "value_bar.marker_places: must be a list of 13"));
+                        "value_bar.marker_places: must have an odd number of places"));
+    EXPECT_TRUE(refused(
+        [](json& j) {
+            j["value_bar"]["marker_places"].push_back(1);
+            j["value_bar"]["marker_places"].push_back(2);
+        },
+        "value_bar.marker_places: must be a list of 3 to 13"));
     EXPECT_TRUE(refused([](json& j) { j["page"]["rows"] = 7; },
                         "page.left_rows: must be a list of 7 to 64"));
     EXPECT_TRUE(refused([](json& j) { j["resources"]["hits"].erase(0); },
@@ -940,8 +957,8 @@ games::trade::price_row everything() {
 
 games::trade::holdings lots() {
     games::trade::holdings h;
-    h.components.fill(20);
-    h.resources.fill(20);
+    std::fill(h.components.begin(), h.components.end(), 20);
+    std::fill(h.resources.begin(), h.resources.end(), 20);
     return h;
 }
 
@@ -1041,8 +1058,9 @@ bool inside(const games::screens::trade_page_cut& c, std::pair<int, int> p) {
 /// The page as a screen in a session, with a presentation of `k` pixels to a unit.
 class trade_run {
 public:
-    trade_run(trade_page_layout layout, const games::trade::price_row& prices, int k = 1)
-        : drawing_(k), cargo_{lots(), 100, 10} {
+    trade_run(trade_page_layout layout, const games::trade::price_row& prices, int k = 1,
+              games::trade::holdings goods = lots())
+        : drawing_(k), cargo_{std::move(goods), 100, 10} {
         page_ = std::make_shared<const trade_page>(test_assets(std::move(layout)));
         session_ = std::make_unique<games::session>(block_font(), games::ui::default_bindings(),
                                                     content::font{}, k > 1 ? &drawing_ : nullptr);
@@ -1325,4 +1343,325 @@ TEST(trade_layout,
         EXPECT_EQ(run.trade().offered(c).back(), left[7])
             << "the list scrolled two rows to show the eighth";
     }
+}
+
+// ---- What the page takes from the game's list of items and its own record ----------------------
+
+namespace {
+
+/// A game's list of nine items: three fitted parts (the third the currency), a tank's contents, and
+/// two carried goods, in the families "parts" and "goods".
+std::shared_ptr<const games::trade::item_table> nine_items() {
+    using games::trade::item_kind;
+    auto made = games::trade::item_table::make({{"hull", "parts", "", item_kind::fitted, false},
+                                                {"drive", "parts", "", item_kind::fitted, false},
+                                                {"coin", "parts", "", item_kind::fitted, true},
+                                                {"fuel", "parts", "", item_kind::tank, false},
+                                                {"ore", "goods", "", item_kind::carried, false},
+                                                {"water", "goods", "", item_kind::carried, false},
+                                                {"spare", "parts", "", item_kind::fitted, false},
+                                                {"gas", "goods", "", item_kind::carried, false},
+                                                {"ice", "goods", "", item_kind::carried, false}});
+    return std::make_shared<const games::trade::item_table>(std::move(*made));
+}
+
+/// The test layout for nine items: nine pictures, the tables named for the game's families.
+trade_page_layout nine_item_layout() {
+    auto l = test_layout();
+    l.item_picture.resize(9);
+    l.tables = {"parts", "goods"};
+    return l;
+}
+
+/// The test layout as a page of five buttons without the values view: the button for the values
+/// (the fifth of the six) goes, and with it the words and the click area.
+trade_page_layout layout_without_values() {
+    auto l = test_layout();
+    l.values_view = false;
+    l.buttons.erase(l.buttons.begin() + 4);
+    l.resources.hits.erase(l.resources.hits.begin() + 4);
+    return l;
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_without_the_values_view_has_five_buttons_and_leaves_its_record_out) {
+    auto a = test_assets(layout_without_values());
+    ASSERT_EQ(a.layout.page_buttons(), 5u);
+    ASSERT_EQ(a.labels.size(), 10u);
+    ASSERT_EQ(a.resource_labels.size(), 3u);
+    const auto good = record_json(a);
+    EXPECT_FALSE(good.contains("values"));
+    EXPECT_FALSE(good["words"].contains("value_buttons"));
+    const auto read = games::screens::read_trade_page_record(good.dump(), "layouts/trade.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->layout.values_view);
+    EXPECT_EQ(read->layout.buttons.size(), 9u);
+    EXPECT_EQ(record_json(*read), good);
+    // The record that names the values view is refused, and so is the one that leaves it out and
+    // still has it.
+    const auto refused = [&](const std::function<void(json&)>& change, const std::string& said) {
+        auto j = good;
+        change(j);
+        const auto bad = games::screens::read_trade_page_record(j.dump(), "layouts/trade.json");
+        if (bad)
+            return ::testing::AssertionFailure() << "accepted";
+        if (bad.error().message.find(said) == std::string::npos)
+            return ::testing::AssertionFailure() << bad.error().message;
+        return ::testing::AssertionSuccess();
+    };
+    EXPECT_TRUE(
+        refused([](json& j) { j["values"] = json::object(); }, "there is nothing called 'values'"));
+    EXPECT_TRUE(
+        refused([](json& j) { j["words"]["value_buttons"] = json::array({"a", "b", "c", "d"}); },
+                "words: there is nothing called 'value_buttons'"));
+    EXPECT_TRUE(refused([](json& j) { j["page"]["buttons"].push_back(j["page"]["buttons"][0]); },
+                        "page.buttons: must be a list of 9"));
+    EXPECT_TRUE(refused([](json& j) { j["words"]["buttons"].push_back("x"); },
+                        "words.buttons: must be a list of 10"));
+    EXPECT_TRUE(refused([](json& j) { j["words"]["resource_buttons"].push_back("x"); },
+                        "words.resource_buttons: must be a list of 3"));
+    EXPECT_TRUE(
+        refused([](json& j) { j["resources"]["hits"].push_back(j["resources"]["hits"][0]); },
+                "resources.hits: must be a list of 13"));
+    EXPECT_TRUE(
+        refused([](json& j) { j["values_view"] = "no"; }, "values_view: must be true or false"));
+    // A page with the view (the default) needs its record, and says so.
+    auto with = record_json(test_assets(test_layout()));
+    EXPECT_FALSE(with.contains("values_view"));
+    with["values_view"] = true;
+    EXPECT_TRUE(games::screens::read_trade_page_record(with.dump(), "layouts/trade.json"));
+    with.erase("values");
+    EXPECT_FALSE(games::screens::read_trade_page_record(with.dump(), "layouts/trade.json"));
+}
+
+TEST(trade_page_record, a_page_names_its_tables_by_family_and_has_fewer_marker_places) {
+    auto j = record_json(test_assets(test_layout()));
+    const auto read = [&](const json& record) {
+        return games::screens::read_trade_page_record(record.dump(), "layouts/trade.json");
+    };
+    EXPECT_EQ(read(j)->layout.tables, (std::vector<std::string>{"components", "resources"}));
+    j["tables"] = json::array({"parts", "goods"});
+    EXPECT_EQ(read(j)->layout.tables, (std::vector<std::string>{"parts", "goods"}));
+    j["tables"] = json::array({"parts"});
+    EXPECT_EQ(read(j)->layout.tables, (std::vector<std::string>{"parts"}));
+    for (const auto& [tables, said] : std::vector<std::pair<json, std::string>>{
+             {json::array(), "tables: must be a list of 1 to 2"},
+             {json::array({"a", "b", "c"}), "tables: must be a list of 1 to 2"},
+             {json::array({"a", "a"}), "tables[1]: names the family of the table before it"},
+             {json::array({"a b"}), "tables[0]: must be a plain name"},
+             {json("parts"), "tables: must be a list of 1 to 2"}}) {
+        auto bad = j;
+        bad["tables"] = tables;
+        const auto refused = read(bad);
+        ASSERT_FALSE(refused) << tables.dump();
+        EXPECT_NE(refused.error().message.find(said), std::string::npos) << refused.error().message;
+    }
+    // The places of the value marker: an odd number from 3 to 13.
+    for (const std::size_t places : {3u, 5u, 9u, 11u, 13u}) {
+        auto fewer = j;
+        fewer["value_bar"]["marker_places"] = json::array();
+        for (std::size_t k = 0; k < places; ++k)
+            fewer["value_bar"]["marker_places"].push_back(10 + 20 * static_cast<int>(k));
+        const auto got = read(fewer);
+        ASSERT_TRUE(got) << places << ": " << got.error().message;
+        EXPECT_EQ(got->layout.value_bar.marker_places.size(), places);
+        EXPECT_EQ(got->layout.marker_reach(), places / 2);
+    }
+    for (const std::size_t places : {2u, 4u, 12u}) {
+        auto fewer = j;
+        fewer["value_bar"]["marker_places"] = json::array();
+        for (std::size_t k = 0; k < places; ++k)
+            fewer["value_bar"]["marker_places"].push_back(10 + 20 * static_cast<int>(k));
+        EXPECT_FALSE(read(fewer)) << places;
+    }
+    auto none = j;
+    none["value_bar"]["marker_places"] = json::array({1, 2});
+    EXPECT_FALSE(read(none));
+}
+
+TEST(trade_page_record, the_originals_page_and_the_default_record_are_todays) {
+    const trade_page_layout l;
+    EXPECT_TRUE(l.values_view);
+    EXPECT_EQ(l.tables, (std::vector<std::string>{"components", "resources"}));
+    EXPECT_EQ(l.page_buttons(), 6u);
+    const auto original = test_layout();
+    EXPECT_EQ(original.value_bar.marker_places.size(), 13u);
+    EXPECT_EQ(original.marker_reach(), 6u);
+    EXPECT_EQ(original.buttons.size(), 10u);
+    using action = trade_page::button_action;
+    // The buttons of the original page, in the order the original has them.
+    EXPECT_EQ(trade_page::button_actions(false, true, true),
+              (std::vector<action>{action::deal, action::clear, action::other_table,
+                                   action::engine_room, action::values, action::leave}));
+    EXPECT_EQ(trade_page::button_actions(false, false, true),
+              (std::vector<action>{action::deal, action::clear, action::engine_room, action::values,
+                                   action::leave}));
+    EXPECT_EQ(trade_page::button_actions(true, true, true),
+              (std::vector<action>{action::deal, action::clear, action::values, action::back}));
+    // Without the values view the page has one button less in each.
+    EXPECT_EQ(trade_page::button_actions(false, true, false),
+              (std::vector<action>{action::deal, action::clear, action::other_table,
+                                   action::engine_room, action::leave}));
+    EXPECT_EQ(
+        trade_page::button_actions(false, false, false),
+        (std::vector<action>{action::deal, action::clear, action::engine_room, action::leave}));
+    EXPECT_EQ(trade_page::button_actions(true, true, false),
+              (std::vector<action>{action::deal, action::clear, action::back}));
+}
+
+TEST(trade_layout, a_page_without_the_values_view_plays_with_five_buttons) {
+    const auto l = layout_without_values();
+    trade_run run(l, everything());
+    const auto c = games::trade::category::components;
+    // Items on the table, then the second button clears them.
+    run.click(middle(l.left_slots[0]));
+    ASSERT_FALSE(run.trade().offered(c).empty());
+    run.click(middle(l.buttons[1].area));
+    EXPECT_TRUE(run.trade().offered(c).empty());
+    // The third is the other table (the resources page has three buttons: deal, clear, back).
+    run.click(middle(l.buttons[2].area));
+    run.click(middle(l.buttons[2].area)); // back
+    run.click(middle(l.buttons[3].area)); // the engine room (none to open here)
+    EXPECT_TRUE(run.up());
+    // The fifth is the way out, and where the sixth was there is no button.
+    run.click(middle(l.buttons[4].area));
+    EXPECT_FALSE(run.up());
+}
+
+TEST(trade_layout, with_the_values_view_the_fifth_button_still_opens_it_and_the_sixth_leaves) {
+    const auto l = test_layout();
+    trade_run run(l, everything());
+    run.click(middle(l.buttons[4].area)); // the values
+    EXPECT_TRUE(run.up());
+    run.click(middle(l.buttons[2].area)); // (the view's third button closes it)
+    EXPECT_TRUE(run.up());
+    run.click(middle(l.buttons[5].area));
+    EXPECT_FALSE(run.up());
+}
+
+TEST(trade_layout, a_marker_of_nine_places_goes_the_nine_places_and_no_further) {
+    auto l = test_layout();
+    l.value_bar.marker_places.resize(9);
+    ASSERT_EQ(l.marker_reach(), 4u);
+    const trade_page page(test_assets(l));
+    const auto marker_at = [&](const games::trade::session& session, int place) {
+        trade_page::state st;
+        st.session = &session;
+        st.species_name = "SPECIES";
+        render::indexed_renderer r(l.space);
+        page.draw(r, st);
+        return r.pixels(0)[static_cast<std::size_t>(
+            (l.value_bar.marker_y + 1) * l.space.width +
+            l.value_bar.marker_places[static_cast<std::size_t>(place)] + 1)];
+    };
+    games::trade::session even(everything(), lots(), 100);
+    EXPECT_EQ(marker_at(even, 4), 32) << "the middle place, for what is even";
+    // Six items asked for and none offered: the marker goes as far as it may, the ninth place.
+    games::trade::session asked(everything(), lots(), 100);
+    for (int i = 0; i < 6; ++i)
+        ASSERT_EQ(asked.request(i), games::trade::status::ok);
+    EXPECT_EQ(marker_at(asked, 8), 32) << "the last place";
+    // And the other way: six offered, none asked for.
+    games::trade::session offered(everything(), lots(), 100);
+    for (int i = 0; i < 6; ++i)
+        ASSERT_EQ(offered.offer(i), games::trade::status::ok);
+    EXPECT_EQ(marker_at(offered, 0), 32) << "the first place";
+}
+
+TEST(trade_layout, a_game_with_nine_items_is_traded_on_a_page_of_nine_pictures) {
+    const auto items = nine_items();
+    const auto l = nine_item_layout();
+    games::trade::price_row row(items->size());
+    for (std::size_t i = 0; i < row.sells.size(); ++i)
+        row.sells[i] = 1, row.buys[i] = 1;
+    row.buys[3] = 0; // (the tank's contents is not bought)
+    games::trade::holdings held(items);
+    std::fill(held.components.begin(), held.components.end(), 5);
+    std::fill(held.resources.begin(), held.resources.end(), 5);
+    trade_run run(l, row, 1, held);
+    const auto& session = run.trade();
+    // The lists are of the game's own: the parts (not the tank's contents) on the left, those and
+    // the tank's contents on the right.
+    EXPECT_EQ(trade_page::left_items(session), (std::vector<int>{0, 1, 2, 6}));
+    EXPECT_EQ(trade_page::right_items(session), (std::vector<int>{0, 1, 2, 3, 6}));
+    EXPECT_EQ(trade_page::resource_items(session, false), (std::vector<int>{4, 5, 7, 8}));
+    EXPECT_TRUE(trade_page::trades_resources(row, *items));
+    const auto c = games::trade::category::components, r = games::trade::category::resources;
+    run.click(middle(l.left_slots[3])); // the fourth row: item 6
+    EXPECT_EQ(session.offered(c), (std::vector<int>{6}));
+    run.click(middle(
+        l.right_slots[3])); // the tank's contents (the fuel is asked for: the tank is below full)
+    EXPECT_EQ(session.requested(c), (std::vector<int>{3}));
+    // The resources page lists the carried goods.
+    run.click(middle(l.buttons[2].area));
+    run.click(middle(l.resources.hits[6].area)); // the first row of the left list: item 4
+    EXPECT_EQ(session.offered(r), (std::vector<int>{4}));
+    run.click(middle(l.resources.hits[6 + 4 + 2].area)); // the third row of the right list: item 7
+    EXPECT_EQ(session.requested(r), (std::vector<int>{7}));
+    // A deal in the resources: what was asked for comes into the hold by the game's own places.
+    run.click(middle(l.resources.hits[0].area));
+    EXPECT_EQ(run.deals, 1);
+    EXPECT_EQ(session.committed().count(4), 4);
+    EXPECT_EQ(session.committed().count(7), 6);
+    EXPECT_EQ(session.committed().resources, (std::vector<std::int32_t>{4, 5, 6, 5}));
+}
+
+TEST(trade_page_record, the_record_gives_a_picture_and_a_name_for_each_item_the_game_has) {
+    const auto l = nine_item_layout();
+    auto a = test_assets(l);
+    ASSERT_EQ(a.item_names.size(), 9u);
+    const auto record = record_json(a);
+    const auto nine =
+        games::screens::read_trade_page_record(record.dump(), "layouts/trade.json", 9);
+    ASSERT_TRUE(nine) << nine.error().message;
+    EXPECT_EQ(nine->layout.item_picture.size(), 9u);
+    EXPECT_EQ(nine->item_names.size(), 9u);
+    EXPECT_EQ(nine->layout.tables, (std::vector<std::string>{"parts", "goods"}));
+    // The same record for the originals' list of 23 is refused, naming the list, and so is theirs
+    // for nine.
+    const auto wrong = games::screens::read_trade_page_record(record.dump(), "layouts/trade.json");
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.error().message.find("items.pictures: must be a list of 23"), std::string::npos)
+        << wrong.error().message;
+    const auto original = record_json(test_assets(test_layout()));
+    const auto too_many =
+        games::screens::read_trade_page_record(original.dump(), "layouts/trade.json", 9);
+    ASSERT_FALSE(too_many);
+    EXPECT_NE(too_many.error().message.find("items.pictures: must be a list of 9"),
+              std::string::npos);
+    // Pictures are cuts, as many as the record gives.
+    auto cut_past = record;
+    cut_past["items"]["pictures"][0] = 23;
+    EXPECT_FALSE(games::screens::read_trade_page_record(cut_past.dump(), "layouts/trade.json", 9));
+}
+
+TEST(trade_page_record, the_tables_of_the_page_must_fit_the_families_of_the_items) {
+    const auto problem = [](const trade_page_layout& l, const games::trade::item_table& items) {
+        return games::screens::trade_page_items_problem(l, items);
+    };
+    // The original games' list on the original page, and the game's on its own.
+    EXPECT_EQ(problem(test_layout(), *games::trade::item_table::original()), "");
+    EXPECT_EQ(problem(nine_item_layout(), *nine_items()), "");
+    // The game's families the page does not name.
+    const auto unnamed = problem(test_layout(), *nine_items());
+    EXPECT_NE(unnamed.find("item 'hull' (family 'parts') is on no table of the page"),
+              std::string::npos)
+        << unnamed;
+    // Goods on the first table, or parts on the second.
+    auto swapped = nine_item_layout();
+    swapped.tables = {"goods", "parts"};
+    const auto goods_first = problem(swapped, *nine_items());
+    EXPECT_NE(goods_first.find("belong on the first table"), std::string::npos) << goods_first;
+    auto items =
+        games::trade::item_table::make({{"a", "one", "", games::trade::item_kind::fitted, false},
+                                        {"b", "one", "", games::trade::item_kind::carried, false}});
+    ASSERT_TRUE(items);
+    auto one_table = test_layout();
+    one_table.tables = {"one"};
+    EXPECT_NE(problem(one_table, *items).find("belong on the second table"), std::string::npos);
+    auto parts_only =
+        games::trade::item_table::make({{"a", "one", "", games::trade::item_kind::fitted, false}});
+    ASSERT_TRUE(parts_only);
+    EXPECT_EQ(problem(one_table, *parts_only), "");
 }
