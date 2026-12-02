@@ -4,6 +4,7 @@
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/window_layout.h"
 
 #include <array>
 #include <functional>
@@ -48,11 +49,17 @@ public:
         /// the treaties and the species eliminated, the time, the cargo and the rating).
         std::vector<std::string> words;
         std::array<content::image, 4> icons; ///< the four resources' pictures
+        window_pages_layout layout;          ///< where everything is (the original's by default)
+        std::shared_ptr<const content::image>
+            backdrop; ///< the layout's backdrop, when not the cockpit
     };
     status_screen(assets a, data d, const instrument_readings& instruments);
 
+    core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    void old_draw(screen_context& ctx);
+    bool old_path = false; ///< (temporary: draws as before the layout)
     bool captures_mouse() const override { return true; }
 
 private:

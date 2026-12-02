@@ -2,6 +2,7 @@
 
 #include "games/common/screens/cockpit_menu.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <memory>
@@ -74,8 +75,12 @@ public:
     mod_page_screen(cockpit_menu_screen::assets a, page_source source);
 
     std::string_view name() const override { return source_.name; }
+    core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    screen_action old_update(screen_context& ctx);
+    void old_draw(screen_context& ctx);
+    bool old_path = false; ///< (temporary: draws and runs as before the layout)
 
     /// Words on one row of the laid-out page.
     struct piece {
@@ -102,9 +107,17 @@ private:
     /// The arrow head a click at `x`, `y` (pixels of the picture) is on: -1 the one above, 1 the
     /// one below, 0 none (a head that is not shown is not there to click).
     int arrow_at(int x, int y) const;
-    std::size_t last_first() const { return laid_.size() > rows ? laid_.size() - rows : 0; }
+    int old_arrow_at(int x, int y) const;
+    /// Rows below the title, and the room across them, as the layout has them.
+    std::size_t page_rows() const {
+        return static_cast<std::size_t>(std::max(1, assets_.layout.page.rows));
+    }
+    int view_width() const { return assets_.layout.page.columns * assets_.layout.page.cell_width; }
+    std::size_t last_first() const {
+        return laid_.size() > page_rows() ? laid_.size() - page_rows() : 0;
+    }
     /// How many rows scroll below the title (a table's headings take one).
-    std::size_t rows_shown() const { return heading_ ? rows - 1 : rows; }
+    std::size_t rows_shown() const { return heading_ ? page_rows() - 1 : page_rows(); }
 
     cockpit_menu_screen::assets assets_;
     page_source source_;

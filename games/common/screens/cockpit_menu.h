@@ -4,6 +4,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/window_layout.h"
 
 #include <functional>
 #include <memory>
@@ -30,16 +31,26 @@ public:
         content::font font;
         flight::starfield::tables star_tables;
         instrument_readings instruments; ///< what the panels show
+        window_pages_layout layout;      ///< where everything is (the original's by default)
+        std::shared_ptr<const content::image>
+            backdrop; ///< the layout's backdrop, when not the cockpit
     };
     using chosen = std::function<screen_action(std::size_t index)>;
     cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items, chosen on_choose,
                         core::shared_rng chance = {});
 
     /// The line (from 1) under the pointer at (x, y) when `count` lines are shown, 0 for none.
-    static int line_at(int x, int y, int count);
+    int line_at(int x, int y, int count) const;
+    static int old_line_at(int x, int y, int count);
 
+    core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    screen_action old_update(screen_context& ctx);
+    void old_draw(screen_context& ctx);
+    bool old_path = false; ///< (temporary: draws and runs as before the layout)
+    /// The menu's layout.
+    const window_pages_layout& page_layout() const { return assets_.layout; }
     bool uses_escape() const override { return has_back_; }
     std::size_t selected() const { return selected_; }
     /// Shows other words (a page of the credits, say) in place of the title and choices.
@@ -73,7 +84,10 @@ public:
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
     /// Makes room for a seventh line on a page: the title and the lines stand a little higher.
-    void set_seven_lines() { page_ = lines_a_page + 1, raised_ = 9; }
+    void set_seven_lines() {
+        page_ = static_cast<std::size_t>(assets_.layout.menu.lines_a_page) + 1;
+        raised_ = assets_.layout.menu.raised;
+    }
     /// A line said below the choices.
     void set_note(std::string note) { note_ = std::move(note); }
     /// Marks the menu as the pause over a cockpit.
@@ -113,7 +127,8 @@ private:
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
     bool pause_ = false;
     bool pointer_placed_ = false;
-    std::size_t page_ = lines_a_page; ///< lines shown at once
+    std::size_t page_ =
+        static_cast<std::size_t>(assets_.layout.menu.lines_a_page); ///< lines shown at once
     int raised_ = 0;                  ///< how much higher than usual they stand
     std::string note_;
     int green_level_ = -1;

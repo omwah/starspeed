@@ -2,6 +2,7 @@
 
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/window_layout.h"
 
 #include <functional>
 #include <memory>
@@ -23,6 +24,9 @@ public:
         content::palette palette;
         content::font font;
         instrument_readings instruments; ///< what the panels show
+        window_pages_layout layout;      ///< where everything is (the original's by default)
+        std::shared_ptr<const content::image>
+            backdrop; ///< the layout's backdrop, when not the cockpit
     };
     /// What taking a name came to: an error to say (empty if it worked), and a screen to go on to.
     struct outcome {
@@ -35,8 +39,12 @@ public:
     file_dialog_screen(assets a, std::string title, std::string prompt, std::vector<std::string> files,
                        accept on_accept, std::shared_ptr<std::unique_ptr<screen>> sink = nullptr);
 
+    core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    screen_action old_update(screen_context& ctx);
+    void old_draw(screen_context& ctx);
+    bool old_path = false; ///< (temporary: draws and runs as before the layout)
     const std::string& typed() const { return typed_; }
     std::size_t selected() const { return selected_; }
 

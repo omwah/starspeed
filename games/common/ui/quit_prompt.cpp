@@ -60,6 +60,44 @@ screen_action confirm_prompt::update(screen_context& ctx) {
 }
 
 void confirm_prompt::draw(screen_context& ctx) {
+    if (old_path)
+        return old_draw(ctx);
+    auto& r = ctx.renderer;
+    const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    // As much room on each side of the letters: what they mark, not the spacing after the last or
+    // rows left blank.
+    const auto inked = [&](const std::string& line) {
+        if (font.detail > 1)
+            return font.units(render::raster::glyph_pixels(font, line) - font.spacing);
+        return r.text_width(font, line) - font.spacing;
+    };
+    const int width = std::max(inked(question_), below_.empty() ? 0 : inked(below_));
+    const int top = inked_rows(font, question_).first;
+    const int bottom = below_.empty() ? inked_rows(font, question_).second
+                                      : ctx.line_height + inked_rows(font, below_).second;
+    const int margin = place_.margin; // (the frame's line and what is clear inside it)
+    const int height = bottom - top + 2 * margin;
+    const render::rect box{(ctx.layout.width - width) / 2 - place_.side,
+                           ctx.layout.height / 2 - height / 2, width + 2 * place_.side, height};
+    const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
+    r.fill_rect({}, {dark, render::color_op::replace}, box);
+    draw_frame(r, {}, box, light);
+    render::text_style style;
+    style.fg = light;
+    int y = box.y + margin - top;
+    for (const auto* line : {&question_, &below_}) {
+        if (!line->empty())
+            r.draw_text({}, font, style, box.x + (box.w - inked(*line)) / 2, y, *line,
+                        render::clip_all);
+        y += ctx.line_height;
+    }
+}
+
+screen_action ask_to_quit(bool captures_mouse, prompt_layout place) {
+    return screen_action::push(std::make_unique<quit_prompt>(captures_mouse, place));
+}
+
+void confirm_prompt::old_draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     // As much room on each side of the letters: what they mark, not the spacing after the last or rows left blank.
@@ -87,10 +125,6 @@ void confirm_prompt::draw(screen_context& ctx) {
             r.draw_text({}, font, style, box.x + (box.w - inked(*line)) / 2, y, *line, render::clip_all);
         y += ctx.line_height;
     }
-}
-
-screen_action ask_to_quit(bool captures_mouse) {
-    return screen_action::push(std::make_unique<quit_prompt>(captures_mouse));
 }
 
 } // namespace starspeed::games::ui

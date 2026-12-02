@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/ui/prompt_layout.h"
 #include "games/common/ui/screen.h"
 
 #include <functional>
@@ -16,10 +17,15 @@ public:
     std::string_view name() const override { return "confirm"; }
     /// `question` (and a line `below` it, if any) is answered by `yes`.
     /// @param captures whether the screen below holds the mouse (it goes on being held).
-    confirm_prompt(std::string question, std::string below, std::function<screen_action()> yes, bool captures = false)
-        : question_(std::move(question)), below_(std::move(below)), yes_(std::move(yes)), captures_(captures) {}
+    /// @param place where the frame goes (the original's by default).
+    confirm_prompt(std::string question, std::string below, std::function<screen_action()> yes,
+                   bool captures = false, prompt_layout place = {})
+        : question_(std::move(question)), below_(std::move(below)), yes_(std::move(yes)),
+          captures_(captures), place_(place) {}
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    void old_draw(screen_context& ctx);
+    bool old_path = false; ///< (temporary: draws as before the layout)
     bool captures_mouse() const override { return captures_; }
     bool keeps_layout() const override { return true; }
 
@@ -27,6 +33,7 @@ private:
     std::string question_, below_;
     std::function<screen_action()> yes_;
     bool captures_;
+    prompt_layout place_;
     input::input_code answer_; ///< the key or button that answered, until it is let up
 };
 
@@ -34,11 +41,12 @@ private:
 class quit_prompt final : public confirm_prompt {
 public:
     std::string_view name() const override { return "quit_prompt"; }
-    explicit quit_prompt(bool captures = false)
-        : confirm_prompt("QUIT THE GAME?  Y/N", {}, [] { return screen_action::quit(); }, captures) {}
+    explicit quit_prompt(bool captures = false, prompt_layout place = {})
+        : confirm_prompt(
+              "QUIT THE GAME?  Y/N", {}, [] { return screen_action::quit(); }, captures, place) {}
 };
 
 /// What a screen returns for its way out of the game: the question first.
-screen_action ask_to_quit(bool captures_mouse = false);
+screen_action ask_to_quit(bool captures_mouse = false, prompt_layout place = {});
 
 } // namespace starspeed::games::ui
