@@ -9,6 +9,8 @@
 #include "games/common/screens/screens.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -36,8 +38,18 @@ public:
         /// Where the panel's instruments are (the picture is the layout's space).
         cockpit_layout layout = original_cockpit_layout();
     };
-    /// `palette` is what the screen is shown with: the glow's five entries are taken from it.
+    /// `palette` is what the screen is shown with: the glow's five entries are taken from it. A
+    /// picture of another size than the layout's space is refused: the panel is then all black.
     cockpit_panel(assets a, const content::palette& palette);
+
+    /// Whether `picture` can be the panel of `layout`: it is the layout's space in size.
+    static bool fits(const content::image& picture, const cockpit_layout& layout) {
+        return picture.width == layout.space.width && picture.height == layout.space.height &&
+               picture.pixels.size() == static_cast<std::size_t>(layout.space.width) *
+                                            static_cast<std::size_t>(layout.space.height);
+    }
+    /// The space the panel's picture fills (its layout's).
+    const core::layout_space& space() const { return assets_.layout.space; }
 
     /// One tick of the game's clock: the blinking colours move on.
     void tick() { blink_.step(); }

@@ -49,7 +49,8 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
                                        const panel_readings& readings,
                                        const light_colours& lights) {
     const auto& l = layout_;
-    std::copy(panel.begin(), panel.end(), picture_.begin());
+    // (A panel of another size than the picture is copied only as far as the picture goes.)
+    std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     // The picture has the gauge parts in the place of the view: the view is cleared.
     fill(l.window.x, l.window.y, l.window.w, l.window.h, 0);
     // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
@@ -103,10 +104,14 @@ void cockpit_compositor::clear() {
 void cockpit_compositor::paint_light(std::span<std::uint8_t> panel, int x, int y, int w, int h,
                                      std::uint8_t from, std::uint8_t to) const {
     const int across = layout_.space.width, down = layout_.space.height;
-    for (int py = y; py < y + h && py < down; ++py)
-        for (int px = x; px < x + w && px < across; ++px) {
-            auto& pixel = panel[static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
-                                static_cast<std::size_t>(px)];
+    for (int py = std::max(y, 0); py < y + h && py < down; ++py)
+        for (int px = std::max(x, 0); px < x + w && px < across; ++px) {
+            const auto index =
+                static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
+                static_cast<std::size_t>(px);
+            if (index >= panel.size()) // (a panel smaller than the layout's space)
+                return;
+            auto& pixel = panel[index];
             if (pixel == from)
                 pixel = to;
         }
@@ -162,7 +167,7 @@ void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel
     if (turret)
         clear();
     else
-        std::copy(panel.begin(), panel.end(), picture_.begin());
+        std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     fill(0, 0, width(), view_h, 0);
     // The radar's field is clear for the marks.
     fill(m.radar_x, m.radar_y, layout_.radar.w, layout_.radar.h, 0);

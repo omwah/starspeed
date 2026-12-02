@@ -7,14 +7,19 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/window_backdrop.h"
 #include "games/common/session.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -708,4 +713,62 @@ TEST(cockpit_layout, a_pack_gives_its_record_and_the_catalogue_offers_its_cockpi
     EXPECT_TRUE(games::pack::content_makes(drawn_with, "practice_fight"));
     EXPECT_TRUE(games::pack::content_makes(drawn_without,
                                            "main_menu")); // (the pages keep the original's places)
+}
+
+// ---- A panel whose picture is not its layout's size ----
+
+namespace {
+
+/// A picture of `w` x `h`, every pixel `colour`.
+std::shared_ptr<content::image> plain_picture(int w, int h, std::uint8_t colour) {
+    auto image = std::make_shared<content::image>();
+    image->width = w, image->height = h;
+    image->pixels.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), colour);
+    return image;
+}
+
+} // namespace
+
+TEST(cockpit_layout, a_panel_refuses_a_picture_of_another_size_than_its_layout) {
+    // A picture of 1280 x 720 with the original's layout (320 x 200): the panel is black, the
+    // size of the layout's space.
+    games::screens::cockpit_panel::assets a;
+    a.picture = plain_picture(1280, 720, 0x55);
+    content::palette colours{};
+    games::screens::cockpit_panel panel(a, colours);
+    const auto& picture = panel.compose({});
+    ASSERT_EQ(picture.size(), static_cast<std::size_t>(320 * 200));
+    EXPECT_EQ(picture[static_cast<std::size_t>(150 * 320 + 5)], 0);
+    EXPECT_EQ(panel.space(), games::screens::original_cockpit_layout().space);
+    EXPECT_FALSE(games::screens::cockpit_panel::fits(*a.picture, a.layout));
+}
+
+TEST(cockpit_layout, a_panel_of_1280_by_720_is_the_backdrop_of_the_window_pages_at_its_size) {
+    games::screens::cockpit_panel::assets a;
+    a.picture = plain_picture(1280, 720, 0x55);
+    a.layout = wide_layout();
+    content::palette colours{};
+    games::screens::window_pages_layout pages;
+    pages.backdrop = games::screens::window_pages_layout::cockpit;
+    pages.space = a.layout.space;
+    ASSERT_TRUE(pages.over_cockpit());
+    auto panel = games::screens::window_panel(pages, a, colours, {});
+    ASSERT_TRUE(panel);
+    const auto backdrop = games::screens::window_backdrop(pages, panel.get(), {}, nullptr);
+    ASSERT_EQ(backdrop.width, 1280);
+    ASSERT_EQ(backdrop.height, 720);
+    ASSERT_EQ(backdrop.pixels.size(), static_cast<std::size_t>(1280 * 720));
+    // The panel round the view, and the view cleared.
+    EXPECT_EQ(pixel(backdrop, 1270, 700), 0x55);
+    EXPECT_EQ(pixel(backdrop, a.layout.window.x + 5, a.layout.window.y + 5), 0);
+}
+
+TEST(cockpit_layout, a_light_outside_the_panel_paints_nothing) {
+    const cockpit_compositor c(games::screens::original_cockpit_layout());
+    std::vector<std::uint8_t> small(100, 7); // (a panel smaller than the layout's space)
+    c.paint_light(small, -5, -5, 400, 300, 7, 9);
+    EXPECT_EQ(std::count(small.begin(), small.end(), std::uint8_t{9}), 100);
+    std::vector<std::uint8_t> whole(320 * 200, 7);
+    c.paint_light(whole, 318, 198, 10, 10, 7, 9);
+    EXPECT_EQ(std::count(whole.begin(), whole.end(), std::uint8_t{9}), 4);
 }

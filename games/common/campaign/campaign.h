@@ -589,6 +589,8 @@ private:
     std::vector<screens::combat_screen::assets::light_rect> lights_;
     std::shared_ptr<const content::image> bracket_; ///< the target bracket, cut from a picture
     std::shared_ptr<const content::image> load_cockpit();
+    /// The cockpit's layout: the content's record, or the original games' cockpit.
+    screens::cockpit_layout cockpit_layout_in_use() const;
     /// The star chart's colours (the cockpit's, the ship's upper range, the chart's own over them).
     std::optional<content::palette> chart_palette_;
     std::vector<std::string> chart_text_; ///< the fuel needed, the fuel aboard, unknown, gathering

@@ -224,8 +224,12 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
 bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (cockpit_name_.empty() || pages_.size() < 6)
         return false;
+    const auto layout = content_->cockpit_layout().value_or(screens::original_cockpit_layout());
     if (!cockpit_) {
         cockpit_ = content_->picture(cockpit_name_);
+        // (A picture of another size than the cockpit's layout cannot be drawn in it.)
+        if (cockpit_ && !screens::cockpit_panel::fits(*cockpit_, layout))
+            cockpit_.reset();
         if (!cockpit_)
             return false;
     }
@@ -237,6 +241,7 @@ bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
             return false;
     }
     a.cockpit.picture = cockpit_;
+    a.cockpit.layout = layout;
     a.cockpit.lights = lights_;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);

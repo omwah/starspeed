@@ -588,7 +588,7 @@ void starmap_screen::draw(screen_context& ctx) {
         panel_->refresh_lights(*st.instruments.ship); // (as the ship is from the first picture on)
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     content::image picture;
-    picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
+    picture.width = panel_->space().width, picture.height = panel_->space().height;
     picture.pixels = panel_->compose(st.instruments);
     r.draw_sprite({}, l.cockpit.x, l.cockpit.y, picture);
     auto text = [&](int x, int y, const std::string& s, int colour) {

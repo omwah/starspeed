@@ -1,6 +1,10 @@
 #include "games/common/screens/cockpit_panel.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <utility>
 
 namespace starspeed::games::screens {
 
@@ -15,8 +19,22 @@ static_assert(cockpit_layout{}.space.width == cockpit_panel::width &&
               cockpit_layout{}.space.height == cockpit_panel::height);
 static_assert(cockpit_compositor::speed_range == cockpit_panel::speed_range);
 
+// A blank picture the size of `layout`'s space.
+static std::shared_ptr<const content::image> blank_panel(const cockpit_layout& layout) {
+    auto blank = std::make_shared<content::image>();
+    blank->width = layout.space.width, blank->height = layout.space.height;
+    blank->pixels.assign(static_cast<std::size_t>(std::max(blank->width, 0)) *
+                             static_cast<std::size_t>(std::max(blank->height, 0)),
+                         std::uint8_t{0});
+    return blank;
+}
+
+// (A picture that is not the layout's size could not be drawn in it: it is refused.)
 cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
-    : assets_(std::move(a)), panel_(assets_.picture->pixels), compositor_(assets_.layout) {
+    : assets_(std::move(a)), compositor_(assets_.layout) {
+    if (!assets_.picture || !fits(*assets_.picture, assets_.layout))
+        assets_.picture = blank_panel(assets_.layout);
+    panel_ = assets_.picture->pixels;
     auto at = [&](int entry) {
         const auto& c = palette.colors[static_cast<std::size_t>(entry)];
         return flight::palette_cycle::colour{c.r, c.g, c.b};

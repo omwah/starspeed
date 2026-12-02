@@ -19,7 +19,17 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
         name = cockpit_name_;
     else
         return nullptr;
-    return content_->picture(name);
+    auto picture = content_->picture(name);
+    // (A picture of another size than the cockpit's layout cannot be drawn in it: none.)
+    if (picture && !screens::cockpit_panel::fits(*picture, cockpit_layout_in_use()))
+        return nullptr;
+    return picture;
+}
+
+screens::cockpit_layout campaign::cockpit_layout_in_use() const {
+    if (auto layout = content_->cockpit_layout())
+        return std::move(*layout);
+    return screens::original_cockpit_layout();
 }
 
 std::shared_ptr<const content::image> campaign::load_bracket() {
@@ -531,6 +541,7 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!cockpit_ || !ship_assets_)
         return false;
     a.cockpit.picture = cockpit_;
+    a.cockpit.layout = cockpit_layout_in_use();
     a.cockpit.lights = lights_;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);

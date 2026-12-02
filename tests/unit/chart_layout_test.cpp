@@ -2,6 +2,7 @@
 // element drawn where the record puts it, and the chart at 1280 by 720.
 #include "games/common/campaign/campaign.h"
 #include "games/common/pack/pack_game.h"
+#include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -809,4 +810,26 @@ TEST(chart_layout, a_sphere_given_a_second_range_turns_to_it_past_the_middle_sha
     }
     EXPECT_EQ(one, (std::set<int>{0x50, 0x60})); // one range of 32
     EXPECT_EQ(two, (std::set<int>{0x50, 0x90})); // the bright half from the second
+}
+
+TEST(chart_layout, a_cockpit_of_1280_by_720_is_drawn_whole_under_the_chart) {
+    // A cockpit laid out at 1280 x 720 with a picture of that size: the chart draws all of it.
+    test::chart_rig rig;
+    auto map = rig.chart(the_1280_layout(), true);
+    auto a = rig.assets();
+    const auto wide = screens::read_cockpit_layout(R"({"space": [1280, 720]})", "cockpit.json");
+    ASSERT_TRUE(wide) << wide.error().message;
+    a.cockpit.layout = *wide;
+    auto picture = std::make_shared<content::image>();
+    picture->width = 1280, picture->height = 720;
+    picture->pixels.assign(static_cast<std::size_t>(1280 * 720), std::uint8_t{0x31});
+    a.cockpit.picture = picture;
+    map->set_assets(std::move(a));
+    const auto calls = record(*map, test::chart_font());
+    const auto sprite = std::find_if(calls.begin(), calls.end(), [](const call& c) {
+        return c.kind == "sprite" && c.at[2] >= 320;
+    });
+    ASSERT_NE(sprite, calls.end()) << "the cockpit was drawn";
+    EXPECT_EQ(sprite->at[2], 1280);
+    EXPECT_EQ(sprite->at[3], 720);
 }

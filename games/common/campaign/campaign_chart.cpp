@@ -288,6 +288,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         if (cockpit_ && chart_text_.size() >= 4) {
             screens::starmap_screen::assets a;
             a.cockpit.picture = cockpit_;
+            a.cockpit.layout = cockpit_layout_in_use();
             a.cockpit.lights = lights_;
             for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
                 a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
@@ -433,6 +434,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
         return std::nullopt;
     screens::status_screen::assets a;
     a.cockpit.picture = cockpit_;
+    a.cockpit.layout = cockpit_layout_in_use();
     a.cockpit.lights = lights_;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);

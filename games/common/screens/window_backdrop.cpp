@@ -10,7 +10,7 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
                                const std::shared_ptr<const content::image>& backdrop) {
     content::image picture;
     if (panel && layout.over_cockpit()) {
-        picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
+        picture.width = panel->space().width, picture.height = panel->space().height;
         picture.pixels = panel->compose(readings);
         return picture;
     }
