@@ -9,6 +9,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/dialogue_json.h"
+#include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/supply/words_json.h"
@@ -209,6 +210,19 @@ public:
         if (auto ok = supply::apply_word_changes(files_, names_); !ok)
             return ok;
         return supply::apply_word_changes(files_, screens_);
+    }
+    /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
+    /// `content/hit_boxes.json`, as lists.
+    core::result<void> read_ship_tables() {
+        const std::string path = "content/hit_boxes.json";
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto boxes = supply::read_hit_boxes_json(**text, path);
+        if (!boxes)
+            return std::unexpected(boxes.error());
+        ships_.hit_boxes.emplace().listed = std::move(*boxes);
+        return {};
     }
     /// Reads the star chart's layout record, `layouts/chart.json`, if the pack gives one (the
     /// original's otherwise).
@@ -527,11 +541,11 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     auto content = std::make_unique<pack_content>(files, items);
     // (The words, then each screen's layout record by its file's name.)
     for (const auto read :
-         {&pack_content::read_words, &pack_content::read_chart_layout,
-          &pack_content::read_cockpit_layout, &pack_content::read_engine_room_layout,
-          &pack_content::read_ending_layout, &pack_content::read_system_view_layout,
-          &pack_content::read_talk_layout, &pack_content::read_trade_layout,
-          &pack_content::read_window_pages_layout})
+         {&pack_content::read_words, &pack_content::read_ship_tables,
+          &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
+          &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
+          &pack_content::read_system_view_layout, &pack_content::read_talk_layout,
+          &pack_content::read_trade_layout, &pack_content::read_window_pages_layout})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

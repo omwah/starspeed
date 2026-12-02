@@ -29,6 +29,8 @@ struct angle_tables {
 struct hit_box_block {
     core::byte_vector bytes;
     std::uint16_t base = 0;
+    /// The boxes as lists, where a game gives them so (then `bytes` and `base` are not used).
+    std::optional<combat::hit_boxes::lists> listed;
 };
 
 /// The numbers some species fight by, each as its rules read it, by the name of the maker that

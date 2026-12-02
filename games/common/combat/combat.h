@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -60,6 +61,14 @@ class hit_boxes {
 public:
     /// `pointers` is where the program keeps the table of the files' box lists (the player's, then one for each enemy species).
     hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers);
+    /// The boxes as lists instead of a block of the program's tables: `player[object]` is a
+    /// model's boxes in the player's file, and `species[s][object]` those of enemy species `s`.
+    /// An object or a species the lists do not reach has no boxes.
+    struct lists {
+        std::vector<std::vector<hit_box>> player;
+        std::vector<std::vector<std::vector<hit_box>>> species;
+    };
+    explicit hit_boxes(lists given);
     /// The boxes for `model` (object in the low 7 bits, file in the high byte). File 0 is the
     /// player's own; file 1 belongs to the enemy species `species`.
     std::vector<hit_box> boxes_for(std::uint16_t model, int species) const;
@@ -67,7 +76,8 @@ public:
 private:
     std::int16_t word(std::uint16_t address) const;
     std::vector<std::uint8_t> data_;
-    std::uint16_t base_, pointers_;
+    std::uint16_t base_ = 0, pointers_ = 0;
+    std::optional<lists> listed_; ///< the boxes if they were given as lists
 };
 
 /// How a ship sees its target.

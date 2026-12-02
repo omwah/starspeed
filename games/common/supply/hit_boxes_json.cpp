@@ -1,0 +1,117 @@
+#include "games/common/supply/hit_boxes_json.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::supply {
+
+namespace {
+
+using nlohmann::json;
+
+core::error bad(const std::string& where, const std::string& why) {
+    return core::error{core::errc::invalid, where + ": " + why};
+}
+
+/// Reads three whole numbers (each from `low` to 32767) from `value` into `out`; the empty string
+/// if all is well, else what is wrong.
+std::string three(const json& value, int low, std::int16_t* out) {
+    if (!value.is_array() || value.size() != 3)
+        return "must be a list of three whole numbers";
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto& v = value[i];
+        if (!v.is_number_integer() || v.get<long long>() < low || v.get<long long>() > 32767)
+            return "must be whole numbers from " + std::to_string(low) + " to 32767";
+        out[i] = static_cast<std::int16_t>(v.get<long long>());
+    }
+    return {};
+}
+
+/// Reads one model's list of boxes at `place`.
+core::result<std::vector<combat::hit_box>> read_boxes(const json& list, const std::string& where,
+                                                      const std::string& place) {
+    if (!list.is_array())
+        return std::unexpected(bad(where, place + " must be a list of boxes"));
+    if (list.size() > hit_boxes_most_boxes)
+        return std::unexpected(bad(where, place + " has more than 64 boxes"));
+    std::vector<combat::hit_box> out;
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const std::string here = place + " box " + std::to_string(i);
+        const auto& box = list[i];
+        if (!box.is_object())
+            return std::unexpected(bad(where, here + " must be an object"));
+        for (const auto& [key, value] : box.items())
+            if (key != "from" && key != "size")
+                return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a box"));
+        if (!box.contains("from") || !box.contains("size"))
+            return std::unexpected(bad(where, here + ": 'from' and 'size' are needed"));
+        std::int16_t from[3]{}, size[3]{};
+        if (const auto why = three(box.at("from"), -32768, from); !why.empty())
+            return std::unexpected(bad(where, here + ": 'from' " + why));
+        if (const auto why = three(box.at("size"), 0, size); !why.empty())
+            return std::unexpected(bad(where, here + ": 'size' " + why));
+        combat::hit_box made;
+        made.x = from[0], made.y = from[1], made.z = from[2];
+        made.dx = size[0], made.dy = size[1], made.dz = size[2];
+        out.push_back(made);
+    }
+    return out;
+}
+
+/// Reads a file's worth of models, each a list of boxes, at `place`.
+core::result<std::vector<std::vector<combat::hit_box>>>
+read_models(const json& models, const std::string& where, const std::string& place) {
+    if (!models.is_array())
+        return std::unexpected(bad(where, place + " must be a list of models"));
+    if (models.size() > hit_boxes_most_models)
+        return std::unexpected(bad(where, place + " has more than 128 models"));
+    std::vector<std::vector<combat::hit_box>> out;
+    for (std::size_t i = 0; i < models.size(); ++i) {
+        auto boxes = read_boxes(models[i], where, place + " model " + std::to_string(i));
+        if (!boxes)
+            return std::unexpected(boxes.error());
+        out.push_back(std::move(*boxes));
+    }
+    return out;
+}
+
+} // namespace
+
+core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text,
+                                                           const std::string& where) {
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return std::unexpected(bad(where, "is not JSON"));
+    if (!in.is_object())
+        return std::unexpected(bad(where, "must be an object"));
+    for (const auto& [key, value] : in.items())
+        if (key != "player" && key != "species")
+            return std::unexpected(bad(where, "'" + key + "' is not a key of the boxes"));
+    combat::hit_boxes::lists out;
+    if (in.contains("player")) {
+        auto player = read_models(in.at("player"), where, "'player'");
+        if (!player)
+            return std::unexpected(player.error());
+        out.player = std::move(*player);
+    }
+    if (in.contains("species")) {
+        const auto& species = in.at("species");
+        if (!species.is_array())
+            return std::unexpected(bad(where, "'species' must be a list of files of models"));
+        if (species.size() > hit_boxes_most_species)
+            return std::unexpected(bad(where, "'species' has more than 64 species"));
+        for (std::size_t s = 0; s < species.size(); ++s) {
+            auto models = read_models(species[s], where, "'species' " + std::to_string(s));
+            if (!models)
+                return std::unexpected(models.error());
+            out.species.push_back(std::move(*models));
+        }
+    }
+    return out;
+}
+
+} // namespace starspeed::games::supply

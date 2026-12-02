@@ -250,9 +250,12 @@ void campaign::load_ship_assets() {
     if (tables.shield_box)
         fights_part().shield_box = tables.shield_box;
     if (const auto& boxes = tables.hit_boxes)
-        fights_part().hit_boxes = std::make_shared<const combat::hit_boxes>(
-            boxes->bytes, boxes->base,
-            static_cast<std::uint16_t>(boxes->base + fights_part().hit_box_table));
+        fights_part().hit_boxes =
+            boxes->listed
+                ? std::make_shared<const combat::hit_boxes>(*boxes->listed)
+                : std::make_shared<const combat::hit_boxes>(
+                      boxes->bytes, boxes->base,
+                      static_cast<std::uint16_t>(boxes->base + fights_part().hit_box_table));
     if (tables.weapons)
         fights_part().weapon_stats = tables.weapons;
     // The numbers species are built from (their makers build them when a fight is made).

@@ -4,6 +4,7 @@
 #include "games/common/space3d/object_renderer.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace starspeed::games::combat {
 
@@ -18,6 +19,8 @@ i16 w(int v) {
 hit_boxes::hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers)
     : data_(data.begin(), data.end()), base_(base), pointers_(pointers) {}
 
+hit_boxes::hit_boxes(lists given) : listed_(std::move(given)) {}
+
 std::int16_t hit_boxes::word(std::uint16_t address) const {
     const auto at = static_cast<std::size_t>(static_cast<std::uint16_t>(address - base_));
     if (address < base_ || at + 1 >= data_.size())
@@ -26,6 +29,17 @@ std::int16_t hit_boxes::word(std::uint16_t address) const {
 }
 
 std::vector<hit_box> hit_boxes::boxes_for(std::uint16_t model, int species) const {
+    if (listed_) {
+        const auto object = static_cast<std::size_t>(model & 0x7F);
+        const unsigned file = static_cast<std::int16_t>(model) >> 8;
+        const auto* from = &listed_->player;
+        if (file != 0) {
+            if (species < 0 || static_cast<std::size_t>(species) >= listed_->species.size())
+                return {};
+            from = &listed_->species[static_cast<std::size_t>(species)];
+        }
+        return object < from->size() ? (*from)[object] : std::vector<hit_box>{};
+    }
     const unsigned file = static_cast<std::int16_t>(model) >> 8;
     const std::uint16_t table =
         file == 0 ? static_cast<std::uint16_t>(word(pointers_))

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "hit boxes",
+  "description": "The boxes shots are tested against, as lists, in content/hit_boxes.json of a pack. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "player": {"description": "For each model of the player's own file, its boxes.", "$ref": "#/$defs/models"},
+    "species": {
+      "description": "For each enemy species, its file's models, each with its boxes.",
+      "type": "array", "maxItems": 64,
+      "items": {"$ref": "#/$defs/models"}
+    }
+  },
+  "$defs": {
+    "models": {
+      "type": "array", "maxItems": 128,
+      "items": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/box"}}
+    },
+    "box": {
+      "type": "object", "additionalProperties": false, "required": ["from", "size"],
+      "properties": {
+        "from": {"description": "The corner of the box with the smallest numbers, in the model's own units and axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
+        "size": {"description": "How long the box is along each axis.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 32767}}
+      }
+    }
+  }
+}

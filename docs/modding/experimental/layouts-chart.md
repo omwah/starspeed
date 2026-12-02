@@ -55,6 +55,6 @@ names the file and the place in it. The places a file leaves out keep the origin
 320 units wide: a file that makes the space smaller restates those that would lie outside it (the bar's words, the
 view, the piece below it...): `{"space": [200, 150]}` alone is refused, naming `fuel_onboard`.
 
-What a layout cannot change: the chart's cockpit picture is 320 by 200 units (it is the game's), the words and their
+What a layout cannot change: the chart's cockpit picture is the size of the cockpit layout's space (320 by 200 units in the original games; a game that gives `layouts/cockpit.json` with another space has a picture of that size, drawn whole at `cockpit`), the words and their
 font are the game's, and the time the chart takes (the wait for the data, the blink of the chosen body, the slow spin)
 is the chart's own.

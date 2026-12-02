@@ -1,0 +1,32 @@
+#pragma once
+// The boxes shots are tested against, as lists in JSON.
+
+#include "core/error.h"
+#include "games/common/combat/combat.h"
+
+#include <string>
+#include <string_view>
+
+namespace starspeed::games::supply {
+
+/// The most models a file of boxes may list (a model's number is seven bits), boxes to a model,
+/// and enemy species: a reader's bounds.
+constexpr std::size_t hit_boxes_most_models = 128;
+constexpr std::size_t hit_boxes_most_boxes = 64;
+constexpr std::size_t hit_boxes_most_species = 64;
+
+/// Reads the boxes of the models from `text` (the file named `where`):
+///
+///     {"player": [[{"from": [-6, -11, -4], "size": [12, 22, 9]}], []],
+///      "species": [[[{"from": [...], "size": [...]}], ...], ...]}
+///
+/// `player` lists, for each model of the player's own file, its boxes; `species` lists the same
+/// for each enemy species' file. A box is the corner of it with the smallest numbers, `from`, and
+/// its length along each axis, `size` (not below 0), as whole numbers from -32768 to 32767 in the
+/// model's own units and axes. Both keys may be left out. A key not named, a value of the wrong
+/// kind, a number out of range or more models, boxes or species than the bounds above are
+/// refused, naming `where` and the place.
+core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text,
+                                                           const std::string& where);
+
+} // namespace starspeed::games::supply
