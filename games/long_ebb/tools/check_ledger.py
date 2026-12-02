@@ -36,7 +36,11 @@ def check(area):
         with open(full, "rb") as f:
             if hashlib.sha256(f.read()).hexdigest() != entry["sha256"]:
                 problems.append(path + ": hash differs")
-        for needed in [entry["generator"]] + list(entry["inputs"]):
+        # (a file written by hand has no script: its generator is "hand-written", and it names its author)
+        by_hand = entry["generator"] == "hand-written"
+        if by_hand and not entry.get("author"):
+            problems.append(path + ": written by hand, with no author")
+        for needed in ([] if by_hand else [entry["generator"]]) + list(entry["inputs"]):
             if not os.path.isfile(os.path.join(ROOT, needed)):
                 problems.append("%s: needs %s, which is missing" % (path, needed))
         if entry["licence"] != "CC0-1.0":

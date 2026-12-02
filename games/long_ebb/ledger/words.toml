@@ -1,0 +1,86 @@
+# The conversations and the words of the other screens: every shipped file and its SHA-256.
+# These are written by hand, not made by a script. Checked by tools/check_ledger.py words;
+# their content is checked by tools/check_words.py.
+area = "words"
+directories = ["dialog", "words"]
+
+[[file]]
+path = "dialog/warden.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = ["words/warden.json"]
+sha256 = "916807ec57a238a3998894feec39c57ac71b7c5e41c08869f9c943005123ef72"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/vellid.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = ["words/vellid.json"]
+sha256 = "19c833c4953efbf97f2043834d37c5cc76712fede32403c54a91ea31b9130c1d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/orrow.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = ["words/orrow.json"]
+sha256 = "00d3f2c42f8e8f514623995d45ccca9422a320c6337877a16b9edce7b4383d50"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/sesh.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = ["words/sesh.json"]
+sha256 = "49e31a0c43080374a3dca0f3b26c5dfe6d877a4f6d6b06e8646ab56c02e6b262"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/warden.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "75f66a49471058f942593ce7ae14d6512bce7235dcc5ffc1ec0bf5877bea82f8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/vellid.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "042b1b8fff07430556b3170e165d97715bee0cc7bbadd698c591cb996b573b80"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/orrow.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "ff2fb6dec6cd7f4bbc46ba6488fde76cbf0ba3a8421d06440ac515392c76b2a2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/sesh.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "3cfd48061113a32f15e0c702473364975bb5ea99c53fe805e2c1eb3b2c383bba"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/screens.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "80368c0b493b042d507faa14558d46bc534ff82ca3d8768860fb5f9df9c771d9"
+licence = "CC0-1.0"
