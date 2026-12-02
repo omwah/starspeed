@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace starspeed::games::survey {
@@ -66,6 +67,10 @@ mine_result mine(mining_hold& hold, mining_site& site);
 /// colony site, has no count of its own: it is the mined deposit.
 mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* cargo);
 
-void add_mining_serializer(save::component_serializers& serializers);
+/// Saves and loads `mining_hold`. `kinds` says how many kinds of deposit the game has when a saved
+/// game is read: the stock must have a count for each (without it, any length up to the most a
+/// game may declare).
+void add_mining_serializer(save::component_serializers& serializers,
+                           std::function<std::size_t()> kinds = {});
 
 } // namespace starspeed::games::survey

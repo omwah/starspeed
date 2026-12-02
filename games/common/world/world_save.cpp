@@ -1,5 +1,7 @@
 #include "games/common/world/world_save.h"
 
+#include "games/common/json_whole.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,21 +32,27 @@ template <std::size_t N> std::array<std::uint8_t, N> bytes_from_json(const json&
     return a;
 }
 
-/// A system's deposits: a list of as many as a game's layout allows (the bound a reader holds
-/// untrusted input to), each a byte.
-std::vector<std::uint8_t> deposits_from_json(const json& j) {
-    constexpr std::size_t most = 32;
-    if (!j.is_array() || j.size() > most)
-        throw std::runtime_error("expected an array of at most " + std::to_string(most) + " bytes");
+/// A system's deposits: a list of bytes (whole numbers from 0 to 255), as many as the game's
+/// layout has places: exactly that many in the original games' form, up to that many in a game's
+/// own. Without a layout, up to the most a game may declare.
+std::vector<std::uint8_t> deposits_from_json(const json& j, const system_layout* layout) {
+    const std::size_t most = layout ? layout->places : system_layout::most_places;
+    const bool exactly = layout && !layout->declared;
+    if (!j.is_array() || j.size() > most || (exactly && j.size() != most))
+        throw std::runtime_error(std::string("expected an array of ") +
+                                 (exactly ? "" : "at most ") + std::to_string(most) + " bytes");
     std::vector<std::uint8_t> out;
-    for (const auto& b : j)
-        out.push_back(b.get<std::uint8_t>());
+    for (const auto& b : j) {
+        if (!common::is_whole_in(b, 0, 255))
+            throw std::runtime_error("a deposit is a whole number from 0 to 255");
+        out.push_back(static_cast<std::uint8_t>(b.get<int>()));
+    }
     return out;
 }
 
 } // namespace
 
-save::component_serializers world_serializers() {
+save::component_serializers world_serializers(layout_source layout) {
     save::component_serializers s;
     s.add<star_system_info>(
         "star_system_info",
@@ -80,7 +88,9 @@ save::component_serializers world_serializers() {
                 arr.push_back(b);
             return arr;
         },
-        [](const json& j, const entity_index&) { return system_deposits{deposits_from_json(j)}; });
+        [layout](const json& j, const entity_index&) {
+            return system_deposits{deposits_from_json(j, layout ? &layout() : nullptr)};
+        });
     s.add<system_fields>(
         "system_fields",
         [](const system_fields& v, const entity_index&) {
@@ -89,12 +99,24 @@ save::component_serializers world_serializers() {
                 object[name] = value;
             return object;
         },
-        [](const json& j, const entity_index&) {
+        [layout](const json& j, const entity_index&) {
             if (!j.is_object() || j.size() > 16)
                 throw std::runtime_error("expected an object of at most 16 fields");
+            // (A game that declared its fields has those and no others, each within its range.)
+            const system_layout* declared = layout && layout().declared ? &layout() : nullptr;
             system_fields out;
-            for (const auto& [name, value] : j.items())
+            for (const auto& [name, value] : j.items()) {
+                const auto* field = declared ? declared->field(name) : nullptr;
+                if (declared && !field)
+                    throw std::runtime_error("the game has no field '" + name + "'");
+                if (!common::is_whole_in(value, field ? field->least : -2147483647 - 1,
+                                         field ? field->most : 2147483647))
+                    throw std::runtime_error("the field '" + name + "' is not a whole number" +
+                                             (field ? " from " + std::to_string(field->least) +
+                                                          " to " + std::to_string(field->most)
+                                                    : std::string()));
                 out.values[name] = value.get<int>();
+            }
             return out;
         });
     s.add<system_state>(

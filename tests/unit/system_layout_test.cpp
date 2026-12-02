@@ -7,6 +7,7 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/json_whole.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
@@ -488,4 +489,86 @@ TEST(system_layout, an_encounter_looks_at_the_first_nineteen_systems_unless_the_
         data, "encounters.json",
         R"({"clusters": {"2": {"meet_one_in": 2, "pick_modulus": 10, "near_from": 5, "near_radius": 9, "ranges": []}}})"));
     EXPECT_EQ(data.encounters_of(2)->systems_looked_at, 19);
+}
+
+TEST(system_layout, a_saved_game_is_read_by_the_layout_the_game_has) {
+    starspeed::content::cluster c;
+    c.systems.resize(1);
+    c.systems[0].name = "A";
+    c.systems[0].deposits.assign(11, 0xFF);
+    // The originals' layout: exactly eleven places, each a whole number from 0 to 255.
+    const system_layout original = system_layout::original();
+    const auto original_serializers =
+        games::world_serializers([&]() -> const system_layout& { return original; });
+    entt::registry world;
+    games::spawn_cluster(world, c);
+    const auto doc = save::write_save(world, original_serializers, {});
+    const auto reads = [&](const save::component_serializers& serializers,
+                           const save::json& changed) {
+        entt::registry loaded;
+        return save::read_save(changed, serializers, loaded).has_value();
+    };
+    EXPECT_TRUE(reads(original_serializers, doc));
+    const auto with_deposits = [&](const save::json& deposits) {
+        auto changed = doc;
+        for (auto& entity : changed["entities"])
+            if (entity.contains("system_deposits"))
+                entity["system_deposits"] = deposits;
+        return changed;
+    };
+    EXPECT_FALSE(reads(original_serializers, with_deposits(std::vector<int>(10, 1))));
+    EXPECT_FALSE(reads(original_serializers, with_deposits(std::vector<int>(12, 1))));
+    EXPECT_FALSE(reads(original_serializers,
+                       with_deposits(save::json::parse("[1,2,3,4,5,6,7,8,9,10,300]"))));
+    EXPECT_FALSE(
+        reads(original_serializers, with_deposits(save::json::parse("[1,2,3,4,5,6,7,8,9,10,-1]"))));
+    EXPECT_FALSE(reads(original_serializers,
+                       with_deposits(save::json::parse("[1,2,3,4,5,6,7,8,9,10,1.5]"))));
+    EXPECT_TRUE(reads(original_serializers,
+                      with_deposits(save::json::parse("[1,2,3,4,5,6,7,8,9,10,255]"))));
+    // A layout of a game's own: up to its places, and the fields it declared within their ranges.
+    const auto own = layout_of();
+    const auto own_serializers =
+        games::world_serializers([&]() -> const system_layout& { return own; });
+    EXPECT_TRUE(reads(own_serializers, with_deposits(std::vector<int>{})));
+    EXPECT_TRUE(reads(own_serializers, with_deposits(std::vector<int>(3, 1))));
+    EXPECT_FALSE(reads(own_serializers, with_deposits(std::vector<int>(4, 1))));
+    const auto with_fields = [&](const save::json& fields) {
+        auto changed = with_deposits(std::vector<int>(3, 1)); // (as many as the game has places)
+        changed["entities"][0]["system_fields"] = fields;
+        return changed;
+    };
+    EXPECT_TRUE(reads(own_serializers, with_fields(save::json{{"drowns_on", 60}, {"drowned", 1}})));
+    EXPECT_FALSE(reads(own_serializers, with_fields(save::json{{"drowns_on", 61}})));
+    EXPECT_FALSE(reads(own_serializers, with_fields(save::json{{"drowned", -1}})));
+    EXPECT_FALSE(reads(own_serializers, with_fields(save::json{{"drowned", 0.5}})));
+    EXPECT_FALSE(reads(own_serializers, with_fields(save::json{{"other", 1}})));
+    // The stock of a hold has a count for each kind the game has.
+    save::component_serializers mining;
+    games::survey::add_mining_serializer(mining, [&] { return own.kinds.size(); });
+    entt::registry ship;
+    ship.emplace<games::survey::mining_hold>(ship.create(), games::survey::mining_hold{2, {1, 2}});
+    const auto saved = save::write_save(ship, mining, {});
+    EXPECT_TRUE(reads(mining, saved));
+    auto shorter = saved;
+    for (auto& entity : shorter["entities"])
+        if (entity.contains("mining_hold"))
+            entity["mining_hold"]["stock"] = std::vector<int>{1};
+    EXPECT_FALSE(reads(mining, shorter));
+}
+
+TEST(system_layout, a_whole_number_past_what_a_signed_number_holds_is_too_large_not_wrapped) {
+    EXPECT_FALSE(common::is_whole_in(save::json::parse("18446744073709551615"), -5, 5));
+    EXPECT_FALSE(common::is_whole_in(save::json::parse("9223372036854775808"), -5, 5));
+    EXPECT_TRUE(common::is_whole_in(save::json::parse("-5"), -5, 5));
+    EXPECT_FALSE(common::is_whole_in(save::json::parse("2.0"), -5, 5));
+    // The reader of a game's own systems, and of its numbers, refuse it as well.
+    std::string why;
+    system_layout out;
+    EXPECT_FALSE(games::read_system_layout(
+        R"({"places": 18446744073709551615, "kinds": [{"name": "ice"}]})", out, why));
+    games::hooks::game_data data;
+    EXPECT_FALSE(common::add_game_data(
+        data, common::species_fields_file,
+        R"({"aliens": 3, "fields": {"debt": {"min": 18446744073709551615, "max": 200}}})"));
 }

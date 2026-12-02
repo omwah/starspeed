@@ -1,7 +1,9 @@
 #include "games/common/survey/survey.h"
 
 #include <algorithm>
+#include <functional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::survey {
@@ -42,18 +44,20 @@ mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* car
     return result;
 }
 
-void add_mining_serializer(save::component_serializers& serializers) {
+void add_mining_serializer(save::component_serializers& serializers,
+                           std::function<std::size_t()> kinds) {
     serializers.add<mining_hold>(
         "mining_hold",
         [](const mining_hold& h, const entity_index&) {
             return json{{"pods", h.pods}, {"stock", h.stock}};
         },
-        [](const json& j, const entity_index&) {
+        [kinds = std::move(kinds)](const json& j, const entity_index&) {
             mining_hold h;
             h.pods = j.at("pods").get<int>();
             const auto stock = j.at("stock").get<std::vector<int>>();
             constexpr std::size_t most = 16; // (the most kinds of deposit a game may declare)
-            if (stock.size() > most)
+            // (A stock has a count for each kind the game has.)
+            if (stock.size() > most || (kinds && stock.size() != kinds()))
                 throw std::runtime_error("mining stock has the wrong length");
             h.stock = stock;
             return h;
