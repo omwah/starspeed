@@ -163,7 +163,12 @@ void system_screen::mine_next_deposit() {
     if (who == entt::null)
         return;
     auto* kept = env_.world.try_get<survey::mining_hold>(who);
-    auto& hold = kept ? *kept : env_.world.emplace<survey::mining_hold>(who, survey::mining_hold{starting_pods_, {}});
+    if (!kept) {
+        survey::mining_hold fresh;
+        fresh.pods = starting_pods_;
+        kept = &env_.world.emplace<survey::mining_hold>(who, std::move(fresh));
+    }
+    auto& hold = *kept;
     auto& deposits = env_.world.get<system_deposits>(system_);
     // The ship picks the first deposit that has not been mined yet.
     std::size_t slot = deposits.slots.size();
