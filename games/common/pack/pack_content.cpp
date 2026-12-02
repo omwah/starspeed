@@ -328,6 +328,7 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_system_view(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_engine_room(); !ok)
+        return std::unexpected(ok.error());
     if (auto ok = content->read_layouts(); !ok)
         return std::unexpected(ok.error());
     return content;
