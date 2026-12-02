@@ -73,9 +73,10 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         g->glow_shades_[i] = cockpit.glow_shades[i];
     if (cockpit.blink)
         g->blink_tables_ = *cockpit.blink;
-    if (const auto& new_ship = source.ships().new_ship)
+    if (const auto& new_ship = source.ships().new_ship) {
         g->new_ship_ = *new_ship;
-    g->new_model_ = combat::original_ship_model(*new_ship);
+        g->new_model_ = combat::original_ship_model(*new_ship);
+    }
     // The pages' words.
     g->pages_ = source.screens().menus.pages;
 
