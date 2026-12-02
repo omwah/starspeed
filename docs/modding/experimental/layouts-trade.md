@@ -23,7 +23,7 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `value_bar` | the bar under the table: what it clears, its frame, the marker's 13 `marker_places` across and its `marker_y`, and the marker's `light` |
 | `resources` | the resources page: what it clears, its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
 | `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place |
-| `words` | the page's words: titles, the buttons' words, the values view's words, the formats of the lists' rows and the items' names |
+| `words` | the page's words: titles, the buttons' words, the values view's words, the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.

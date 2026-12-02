@@ -162,7 +162,7 @@
         "value_other": {"$ref": "#/$defs/words"},
         "value_valued": {"$ref": "#/$defs/words"},
         "value_offered": {"$ref": "#/$defs/words"},
-        "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad).", "$ref": "#/$defs/words"},
+        "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad, to at most 32 places).", "$ref": "#/$defs/words"},
         "price": {"description": "A row of the species' list: %d the price.", "$ref": "#/$defs/words"},
         "resource_count": {"$ref": "#/$defs/words"},
         "items": {"description": "The 23 items' names, for the caption.", "type": "array", "minItems": 23, "maxItems": 23, "items": {"$ref": "#/$defs/words"}}

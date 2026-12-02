@@ -190,4 +190,12 @@ private:
     int box_wait_ = 13;          ///< ticks until the mark changes colour (the original waits more than 10 of its 60 Hz clock; ours is 70 Hz)
 };
 
+/// The most places a number of the trading page's words is padded to.
+inline constexpr int most_format_width = 32;
+/// `pattern` with its numbers ("%d", "%2d", "%02d": padded to at most `most_format_width`
+/// places) filled with `a`, then `b`.
+std::string fill_trade_format(const std::string& pattern, int a, int b);
+/// What is wrong with `pattern` as a format of the trading page's words (empty: nothing).
+std::string trade_format_problem(const std::string& pattern);
+
 } // namespace starspeed::games::screens

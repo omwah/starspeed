@@ -447,6 +447,32 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_EQ(bad.error().message, "layouts/trade.json: is not JSON");
 }
 
+TEST(trade_page_record, refuses_a_number_padded_past_32_places_naming_the_place) {
+    const auto good = record_json(test_assets(test_layout()));
+    for (const char* key : {"count", "price", "resource_count"}) {
+        for (const char* format : {"%33d", "%999999999d", "%0099999999999999999999d"}) {
+            auto j = good;
+            j["words"][key] = format;
+            const auto read = games::screens::read_trade_page_record(j.dump(), "layouts/trade.json");
+            ASSERT_FALSE(read) << key << " " << format;
+            EXPECT_EQ(read.error().message, std::string("layouts/trade.json: words.") + key +
+                                                ": a number is padded to at most 32 places");
+        }
+        auto j = good;
+        j["words"][key] = "%32d of %02d";
+        EXPECT_TRUE(games::screens::read_trade_page_record(j.dump(), "layouts/trade.json")) << key;
+    }
+}
+
+TEST(trade_page_record, a_number_is_padded_to_at_most_32_places_however_it_is_written) {
+    using games::screens::fill_trade_format;
+    EXPECT_EQ(fill_trade_format("%d and %2d", 7, 3), "7 and  3");
+    EXPECT_EQ(fill_trade_format("%02d", 4, 0), "04");
+    EXPECT_EQ(fill_trade_format("%32d", 5, 0), std::string(31, ' ') + "5");
+    EXPECT_EQ(fill_trade_format("%999999999d", 5, 0), std::string(31, ' ') + "5");
+    EXPECT_EQ(fill_trade_format("%099999999999999999999d", 5, 0), std::string(31, '0') + "5");
+}
+
 TEST(trade_page_record, a_pack_gives_its_trading_page_and_the_catalogue_wants_prices_too) {
     const auto a = test_assets(test_layout());
     vfs::vfs files;

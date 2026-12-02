@@ -32,32 +32,6 @@ content::image slice(const content::image& from, const render::rect& r) {
     return slice_of(from, r.x, r.y, r.w, r.h);
 }
 
-/// The original's formats take up to two numbers: "%d", "%2d", "%02d" among other words.
-std::string fill_format(const std::string& pattern, int a, int b) {
-    std::string out;
-    int next = 0;
-    for (std::size_t i = 0; i < pattern.size(); ++i) {
-        if (pattern[i] != '%') {
-            out += pattern[i];
-            continue;
-        }
-        ++i;
-        bool zero = false;
-        int width = 0;
-        if (i < pattern.size() && pattern[i] == '0')
-            zero = true, ++i;
-        while (i < pattern.size() && pattern[i] >= '0' && pattern[i] <= '9')
-            width = width * 10 + (pattern[i++] - '0');
-        if (i >= pattern.size() || pattern[i] != 'd')
-            break;
-        std::string digits = std::to_string(next++ == 0 ? a : b);
-        while (static_cast<int>(digits.size()) < width)
-            digits.insert(digits.begin(), zero ? '0' : ' ');
-        out += digits;
-    }
-    return out;
-}
-
 /// How far the value marker moves either way from its middle place (the rules' 13 places).
 constexpr int marker_reach = 6;
 /// The resources page's click areas before its lists' rows: its buttons.
@@ -150,7 +124,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         r.draw_sprite(v, slot.x0, slot.y0, picture(item));
         put_text(
             slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-            fill_format(assets_.count_format, s.session->available(item),
+            fill_trade_format(assets_.count_format, s.session->available(item),
                         static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
                             item)]))); // (the original shows a price as a signed byte)
     }
@@ -166,7 +140,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const auto& slot = l.right_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, picture(item));
         put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-                 fill_format(assets_.price_format,
+                 fill_trade_format(assets_.price_format,
                              static_cast<std::int8_t>(
                                  s.session->prices().sells[static_cast<std::size_t>(item)]),
                              0));
@@ -291,7 +265,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
         t.fg = static_cast<render::color_index>(l.colours.text);
         r.draw_text(
             v, assets_.label_font, t, at.x + page.text.x, at.y + page.text.y,
-            fill_format(assets_.resource_count_format, have,
+            fill_trade_format(assets_.resource_count_format, have,
                         static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
                             item)]))); // (the original shows a price as a signed byte)
     }
@@ -841,6 +815,47 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     if (viewing_ && *viewing_ < shown_.size())
         st.values = trade_page::values_view{shown_[*viewing_].name, &shown_[*viewing_].prices, values_of_resources_};
     page_->draw(ctx.renderer, st);
+}
+
+// The formats take up to two numbers: "%d", "%2d", "%02d" among other words. (A width past the
+// most is taken as the most, however many digits it is written with.)
+std::string fill_trade_format(const std::string& pattern, int a, int b) {
+    std::string out;
+    int next = 0;
+    for (std::size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern[i] != '%') {
+            out += pattern[i];
+            continue;
+        }
+        ++i;
+        bool zero = false;
+        int width = 0;
+        if (i < pattern.size() && pattern[i] == '0')
+            zero = true, ++i;
+        while (i < pattern.size() && pattern[i] >= '0' && pattern[i] <= '9')
+            width = std::min(width * 10 + (pattern[i++] - '0'), most_format_width);
+        if (i >= pattern.size() || pattern[i] != 'd')
+            break;
+        std::string digits = std::to_string(next++ == 0 ? a : b);
+        while (static_cast<int>(digits.size()) < width)
+            digits.insert(digits.begin(), zero ? '0' : ' ');
+        out += digits;
+    }
+    return out;
+}
+
+std::string trade_format_problem(const std::string& pattern) {
+    for (std::size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern[i] != '%')
+            continue;
+        int width = 0;
+        for (++i; i < pattern.size() && pattern[i] >= '0' && pattern[i] <= '9'; ++i)
+            width = std::min(width * 10 + (pattern[i] - '0'), most_format_width + 1);
+        if (width > most_format_width)
+            return "a number is padded to at most " + std::to_string(most_format_width) +
+                   " places";
+    }
+    return {};
 }
 
 } // namespace starspeed::games::screens

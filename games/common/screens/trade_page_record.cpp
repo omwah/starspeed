@@ -87,6 +87,16 @@ public:
     int size(const json& in, const std::string& at) { return number(in, at, 0, coordinate_limit); }
     int colour(const json& in, const std::string& at) { return number(in, at, 0, 255); }
 
+    /// Words with numbers in them, each padded to at most `most_format_width` places.
+    std::string format(const json& in, const std::string& at) {
+        auto out = words(in, at);
+        if (failed())
+            return {};
+        if (const auto problem = trade_format_problem(out); !problem.empty())
+            return refuse(at, problem), std::string{};
+        return out;
+    }
+
     /// Words of at most `max_word` bytes; a picture's or font's name must be plain.
     std::string words(const json& in, const std::string& at, bool name = false) {
         if (failed())
@@ -410,9 +420,9 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     a.value_other = r.words(w.at("value_other"), "words.value_other");
     a.value_valued = r.words(w.at("value_valued"), "words.value_valued");
     a.value_offered = r.words(w.at("value_offered"), "words.value_offered");
-    a.count_format = r.words(w.at("count"), "words.count");
-    a.price_format = r.words(w.at("price"), "words.price");
-    a.resource_count_format = r.words(w.at("resource_count"), "words.resource_count");
+    a.count_format = r.format(w.at("count"), "words.count");
+    a.price_format = r.format(w.at("price"), "words.price");
+    a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
     a.item_names = r.word_list(w.at("items"), "words.items", trade::item_count);
 }
 
