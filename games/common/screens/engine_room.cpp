@@ -15,6 +15,61 @@ bool inside(const engine_room_layout::box& b, int x, int y) {
     return x >= b.x0 && y >= b.y0 && x <= b.x1 && y <= b.y1;
 }
 
+/// The original games' ship, as the room has always read it.
+struct original_view final : engine_room::ship_view {
+    explicit original_view(const combat::ship_systems& s) : ship(s) {}
+    int kind(int g, int s) const override { return ship.fitted_at(g, s); }
+    bool working(int g, int s) const override { return ship.working_at(g, s) != 0; }
+    bool hit(int g, int s) const override { return ship.stamp_at(g, s) != 0; }
+    int spare(int column, int row) const override {
+        return ship
+            .spares[static_cast<std::size_t>(row * engine_room_layout::spare_columns + column)];
+    }
+    // (The last column is the armour reserve, which is not turned.)
+    int turning() const override { return engine_room_layout::spare_columns - 1; }
+    const combat::ship_systems& ship;
+};
+
+/// A ship of the game's own shape: a group for each bay, a column of spares for each of its parts
+/// (one row each).
+struct declared_view final : engine_room::ship_view {
+    explicit declared_view(const combat::declared_ship& s, int columns)
+        : ship(s), column_count(columns) {}
+    bool in_range(int g, int s) const {
+        return g >= 0 && g < ship.bay_count() && s >= 0 &&
+               s < static_cast<int>(ship.bays[static_cast<std::size_t>(g)].size());
+    }
+    int kind(int g, int s) const override {
+        if (!in_range(g, s))
+            return 0;
+        const int part = ship.bays[static_cast<std::size_t>(g)][static_cast<std::size_t>(s)].part;
+        if (part < 0)
+            return 0;
+        const auto& takes = ship.layout->bays[static_cast<std::size_t>(g)]
+                                .sockets[static_cast<std::size_t>(s)]
+                                .takes;
+        const auto at = std::ranges::find(takes, part);
+        return at == takes.end() ? 1 : 1 + static_cast<int>(at - takes.begin());
+    }
+    bool working(int g, int s) const override {
+        return in_range(g, s) &&
+               ship.bays[static_cast<std::size_t>(g)][static_cast<std::size_t>(s)].working;
+    }
+    bool hit(int g, int s) const override {
+        return in_range(g, s) &&
+               ship.bays[static_cast<std::size_t>(g)][static_cast<std::size_t>(s)].hit;
+    }
+    int spare(int column, int row) const override {
+        if (row != 0 || column < 0 || column >= static_cast<int>(ship.layout->parts.size()))
+            return 0;
+        return ship
+            .spares[static_cast<std::size_t>(ship.layout->parts[static_cast<std::size_t>(column)])];
+    }
+    int turning() const override { return column_count; }
+    const combat::declared_ship& ship;
+    int column_count;
+};
+
 } // namespace
 
 engine_room::engine_room(assets a) : assets_(std::move(a)) {
@@ -37,6 +92,7 @@ engine_room::animation engine_room::start() const {
     animation a;
     for (const auto& l : assets_.lists)
         a.position.push_back(l.start);
+    a.row.assign(assets_.columns.size(), 0);
     return a;
 }
 
@@ -60,12 +116,22 @@ void engine_room::sprite_b(render::renderer& r, int index, int x, int y) const {
 }
 
 void engine_room::turn_spares(const combat::ship_systems& ship, animation& an) const {
-    for (int c = 0; c < spare_columns - 1; ++c) {
+    turn_view(original_view(ship), an);
+}
+
+void engine_room::turn_spares(const combat::declared_ship& ship, animation& an) const {
+    turn_view(declared_view(ship, static_cast<int>(assets_.columns.size())), an);
+}
+
+void engine_room::turn_view(const ship_view& ship, animation& an) const {
+    an.row.resize(assets_.columns.size());
+    const int rows = assets_.rows;
+    for (int c = 0; c < ship.turning() && c < static_cast<int>(an.row.size()); ++c) {
         auto& row = an.row[static_cast<std::size_t>(c)];
-        if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] == 0)
-            for (int t = 0; t < 3; ++t) {
-                row = (row + 1) % spare_rows;
-                if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] != 0)
+        if (ship.spare(c, row) == 0)
+            for (int t = 0; t < rows; ++t) {
+                row = (row + 1) % rows;
+                if (ship.spare(c, row) != 0)
                     break;
             }
     }
@@ -73,6 +139,17 @@ void engine_room::turn_spares(const combat::ship_systems& ship, animation& an) c
 
 void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, animation& an, int pointer_x,
                        int pointer_y) const {
+    draw_view(r, original_view(ship), an, pointer_x, pointer_y);
+}
+
+void engine_room::draw(render::renderer& r, const combat::declared_ship& ship, animation& an,
+                       int pointer_x, int pointer_y) const {
+    draw_view(r, declared_view(ship, static_cast<int>(assets_.columns.size())), an, pointer_x,
+              pointer_y);
+}
+
+void engine_room::draw_view(render::renderer& r, const ship_view& ship, animation& an,
+                            int pointer_x, int pointer_y) const {
     const auto v = whole_screen();
     r.clear(0, static_cast<render::color_index>(assets_.clear));
     if (assets_.backdrop)
@@ -89,9 +166,9 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
         return at < l.frames.size() ? l.frames[at] : -1;
     };
     for (const auto& s : assets_.board) {
-        const int kind = ship.fitted_at(s.group, s.slot);
-        const bool working = ship.working_at(s.group, s.slot) != 0;
-        const bool hit = ship.stamp_at(s.group, s.slot) != 0;
+        const int kind = ship.kind(s.group, s.slot);
+        const bool working = ship.working(s.group, s.slot);
+        const bool hit = ship.hit(s.group, s.slot);
         const bool present = s.only_one ? kind == 1 : kind != 0;
         if (!present) {
             if (s.flash >= 0 && static_cast<std::size_t>(s.flash) < an.flash.size()) {
@@ -126,10 +203,10 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
         an.lights = 0;
     an.advance(assets_);
     // The spares.
-    for (int c = 0; c < spare_columns; ++c) {
+    an.row.resize(assets_.columns.size());
+    for (int c = 0; c < static_cast<int>(assets_.columns.size()); ++c) {
         const int row = an.row[static_cast<std::size_t>(c)];
-        const int cell = c + row * spare_columns;
-        if (ship.spares[static_cast<std::size_t>(cell)] == 0)
+        if (ship.spare(c, row) == 0)
             continue;
         const auto& shown =
             assets_.columns[static_cast<std::size_t>(c)].cells[static_cast<std::size_t>(row)];
@@ -151,9 +228,11 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
         for (int t = 0; t < tier_count; ++t) {
             // (A column that follows its row lists the count of the row it is turned to.)
             const int row = column.follows_row ? an.row[static_cast<std::size_t>(here.column)] : t;
-            const int count = ship.spares[static_cast<std::size_t>(row * spare_columns + here.column)];
+            const int count = ship.spare(here.column, row);
             const auto& tier = column.tiers[static_cast<std::size_t>(t)];
-            const bool shown = tier_count == 1 || an.row[static_cast<std::size_t>(std::min(here.column, spare_columns - 2))] == t;
+            const bool shown =
+                tier_count == 1 ||
+                an.row[static_cast<std::size_t>(std::min(here.column, ship.turning() - 1))] == t;
             say(listing.at.x, listing.at.y + listing.step * t,
                 std::to_string(count) + listing.separator + (count == 1 ? tier.one : tier.many),
                 shown ? listing.shown_colour : listing.colour);
@@ -180,13 +259,13 @@ std::pair<int, int> engine_room::flash_slot(int flash) const {
 engine_room::target engine_room::at(int x, int y) const {
     // The groups are tried in the record's order.
     for (const int g : assets_.pick_order) {
-        if (g < 0 || g >= engine_room_layout::groups)
+        if (g < 0 || g >= static_cast<int>(assets_.picks.size()))
             continue;
         for (const auto& p : assets_.picks[static_cast<std::size_t>(g)])
             if (inside(p.area, x, y))
                 return {target::kind::slot, g, p.slot, p.column};
     }
-    for (int c = 0; c < spare_columns; ++c) {
+    for (int c = 0; c < static_cast<int>(assets_.columns.size()); ++c) {
         const auto& area = assets_.columns[static_cast<std::size_t>(c)].area;
         if (area && inside(*area, x, y))
             return {target::kind::spares, 0, 0, c};
@@ -198,6 +277,9 @@ cues::name engine_room::click(combat::ship_systems& ship, animation& an, sources
                               int y) const {
     const auto hit = at(x, y);
     if (hit.what == target::kind::slot) {
+        if (hit.column < 0 ||
+            hit.column >= spare_columns) // (a column of a record for another ship)
+            return {};
         auto& fitted = ship.fitted_at(hit.group, hit.slot);
         auto& source = from[static_cast<std::size_t>(hit.group)][static_cast<std::size_t>(hit.slot)];
         const auto column = static_cast<std::size_t>(hit.column);
@@ -236,14 +318,64 @@ cues::name engine_room::click(combat::ship_systems& ship, animation& an, sources
         // The column's next row that has something in it.
         auto& row = an.row[static_cast<std::size_t>(hit.column)];
         int next = row;
-        for (int t = 0; t < 3; ++t) {
-            next = (next + 1) % spare_rows;
+        for (int t = 0; t < assets_.rows; ++t) {
+            next = (next + 1) % assets_.rows;
             if (ship.spares[static_cast<std::size_t>(next) * spare_columns + static_cast<std::size_t>(hit.column)] != 0) {
                 row = next;
                 break;
             }
         }
     }
+    return {};
+}
+
+cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x, int y) const {
+    const auto hit = at(x, y);
+    if (hit.what == target::kind::slot) {
+        if (hit.group >= ship.bay_count() ||
+            hit.slot >= static_cast<int>(ship.bays[static_cast<std::size_t>(hit.group)].size()))
+            return {};
+        auto& socket =
+            ship.bays[static_cast<std::size_t>(hit.group)][static_cast<std::size_t>(hit.slot)];
+        if (socket.part >= 0) {
+            // The part goes back to the spares.
+            auto& count = ship.spares[static_cast<std::size_t>(socket.part)];
+            count = std::min(count + 1, combat::ship_shape::most_count);
+            socket.part = -1;
+            socket.hit = false;
+            ship.refresh();
+            return cues::confirm;
+        }
+        const auto& takes = ship.layout->bays[static_cast<std::size_t>(hit.group)]
+                                .sockets[static_cast<std::size_t>(hit.slot)]
+                                .takes;
+        int part = -1;
+        if (hit.column >= 0 && hit.column < static_cast<int>(ship.layout->parts.size())) {
+            part = ship.layout->parts[static_cast<std::size_t>(hit.column)];
+            if (std::ranges::find(takes, part) == takes.end()) {
+                ship.refresh();
+                return cues::refused; // (the socket does not take that part)
+            }
+        } else if (hit.column < 0) {
+            for (const int candidate : takes)
+                if (ship.spares[static_cast<std::size_t>(candidate)] > 0) {
+                    part = candidate;
+                    break;
+                }
+        }
+        if (part < 0 || ship.spares[static_cast<std::size_t>(part)] <= 0) {
+            socket.hit = false;
+            ship.refresh();
+            return cues::refused;
+        }
+        --ship.spares[static_cast<std::size_t>(part)];
+        socket.part = part;
+        socket.hit = false;
+        ship.refresh();
+        return cues::confirm;
+    }
+    // (A ship's parts have one row of spares: a column has nothing to turn to.)
+    (void)an;
     return {};
 }
 
@@ -255,6 +387,20 @@ engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room,
     for (std::size_t i = 0; i < animation_.flash.size(); ++i)
         animation_.flash[i] = ship.flash[i];
     room_->turn_spares(ship, animation_);
+}
+
+engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room,
+                                       combat::ship_model& ship, std::function<void()> on_leave)
+    : room_(std::move(room)), ship_(ship.systems()), declared_(ship.declared()),
+      on_leave_(std::move(on_leave)), animation_(room_->start()),
+      pointer_x_(room_->data().pointer_start.x), pointer_y_(room_->data().pointer_start.y) {
+    if (ship_) {
+        for (std::size_t i = 0; i < animation_.flash.size(); ++i)
+            animation_.flash[i] = ship_->flash[i];
+        room_->turn_spares(*ship_, animation_);
+    } else if (declared_) {
+        room_->turn_spares(*declared_, animation_);
+    }
 }
 
 ui::screen_action engine_room_screen::leave() {
@@ -280,19 +426,31 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         pointer_y_ = std::max(pointer_y_ - step, 0);
     if (ctx.input.pressed("ui.down"))
         pointer_y_ = std::min(pointer_y_ + step, space.height - 1);
-    room_->turn_spares(*ship_, animation_);
-    if (ctx.input.pressed("ui.select"))
-        if (const auto sound =
-                room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_);
-            !sound.empty())
+    const auto turn = [&] {
+        if (ship_)
+            room_->turn_spares(*ship_, animation_);
+        else if (declared_)
+            room_->turn_spares(*declared_, animation_);
+    };
+    turn();
+    if (ctx.input.pressed("ui.select")) {
+        const auto sound =
+            ship_       ? room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_)
+            : declared_ ? room_->click(*declared_, animation_, pointer_x_, pointer_y_)
+                        : cues::name{};
+        if (!sound.empty())
             ctx.play(sound);
-    room_->turn_spares(*ship_, animation_);
+    }
+    turn();
     return ui::screen_action::none();
 }
 
 void engine_room_screen::draw(ui::screen_context& ctx) {
     ctx.renderer.set_palette(0, room_->palette().colors);
-    room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);
+    if (ship_)
+        room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);
+    else if (declared_)
+        room_->draw(ctx.renderer, *declared_, animation_, pointer_x_, pointer_y_);
 }
 
 } // namespace starspeed::games::screens

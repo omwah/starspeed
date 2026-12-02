@@ -584,13 +584,18 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
 
 std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
                                                        std::function<void()> on_leave) {
-    // (The engine room is laid out for the original games' ship: another ship has none yet.)
-    if (!ship_part().engine_ui || !ship.systems())
+    // (The room is laid out for the original games' ship, or for the game's own: a ship the room
+    // was not laid out for has none.)
+    if (!ship_part().engine_ui)
+        return nullptr;
+    if (ship.declared()
+            ? !data().ship_layout || !ship_part().engine_ui->fits(*data().ship_layout).empty()
+            : !ship.systems())
         return nullptr;
     if (!ship_part().engine_room)
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
-    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, *ship.systems(),
+    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
                                                          std::move(on_leave));
 }
 

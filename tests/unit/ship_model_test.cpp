@@ -9,6 +9,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/ship_mirror.h"
 #include "games/common/campaign/subsystem_services.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/combat/ship_model.h"
@@ -1289,6 +1290,28 @@ TEST(ship_model, a_cockpit_flies_and_draws_with_a_ship_of_the_games_own_shape) {
         screen.draw(ctx);
     }
     EXPECT_EQ(screen.ship_model().turret().mode, 2);
+}
+
+TEST(ship_mirror, a_ship_with_more_parts_than_the_originals_is_mirrored_in_every_cell) {
+    trade::ship_cargo cargo;
+    survey::mining_hold hold;
+    // Sixty parts, where the originals' ship has thirty-three cells and eighteen components.
+    std::vector<std::int16_t> cells(60);
+    cells[50] = 7;
+    std::array<std::size_t, trade::component_count> places{};
+    for (std::size_t i = 0; i < places.size(); ++i)
+        places[i] = i;
+    common::ship_mirror mirror;
+    const common::ship_stores stores{cargo, hold, cells, places};
+    common::ship_mirror::variables vars;
+    mirror.load(vars, stores);
+    // (Two bytes to a cell, in rows of eleven: cell 50 is the second byte of the tenth row.)
+    ASSERT_EQ(vars.count("hs_spare.9.1"), 1u);
+    EXPECT_EQ(vars.at("hs_spare.9.1"), 7);
+    vars.at("hs_spare.9.1") += 2;
+    mirror.store(vars, stores);
+    EXPECT_EQ(cells[50], 9);
+    EXPECT_EQ(cells[49], 0);
 }
 
 } // namespace

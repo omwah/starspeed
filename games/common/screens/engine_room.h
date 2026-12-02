@@ -2,6 +2,8 @@
 
 #include "content/content.h"
 #include "games/common/audio/cue_names.h"
+#include "games/common/combat/ship_model.h"
+#include "games/common/combat/ship_shape.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/screens/engine_room_layout.h"
 #include "games/common/ui/screen.h"
@@ -36,10 +38,22 @@ public:
     struct animation {
         std::vector<int> position; ///< the frame each list is at
         int lights = 0;
-        std::array<int, spare_columns> row{};
+        std::vector<int> row = std::vector<int>(spare_columns); ///< for each column of spares
         std::array<int, engine_room_layout::flash_places>
             flash{}; ///< the places that can be lit up (0: plain)
         void advance(const assets& a);
+    };
+
+    /// What the room reads of a ship, whatever its shape: the kind fitted at a place of a group
+    /// (0: none), whether it works and whether it was hit, the spares of a row of a column, and how
+    /// many of the first columns of spares turn to their next row that has something in it.
+    struct ship_view {
+        virtual ~ship_view() = default;
+        virtual int kind(int group, int slot) const = 0;
+        virtual bool working(int group, int slot) const = 0;
+        virtual bool hit(int group, int slot) const = 0;
+        virtual int spare(int column, int row) const = 0;
+        virtual int turning() const = 0;
     };
 
     explicit engine_room(assets a);
@@ -55,6 +69,12 @@ public:
     /// listed).
     void draw(render::renderer& r, const combat::ship_systems& ship, animation& a, int pointer_x = -1,
               int pointer_y = -1) const;
+    /// The same for a ship of the game's own shape: a group for each bay, a column of spares for
+    /// each part the record shows. A socket's kind is 1 plus the place of the part fitted among
+    /// those the socket takes (so a `kinds` place shows one picture for each of its first three).
+    void turn_spares(const combat::declared_ship& ship, animation& a) const;
+    void draw(render::renderer& r, const combat::declared_ship& ship, animation& a,
+              int pointer_x = -1, int pointer_y = -1) const;
 
     /// What is under the pointer: a place a fitting goes (the group, the slot and the column of spares it takes
     /// from) or a column of spares.
@@ -68,11 +88,19 @@ public:
     /// A click at a point: a place is filled from the spares (or emptied into them), or a column of spares is turned
     /// to its next row. Returns the sound to make (0: none).
     cues::name click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
+    /// A click for a ship of the game's own shape: a socket that holds a part gives it back to the
+    /// spares; an empty one takes the part of its pick's column (when the pick names none, the
+    /// first part it takes that the hold has), and refuses one it does not take or has none of (the
+    /// refusal's sound). A column of spares is turned as before (one row has nothing to turn).
+    cues::name click(combat::declared_ship& ship, animation& a, int x, int y) const;
     /// Which fitting is the one that is lit up (one of the board's places that can be), as group
     /// and slot.
     std::pair<int, int> flash_slot(int flash) const;
 
 private:
+    void turn_view(const ship_view& ship, animation& a) const;
+    void draw_view(render::renderer& r, const ship_view& ship, animation& a, int pointer_x,
+                   int pointer_y) const;
     assets assets_;
     std::vector<content::image> a_, b_;
     render::view whole_screen() const;
@@ -87,6 +115,9 @@ public:
     std::string_view name() const override { return "engine_room"; }
     engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
                        std::function<void()> on_leave = nullptr);
+    /// The room of a ship of any shape (the original games' or a game's own).
+    engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_model& ship,
+                       std::function<void()> on_leave = nullptr);
     /// The space of the room's record.
     core::layout_space layout() const override { return room_->data().space; }
     ui::screen_action update(ui::screen_context& ctx) override;
@@ -94,7 +125,8 @@ public:
 
 private:
     std::shared_ptr<const engine_room> room_;
-    combat::ship_systems* ship_;
+    combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or
+    combat::declared_ship* declared_ = nullptr; ///< a ship of the game's own shape
     std::function<void()> on_leave_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from

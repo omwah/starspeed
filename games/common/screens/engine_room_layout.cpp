@@ -110,17 +110,18 @@ bool picture_of(int n, std::size_t count) {
     return n >= 0 && static_cast<std::size_t>(n) < count;
 }
 
-core::result<layout> read(const json& in, const std::string& file) {
+core::result<layout> read(const json& in, const std::string& file, bool own_ship) {
     reader rd(file);
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(in, {"space",       "shape",        "pictures",       "font",      "clear",
-                     "backdrop_at", "cuts_a",       "cuts_b",         "offset_a",  "offset_b",
-                     "lists",       "board",        "flash_pictures", "lights",    "columns",
-                     "picks",       "pick_order",   "zones",          "zone_name", "listing",
-                     "key_step",    "pointer_start"},
-                "") ||
+    if (!r.keys(
+            in,
+            {"space",          "shape",   "pictures", "font",          "clear",      "backdrop_at",
+             "cuts_a",         "cuts_b",  "offset_a", "offset_b",      "lists",      "board",
+             "flash_pictures", "lights",  "columns",  "picks",         "pick_order", "zones",
+             "zone_name",      "listing", "key_step", "pointer_start", "rows"},
+            "") ||
         !r.space(in, out.space, ""))
         return failed();
     // The pictures and the font, by name.
@@ -179,10 +180,12 @@ core::result<layout> read(const json& in, const std::string& file) {
                         {"group", "slot", "at", "ghost", "style", "checked", "only_one", "flash",
                          "lists", "picture", "line"},
                         at) ||
-                !r.number(p, "group", 0, layout::groups - 1, made.group, at, true))
+                !r.number(p, "group", 0, (own_ship ? layout::most_groups : layout::groups) - 1,
+                          made.group, at, true))
                 return false;
             const int slots =
-                combat::ship_systems::group_size[static_cast<std::size_t>(made.group)];
+                own_ship ? layout::most_slots
+                         : combat::ship_systems::group_size[static_cast<std::size_t>(made.group)];
             if (!r.number(p, "slot", 0, slots - 1, made.slot, at, true) ||
                 !rd.point(p, "at", made.at, at) ||
                 !r.number(p, "ghost", -1, most_pictures - 1, made.ghost, at) ||
@@ -262,12 +265,23 @@ core::result<layout> read(const json& in, const std::string& file) {
         return failed();
     if (!picture_of(out.lights.off, a_count) || !picture_of(out.lights.on, a_count))
         return r.fail("lights", "'off' and 'on' must be pictures of 'cuts_a'"), failed();
-    // The columns of spares.
+    // The columns of spares (the original games' room has eleven, of three rows).
+    out.rows = own_ship ? 1 : layout::spare_rows;
+    if (!r.number(in, "rows", own_ship ? 1 : layout::spare_rows, layout::spare_rows, out.rows, ""))
+        return failed();
     const auto columns = in.find("columns");
-    if (columns == in.end() || !columns->is_array() ||
-        columns->size() != static_cast<std::size_t>(layout::spare_columns))
-        return r.fail("", "'columns' must be a list of " + std::to_string(layout::spare_columns)),
+    const std::size_t most_columns =
+        static_cast<std::size_t>(own_ship ? layout::most_columns : layout::spare_columns);
+    if (columns == in.end() || !columns->is_array() || columns->size() > most_columns ||
+        columns->empty() || (!own_ship && columns->size() != most_columns))
+        return r.fail("", own_ship ? "'columns' must be a list of 1 to " +
+                                         std::to_string(layout::most_columns)
+                                   : "'columns' must be a list of " +
+                                         std::to_string(layout::spare_columns)),
                failed();
+    out.columns.assign(columns->size(), {});
+    for (auto& column : out.columns)
+        column.cells.assign(static_cast<std::size_t>(out.rows), std::nullopt);
     for (std::size_t c = 0; c < columns->size(); ++c) {
         const auto& in_column = (*columns)[c];
         const std::string at = "columns " + std::to_string(c);
@@ -281,9 +295,8 @@ core::result<layout> read(const json& in, const std::string& file) {
             column.area = area;
         }
         if (const auto cells = in_column.find("cells"); cells != in_column.end()) {
-            if (!cells->is_array() || cells->size() != static_cast<std::size_t>(layout::spare_rows))
-                return r.fail(at, "'cells' must be a list of " +
-                                      std::to_string(layout::spare_rows) +
+            if (!cells->is_array() || cells->size() != static_cast<std::size_t>(out.rows))
+                return r.fail(at, "'cells' must be a list of " + std::to_string(out.rows) +
                                       " (null for a row not shown)"),
                        failed();
             for (std::size_t row = 0; row < cells->size(); ++row) {
@@ -302,7 +315,7 @@ core::result<layout> read(const json& in, const std::string& file) {
                 column.cells[row] = made;
             }
         }
-        if (!rd.list(in_column, "tiers", static_cast<std::size_t>(layout::spare_rows), at, false,
+        if (!rd.list(in_column, "tiers", static_cast<std::size_t>(out.rows), at, false,
                      [&](const json& t, const std::string& tier_at) {
                          layout::tier made;
                          if (!r.keys(t, {"one", "many"}, at + " " + tier_at) ||
@@ -320,12 +333,17 @@ core::result<layout> read(const json& in, const std::string& file) {
     // Where the fittings are picked, and in which order the groups are tried.
     const auto picks = in.find("picks");
     if (picks == in.end() || !picks->is_array() ||
-        picks->size() != static_cast<std::size_t>(layout::groups))
-        return r.fail("", "'picks' must be a list of " + std::to_string(layout::groups) +
-                              " lists, one for each group"),
+        (own_ship ? picks->empty() || picks->size() > static_cast<std::size_t>(layout::most_groups)
+                  : picks->size() != static_cast<std::size_t>(layout::groups)))
+        return r.fail("", own_ship ? "'picks' must be a list of 1 to " +
+                                         std::to_string(layout::most_groups) +
+                                         " lists, one for each group"
+                                   : "'picks' must be a list of " + std::to_string(layout::groups) +
+                                         " lists, one for each group"),
                failed();
+    out.picks.assign(picks->size(), {});
     for (std::size_t g = 0; g < picks->size(); ++g) {
-        const int slots = combat::ship_systems::group_size[g];
+        const int slots = own_ship ? layout::most_slots : combat::ship_systems::group_size[g];
         const auto& group = (*picks)[g];
         const std::string at = "picks " + std::to_string(g);
         if (!group.is_array() || group.size() > static_cast<std::size_t>(slots))
@@ -337,21 +355,28 @@ core::result<layout> read(const json& in, const std::string& file) {
             if (!r.keys(group[i], {"area", "slot", "column"}, pick_at) ||
                 !rd.box(group[i], "area", made.area, pick_at) ||
                 !r.number(group[i], "slot", 0, slots - 1, made.slot, pick_at, true) ||
-                !r.number(group[i], "column", 0, layout::spare_columns - 1, made.column, pick_at,
-                          true))
+                !r.number(group[i], "column", own_ship ? -1 : 0,
+                          static_cast<int>(out.columns.size()) - 1, made.column, pick_at, true))
                 return failed();
             out.picks[g].push_back(made);
         }
     }
+    const int group_total = static_cast<int>(out.picks.size());
+    out.pick_order.resize(out.picks.size());
+    for (int g = 0; g < group_total; ++g)
+        out.pick_order[static_cast<std::size_t>(g)] = g;
+    if (!own_ship)
+        out.pick_order = {0, 1, 2, 3, 4};
     if (in.contains("pick_order")) {
         std::vector<int> order;
-        if (!rd.numbers(in, "pick_order", layout::groups, 0, layout::groups - 1, order, ""))
+        if (!rd.numbers(in, "pick_order", static_cast<std::size_t>(group_total), 0, group_total - 1,
+                        order, ""))
             return failed();
         auto sorted = order;
         std::ranges::sort(sorted);
         if (std::ranges::adjacent_find(sorted) != sorted.end())
             return r.fail("", "'pick_order' must name each group once"), failed();
-        std::ranges::copy(order, out.pick_order.begin());
+        out.pick_order = order;
     }
     // The words: the named parts of the board, and the listing of a column.
     if (!rd.list(in, "zones", most_places, "", false, [&](const json& z, const std::string& at) {
@@ -392,11 +417,45 @@ core::result<layout> read(const json& in, const std::string& file) {
 } // namespace
 
 core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
-                                                         const std::string& file) {
+                                                         const std::string& file, bool own_ship) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return core::fail(core::errc::invalid, file + ": is not JSON");
-    return read(in, file);
+    return read(in, file, own_ship);
+}
+
+std::string engine_room_layout::fits(const combat::ship_layout& ship) const {
+    const int bays = static_cast<int>(ship.bays.size());
+    if (rows != 1)
+        return "a ship's parts have one row of spares, not " + std::to_string(rows);
+    if (columns.size() > ship.parts.size())
+        return "there are " + std::to_string(columns.size()) +
+               " columns of spares, and the ship fits only " + std::to_string(ship.parts.size()) +
+               " parts";
+    if (static_cast<int>(picks.size()) != bays)
+        return "there are picks for " + std::to_string(picks.size()) +
+               " groups, and the ship has " + std::to_string(bays) + " bays";
+    for (std::size_t g = 0; g < picks.size(); ++g)
+        for (const auto& p : picks[g]) {
+            const auto& sockets = ship.bays[g].sockets;
+            if (p.slot >= static_cast<int>(sockets.size()))
+                return "a pick of group " + std::to_string(g) + " is of slot " +
+                       std::to_string(p.slot) +
+                       ", and bay "
+                       " + ship.bays[g].name + "
+                       " has " +
+                       std::to_string(sockets.size()) + " sockets";
+        }
+    for (const auto& place : board) {
+        if (place.group >= bays)
+            return "a place of the board is of group " + std::to_string(place.group) +
+                   ", and the ship has " + std::to_string(bays) + " bays";
+        if (place.slot >= ship.socket_count(place.group))
+            return "a place of the board is of slot " + std::to_string(place.slot) + " of group " +
+                   std::to_string(place.group) + ", which has " +
+                   std::to_string(ship.socket_count(place.group)) + " sockets";
+    }
+    return {};
 }
 
 } // namespace starspeed::games::screens

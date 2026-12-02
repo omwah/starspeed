@@ -210,6 +210,8 @@ gauges shows, null for none; default bar i shows bay i), `lights` (the socket ea
 sockets in order), `turret` (a `bay` whose first four sockets are the barrels, a `volley` of 1 to 3, `cooled`, and `heavy` parts;
 default no turret), `weapon_jam` (a socket and the part that jams a species' weapons while it is fitted; default none) and
 `refit` (`bays` and `spares` that a refit clears in what a conversation counts as carried and not fitted; default nothing).
+A game with its own ship has an engine room only if it gives a [layout record](layouts-engine_room.md#a-ship-of-the-games-own-shape)
+laid out for it (a group for each bay, a column of spares for each part); the launcher refuses a record that does not fit the ship.
 `ship_rules` is listed as inherited only for a game that gives a ship. The money (the item marked `currency`) is a store of the
 hold and is neither fitted nor carried as a spare. The hold's counts of fitted items and the ship's spares are one store: a new
 game starts with the ship's `new_ship.spares` plus the game's starting goods. A conversation's variables that name the spares

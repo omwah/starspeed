@@ -10,6 +10,10 @@
 #include <cstddef>
 #include <memory>
 
+namespace starspeed::games::combat {
+struct ship_layout;
+}
+
 namespace starspeed::games::pack {
 
 /// The layout of the pack's systems (`rules/systems.json` in the pack itself, not a mod's over it):
@@ -62,7 +66,8 @@ read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::
 /// starting goods) are read by their ids. Given only how many items there are, the list is known
 /// only if it is the original games'.
 core::result<std::unique_ptr<supply::content_source>>
-read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items);
+read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items,
+                  std::shared_ptr<const combat::ship_layout> ship = nullptr);
 
 /// The content of the pack in `files` with none of the words or layout records read yet: what is
 /// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is

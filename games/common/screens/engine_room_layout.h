@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 #include "core/layout.h"
+#include "games/common/combat/ship_shape.h"
 
 #include <array>
 #include <optional>
@@ -18,9 +19,16 @@ namespace starspeed::games::screens {
 /// `layouts/engine_room.json` (read by `read_engine_room_layout`).
 ///
 /// The five groups of fittings, the eleven columns of spares with three rows each and the eight
-/// places that can be lit up are the rules' model: the record says where they are, not how many.
+/// places that can be lit up are the original games' model, and what a record has when it is not
+/// laid out for a ship of the game's own shape: the record says where they are, not how many. For
+/// a ship of the game's own shape (`rules/ship.json`) the record has a group for each of the
+/// ship's bays, a column of spares for each of its parts that the room shows (up to
+/// `most_columns`), and `rows` rows of spares in each (one: a ship's parts have no tiers); `fits`
+/// says whether it does.
 struct engine_room_layout {
     static constexpr int groups = 5, spare_columns = 11, spare_rows = 3, flash_places = 8;
+    /// What bounds a record laid out for a ship of the game's own shape (it is untrusted input).
+    static constexpr int most_groups = 16, most_slots = 64, most_columns = 64;
 
     struct point {
         int x = 0, y = 0;
@@ -90,13 +98,14 @@ struct engine_room_layout {
     /// row it is turned to.
     struct spare_column {
         std::optional<box> area;
-        std::array<std::optional<cell>, spare_rows> cells;
+        std::vector<std::optional<cell>> cells = std::vector<std::optional<cell>>(spare_rows);
         std::vector<tier> tiers;
         bool follows_row = false;
         friend bool operator==(const spare_column&, const spare_column&) = default;
     };
     /// Where a fitting of a group is picked: its box, its slot and the column of spares it takes
-    /// from.
+    /// from (-1, in a record for a ship of the game's own shape: the first part the socket takes
+    /// that the hold has).
     struct pick {
         box area;
         int slot = 0, column = 0;
@@ -146,23 +155,32 @@ struct engine_room_layout {
     int flash_lit = 0;        ///< the picture (second sheet) of a place lit up
     int flash_hit = 0;        ///< and of a place that can be lit up, knocked out
     lights_layout lights;
-    std::array<spare_column, spare_columns> columns;
-    std::array<std::vector<pick>, groups> picks;
-    std::array<int, groups> pick_order{0, 1, 2, 3,
-                                       4}; ///< the groups' picks are tried in this order
+    int rows = spare_rows; ///< how many rows of spares each column has
+    std::vector<spare_column> columns = std::vector<spare_column>(spare_columns);
+    std::vector<std::vector<pick>> picks = std::vector<std::vector<pick>>(groups);
+    std::vector<int> pick_order{0, 1, 2, 3, 4}; ///< the groups' picks are tried in this order
     std::vector<zone> zones;
     centred_text zone_name;
     listing_text listing;
     int key_step = 8;    ///< how far a key moves the pointer
     point pointer_start; ///< where the pointer is when the room opens
 
+    /// Why this record cannot be the room of a ship of this layout (empty: it can): a group the
+    /// ship has no bay for, a slot its bay has no socket for, more columns than the ship has
+    /// parts, or more than one row. (A pick from a column whose part its socket does not take is
+    /// allowed: the click is refused.)
+    std::string fits(const combat::ship_layout& ship) const;
+
     friend bool operator==(const engine_room_layout&, const engine_room_layout&) = default;
 };
 
 /// The engine room's record from the JSON text of `file` (`layouts/engine_room.json`): unknown
 /// keys, values of the wrong kind and numbers out of range are refused, naming the file and the
-/// place.
-core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
-                                                         const std::string& file);
+/// place. A record for a ship of the game's own shape (`own_ship`) may have any number of groups
+/// (up to `most_groups`), of slots and of columns of spares (the numbers are then checked against
+/// the ship by `engine_room_layout::fits`); the original games' record has their five groups of
+/// 10, 12, 13, 13 and 7 slots, eleven columns of three rows and the picks' columns of 0 to 10.
+core::result<engine_room_layout>
+read_engine_room_layout(std::string_view text, const std::string& file, bool own_ship = false);
 
 } // namespace starspeed::games::screens

@@ -1,9 +1,18 @@
 // The engine room laid out by its record: every element is drawn and hit where the record puts
 // it, in a space of any size; the record's reader refuses what it does not know; a pack gives a
 // record and is offered the room.
+#include "ext/context.h"
+#include "ext/event_bus.h"
+#include "ext/registry.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/default_rules.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
+#include "games/common/campaign/subsystem_services.h"
+#include "games/common/combat/ship_model.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/ship_rules.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/withheld_screens.h"
@@ -669,6 +678,7 @@ nlohmann::json to_json(const layout& l) {
                        {"sheet_a", l.pictures.sheet_a},
                        {"sheet_b", l.pictures.sheet_b}};
     out["font"] = {{"name", l.text_font.name}, {"index", l.text_font.index}};
+    out["rows"] = l.rows;
     out["clear"] = l.clear;
     out["backdrop_at"] = point_json(l.backdrop_at);
     for (const auto* key : {"cuts_a", "cuts_b"}) {
@@ -1066,7 +1076,7 @@ TEST(engine_room_layout, the_originals_record_is_made_from_their_tables) {
         EXPECT_EQ(l->columns[static_cast<std::size_t>(c)].follows_row, c >= 5 && c <= 7) << c;
     // A pick's slot is the original's for its place in the list.
     EXPECT_EQ(l->picks[1], (std::vector<layout::pick>{{{1, 2, 3, 4}, 2, 7}}));
-    EXPECT_EQ(l->pick_order, (std::array<int, 5>{1, 2, 3, 4, 0}));
+    EXPECT_EQ(l->pick_order, (std::vector<int>{1, 2, 3, 4, 0}));
     EXPECT_EQ(l->zones, (std::vector<layout::zone>{{{50, 60, 70, 80}, "HULL"}}));
     EXPECT_EQ(l->key_step, 8);
     EXPECT_EQ(l->pointer_start, (layout::point{300, 100}));
@@ -1192,4 +1202,376 @@ TEST(engine_room_layout, a_room_that_cannot_be_made_leaves_the_hold_and_the_spar
     EXPECT_EQ(game.make_named("engine_room", {}), nullptr);
     EXPECT_EQ(cargo->goods.components, hold);
     EXPECT_EQ(game.player_ship().spares, spares);
+}
+
+// --- A room for a ship of the game's own shape ---
+
+namespace {
+
+/// Six parts a ship fits (coil, bell, lens, cell, eye and vane: columns 0 to 5), the tank's
+/// contents and a carried good.
+const char* const own_items = R"({"items": [
+  {"id": "coil", "family": "parts", "kind": "fitted"},
+  {"id": "bell", "family": "parts", "kind": "fitted"},
+  {"id": "lens", "family": "parts", "kind": "fitted"},
+  {"id": "cell", "family": "parts", "kind": "fitted"},
+  {"id": "eye", "family": "parts", "kind": "fitted"},
+  {"id": "vane", "family": "parts", "kind": "fitted"},
+  {"id": "fuel", "family": "parts", "kind": "tank"},
+  {"id": "ice", "family": "goods", "kind": "carried"}]})";
+
+/// Three bays of 4, 3 and 2 sockets, fitted in all but the third of the lance's.
+const char* const own_ship = R"({
+  "bays": [
+    {"name": "drive", "sockets": [{"takes": ["coil", "bell"], "repeat": 4}]},
+    {"name": "lance", "sockets": [{"takes": ["lens"], "repeat": 2}, {"takes": ["lens", "eye"]}]},
+    {"name": "power", "sockets": [{"takes": ["cell"]}, {"takes": ["cell", "vane"]}]}
+  ],
+  "new_ship": {
+    "fitted": {"drive": ["coil", "bell", "coil", "bell"], "lance": ["lens", "lens"], "power": ["cell", "vane"]},
+    "spares": {"coil": 2, "lens": 1},
+    "plating": 3
+  }
+})";
+
+games::hooks::game_data own_ship_data() {
+    games::hooks::game_data data;
+    EXPECT_TRUE(games::common::add_game_data(data, games::common::items_file, own_items));
+    const auto added = games::common::add_game_data(data, games::common::ship_file, own_ship);
+    EXPECT_TRUE(added) << (added ? "" : added.error().message);
+    return data;
+}
+
+/// The room of the ship above: a group for each bay, a column for each of the six parts and one
+/// row of spares. The picks: the drive's sockets from a coil, a bell, the first part taken that
+/// the hold has, and (a lens, which the socket does not take); the lance's from a lens, a lens,
+/// the first taken, and an eye; the power bay's from a cell and a vane.
+layout ship_room_layout() {
+    auto l = plain_layout();
+    l.rows = 1;
+    const auto place = [](int group, int slot, int x, int y, layout::style how, int ghost) {
+        layout::place p;
+        p.group = group, p.slot = slot, p.at = {x, y}, p.how = how, p.ghost = ghost;
+        return p;
+    };
+    auto p0 = place(0, 0, 10, 10, layout::style::kinds, 0);
+    p0.checked = true, p0.lists = {1, 2, 3};
+    auto p1 = place(0, 1, 50, 10, layout::style::animated, 1);
+    p1.lists = {0, -1, -1};
+    auto p2 = place(1, 2, 90, 10, layout::style::animated, 2);
+    p2.lists = {0, -1, -1};
+    auto p3 = place(2, 0, 130, 10, layout::style::fixed, 3);
+    p3.fixed = 8;
+    l.board = {p0, p1, p2, p3};
+    l.columns.assign(6, {});
+    for (int c = 0; c < 6; ++c) {
+        auto& column = l.columns[static_cast<std::size_t>(c)];
+        const int x = 10 + 26 * c;
+        column.area = layout::box{x, 70, x + 9, 79};
+        column.cells.assign(1, layout::cell{{x, 130}, 11});
+        column.tiers = {{"part ", "parts"}};
+    }
+    l.picks.assign(3, {});
+    l.picks[0] = {{{10, 150, 19, 159}, 0, 0},
+                  {{30, 150, 39, 159}, 1, 1},
+                  {{50, 150, 59, 159}, 2, -1},
+                  {{70, 150, 79, 159}, 3, 2}};
+    l.picks[1] = {{{10, 170, 19, 179}, 0, 2},
+                  {{30, 170, 39, 179}, 1, 2},
+                  {{50, 170, 59, 179}, 2, -1},
+                  {{70, 170, 79, 179}, 2, 4}};
+    l.picks[2] = {{{10, 188, 19, 197}, 0, 3}, {{30, 188, 39, 197}, 1, 5}};
+    l.pick_order = {0, 1, 2};
+    return l;
+}
+
+/// The click at the middle of the pick `n` of group `g`.
+games::cues::name click_pick(const sc::engine_room& room, const layout& l,
+                             games::combat::declared_ship& ship, sc::engine_room::animation& an,
+                             int g, int n) {
+    const auto at = centre(l.picks[static_cast<std::size_t>(g)][static_cast<std::size_t>(n)].area);
+    return room.click(ship, an, at.x, at.y);
+}
+
+} // namespace
+
+TEST(engine_room_layout,
+     a_record_for_a_ship_of_its_own_shape_has_its_own_bounds_and_is_checked_against_it) {
+    const auto data = own_ship_data();
+    auto l = ship_room_layout();
+    const auto text = to_json(l).dump();
+    // Read for the ship it has the groups and columns it names; read as the original games' it is
+    // refused for them.
+    const auto read = sc::read_engine_room_layout(text, "layouts/engine_room.json", true);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    EXPECT_EQ(read->picks.size(), 3u);
+    EXPECT_EQ(read->columns.size(), 6u);
+    EXPECT_EQ(read->rows, 1);
+    EXPECT_FALSE(sc::read_engine_room_layout(text, "layouts/engine_room.json"));
+    EXPECT_EQ(read->fits(*data.ship_layout), "");
+    // A record of the original games' room is no room for it, and the other way about.
+    EXPECT_NE(plain_layout().fits(*data.ship_layout), "");
+    EXPECT_TRUE(sc::read_engine_room_layout(to_json(plain_layout()).dump(), "x.json"));
+    // What the ship does not have is refused, naming what it is.
+    auto more_groups = l;
+    more_groups.picks.push_back({});
+    more_groups.pick_order = {0, 1, 2, 3};
+    EXPECT_NE(more_groups.fits(*data.ship_layout).find("3 bays"), std::string::npos);
+    auto far_slot = l;
+    far_slot.picks[2][0].slot = 2;
+    EXPECT_NE(far_slot.fits(*data.ship_layout).find("slot 2"), std::string::npos);
+    auto far_place = l;
+    far_place.board[1].slot = 4;
+    EXPECT_NE(far_place.fits(*data.ship_layout).find("slot 4"), std::string::npos);
+    auto many_columns = l;
+    many_columns.columns.resize(7);
+    EXPECT_NE(many_columns.fits(*data.ship_layout).find("7 columns"), std::string::npos);
+    auto rows = l;
+    rows.rows = 3;
+    EXPECT_NE(rows.fits(*data.ship_layout), "");
+    // The reader is bounded where the ship is not known.
+    const auto refused = [&](const std::function<void(nlohmann::json&)>& change) {
+        auto j = to_json(l);
+        change(j);
+        const auto bad = sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true);
+        return bad ? std::string() : bad.error().message;
+    };
+    EXPECT_NE(refused([](auto& j) { j["board"][0]["group"] = 16; }).find("board 0: 'group'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["board"][0]["slot"] = 64; }).find("'slot'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["rows"] = 4; }).find("'rows'"), std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["picks"][0][0]["column"] = 6; }).find("'column'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["picks"][0][0]["column"] = -2; }).find("'column'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) {
+                  for (int i = 0; i < 64; ++i)
+                      j["columns"].push_back(j["columns"][0]);
+              }).find("'columns'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["pick_order"] = {0, 0, 1}; }).find("'pick_order'"),
+              std::string::npos);
+    EXPECT_NE(refused([](auto& j) { j["pick_order"] = {0, 1}; }).find("'pick_order'"),
+              std::string::npos);
+    EXPECT_EQ(refused([](auto&) {}), "");
+}
+
+TEST(engine_room_layout, the_original_ships_room_is_drawn_and_picked_alike_through_the_ship_model) {
+    const sc::engine_room room(loaded(plain_layout()));
+    for (int state = 0; state < 3; ++state) {
+        auto ship = ship_in(state);
+        games::combat::original_ship_model model(ship);
+        auto an1 = room.start(), an2 = room.start();
+        for (int f = 0; f < 3; ++f) {
+            recording_renderer a, b;
+            room.draw(a, ship, an1, 0, 0);
+            room.draw(b, *model.systems(), an2, 0, 0);
+            EXPECT_EQ(a.seen, b.seen);
+        }
+        // The screen made from the model holds the original's ship, not a copy of it.
+        sc::engine_room_screen screen(
+            std::make_shared<const sc::engine_room>(loaded(plain_layout())), model);
+        EXPECT_EQ(screen.layout(), plain_layout().space);
+    }
+}
+
+TEST(engine_room_layout, a_room_of_another_shape_moves_a_part_between_hold_and_socket) {
+    const auto data = own_ship_data();
+    const auto services = games::common::default_rules(nullptr, nullptr, nullptr, false);
+    games::combat::declared_ship_model model(
+        data.ship_layout, *ext::service_ref<games::hooks::ship_rules>(*services));
+    auto& ship = *model.declared();
+    const auto l = ship_room_layout();
+    const sc::engine_room room(loaded(l));
+    auto an = room.start();
+    room.turn_spares(ship, an);
+    ASSERT_EQ(an.row.size(), 6u);
+    EXPECT_EQ(ship.spares[0], 2); // (two coils in the hold)
+    // A click on a fitted socket gives the part back to the hold ...
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 0), games::cues::confirm);
+    EXPECT_EQ(ship.bays[0][0].part, -1);
+    EXPECT_EQ(ship.spares[0], 3);
+    EXPECT_EQ(ship.fitted_count(), 7);
+    // ... and a click on the empty one fits it from the column of the pick again.
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 0), games::cues::confirm);
+    EXPECT_EQ(ship.bays[0][0].part, 0);
+    EXPECT_EQ(ship.spares[0], 2);
+    // A pick of no column fits the first part its socket takes of which the hold has one: the
+    // drive's third socket is empty after it gave its part back, and takes a coil or a bell, of
+    // which only coils are in the hold.
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 2),
+              games::cues::confirm); // (gives its coil back: 3)
+    EXPECT_EQ(ship.bays[0][2].part, -1);
+    ship.spares[0] = 0;
+    ship.spares[1] = 1; // (one bell)
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 2), games::cues::confirm);
+    EXPECT_EQ(ship.bays[0][2].part, 1);
+    EXPECT_EQ(ship.spares[1], 0);
+    // The lance's third socket is empty: a pick of no column fits the lens in the hold, and the
+    // eye (none) is refused.
+    EXPECT_EQ(click_pick(room, l, ship, an, 1, 3), games::cues::refused);
+    EXPECT_EQ(ship.bays[1][2].part, -1);
+    EXPECT_EQ(click_pick(room, l, ship, an, 1, 2), games::cues::confirm);
+    EXPECT_EQ(ship.bays[1][2].part, 2);
+    EXPECT_EQ(ship.spares[2], 0);
+    // A socket does not take a part it is not made for: the drive's fourth takes no lens, and a
+    // lens in the hold does not go there. Nothing is changed.
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 3), games::cues::confirm); // (empties it)
+    ship.spares[2] = 5;
+    const auto before = games::combat::write_ship(ship);
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 3), games::cues::refused);
+    EXPECT_EQ(games::combat::write_ship(ship), before);
+    // A part the hold has none of is refused too, and a hit mark on the empty socket goes.
+    ship.bays[2][0].part = -1;
+    ship.bays[2][0].hit = true;
+    ship.refresh();
+    EXPECT_EQ(ship.spares[3], 0);
+    EXPECT_EQ(click_pick(room, l, ship, an, 2, 0), games::cues::refused);
+    EXPECT_FALSE(ship.bays[2][0].hit);
+    // What is not a pick does nothing; a column of spares has one row and nothing to turn.
+    EXPECT_TRUE(room.click(ship, an, 319, 199).empty());
+    const auto column = centre(*l.columns[0].area);
+    EXPECT_TRUE(room.click(ship, an, column.x, column.y).empty());
+    EXPECT_EQ(an.row[0], 0);
+}
+
+TEST(engine_room_layout, a_room_of_another_shape_is_drawn_from_its_ship) {
+    const auto data = own_ship_data();
+    const auto services = games::common::default_rules(nullptr, nullptr, nullptr, false);
+    games::combat::declared_ship_model model(
+        data.ship_layout, *ext::service_ref<games::hooks::ship_rules>(*services));
+    auto& ship = *model.declared();
+    const auto l = ship_room_layout();
+    const sc::engine_room room(loaded(l));
+    const auto drawn_now = [&] {
+        auto an = room.start();
+        recording_renderer r;
+        room.draw(r, ship, an, -100, -100);
+        return r.seen;
+    };
+    const auto has = [&](const std::vector<drawn>& seen, const drawn& d) {
+        return std::ranges::find(seen, d) != seen.end();
+    };
+    auto seen = drawn_now();
+    // A coil is the first part its socket takes, so the first list of the three; a bell the
+    // second's; a place with a part fixed shows its picture; the empty socket shows nothing.
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 3)));
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[1].at, 1)));
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[3].at, 8)));
+    for (const auto& d : seen)
+        EXPECT_FALSE(d == picture_a(l, l.board[2].at, 1) || d == picture_b(l, l.board[2].at, 2));
+    // The spares: a coil and a lens are in the hold, and nothing else (so there are two cells).
+    EXPECT_TRUE(has(seen, picture_a(l, l.columns[0].cells[0]->at, 11)));
+    EXPECT_TRUE(has(seen, picture_a(l, l.columns[2].cells[0]->at, 11)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.columns[1].cells[0]->at, 11)));
+    // A bell is the second part the first socket takes: the second kind's list.
+    ship.bays[0][0].part = 1;
+    ship.refresh();
+    EXPECT_TRUE(has(drawn_now(), picture_a(l, l.board[0].at, 5)));
+    // A part knocked out by a hit leaves its mark, and a part that does not work stands still.
+    ship.bays[0][1].part = -1;
+    ship.bays[0][1].hit = true;
+    ship.bays[0][0].working = false;
+    seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_b(l, l.board[1].at, l.board[1].ghost)));
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 4)));
+    // A column of spares is named while the pointer is on it: with its count.
+    auto an = room.start();
+    recording_renderer r;
+    const auto at = centre(*l.columns[0].area);
+    room.draw(r, ship, an, at.x, at.y);
+    std::vector<std::string> words;
+    for (const auto& d : r.seen)
+        if (d.what == 't')
+            words.push_back(d.text);
+    ASSERT_EQ(words.size(), 1u);
+    EXPECT_EQ(words[0], "2" + l.listing.separator + "parts");
+}
+
+namespace {
+
+/// A copy of the fixture pack in a directory of its own, with what `more` writes added.
+std::filesystem::path pack_with_own_ship(const char* name, const std::string& room) {
+    const auto dir = fresh_dir(name);
+    std::filesystem::copy(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack", dir,
+                          std::filesystem::copy_options::recursive);
+    std::filesystem::create_directories(dir / "rules");
+    std::filesystem::create_directories(dir / "layouts");
+    std::ofstream(dir / "rules" / "items.json") << own_items;
+    std::ofstream(dir / "rules" / "ship.json") << own_ship;
+    std::ofstream(dir / "layouts" / "engine_room.json") << room;
+    const auto write = [&](const char* file, const core::byte_vector& bytes) {
+        std::ofstream(dir / "pictures" / file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()),
+                   static_cast<std::streamsize>(bytes.size()));
+    };
+    write("room.png", png(320, 200, true));
+    write("parts.png", png(400, 4, false));
+    write("marks.png", png(400, 4, false));
+    return dir;
+}
+
+} // namespace
+
+TEST(engine_room_layout,
+     a_pack_with_its_own_ship_opens_its_room_and_saves_and_loads_what_was_moved) {
+    const auto dir =
+        pack_with_own_ship("starspeed_ship_room_pack_test", to_json(ship_room_layout()).dump());
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    auto loaded_pack = games::pack::load_pack(files, fresh_dir("starspeed_ship_room_saves"));
+    ASSERT_TRUE(loaded_pack) << loaded_pack.error().message;
+    auto& game = *loaded_pack->campaign;
+    auto* ships = dynamic_cast<games::common::ship_access*>(game.subsystem("ship"));
+    ASSERT_NE(ships, nullptr);
+    ASSERT_NE(ships->player_model().declared(), nullptr);
+    // The room opens, laid out for this ship, and a click on it moves a part into the hold.
+    auto room = game.make_named("engine_room", {});
+    ASSERT_NE(room, nullptr);
+    EXPECT_EQ(room->name(), "engine_room");
+    auto drawing = games::present::make_original_presentation();
+    games::session session(small_font(), games::ui::default_bindings(), content::font{},
+                           drawing.get());
+    session.screens().push(std::move(room));
+    const auto l = ship_room_layout();
+    const auto at = centre(l.picks[0][0].area);
+    session.feed({input::input_event::kind::pointer, {}, false, 0, 0});
+    session.tick();
+    session.feed({input::input_event::kind::pointer, {}, false, at.x, at.y});
+    session.tick();
+    session.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    session.tick();
+    session.feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+    session.tick();
+    EXPECT_EQ(ships->player_model().declared()->bays[0][0].part, -1);
+    EXPECT_EQ(ships->player_model().declared()->spares[0], 3);
+    // Saved and read back, the ship is as it was left.
+    const auto file = dir / "saved.json";
+    const auto saved = game.save_to(file);
+    ASSERT_TRUE(saved) << saved.error().message;
+    const auto written = games::combat::write_ship(*ships->player_model().declared());
+    ships->player_model() = ships->escape_model();
+    EXPECT_NE(games::combat::write_ship(*ships->player_model().declared()), written);
+    const auto read = game.load_from(file);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(games::combat::write_ship(*ships->player_model().declared()), written);
+}
+
+TEST(engine_room_layout, a_pack_whose_room_does_not_fit_its_ship_stops) {
+    // The original games' room for a ship of three bays.
+    auto room = to_json(plain_layout());
+    const auto dir = pack_with_own_ship("starspeed_ship_room_wrong_test", room.dump());
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    const auto refused =
+        games::pack::load_pack(files, fresh_dir("starspeed_ship_room_wrong_saves"));
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("layouts/engine_room.json"), std::string::npos)
+        << refused.error().message;
 }

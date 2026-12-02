@@ -81,6 +81,18 @@ the order the groups are tried in when boxes overlap (default `[0, 1, 2, 3, 4]`)
 `listing` says where a column's lines go: the first at `at`, each next `step` down, in `colour`, or `shown_colour` for
 the tier of the row the column is turned to. A line is the count, the `separator` and the name.
 
+## A ship of the game's own shape
+
+A game whose [ship](packs.md#the-ship) is its own (`rules/ship.json`) lays the room out for that ship, and the record is
+read with other bounds: `group` is a bay's number (up to 16 bays) and `slot` the socket's place in it (up to 64), `picks`
+has a list for each bay, `columns` has one column of spares for each of the parts the room shows (up to 64), in the order
+of the game's fitted items, and `"rows": 1` is the default (a part has no tiers: one `cells` entry and at most one `tiers`
+entry for each column). A `pick`'s `column` is the part it fits (its place among the fitted items), or -1 for the first
+part its socket takes that the hold has; a click for a part the socket does not take, or has none of, is refused. A place's
+`kinds` style shows the list of the part's place among those its socket takes (1 to 3). The record is checked against the
+ship as the game starts: a bay, a socket or a part it names that the ship does not have stops the launcher. The plating is
+not shown, and the places that can be lit up (`flash`) are never lit (the ship has no ramming panels).
+
 ## The pointer
 
 `key_step` is how far a key moves the pointer (default 8); `pointer_start` is where it is when the room opens

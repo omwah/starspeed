@@ -260,7 +260,7 @@ private:
         } else {
             lazy_ = gp::open_pack_content(files_, std::size_t{0});
         }
-        auto whole = numbers_read ? gp::read_pack_content(files_, data.items)
+        auto whole = numbers_read ? gp::read_pack_content(files_, data.items, data.ship_layout)
                                   : gp::read_pack_content(files_, std::size_t{0});
         if (!whole)
             add_error("(pack)", whole.error());

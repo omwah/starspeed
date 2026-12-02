@@ -214,8 +214,9 @@ public:
             table_ = trade::item_table::original();
     }
     /// A pack whose game has the list of items `table`.
-    pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> table)
-        : files_(files), items_(table->size()), table_(std::move(table)) {}
+    pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> table,
+                 std::shared_ptr<const combat::ship_layout> ship = nullptr)
+        : files_(files), items_(table->size()), table_(std::move(table)), ship_(std::move(ship)) {}
 
     /// Reads the words of the game the pack changes.
     core::result<void> read_words() {
@@ -315,9 +316,13 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto layout = screens::read_engine_room_layout(**text, path);
+        // (A game with a ship of its own shape has a room laid out for it.)
+        auto layout = screens::read_engine_room_layout(**text, path, ship_ != nullptr);
         if (!layout)
             return std::unexpected(layout.error());
+        if (ship_)
+            if (const auto problem = layout->fits(*ship_); !problem.empty())
+                return std::unexpected(bad(path, problem));
         const auto& names = layout->pictures;
         for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b})
             if (!files_.exists("pictures/" + *name + ".png"))
@@ -643,6 +648,7 @@ private:
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
     std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known
+    std::shared_ptr<const combat::ship_layout> ship_; ///< its ship, if it has one of its own shape
 };
 
 /// Reads what `content` is made of: the words, then each screen's layout record by its file's name.
@@ -677,8 +683,9 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
 }
 
 core::result<std::unique_ptr<supply::content_source>>
-read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items) {
-    return read_all(std::make_unique<pack_content>(files, std::move(items)));
+read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items,
+                  std::shared_ptr<const combat::ship_layout> ship) {
+    return read_all(std::make_unique<pack_content>(files, std::move(items), std::move(ship)));
 }
 
 } // namespace starspeed::games::pack
