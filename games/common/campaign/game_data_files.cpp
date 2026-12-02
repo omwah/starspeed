@@ -584,6 +584,8 @@ void read_species_fields(const json& entry, hooks::species_layout& layout) {
     if (entry.contains("saved_variables"))
         read_saved_variables(entry.at("saved_variables"), out.saved_variables);
     layout = std::move(out);
+}
+
 /// Sets the fight's numbers the object gives (`rules/fight.json`), and notes which they are.
 void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
     if (!entry.is_object())

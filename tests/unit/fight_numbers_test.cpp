@@ -439,6 +439,8 @@ TEST(fight_numbers, the_demand_and_the_warning_count_by_the_games_numbers) {
 TEST(fight_numbers, a_pack_with_own_rules_gives_every_number_of_a_fight_or_none) {
     const auto dir = fresh_dir("starspeed_fight_numbers_pack_test");
     std::filesystem::create_directories(dir / "rules");
+    std::ofstream(dir / "rules" / "items.json")
+        << R"({"items": [{"id": "a", "family": "f", "kind": "fitted"}]})";
     std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\nown_rules = true\n";
     const auto file = dir / "rules" / "fight.json";
     const auto read = [&]() {
@@ -638,6 +640,8 @@ TEST(fight_shape, the_games_kinds_of_craft_are_the_ones_that_launch) {
 TEST(fight_shape, a_pack_with_own_rules_gives_the_whole_shape_or_none) {
     const auto dir = fresh_dir("starspeed_fight_shape_pack_test");
     std::filesystem::create_directories(dir / "rules");
+    std::ofstream(dir / "rules" / "items.json")
+        << R"({"items": [{"id": "a", "family": "f", "kind": "fitted"}]})";
     std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\nown_rules = true\n";
     const auto file = dir / "rules" / "fight_shape.json";
     const auto read = [&](bool own) {
