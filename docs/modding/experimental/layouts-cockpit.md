@@ -33,7 +33,9 @@ picture (`missile.hull`, `missile.speed`, `missile.charge`).
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file
 and the place in it. So is a record with a place outside its space: every rectangle, the slider's and the fuel gauge's
-pieces and columns, the missile's instruments and pieces, and the crosses with their two rows (ten units down). The
+pieces and columns, the missile's instruments and pieces, and the crosses. The crosses are drawn four units to a
+missile, five to a row, in two rows four units high and six apart, so `crosses` must be at least 20 units wide and 10
+high. The
 stars' field is at most 511 units each way (the stars keep their places in 64ths of a unit in 16 bits); in a larger
 window they stream about its middle.
 

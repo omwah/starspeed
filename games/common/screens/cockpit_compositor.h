@@ -30,6 +30,8 @@ public:
     /// The bytes, `width()` to a row.
     std::vector<std::uint8_t>& picture() { return picture_; }
     const std::vector<std::uint8_t>& picture() const { return picture_; }
+    /// Whether (x, y) is in the picture.
+    bool holds(int x, int y) const { return x >= 0 && x < width() && y >= 0 && y < height_; }
     /// The byte of (x, y).
     std::uint8_t& at(int x, int y) {
         return picture_[static_cast<std::size_t>(y) * static_cast<std::size_t>(width()) +

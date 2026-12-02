@@ -185,8 +185,7 @@ TEST(cockpit_layout,
     EXPECT_EQ(refused(R"({"space": [200, 200]})"),
               "layouts/cockpit.json: 'window' does not lie inside the space");
     EXPECT_EQ(refused(R"({"crosses": {"y": 192}})"),
-              "layouts/cockpit.json: 'crosses' (with its two rows, 10 units down) does not lie "
-              "inside the space");
+              "layouts/cockpit.json: 'crosses' does not lie inside the space");
     EXPECT_EQ(refused(R"({"missile": {"hull": {"cut": [310, 0]}}})"),
               "layouts/cockpit.json: a piece of 'missile' does not lie inside the space");
     EXPECT_EQ(refused(R"({"shape": "round"})"),
@@ -771,4 +770,41 @@ TEST(cockpit_layout, a_light_outside_the_panel_paints_nothing) {
     std::vector<std::uint8_t> whole(320 * 200, 7);
     c.paint_light(whole, 318, 198, 10, 10, 7, 9);
     EXPECT_EQ(std::count(whole.begin(), whole.end(), std::uint8_t{9}), 4);
+}
+
+TEST(cockpit_layout, crosses_too_small_for_two_rows_of_five_are_refused_by_name) {
+    const auto narrow =
+        games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":4,"h":10}})", "c.json");
+    ASSERT_FALSE(narrow);
+    EXPECT_EQ(narrow.error().message,
+              "c.json: 'crosses' must be at least 20 units wide and 10 high (two rows of five "
+              "missiles)");
+    const auto low =
+        games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":20,"h":9}})", "c.json");
+    ASSERT_FALSE(low);
+    EXPECT_NE(low.error().message.find("'crosses'"), std::string::npos);
+    EXPECT_TRUE(
+        games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":20,"h":10}})", "c.json"));
+}
+
+TEST(cockpit_layout, the_crosses_of_many_missiles_light_nothing_outside_the_picture) {
+    // Crosses at the left edge, and more missiles than the two rows hold: the lit run would start
+    // left of the picture; nothing is put there, and nothing outside the two rows changes.
+    auto l = games::screens::original_cockpit_layout();
+    l.crosses = {0, 0, 20, 10};
+    cockpit_compositor c(l);
+    std::vector<std::uint8_t> panel(320 * 200, 73); // (all of it the dark light)
+    content::image picture;
+    picture.width = 320, picture.height = 200, picture.pixels = panel;
+    c.compose_panel(panel, picture, {.gun_wait = 0, .missiles = 30, .speed = 0, .fuel = 500},
+                    {73, 168, 174, 13});
+    ASSERT_EQ(c.picture().size(), static_cast<std::size_t>(320 * 200));
+    for (int y = 0; y < 10; ++y)
+        for (int x = 0; x < 20; ++x) {
+            const bool row = y < 4 || (y >= 6 && y < 10);
+            EXPECT_EQ(c.at(x, y), row ? 174 : 73) << x << "," << y;
+        }
+    // The rows run on only to the right of the crosses' end, nowhere else.
+    EXPECT_EQ(c.at(25, 2), 73);
+    EXPECT_EQ(c.at(319, 0), 73);
 }

@@ -278,8 +278,12 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return outside("'message.clear'");
     if (!inside(l.meter, w, h))
         return outside("'meter'");
-    if (!inside({l.crosses.x, l.crosses.y, l.crosses.w, std::max(l.crosses.h, 10)}, w, h))
-        return outside("'crosses' (with its two rows, 10 units down)");
+    // (The crosses are drawn four units to a missile, five to a row, in two rows four high and
+    // six apart: their place holds that much.)
+    if (l.crosses.w < 20 || l.crosses.h < 10)
+        return "'crosses' must be at least 20 units wide and 10 high (two rows of five missiles)";
+    if (!inside(l.crosses, w, h))
+        return outside("'crosses'");
     const auto& s = l.slider;
     if (!inside({s.x, s.top, s.w, s.h}, w, h) || !inside({s.cut_x, s.cut_y, s.w, s.h}, w, h) ||
         s.max_y >= h)

@@ -3,6 +3,7 @@
 #include "games/common/screens/bay_doors.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdlib>
 
 namespace starspeed::games::screens {
@@ -15,33 +16,44 @@ cockpit_compositor::cockpit_compositor(const cockpit_layout& layout, bool cockpi
 // A piece of `from` put in at (x, y), colour 0 clear, nothing below `max_y`.
 void cockpit_compositor::put(const content::image& from, int cut_x, int cut_y, int w, int h, int x,
                              int y, int max_y) {
+    // (Only what is in `from` is cut, and only what falls in the picture is put.)
     for (int j = 0; j < h; ++j) {
-        if (y + j < 0 || y + j > max_y)
+        if (y + j < 0 || y + j > max_y || y + j >= height_ || cut_y + j < 0 ||
+            cut_y + j >= from.height)
             continue;
         for (int i = 0; i < w; ++i) {
-            const auto c = from.pixels[static_cast<std::size_t>(cut_y + j) *
-                                           static_cast<std::size_t>(from.width) +
-                                       static_cast<std::size_t>(cut_x + i)];
+            if (x + i < 0 || x + i >= width() || cut_x + i < 0 || cut_x + i >= from.width)
+                continue;
+            const auto index = static_cast<std::size_t>(cut_y + j) *
+                                   static_cast<std::size_t>(from.width) +
+                               static_cast<std::size_t>(cut_x + i);
+            if (index >= from.pixels.size())
+                continue;
+            const auto c = from.pixels[index];
             if (c != 0)
                 at(x + i, y + j) = c;
         }
     }
 }
 
-// Each pixel of the rectangle that is `from` becomes `to`.
+// Each pixel of the rectangle that is `from` becomes `to` (only what falls in the picture).
 void cockpit_compositor::swap(int x, int y, int w, int h, std::uint8_t from, std::uint8_t to) {
-    for (int j = 0; j < h; ++j)
-        for (int i = 0; i < w; ++i) {
+    for (int j = std::max(0, -y); j < h && y + j < height_; ++j)
+        for (int i = std::max(0, -x); i < w && x + i < width(); ++i) {
             auto& pixel = at(x + i, y + j);
             if (pixel == from)
                 pixel = to;
         }
 }
 
-// The rectangle all one colour.
+// The rectangle all one colour (only what falls in the picture).
 void cockpit_compositor::fill(int x, int y, int w, int h, std::uint8_t colour) {
-    for (int j = 0; j < h; ++j)
-        std::fill_n(picture_.begin() + (y + j) * width() + x, w, colour);
+    const int left = std::max(x, 0), right = std::min(x + w, width());
+    if (left >= right)
+        return;
+    for (int j = std::max(0, -y); j < h && y + j < height_; ++j)
+        std::fill_n(picture_.begin() + static_cast<std::ptrdiff_t>(y + j) * width() + left,
+                    right - left, colour);
 }
 
 void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
@@ -57,13 +69,16 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, l.meter.h);
     for (int y = 0; y < l.meter.h; ++y)
         for (int x = 0; x < l.meter.w; ++x) {
+            if (!holds(l.meter.x + x, l.meter.y + y))
+                continue;
             auto& pixel = at(l.meter.x + x, l.meter.y + y);
             if (pixel == lights[0])
                 pixel = lights[2];
             if (y < dark_rows && pixel == lights[2])
                 pixel = lights[0];
         }
-    // The crosses: all dark, then lit by the missiles left in the store.
+    // The crosses: all dark, then lit by the missiles left in the store (four units to a missile,
+    // five to a row, the rows four high and six apart; nothing lit outside the picture).
     const auto lit = lights[2], dark = lights[0];
     const int crosses_end = l.crosses.x + l.crosses.w;
     swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
@@ -88,12 +103,13 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     const int fuel = std::clamp(readings.fuel, 0, full_tank);
     fill(f.x, s.top, f.w, f.h, 0);
     for (int y = s.top; y <= f.max_y; ++y)
-        at(f.line_x, y) = f.line_colour;
+        if (holds(f.line_x, y))
+            at(f.line_x, y) = f.line_colour;
     put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x,
         (full_tank - fuel) * f.travel / full_tank + s.top, f.max_y);
     // The line the target's hull bar goes on, and the message bar under the view, are clear.
-    std::fill_n(picture_.begin() + l.hull_bar.y * width() + l.hull_bar.clear_from,
-                l.hull_bar.clear_to - l.hull_bar.clear_from + 1, std::uint8_t{0});
+    fill(l.hull_bar.clear_from, l.hull_bar.y, l.hull_bar.clear_to - l.hull_bar.clear_from + 1, 1,
+         0);
     fill(l.message.clear.x, l.message.clear.y, l.message.clear.w, l.message.clear.h, 0);
 }
 
@@ -180,8 +196,8 @@ void cockpit_compositor::missile_gauges(const content::image& picture,
     const int down = height();
     for (const auto& bar : dark)
         for (const auto& colours : m.dark_bar)
-            for (int j = 0; j < bar.h && bar.y + j < down; ++j)
-                for (int i = 0; i < bar.w && bar.x + i < width(); ++i) {
+            for (int j = std::max(0, -bar.y); j < bar.h && bar.y + j < down; ++j)
+                for (int i = std::max(0, -bar.x); i < bar.w && bar.x + i < width(); ++i) {
                     auto& pixel = at(bar.x + i, bar.y + j);
                     if (pixel == colours.from)
                         pixel = colours.to;

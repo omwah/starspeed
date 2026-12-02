@@ -35,7 +35,7 @@
       }
     },
     "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21).", "$ref": "#/$defs/rect"},
-    "crosses": {"description": "The missiles carried: two rows four units high, at y and y + 6, four columns to a missile (default x 295, y 49, w 20, h 10).", "$ref": "#/$defs/rect"},
+    "crosses": {"description": "The missiles carried: two rows four units high, at y and y + 6, four columns to a missile, five to a row: at least 20 wide and 10 high (default x 295, y 49, w 20, h 10).", "$ref": "#/$defs/rect"},
     "slider": {
       "description": "The speed slider, a piece of the cockpit picture.",
       "type": "object",
