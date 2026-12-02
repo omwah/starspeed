@@ -1709,6 +1709,7 @@ TEST_F(lua_rules, an_action_may_ask_the_flow_to_open_a_screen) {
             if call.arg == "bad" then return {open = "Not A Screen"} end
             if call.arg == "talk" then return {open = "talk"} end
             if call.arg == "num" then return {open = 5} end
+            if call.arg == "mix" then return {open = "trade", follow_up = "ending"} end
             return {open = "system_page"}
         end))"));
     const auto opened = act("mod.m.go", "ok");
@@ -1724,6 +1725,24 @@ TEST_F(lua_rules, an_action_may_ask_the_flow_to_open_a_screen) {
         end))"));
     EXPECT_FALSE(act("mod.m.go", "talk").handled);
     EXPECT_TRUE(switched_off());
+    // (Only the pages a conversation may hand over to, and not with the older fields.)
+    for (const char* arg : {"chart", "main_menu", "cockpit", "mix", "num"}) {
+        modules_ = {};
+        ASSERT_TRUE(load_one(R"(
+            starspeed.action("mod.m.go", function(call)
+                if call.arg == "mix" then return {open = "trade", follow_up = "ending"} end
+                if call.arg == "num" then return {open = 5} end
+                return {open = call.arg}
+            end))"));
+        EXPECT_FALSE(act("mod.m.go", arg).handled) << arg;
+        EXPECT_TRUE(switched_off()) << arg;
+    }
+    for (const char* arg : {"trade", "engine_room", "status_page", "ship_view", "ending"}) {
+        modules_ = {};
+        ASSERT_TRUE(load_one(R"(
+            starspeed.action("mod.m.go", function(call) return {open = call.arg} end))"));
+        EXPECT_EQ(act("mod.m.go", arg).follow_up, arg);
+    }
 }
 
 TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {

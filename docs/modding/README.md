@@ -199,7 +199,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
 | `ship.socket(bay, n)` | what the declared ship holds in socket `n` (from 1) of the bay of that name: a table of `part` (an item's id; missing if empty), `working` and `hit`; nil if there is no such socket, or the game's ship is not a declared one. Read only |
-| `hold.count(item)` | how many of the item (by its id) the hold carries; an error for an id the game has no item of. Read only |
+| `hold.count(item)` | how many of the item (by its id) the hold carries; raises an error, which switches the mod off if it is not caught, for an id the game has no item of or when no game is being played. Read only |
 | `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
@@ -260,9 +260,10 @@ given `species`, `name` and `arg`, and answers `handled` and `follow_up` as abov
 passes on to the rules underneath.
 
 An action may also answer `{open = "<screen>"}`, a request to the game's flow to open that screen of its catalogue
-(1 to 32 of `a-z`, `0-9` and `_`; not `talk`). It is the same as answering `handled = true` with that name as
-`follow_up`: the game says on the error stream if the screen cannot be made, and carries on without it. The two forms
-may not be mixed. A conversation graph's list line is taken only if its conditions still hold when it is chosen: a
+(one of `trade`, `engine_room`, `system_page`, `status_page`, `ship_view` and `ending`). It is the same as answering
+`handled = true` with that name as `follow_up`: the game says on the error stream if the screen cannot be made or
+the game has left out the part it belongs to, and carries on without it. An answer that gives `open` with `handled`
+or `follow_up` is refused and the mod is switched off. A conversation graph's list line is taken only if its conditions still hold when it is chosen: a
 mod that changed what they read after the line was shown has the choice refused, with none of its effects applied,
 and the lines shown made again. These are additions to `api = 1`.
 

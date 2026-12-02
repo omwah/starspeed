@@ -578,15 +578,20 @@ public:
                     lua_type(l, -1) == LUA_TSTRING ? lua_tolstring(l, -1, &size) : nullptr;
                 const std::string_view screen =
                     text ? std::string_view(text, size) : std::string_view();
-                const bool plain =
-                    !screen.empty() && screen.size() <= 32 &&
-                    std::ranges::all_of(screen, [](char c) {
-                        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
-                    });
-                if (!plain)
-                    why = "open is not the plain name of a screen";
-                else if (screen == "talk")
-                    why = "open may not name the conversation";
+                // (Only the pages a conversation may hand over to.)
+                static constexpr std::string_view allowed[] = {
+                    "trade", "engine_room", "system_page", "status_page", "ship_view", "ending"};
+                lua_getfield(l, -2, "follow_up");
+                const bool mixed = !lua_isnil(l, -1);
+                lua_pop(l, 1);
+                lua_getfield(l, -2, "handled");
+                const bool mixed_handled = !lua_isnil(l, -1);
+                lua_pop(l, 1);
+                if (mixed || mixed_handled)
+                    why = "open may not be given with handled or follow_up";
+                else if (std::ranges::find(allowed, screen) == std::end(allowed))
+                    why = "open is not one of trade, engine_room, system_page, status_page, "
+                          "ship_view or ending";
                 else {
                     answer.handled = true;
                     answer.follow_up = std::string(screen);
