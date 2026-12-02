@@ -1,0 +1,167 @@
+{
+  "warden": [
+    {"name": "the first visit", "vars": {"ebb.place": 1, "ebb.day": 0}},
+    {"name": "a later visit with no loan", "vars": {"species.5.met": 1, "ebb.place": 1, "ebb.day": 12}},
+    {
+      "name": "a later visit with one treaty and its loan",
+      "vars": {"species.5.met": 1, "ebb.place": 1, "ebb.day": 20, "species.2.treaty": 1, "have.tide_chart": 1}
+    },
+    {
+      "name": "all three loans, no treaty",
+      "vars": {
+        "species.5.met": 1, "ebb.place": 1, "ebb.day": 28,
+        "have.tide_chart": 1, "have.keel_weld": 1, "have.wake_line": 1
+      }
+    },
+    {
+      "name": "all three loans and three treaties",
+      "vars": {
+        "species.5.met": 1, "ebb.place": 1, "ebb.day": 36,
+        "have.tide_chart": 1, "have.keel_weld": 1, "have.wake_line": 1,
+        "species.2.treaty": 1, "species.3.treaty": 1, "species.4.treaty": 1
+      }
+    }
+  ],
+  "vellid": [
+    {
+      "name": "the first meeting, at Margin",
+      "vars": {"ebb.place": 2, "species.2.standing": 4, "have.berth_chit": 6, "have.star_compass": 2}
+    },
+    {
+      "name": "the first meeting, at Lectern",
+      "vars": {"ebb.place": 3, "species.2.standing": 4, "have.berth_chit": 6, "have.star_compass": 2}
+    },
+    {
+      "name": "at Lectern, met, knowing where the herd is",
+      "vars": {
+        "ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "species.4.standing": 10,
+        "have.berth_chit": 6, "have.star_compass": 2, "ebb.saw_herd": 1
+      }
+    },
+    {
+      "name": "at Lectern, met, with one berth chit and no compass",
+      "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "have.berth_chit": 1}
+    },
+    {"name": "kites met on a journey", "vars": {"ebb.place": 0, "species.2.standing": 4, "have.star_compass": 2}},
+    {
+      "name": "a friend, at Lectern, with the chart",
+      "vars": {
+        "ebb.place": 3, "species.2.met": 1, "species.2.treaty": 1, "ebb.archive_aboard": 1,
+        "have.tide_chart": 1, "have.berth_chit": 4
+      }
+    },
+    {
+      "name": "a friend, at Margin",
+      "vars": {
+        "ebb.place": 2, "species.2.met": 1, "species.2.treaty": 1, "ebb.archive_aboard": 1,
+        "have.tide_chart": 1
+      }
+    },
+    {
+      "name": "cold, with a compass to give",
+      "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 1}
+    },
+    {"name": "cold, with nothing to give", "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 20}},
+    {
+      "name": "a friend who showed the chart to the Sesh",
+      "vars": {
+        "ebb.place": 3, "species.2.met": 1, "species.2.treaty": 1, "ebb.archive_aboard": 1,
+        "have.tide_chart": 1, "ebb.showed_chart": 1, "have.star_compass": 2
+      }
+    },
+    {
+      "name": "aggrieved already, and the chart was shown",
+      "vars": {
+        "ebb.place": 3, "species.2.met": 1, "species.2.standing": 14, "have.tide_chart": 1,
+        "ebb.showed_chart": 1, "have.star_compass": 2
+      }
+    },
+    {"name": "Margin after it has drowned", "vars": {"ebb.place": 2, "ebb.drowned": 1, "species.2.met": 1}}
+  ],
+  "orrow": [
+    {"name": "a patrol met on a journey", "vars": {"ebb.place": 0, "species.3.standing": 16, "have.plating": 6}},
+    {
+      "name": "a patrol met on a journey, knowing the answer",
+      "vars": {"ebb.place": 0, "species.3.standing": 16, "have.plating": 6, "ebb.knows_debt": 1}
+    },
+    {"name": "a patrol met with no plating left", "vars": {"ebb.place": 0, "species.3.standing": 16}},
+    {
+      "name": "the first meeting, at Anvil",
+      "vars": {"ebb.place": 4, "species.3.standing": 16, "have.plating": 6, "ebb.knows_debt": 1}
+    },
+    {"name": "at Anvil, met", "vars": {"ebb.place": 4, "species.3.met": 1, "species.3.standing": 10, "have.plating": 4}},
+    {
+      "name": "at Anvil, met, after the gauntlet",
+      "vars": {
+        "ebb.place": 4, "species.3.met": 1, "species.3.standing": 10, "ebb.skiffs_beaten": 1,
+        "ebb.bounty": 1, "have.wake_line": 1
+      }
+    },
+    {
+      "name": "at Anvil, sworn, with the weld",
+      "vars": {
+        "ebb.place": 4, "species.3.met": 1, "species.3.standing": 10, "species.3.treaty": 1,
+        "ebb.oath": 1, "have.keel_weld": 1
+      }
+    },
+    {"name": "at Slag, met", "vars": {"ebb.place": 5, "species.3.met": 1, "species.3.standing": 12}},
+    {
+      "name": "at feud, met on a journey, with plating",
+      "vars": {"ebb.place": 0, "species.3.met": 1, "species.3.standing": 20, "have.plating": 6}
+    },
+    {
+      "name": "at feud, at Anvil, the oath broken, no plating",
+      "vars": {
+        "ebb.place": 4, "species.3.met": 1, "species.3.standing": 20, "ebb.oath": 1,
+        "ebb.oath_broken": 1, "have.keel_weld": 1
+      }
+    }
+  ],
+  "sesh": [
+    {"name": "a toll party, and nothing to pay with", "vars": {"ebb.place": 0, "species.4.standing": 10}},
+    {
+      "name": "a toll party, with ice, spares and the name",
+      "vars": {
+        "ebb.place": 0, "species.4.standing": 10, "have.ballast_ice": 3, "have.spares": 2,
+        "ebb.knows_name": 1
+      }
+    },
+    {
+      "name": "a toll party, with a wake line aboard",
+      "vars": {"ebb.place": 0, "species.4.met": 1, "species.4.standing": 8, "have.wake_line": 1}
+    },
+    {
+      "name": "a toll party, under the oath, with ice",
+      "vars": {
+        "ebb.place": 0, "species.4.met": 1, "species.4.standing": 10, "have.ballast_ice": 1,
+        "ebb.oath": 1, "species.3.treaty": 1, "species.3.standing": 10
+      }
+    },
+    {"name": "the tent, first visit", "vars": {"ebb.place": 6, "species.4.standing": 10}},
+    {
+      "name": "the tent, with a tide chart",
+      "vars": {"ebb.place": 6, "species.4.met": 1, "species.4.standing": 10, "have.tide_chart": 1}
+    },
+    {
+      "name": "the tent, with a treaty and the line",
+      "vars": {
+        "ebb.place": 6, "species.4.met": 1, "species.4.standing": 4, "species.4.treaty": 1,
+        "ebb.even": 1, "ebb.skiffs_beaten": 1, "ebb.gauntlet": 1, "ebb.respect": 1, "have.wake_line": 1
+      }
+    },
+    {
+      "name": "the tent, after winning the gauntlet",
+      "vars": {
+        "ebb.place": 6, "species.4.met": 1, "species.4.standing": 10, "ebb.gauntlet": 1,
+        "ebb.skiffs_beaten": 1, "have.wake_line": 1
+      }
+    },
+    {
+      "name": "a toll party, after winning the gauntlet",
+      "vars": {
+        "ebb.place": 0, "species.4.met": 1, "species.4.standing": 10, "ebb.gauntlet": 1,
+        "ebb.skiffs_beaten": 1, "have.wake_line": 1
+      }
+    }
+  ]
+}
