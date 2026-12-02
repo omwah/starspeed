@@ -1,14 +1,17 @@
 #include "games/common/flight/starfield.h"
 
+#include <algorithm>
+#include <cstddef>
+
 namespace starspeed::games::flight {
 
 namespace {
 using i16 = std::int16_t;
 
 
-// A spot at random across `size`, centred, in 64ths of a pixel.
+// A spot at random across `size` (at most the widest spread), centred, in 64ths of a pixel.
 i16 random_spot(core::rng& rng, int size) {
-    const i16 n = static_cast<i16>(size);
+    const i16 n = static_cast<i16>(std::min(size, starfield::most_spread));
     return static_cast<i16>((rng.below(n) - (n >> 1)) * 0x40);
 }
 bool outside(i16 v, int bound) {
@@ -36,7 +39,8 @@ void starfield::scatter(core::rng& rng, const tables& t, int width, int height) 
 void starfield::step(const flight_math& math, core::rng& rng, const tables& t, const motion& m,
                      int window_width, int window_height) {
     const i16 push = t.speeds[static_cast<std::size_t>((m.speed + 9) / 10) % t.speeds.size()];
-    const int field_width = m.field_width, field_height = m.field_height;
+    const int field_width = std::min(m.field_width, most_field),
+              field_height = std::min(m.field_height, most_field);
     const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
     const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
     const i16 sine = math.sin(static_cast<std::uint16_t>(m.roll));
@@ -87,6 +91,7 @@ std::array<starfield::run, starfield::count>
 starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, int field_width,
                    int field_height, int window_width, int window_height) {
     const i16 push = t.speeds[static_cast<std::size_t>((speed + 9) / 10) % t.speeds.size()];
+    field_width = std::min(field_width, most_field), field_height = std::min(field_height, most_field);
     const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
     const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
     std::array<run, count> out{};

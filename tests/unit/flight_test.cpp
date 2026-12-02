@@ -225,6 +225,58 @@ TEST(starfield, a_rush_out_leaves_each_stars_streak_to_be_drawn) {
     EXPECT_GT(lines, starfield::count / 2);
 }
 
+TEST(starfield, a_scatter_wider_than_sixteen_bits_hold_is_the_widest_scatter) {
+    // The places are 64ths of a unit in 16 bits: a scatter over 2000 units would wrap round.
+    starfield::tables tables;
+    starspeed::core::msc_lcg one(9), two(9);
+    starfield wide, widest;
+    wide.scatter(one, tables, 2000, 4000);
+    widest.scatter(two, tables, starfield::most_spread, starfield::most_spread);
+    EXPECT_EQ(wide.x, widest.x);
+    EXPECT_EQ(wide.y, widest.y);
+}
+
+TEST(starfield, in_a_field_of_1280_by_720_a_star_inside_it_stays_where_it_is) {
+    // A field wider than 16 bits hold is the widest field: a star 200 units out is inside it, and
+    // is pushed on from where it is rather than put back in the middle.
+    starfield::tables tables;
+    tables.speeds.fill(12);
+    starspeed::core::msc_lcg rng(5);
+    starfield field;
+    field.scatter(rng, tables, 400, 400);
+    const auto before = field;
+    const auto runs = field.run_out(rng, tables, 150, 4, 1279, 719, 1280, 720);
+    for (int k = 0; k < starfield::count; ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        EXPECT_EQ(runs[i].from_x, before.x[i]) << k;
+        EXPECT_EQ(runs[i].from_y, before.y[i]) << k;
+        // (pushed out from the middle, never wrapped to the other side)
+        EXPECT_GE(runs[i].to_x * before.x[i], 0) << k;
+        EXPECT_GE(runs[i].to_y * before.y[i], 0) << k;
+    }
+    // Flown on a step, the same.
+    std::vector<std::uint8_t> table(flight_math::table_bytes);
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF),
+                  table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    const flight_math math(table);
+    starfield again;
+    again.scatter(rng, tables, 400, 400);
+    const auto start = again;
+    starfield::motion m{};
+    m.speed = 150, m.frame_ticks = 4, m.field_width = 1279, m.field_height = 719;
+    again.step(math, rng, tables, m, 1280, 720);
+    for (int k = 0; k < starfield::count; ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        EXPECT_EQ(again.from_x[i], start.x[i]) << k;
+        EXPECT_GE(again.x[i] * start.x[i], 0) << k;
+        EXPECT_GE(again.y[i] * start.y[i], 0) << k;
+    }
+}
+
 namespace {
 struct counting_canvas final : radar_canvas {
     int plots = 0, lines = 0;

@@ -16,6 +16,10 @@ namespace starspeed::games::flight {
 class starfield {
 public:
     static constexpr int count = 30;
+    /// The stars keep their places in 64ths of a unit in 16 bits: a field is at most this many
+    /// units each way (a wider one is taken as this), and they are put at random over at most
+    /// `most_spread` units (a wider spread is taken as this).
+    static constexpr int most_field = 511, most_spread = 2 * most_field + 1;
     /// What the game keeps in its data: the colour of a star by how bright it is (five entries),
     /// and the divisor that makes a ship's speed push the stars out (by speed in tens).
     struct tables {
