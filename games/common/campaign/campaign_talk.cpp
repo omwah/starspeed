@@ -194,7 +194,7 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     return t;
 }
 
-std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
+std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after) {
     const int key = current_cluster_ * 100 + species;
     auto it = conversations_.find(key);
     auto bin = dialog_files_.find(key);
@@ -278,6 +278,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         values[species_field(species, 10)] = 1;
         publish(hooks::talk_closed{species});
     });
+    if (flow_after)
+        talk->set_after([this, species] {
+            hooks::flow_event event;
+            event.what = hooks::flow_event::kind::talk_ended;
+            event.cluster = current_cluster_;
+            event.species = species;
+            for (const auto p : world_.view<player_tag, location>())
+                event.system = world_.get<location>(p).system;
+            return follow_flow(event);
+        });
     {
         opening_graph_ = it->second;
         auto seen = view();
@@ -340,12 +350,27 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
     if (!result.handled && unknown_actions_.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
                      call.name.c_str());
+    return follow_up_screen(species, result);
+}
+
+std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
+                                                       const hooks::talk_result& result) {
     if (result.follow_up == "ending")
         return make_ending();
     if (result.follow_up == "trade")
         return make_trade(species);
     if (result.follow_up.starts_with("trade_special:"))
         return make_trade(species, trade_tables_["special." + result.follow_up.substr(14)]);
+    if (!result.follow_up.empty()) {
+        hooks::flow_step step{result.follow_up, result.follow_args};
+        step.args.numbers.emplace("species", species);
+        std::string why;
+        if (auto screen = screen_of_step(step, why))
+            return screen;
+        if (refused_screens_.insert(result.follow_up).second)
+            std::fprintf(stderr, "a conversation hands over to a screen that cannot be made: %s\n",
+                         why.c_str());
+    }
     return nullptr;
 }
 

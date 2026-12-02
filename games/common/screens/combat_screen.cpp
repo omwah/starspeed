@@ -875,6 +875,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         } else {
             palette_.restore(ctx.renderer);
             end_fight();
+            if (assets_.after_end && !practice_)
+                if (auto next = assets_.after_end())
+                    return screen_action::replace(std::move(next));
             return screen_action::pop();
         }
     }

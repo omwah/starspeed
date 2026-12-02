@@ -1,0 +1,54 @@
+# The flow between screens
+
+This is [experimental](README.md): it may change, and it is for a game's module, not a mod's script yet.
+
+The campaign moves between screens by itself: a new game opens its first fight or its chart, a journey ends at a
+system, a talk goes back to where it began. A game that is not one of the originals can say where each of these goes
+instead, with a `game_flow` service (`games/common/hooks/game_flow.h`).
+
+## The service
+
+On each event the campaign asks `next(view, event)`. The answer is a `flow_step`: the name of a screen of the
+campaign's catalogue (the names `screen_catalog` lists) and the arguments it is made with (`species`, `level`,
+`cluster`, `kind`, `table`, and a `system`). An answer of none leaves the campaign to do what it does when no flow is
+given, which is what the originals do: with no answer, nothing about the game changes.
+
+| Event | When | What it carries |
+|---|---|---|
+| `game_started` | a new game is made, from a menu or a pack's first screen | `cluster` |
+| `arrived` | a journey brings the ship to a system (after the game's own arrival rules, such as an ending) | `cluster`, `system` |
+| `talk_ended` | a conversation is left | `cluster`, `species`, `system` |
+| `fight_ended` | a fight is left by going back where it began (not a practice fight, and not one the ship stays in) | `cluster`, `species`, `level`, `won`, `system` |
+| `ship_lost` | the escape pod has come home | `cluster`, `system` |
+| `named` | the game raised an event of its own, with `campaign::raise_flow_event(name)` | `name`, `cluster`, `system` |
+
+A flow must not change the game: it is asked, and the campaign opens the screen.
+
+A name the campaign has no screen of, or a screen that cannot be made with the arguments (a system page for a system
+that has none, a screen of content the game lacks), is refused: the reason is written to the error stream, once for each
+name, and the campaign goes on as if the flow had given no answer.
+
+## A talk's follow-up
+
+An action of a conversation hands over to a screen with `talk_result::follow_up`. Besides `trade`,
+`trade_special:<table>` and `ending`, it may now be any name of the catalogue; `follow_args` holds what the screen is
+asked for, and the species spoken to is given as `species` unless it says otherwise. A name that cannot be made is
+refused as above, and the conversation goes on.
+
+## Writing one
+
+A flow wraps the one beneath it, as the other services do:
+
+```cpp
+class my_flow final : public hooks::game_flow_forward {
+public:
+    using game_flow_forward::game_flow_forward;
+    std::optional<hooks::flow_step> next(hooks::campaign_view& view, const hooks::flow_event& event) override {
+        if (event.what == hooks::flow_event::kind::arrived)
+            return hooks::flow_step{"system_page", {.system = event.system}};
+        return base().next(view, event);
+    }
+};
+```
+
+Passing the event down keeps the answers of the rules beneath.

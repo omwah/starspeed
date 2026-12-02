@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/hooks/front_end.h"
+#include "games/common/hooks/game_flow.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
@@ -24,7 +25,9 @@
 #include <filesystem>
 #include <functional>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -525,4 +528,147 @@ TEST(pack_front_end, the_settings_offer_a_window_in_percent_to_a_game_that_names
         EXPECT_EQ(kept->values().video.window_percent, 25);
         EXPECT_EQ(kept->values().video.scale, 3) << "the multiple of 320 x 200 is left alone";
     }
+}
+
+namespace {
+
+/// A flow for the tests: it notes each event it is told of, and answers the kinds it was given a
+/// screen for (the home base stands for "the system", which a screen is asked with).
+class scripted_flow final : public games::hooks::game_flow_forward {
+public:
+    scripted_flow(std::unique_ptr<games::hooks::game_flow> next, pack_run& run)
+        : game_flow_forward(std::move(next)), run_(run) {}
+
+    /// The screens answered with, by the kind of event.
+    std::map<games::hooks::flow_event::kind, std::string> answers;
+    /// What it has been told of.
+    std::vector<games::hooks::flow_event> heard;
+
+    /// Notes the event, and answers it if it has a screen for its kind.
+    std::optional<games::hooks::flow_step> next(games::hooks::campaign_view& view,
+                                                const games::hooks::flow_event& event) override {
+        heard.push_back(event);
+        const auto at = answers.find(event.what);
+        if (at == answers.end())
+            return base().next(view, event);
+        games::hooks::flow_step step;
+        step.screen = at->second;
+        for (const auto [system, info] : run_.game->world().view<games::star_system_info>().each())
+            if (info.species ==
+                games::player_species) { // (the home base: a page of it can be made)
+                step.args.system = system;
+                break;
+            }
+        return step;
+    }
+
+private:
+    pack_run& run_;
+};
+
+/// Has a scripted flow put over the pack's once the game is loaded; `flow` is set when it is.
+void install_flow(pack_run& run, scripted_flow*& flow) {
+    run.before_front = [&run, &flow] {
+        run.host->services().decorate<games::hooks::game_flow>(
+            "test", [&run, &flow](std::unique_ptr<games::hooks::game_flow> next) {
+                auto made = std::make_unique<scripted_flow>(std::move(next), run);
+                flow = made.get();
+                return made;
+            });
+    };
+}
+
+using flow_kind = games::hooks::flow_event::kind;
+
+} // namespace
+
+TEST(game_flow, with_no_answer_a_new_game_goes_to_its_chart_and_the_flow_is_told_of_it) {
+    pack_run run(fresh_dir("starspeed_game_flow_default_test"));
+    scripted_flow* flow = nullptr;
+    install_flow(run, flow);
+    ASSERT_TRUE(run.start());
+    ASSERT_NE(flow, nullptr);
+    const auto first = run.game->begin_new_game(1);
+    ASSERT_TRUE(first);
+    EXPECT_EQ(first->name(), "chart");
+    ASSERT_EQ(flow->heard.size(), 1u);
+    EXPECT_EQ(flow->heard[0].what, flow_kind::game_started);
+    EXPECT_EQ(flow->heard[0].cluster, 1);
+}
+
+TEST(game_flow, the_flow_sends_a_new_game_from_the_menu_to_the_screen_it_names) {
+    pack_run run(fresh_dir("starspeed_game_flow_start_test"));
+    scripted_flow* flow = nullptr;
+    install_flow(run, flow);
+    ASSERT_TRUE(run.start());
+    flow->answers[flow_kind::game_started] = "development_title";
+    run.press("key:space");
+    run.press("key:return"); // (a new game)
+    EXPECT_EQ(run.on_display(), "development_title");
+}
+
+TEST(game_flow, the_flow_sends_an_arrival_to_the_screen_it_names) {
+    for (const bool asked : {false, true}) {
+        pack_run run(fresh_dir("starspeed_game_flow_arrival_test"));
+        scripted_flow* flow = nullptr;
+        install_flow(run, flow);
+        ASSERT_TRUE(run.start());
+        if (asked)
+            flow->answers[flow_kind::arrived] = "development_title";
+        run.press("key:space");
+        run.press("key:return"); // (a new game, at its chart)
+        ASSERT_EQ(run.on_display(), "chart");
+        run.press("key:.");      // (the next system out)
+        run.press("key:return"); // (the spindrive)
+        const auto arrivals = std::ranges::count_if(
+            flow->heard, [](const auto& e) { return e.what == flow_kind::arrived; });
+        EXPECT_EQ(arrivals, 1) << asked;
+        // The campaign's own arrival is the page of the system; the flow's answer is the plain
+        // title.
+        EXPECT_EQ(run.on_display(), asked ? "development_title" : "system_view") << asked;
+        EXPECT_TRUE(flow->heard.back().system != entt::null);
+    }
+}
+
+TEST(game_flow,
+     a_name_the_game_names_is_answered_and_one_it_does_not_have_is_refused_with_a_message) {
+    pack_run run(fresh_dir("starspeed_game_flow_named_test"));
+    scripted_flow* flow = nullptr;
+    install_flow(run, flow);
+    ASSERT_TRUE(run.start());
+    ASSERT_TRUE(run.game->begin_new_game(1));
+    flow->answers[flow_kind::named] = "development_title";
+    const auto page = run.game->raise_flow_event("gauntlet");
+    ASSERT_TRUE(page);
+    EXPECT_EQ(page->name(), "development_title");
+    EXPECT_EQ(flow->heard.back().name, "gauntlet");
+
+    flow->answers[flow_kind::named] = "no_such_screen";
+    flow->answers[flow_kind::game_started] = "no_such_screen";
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(run.game->raise_flow_event("gauntlet"));
+    // (A new game whose flow names nothing real starts as it always has.)
+    const auto first = run.game->begin_new_game(1);
+    const auto said = testing::internal::GetCapturedStderr();
+    ASSERT_TRUE(first);
+    EXPECT_EQ(first->name(), "chart");
+    EXPECT_NE(said.find("no screen named \"no_such_screen\""), std::string::npos) << said;
+}
+
+TEST(game_flow, a_talks_follow_up_may_name_any_screen_of_the_catalogue) {
+    pack_run run(fresh_dir("starspeed_game_flow_follow_up_test"));
+    ASSERT_TRUE(run.start());
+    ASSERT_TRUE(run.game->begin_new_game(1));
+    games::hooks::talk_result result;
+    result.handled = true;
+    result.follow_up = "chart";
+    const auto chart = run.game->follow_up_screen(2, result);
+    ASSERT_TRUE(chart);
+    EXPECT_EQ(chart->name(), "chart");
+    result.follow_up = "no_such_screen";
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(run.game->follow_up_screen(2, result));
+    EXPECT_NE(testing::internal::GetCapturedStderr().find("no screen named"), std::string::npos);
+    result.follow_up.clear(); // (no follow-up: the talk goes on)
+    EXPECT_FALSE(run.game->follow_up_screen(2, result));
 }

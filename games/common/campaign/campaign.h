@@ -16,6 +16,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/game_flow.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/mod_states.h"
@@ -42,6 +43,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 
 namespace starspeed::games {
 class preferences;
@@ -138,6 +140,15 @@ public:
     /// `hooks::screen_catalog`).
     static std::vector<std::string> screen_names();
     std::unique_ptr<ui::screen> make_named(std::string_view name, const hooks::screen_args& args);
+    /// The screen a talk's action hands over to (see `hooks::talk_result::follow_up`), made for the
+    /// conversation with `species`; null for none, or for a name that cannot be made (said on the
+    /// error stream).
+    std::unique_ptr<ui::screen> follow_up_screen(int species, const hooks::talk_result& result);
+    /// Tells the game's flow of an event of the game's own, by name, and returns the screen it
+    /// names (null: the flow has no answer, or names a screen that cannot be made, which is said on
+    /// the error stream). The caller opens it.
+    std::unique_ptr<ui::screen> raise_flow_event(const std::string& name,
+                                                 entt::entity system = entt::null);
 
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
@@ -392,6 +403,17 @@ private:
     hooks::world_events& world_event_service() const {
         return *ext::service_ref<hooks::world_events>(*services_);
     }
+    hooks::game_flow& flow_service() const {
+        return *ext::service_ref<hooks::game_flow>(*services_);
+    }
+    /// Tells the flow of an event and makes the screen it answers with: null for no answer, and for
+    /// a name or arguments the campaign cannot make a screen of (the reason is said on the error
+    /// stream, once for each name).
+    std::unique_ptr<ui::screen> follow_flow(const hooks::flow_event& event);
+    /// The screen a flow step names, or null with the reason in `why`.
+    std::unique_ptr<ui::screen> screen_of_step(const hooks::flow_step& step, std::string& why);
+    std::set<std::string>
+        refused_screens_; ///< names a flow gave that no screen answers to, each told of once
     hooks::talk_actions& talk_service() const {
         return *ext::service_ref<hooks::talk_actions>(*services_);
     }
@@ -463,8 +485,11 @@ private:
     bool bring_pod_home();
     combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
-    /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home world).
-    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1);
+    /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
+    /// world). `flow_after`: whether the end of the talk is told to the game's flow, which may name
+    /// the screen that follows (a caller that goes on by itself says no).
+    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1,
+                                                  bool flow_after = true);
     std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
     void load_ship_assets();
     void fill_world_inputs(const dialog::conversation& conversation,

@@ -181,6 +181,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // destroyed or abandoned goes on to the home base's arrival).
     a.after_pod = [this]() -> std::unique_ptr<ui::screen> {
         const auto player = ensure_player(world_);
+        hooks::flow_event event;
+        event.what = hooks::flow_event::kind::ship_lost;
+        event.cluster = current_cluster_;
+        event.system = world_.get<location>(player).system;
+        if (auto elsewhere = follow_flow(event))
+            return elsewhere;
         return make_arrival(world_.get<location>(player).system);
     };
     a.pod_refusal = [this] {
@@ -282,11 +288,21 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             }
 
             teleported_ = false;
-            auto contact = make_conversation(species, info.kind);
+            auto contact = make_conversation(species, info.kind, false);
             if (!contact)
                 return nullptr; // (no one answers the probe)
             return std::make_unique<then_screen>(
-                std::move(contact), [this, system, species, level]() -> std::unique_ptr<ui::screen> {
+                std::move(contact),
+                [this, system, species, level]() -> std::unique_ptr<ui::screen> {
+                    {
+                        hooks::flow_event event;
+                        event.what = hooks::flow_event::kind::talk_ended;
+                        event.cluster = current_cluster_;
+                        event.species = species;
+                        event.system = system;
+                        if (auto elsewhere = follow_flow(event))
+                            return elsewhere;
+                    }
                     // The cockpit names the system the talk was at.
                     if (const auto* here = world_.try_get<star_system_info>(system))
                         greeting_ = here->name;
@@ -350,6 +366,25 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         then(ship, missiles, won);
         over(won);
     };
+    if (!empty && !opening) {
+        // Left by going back where it began, the fight's end is told to the game's flow.
+        auto won_it = std::make_shared<bool>(false);
+        a.on_end = [then = std::move(a.on_end), won_it](const combat::ship_systems& ship,
+                                                        int missiles, bool won) {
+            then(ship, missiles, won);
+            *won_it = won;
+        };
+        a.after_end = [this, system, species, level, won_it]() -> std::unique_ptr<ui::screen> {
+            hooks::flow_event event;
+            event.what = hooks::flow_event::kind::fight_ended;
+            event.cluster = current_cluster_;
+            event.species = species;
+            event.level = level;
+            event.won = *won_it;
+            event.system = system;
+            return follow_flow(event);
+        };
+    }
     a.on_pod = [then = std::move(a.on_pod), over] {
         then();
         over(false);

@@ -185,6 +185,14 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     auto chart = start_new_game(cluster_index);
     if (!chart)
         return nullptr;
+    // The game's flow says where a new game starts; with no answer it is as the original begins it.
+    {
+        hooks::flow_event event;
+        event.what = hooks::flow_event::kind::game_started;
+        event.cluster = cluster_index;
+        if (auto first = follow_flow(event))
+            return first;
+    }
     // A new game starts in the cockpit with the game's opening fight, already fighting. Won, the
     // ship flies on in that cockpit, adrift ten units from the home base, and the chart is one key
     // away.
@@ -813,6 +821,15 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                     return last;
             if (target.species != player_species)
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
+            {
+                // The game's flow may name where the arrival leads; with no answer it is as below.
+                hooks::flow_event event;
+                event.what = hooks::flow_event::kind::arrived;
+                event.cluster = current_cluster_;
+                event.system = journey_.to;
+                if (auto elsewhere = follow_flow(event))
+                    return elsewhere;
+            }
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.
             if (target.species == player_species)

@@ -2,6 +2,10 @@
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/credits_screen.h"
 
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
 /// The campaign's screens by the names they report.
 namespace starspeed::games::common {
 
@@ -91,6 +95,43 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "development_title")
         return make_plain_title_screen();
     return nullptr;
+}
+
+std::unique_ptr<ui::screen> campaign::screen_of_step(const hooks::flow_step& step,
+                                                     std::string& why) {
+    const auto names = screen_names();
+    if (std::ranges::find(names, step.screen) == names.end()) {
+        why = "there is no screen named \"" + step.screen + "\"";
+        return nullptr;
+    }
+    auto screen = make_named(step.screen, step.args);
+    if (!screen)
+        why = "the screen \"" + step.screen + "\" cannot be made as asked for";
+    return screen;
+}
+
+std::unique_ptr<ui::screen> campaign::follow_flow(const hooks::flow_event& event) {
+    auto seen = view();
+    const auto step = flow_service().next(seen, event);
+    if (!step)
+        return nullptr;
+    std::string why;
+    if (auto screen = screen_of_step(*step, why))
+        return screen;
+    if (refused_screens_.insert(step->screen).second)
+        std::fprintf(stderr, "the game's flow names a screen that cannot be made: %s\n",
+                     why.c_str());
+    return nullptr;
+}
+
+std::unique_ptr<ui::screen> campaign::raise_flow_event(const std::string& name,
+                                                       entt::entity system) {
+    hooks::flow_event event;
+    event.what = hooks::flow_event::kind::named;
+    event.name = name;
+    event.cluster = current_cluster_;
+    event.system = system;
+    return follow_flow(event);
 }
 
 } // namespace starspeed::games::common

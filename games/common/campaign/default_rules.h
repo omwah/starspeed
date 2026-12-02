@@ -4,6 +4,7 @@
 #include "games/common/hooks/combat_rules.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/fight_rules.h"
+#include "games/common/hooks/game_flow.h"
 #include "games/common/hooks/mining_rules.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/hooks/species_rules.h"

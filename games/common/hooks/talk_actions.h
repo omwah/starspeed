@@ -2,6 +2,7 @@
 #include "games/common/dialog/colour_run.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/hooks/screen_catalog.h"
 
 #include <functional>
 #include <memory>
@@ -26,9 +27,13 @@ struct talk_call {
 /// What an action did.
 struct talk_result {
     bool handled = false; ///< false: no layer knows the action, and it does nothing
-    /// A screen the conversation hands over to, by name, or empty: `trade`, `trade_special:<table>`
-    /// or `ending`.
+    /// A screen the conversation hands over to, by name, or empty: `trade`,
+    /// `trade_special:<table>`, `ending`, or any other name of the campaign's catalogue
+    /// (`follow_args` is what it is asked for; the species spoken to is given when it has no
+    /// `species`). A name the campaign cannot make is said on the error stream, and the
+    /// conversation goes on.
     std::string follow_up;
+    screen_args follow_args;
 };
 
 /// The actions of the conversation graphs. The campaign asks the service; the common module

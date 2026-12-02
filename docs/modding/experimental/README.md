@@ -80,6 +80,8 @@ A conversation tells of `talk_opened`, then `talk_said`; then for each choice `t
 the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that run as it opens come before the first
 `talk_said`. Their words are the game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
+The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
+
 ## Game data
 
 Species are numbered as in `games/<game>/species.json`, and clusters as in `clusters.json`.

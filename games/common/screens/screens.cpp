@@ -784,6 +784,9 @@ screen_action conversation_screen::update(screen_context& ctx) {
         end_talk();
         if (tune_after_ != 0)
             ctx.play_number(tune_after_);
+        if (after_)
+            if (auto next = after_())
+                return screen_action::replace(std::move(next));
         return screen_action::pop();
     };
     if (runner_.finished())

@@ -104,8 +104,8 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
     switch (choice.what) {
     case menu_choice::action::new_game:
         return [&game, cluster = choice.cluster] {
-            auto chart = game.begin_new_game(cluster);
-            return chart ? ui::screen_action::push(std::move(chart)) : ui::screen_action::none();
+            auto first = game.begin_new_game(cluster); // (where the game's flow says it starts)
+            return first ? ui::screen_action::push(std::move(first)) : ui::screen_action::none();
         };
     case menu_choice::action::load_game:
         return [&game, page] {
@@ -203,11 +203,11 @@ public:
         if (const auto* const menus = state_->menus())
             screens.push_back(make_page(state_, *menus->page(menus->first)));
         else if (request.plays()) { // (with no menus, a new game at once)
-            auto chart = game.begin_new_game(1);
-            if (!chart)
+            auto first = game.begin_new_game(1);
+            if (!first)
                 return core::fail(core::errc::invalid,
                                   "the pack has no first cluster (clusters/1.json)");
-            screens.push_back(std::move(chart));
+            screens.push_back(std::move(first));
         }
         if (request.plays() && request.intro && files.has_title())
             screens.push_back(std::make_unique<sequence::sequence_screen>(

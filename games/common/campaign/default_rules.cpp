@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,14 @@ public:
         const auto* deposits = world.try_get<system_deposits>(system);
         return read && deposits &&
                std::find(deposits->slots.begin(), deposits->slots.end(), mined_colony_site) != deposits->slots.end();
+    }
+};
+
+/// The originals' flow: no opinion on any event, so the campaign goes where it always has.
+class original_game_flow final : public hooks::game_flow {
+public:
+    std::optional<hooks::flow_step> next(hooks::campaign_view&, const hooks::flow_event&) override {
+        return std::nullopt;
     }
 };
 
@@ -299,6 +308,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::page_keys>(std::make_unique<original_page_keys>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
+    context.provide<hooks::game_flow>(std::make_unique<original_game_flow>());
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>(handlers));
     context.provide<hooks::world_events>(
         std::make_unique<original_world_events>(std::move(handlers)));

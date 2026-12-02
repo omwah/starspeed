@@ -194,6 +194,9 @@ public:
     void set_sync(std::function<void(bool after)> sync) { sync_ = std::move(sync); }
     /// Runs once, as the talk is over and the screen is left.
     void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
+    /// What follows the talk when it is left: the screen to put in its place, or null to go back as
+    /// usual.
+    void set_after(std::function<std::unique_ptr<screen>()> after) { after_ = std::move(after); }
 
     /// The words a talk shows (see `hooks::talk_said`).
     struct shown_words {
@@ -263,6 +266,7 @@ private:
     const std::string& word_for(int node) const;
     std::function<void(bool after)> sync_;
     std::function<void()> ended_;
+    std::function<std::unique_ptr<screen>()> after_;
     void end_talk() {
         if (auto ended = std::exchange(ended_, {}))
             ended();
@@ -583,6 +587,10 @@ public:
         /// What follows the pod's end instead of going back where the fight began (the ship's
         /// arrival at the home base); null for nothing.
         std::function<std::unique_ptr<screen>()> after_pod;
+        /// What follows a fight that is left by going back where it began (not a practice fight,
+        /// and not one the ship stays in): the screen to put in its place, or null to go back as
+        /// usual. Called after `on_end`.
+        std::function<std::unique_ptr<screen>()> after_end;
         /// The save and load dialogs (Alt with G or L): the dialog to go over the cockpit, given where a
         /// loaded game's screen is to be put; and what is said when there is a battle on.
         std::function<std::unique_ptr<screen>(bool saving, std::shared_ptr<std::unique_ptr<screen>> sink)>
