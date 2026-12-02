@@ -13,6 +13,7 @@ A directory is a pack when it has a `game.toml`:
     script = "game.lua"     # optional: the game's own Lua script
     mods = ["mods/extras"]  # optional: mods the game bundles
     own_rules = false       # optional: the game has its own rules (see below)
+    subsystems = ["chart", "talks"]   # optional: the parts of the campaign the game has ([see](subsystems.md)); default all
 
     [program]               # the game's options, named as the tables of a game's own game.json are
     save_layout = 0

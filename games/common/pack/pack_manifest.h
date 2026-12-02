@@ -43,6 +43,11 @@ struct pack_manifest {
     /// `rules/numbers.json`, and a rule of the original games that its modules do not replace stops
     /// the program when it is reached.
     bool own_rules = false;
+    /// The subsystems the game has (`subsystems`: a list of names, any of `chart`, `travel`,
+    /// `ship`, `fights`, `trade`, `mining`, `talks`, `ending`). Without the key the game has all
+    /// eight; a game may list none. A subsystem that needs another (`fights` needs `ship`, `mining`
+    /// needs `trade`) cannot be listed without it.
+    std::optional<std::vector<std::string>> subsystems;
     /// The options of the game (the tables of the file other than the reserved ones), as the JSON
     /// of a `game.json`.
     std::string options;
@@ -64,11 +69,11 @@ inline constexpr std::size_t most_bundled_mods = 16;
 bool stays_in_pack(std::string_view path);
 
 /// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `module`,
-/// `script`, `mods` and `own_rules` (true or false), the table `display` (`width` and `height` from
-/// 160 to 7680, and `truecolour`), and the tables of the game's options, named as the tables of a
-/// `game.json` are. Anything else, or a missing `id`, `name` or `api`, is refused. `module` may
-/// name the common module or one of `game_modules` (the built-in modules the program lets a game
-/// run on).
+/// `script`, `mods`, `subsystems` and `own_rules` (true or false), the table `display` (`width` and
+/// `height` from 160 to 7680, and `truecolour`), and the tables of the game's options, named as the
+/// tables of a `game.json` are. Anything else, or a missing `id`, `name` or `api`, is refused.
+/// `module` may name the common module or one of `game_modules` (the built-in modules the program
+/// lets a game run on).
 core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                std::span<const std::string_view> game_modules = {});
 

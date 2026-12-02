@@ -1,0 +1,4 @@
+id = "shape-trade"
+name = "Trade and talks, no ship"
+api = 1
+subsystems = ["trade", "talks"]

@@ -31,8 +31,24 @@ std::vector<std::string> campaign::screen_names() {
             "development_title"};
 }
 
+/// The owner of the screen, if the game leaves it out.
+std::string_view campaign::screen_left_out_by(std::string_view name) const {
+    const auto owner = owner_of_screen(name);
+    return subsystems_.is_left_out(owner) ? owner : std::string_view();
+}
+
+/// The screens of the subsystems the game has.
+std::vector<std::string> campaign::available_screen_names() const {
+    auto names = screen_names();
+    std::erase_if(names,
+                  [this](const std::string& name) { return !screen_left_out_by(name).empty(); });
+    return names;
+}
+
 std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
                                                  const hooks::screen_args& args) {
+    if (!screen_left_out_by(name).empty())
+        return nullptr; // (the game has no such part)
     const int species = args.number("species", first_alien_species);
     if (args.system != entt::null &&
         (!world_.valid(args.system) || !world_.all_of<star_system_info>(args.system)))
@@ -105,6 +121,11 @@ std::unique_ptr<ui::screen> campaign::screen_of_step(const hooks::flow_step& ste
     const auto names = screen_names();
     if (std::ranges::find(names, step.screen) == names.end()) {
         why = "there is no screen named \"" + step.screen + "\"";
+        return nullptr;
+    }
+    if (const auto owner = screen_left_out_by(step.screen); !owner.empty()) {
+        why = "the game has no " + std::string(owner) + ", which the screen \"" + step.screen +
+              "\" belongs to";
         return nullptr;
     }
     auto screen = make_named(step.screen, step.args);

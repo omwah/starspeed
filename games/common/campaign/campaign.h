@@ -102,6 +102,9 @@ public:
         std::string build_id;  ///< what names the game in a save
         hooks::game_data data; ///< the rules and species its module gives
         std::unique_ptr<const supply::content_source> content; ///< its words, tables and pictures
+        /// The subsystems the game has, by name (none given: all eight). One that needs another
+        /// cannot be there without it (see `subsystem_registry::unmet_needs`).
+        std::optional<std::vector<std::string>> subsystems;
     };
     /// Starts a game from its parts, found without detecting a release of an original: a game
     /// whose content is in code or in its own files. `files` holds what the mods add and must
@@ -167,6 +170,15 @@ public:
     /// The names of the screens `make_named` knows, and the screen of one of them (see
     /// `hooks::screen_catalog`).
     static std::vector<std::string> screen_names();
+    /// The name of the subsystem the game leaves out that owns the screen `name` (empty: the
+    /// screen's owner is there, or it is not a screen of the catalogue).
+    std::string_view screen_left_out_by(std::string_view name) const;
+    /// Drops what a loaded game kept of the subsystems the game leaves out.
+    void drop_left_out_components();
+    /// Whether the game has the subsystem (all eight unless it leaves some out).
+    bool has_subsystem(std::string_view name) const { return !subsystems_.is_left_out(name); }
+    /// The screens of the catalogue the game has: all but those of the subsystems it leaves out.
+    std::vector<std::string> available_screen_names() const;
     std::unique_ptr<ui::screen> make_named(std::string_view name, const hooks::screen_args& args);
     /// The screen a talk's action hands over to (see `hooks::talk_result::follow_up`), made for the
     /// conversation with `species`; null for none, or for a name that cannot be made (said on the

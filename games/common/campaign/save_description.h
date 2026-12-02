@@ -17,6 +17,13 @@
 
 namespace starspeed::games::common {
 
+/// The names of the subsystems a description lists, in the program's order (all eight when it lists
+/// none: a game with all of them does not say so).
+std::vector<std::string> subsystems_in(const nlohmann::json& description);
+
+/// The description without its list of subsystems (which is compared by its own rule).
+nlohmann::json without_subsystems(nlohmann::json description);
+
 /// The key of the description in a saved game.
 inline constexpr const char* description_key = "description";
 

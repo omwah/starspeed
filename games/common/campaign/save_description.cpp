@@ -58,6 +58,27 @@ void diff(const std::string& path, const json& saved, const json& game,
 
 } // namespace
 
+/// The subsystems a description lists.
+std::vector<std::string> subsystems_in(const json& description) {
+    static const std::vector<std::string> every = {"chart", "travel", "ship",  "fights",
+                                                   "trade", "mining", "talks", "ending"};
+    if (!description.is_object() || !description.contains("subsystems") ||
+        !description.at("subsystems").is_object())
+        return every;
+    std::vector<std::string> listed;
+    for (const auto& name : every)
+        if (description.at("subsystems").contains(name))
+            listed.push_back(name);
+    return listed;
+}
+
+/// The description less its subsystems.
+json without_subsystems(json description) {
+    if (description.is_object())
+        description.erase("subsystems");
+    return description;
+}
+
 /// Whether anything of the game's description is its own.
 bool has_own_description(const hooks::game_data& data, std::size_t subsystem_count) {
     return data.gave_items || data.systems.declared || data.ship.complete() ||

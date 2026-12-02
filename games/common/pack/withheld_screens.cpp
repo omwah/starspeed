@@ -32,8 +32,10 @@ constexpr std::array<std::string_view, 10> menu_screens{
 
 class withholding_catalog final : public hooks::screen_catalog_forward {
 public:
-    withholding_catalog(std::unique_ptr<hooks::screen_catalog> next, content_finder content)
-        : screen_catalog_forward(std::move(next)), content_(std::move(content)) {}
+    withholding_catalog(std::unique_ptr<hooks::screen_catalog> next, content_finder content,
+                        subsystem_filter has_subsystem)
+        : screen_catalog_forward(std::move(next)), content_(std::move(content)),
+          has_subsystem_(std::move(has_subsystem)) {}
 
     std::unique_ptr<ui::screen> make(hooks::host_view& host, std::string_view name,
                                      const hooks::screen_args& args) override {
@@ -47,11 +49,14 @@ public:
 
 private:
     bool held_back(std::string_view name, hooks::host_view* host) const {
+        if (has_subsystem_ && !has_subsystem_(name))
+            return true;
         const auto* const content = content_ ? content_(host) : nullptr;
         return content && !content_makes(*content, name);
     }
 
     content_finder content_;
+    subsystem_filter has_subsystem_;
 };
 
 template <std::size_t n>
@@ -107,8 +112,10 @@ bool opens_from_a_menu(std::string_view name) {
 }
 
 std::unique_ptr<hooks::screen_catalog> withhold_screens(std::unique_ptr<hooks::screen_catalog> next,
-                                                        content_finder content) {
-    return std::make_unique<withholding_catalog>(std::move(next), std::move(content));
+                                                        content_finder content,
+                                                        subsystem_filter has_subsystem) {
+    return std::make_unique<withholding_catalog>(std::move(next), std::move(content),
+                                                 std::move(has_subsystem));
 }
 
 } // namespace starspeed::games::pack

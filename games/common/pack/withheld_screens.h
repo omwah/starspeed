@@ -34,9 +34,14 @@ bool opens_from_a_menu(std::string_view name);
 /// nothing is withheld). It is given the run the catalogue is asked in, when there is one.
 using content_finder = std::function<const supply::content_source*(hooks::host_view*)>;
 
-/// `next`, without the names whose content the game lacks: they are not listed, and a screen of
-/// one is not made (nothing of it is asked for).
+/// Whether the game has the screen's subsystem (given the screen's name): false for a screen of a
+/// subsystem the game leaves out. Without one, every screen's subsystem is there.
+using subsystem_filter = std::function<bool(std::string_view)>;
+
+/// `next`, without the names whose content the game lacks or whose subsystem it leaves out: they
+/// are not listed, and a screen of one is not made (nothing of it is asked for).
 std::unique_ptr<hooks::screen_catalog> withhold_screens(std::unique_ptr<hooks::screen_catalog> next,
-                                                        content_finder content);
+                                                        content_finder content,
+                                                        subsystem_filter has_subsystem = {});
 
 } // namespace starspeed::games::pack

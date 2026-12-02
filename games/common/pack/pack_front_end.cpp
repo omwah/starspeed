@@ -339,11 +339,17 @@ front_parts make_front_parts() {
     };
     parts.catalog = [state](std::unique_ptr<hooks::screen_catalog> next) {
         return withhold_screens(
-            std::move(next), [state](hooks::host_view* view) -> const supply::content_source* {
+            std::move(next),
+            [state](hooks::host_view* view) -> const supply::content_source* {
                 if (!state->host && view) // (the run, if the catalogue is asked before the rest)
                     state->host = dynamic_cast<host::game_host*>(view);
                 auto* const game = state->campaign();
                 return game ? &game->content_of_game() : nullptr;
+            },
+            [state](std::string_view name) {
+                // (A screen of a subsystem the game leaves out is not there.)
+                auto* const game = state->campaign();
+                return !game || game->screen_left_out_by(name).empty();
             });
     };
     parts.lines = [state](std::unique_ptr<hooks::menu_lines> next) {

@@ -128,8 +128,10 @@ nlohmann::json campaign::save_document() {
         for (std::size_t i = 0; i < in_file_order.size(); ++i)
             if (in_file_order[i] == travel_part().journey_from)
                 from = static_cast<int>(i);
-        nlohmann::json ship;
-        if (const auto* const own = ships().player_model().declared()) {
+        nlohmann::json ship = nlohmann::json::object();
+        if (!has_subsystem(subsystem_names::ship)) {
+            // (A game without a ship has none to save.)
+        } else if (const auto* const own = ships().player_model().declared()) {
             // (A ship of the game's own shape is saved by the ids of its items, not by place.)
             ship["declared"] = nlohmann::json::parse(combat::write_ship(*own));
         } else {
@@ -142,14 +144,17 @@ nlohmann::json campaign::save_document() {
             ship["flash"] = std::vector<int>(ships().player_ship().flash.begin(),
                                              ships().player_ship().flash.end());
         }
-        ship["space"] = std::vector<int>(travelling().space_position().begin(),
-                                         travelling().space_position().end());
-        ship["adrift"] = travelling().ship_adrift();
-        ship["from"] = from;
-        doc["ship"] = std::move(ship);
+        if (has_subsystem(subsystem_names::travel)) { // (where it is between systems)
+            ship["space"] = std::vector<int>(travelling().space_position().begin(),
+                                             travelling().space_position().end());
+            ship["adrift"] = travelling().ship_adrift();
+            ship["from"] = from;
+        }
+        if (!ship.empty())
+            doc["ship"] = std::move(ship);
     }
     // The price rows a talk (or an imported game) has changed, by row: what is charged, then what is paid.
-    if (trade_part().first_prices)
+    if (has_subsystem(subsystem_names::trade) && trade_part().first_prices)
         for (std::size_t row = 0;
              row < trading().prices().size() && row < trade_part().first_prices->size(); ++row) {
             const auto &now = trading().prices()[row], &first = (*trade_part().first_prices)[row];
@@ -164,6 +169,17 @@ nlohmann::json campaign::save_document() {
             doc["prices"][std::to_string(row)] = std::move(bytes);
         }
     return doc;
+}
+
+// What a saved game holds of a subsystem the game leaves out (the hold of trade, the stock of ore
+// of mining) was kept as it was read; it is dropped.
+void campaign::drop_left_out_components() {
+    for (auto [entity, unknown] : world_.view<save::unknown_components>().each())
+        for (const auto& [part, name] :
+             {std::pair<std::string_view, const char*>{subsystem_names::trade, "ship_cargo"},
+              {subsystem_names::mining, "mining_hold"}})
+            if (!has_subsystem(part))
+                unknown.by_name.erase(name);
 }
 
 core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }
@@ -191,7 +207,27 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                                                                     : nlohmann::json::object();
         const auto saved =
             doc->contains(description_key) ? doc->at(description_key) : nlohmann::json::object();
-        if (const auto differ = description_differences(saved, mine); !differ.empty()) {
+        // (The subsystems a saved game lists are not compared: a part the game leaves out is
+        // dropped from the saved game, and a part it has that the saved game lacks begins as a new
+        // game's.)
+        for (const auto& name : subsystems_in(saved))
+            if (subsystems_.is_left_out(name))
+                std::fprintf(
+                    stderr,
+                    "warning: the saved game holds the part '%s', which this game leaves out; "
+                    "it is dropped\n",
+                    name.c_str());
+        for (const auto& name : subsystems_in(mine))
+            if (const auto listed = subsystems_in(saved);
+                std::ranges::find(listed, name) == listed.end())
+                std::fprintf(
+                    stderr,
+                    "warning: the saved game has no part '%s', which this game has; it begins "
+                    "as in a new game\n",
+                    name.c_str());
+        if (const auto differ =
+                description_differences(without_subsystems(saved), without_subsystems(mine));
+            !differ.empty()) {
             std::string message = "this saved game is not of this game's description:";
             for (const auto& line : differ)
                 message += "\n  " + line;
@@ -221,7 +257,9 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 for (std::size_t i = 0; i < out.size(); ++i)
                     out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>((*f)[i].template get<int>());
         };
-        if (auto* const own = ships().player_model().declared()) {
+        if (!has_subsystem(subsystem_names::ship)) {
+            // (A game without a ship has none to read: what a saved game holds of one is dropped.)
+        } else if (auto* const own = ships().player_model().declared()) {
             const auto saved = it->find("declared");
             auto read = saved == it->end()
                             ? core::result<combat::declared_ship>(fail(
@@ -236,15 +274,18 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             fill("spares", ships().player_ship().spares);
             fill("flash", ships().player_ship().flash);
         }
-        fill("space", travelling().space_position());
-        travelling().ship_adrift() = it->value("adrift", false);
-        const int from = it->value("from", -1);
-        const auto in_file_order = systems_in_file_order(world_);
-        if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
-            travel_part().journey_from = in_file_order[static_cast<std::size_t>(from)];
+        if (has_subsystem(subsystem_names::travel)) {
+            fill("space", travelling().space_position());
+            travelling().ship_adrift() = it->value("adrift", false);
+            const int from = it->value("from", -1);
+            const auto in_file_order = systems_in_file_order(world_);
+            if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
+                travel_part().journey_from = in_file_order[static_cast<std::size_t>(from)];
+        }
     }
     // (A save without them has the program's prices, which `forget_game` has put back.)
-    if (const auto it = doc->find("prices"); it != doc->end() && it->is_object())
+    if (const auto it = doc->find("prices");
+        it != doc->end() && it->is_object() && has_subsystem(subsystem_names::trade))
         for (std::size_t row = 0; row < trading().prices().size(); ++row) {
             const auto f = it->find(std::to_string(row));
             if (f != it->end() && f->is_object()) { // (by the ids of the game's items)
@@ -263,6 +304,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             if (auto parsed = trade::price_row::from_bytes(bytes, *data().items))
                 trading().prices()[row] = *parsed;
         }
+    drop_left_out_components();
     for (auto [entity, held] : world_.view<variables>().each())
         drop_system_changes(held.values);
     if (const auto it = doc->find("mod_state"); it != doc->end() && it->is_object())

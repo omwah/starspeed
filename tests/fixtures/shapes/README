@@ -1,0 +1,8 @@
+Four small games for the tests of games that leave subsystems out. Each directory holds only a `game.toml`:
+the test lays it over a copy of `tests/fixtures/pack` (which has the cluster, fonts and pictures a game needs),
+so each shape is that pack with fewer subsystems.
+
+- talks_only: conversations and nothing else
+- chart_travel_talks: a chart, journeys and conversations
+- trade_talks_no_ship: trade and conversations, with no ship
+- ship_fights_no_world: a ship and fights, with no chart or journeys

@@ -1,5 +1,6 @@
 #include "games/common/campaign/subsystem.h"
 
+#include <algorithm>
 #include <string>
 
 namespace starspeed::games::common {
@@ -21,6 +22,34 @@ campaign_subsystem* subsystem_registry::find(std::string_view name) const {
     return nullptr;
 }
 
+/// The inert record of a subsystem left out.
+campaign_subsystem* subsystem_registry::left_out(std::string_view name) const {
+    for (const auto& part : left_out_)
+        if (part->name() == name)
+            return part.get();
+    return nullptr;
+}
+
+/// Leaves out the subsystems not named.
+void subsystem_registry::keep_only(const std::vector<std::string>& names) {
+    for (auto it = parts_.begin(); it != parts_.end();) {
+        if (std::ranges::find(names, std::string((*it)->name())) == names.end()) {
+            left_out_.push_back(std::move(*it));
+            it = parts_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+/// The names of those left out.
+std::vector<std::string_view> subsystem_registry::left_out_names() const {
+    std::vector<std::string_view> names;
+    for (const auto& part : left_out_)
+        names.push_back(part->name());
+    return names;
+}
+
 /// The names, in the order registered.
 std::vector<std::string_view> subsystem_registry::names() const {
     std::vector<std::string_view> names;
@@ -32,6 +61,8 @@ std::vector<std::string_view> subsystem_registry::names() const {
 /// Attaches each in order.
 void subsystem_registry::attach_all(campaign& host) {
     for (auto& part : parts_)
+        part->attach(host);
+    for (auto& part : left_out_)
         part->attach(host);
 }
 

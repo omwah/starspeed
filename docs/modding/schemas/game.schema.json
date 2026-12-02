@@ -36,6 +36,13 @@
       "description": "The game has its own rules (default false). It then gives every number of rules/numbers.json, and a rule of the original games that its modules do not replace stops the program, with an error naming it, when it is reached.",
       "type": "boolean"
     },
+    "subsystems": {
+      "description": "The parts of the campaign the game has (default: all eight). A part that needs another (fights needs ship, mining needs trade) is refused without it.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {"enum": ["chart", "travel", "ship", "fights", "trade", "mining", "talks", "ending"]}
+    },
     "mods": {
       "description": "The mods the game bundles: directories inside the pack, each with a mod.toml, mounted and enabled at launch and listed as the game's.",
       "type": "array",

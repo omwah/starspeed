@@ -10,7 +10,7 @@ holds by names and ids, says in the file what it was made for, and is refused a 
 
 A game has one when it gave any of: its own [list of items](items.md) (`rules/items.json`), its own systems
 (`rules/systems.json`), its own species fields (`rules/species_fields.json`) or its own ship (`rules/ship.json`), or
-when it has fewer subsystems than the program's eight (a later commit). A game that gave none of these writes nothing
+when it has [fewer subsystems](subsystems.md) than the program's eight. A game that gave none of these writes nothing
 new.
 
 ## What the saved game holds

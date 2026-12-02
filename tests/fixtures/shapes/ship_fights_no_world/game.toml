@@ -1,0 +1,4 @@
+id = "shape-fights"
+name = "Ship and fights, no world"
+api = 1
+subsystems = ["ship", "fights"]

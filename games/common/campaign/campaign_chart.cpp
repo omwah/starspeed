@@ -245,12 +245,16 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
                                          static_cast<std::int16_t>(home.y + 10), home.z};
     }
     publish(hooks::game_started{cluster_index});
-    return make_chart();
+    // (A game without a chart moves the player by its flow: the game is begun, and no chart is
+    // made.)
+    return has_subsystem(subsystem_names::chart) ? make_chart() : nullptr;
 }
 
 std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     auto chart = start_new_game(cluster_index);
-    if (!chart)
+    const bool no_chart = !has_subsystem(subsystem_names::chart);
+    if (!chart && !(no_chart && current_cluster_ == cluster_index && ticks_ == 0 &&
+                    !world_.view<player_tag>().empty()))
         return nullptr;
     // The game's flow says where a new game starts; with no answer it is as the original begins it.
     {
@@ -265,7 +269,7 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     // away.
     const auto& first = data().fights.opening;
     const int tester = data().species_of(first.species);
-    if (tester == hooks::no_species)
+    if (tester == hooks::no_species || !has_subsystem(subsystem_names::fights))
         return chart;
     auto fight = make_combat(tester, first.level, false, entt::null, false, true);
     if (!fight)
@@ -311,6 +315,8 @@ screens::instrument_readings campaign::instruments() const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_chart() {
+    if (!has_subsystem(subsystem_names::chart))
+        return nullptr; // (the game has no chart)
     auto systems = systems_in_file_order(world_);
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(

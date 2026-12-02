@@ -328,6 +328,7 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
                                     core::shared_rng chance) {
     common::campaign::start from;
     from.build_id = manifest.build_id();
+    from.subsystems = manifest.subsystems;
     if (auto applied = apply_pack_options(from.data, manifest); !applied)
         return std::unexpected(applied.error());
     std::vector<std::string>

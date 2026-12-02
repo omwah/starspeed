@@ -129,6 +129,17 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = std::move(from.build_id);
+    // The subsystems the game has: the others are left out, and what one needs is checked.
+    if (from.subsystems) {
+        g->subsystems_.keep_only(*from.subsystems);
+        if (const auto unmet = g->subsystems_.unmet_needs(); !unmet.empty()) {
+            std::string message = "the game's subsystems:";
+            for (const auto& line : unmet)
+                message += " " + line + ", which the game leaves out;";
+            message.pop_back();
+            return fail(errc::invalid, message);
+        }
+    }
     g->own_data_ = std::move(from.data);
     g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;
@@ -218,16 +229,20 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->load_talk_tables();
     g->serializers_ = world_serializers(
         [game = g.get()]() -> const system_layout& { return game->data().systems; });
-    trade::add_cargo_serializer(g->serializers_, [game = g.get()] { return game->data().items; });
-    survey::add_mining_serializer(
-        g->serializers_, [game = g.get()] { return game->data().systems.kinds.size(); },
-        [game = g.get()] {
-            std::vector<std::string> names;
-            if (game->data().systems.declared)
-                for (const auto& kind : game->data().systems.kinds)
-                    names.push_back(kind.name);
-            return names;
-        });
+    // (A game without trade has no hold to save, a game without mining no stock of ore.)
+    if (g->has_subsystem(subsystem_names::trade))
+        trade::add_cargo_serializer(g->serializers_,
+                                    [game = g.get()] { return game->data().items; });
+    if (g->has_subsystem(subsystem_names::mining))
+        survey::add_mining_serializer(
+            g->serializers_, [game = g.get()] { return game->data().systems.kinds.size(); },
+            [game = g.get()] {
+                std::vector<std::string> names;
+                if (game->data().systems.declared)
+                    for (const auto& kind : game->data().systems.kinds)
+                        names.push_back(kind.name);
+                return names;
+            });
     return g;
 }
 

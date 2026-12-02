@@ -1,0 +1,4 @@
+id = "shape-talks"
+name = "Talks only"
+api = 1
+subsystems = ["talks"]

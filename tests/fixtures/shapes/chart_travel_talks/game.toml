@@ -1,0 +1,4 @@
+id = "shape-chart"
+name = "Chart, travel and talks"
+api = 1
+subsystems = ["chart", "travel", "talks"]

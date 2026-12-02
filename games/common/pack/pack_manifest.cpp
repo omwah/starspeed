@@ -4,10 +4,14 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <toml++/toml.hpp>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::pack {
 
@@ -86,6 +90,36 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
             return core::fail(core::errc::invalid, "game.toml: 'own_rules' must be true or false");
         out.own_rules = *b;
     }
+    if (const auto* parts = table.get("subsystems")) {
+        const auto* list = parts->as_array();
+        if (!list)
+            return core::fail(core::errc::invalid,
+                              "game.toml: 'subsystems' must be a list of the names of subsystems");
+        constexpr std::string_view known[] = {"chart", "travel", "ship",  "fights",
+                                              "trade", "mining", "talks", "ending"};
+        std::vector<std::string> names;
+        for (const auto& entry : *list) {
+            const auto* name = entry.as_string();
+            if (!name || std::ranges::find(known, std::string_view(name->get())) == std::end(known))
+                return core::fail(core::errc::invalid,
+                                  "game.toml: 'subsystems' lists something that is not a "
+                                  "subsystem (one of chart, travel, ship, fights, trade, mining, "
+                                  "talks, ending)");
+            if (std::ranges::find(names, name->get()) != names.end())
+                return core::fail(core::errc::invalid,
+                                  "game.toml: 'subsystems' names '" + name->get() + "' twice");
+            names.push_back(name->get());
+        }
+        // (A subsystem and what it cannot do without.)
+        for (const auto& [part, needed] :
+             {std::pair<std::string_view, std::string_view>{"fights", "ship"}, {"mining", "trade"}})
+            if (std::ranges::find(names, std::string(part)) != names.end() &&
+                std::ranges::find(names, std::string(needed)) == names.end())
+                return core::fail(core::errc::invalid,
+                                  "game.toml: the subsystem '" + std::string(part) + "' needs '" +
+                                      std::string(needed) + "', which 'subsystems' leaves out");
+        out.subsystems = std::move(names);
+    }
     if (const auto* mods = table.get("mods")) {
         const auto* list = mods->as_array();
         if (!list)
@@ -156,7 +190,8 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     for (const auto& [key, value] : table) {
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
-            name == "display" || name == "script" || name == "mods" || name == "own_rules")
+            name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
+            name == "subsystems")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,
