@@ -1026,3 +1026,65 @@ TEST(cockpit_layout,
         EXPECT_EQ(pixel(frame, l.radar.x - 1, l.radar.y + (l.radar.h - 1) / 2 + 4), 0x55);
     }
 }
+
+TEST(cockpit_layout, every_star_of_the_view_is_drawn_and_spread_as_far_as_the_layout_says) {
+    auto l = games::screens::original_cockpit_layout();
+    EXPECT_EQ(l.star_spread, 1);
+    // Forty-seven stars in a column, 10 units to the right of the middle, each in a colour of its
+    // own.
+    games::flight::starfield stars;
+    stars.set_size(47);
+    for (int i = 0; i < 47; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        stars.x[k] = static_cast<std::int16_t>(10 * 64);
+        stars.y[k] = static_cast<std::int16_t>((i - 23) * 64);
+        stars.colour[k] = static_cast<std::int16_t>(100 + i);
+        stars.from_x[k] = stars.to_x[k] = stars.x[k];
+        stars.from_y[k] = stars.to_y[k] = stars.y[k];
+    }
+    const int view_h = 150;
+    {
+        cockpit_compositor c(l);
+        c.clear();
+        c.points(stars, view_h);
+        const int mx = (c.width() - 1) / 2, my = (view_h - 1) / 2;
+        // (Not only the original's thirty: the last star is there too.)
+        EXPECT_EQ(c.at(mx + 10, my + 23), 100 + 46);
+        EXPECT_EQ(c.at(mx + 10, my), 100 + 23);
+    }
+    l.star_spread = 3;
+    {
+        cockpit_compositor c(l);
+        c.clear();
+        c.points(stars, view_h);
+        const int mx = (c.width() - 1) / 2, my = (view_h - 1) / 2;
+        EXPECT_EQ(c.at(mx + 30, my + 3 * 23), 100 + 46);
+        EXPECT_EQ(c.at(mx + 30, my), 100 + 23);
+        EXPECT_EQ(c.at(mx + 10, my), 0);
+    }
+    {
+        // Streaks are spread as their points are.
+        cockpit_compositor c(l);
+        c.clear();
+        c.streaking_stars(stars, 0, 0, c.width(), view_h);
+        const int mx = (c.width() - 1) / 2, my = (view_h - 1) / 2;
+        EXPECT_EQ(c.at(mx + 30, my), 100 + 23);
+        EXPECT_EQ(c.at(mx + 30, my + 3 * 23), 100 + 46);
+    }
+}
+
+TEST(cockpit_layout, star_spread_is_read_written_and_kept_to_its_range) {
+    auto varied = moved_layout();
+    varied.star_spread = 4;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->star_spread, 4);
+    EXPECT_EQ(games::screens::read_cockpit_layout("{}", "c.json")->star_spread, 1);
+    for (const char* bad :
+         {R"({"star_spread": 0})", R"({"star_spread": 9})", R"({"star_spread": "2"})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("'star_spread'"), std::string::npos) << bad;
+    }
+}

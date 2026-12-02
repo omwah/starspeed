@@ -10,6 +10,7 @@
     "window": {"description": "The 3D view out of the ship (default x 32, y 1, w 256, h 106); the sight is at its middle.", "$ref": "#/$defs/rect"},
     "star_field": {"description": "Where the stars of a view wrap: the last column and row of their field (default [255, 105]; at most 511 each).", "type": "array", "prefixItems": [{"$ref": "#/$defs/star"}, {"$ref": "#/$defs/star"}], "minItems": 2, "maxItems": 2},
     "stars": {"description": "How many stars the view has (default 30, the original games'; at most 64).", "type": "integer", "minimum": 1, "maximum": 64},
+    "star_spread": {"description": "How many times as far from the view's middle each star is drawn (default 1, the original games'; at most 8). The field is at most 511 units each way, so a wider window spreads it.", "type": "integer", "minimum": 1, "maximum": 8},
     "radar_ranges": {"description": "How far the radar sees at its three levels, nearest first, each further than the last (default: the cockpit's own data, 3800, 6400 and 16384 in the original games).", "type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 32767}, "minItems": 3, "maxItems": 3},
     "blink_entries": {
       "description": "The palette entries of the four blinking lights (default 13, 16, 17 and 18); four different entries.",

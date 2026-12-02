@@ -42,6 +42,9 @@ struct cockpit_layout {
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).
     int stars = 30;
+    /// How many times as far from the view's middle each star is drawn (1 in the original games):
+    /// the field itself is at most 511 units each way, so a larger window spreads it.
+    int star_spread = 1;
     /// How far the radar sees at its three levels, nearest first, where the game says so; none: the
     /// ranges of the cockpit's own data (3800, 6400 and 16384 in the original games).
     std::optional<std::array<int, 3>> radar_ranges;

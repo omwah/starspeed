@@ -144,20 +144,22 @@ void cockpit_compositor::streaking_stars(const flight::starfield& stars, int lef
         if (x >= 0 && x < width && y >= 0 && y < height)
             at(left + x, top + y) = static_cast<std::uint8_t>(colour);
     };
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    // (Each star is as far from the middle as many times as the layout says: the field is small.)
+    const int spread = layout_.star_spread;
+    for (int i = 0; i < stars.size(); ++i) {
         const auto s = stars.at(i);
         const auto l = stars.streak_of(i);
         if (l.x0 == l.x1 && l.y0 == l.y1) {
-            plot(mx + s.x, my + s.y, s.colour);
+            plot(mx + s.x * spread, my + s.y * spread, s.colour);
             continue;
         }
         // A star pushed out leaves a line (from where the push began to where it ended).
-        int x0 = mx + l.x0, y0 = my + l.y0;
-        const int x1 = mx + l.x1, y1 = my + l.y1;
+        int x0 = mx + l.x0 * spread, y0 = my + l.y0 * spread;
+        const int x1 = mx + l.x1 * spread, y1 = my + l.y1 * spread;
         const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1,
                   sy = y0 < y1 ? 1 : -1;
         int err = dx + dy;
-        for (int guard = 0; guard < 400; ++guard) {
+        for (int guard = 0; guard < 400 * spread; ++guard) {
             plot(x0, y0, s.colour);
             if (x0 == x1 && y0 == y1)
                 break;
@@ -172,9 +174,10 @@ void cockpit_compositor::streaking_stars(const flight::starfield& stars, int lef
 
 void cockpit_compositor::points(const flight::starfield& stars, int view_h) {
     const int w = width();
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    const int spread = layout_.star_spread;
+    for (int i = 0; i < stars.size(); ++i) {
         const auto s = stars.at(i);
-        const int x = (w - 1) / 2 + s.x, y = (view_h - 1) / 2 + s.y;
+        const int x = (w - 1) / 2 + s.x * spread, y = (view_h - 1) / 2 + s.y * spread;
         if (x >= 0 && x < w && y >= 0 && y < view_h)
             at(x, y) = static_cast<std::uint8_t>(s.colour);
     }

@@ -37,11 +37,11 @@ pieces and columns, the missile's instruments and pieces, and the crosses. The c
 missile, five to a row, in two rows four units high and six apart, so `crosses` must be at least 20 units wide and 10
 high. The
 stars' field is at most 511 units each way (the stars keep their places in 64ths of a unit in 16 bits); in a larger
-window they stream about its middle.
+window they stream about its middle, or, with `star_spread`, are drawn that many times as far from it.
 
 ## What stays as it is
 
-- `stars` (30 in the original games, at most 64) is how many stars the view has; `radar_ranges` (three whole numbers,
+- `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `radar_ranges` (three whole numbers,
   each further than the last; left out, the cockpit's own data gives them) is how far the radar sees at its three levels;
   `blink_entries` (`flash`, `pulse`, `amber`, `blue`; 13, 16, 17 and 18 in the original games) names the four palette
   entries that blink, which must differ; `missiles_per_row` (5 in the original games, at most 16) is how many missiles

@@ -19,6 +19,7 @@ using json = nlohmann::json;
 constexpr int most_units = 4096;
 /// The stars' field is kept in 64ths of a unit in 16 bits: at most this many units each way.
 constexpr int most_star_field = 511;
+constexpr int most_star_spread = 8; ///< the most times as far from the middle a star is drawn
 /// The most stars a view may have (the starfield's capacity), missiles to a row of the crosses, and
 /// the farthest the radar may see.
 constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_range = 32767;
@@ -162,13 +163,19 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
 }
 
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
-    if (!in.keys(
-            at,
-            {"space",      "shape",        "window",        "star_field",      "radar",   "display",
-             "hull_bar",   "message",      "meter",         "crosses",         "slider",  "fuel",
-             "glow_first", "sight_colour", "glare_colour",  "doors",           "missile", "plain",
-             "stars",      "radar_ranges", "blink_entries", "missiles_per_row"},
-            ""))
+    if (!in.keys(at, {"space",         "shape",
+                      "window",        "star_field",
+                      "radar",         "display",
+                      "hull_bar",      "message",
+                      "meter",         "crosses",
+                      "slider",        "fuel",
+                      "glow_first",    "sight_colour",
+                      "glare_colour",  "doors",
+                      "missile",       "plain",
+                      "stars",         "radar_ranges",
+                      "blink_entries", "missiles_per_row",
+                      "star_spread"},
+                 ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
         return false;
@@ -190,6 +197,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         !in.pair(at, "doors", -most_units, most_units, l.doors_x, l.doors_y, ""))
         return false;
     if (!in.number(at, "stars", 1, starfield_capacity, l.stars, "") ||
+        !in.number(at, "star_spread", 1, most_star_spread, l.star_spread, "") ||
         !in.number(at, "missiles_per_row", 1, most_missiles_per_row, l.missiles_per_row, ""))
         return false;
     if (const auto r = at.find("radar_ranges"); r != at.end()) {
@@ -318,6 +326,8 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
                " units wide and 10 high (two rows of " +
                (l.missiles_per_row == 5 ? "five" : std::to_string(l.missiles_per_row)) +
                " missiles)";
+    if (l.star_spread < 1 || l.star_spread > most_star_spread)
+        return "'star_spread' must be from 1 to " + std::to_string(most_star_spread);
     if (l.stars < 1 || l.stars > starfield_capacity)
         return "'stars' must be from 1 to " + std::to_string(starfield_capacity);
     if (l.radar_ranges && !((*l.radar_ranges)[0] < (*l.radar_ranges)[1] &&
@@ -417,6 +427,7 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["crosses"] = rect_json(l.crosses);
     out["missiles_per_row"] = l.missiles_per_row;
     out["stars"] = l.stars;
+    out["star_spread"] = l.star_spread;
     if (l.radar_ranges)
         out["radar_ranges"] = *l.radar_ranges;
     out["blink_entries"] = {
