@@ -161,7 +161,10 @@ void replayed_and_limited(const char* marker, const char* name) {
                      quoted(rig.work / "trace2.txt")),
               3);
     EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find(left_out),
-              std::string::npos);
+              std::string::npos)
+        << "left out: " << left_out
+        << "\nsaid: " << text_of(starspeed::test_files::temp_root() / "launcher_out.txt")
+        << "\ntrace: " << text_of(rig.work / "trace2.txt");
     EXPECT_NE(text_of(rig.work / "trace2.txt").find("refused\t" + left_out), std::string::npos);
 
     // A list that does not exist is an error of its own.

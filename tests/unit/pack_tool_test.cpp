@@ -390,11 +390,15 @@ TEST(pack_tool, a_new_pack_starts_in_the_launcher_and_draws_its_chart) {
     fs::create_directories(work);
     ASSERT_TRUE(scaffold_pack(work / "game"));
     const auto launch = [&](const char* picture) {
-        const std::string command =
-            quoted(STARSPEED_LAUNCHER) + " --data " + quoted(work / "game") + " --save-dir " +
-            quoted(work / "saves") + " --settings " + quoted(work / "no_settings.toml") +
-            " --seed 3 --keys key:return --shot " + quoted(work / picture) + " > " +
-            quoted(work / "out.txt") + " 2>&1";
+        std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(work / "game") +
+                              " --save-dir " + quoted(work / "saves") + " --settings " +
+                              quoted(work / "no_settings.toml") +
+                              " --seed 3 --keys key:return --shot " + quoted(work / picture) +
+                              " > " + quoted(work / "out.txt") + " 2>&1";
+#ifdef _WIN32
+        // cmd.exe /c strips the first and the last quote of a command that starts with one.
+        command = "\"" + command + "\"";
+#endif
         const int status = std::system(command.c_str());
 #ifdef _WIN32
         return status;
