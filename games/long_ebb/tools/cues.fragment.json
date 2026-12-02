@@ -1,0 +1,40 @@
+{
+  "soundfont": "music/ebb.sf2",
+  "cues": {
+    "music.title": {"volume": 0.9, "sources": [
+      {"midi": "music/ebb.mid", "loop": true},
+      {"recording": "audio/ebb.wav", "loop": true}]},
+    "music.talk.vellid": {"volume": 0.7, "sources": [
+      {"midi": "music/ebb.mid", "loop": true},
+      {"recording": "audio/ebb.wav", "loop": true}]},
+    "music.talk.orrow": {"volume": 0.7, "sources": [
+      {"midi": "music/ebb.mid", "loop": true},
+      {"recording": "audio/ebb.wav", "loop": true}]},
+    "music.talk.sesh": {"volume": 0.7, "sources": [
+      {"midi": "music/ebb.mid", "loop": true},
+      {"recording": "audio/ebb.wav", "loop": true}]},
+    "music.talk.warden": {"volume": 0.7, "sources": [
+      {"midi": "music/ebb.mid", "loop": true},
+      {"recording": "audio/ebb.wav", "loop": true}]},
+    "music.ending.won": {"closing": true, "volume": 0.9, "sources": [
+      {"midi": "music/ebb.mid", "length_ticks": 2800},
+      {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
+
+    "effect.fight.lance": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/lance.wav"}]},
+    "effect.cockpit.system_damaged": {"priority": 5, "sources": [{"recording": "audio/hit_taken.wav"}]},
+    "effect.fight.hit_given": {"priority": 2, "volume": 0.9, "sources": [{"recording": "audio/hit_given.wav"}]},
+    "effect.fight.explosion": {"priority": 6, "sources": [{"recording": "audio/explosion.wav"}]},
+    "effect.cockpit.launch": {"priority": 4, "volume": 0.8, "sources": [{"recording": "audio/launch.wav"}]},
+    "effect.fight.hail": {"priority": 4, "volume": 0.7, "sources": [{"recording": "audio/hail.wav"}]},
+    "effect.ui.move": {"priority": 1, "volume": 0.4, "sources": [{"recording": "audio/menu_move.wav"}]},
+    "effect.ui.confirm": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/menu_confirm.wav"}]},
+    "effect.trade.deal": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/deal.wav"}]}
+  },
+  "numbers": {
+    "1": "effect.fight.lance",
+    "2": "effect.fight.hit_given",
+    "3": "effect.fight.explosion",
+    "4": "effect.fight.hail",
+    "5": "effect.trade.deal"
+  }
+}

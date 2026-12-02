@@ -1,0 +1,103 @@
+# The sounds and the music: every shipped file, the script that makes it and its SHA-256.
+# Commands are run from this game's directory. Checked by tools/check_ledger_audio.py.
+
+[[file]]
+path = "audio/lance.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py lance"
+inputs = []
+seed = 11
+sha256 = "bd3420633dbeb1c11a7a866960af5dbd90df62fa45d93d4253056887d0903c2c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hit_taken.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hit_taken"
+inputs = []
+seed = 23
+sha256 = "d824ce9ac47a59da503b3b9e0a415fb76620a90b2172926e6d1f2d862c64019e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hit_given.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hit_given"
+inputs = []
+seed = 37
+sha256 = "e80bd0728dec28239c9c54841b112563b04293a12f60acf41b946c963eb6e3d2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/explosion.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py explosion"
+inputs = []
+seed = 41
+sha256 = "7013fbe8ab3e5d0252bd8d4f3515b30b77a485b5bc116e87858654da5092f15b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/launch.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py launch"
+inputs = []
+seed = 53
+sha256 = "3e057a6826c93b30bb756cdffd536dc1ee04e26b7fe99d2e6cbfc7644efa0ef8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hail.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hail"
+inputs = []
+sha256 = "ae4c2a978019667329c2d081607d7197dfc7c0bb0e7ef5300253b8241f1a1abf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_move.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py menu_move"
+inputs = []
+sha256 = "18ae83cfc1ad070c3d948ebf5bb92e88a188c47b3e003ed9ede5af3ff98f6a83"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_confirm.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py menu_confirm"
+inputs = []
+sha256 = "bb145f4e33e10ddad26a36bd6017b7e97e7744f1bb10acff1323a8650290ec29"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/deal.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py deal"
+inputs = []
+sha256 = "fbfeff42cefccf5f92513d83273d14654f56249acb5a4b700a0334d33d7c9091"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/ebb.wav"
+generator = "tools/tune.py"
+command = "python3 tools/tune.py --render"
+inputs = ["tools/bank.py"]
+sha256 = "c1c06059b7f4a1371980cb94e880283b6f340133beab69c6d48ddbd631bc240e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/ebb.mid"
+generator = "tools/tune.py"
+command = "python3 tools/tune.py"
+inputs = ["tools/bank.py"]
+sha256 = "510bf0b0d2b8e802325403e0088e17e27a945ba974cdfc878cfa4d7e905819e9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/ebb.sf2"
+generator = "tools/bank.py"
+command = "python3 tools/bank.py"
+inputs = []
+sha256 = "97b0b86fbf3f482b9f387a91f52b5dd519b985ec18ea16187ff8bbbb6e50d5a1"
+licence = "CC0-1.0"
