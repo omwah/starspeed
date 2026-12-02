@@ -22,7 +22,8 @@ Blender wants absolute paths for its script and its output. `rooms.py` takes one
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
-build's renders.
+build's renders. (One icon rendered twice here differed by one step in two colour values of the render, and its
+packed sheet came out byte for byte the same; the tools after Blender repeat exactly from the same renders.)
 
 ## The palette (`tools/palette.json`)
 
