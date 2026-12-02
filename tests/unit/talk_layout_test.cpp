@@ -678,6 +678,31 @@ TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place
     EXPECT_TRUE(read->terrains.empty());
 }
 
+TEST(talk_layout, a_place_more_than_the_spaces_size_outside_it_is_refused_naming_it) {
+    auto good = supply::talk_layout_to_json(base_layout());
+    good["space"] = {320, 200};
+    ASSERT_TRUE(supply::talk_layout_from_json(good, "layouts/talk.json"));
+    const auto said = [&](const std::function<void(nlohmann::json&)>& change) {
+        auto in = good;
+        change(in);
+        const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+        return read ? std::string() : read.error().message;
+    };
+    // As far off as the space's size is taken, on any side; a unit further is not.
+    EXPECT_EQ(said([](auto& j) { j["places"][0]["corner"] = {640, 0}; }), "");
+    EXPECT_EQ(said([](auto& j) { j["places"][0]["corner"] = {-320, -200}; }), "");
+    EXPECT_EQ(said([](auto& j) { j["places"][0]["corner"] = {641, 0}; }),
+              "layouts/talk.json: place 1: lies more than the space's size outside the space");
+    EXPECT_EQ(said([](auto& j) { j["places"][9]["top"] = -201; }),
+              "layouts/talk.json: place 10: lies more than the space's size outside the space");
+    EXPECT_EQ(said([](auto& j) { j["window"] = {300, 100, 400, 20}; }),
+              "layouts/talk.json: 'window': lies more than the space's size outside the space");
+    EXPECT_EQ(said([](auto& j) { j["scene"] = {0, 401}; }),
+              "layouts/talk.json: 'scene': lies more than the space's size outside the space");
+    EXPECT_EQ(said([](auto& j) { j["text_x"] = -400; }),
+              "layouts/talk.json: 'text_x': lies more than the space's size outside the space");
+}
+
 TEST(talk_layout, the_schema_names_every_key_the_reader_knows) {
     const auto schema = nlohmann::json::parse(read_text(
         std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/talk_layout.schema.json"));

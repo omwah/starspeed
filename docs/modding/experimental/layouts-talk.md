@@ -62,7 +62,11 @@ The words are drawn in the species' font of the `talk` fonts, the labels in the 
 The file is read as the game starts. A key that is not known, a value of the wrong kind or out of range, a part that
 is missing (all are needed but `space`, `shape`, `clear_colour`, `scene_colours`, `terrains` and `window_colour`), a
 terrain given twice, a run of colours past the last one, or an arrangement that names no list of moves stops the
-launcher, which names the file and the place in it.
+launcher, which names the file and the place in it. So does a place that lies more than the space's size outside the
+space: a place may lie off the space, as far as its width to the left or the right and its height above or below,
+and no further (the scene, the ten places, the bar, the buttons' area, the window, the arrows, the scroll buttons,
+the labels and `text_x`). A sprite's cut is never larger than the buttons' picture: what lies past the picture is
+clear.
 
 ## What a pack cannot do yet
 

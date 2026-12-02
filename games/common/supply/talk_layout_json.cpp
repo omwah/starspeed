@@ -209,6 +209,46 @@ bool read_sprites(layout_reader& r, const json& in, layout& out) {
            r.rect(*at, "button_lit", out.button_lit_cut, where);
 }
 
+/// What lies more than the space's size outside the space (a place may lie as far off as that
+/// on any side, and no further): its name, or nothing.
+std::string far_off_place(const layout& l) {
+    const int w = l.space.width, h = l.space.height;
+    const auto across = [&](int x) { return x < -w || x > 2 * w; };
+    const auto down = [&](int y) { return y < -h || y > 2 * h; };
+    const auto point = [&](const layout::point& p) { return across(p.x) || down(p.y); };
+    const auto area = [&](const render::rect& r) {
+        return across(r.x) || down(r.y) || across(r.x + r.w) || down(r.y + r.h);
+    };
+    if (point(l.scene))
+        return "'scene'";
+    for (std::size_t i = 0; i < l.places.size(); ++i) {
+        const auto& p = l.places[i];
+        if (across(p.left) || across(p.right) || down(p.top) || down(p.bottom) || point(p.corner))
+            return "place " + std::to_string(i + 1);
+    }
+    const std::pair<const char*, const render::rect*> areas[] = {
+        {"'bar'", &l.bar.area},
+        {"'button_area'", &l.button_area.area},
+        {"'window'", &l.window},
+        {"'more_above'", &l.more_above.area},
+        {"'more_below'", &l.more_below.area}};
+    for (const auto& [name, r] : areas)
+        if (area(*r))
+            return name;
+    const std::pair<const char*, const layout::point*> points[] = {
+        {"'scroll_up_at'", &l.scroll_up_at},
+        {"'scroll_down_at'", &l.scroll_down_at},
+        {"'left_label'", &l.left_label}};
+    for (const auto& [name, p] : points)
+        if (point(*p))
+            return name;
+    if (across(l.text_x))
+        return "'text_x'";
+    if (across(l.right_label_x))
+        return "'right_label_x'";
+    return {};
+}
+
 } // namespace
 
 json talk_layout_to_json(const layout& l) {
@@ -323,6 +363,10 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         r.swap(in, "more_below", out.more_below, "");
     if (!ok)
         return std::unexpected(base.error());
+    if (const auto place = far_off_place(out); !place.empty())
+        return core::fail(core::errc::invalid,
+                          file + ": " + place +
+                              ": lies more than the space's size outside the space");
     return out;
 }
 
@@ -331,7 +375,8 @@ core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
         return std::optional<layout>{};
     const auto bytes = files.read(talk_layout_path);
     if (!bytes)
-        return std::unexpected(bytes.error());
+        return core::fail(bytes.error().code,
+                          std::string(talk_layout_path) + ": " + bytes.error().message);
     const auto in = json::parse(bytes->begin(), bytes->end(), nullptr, false);
     if (in.is_discarded())
         return core::fail(core::errc::invalid, std::string(talk_layout_path) + ": is not JSON");

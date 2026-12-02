@@ -2,6 +2,7 @@
 // which draws the panel too), the lines the alien says in the window, and the choices on buttons
 // under it. Every place, size and colour is the layout's (the original games' own are their
 // content's default).
+#include "games/common/screens/picture_slice.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
 
@@ -14,19 +15,10 @@ namespace starspeed::games::screens {
 namespace {
 constexpr int no_place = 99;
 
-/// The part `c` of a picture; what lies outside the picture is clear.
+/// The part `c` of a picture; what lies outside the picture is clear (and the part is never
+/// larger than the picture).
 content::image crop(const content::image& from, const render::rect& c) {
-    content::image out;
-    out.width = std::max(c.w, 0), out.height = std::max(c.h, 0);
-    out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height));
-    for (int y = 0; y < out.height; ++y)
-        for (int x = 0; x < out.width; ++x) {
-            const int fx = c.x + x, fy = c.y + y;
-            if (fx >= 0 && fy >= 0 && fx < from.width && fy < from.height)
-                out.pixels[static_cast<std::size_t>(y * out.width + x)] =
-                    from.pixels[static_cast<std::size_t>(fy * from.width + fx)];
-        }
-    return out;
+    return slice_of(from, c.x, c.y, c.w, c.h);
 }
 } // namespace
 
