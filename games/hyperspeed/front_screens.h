@@ -2,6 +2,7 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -90,6 +91,7 @@ private:
     std::array<int, 6> glow_shades_{};
     flight::palette_blink::tables blink_tables_;
     combat::ship_systems new_ship_;
+    combat::original_ship_model new_model_; ///< the same ship, as the cockpit's lights ask for it
     std::vector<std::vector<std::string>>
         pages_; ///< the words of the credits' pages, then the menu's
     std::shared_ptr<const content::image> cockpit_;

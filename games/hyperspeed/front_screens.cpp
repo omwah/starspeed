@@ -75,6 +75,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         g->blink_tables_ = *cockpit.blink;
     if (const auto& new_ship = source.ships().new_ship)
         g->new_ship_ = *new_ship;
+    g->new_model_ = combat::original_ship_model(*new_ship);
     // The pages' words.
     g->pages_ = source.screens().menus.pages;
 
@@ -254,6 +255,7 @@ bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
     a.font = font_;
     a.star_tables = star_tables_;
     a.instruments.ship = &new_ship_;
+    a.instruments.model = &new_model_;
     return true;
 }
 
