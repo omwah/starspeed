@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/screens/chart_layout.h"
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
@@ -26,7 +27,17 @@ public:
     bool takes_pages() const override { return true; }
     std::string_view name() const override { return informing_ ? "system_page" : "chart"; }
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
-    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open);
+    /// The chart laid out as `layout` says (the original games' chart unless told otherwise).
+    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
+                   chart_layout layout = original_chart_layout());
+    core::layout_space layout() const override { return layout_.space; }
+    /// Where the chart puts what it shows.
+    const chart_layout& places() const { return layout_; }
+    /// (Temporary: draws and steps by the code from before the layout record.)
+    void use_old_code(bool old) { old_ = old; }
+    bool waiting() const { return wait_ > 0; }
+    bool flashing() const { return flash_; }
+    const std::string& status() const { return status_; }
 
     /// What the chart shows of the ship, asked on every frame of the chart's loop.
     struct state {
@@ -104,9 +115,11 @@ public:
     /// The words the information page uses for what lies at a planet (an index into its words), and
     /// whether it adds that it has been mined; `deposit` is the planet's byte.
     static std::pair<int, bool> deposit_words(int deposit);
-    /// Which way a movement of the pointer steps through a system's bodies on the information page: -1, 0 or 1.
-    static int body_step_for_motion(int dx) { return dx < -body_motion ? -1 : dx > body_motion ? 1 : 0; }
-    static constexpr int body_motion = 40; ///< how far the pointer moves, at the least, for a step
+    /// Which way a movement of the pointer steps through a system's bodies on the information page:
+    /// -1, 0 or 1 (it must move further than the layout's `body_motion`).
+    int body_step_for_motion(int dx) const {
+        return dx < -layout_.body_motion ? -1 : dx > layout_.body_motion ? 1 : 0;
+    }
 
 private:
     void begin();
@@ -118,6 +131,12 @@ private:
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
     void draw_information(screen_context& ctx);
+    void old_loop();
+    void old_draw(screen_context& ctx);
+    void old_draw_view(screen_context& ctx);
+    void old_draw_below(screen_context& ctx);
+    void old_draw_plain(screen_context& ctx);
+    void old_draw_information(screen_context& ctx);
     bool visited_selected() const;
     void move_body(int direction);
     /// The chart's view turned by a movement of the pointer.
@@ -128,6 +147,8 @@ private:
     int cost_of_selected() const;
 
     environment env_;
+    chart_layout layout_;
+    bool old_ = false;
     std::vector<entt::entity> systems_;
     open_system open_;
     travel_fn travel_, emergency_;

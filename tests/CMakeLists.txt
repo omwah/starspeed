@@ -13,6 +13,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_unit_tests PRIVATE unit/chart_compare_test.cpp)
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
