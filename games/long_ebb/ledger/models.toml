@@ -1,0 +1,94 @@
+# The ship models and their collision boxes. Written by tools/models_ledger.py.
+area = "models"
+# Every file under these directories must be listed below.
+directories = ["models"]
+
+[[file]]
+path = "models/hammer.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hammer"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "9ca7e94aff31b36062d1b6f073cd8bea4a8e2066046fd382d5d1f5b16a1c6720"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/spark.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- spark"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "9ef4300adca4cad5236fc98392579efeac95db4199a9c9d61fda6e6c4e8d5639"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/skiff.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- skiff"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "b0c191e35dcb5ce7d57cb8481bd70722987b31f1df8f92271597773e2b5200ad"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/kite.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- kite"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "05fa1807e1b9dc763454a7fb4deadaf762a84c61a85ba207e46e488a4703b4bd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/gnat.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- gnat"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "646c56fb5804924694526a91d012b099ed0564fc2859229e23b65d0d29ea15c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hornet.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hornet"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "a4ff624d1491b86ea1c2e30ddcce73292c682512ea3a74b01ef0039100213f81"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/maul.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- maul"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "a833f7144b0291b14f5dcadffa6b5bf1b6005a945dc3d6988d2a7052e43a6a5c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hail_buoy.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hail_buoy"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "309cd8aa4b1b2e2ec2e1c2e6dd89fa7d9ad18f1169badb69fa83d9784ca3842f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bolt.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- bolt"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "4808a999ec4d61162f0354cdb0a4c4359b917acd0dd12ab59e2a34c89b978cfc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/ships.json"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "2142df374b91e7eb89ea3d3361cad51486ba3c4dd327aeb36d4f22b6fd990eb9"
+licence = "CC0-1.0"

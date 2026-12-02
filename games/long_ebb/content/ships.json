@@ -1,0 +1,534 @@
+{
+  "units": "metres",
+  "axes": {
+    "left": "+x",
+    "up": "+y",
+    "forward": "+z"
+  },
+  "origin": "centre of mass",
+  "boxes": "each box is the two opposite corners, min and max, in the model's own frame",
+  "tug": {
+    "about": "the player's tug, which has no model: its size and box",
+    "size": [
+      12.0,
+      9.0,
+      22.0
+    ],
+    "radius": 13.3135,
+    "boxes": [
+      {
+        "name": "hull",
+        "min": [
+          -6.0,
+          -4.5,
+          -11.0
+        ],
+        "max": [
+          6.0,
+          4.5,
+          11.0
+        ]
+      }
+    ]
+  },
+  "ships": {
+    "hammer": {
+      "model": "models/hammer.glb",
+      "about": "Orrow capital ship: a long shaft with a broad head across the bow",
+      "triangles": 804,
+      "size": [
+        31.5,
+        18.2,
+        78.9
+      ],
+      "radius": 49.9994,
+      "bounds": {
+        "min": [
+          -15.75,
+          -7.1187,
+          -49.5209
+        ],
+        "max": [
+          15.75,
+          11.0813,
+          29.3791
+        ]
+      },
+      "boxes": [
+        {
+          "name": "head",
+          "min": [
+            -15.75,
+            -7.1187,
+            8.6791
+          ],
+          "max": [
+            15.75,
+            7.4813,
+            29.3791
+          ]
+        },
+        {
+          "name": "shaft",
+          "min": [
+            -4.8,
+            -4.9187,
+            -39.3209
+          ],
+          "max": [
+            4.8,
+            6.6813,
+            9.1791
+          ]
+        },
+        {
+          "name": "stern",
+          "min": [
+            -8.5,
+            -6.1187,
+            -49.5209
+          ],
+          "max": [
+            8.5,
+            11.0813,
+            -36.8209
+          ]
+        }
+      ]
+    },
+    "spark": {
+      "model": "models/spark.glb",
+      "about": "Orrow escort: an iron wedge with a small bar across its nose",
+      "triangles": 248,
+      "size": [
+        10.8,
+        5.4,
+        13.9
+      ],
+      "radius": 8.3038,
+      "bounds": {
+        "min": [
+          -5.4,
+          -1.8585,
+          -6.4378
+        ],
+        "max": [
+          5.4,
+          3.5415,
+          7.4622
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -2.5555,
+            -1.8585,
+            -6.4378
+          ],
+          "max": [
+            2.5555,
+            3.5415,
+            5.7622
+          ]
+        },
+        {
+          "name": "bar",
+          "min": [
+            -4.15,
+            -0.9085,
+            5.2622
+          ],
+          "max": [
+            4.15,
+            0.7915,
+            7.4622
+          ]
+        },
+        {
+          "name": "fins",
+          "min": [
+            -5.4,
+            -0.2585,
+            -5.8378
+          ],
+          "max": [
+            5.4,
+            0.1415,
+            -0.2378
+          ]
+        }
+      ]
+    },
+    "skiff": {
+      "model": "models/skiff.glb",
+      "about": "Sesh raider: a slim hull with a tall raked sail and two outrigger floats",
+      "triangles": 194,
+      "size": [
+        11.9258,
+        13.7278,
+        17.7
+      ],
+      "radius": 10.7493,
+      "bounds": {
+        "min": [
+          -5.9629,
+          -4.5371,
+          -6.9915
+        ],
+        "max": [
+          5.9629,
+          9.1908,
+          10.7085
+        ]
+      },
+      "boxes": [
+        {
+          "name": "hull",
+          "min": [
+            -1.3856,
+            -1.8371,
+            -6.9915
+          ],
+          "max": [
+            1.3856,
+            0.7629,
+            10.7085
+          ]
+        },
+        {
+          "name": "sail",
+          "min": [
+            -0.175,
+            -4.5371,
+            -5.811
+          ],
+          "max": [
+            0.175,
+            9.1908,
+            3.9085
+          ]
+        },
+        {
+          "name": "float_left",
+          "min": [
+            1.2,
+            -1.6871,
+            -6.0915
+          ],
+          "max": [
+            5.9629,
+            -0.5871,
+            6.1085
+          ]
+        },
+        {
+          "name": "float_right",
+          "min": [
+            -5.9629,
+            -1.6871,
+            -6.0915
+          ],
+          "max": [
+            -1.2,
+            -0.5871,
+            6.1085
+          ]
+        }
+      ]
+    },
+    "kite": {
+      "model": "models/kite.glb",
+      "about": "Vellid watcher: a broad flat kite of two pale wings with a long tail",
+      "triangles": 304,
+      "size": [
+        29.6235,
+        5.92,
+        35.5691
+      ],
+      "radius": 20.8558,
+      "bounds": {
+        "min": [
+          -14.8118,
+          -3.1939,
+          -20.7235
+        ],
+        "max": [
+          14.8118,
+          2.726,
+          14.8456
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -3.3524,
+            -2.0054,
+            -8.2635
+          ],
+          "max": [
+            3.3524,
+            1.4383,
+            14.8456
+          ]
+        },
+        {
+          "name": "wing_left",
+          "min": [
+            0.8376,
+            -0.7521,
+            -6.9384
+          ],
+          "max": [
+            14.8118,
+            2.726,
+            7.3464
+          ]
+        },
+        {
+          "name": "wing_right",
+          "min": [
+            -14.8118,
+            -0.7521,
+            -6.9384
+          ],
+          "max": [
+            -0.8376,
+            2.726,
+            7.3464
+          ]
+        },
+        {
+          "name": "tail",
+          "min": [
+            -1.2728,
+            -3.1939,
+            -20.7235
+          ],
+          "max": [
+            1.2728,
+            -0.1126,
+            -7.7427
+          ]
+        }
+      ]
+    },
+    "gnat": {
+      "model": "models/gnat.glb",
+      "about": "The tug's homing craft: a thin dart with a red seeker and crossed fins",
+      "triangles": 210,
+      "size": [
+        1.2445,
+        1.2445,
+        3.25
+      ],
+      "radius": 1.8605,
+      "bounds": {
+        "min": [
+          -0.6223,
+          -0.6223,
+          -1.3895
+        ],
+        "max": [
+          0.6223,
+          0.6223,
+          1.8605
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -0.6223,
+            -0.6223,
+            -1.3895
+          ],
+          "max": [
+            0.6223,
+            0.6223,
+            1.8605
+          ]
+        }
+      ]
+    },
+    "hornet": {
+      "model": "models/hornet.glb",
+      "about": "The tug's flown craft: a one-seat scout with two pairs of narrow wings",
+      "triangles": 222,
+      "size": [
+        6.5323,
+        2.06,
+        6.2
+      ],
+      "radius": 3.6578,
+      "bounds": {
+        "min": [
+          -3.2661,
+          -0.7024,
+          -2.5424
+        ],
+        "max": [
+          3.2661,
+          1.3576,
+          3.6576
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -0.6582,
+            -0.7024,
+            -2.5424
+          ],
+          "max": [
+            0.6582,
+            1.3576,
+            3.6576
+          ]
+        },
+        {
+          "name": "wings",
+          "min": [
+            -3.2661,
+            -0.5071,
+            -2.1424
+          ],
+          "max": [
+            3.2661,
+            0.5931,
+            1.5576
+          ]
+        }
+      ]
+    },
+    "maul": {
+      "model": "models/maul.glb",
+      "about": "The tug's ram: a blunt heavy head on a short body with four boosters",
+      "triangles": 388,
+      "size": [
+        2.7716,
+        2.7716,
+        5.05
+      ],
+      "radius": 3.4534,
+      "bounds": {
+        "min": [
+          -1.3858,
+          -1.3858,
+          -3.1552
+        ],
+        "max": [
+          1.3858,
+          1.3858,
+          1.8948
+        ]
+      },
+      "boxes": [
+        {
+          "name": "head",
+          "min": [
+            -1.3858,
+            -1.3858,
+            -1.1916
+          ],
+          "max": [
+            1.3858,
+            1.3858,
+            1.8948
+          ]
+        },
+        {
+          "name": "body",
+          "min": [
+            -1.18,
+            -1.1291,
+            -3.1552
+          ],
+          "max": [
+            1.18,
+            1.1291,
+            0.0448
+          ]
+        }
+      ]
+    },
+    "hail_buoy": {
+      "model": "models/hail_buoy.glb",
+      "about": "The tug's hail buoy: a white ball with a hazard ring, a dish and three masts",
+      "triangles": 184,
+      "size": [
+        2.5111,
+        2.3111,
+        2.3477
+      ],
+      "radius": 1.6366,
+      "bounds": {
+        "min": [
+          -1.2556,
+          -0.8551,
+          -1.0249
+        ],
+        "max": [
+          1.2556,
+          1.4561,
+          1.3228
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -1.2556,
+            -0.8551,
+            -1.0249
+          ],
+          "max": [
+            1.2556,
+            1.4561,
+            1.3228
+          ]
+        }
+      ]
+    },
+    "bolt": {
+      "model": "models/bolt.glb",
+      "about": "A heavy shot: a bright six-sided splinter with three glowing blades",
+      "triangles": 48,
+      "size": [
+        1.7536,
+        1.5187,
+        5.0
+      ],
+      "radius": 2.5229,
+      "bounds": {
+        "min": [
+          -0.8768,
+          -0.7593,
+          -2.5229
+        ],
+        "max": [
+          0.8768,
+          0.7593,
+          2.4771
+        ]
+      },
+      "boxes": [
+        {
+          "name": "body",
+          "min": [
+            -0.8768,
+            -0.7593,
+            -2.5229
+          ],
+          "max": [
+            0.8768,
+            0.7593,
+            2.4771
+          ]
+        }
+      ]
+    }
+  }
+}
