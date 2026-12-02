@@ -500,3 +500,39 @@ TEST(two_plane, planes_of_mismatched_sizes_composite_and_copy_only_what_they_hol
     r.restore(odd);
     r.restore(cut); // (not whole: nothing put back)
 }
+
+TEST(two_plane,
+     a_rule_for_the_pixels_to_a_unit_follows_each_space_and_makes_the_pages_again_when_it_changes) {
+    two_plane_renderer r(1);
+    r.set_unit_rule([](const core::layout_space& s) { return 1920 / s.width; });
+    r.begin_frame({960, 540, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.pixels_per_unit(), 2);
+    EXPECT_EQ(r.screen_image().width, 1920);
+    EXPECT_EQ(r.screen_image().height, 1080);
+    const auto other = r.create_page();
+    r.clear(other, 5);
+    r.plot({}, {7, color_op::replace}, 959, 539);
+    EXPECT_EQ(r.get_pixel(0, 959, 539), 7);
+    // The next space is a pixel to a unit: the screen and the other page are the new size, blank.
+    r.begin_frame({1920, 1080, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.pixels_per_unit(), 1);
+    EXPECT_EQ(r.screen_image().width, 1920);
+    EXPECT_EQ(r.get_pixel(0, 959, 539), 0);
+    EXPECT_EQ(r.planes(other).width, 1920);
+    EXPECT_EQ(r.get_pixel(other, 100, 100), 0);
+    r.plot({}, {9, color_op::replace}, 1919, 1079);
+    EXPECT_EQ(r.get_pixel(0, 1919, 1079), 9);
+    // The same space again changes nothing.
+    r.begin_frame({1920, 1080, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.get_pixel(0, 1919, 1079), 9);
+    // An answer is kept to 1 to the most; one that would make a page too large leaves the size
+    // there was.
+    r.set_unit_rule([](const core::layout_space&) { return 1000; });
+    EXPECT_THROW(r.begin_frame({4000, 4000, core::layout_space::pixel_shape::square}),
+                 std::length_error);
+    EXPECT_EQ(r.pixels_per_unit(), 1);
+    EXPECT_EQ(r.width(), 1920);
+    r.set_unit_rule([](const core::layout_space&) { return 0; });
+    r.begin_frame({10, 10, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.pixels_per_unit(), 1);
+}

@@ -3,7 +3,9 @@
 #include "games/common/module/builtin_module.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <sstream>
+#include <string>
 #include <toml++/toml.hpp>
 
 namespace starspeed::games::pack {
@@ -56,11 +58,49 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text) {
     const auto* api = table.get("api");
     if (!api || !api->is_integer() || api->as_integer()->get() != 1)
         return core::fail(core::errc::invalid, "game.toml: 'api' must be 1");
+    if (const auto* shown = table.get("display")) {
+        const auto* t = shown->as_table();
+        if (!t)
+            return core::fail(core::errc::invalid, "game.toml: 'display' must be a table");
+        pack_display display;
+        for (const auto& [key, value] : *t) {
+            const std::string name(key.str());
+            const auto number = [&](int& into) -> core::result<void> {
+                const auto n = value.value_exact<std::int64_t>();
+                if (!n || *n < pack_display::smallest || *n > pack_display::largest)
+                    return core::fail(core::errc::invalid,
+                                      "game.toml: display." + name +
+                                          " must be a whole number from " +
+                                          std::to_string(pack_display::smallest) + " to " +
+                                          std::to_string(pack_display::largest));
+                into = static_cast<int>(*n);
+                return {};
+            };
+            core::result<void> ok;
+            if (name == "width")
+                ok = number(display.width);
+            else if (name == "height")
+                ok = number(display.height);
+            else if (name == "truecolour") {
+                const auto b = value.value_exact<bool>();
+                if (!b)
+                    return core::fail(core::errc::invalid,
+                                      "game.toml: display.truecolour must be true or false");
+                display.truecolour = *b;
+            } else
+                return core::fail(core::errc::invalid,
+                                  "game.toml: there is nothing called 'display." + name + "'");
+            if (!ok)
+                return std::unexpected(ok.error());
+        }
+        out.display = display;
+    }
     // The tables left are the game's options, given to the data reader as a game.json.
     toml::table options;
     for (const auto& [key, value] : table) {
         const std::string name(key.str());
-        if (name == "id" || name == "name" || name == "api" || name == "module")
+        if (name == "id" || name == "name" || name == "api" || name == "module" ||
+            name == "display")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

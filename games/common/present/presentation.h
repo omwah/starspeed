@@ -110,6 +110,18 @@ public:
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };
 
+/// The pixels to a unit that make `space` fill a picture `frame_width` x `frame_height` at least as
+/// far as whole pixels allow: the whole number of times the space goes into the frame across and
+/// down, the smaller of the two (at least 1). A space of 960 x 540 in a frame of 1920 x 1080 is 2;
+/// one of 1920 x 1080 is 1.
+constexpr int pixels_per_unit_filling(int frame_width, int frame_height,
+                                      const core::layout_space& space) {
+    const int across = space.width > 0 ? frame_width / space.width : 1;
+    const int down = space.height > 0 ? frame_height / space.height : 1;
+    const int fits = across < down ? across : down;
+    return fits < 1 ? 1 : fits;
+}
+
 /// The original games' presentation.
 std::unique_ptr<presentation> make_original_presentation();
 

@@ -47,6 +47,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef STARSPEED_HAVE_SDL
@@ -545,6 +546,9 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
     }
+    // (What the game says of how it is drawn: its own presentation, if it names one.)
+    if (pack_manifest)
+        games::pack::apply_display((*host)->services(), *pack_manifest);
     for (const auto& line : (*host)->notices())
         std::fprintf(stderr, "%s\n", line.c_str());
     for (const auto& id : (*host)->skipped())
@@ -694,6 +698,14 @@ int launch(int argc, char** argv) {
 
     pc.title = pack_manifest ? pack_manifest->name : "starspeed";
     pc.scale = prefs.video.scale;
+    // A game that names its own picture size is shown whole in a window that is a percent of it
+    // (half, until the player chooses); the original games' window is a multiple of 320 x 200.
+    const bool sized_by_game = pack_manifest && pack_manifest->display;
+    if (sized_by_game) {
+        pc.logical_width = pack_manifest->display->width;
+        pc.logical_height = pack_manifest->display->height;
+        pc.percent = prefs.video.window_percent > 0 ? prefs.video.window_percent : 50;
+    }
     pc.fullscreen = prefs.video.fullscreen;
     pc.gpu = drawing->wants_gpu(); // (the path is chosen before the window is made)
     auto plat = platform::sdl_platform::create(pc);
@@ -707,12 +719,19 @@ int launch(int argc, char** argv) {
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
-    preferences->listen([&, window = std::pair{prefs.video.scale, prefs.video.fullscreen},
+    if (sized_by_game)
+        preferences->set_largest_percent((*plat)->largest_percent());
+    const auto window_of = [sized_by_game](const settings::settings& s) {
+        return std::tuple{s.video.scale, s.video.fullscreen,
+                          sized_by_game ? (s.video.window_percent > 0 ? s.video.window_percent : 50)
+                                        : 0};
+    };
+    preferences->listen([&, window = window_of(prefs), window_of,
                          device = std::pair{prefs.audio.device, prefs.audio.mt32_roms}](
                             const settings::settings& s) mutable {
-        if (const std::pair wanted{s.video.scale, s.video.fullscreen}; wanted != window) {
+        if (const auto wanted = window_of(s); wanted != window) {
             window = wanted;
-            (*plat)->set_window(wanted.first, wanted.second);
+            (*plat)->set_window(std::get<0>(wanted), std::get<1>(wanted), std::get<2>(wanted));
         }
         if (const std::pair wanted{s.audio.device, s.audio.mt32_roms}; wanted != device) {
             device = wanted;

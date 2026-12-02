@@ -1,6 +1,7 @@
 #pragma once
 // Starting a game from a pack.
 
+#include "ext/registry.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_manifest.h"
@@ -32,6 +33,12 @@ struct loaded_pack {
 /// Gives `data` what the manifest says of the game's options: no conversations of an original's, no
 /// saved game of one, and the tables of `game.toml`.
 core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest);
+
+/// Makes the game draw as its `[display]` says: with `truecolour`, in the truecolour presentation
+/// whose picture is `width` x `height` pixels, each screen at the whole pixels to a unit that fill
+/// it. Without `truecolour` (or without a `[display]`) the presentation is left as the game's
+/// modules made it. Call once the modules have loaded.
+void apply_display(ext::registry& services, const pack_manifest& manifest);
 
 /// The file of a pack that names its sounds, at its top.
 inline constexpr std::string_view cues_file = "cues.json";

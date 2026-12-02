@@ -465,10 +465,28 @@ public:
         : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),
           meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
 
+    /// One that fills a frame of this size with each screen's space (see
+    /// `make_framed_presentation`).
+    truecolour_presentation(int frame_width, int frame_height, mesh_source meshes,
+                            std::shared_ptr<render::gpu_surface> gpu)
+        : per_unit_(1), frame_width_(std::max(1, frame_width)),
+          frame_height_(std::max(1, frame_height)), framed_(true), meshes_(std::move(meshes)),
+          gpu_(std::move(gpu)) {}
+
     std::unique_ptr<render::renderer> make_renderer() override {
-        return std::make_unique<render::two_plane_renderer>(per_unit_);
+        auto drawn = std::make_unique<render::two_plane_renderer>(per_unit_);
+        if (framed_)
+            drawn->set_unit_rule(
+                [w = frame_width_, h = frame_height_](const core::layout_space& s) {
+                    return pixels_per_unit_filling(w, h, s);
+                });
+        return drawn;
     }
-    int pixels_per_unit(const core::layout_space&) const override { return per_unit_; }
+    int pixels_per_unit(const core::layout_space& space) const override {
+        return framed_ ? std::clamp(pixels_per_unit_filling(frame_width_, frame_height_, space), 1,
+                                    render::two_plane_renderer::max_pixels_per_unit)
+                       : per_unit_;
+    }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         if (gpu_ && !gpu_->lost())
             return make_gpu_painter(trig, meshes_, gpu_);
@@ -479,6 +497,8 @@ public:
 
 private:
     int per_unit_;
+    int frame_width_ = 0, frame_height_ = 0;
+    bool framed_ = false;
     mesh_source meshes_;
     std::shared_ptr<render::gpu_surface> gpu_;
 };
@@ -623,6 +643,13 @@ std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,
                              std::shared_ptr<render::gpu_surface> gpu) {
     return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), std::move(gpu));
+}
+
+std::unique_ptr<presentation> make_framed_presentation(int frame_width, int frame_height,
+                                                       mesh_source meshes,
+                                                       std::shared_ptr<render::gpu_surface> gpu) {
+    return std::make_unique<truecolour_presentation>(frame_width, frame_height, std::move(meshes),
+                                                     std::move(gpu));
 }
 
 } // namespace starspeed::games::present

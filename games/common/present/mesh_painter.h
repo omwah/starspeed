@@ -85,4 +85,13 @@ std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,
                              std::shared_ptr<render::gpu_surface> gpu = nullptr);
 
+/// A presentation in true colour whose picture is `frame_width` x `frame_height` pixels whatever
+/// the screen's space: each screen's pictures are `pixels_per_unit_filling` pixels to a unit, so a
+/// screen laid out in 960 x 540 units and one in 1920 x 1080 both fill a frame of 1920 x 1080.
+/// (A space that does not divide the frame is shown at the whole pixels that fit, the rest
+/// bare.) Painters as for `make_truecolour_presentation`. Sizes are kept to at least 1.
+std::unique_ptr<presentation>
+make_framed_presentation(int frame_width, int frame_height, mesh_source meshes,
+                         std::shared_ptr<render::gpu_surface> gpu = nullptr);
+
 } // namespace starspeed::games::present

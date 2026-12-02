@@ -4,10 +4,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::render {
@@ -68,8 +70,14 @@ public:
     /// here and by `begin_frame`.
     explicit two_plane_renderer(int pixels_per_unit = 1, const core::layout_space& space = {});
 
-    /// Pixels of the picture to a unit, each way.
+    /// Pixels of the picture to a unit, each way (as the last frame began).
     int pixels_per_unit() const { return k_; }
+
+    /// Chooses the pixels to a unit for each space a frame begins in, in place of the one given at
+    /// construction (kept to 1 to `max_pixels_per_unit`; none: that one stays). When a frame begins
+    /// with a different answer, every page is made again, blank, at the new size.
+    using unit_rule = std::function<int(const core::layout_space&)>;
+    void set_unit_rule(unit_rule rule) { rule_ = std::move(rule); }
     /// The screen's size in units.
     int width() const { return width_; }
     int height() const { return height_; }
@@ -148,6 +156,7 @@ private:
     view fine(const view& units) const;
 
     int k_ = 1;
+    unit_rule rule_;
     int width_, height_;
     std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};

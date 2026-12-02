@@ -2,6 +2,7 @@
 // of an original game.
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
+#include "ext/registry.h"
 #include "formats/modern/png.h"
 #include "formats/modern/wav.h"
 #include "games/common/campaign/campaign.h"
@@ -9,6 +10,7 @@
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
+#include "games/common/present/presentation.h"
 #include "games/common/supply/content_source.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
@@ -495,4 +497,61 @@ TEST(pack, without_a_cues_file_has_no_sounds_but_takes_a_mods) {
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("cues.json"), std::string::npos)
         << refused.error().message;
+}
+
+TEST(pack_manifest, reads_how_the_game_is_shown_and_refuses_what_is_wrong_with_it) {
+    const std::string head = "id = \"x\"\nname = \"x\"\napi = 1\n";
+    const auto none = games::pack::read_pack_manifest(head);
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_FALSE(none->display) << "the original games' window unless the game says";
+
+    const auto shown = games::pack::read_pack_manifest(
+        head +
+        "[display]\nwidth = 1920\nheight = 1080\ntruecolour = true\n[program]\nsave_layout = 0\n");
+    ASSERT_TRUE(shown) << shown.error().message;
+    ASSERT_TRUE(shown->display);
+    EXPECT_EQ(shown->display->width, 1920);
+    EXPECT_EQ(shown->display->height, 1080);
+    EXPECT_TRUE(shown->display->truecolour);
+    // (The table is the launcher's, not an option of the game.)
+    EXPECT_EQ(shown->options.find("display"), std::string::npos);
+    EXPECT_NE(shown->options.find("save_layout"), std::string::npos);
+
+    // What is left out is the original games' picture, in the original games' colours.
+    const auto part = games::pack::read_pack_manifest(head + "[display]\nwidth = 640\n");
+    ASSERT_TRUE(part) << part.error().message;
+    EXPECT_EQ(part->display->width, 640);
+    EXPECT_EQ(part->display->height, 200);
+    EXPECT_FALSE(part->display->truecolour);
+
+    for (const char* bad :
+         {"display = 3\n", "[display]\nwidth = 159\n", "[display]\nwidth = 7681\n",
+          "[display]\nheight = 1080.5\n", "[display]\nwidth = \"wide\"\n",
+          "[display]\ntruecolour = 1\n", "[display]\nfullscreen = true\n"}) {
+        const auto r = games::pack::read_pack_manifest(head + bad);
+        ASSERT_FALSE(r) << bad;
+        EXPECT_NE(r.error().message.find("display"), std::string::npos) << r.error().message;
+    }
+}
+
+TEST(pack_manifest,
+     a_game_that_says_truecolour_is_drawn_in_it_and_others_keep_the_presentation_they_have) {
+    for (const bool truecolour : {false, true}) {
+        ext::registry services;
+        services.provide<games::present::presentation>(
+            "starspeed.common", games::present::make_original_presentation());
+        games::pack::pack_manifest manifest;
+        manifest.display = games::pack::pack_display{1920, 1080, truecolour};
+        games::pack::apply_display(services, manifest);
+        const ext::service_ref<games::present::presentation> drawing(services);
+        EXPECT_EQ(drawing->pixels_per_unit({960, 540}), truecolour ? 2 : 1);
+        EXPECT_EQ(drawing->pixels_per_unit({1920, 1080}), 1);
+        EXPECT_EQ(drawing->wants_gpu(), truecolour);
+    }
+    // Without a [display] nothing is done.
+    ext::registry services;
+    services.provide<games::present::presentation>("starspeed.common",
+                                                   games::present::make_original_presentation());
+    games::pack::apply_display(services, {});
+    EXPECT_EQ(services.chain<games::present::presentation>().size(), 1u);
 }

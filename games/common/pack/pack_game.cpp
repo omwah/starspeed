@@ -4,6 +4,11 @@
 #include "games/common/module/builtin_module.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_module.h"
+#include "games/common/present/mesh_painter.h"
+#include "games/common/present/presentation.h"
+
+#include <memory>
+#include <utility>
 
 namespace starspeed::games::pack {
 
@@ -29,6 +34,17 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
         if (auto added = common::add_game_data(data, "game.json", manifest.options); !added)
             return core::fail(added.error().code, "game.toml: " + added.error().message);
     return {};
+}
+
+void apply_display(ext::registry& services, const pack_manifest& manifest) {
+    if (!manifest.display || !manifest.display->truecolour)
+        return;
+    const auto shown = *manifest.display;
+    services.decorate<present::presentation>(
+        "starspeed.display",
+        [shown](std::unique_ptr<present::presentation>) -> std::unique_ptr<present::presentation> {
+            return present::make_framed_presentation(shown.width, shown.height, {});
+        });
 }
 
 core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,

@@ -72,10 +72,25 @@ void two_plane_renderer::take_size(const core::layout_space& space) {
 }
 
 void two_plane_renderer::begin_frame(const core::layout_space& space) {
-    if (std::max(0, space.width) == width_ && std::max(0, space.height) == height_)
+    const int wanted = rule_ ? std::clamp(rule_(space), 1, max_pixels_per_unit) : k_;
+    if (wanted == k_ && std::max(0, space.width) == width_ && std::max(0, space.height) == height_)
         return;
-    take_size(space);
-    *pages_[0] = std::move(*blank());
+    const int before = k_;
+    k_ = wanted;
+    try {
+        take_size(space);
+    } catch (...) {
+        k_ = before;
+        throw;
+    }
+    if (wanted == before) {
+        *pages_[0] = std::move(*blank());
+        return;
+    }
+    // (Pages made at another number of pixels to a unit cannot be kept.)
+    for (auto& pg : pages_)
+        if (pg)
+            *pg = std::move(*blank());
 }
 
 std::unique_ptr<two_plane_renderer::page_data> two_plane_renderer::blank() const {
