@@ -83,8 +83,9 @@ bool content_makes(const supply::content_source& content, std::string_view name)
         return content.trading().page.has_value() && !content.trading().prices.empty();
     if (name == "engine_room")
         return content.engine_room().has_value();
-    if (name == "ending")
-        return !content.ending().picture.empty();
+    if (name == "ending") // (its picture and layout record, its words and its scene)
+        return !content.ending().picture.empty() && content.ending().layout.has_value() &&
+               content.ending_words().has_value() && content.animation("ending") != nullptr;
     return true;
 }
 

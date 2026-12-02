@@ -1,0 +1,75 @@
+#pragma once
+// Where the ending puts what it shows, and in which colours: its layout record.
+
+#include "core/error.h"
+#include "core/layout.h"
+
+#include <array>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::common {
+
+/// One of the colour fades of the outcome: the colours `first..last` become a gradient, and the
+/// last of them goes from `from` to `to` (VGA 6-bit values) over the fade.
+struct ending_fade {
+    std::array<int, 3> from{}, to{};
+    int first = 0, last = 0;
+
+    friend bool operator==(const ending_fade&, const ending_fade&) = default;
+};
+
+/// Everything the ending places, in the units of its own space. A game's content gives it (the
+/// original games' is their own values); nothing of where the ending draws is fixed in its code.
+struct ending_layout {
+    /// A place in the space's units.
+    struct place {
+        int x = 0, y = 0;
+        friend bool operator==(const place&, const place&) = default;
+    };
+    /// Words set from `at` down, broken into lines no wider than `width` units.
+    struct text_block {
+        place at;
+        int width = 0;
+        friend bool operator==(const text_block&, const text_block&) = default;
+    };
+    /// The stars drifting behind the scene and the planet.
+    struct star_field {
+        place centre;              ///< where the middle of the field is drawn
+        int width = 0, height = 0; ///< the field they wrap in (at most 512 either way)
+        int spread = 1; ///< each star's place from the middle is drawn that many times as far
+        friend bool operator==(const star_field&, const star_field&) = default;
+    };
+    /// The colony's planet: cut from the ending's picture, it rises from `start_y` to `stop_y`, and
+    /// is carried off until it is at `gone_y`.
+    struct planet_path {
+        int cut_x = 0, cut_y = 0, width = 0, height = 0; ///< its part of the ending's picture
+        int x = 0, start_y = 0, stop_y = 0, gone_y = 0;
+        friend bool operator==(const planet_path&, const planet_path&) = default;
+    };
+
+    core::layout_space space;
+    int text_colour = 0;               ///< the palette entry the words are drawn in
+    std::array<int, 3> text_shade{};   ///< its colour once faded in (VGA 6-bit values)
+    std::string fonts;                 ///< the name of the fonts the words are in
+    int text_font = 0, title_font = 0; ///< which of them: the words', and the closing title's
+    star_field stars;
+    place scene;                ///< where the corner of the scenes' pictures goes
+    text_block page, narration; ///< the page of the outcome; the words over the scene
+    place closing_title, closing_line;
+    planet_path planet;
+    int glow_first = 0, glow_last = 0; ///< the colours that start black as the planet comes in
+    std::vector<ending_fade> fades;    ///< the colour fades
+    /// For each of the three outcomes, the fades its two passes run (by their place in `fades`).
+    std::array<std::array<std::vector<int>, 2>, 3> outcomes;
+
+    friend bool operator==(const ending_layout&, const ending_layout&) = default;
+};
+
+/// Reads a layout record from its JSON (`file` names it in what is said of a mistake). Every key
+/// is needed but `shape` and `stars.spread`; a key it does not know, a value of the wrong kind or
+/// out of range is refused, naming the file and the place.
+core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file);
+
+} // namespace starspeed::games::common

@@ -5,18 +5,15 @@
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace starspeed::games::common {
 
 namespace {
-constexpr int width = 320, height = 200;
-constexpr int centre_x = 159, centre_y = 99; // the middle the stars are measured from
-constexpr int text_pen = 10;
-constexpr int narration_top = 20, narration_from_step = 0x33;
-constexpr int closing_title_x = 0x5F, closing_line_y = 0xBE;
-constexpr int pitch_drift = -65;     // the stars' slide, in 64ths of a pixel a frame
-constexpr int drift_steps = 0x34;    // ... for this many steps of the scene
-constexpr int planet_x = 0x28, planet_start = 0x7D, planet_stop = 1, planet_gone = -200;
+// (Where things go is the layout record's; these are the times and motions of the scenes.)
+constexpr int narration_from_step = 0x33; // the scene's step from which its words are set
+constexpr int pitch_drift = -65;          // the stars' slide, in 64ths of a unit a frame
+constexpr int drift_steps = 0x34;         // ... for this many steps of the scene
 constexpr int fade_steps = 64;       // the page's colour, and each colour fade
 // The steps of the scene at which its tune goes on to its next part.
 constexpr std::array<int, cues::ending_scene.size()> scene_sound_steps{0x142, 0x17C, 0x1B6, 0x1F0};
@@ -27,21 +24,34 @@ constexpr long long clock_scale = 182065, clock_div = 700000;
 constexpr int hold_ticks = 738;
 
 std::uint8_t u8_of(int v) { return static_cast<std::uint8_t>(v); }
+
+/// The number of units in a space.
+std::size_t area_of(const core::layout_space& space) {
+    return static_cast<std::size_t>(space.width) * static_cast<std::size_t>(space.height);
+}
+
+/// A picture of the space's size, all clear.
+content::image clear_picture(const core::layout_space& space) {
+    content::image black;
+    black.width = space.width, black.height = space.height;
+    black.pixels.assign(area_of(space), 0);
+    return black;
+}
 } // namespace
 
 ending_screen::ending_screen(assets a, core::shared_rng chance)
-    : assets_(std::move(a)), rng_(std::move(chance)), picture_(static_cast<std::size_t>(width * height)) {
-    content::image black;
-    black.width = width, black.height = height;
-    black.pixels.assign(static_cast<std::size_t>(width * height), 0);
+    : assets_(std::move(a)), rng_(std::move(chance)), picture_(area_of(assets_.layout.space)) {
+    const auto& l = assets_.layout;
+    auto black = clear_picture(l.space);
     black.pal = assets_.palette_picture.pal;
     scene_ = std::make_unique<screens::animated_scene>(std::move(black), assets_.scene);
     scene_->play_once();
     const auto& colours = scene_->image().pal->colors;
     for (std::size_t i = 0; i < 256; ++i)
         dac_[i] = {u8_of(colours[i].r >> 2), u8_of(colours[i].g >> 2), u8_of(colours[i].b >> 2)};
-    dac_[text_pen] = {0, 0, 0};
-    stars_.scatter(rng_, assets_.star_tables, width, height);
+    dac_[static_cast<std::size_t>(l.text_colour)] = {0, 0, 0};
+    stars_.scatter(rng_, assets_.star_tables, l.stars.width, l.stars.height);
+    planet_y_ = l.planet.start_y;
     layout_page();
     compose();
 }
@@ -55,9 +65,10 @@ void ending_screen::layout_page() {
     // The original adds the words to a line and breaks it at the last space before it is full.
     const auto& font = assets_.font;
     const int line_step = font.rows_in_units();
-    // (A line is measured in the font's own pixels: the page's width is that many of them.)
-    const int room = width * std::max(1, font.detail);
-    int y = 0;
+    // (A line is measured in the font's own pixels: a width in units is that many of them.)
+    const auto room_of = [&](int width) { return std::max(1, width) * std::max(1, font.detail); };
+    int room = room_of(assets_.layout.page.width);
+    int y = 0; // (from the top of the words: they are put at their place as they are drawn)
     auto put = [&](const std::string& line) {
         lines_.push_back(line);
         line_y_.push_back(y);
@@ -86,11 +97,12 @@ void ending_screen::layout_page() {
         paragraph(p);
     put(assets_.page.prompt);
     if (!assets_.page.narration.empty()) {
-        // (Hyperspeed sets it from the twenty-first line down while the scene plays, broken the same way.)
+        // (Hyperspeed sets it over the scene while the scene plays, broken the same way.)
         const auto keep_lines = std::move(lines_);
         const auto keep_y = std::move(line_y_);
         lines_.clear(), line_y_.clear();
-        y = narration_top;
+        y = 0;
+        room = room_of(assets_.layout.narration.width);
         paragraph(assets_.page.narration);
         narration_ = std::move(lines_);
         narration_y_ = std::move(line_y_);
@@ -99,47 +111,54 @@ void ending_screen::layout_page() {
 }
 
 void ending_screen::move_stars() {
+    const auto& field = assets_.layout.stars;
     flight::starfield::motion m;
     m.pitch = pitch_drift;
-    m.field_width = width - 1, m.field_height = height - 1;
-    stars_.step(*assets_.math, rng_, assets_.star_tables, m, width - 1, height - 1);
+    m.field_width = field.width - 1, m.field_height = field.height - 1;
+    stars_.step(*assets_.math, rng_, assets_.star_tables, m, field.width - 1, field.height - 1);
 }
 
 void ending_screen::compose() {
+    const auto& l = assets_.layout;
+    const int width = l.space.width, height = l.space.height;
+    const auto put = [&](int x, int y, std::uint8_t v) {
+        if (x >= 0 && x < width && y >= 0 && y < height)
+            picture_[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                     static_cast<std::size_t>(x)] = v;
+    };
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     for (int i = 0; i < flight::starfield::count; ++i) {
         const auto s = stars_.at(i);
-        const int x = s.x + centre_x, y = s.y + centre_y;
-        if (x >= 0 && x < width && y >= 0 && y < height)
-            picture_[static_cast<std::size_t>(y * width + x)] = static_cast<std::uint8_t>(s.colour);
+        put(s.x * l.stars.spread + l.stars.centre.x, s.y * l.stars.spread + l.stars.centre.y,
+            static_cast<std::uint8_t>(s.colour));
     }
     if (phase_ == phase::planet_in || phase_ == phase::fades || phase_ == phase::hold ||
         phase_ == phase::planet_out || phase_ == phase::closing_in || phase_ == phase::closing_wait) {
         const auto& planet = assets_.planet;
-        for (int row = 0; row < planet.height; ++row) {
-            const int y = planet_y_ + row;
-            if (y < 0 || y >= height)
-                continue;
-            for (int col = 0; col < planet.width; ++col) {
-                const int x = planet_x + col;
-                const auto v = planet.pixels[static_cast<std::size_t>(row * planet.width + col)];
-                if (v != 0 && x >= 0 && x < width)
-                    picture_[static_cast<std::size_t>(y * width + x)] = v;
-            }
-        }
+        for (int row = 0; row < planet.height; ++row)
+            for (int col = 0; col < planet.width; ++col)
+                if (const auto v =
+                        planet.pixels[static_cast<std::size_t>(row * planet.width + col)];
+                    v != 0)
+                    put(l.planet.x + col, planet_y_ + row, v);
         return;
     }
     if (phase_ == phase::closing_scene)
         std::fill(picture_.begin(), picture_.end(), std::uint8_t{0}); // (no stars behind it)
-    const auto& scene = scene_->image().pixels;
-    for (std::size_t i = 0; i < picture_.size(); ++i)
-        if (scene[i] != 0)
-            picture_[i] = scene[i];
+    // (The scene's picture is the space's size; its corner goes where the layout says.)
+    const auto& scene = scene_->image();
+    for (int y = 0; y < scene.height; ++y)
+        for (int x = 0; x < scene.width; ++x)
+            if (const auto v = scene.pixels[static_cast<std::size_t>(y * scene.width + x)]; v != 0)
+                put(l.scene.x + x, l.scene.y + y, v);
 }
 
 void ending_screen::upload_text_colour(int level) {
     level_ = level;
-    dac_[text_pen] = {0, u8_of(level), 0};
+    // (The words' colour, faded in steps of a 63rd of it.)
+    const auto& shade = assets_.layout.text_shade;
+    dac_[static_cast<std::size_t>(assets_.layout.text_colour)] = {
+        u8_of(shade[0] * level / 63), u8_of(shade[1] * level / 63), u8_of(shade[2] * level / 63)};
 }
 
 void ending_screen::begin_page() {
@@ -151,11 +170,11 @@ void ending_screen::begin_page() {
 void ending_screen::begin_planet() {
     phase_ = phase::planet_in;
     ticks_ = 0;
-    planet_y_ = planet_start;
+    planet_y_ = assets_.layout.planet.start_y;
     step_clock_ = steps_ = 0;
     key_seen_ = false;
     // The colours the planet's glow will grow from start black.
-    for (int i = 0x40; i <= 0x5F; ++i)
+    for (int i = assets_.layout.glow_first; i <= assets_.layout.glow_last; ++i)
         dac_[static_cast<std::size_t>(i)] = {0, 0, 0};
 }
 
@@ -179,19 +198,17 @@ void ending_screen::gradient(int first, int last) {
 
 void ending_screen::begin_fades() {
     phase_ = phase::fades;
-    // The groups each outcome runs: first three or four at once, then three.
-    static const int by_variant[3][2][4] = {{{9, 11, 7, -1}, {10, 12, 8, -1}},
-                                            {{3, 5, 1, -1}, {4, 6, 2, -1}},
-                                            {{3, 5, 1, 0}, {4, 6, 2, -1}}};
-    const int v = std::clamp(assets_.variant, 0, 2);
-    for (int p = 0; p < 2; ++p) {
+    // The fades the outcome runs, in two passes.
+    const auto& l = assets_.layout;
+    const auto v = static_cast<std::size_t>(std::clamp(assets_.variant, 0, 2));
+    for (std::size_t p = 0; p < 2; ++p) {
         pass_[p].clear();
-        for (const int g : by_variant[v][p]) {
-            if (g < 0)
+        for (const int g : l.outcomes[v][p]) {
+            if (g < 0 || static_cast<std::size_t>(g) >= l.fades.size())
                 continue;
             running r{};
             r.group = g;
-            const auto& group = assets_.groups[static_cast<std::size_t>(g)];
+            const auto& group = l.fades[static_cast<std::size_t>(g)];
             for (int c = 0; c < 3; ++c) {
                 r.delta[c] = static_cast<std::int16_t>((group.to[static_cast<std::size_t>(c)] - group.from[static_cast<std::size_t>(c)]) * 16) / fade_steps;
                 r.current[c] = group.from[static_cast<std::size_t>(c)] << 4;
@@ -217,16 +234,16 @@ void ending_screen::leave_closing() {
         phase_ = phase::done;
         return;
     }
-    content::image black;
-    black.width = width, black.height = height;
-    black.pixels.assign(static_cast<std::size_t>(width * height), 0);
+    const auto& space = assets_.layout.space;
+    auto black = clear_picture(space);
     content::palette now;
     for (std::size_t i = 0; i < 256; ++i) {
         const auto k = colour(static_cast<int>(i));
         now.colors[i] = content::palette::from_vga6(u8_of(k[0]), u8_of(k[1]), u8_of(k[2]));
     }
-    // (The animation brings its own picture to play over.)
-    if (const auto& own = assets_.closing_scene->background; own && own->width == width && own->height == height)
+    // (The animation brings its own picture to play over, when it is the space's size.)
+    if (const auto& own = assets_.closing_scene->background;
+        own && own->width == space.width && own->height == space.height)
         black = *own;
     black.pal = now;
     scene_ = std::make_unique<screens::animated_scene>(std::move(black), assets_.closing_scene);
@@ -241,7 +258,7 @@ void ending_screen::leave_closing() {
 
 void ending_screen::apply_group(int index) {
     auto& r = pass_[pass_index_][static_cast<std::size_t>(index)];
-    const auto& group = assets_.groups[static_cast<std::size_t>(r.group)];
+    const auto& group = assets_.layout.fades[static_cast<std::size_t>(r.group)];
     for (int c = 0; c < 3; ++c)
         dac_[static_cast<std::size_t>(group.last)][static_cast<std::size_t>(c)] = u8_of(r.current[c] >> 4);
     gradient(group.first, group.last);
@@ -251,6 +268,7 @@ void ending_screen::apply_group(int index) {
 
 ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     const bool key = ctx.input.any_pressed();
+    const auto& planet = assets_.layout.planet;
     if (!started_) {
         started_ = true;
         ctx.play(cues::ending_start);
@@ -342,7 +360,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             move_stars();
             compose();
             if (!out) {
-                if (planet_y_ - 1 <= planet_stop) {
+                if (planet_y_ - 1 <= planet.stop_y) {
                     // The outcome's tune plays first, and the colours wait for its end (at most a minute).
                     ctx.play(cues::ending_outcome[static_cast<std::size_t>(
                         std::clamp(assets_.variant, 0, 2))]);
@@ -352,7 +370,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
                     --planet_y_;
                 }
             } else {
-                if ((key_seen_ && planet_y_ < 0) || planet_y_ - 1 <= planet_gone)
+                if ((key_seen_ && planet_y_ < 0) || planet_y_ - 1 <= planet.gone_y)
                     phase_ = phase::done;
                 else
                     --planet_y_;
@@ -388,7 +406,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             phase_ = phase::planet_out;
             ticks_ = 0;
             step_clock_ = 0;
-            planet_y_ = planet_stop;
+            planet_y_ = planet.stop_y;
             steps_ = step_clock_ = 0;
             key_seen_ = false;
         }
@@ -427,6 +445,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
 }
 
 void ending_screen::draw(ui::screen_context& ctx) {
+    const auto& l = assets_.layout;
     auto& r = ctx.renderer;
     std::array<content::rgb, 256> colours;
     for (std::size_t i = 0; i < 256; ++i) {
@@ -437,27 +456,24 @@ void ending_screen::draw(ui::screen_context& ctx) {
     r.set_palette(0, colours);
     r.clear(0, 0);
     content::image shot;
-    shot.width = width, shot.height = height;
+    shot.width = l.space.width, shot.height = l.space.height;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
-    if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty()) {
-        render::text_style style;
-        style.fg = static_cast<render::color_index>(text_pen);
+    render::text_style style;
+    style.fg = static_cast<render::color_index>(l.text_colour);
+    if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty())
         for (std::size_t i = 0; i < narration_.size(); ++i)
-            r.draw_text({}, assets_.font, style, 0, narration_y_[i], narration_[i]);
-    }
+            r.draw_text({}, assets_.font, style, l.narration.at.x,
+                        l.narration.at.y + narration_y_[i], narration_[i]);
     if (phase_ == phase::closing_in || phase_ == phase::closing_wait) {
-        render::text_style style;
-        style.fg = static_cast<render::color_index>(text_pen);
-        r.draw_text({}, assets_.title_font, style, closing_title_x, 1, assets_.page.closing_title);
-        r.draw_text({}, assets_.font, style, 0, closing_line_y, assets_.page.closing_line);
+        r.draw_text({}, assets_.title_font, style, l.closing_title.x, l.closing_title.y,
+                    assets_.page.closing_title);
+        r.draw_text({}, assets_.font, style, l.closing_line.x, l.closing_line.y,
+                    assets_.page.closing_line);
     }
-    if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out) {
-        render::text_style style;
-        style.fg = static_cast<render::color_index>(text_pen);
+    if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out)
         for (std::size_t i = 0; i < lines_.size(); ++i)
-            r.draw_text({}, assets_.font, style, 0, line_y_[i], lines_[i]);
-    }
+            r.draw_text({}, assets_.font, style, l.page.at.x, l.page.at.y + line_y_[i], lines_[i]);
 }
 
 } // namespace starspeed::games::common

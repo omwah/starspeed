@@ -300,7 +300,7 @@ void campaign::load_ship_assets() {
     ending_presence_ = ending.presence;
     ending_picture_name_ = ending.picture;
     ending_program_words_ = ending.words;
-    ending_groups_ = ending.fades;
+    ending_layout_ = ending.layout;
     const auto& cockpit = content_->cockpit();
     cockpit_name_ = cockpit.picture;
     viewer_species_ = tables.viewer.species;

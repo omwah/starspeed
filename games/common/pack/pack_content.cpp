@@ -195,6 +195,20 @@ public:
         return {};
     }
     screens::window_pages_layout window_pages() const override { return window_pages_; }
+    /// The ending's layout record, `layouts/ending.json`, if the pack has one.
+    core::result<void> read_ending_layout() {
+        const std::string path = "layouts/ending.json";
+        if (!files_.exists(path))
+            return {};
+        const auto file = files_.read(path);
+        if (!file)
+            return std::unexpected(file.error());
+        auto layout = common::read_ending_layout(text_of(*file), path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        ending_.layout = std::move(*layout);
+        return {};
+    }
 
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
@@ -381,6 +395,8 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_cockpit_layout(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_window_pages(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_ending_layout(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

@@ -1,0 +1,206 @@
+#include "games/common/campaign/ending_layout.h"
+
+#include "games/common/sequence/front_json.h"
+
+#include <array>
+#include <cstddef>
+#include <initializer_list>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <utility>
+
+namespace starspeed::games::common {
+
+namespace {
+
+using nlohmann::json;
+using sequence::json_reader;
+using sequence::whole_between;
+
+/// How far a place may lie from the space's corner, either way.
+constexpr int reach = 4096;
+
+/// Reads the layout's JSON, keeping the first mistake.
+class layout_reader {
+public:
+    explicit layout_reader(const std::string& file) : in_(file) {}
+
+    /// The record, or the first mistake in `top`.
+    core::result<ending_layout> read(const json& top) {
+        ending_layout out;
+        if (!in_.keys(top,
+                      {"space", "shape", "text_colour", "text_shade", "fonts", "text_font",
+                       "title_font", "stars", "scene", "page", "narration", "closing_title",
+                       "closing_line", "planet", "glow", "fades", "outcomes"},
+                      "") ||
+            !needs(top, {"space"}, "") || !in_.space(top, out.space, "") ||
+            !in_.number(top, "text_colour", 0, 255, out.text_colour, "", true) ||
+            !numbers(top, "text_shade", out.text_shade, 0, 63, "") ||
+            !in_.words(top, "fonts", out.fonts, "", true, true) ||
+            !in_.number(top, "text_font", 0, 63, out.text_font, "", true) ||
+            !in_.number(top, "title_font", 0, 63, out.title_font, "", true) ||
+            !stars(top, out.stars) || !at(top, "scene", out.scene, "") ||
+            !text(top, "page", out.page) || !text(top, "narration", out.narration) ||
+            !at(top, "closing_title", out.closing_title, "") ||
+            !at(top, "closing_line", out.closing_line, "") || !planet(top, out.planet) ||
+            !glow(top, out) || !fades(top, out.fades) || !outcomes(top, out))
+            return std::unexpected(in_.error());
+        return out;
+    }
+
+private:
+    /// Whether every one of `keys` is in `in`.
+    bool needs(const json& in, std::initializer_list<const char*> keys, const std::string& where) {
+        for (const char* key : keys)
+            if (!in.contains(key))
+                return in_.fail(where, std::string("'") + key + "' is needed");
+        return true;
+    }
+
+    /// `n` whole numbers from `low` to `high` at `key`.
+    template <std::size_t n>
+    bool numbers(const json& in, const char* key, std::array<int, n>& out, int low, int high,
+                 const std::string& where) {
+        if (!needs(in, {key}, where))
+            return false;
+        const auto& list = in.at(key);
+        bool fits = list.is_array() && list.size() == n;
+        for (std::size_t i = 0; fits && i < n; ++i)
+            fits = whole_between(list[i], low, high);
+        if (!fits)
+            return in_.fail(where, std::string("'") + key + "' must be " + std::to_string(n) +
+                                       " whole numbers from " + std::to_string(low) + " to " +
+                                       std::to_string(high));
+        for (std::size_t i = 0; i < n; ++i)
+            out[i] = list[i].get<int>();
+        return true;
+    }
+
+    /// A place, `[x, y]`, at `key`.
+    bool at(const json& in, const char* key, ending_layout::place& out, const std::string& where) {
+        std::array<int, 2> xy{};
+        if (!numbers(in, key, xy, -reach, reach, where))
+            return false;
+        out = {xy[0], xy[1]};
+        return true;
+    }
+
+    /// `{"at": [x, y], "width": w}` at `key`.
+    bool text(const json& top, const char* key, ending_layout::text_block& out) {
+        if (!needs(top, {key}, ""))
+            return false;
+        const auto& in = top.at(key);
+        return in_.keys(in, {"at", "width"}, key) && at(in, "at", out.at, key) &&
+               in_.number(in, "width", 1, reach, out.width, key, true);
+    }
+
+    bool stars(const json& top, ending_layout::star_field& out) {
+        if (!needs(top, {"stars"}, ""))
+            return false;
+        const auto& in = top.at("stars");
+        std::array<int, 2> field{};
+        if (!in_.keys(in, {"centre", "field", "spread"}, "stars") ||
+            !at(in, "centre", out.centre, "stars") ||
+            // (The stars are kept in 64ths of a unit in 16 bits.)
+            !numbers(in, "field", field, 16, 512, "stars") ||
+            !in_.number(in, "spread", 1, 8, out.spread, "stars"))
+            return false;
+        out.width = field[0], out.height = field[1];
+        return true;
+    }
+
+    bool planet(const json& top, ending_layout::planet_path& out) {
+        if (!needs(top, {"planet"}, ""))
+            return false;
+        const auto& in = top.at("planet");
+        std::array<int, 4> cut{};
+        if (!in_.keys(in, {"cut", "x", "start", "stop", "gone"}, "planet") ||
+            !numbers(in, "cut", cut, 0, reach, "planet") ||
+            !in_.number(in, "x", -reach, reach, out.x, "planet", true) ||
+            !in_.number(in, "start", -reach, reach, out.start_y, "planet", true) ||
+            !in_.number(in, "stop", -reach, reach, out.stop_y, "planet", true) ||
+            !in_.number(in, "gone", -reach, reach, out.gone_y, "planet", true))
+            return false;
+        if (cut[2] < 1 || cut[3] < 1)
+            return in_.fail("planet", "'cut' must be at least a unit across and down");
+        // (It rises to where it stops, and is carried off above that.)
+        if (out.stop_y >= out.start_y || out.gone_y >= out.stop_y)
+            return in_.fail("planet", "'gone' must be above 'stop', and 'stop' above 'start'");
+        out.cut_x = cut[0], out.cut_y = cut[1], out.width = cut[2], out.height = cut[3];
+        return true;
+    }
+
+    bool glow(const json& top, ending_layout& out) {
+        std::array<int, 2> range{};
+        if (!numbers(top, "glow", range, 0, 255, ""))
+            return false;
+        if (range[0] > range[1])
+            return in_.fail("", "'glow' must be its first colour, then its last");
+        out.glow_first = range[0], out.glow_last = range[1];
+        return true;
+    }
+
+    bool fades(const json& top, std::vector<ending_fade>& out) {
+        if (!needs(top, {"fades"}, ""))
+            return false;
+        const auto& list = top.at("fades");
+        if (!list.is_array() || list.empty() || list.size() > 64)
+            return in_.fail("", "'fades' must be a list of 1 to 64 fades");
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            const std::string where = "fade " + std::to_string(i);
+            ending_fade fade;
+            std::array<int, 2> colours{};
+            if (!in_.keys(list[i], {"from", "to", "colours"}, where) ||
+                !numbers(list[i], "from", fade.from, 0, 63, where) ||
+                !numbers(list[i], "to", fade.to, 0, 63, where) ||
+                !numbers(list[i], "colours", colours, 0, 255, where))
+                return false;
+            if (colours[0] > colours[1])
+                return in_.fail(where, "'colours' must be its first colour, then its last");
+            fade.first = colours[0], fade.last = colours[1];
+            out.push_back(fade);
+        }
+        return true;
+    }
+
+    bool outcomes(const json& top, ending_layout& out) {
+        if (!needs(top, {"outcomes"}, ""))
+            return false;
+        const auto& list = top.at("outcomes");
+        const auto count = static_cast<int>(out.fades.size());
+        if (!list.is_array() || list.size() != out.outcomes.size())
+            return in_.fail("", "'outcomes' must be three outcomes, each two lists of fades");
+        for (std::size_t o = 0; o < list.size(); ++o) {
+            const std::string where = "outcome " + std::to_string(o);
+            if (!list[o].is_array() || list[o].size() != 2)
+                return in_.fail(where,
+                                "must be two lists of fades (the first pass, then the second)");
+            for (std::size_t p = 0; p < 2; ++p) {
+                const auto& pass = list[o][p];
+                if (!pass.is_array() || pass.size() > 16)
+                    return in_.fail(where, "a pass must be a list of at most 16 fades");
+                for (const auto& fade : pass) {
+                    if (!whole_between(fade, 0, count - 1))
+                        return in_.fail(where,
+                                        "a pass names a fade by its place in 'fades', from 0 to " +
+                                            std::to_string(count - 1));
+                    out.outcomes[o][p].push_back(fade.get<int>());
+                }
+            }
+        }
+        return true;
+    }
+
+    json_reader in_;
+};
+
+} // namespace
+
+core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file) {
+    const auto top = json::parse(text, nullptr, false);
+    if (top.is_discarded())
+        return core::fail(core::errc::invalid, file + ": is not JSON");
+    return layout_reader(file).read(top);
+}
+
+} // namespace starspeed::games::common

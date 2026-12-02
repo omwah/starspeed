@@ -10,6 +10,7 @@
 #include "games/common/screens/credits_screen.h"
 #include "games/common/supply/original_engine_room.h"
 #include "games/common/supply/original_trade_layout.h"
+#include "games/common/supply/original_ending_layout.h"
 #include "games/common/supply/words_json.h"
 #include "games/common/world/species_ids.h"
 #include "import/manifest.h"
@@ -318,17 +319,19 @@ ending_content read_ending(const blocks& from, const content::game_content& prog
         c.presence = *bytes;
     c.picture = from.text("ending.picture");
     c.words = from.strings("ending.words");
+    std::vector<common::ending_fade> groups(13);
     if (const auto fades = program.blobs.find("ending.fades");
-        fades != program.blobs.end() && fades->second.size() >= c.fades.size())
-        for (std::size_t i = 0; i < c.fades.size(); ++i) {
+        fades != program.blobs.end() && fades->second.size() >= groups.size())
+        for (std::size_t i = 0; i < groups.size(); ++i) {
             const auto& bytes = fades->second[i];
             if (bytes.size() < 16)
                 continue;
-            auto& group = c.fades[i];
+            auto& group = groups[i];
             group.from = {word_at(bytes, 0), word_at(bytes, 2), word_at(bytes, 4)};
             group.to = {word_at(bytes, 6), word_at(bytes, 8), word_at(bytes, 10)};
             group.first = word_at(bytes, 12), group.last = word_at(bytes, 14);
         }
+    c.layout = original_ending_layout(std::move(groups));
     return c;
 }
 

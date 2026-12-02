@@ -1,0 +1,628 @@
+// The ending takes every place, colour and fade from its layout record: a record that moves each
+// thing moves it, one for another size lays the ending out there, and a pack's record is read
+// strictly.
+#include "games/common/campaign/ending_layout.h"
+#include "games/common/campaign/ending_screen.h"
+#include "games/common/pack/pack_content.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/session.h"
+#include "games/common/space3d/computed_tables.h"
+#include "games/common/supply/original_ending_layout.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using common::ending_layout;
+using common::ending_screen;
+using phase = ending_screen::phase;
+
+namespace {
+
+constexpr std::uint8_t scene_ink = 7, planet_ink = 9, star_ink = 200;
+
+/// Letters as solid blocks four units wide and five down (a space is blank), so that words'
+/// ink starts exactly where they are put.
+content::font block_font() {
+    content::font f;
+    f.first_char = ' ';
+    f.glyph_count = 96;
+    f.height = 5;
+    f.fixed_width = 4;
+    for (int g = 0; g < f.glyph_count; ++g)
+        f.glyphs.push_back(std::vector<std::uint8_t>(5, g == 0 ? 0 : 0xF0));
+    return f;
+}
+
+/// A scene whose one actor shows a 3 by 2 sprite at (`x`, `y`) of its picture for 80 steps.
+std::shared_ptr<formats::pan_file> scene_at(int x, int y) {
+    auto pan = std::make_shared<formats::pan_file>();
+    core::byte_vector& p = pan->control;
+    const auto push = [&](int v) {
+        p.push_back(0x05), p.push_back(0);
+        p.push_back(static_cast<std::uint8_t>(v)), p.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    for (const int v :
+         {100, 1, -1, x, y, 255, 0}) // script, actor, parent (none), x, y, rate, not clear
+        push(v);
+    p.push_back(0x00); // spawn
+    push(80);
+    p.push_back(0x02); // wait
+    p.push_back(0x15); // end
+    p.resize(100, 0);
+    p.push_back(0x00), p.push_back(1); // show cel 1
+    p.push_back(0x08);                 // and again
+    pan->cel_table[1] = 1;
+    content::image sprite;
+    sprite.width = 3, sprite.height = 2;
+    sprite.pixels.assign(6, scene_ink);
+    pan->sprites.push_back(sprite);
+    pan->sprite_four_bit.push_back(false);
+    return pan;
+}
+
+/// Twenty words of four letters: 396 units of the block font, more than 320.
+std::string long_paragraph() {
+    std::string out = "WORD";
+    for (int i = 1; i < 20; ++i)
+        out += " WORD";
+    return out;
+}
+
+/// The ending with words over its scene and closing words, laid out by `l`.
+ending_screen::assets assets_for(const ending_layout& l) {
+    ending_screen::assets a;
+    a.scene = scene_at(5, 6);
+    a.palette_picture.pal = content::palette{};
+    a.palette_picture.pal->colors.fill({160, 160, 160}); // (40 of 63 in each)
+    a.planet.width = 5, a.planet.height = 4;
+    a.planet.pixels.assign(20, planet_ink);
+    a.font = a.title_font = block_font();
+    a.page.paragraphs = {long_paragraph(), "DDDD"};
+    a.page.prompt = "PRESS";
+    a.page.narration = "NNNN";
+    a.page.closing_title = "TTTT";
+    a.page.closing_line = "LLLL";
+    a.math = std::make_shared<const flight::flight_math>(space3d::computed_sine_table());
+    a.star_tables.colours = {star_ink, star_ink, star_ink, star_ink, star_ink};
+    a.layout = l;
+    return a;
+}
+
+/// The fades of the test: a gradient over 40..50 and over 60..63.
+std::vector<common::ending_fade> test_fades() {
+    return {{{0, 0, 0}, {63, 0, 0}, 40, 50}, {{0, 0, 0}, {0, 0, 63}, 60, 63}};
+}
+
+/// The originals' record, with the test's fades.
+ending_layout original() {
+    auto l = supply::original_ending_layout(test_fades());
+    l.outcomes = {{{{{0}, {1}}}, {{{0}, {1}}}, {{{0}, {1}}}}};
+    return l;
+}
+
+/// The originals' record with every place moved by a different amount, none a multiple of another,
+/// and other colours.
+ending_layout moved() {
+    auto l = original();
+    l.text_colour = 77;
+    l.text_shade = {21, 50, 33};
+    l.stars.centre = {159 + 13, 99 + 7};
+    l.scene = {11, 5};
+    l.page.at = {17, 23};
+    l.narration.at = {29, 20 + 3};
+    l.closing_title = {0x5F + 31, 1 + 19};
+    l.closing_line = {37, 0xBE - 41};
+    l.planet.x = 0x28 + 43;
+    l.planet.start_y = 0x7D + 6;
+    l.planet.stop_y = 1 + 53;
+    l.planet.gone_y = -200 + 59;
+    l.glow_first = 0x61, l.glow_last = 0x6B;
+    return l;
+}
+
+/// Where the units of `colour` are in a picture of `width` (none: nullopt).
+struct box {
+    int left = 0, top = 0, right = 0, bottom = 0;
+};
+std::optional<box> bounds(const std::vector<std::uint8_t>& pixels, int width, std::uint8_t colour) {
+    std::optional<box> b;
+    for (std::size_t i = 0; i < pixels.size(); ++i) {
+        if (pixels[i] != colour)
+            continue;
+        const int x = static_cast<int>(i) % width, y = static_cast<int>(i) / width;
+        if (!b)
+            b = box{x, y, x, y};
+        b->left = std::min(b->left, x), b->right = std::max(b->right, x);
+        b->top = std::min(b->top, y), b->bottom = std::max(b->bottom, y);
+    }
+    return b;
+}
+
+/// The ending in a session, ticked to phases and drawn on its own renderer.
+struct run {
+    games::session session{block_font(), games::ui::default_bindings()};
+    ending_screen* screen = nullptr;
+
+    explicit run(const ending_layout& l, core::shared_rng chance = core::shared_rng(7)) {
+        auto made = std::make_unique<ending_screen>(assets_for(l), std::move(chance));
+        screen = made.get();
+        session.screens().push(std::make_unique<ending_screen>(assets_for(l), core::shared_rng(1)));
+        session.screens().push(std::move(made));
+    }
+    /// Ticks until the phase is `wanted` (a key at every page or closing wait), at most `limit`
+    /// ticks.
+    bool until(phase wanted, int limit = 20000) {
+        for (int i = 0; i < limit && screen->current() != wanted; ++i)
+            if (screen->current() == phase::page_wait || screen->current() == phase::closing_wait)
+                session.tap("key:return");
+            else
+                session.tick();
+        return screen->current() == wanted;
+    }
+    /// The screen drawn on `r`.
+    const content::image& drawn(render::renderer& r) {
+        const auto bindings = games::ui::default_bindings();
+        input::input_state in(bindings);
+        const auto font = block_font();
+        const games::ui::theme t;
+        games::ui::screen_context ctx{r, in, font, t};
+        r.begin_frame(screen->layout());
+        screen->draw(ctx);
+        return r.screen_image();
+    }
+};
+
+} // namespace
+
+TEST(ending_layout, the_originals_record_is_their_own_layout) {
+    const auto l = supply::original_ending_layout(test_fades());
+    EXPECT_EQ(l.space, core::layout_space{});
+    EXPECT_EQ(l.text_colour, 10);
+    EXPECT_EQ(l.planet.cut_x, 0x28);
+    EXPECT_EQ(l.planet.width, 0xEE);
+    EXPECT_EQ(l.fades, test_fades());
+    EXPECT_EQ(l.outcomes[2][0], (std::vector<int>{3, 5, 1, 0}));
+}
+
+TEST(ending_layout, every_thing_is_drawn_where_a_moved_record_puts_it) {
+    const auto o = original(), m = moved();
+    run before(o), after(m);
+    const int width = 320;
+    // The stars, around their moved middle (the same stream gives the same stars).
+    {
+        const auto a = bounds(before.screen->picture(), width, star_ink);
+        const auto b = bounds(after.screen->picture(), width, star_ink);
+        ASSERT_TRUE(a && b);
+        int count = 0;
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < width; ++x) {
+                const auto at = static_cast<std::size_t>(y * width + x);
+                if (before.screen->picture()[at] != star_ink)
+                    continue;
+                const int mx = x + 13, my = y + 7;
+                if (mx < width && my < 200) {
+                    EXPECT_EQ(after.screen->picture()[static_cast<std::size_t>(my * width + mx)],
+                              star_ink)
+                        << x << "," << y;
+                    ++count;
+                }
+            }
+        EXPECT_GT(count, 5);
+    }
+    // The scene's actor: its picture's corner is moved.
+    ASSERT_TRUE(after.until(phase::scene, 1));
+    for (int i = 0; i < 40; ++i)
+        before.session.tick(), after.session.tick();
+    {
+        const auto a = bounds(before.screen->picture(), width, scene_ink);
+        const auto b = bounds(after.screen->picture(), width, scene_ink);
+        ASSERT_TRUE(a && b);
+        EXPECT_EQ(a->left, 5);
+        EXPECT_EQ(a->top, 6);
+        EXPECT_EQ(b->left, 5 + 11);
+        EXPECT_EQ(b->top, 6 + 5);
+    }
+    // The words over the scene, once they are set, in the moved colour.
+    for (int i = 0; i < 400 && after.screen->colour(77)[1] == 0; ++i)
+        after.session.tick();
+    render::indexed_renderer r;
+    {
+        ASSERT_EQ(after.screen->current(), phase::scene);
+        const auto& image = after.drawn(r);
+        const auto b = bounds(image.pixels, width, 77);
+        ASSERT_TRUE(b);
+        EXPECT_EQ(b->left, 29);
+        EXPECT_EQ(b->top, 23);
+        EXPECT_EQ(after.screen->colour(10), (std::array<int, 3>{40, 40, 40}))
+            << "the old entry is not used";
+        EXPECT_EQ(before.screen->colour(77), (std::array<int, 3>{40, 40, 40}));
+    }
+    // The page, faded in to the moved shade.
+    ASSERT_TRUE(after.until(phase::page_wait));
+    EXPECT_EQ(after.screen->colour(77), (std::array<int, 3>{21, 50, 33}));
+    {
+        const auto b = bounds(after.drawn(r).pixels, width, 77);
+        ASSERT_TRUE(b);
+        EXPECT_EQ(b->left, 17);
+        EXPECT_EQ(b->top, 23);
+    }
+    // The planet: it comes in at its moved start, and its glow's colours start black.
+    after.session.tap("key:return");
+    ASSERT_TRUE(after.until(phase::planet_in));
+    for (int i = 0; i < 20 && !bounds(after.screen->picture(), width, planet_ink); ++i)
+        after.session.tick(); // (to its first step)
+    {
+        const auto b = bounds(after.screen->picture(), width, planet_ink);
+        ASSERT_TRUE(b);
+        EXPECT_EQ(b->left, 0x28 + 43);
+        // (It is drawn, then moved up a unit.)
+        EXPECT_EQ(b->top, after.screen->planet_y() + 1);
+        EXPECT_EQ(b->top, 0x7D + 6);
+        EXPECT_EQ(after.screen->colour(0x61), (std::array<int, 3>{0, 0, 0}));
+        EXPECT_EQ(after.screen->colour(0x6B), (std::array<int, 3>{0, 0, 0}));
+        EXPECT_EQ(after.screen->colour(0x40), (std::array<int, 3>{40, 40, 40}))
+            << "the old glow is not used";
+        EXPECT_EQ(after.screen->colour(0x6C), (std::array<int, 3>{40, 40, 40}));
+    }
+    // ... and stops at its moved stop.
+    ASSERT_TRUE(after.until(phase::fades));
+    EXPECT_EQ(after.screen->planet_y(), 1 + 53 + 1);
+    // The closing words, at their moved places.
+    ASSERT_TRUE(after.until(phase::closing_wait));
+    {
+        const auto& image = after.drawn(r);
+        const auto b = bounds(image.pixels, width, 77);
+        ASSERT_TRUE(b);
+        EXPECT_EQ(b->left, 37); // (the line is further left than the title)
+        EXPECT_EQ(b->top, 1 + 19);
+        EXPECT_EQ(b->bottom, 0xBE - 41 + 4);
+        // The title starts at its own place.
+        EXPECT_EQ(image.pixels[static_cast<std::size_t>((1 + 19) * width + 0x5F + 31)], 77);
+        EXPECT_NE(image.pixels[static_cast<std::size_t>((1 + 19) * width + 0x5F + 30)], 77);
+    }
+}
+
+TEST(ending_layout, the_fades_and_the_outcomes_come_from_the_record) {
+    auto l = original();
+    l.outcomes = {{{{{1}, {}}}, {{{0}, {}}}, {{{0, 1}, {}}}}};
+    for (int variant = 0; variant < 3; ++variant) {
+        auto a = assets_for(l);
+        a.variant = variant;
+        a.page.closing_title.clear(); // (the planet is held, then carried off)
+        games::session session{block_font(), games::ui::default_bindings()};
+        session.screens().push(std::make_unique<ending_screen>(assets_for(l), core::shared_rng(1)));
+        auto made = std::make_unique<ending_screen>(std::move(a), core::shared_rng(3));
+        auto* screen = made.get();
+        session.screens().push(std::move(made));
+        for (int i = 0; i < 20000 && screen->current() != phase::hold; ++i)
+            if (screen->current() == phase::page_wait)
+                session.tap("key:return");
+            else
+                session.tick();
+        ASSERT_EQ(screen->current(), phase::hold) << variant;
+        const bool red = variant != 0, blue = variant != 1;
+        EXPECT_EQ(screen->colour(50)[0] > 50, red) << variant;
+        EXPECT_EQ(screen->colour(63)[2] > 50, blue) << variant;
+    }
+}
+
+TEST(ending_layout, a_record_for_1280_by_720_lays_the_ending_out_there) {
+    auto l = original();
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    l.stars = {{640, 360}, 512, 360, 2};
+    l.scene = {480, 260};
+    l.page = {{100, 500}, 1000};
+    l.narration = {{200, 40}, 900};
+    l.closing_title = {600, 30};
+    l.closing_line = {400, 690};
+    l.planet.x = 1100, l.planet.start_y = 700, l.planet.stop_y = 300, l.planet.gone_y = -100;
+    run big(l);
+    EXPECT_EQ(big.screen->layout(), l.space);
+    ASSERT_EQ(big.screen->picture().size(), 1280u * 720u);
+    // The stars spread over the whole space.
+    const auto stars = bounds(big.screen->picture(), 1280, star_ink);
+    ASSERT_TRUE(stars);
+    EXPECT_LT(stars->left, 640 - 200);
+    EXPECT_GT(stars->right, 640 + 200);
+    for (int i = 0; i < 40; ++i)
+        big.session.tick();
+    const auto actor = bounds(big.screen->picture(), 1280, scene_ink);
+    ASSERT_TRUE(actor);
+    EXPECT_EQ(actor->left, 485);
+    EXPECT_EQ(actor->top, 266);
+    // The page, broken to its width: a line of it is longer than 320 units would allow.
+    ASSERT_TRUE(big.until(phase::page_wait));
+    EXPECT_EQ(big.screen->lines().front(), long_paragraph());
+    EXPECT_NE(run(original()).screen->lines().front(), long_paragraph());
+    render::indexed_renderer one(l.space);
+    const auto& small = big.drawn(one);
+    ASSERT_EQ(small.width, 1280);
+    const auto text = bounds(small.pixels, 1280, 10);
+    ASSERT_TRUE(text);
+    EXPECT_EQ(text->left, 100);
+    EXPECT_EQ(text->top, 500);
+    // Two pixels to a unit on the two-plane renderer: each unit is the colour of the same unit at
+    // one.
+    render::two_plane_renderer two(2, l.space);
+    const auto& fine = big.drawn(two);
+    ASSERT_EQ(fine.width, 2560);
+    ASSERT_EQ(fine.height, 1440);
+    ASSERT_TRUE(small.pal);
+    for (int y = 0; y < 1440; y += 7)
+        for (int x = 0; x < 2560; x += 5) {
+            const auto c =
+                small.pal->colors[small.pixels[static_cast<std::size_t>((y / 2) * 1280 + x / 2)]];
+            const auto* p =
+                &fine.pixels[(static_cast<std::size_t>(y) * 2560 + static_cast<std::size_t>(x)) *
+                             4];
+            ASSERT_EQ((std::array<int, 3>{p[0], p[1], p[2]}), (std::array<int, 3>{c.r, c.g, c.b}))
+                << x << "," << y;
+        }
+    // A click anywhere does not move the page on; a key does.
+    big.session.feed({input::input_event::kind::pointer, "", false, 1279, 719});
+    big.session.tap("mouse:left");
+    EXPECT_EQ(big.screen->current(), phase::page_wait);
+    big.session.tap("key:space");
+    EXPECT_EQ(big.screen->current(), phase::page_out);
+    // The planet rises to its stop in this space, and is carried off.
+    ASSERT_TRUE(big.until(phase::fades));
+    EXPECT_EQ(big.screen->planet_y(), 301);
+    const auto planet = bounds(big.screen->picture(), 1280, planet_ink);
+    ASSERT_TRUE(planet);
+    EXPECT_EQ(planet->left, 1100);
+    EXPECT_EQ(planet->top, 301);
+}
+
+namespace {
+
+/// The originals' record as a pack would write it.
+nlohmann::json original_json() {
+    nlohmann::json fades = nlohmann::json::array();
+    for (const auto& f : test_fades())
+        fades.push_back({{"from", f.from}, {"to", f.to}, {"colours", {f.first, f.last}}});
+    return {{"space", {320, 200}},
+            {"shape", "tall"},
+            {"text_colour", 10},
+            {"text_shade", {0, 63, 0}},
+            {"fonts", "talk"},
+            {"text_font", 8},
+            {"title_font", 3},
+            {"stars", {{"centre", {159, 99}}, {"field", {320, 200}}, {"spread", 1}}},
+            {"scene", {0, 0}},
+            {"page", {{"at", {0, 0}}, {"width", 320}}},
+            {"narration", {{"at", {0, 20}}, {"width", 320}}},
+            {"closing_title", {95, 1}},
+            {"closing_line", {0, 190}},
+            {"planet",
+             {{"cut", {40, 0, 238, 198}}, {"x", 40}, {"start", 125}, {"stop", 1}, {"gone", -200}}},
+            {"glow", {64, 95}},
+            {"fades", fades},
+            {"outcomes", {{{0}, {1}}, {{0}, {1}}, {{0}, {1}}}}};
+}
+
+} // namespace
+
+TEST(ending_layout, a_packs_record_reads_as_the_originals) {
+    const auto read = common::read_ending_layout(original_json().dump(), "layouts/ending.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(*read, original());
+}
+
+TEST(ending_layout, a_bad_record_is_refused_naming_the_file_and_the_place) {
+    struct bad_case {
+        std::string pointer;
+        nlohmann::json value;
+        std::string said;
+    };
+    const std::vector<bad_case> cases{
+        {"/colour", 3, "layouts/ending.json: there is nothing called 'colour'"},
+        {"/text_colour", 256, "'text_colour' must be a whole number from 0 to 255"},
+        {"/text_colour", "ten", "'text_colour' must be a whole number"},
+        {"/space", nlohmann::json::array({10, 200}), "'space' must be two whole numbers"},
+        {"/stars/field", nlohmann::json::array({1280, 200}),
+         "stars: 'field' must be 2 whole numbers from 16 to 512"},
+        {"/stars/size", 3, "stars: there is nothing called 'size'"},
+        {"/page/width", 0, "page: 'width' must be a whole number from 1 to 4096"},
+        {"/closing_line", nlohmann::json::array({0}), "'closing_line' must be 2 whole numbers"},
+        {"/planet/stop", 200, "planet: 'gone' must be above 'stop', and 'stop' above 'start'"},
+        {"/planet/cut", nlohmann::json::array({0, 0, 0, 10}),
+         "planet: 'cut' must be at least a unit"},
+        {"/glow", nlohmann::json::array({95, 64}),
+         "'glow' must be its first colour, then its last"},
+        {"/fades/1/to", nlohmann::json::array({0, 64, 0}),
+         "fade 1: 'to' must be 3 whole numbers from 0 to 63"},
+        {"/fades/0/colours", nlohmann::json::array({50, 40}),
+         "fade 0: 'colours' must be its first"},
+        {"/outcomes/2/1", nlohmann::json::array({2}),
+         "outcome 2: a pass names a fade by its place in 'fades', from 0 to 1"},
+        {"/outcomes/1", nlohmann::json::array({nlohmann::json::array()}),
+         "outcome 1: must be two lists"},
+        {"/fonts", "../talk", "'fonts' must be a plain name"},
+    };
+    for (const auto& c : cases) {
+        auto in = original_json();
+        in[nlohmann::json::json_pointer(c.pointer)] = c.value;
+        const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+        ASSERT_FALSE(read) << c.pointer;
+        EXPECT_NE(read.error().message.find(c.said), std::string::npos)
+            << c.pointer << ": " << read.error().message;
+    }
+    for (const char* key : {"space", "fades", "planet", "outcomes", "page"}) {
+        auto in = original_json();
+        in.erase(key);
+        const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+        ASSERT_FALSE(read) << key;
+        EXPECT_NE(read.error().message.find(std::string("'") + key + "' is needed"),
+                  std::string::npos)
+            << read.error().message;
+    }
+    auto spread = original_json();
+    spread["stars"].erase("spread");
+    spread.erase("shape");
+    EXPECT_TRUE(common::read_ending_layout(spread.dump(), "x.json"))
+        << "spread and shape may be left out";
+    EXPECT_FALSE(common::read_ending_layout("{", "x.json"));
+}
+
+TEST(ending_layout, the_schema_names_the_keys_the_reader_knows) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/ending_layout.schema.json");
+    const auto schema = nlohmann::json::parse(in, nullptr, false);
+    ASSERT_TRUE(schema.is_object());
+    const auto keys = [](const nlohmann::json& object) {
+        std::set<std::string> out;
+        for (const auto& [key, value] : object.items())
+            out.insert(key);
+        return out;
+    };
+    const auto record = original_json();
+    EXPECT_EQ(keys(schema["properties"]), keys(record));
+    EXPECT_EQ(keys(schema["properties"]["stars"]["properties"]), keys(record["stars"]));
+    EXPECT_EQ(keys(schema["properties"]["planet"]["properties"]), keys(record["planet"]));
+    EXPECT_EQ(keys(schema["$defs"]["text"]["properties"]), keys(record["page"]));
+    EXPECT_EQ(keys(schema["properties"]["fades"]["items"]["properties"]), keys(record["fades"][0]));
+    // (Every key the reader needs is required, and only those.)
+    std::set<std::string> required(schema["required"].begin(), schema["required"].end());
+    auto needed = keys(record);
+    needed.erase("shape");
+    EXPECT_EQ(required, needed);
+}
+
+TEST(ending_layout, a_pack_gives_its_record_in_its_layouts) {
+    const auto pack_with = [](const std::string& text) {
+        auto files = std::make_unique<vfs::vfs>();
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        EXPECT_TRUE(source);
+        if (source)
+            files->mount("pack", std::move(*source));
+        if (!text.empty()) {
+            auto more = std::make_unique<vfs::memory_source>();
+            more->add("layouts/ending.json", core::byte_vector(text.begin(), text.end()));
+            files->mount("more", std::move(more));
+        }
+        return files;
+    };
+    {
+        const auto files = pack_with("");
+        const auto content = pack::read_pack_content(*files);
+        ASSERT_TRUE(content) << content.error().message;
+        EXPECT_FALSE((*content)->ending().layout) << "a pack without one has none";
+        EXPECT_FALSE(pack::content_makes(**content, "ending"));
+    }
+    {
+        const auto files = pack_with(original_json().dump());
+        const auto content = pack::read_pack_content(*files);
+        ASSERT_TRUE(content) << content.error().message;
+        ASSERT_TRUE((*content)->ending().layout);
+        EXPECT_EQ(*(*content)->ending().layout, original());
+        // (Its picture, words and scene a pack cannot give yet: the ending stays withheld.)
+        EXPECT_FALSE(pack::content_makes(**content, "ending"));
+    }
+    {
+        auto bad = original_json();
+        bad["planet"]["x"] = 5000;
+        const auto files = pack_with(bad.dump());
+        const auto content = pack::read_pack_content(*files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(
+            content.error().message.find("layouts/ending.json: planet: 'x' must be a whole number"),
+            std::string::npos)
+            << content.error().message;
+    }
+}
+
+namespace {
+
+/// A game's content that gives the ending what it is made from, each part as asked.
+class ending_parts final : public supply::content_source {
+public:
+    bool picture_ = true, layout_ = true, words_ = true, scene_ = true;
+
+    const content::string_table& strings() const override { return strings_; }
+    const supply::cockpit_content& cockpit() const override { return cockpit_; }
+    const supply::fight_words& fight() const override { return fight_; }
+    const supply::world_names& names() const override { return names_; }
+    const supply::screen_words& screens() const override { return screens_; }
+    const supply::opening_content& opening() const override { return opening_; }
+    const supply::ending_content& ending() const override {
+        ending_.picture = picture_ ? "planet" : "";
+        ending_.layout = layout_ ? std::optional(original()) : std::nullopt;
+        return ending_;
+    }
+    const supply::ship_tables& ships() const override { return ships_; }
+    const supply::trade_content& trading() const override { return trade_; }
+    const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
+    const supply::translator_content& translator() const override { return translator_; }
+    std::shared_ptr<const content::image> picture(std::string_view) const override {
+        return nullptr;
+    }
+    std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
+        return scene_ && name == "ending" ? scene_at(0, 0) : nullptr;
+    }
+    std::shared_ptr<const formats::model_catalog> model_set(std::string_view) const override {
+        return nullptr;
+    }
+    bool has_models(std::string_view) const override { return false; }
+    std::optional<formats::palette_range> colours(std::string_view) const override {
+        return std::nullopt;
+    }
+    core::result<std::vector<content::font>> fonts(std::string_view) const override {
+        return core::fail(core::errc::not_found, "none");
+    }
+    std::optional<core::result<content::cluster>> cluster(int) const override {
+        return std::nullopt;
+    }
+    bool has_cluster(int) const override { return false; }
+    std::optional<core::result<formats::dialog_bin>> dialogue(std::string_view) const override {
+        return std::nullopt;
+    }
+    std::optional<std::vector<std::string>> text_pages(std::string_view) const override {
+        return std::nullopt;
+    }
+    std::optional<std::vector<std::string>> ending_words() const override {
+        return words_ ? std::optional(std::vector<std::string>{"WORDS"}) : std::nullopt;
+    }
+
+private:
+    content::string_table strings_;
+    supply::cockpit_content cockpit_;
+    supply::fight_words fight_;
+    supply::world_names names_;
+    supply::screen_words screens_;
+    supply::opening_content opening_;
+    mutable supply::ending_content ending_;
+    supply::ship_tables ships_;
+    supply::trade_content trade_;
+    std::optional<supply::engine_room_content> room_;
+    supply::translator_content translator_;
+};
+
+} // namespace
+
+TEST(ending_layout, the_catalogue_offers_the_ending_with_its_record_picture_words_and_scene) {
+    const ending_parts all;
+    EXPECT_TRUE(pack::content_makes(all, "ending"));
+    for (bool ending_parts::* part : {&ending_parts::picture_, &ending_parts::layout_,
+                                      &ending_parts::words_, &ending_parts::scene_}) {
+        ending_parts some;
+        some.*part = false;
+        EXPECT_FALSE(pack::content_makes(some, "ending"));
+    }
+}

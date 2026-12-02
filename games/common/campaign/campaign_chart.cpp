@@ -77,6 +77,55 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
+    if (old_ending_for_test)
+        return old_make_ending_screen(std::move(page), variant);
+    if (!flight_math_ || !ending_layout_ || ending_picture_name_.empty() ||
+        ending_program_words_.size() < ending_words::program_count)
+        return nullptr;
+    const auto& layout = *ending_layout_;
+    const auto pan = content_->animation("ending");
+    const auto pic = content_->picture(ending_picture_name_);
+    const auto fonts = content_->fonts(layout.fonts);
+    const auto& cut = layout.planet;
+    // (The planet is cut from the picture: the cut must lie in it.)
+    if (!pan || !pic || !fonts ||
+        fonts->size() <= static_cast<std::size_t>(std::max(layout.text_font, layout.title_font)) ||
+        cut.cut_x + cut.width > pic->width || cut.cut_y + cut.height > pic->height)
+        return nullptr;
+    ending_screen::assets a;
+    a.scene = pan;
+    // (The picture carries the upper colours; the scene's animation has the lower.)
+    a.palette_picture = *pic;
+    a.palette_picture.pal = content::palette{};
+    a.palette_picture.pal_first = content::image{}.pal_first;
+    a.palette_picture.pal_last = content::image{}.pal_last;
+    if (pic->pal)
+        for (int i = pic->pal_first; i <= pic->pal_last && i < 256; ++i)
+            a.palette_picture.pal->colors[static_cast<std::size_t>(i)] =
+                pic->pal->colors[static_cast<std::size_t>(i)];
+    a.planet.width = cut.width, a.planet.height = cut.height;
+    a.planet.pixels.resize(static_cast<std::size_t>(a.planet.width * a.planet.height));
+    for (int y = 0; y < a.planet.height; ++y)
+        for (int x = 0; x < a.planet.width; ++x)
+            a.planet.pixels[static_cast<std::size_t>(y * a.planet.width + x)] =
+                pic->pixels[static_cast<std::size_t>((cut.cut_y + y) * pic->width + cut.cut_x + x)];
+    a.font = (*fonts)[static_cast<std::size_t>(layout.text_font)];
+    a.title_font = (*fonts)[static_cast<std::size_t>(layout.title_font)];
+    if (!page.closing_scene.empty())
+        a.closing_scene = content_->animation(page.closing_scene);
+    a.page = std::move(page);
+    a.title = [this] { return title_page(); };
+    a.variant = variant;
+    a.signed_colour_steps = data().rules.signed_ending_colours;
+    a.layout = layout;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    return std::make_unique<ending_screen>(std::move(a), rng_);
+}
+
+bool campaign::old_ending_for_test = false;
+
+std::unique_ptr<ui::screen> campaign::old_make_ending_screen(ending_page page, int variant) {
     if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
         return nullptr;
     const auto pan = content_->animation("ending");
@@ -84,7 +133,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     const auto fonts = content_->fonts("talk");
     if (!pan || !pic || !fonts || fonts->size() < 9)
         return nullptr;
-    ending_screen::assets a;
+    old_ending_screen::assets a;
     a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)
     a.palette_picture = *pic;
@@ -109,10 +158,14 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.title = [this] { return title_page(); };
     a.variant = variant;
     a.signed_colour_steps = data().rules.signed_ending_colours;
-    a.groups = ending_groups_;
+    for (std::size_t i = 0;
+         i < a.groups.size() && ending_layout_ && i < ending_layout_->fades.size(); ++i) {
+        const auto& f = ending_layout_->fades[i];
+        a.groups[i] = {f.from, f.to, f.first, f.last};
+    }
     a.math = flight_math_;
     a.star_tables = star_tables_;
-    return std::make_unique<ending_screen>(std::move(a), rng_);
+    return std::make_unique<old_ending_screen>(std::move(a), rng_);
 }
 
 std::map<std::string, std::int64_t>* campaign::mod_variables() {

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ending_layout",
+  "description": "Where the ending puts what it shows, its colours and its fades, in layouts/ending.json of a pack. Places are in the units of the space. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["space", "text_colour", "text_shade", "fonts", "text_font", "title_font", "stars", "scene", "page",
+               "narration", "closing_title", "closing_line", "planet", "glow", "fades", "outcomes"],
+  "properties": {
+    "space": {"description": "The units across and down the ending is laid out in.", "$ref": "#/$defs/space"},
+    "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
+    "text_colour": {"description": "The palette entry the words are drawn in.", "$ref": "#/$defs/colour"},
+    "text_shade": {"description": "That entry's colour once the words have faded in (red, green, blue, each 0 to 63).", "$ref": "#/$defs/shade"},
+    "fonts": {"description": "The name of the fonts the words are in (fonts/<fonts>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+    "text_font": {"description": "Which of those fonts the words are in, from 0.", "type": "integer", "minimum": 0, "maximum": 63},
+    "title_font": {"description": "Which of them the closing title is in, from 0.", "type": "integer", "minimum": 0, "maximum": 63},
+    "stars": {
+      "description": "The stars that drift behind the scene and the planet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["centre", "field"],
+      "properties": {
+        "centre": {"description": "Where the middle of the field is drawn.", "$ref": "#/$defs/place"},
+        "field": {"description": "The size of the field they wrap in, in units (at most 512 either way).", "type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 512}, "minItems": 2, "maxItems": 2},
+        "spread": {"description": "Each star is drawn this many times as far from the middle (default 1).", "type": "integer", "minimum": 1, "maximum": 8}
+      }
+    },
+    "scene": {"description": "Where the corner of the scenes' pictures goes.", "$ref": "#/$defs/place"},
+    "page": {"description": "The page that tells how the expedition went.", "$ref": "#/$defs/text"},
+    "narration": {"description": "The words set over the scene, where a game has them.", "$ref": "#/$defs/text"},
+    "closing_title": {"description": "Where the closing title goes (its top left).", "$ref": "#/$defs/place"},
+    "closing_line": {"description": "Where the closing line goes (its top left).", "$ref": "#/$defs/place"},
+    "planet": {
+      "description": "The colony's planet: cut from the ending's picture, it rises from start to stop, and is carried off up to gone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "x", "start", "stop", "gone"],
+      "properties": {
+        "cut": {"description": "Its part of the picture: x, y, width and height.", "type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 4096}, "minItems": 4, "maxItems": 4},
+        "x": {"$ref": "#/$defs/coordinate"},
+        "start": {"description": "Its top as it comes in.", "$ref": "#/$defs/coordinate"},
+        "stop": {"description": "Its top where it stops (above start).", "$ref": "#/$defs/coordinate"},
+        "gone": {"description": "Its top once it is carried off (above stop).", "$ref": "#/$defs/coordinate"}
+      }
+    },
+    "glow": {"description": "The first and last palette entries that start black as the planet comes in.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2},
+    "fades": {
+      "description": "The colour fades: the entries of 'colours' become a gradient while the last of them goes from 'from' to 'to'.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "colours"],
+        "properties": {
+          "from": {"$ref": "#/$defs/shade"},
+          "to": {"$ref": "#/$defs/shade"},
+          "colours": {"description": "The first and last palette entries.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2}
+        }
+      }
+    },
+    "outcomes": {
+      "description": "For each of the three outcomes, the fades of its two passes, by their place in 'fades'.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {"type": "array", "maxItems": 16, "items": {"type": "integer", "minimum": 0, "maximum": 63}}
+      }
+    }
+  },
+  "$defs": {
+    "space": {"type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 4096}, "minItems": 2, "maxItems": 2},
+    "coordinate": {"type": "integer", "minimum": -4096, "maximum": 4096},
+    "place": {"description": "x and y.", "type": "array", "items": {"$ref": "#/$defs/coordinate"}, "minItems": 2, "maxItems": 2},
+    "colour": {"type": "integer", "minimum": 0, "maximum": 255},
+    "shade": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 63}, "minItems": 3, "maxItems": 3},
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "width"],
+      "properties": {
+        "at": {"description": "The top left of the first line.", "$ref": "#/$defs/place"},
+        "width": {"description": "Lines are broken before they are wider than this.", "type": "integer", "minimum": 1, "maximum": 4096}
+      }
+    }
+  }
+}

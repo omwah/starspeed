@@ -1,10 +1,10 @@
 #pragma once
 // What the end of the game is made of.
 
-#include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/ending_layout.h"
 
-#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,7 +15,9 @@ struct ending_content {
     std::vector<std::uint8_t> presence; ///< which species live in which cluster
     std::string picture;                ///< the planet's picture file
     std::vector<std::string> words;
-    std::array<common::ending_screen::fade_group, 13> fades{}; ///< the colour fades of the outcome
+    /// Where the ending puts what it shows, its colours and its fades (none: the game has no
+    /// ending).
+    std::optional<common::ending_layout> layout;
 };
 
 } // namespace starspeed::games::supply

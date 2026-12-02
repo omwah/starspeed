@@ -203,7 +203,8 @@ A pack's catalogue of screens leaves out the names whose content it lacks, by th
 `system_page` need cluster 1; `cockpit`, `practice_fight`, `docking`, `main_menu`, `alien_menu`,
 `practice_clusters`, `view_clusters`, `ship_view`, `status_page` and `development_title` need the cockpit's picture and
 the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's tables; `trade` the
-trading page ([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room; and `ending` the ending's picture.
+trading page ([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room; and `ending` the ending's picture, [layout record](layouts-ending.md),
+words and scene.
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
 `ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,

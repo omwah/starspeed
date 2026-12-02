@@ -3,15 +3,16 @@
 #include "content/content.h"
 #include "core/rng.h"
 #include "formats/original/pan.h"
+#include "games/common/campaign/ending_layout.h"
+#include "games/common/campaign/ending_text.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/ui/screen.h"
-#include "games/common/campaign/ending_text.h"
 
-#include <functional>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -20,19 +21,15 @@ namespace starspeed::games::common {
 /// The end of the game, as the original shows it: the scene of the ending's animation over a few
 /// stars drifting down the screen, the page that tells how the expedition went (green, fading in
 /// and out), then the new colony's planet rising through the stars while its colours change to
-/// those of the outcome, held a while and carried off the top. A key skips ahead from the page on, and
-/// ends a scene that has words under it.
+/// those of the outcome, held a while and carried off the top. A key skips ahead from the page on,
+/// and ends a scene that has words under it. Where it all goes, and in which colours, is its layout
+/// record's.
 class ending_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "ending"; }
-    /// One of the colour fades of the outcome: the colours `first..last` become a gradient, and
-    /// the last of them goes from `from` to `to` (VGA 6-bit values) over the fade.
-    struct fade_group {
-        std::array<int, 3> from{}, to{};
-        int first = 0, last = 0;
-    };
+    using fade_group = ending_fade;
     struct assets {
-        std::shared_ptr<const formats::pan_file> scene; ///< ending.pan
+        std::shared_ptr<const formats::pan_file> scene; ///< the ending's scene
         content::image palette_picture;                 ///< the planet's picture, with its colours
         content::image planet;                          ///< the planet, cut from it (0 is clear)
         content::font font;                             ///< the text's
@@ -41,7 +38,7 @@ public:
         ending_page page;
         int variant = 0;                  ///< 0..2 as `ending_variant`
         bool signed_colour_steps = false; ///< (the second game's gradients divide with the sign)
-        std::array<fade_group, 13> groups{};
+        ending_layout layout;             ///< where everything goes, the colours and the fades
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
         /// The screen the game goes back to when the ending is over (unset or null: the ending just leaves).
@@ -49,6 +46,8 @@ public:
     };
     ending_screen(assets a, core::shared_rng chance);
 
+    /// The record's space.
+    core::layout_space layout() const override { return assets_.layout.space; }
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
 
@@ -57,7 +56,8 @@ public:
         closing_in, closing_wait, closing_scene
     };
     phase current() const { return phase_; }
-    /// What is on the screen (320 x 200 palette indices, without the page's text), and the colours.
+    /// What is on the screen (palette indices, one a unit of the space, without the words), and the
+    /// colours.
     const std::vector<std::uint8_t>& picture() const { return picture_; }
     /// One colour of the palette in the DAC's 6 bits (for tests).
     std::array<int, 3> colour(int entry) const;
