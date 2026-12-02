@@ -9,7 +9,9 @@ Every key may be left out, and what is left out keeps the original games' value.
 page's space (`"space": [across, down]`, from 16 to 4096 each, and `"shape": "tall"` or `"square"`; 320 by 200
 and tall by default), and every place must lie inside it: the frame and the title's width must end inside, the
 menu's width too. A file with a key the page does not know, a value of the wrong kind or a number out of range
-stops the game, saying the file and the place.
+stops the game, saying the file and the place. The original games' places are laid out for a space 320 units wide,
+so a file that makes the space smaller restates the places that would lie outside it (the title, the frame, the
+deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`.
 
     {"space": [1280, 720], "shape": "square",
      "title": {"x": 0, "width": 1280, "y": 32},

@@ -29,7 +29,7 @@ are palette entries (0 to 255). The words the chart shows are the game's own; on
 | `stars` | the colours a star is shaded with, by its kind: `from` and `to` (three numbers 0 to 255 each), and a `middle` for two runs of 16 shades instead of one of 32 |
 | `information` | the information page (see below) |
 | `plain` | the chart of a game with no cockpit (see below) |
-| `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what a unit of the pointer's movement turns it by; `body_motion`, how far the pointer must move sideways to step to the next body on the information page |
+| `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what the pointer's movement turns it by, in steering units (the pointer's movement scaled to a space 320 units wide, whatever the layout's space); `body_motion`, how far the pointer must move sideways to step to the next body on the information page, in the same steering units |
 
 **The piece below the view.** `x`, `y`, `width` and `height` are given together. Inside it the row of the star and
 its planets is centred on `middle`, at `row_y`. A system whose last planet is the n-th (from 0) has a row that spans
@@ -51,7 +51,9 @@ above its `bottom`, `step` apart (0: the font's line height), the chosen one aft
 
 The file is checked as the game starts: a key that is not known, a value of the wrong kind or out of range, or a place
 outside the chart's space (an area must lie wholly inside it, and `centre` inside the view) stops the launcher, which
-names the file and the place in it.
+names the file and the place in it. The places a file leaves out keep the original's, which are laid out for a space
+320 units wide: a file that makes the space smaller restates those that would lie outside it (the bar's words, the
+view, the piece below it...): `{"space": [200, 150]}` alone is refused, naming `fuel_onboard`.
 
 What a layout cannot change: the chart's cockpit picture is 320 by 200 units (it is the game's), the words and their
 font are the game's, and the time the chart takes (the wait for the data, the blink of the chosen body, the slow spin)

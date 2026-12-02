@@ -200,11 +200,27 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | The first menus, Pause, Settings and the file dialog | the cockpit's picture and the ship models (they are drawn in the cockpit); the menu pages' words. Pause, Settings and the file dialog (with its words) are drawn without the cockpit by a [layout of the window pages](layouts-window-pages.md) that is not over it | no menus |
 
 A pack's catalogue of screens leaves out the names whose content it lacks, by these rules: `chart` and
-`system_page` need cluster 1; `cockpit`, `practice_fight`, `docking`, `main_menu`, `alien_menu`,
+`system_page` need cluster 1; `cockpit` and `practice_fight` need the cockpit's picture, the ship models and the
+cockpit's [layout record](layouts-cockpit.md) (`layouts/cockpit.json`); `docking`, `main_menu`, `alien_menu`,
 `practice_clusters`, `view_clusters`, `ship_view`, `status_page` and `development_title` need the cockpit's picture and
-the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's layout ([its layout](layouts-talk.md)), a `talk` font and the buttons' picture; `trade` the
-trading page ([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room; and `ending` the ending's picture, [layout record](layouts-ending.md),
-words and scene.
+the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's layout
+([its layout](layouts-talk.md)), a `talk` font and the buttons' picture; `trade` the trading page
+([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room's
+[layout record](layouts-engine_room.md) with the pictures it names loading, a backdrop with colours of its own and
+the font it names holding its index; and `ending` the ending's words and its [layout record](layouts-ending.md)
+(`layouts/ending.json`) with its picture (the planet's cut lying inside it), the program's words, the scene and fonts
+enough for the record's text and title fonts.
+
+The layout records a game's content may give, one page each:
+
+- [the star chart](layouts-chart.md) (`layouts/chart.json`)
+- [the cockpit](layouts-cockpit.md) (`layouts/cockpit.json`)
+- [the engine room](layouts-engine_room.md) (`layouts/engine_room.json`)
+- [the ending](layouts-ending.md) (`layouts/ending.json`)
+- [the system view](layouts-system_view.md) (`layouts/system_view.json`)
+- [the conversation](layouts-talk.md) (`layouts/talk.json`)
+- [the trading page](layouts-trade.md) (`layouts/trade.json`)
+- [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
 `ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,

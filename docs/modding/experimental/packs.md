@@ -31,7 +31,13 @@ folder of its own (`packs/<id>` in the saves directory).
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
+| `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
 | `layouts/cockpit.json` | the cockpit's layout: its space, the view's window, the instruments, the radar, the missile's panel ([the cockpit's layout](layouts-cockpit.md)) | [cockpit layout](../schemas/cockpit_layout.schema.json) |
+| `layouts/engine_room.json` | the engine room's layout, with the pictures and the font it names ([the engine room's layout](layouts-engine_room.md)) | [engine room layout](../schemas/engine_room_layout.schema.json) |
+| `layouts/ending.json` | the ending's layout: its words, the planet's path, its colours and fades ([the ending's layout](layouts-ending.md)) | [ending layout](../schemas/ending_layout.schema.json) |
+| `layouts/system_view.json` | the system view's layout: the system, its planets and the page's lines ([the system view's layout](layouts-system_view.md)) | [system view layout](../schemas/system_view_layout.schema.json) |
+| `layouts/talk.json` | the conversation's translator: the scene, the window, the panel's places and the keys' moves ([the conversation's layout](layouts-talk.md)) | [talk layout](../schemas/talk_layout.schema.json) |
+| `layouts/trade.json` | the trading page's layout, the pictures and fonts it names, and its words ([the trading page's layout](layouts-trade.md)) | [trade layout](../schemas/trade_layout.schema.json) |
 | `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
 
 What a pack does not give is left out, and so are the screens that need it: see

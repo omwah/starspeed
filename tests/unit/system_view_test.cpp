@@ -481,3 +481,12 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     }
     EXPECT_TRUE(read(R"({"space": [640, 400], "shape": "square"})"));
 }
+
+TEST(system_view, a_smaller_space_alone_is_refused_naming_the_title) {
+    // (The places a file leaves out keep the original's, laid out for 320 units across.)
+    const auto read =
+        supply::read_system_view_layout(R"({"space": [200, 150]})", "layouts/system_view.json");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("layouts/system_view.json: 'title'"), std::string::npos)
+        << read.error().message;
+}

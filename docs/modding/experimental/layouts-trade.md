@@ -39,8 +39,9 @@ shadow go from its corner (`button_face`), the box round the resting row from it
 (the name of what the mark rests on).
 
 A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its six
-buttons' areas, then each row of its left list, then of its right (6 + 2 x `resources.rows`); the mark is drawn round
-a row's area. Where a page has no `hits`, a row is the `hit` area (`[width, height]`) from its place.
+buttons' areas, then each row of its left list, then of its right: there must be exactly 6 + 2 x `resources.rows` of
+them. A click on the resources page is taken by these areas, and the mark is drawn round a row's area. (`hit`, a
+`[width, height]` from a row's place, must be given as well, but the rows are hit by their areas in `hits`.)
 
 ## Blinking
 

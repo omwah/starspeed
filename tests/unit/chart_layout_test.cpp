@@ -837,3 +837,10 @@ TEST(chart_layout, a_cockpit_of_1280_by_720_is_drawn_whole_under_the_chart) {
     EXPECT_EQ(sprite->at[2], 1280);
     EXPECT_EQ(sprite->at[3], 720);
 }
+
+TEST(chart_layout, a_smaller_space_alone_is_refused_naming_the_first_place_it_leaves_out) {
+    // (The places a file leaves out keep the original's, laid out for 320 units across.)
+    const auto read = supply::read_chart_layout(R"({"space": [200, 150]})", "layouts/chart.json");
+    ASSERT_FALSE(read);
+    EXPECT_EQ(read.error().message, "layouts/chart.json: fuel_onboard: lies outside 200 by 150");
+}
