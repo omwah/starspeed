@@ -2,9 +2,13 @@
 // lists.
 #include "games/common/combat/combat.h"
 #include "games/common/pack/pack_content.h"
+#include "games/common/present/mesh_painter.h"
 #include "games/common/supply/hit_boxes_json.h"
+#include "games/common/supply/mesh_content.h"
+#include "unit/mesh_scenes.h"
 #include "vfs/vfs.h"
 
+#include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
@@ -160,4 +164,238 @@ TEST(hit_boxes_lists, a_bad_file_stops_the_pack_naming_it) {
     EXPECT_NE(content.error().message.find("content/hit_boxes.json: 'player' must be a list"),
               std::string::npos)
         << content.error().message;
+}
+
+// ---------------------------------------------------------------------------------- meshes
+
+namespace {
+
+/// A binary glTF file of one triangle (points 0,0,0 / 1,0,0 / 0,1,0) with a base colour.
+std::vector<std::uint8_t> triangle_file() {
+    std::vector<std::uint8_t> bin;
+    const auto put = [&bin](const auto& value) {
+        const auto* p = reinterpret_cast<const std::uint8_t*>(&value);
+        bin.insert(bin.end(), p, p + sizeof(value));
+    };
+    for (const float v : {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f})
+        put(v);
+    for (const std::uint16_t i :
+         {std::uint16_t{0}, std::uint16_t{1}, std::uint16_t{2}, std::uint16_t{0}})
+        put(i);
+    std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
+        R"("meshes":[{"name":"hull","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
+        R"("materials":[{"pbrMetallicRoughness":{"baseColorFactor":[1,0,0,1]}}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
+        R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
+        R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":8}],)"
+        R"("buffers":[{"byteLength":44}]})";
+    while (json.size() % 4)
+        json += ' ';
+    std::vector<std::uint8_t> file;
+    const auto word = [&file](std::uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            file.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    };
+    word(0x46546C67);
+    word(2);
+    word(static_cast<std::uint32_t>(12 + 8 + json.size() + 8 + bin.size()));
+    word(static_cast<std::uint32_t>(json.size()));
+    word(0x4E4F534A);
+    file.insert(file.end(), json.begin(), json.end());
+    word(static_cast<std::uint32_t>(bin.size()));
+    word(0x004E4942);
+    file.insert(file.end(), bin.begin(), bin.end());
+    return file;
+}
+
+constexpr const char* two_meshes = R"({"meshes": [
+  {"name": "hammer", "file": "hammer.glb", "scale": 40, "radius": 50},
+  {"name": "spark", "file": "spark.glb", "radius": 12}]})";
+
+/// A pack with a cluster, the two lists' files and what else is given.
+std::unique_ptr<vfs::memory_source>
+pack_source(std::vector<std::pair<std::string, std::string>> more = {}) {
+    auto source = std::make_unique<vfs::memory_source>();
+    source->add("clusters/1.json", R"({"systems": [{"name": "A", "position": [0, 0, 0]}]})");
+    for (const auto& [path, text] : more)
+        source->add(path, std::string_view(text));
+    return source;
+}
+
+} // namespace
+
+TEST(mesh_list, reads_the_meshes_in_order_with_their_scales_and_radii) {
+    const auto list = supply::read_mesh_list_json(two_meshes, "models/ships.json");
+    ASSERT_TRUE(list) << list.error().message;
+    ASSERT_EQ(list->entries.size(), 2u);
+    EXPECT_EQ(list->entries[0].name, "hammer");
+    EXPECT_EQ(list->entries[0].file, "hammer.glb");
+    EXPECT_FLOAT_EQ(list->entries[0].scale, 40.f);
+    EXPECT_EQ(list->entries[0].radius, 50);
+    EXPECT_FLOAT_EQ(list->entries[1].scale, 1.f); // (left out)
+}
+
+TEST(mesh_list, refuses_what_is_not_the_form_and_names_the_place) {
+    const auto fails = [](const std::string& text, const std::string& expect) {
+        const auto list = supply::read_mesh_list_json(text, "models/ships.json");
+        ASSERT_FALSE(list) << text;
+        EXPECT_NE(list.error().message.find("models/ships.json: "), std::string::npos);
+        EXPECT_NE(list.error().message.find(expect), std::string::npos) << list.error().message;
+    };
+    const auto one = [](const std::string& body) { return R"({"meshes": [{)" + body + "}]}"; };
+    fails("{", "is not JSON");
+    fails("[]", "must be {\"meshes\"");
+    fails(R"({"meshes": [], "more": 1})", "must be {\"meshes\"");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 5, "colour": 1)"),
+          "mesh 0: 'colour' is not a key of a mesh");
+    fails(one(R"("file": "a.glb", "radius": 5)"), "'name' must be a text");
+    fails(one(R"("name": "a", "radius": 5)"), "'file' must be the plain name of a .glb file");
+    fails(one(R"("name": "a", "file": "../a.glb", "radius": 5)"), "'file' must be the plain name");
+    fails(one(R"("name": "a", "file": "a.png", "radius": 5)"), "'file' must be the plain name");
+    fails(one(R"("name": "a", "file": "a.glb")"),
+          "'radius' must be a whole number from 1 to 32767");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 0)"), "'radius' must be");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 40000)"), "'radius' must be");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 5, "scale": 0)"), "'scale' must be");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 5, "scale": 1001)"), "'scale' must be");
+    fails(R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5},
+                         {"name": "a", "file": "b.glb", "radius": 5}]})",
+          "the name 'a' is used twice");
+    std::string many = R"({"meshes": [)";
+    for (int i = 0; i < 129; ++i)
+        many += std::string(i ? "," : "") + R"({"name": "m)" + std::to_string(i) +
+                R"(", "file": "a.glb", "radius": 1})";
+    fails(many + "]}", "more than 128 meshes");
+}
+
+TEST(mesh_list, a_packs_set_is_a_stand_in_catalogue_and_its_decoded_meshes) {
+    vfs::vfs files;
+    auto source = pack_source({{"models/ships.json", two_meshes}});
+    const auto glb = triangle_file();
+    source->add("models/hammer.glb", glb);
+    source->add("models/spark.glb", glb);
+    files.mount("pack", std::move(source));
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content) << content.error().message;
+    const auto& c = **content;
+    EXPECT_TRUE(c.has_models("ships"));
+    EXPECT_FALSE(c.has_models("title"));
+    EXPECT_EQ(c.model_set("title"), nullptr);
+    // The stand-in: an object for each mesh with the mesh's radius, found by the set's name.
+    const auto catalog = c.model_set("ships");
+    ASSERT_TRUE(catalog);
+    EXPECT_EQ(catalog->name, "ships");
+    ASSERT_EQ(catalog->objects.size(), 2u);
+    ASSERT_EQ(catalog->objects[0].detail.size(), 1u);
+    EXPECT_EQ(catalog->objects[0].detail[0].body.radius, 50);
+    EXPECT_EQ(catalog->objects[1].detail[0].body.radius, 12);
+    // The meshes, decoded.
+    const auto set = c.meshes("ships");
+    ASSERT_TRUE(set) << set.error().message;
+    ASSERT_TRUE(*set);
+    ASSERT_EQ((*set)->models.size(), 2u);
+    EXPECT_EQ((*set)->models[0].name, "hammer");
+    EXPECT_FLOAT_EQ((*set)->models[0].scale, 40.f);
+    ASSERT_EQ((*set)->models[1].model.meshes.size(), 1u);
+    EXPECT_EQ((*set)->models[1].model.meshes[0].indices.size(), 3u);
+    // A set the pack has not gives none, without an error.
+    const auto none = c.meshes("title");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(*none);
+}
+
+TEST(mesh_list, a_missing_or_bad_model_file_is_an_error_naming_it) {
+    {
+        vfs::vfs files;
+        auto source = pack_source({{"models/ships.json", two_meshes}});
+        source->add("models/hammer.glb", triangle_file());
+        files.mount("pack", std::move(source));
+        const auto content = games::pack::read_pack_content(files);
+        ASSERT_TRUE(content);
+        const auto set = (*content)->meshes("ships"); // (spark.glb is not there)
+        ASSERT_FALSE(set);
+        EXPECT_NE(set.error().message.find("models/spark.glb"), std::string::npos)
+            << set.error().message;
+    }
+    {
+        vfs::vfs files;
+        auto source = pack_source({{"models/ships.json", two_meshes}, {"models/hammer.glb", "no"}});
+        source->add("models/spark.glb", triangle_file());
+        files.mount("pack", std::move(source));
+        const auto content = games::pack::read_pack_content(files);
+        ASSERT_TRUE(content);
+        const auto set = (*content)->meshes("ships");
+        ASSERT_FALSE(set);
+        EXPECT_NE(set.error().message.find("models/hammer.glb: "), std::string::npos)
+            << set.error().message;
+    }
+    {
+        // A bad list of the first sets stops the pack as it loads.
+        vfs::vfs files;
+        files.mount("pack", pack_source({{"models/title.json", R"({"meshes": 3})"}}));
+        const auto content = games::pack::read_pack_content(files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("models/title.json: must be"), std::string::npos)
+            << content.error().message;
+    }
+}
+
+TEST(mesh_list, the_painter_draws_the_mesh_the_stand_in_names_and_nothing_where_there_is_none) {
+    vfs::vfs files;
+    auto source = pack_source({{"models/ships.json", two_meshes}});
+    source->add("models/hammer.glb", triangle_file());
+    source->add("models/spark.glb", triangle_file());
+    files.mount("pack", std::move(source));
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content);
+    const auto catalog = (*content)->model_set("ships");
+    const auto set = (*content)->meshes("ships");
+    ASSERT_TRUE(catalog && set && *set);
+    // The presentation's lookup: the mesh of the set whose name and number the object gives.
+    std::vector<games::present::mesh_model> made;
+    for (const auto& entry : (*set)->models)
+        made.push_back(games::present::make_mesh_model(entry.model, entry.scale));
+    const games::present::mesh_source find = [&](const games::present::model_ref& ref) {
+        return ref.catalog == "ships" && ref.object >= 0 &&
+                       static_cast<std::size_t>(ref.object) < made.size()
+                   ? &made[static_cast<std::size_t>(ref.object)]
+                   : nullptr;
+    };
+    const auto view = test::straight_view(64, 40);
+    const auto drawn_pixels = [&](std::size_t object) {
+        test::rgba_canvas canvas(64, 40, 1);
+        auto painter = games::present::make_software_painter(test::computed_trig(), find);
+        auto model = games::present::object_of(*catalog, object);
+        model.x = 0, model.y = 0, model.z = -300;
+        model.orientation = test::identity_q15();
+        painter->begin(view, canvas.target());
+        painter->draw(model);
+        painter->end();
+        int drawn = 0;
+        for (int y = 0; y < canvas.height; ++y)
+            for (int x = 0; x < canvas.width; ++x)
+                drawn += canvas.drawn(x, y);
+        return drawn;
+    };
+    EXPECT_GT(drawn_pixels(0), 0);
+    EXPECT_GT(drawn_pixels(0),
+              drawn_pixels(1) - 1); // (the same mesh at another scale: 40 against 1)
+    // A mesh the lookup does not have is left out, and the stand-in itself draws nothing.
+    made.clear();
+    EXPECT_EQ(drawn_pixels(0), 0);
+}
+
+TEST(ship_tables, a_pack_has_the_angle_arithmetic_worked_out_in_code) {
+    vfs::vfs files;
+    files.mount("pack", pack_source());
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content);
+    const auto& ships = (*content)->ships();
+    ASSERT_TRUE(ships.angles);
+    ASSERT_TRUE(ships.angles->trig);
+    ASSERT_TRUE(ships.flight_math);
+    EXPECT_EQ(ships.angles->trig->sin(0x4000), 32767);
+    EXPECT_LT(std::abs(ships.angles->trig->sin(0)), 64); // (the original's own table is not exact)
+    EXPECT_EQ(ships.flight_math->sin(0x4000), ships.angles->trig->sin(0x4000));
 }

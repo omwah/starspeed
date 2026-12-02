@@ -15,6 +15,7 @@
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
+#include "games/common/supply/mesh_content.h"
 #include "games/common/supply/opening_content.h"
 #include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
@@ -69,6 +70,14 @@ public:
     virtual std::shared_ptr<const formats::model_catalog>
     model_set(std::string_view name) const = 0;
     virtual bool has_models(std::string_view name) const = 0;
+    /// The meshes (glTF models) a game gives for the set `name`, decoded, in the order of the
+    /// set's list; null if it gives none, an error if its files are bad. Where it does, the set's
+    /// `model_set` is the stand-in catalogue (`stand_in_catalog`): the presentation draws the
+    /// mesh found by that catalogue's name and the object's number.
+    virtual core::result<std::shared_ptr<const mesh_set>> meshes(std::string_view name) const {
+        (void)name;
+        return std::shared_ptr<const mesh_set>{};
+    }
     /// A named set of colours (the name's letters may be of either case).
     virtual std::optional<formats::palette_range> colours(std::string_view name) const = 0;
     /// The fonts kept under one name, or why they cannot be had.

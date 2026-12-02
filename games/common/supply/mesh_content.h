@@ -1,0 +1,63 @@
+#pragma once
+// Models a game gives as meshes (glTF): a list of them by name, and the stand-in each has in the
+// catalogue of models the fights, the viewer and the cockpit ask for.
+
+#include "core/error.h"
+#include "formats/modern/gltf_read.h"
+#include "formats/original/model.h"
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::supply {
+
+/// The most meshes in a list: a model's number is seven bits.
+constexpr std::size_t mesh_list_most = 128;
+
+/// One mesh of a list: what it is called, the file of its glTF model (a plain name, a `.glb`), the
+/// scale that turns its points into the game's units, and its radius in those units (what the
+/// ship viewer sizes it by).
+struct mesh_entry {
+    std::string name, file;
+    float scale = 1.0f;
+    int radius = 1;
+};
+
+/// The meshes of one set, in order: a model's number in the game is its place in the list.
+struct mesh_list {
+    std::vector<mesh_entry> entries;
+};
+
+/// Reads a set's list from `text` (the file named `where`):
+///
+///     {"meshes": [{"name": "hull", "file": "hull.glb", "scale": 1.0, "radius": 50}, ...]}
+///
+/// `scale` (above 0, at most 1000) may be left out (1). A key not named, a value of the wrong
+/// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
+/// `mesh_list_most` meshes is refused, naming `where` and the place.
+core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);
+
+/// A mesh decoded: its model, with the scale and radius its list gives.
+struct mesh_model_entry {
+    std::string name;
+    formats::gltf_model model;
+    float scale = 1.0f;
+    int radius = 1;
+};
+
+/// The meshes of one set, decoded, in the list's order.
+struct mesh_set {
+    std::vector<mesh_model_entry> models;
+};
+
+/// The catalogue of models that stands for `list` where the game asks for one: an object for each
+/// mesh, with one level of detail that has the mesh's radius and draws nothing itself, so that the
+/// screens that size a model or choose one by its place find it there, and the painter draws the
+/// mesh found by the catalogue's `name` and the object's number. Never null.
+std::shared_ptr<const formats::model_catalog> stand_in_catalog(const mesh_list& list,
+                                                               const std::string& name);
+
+} // namespace starspeed::games::supply

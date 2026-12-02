@@ -279,9 +279,11 @@ public:
     }
 
     void draw(const draw_object& object) override {
-        if (object.original)
-            return originals_.draw(object);
+        // (A mesh the game has for the model is drawn whether or not the original's shape is also
+        // given: a catalogue's stand-in for a mesh is that shape.)
         const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        if (!model && object.original)
+            return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         if (!depth_ready_) {
@@ -327,9 +329,9 @@ public:
     }
 
     void draw(const draw_object& object) override {
-        if (object.original)
-            return originals_.draw(object);
         const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        if (!model && object.original)
+            return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         const auto place =

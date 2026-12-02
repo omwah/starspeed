@@ -1,5 +1,6 @@
 #include "games/common/pack/pack_content.h"
 
+#include "formats/modern/gltf_read.h"
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
@@ -7,9 +8,11 @@
 #include "games/common/pack/window_layout_json.h"
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/trade_page_record.h"
+#include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/hit_boxes_json.h"
+#include "games/common/supply/mesh_content.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/supply/words_json.h"
@@ -214,6 +217,16 @@ public:
     /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
     /// `content/hit_boxes.json`, as lists.
     core::result<void> read_ship_tables() {
+        // (A game with no original to read them from has the angle arithmetic worked out in code.)
+        const auto tables = space3d::computed_trig_tables();
+        ships_.angles.emplace().trig = std::make_shared<const space3d::trig>(
+            core::byte_view(tables.tables.data(), tables.tables.size()), tables.octants);
+        ships_.flight_math =
+            std::make_shared<const flight::flight_math>(space3d::computed_sine_table());
+        // The sets of meshes the game starts with are read now, so that a bad list stops it.
+        for (const char* set : {"ships", "title"})
+            if (const auto list = mesh_list_of(set); !list)
+                return std::unexpected(list.error());
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);
         if (!text || !*text)
@@ -373,10 +386,36 @@ public:
     std::shared_ptr<const formats::pan_file> animation(std::string_view) const override {
         return nullptr;
     }
-    std::shared_ptr<const formats::model_catalog> model_set(std::string_view) const override {
-        return nullptr;
+    /// The stand-in catalogue of the meshes the pack lists for the set (`models/<set>.json`); null
+    /// if it lists none or the list is bad.
+    std::shared_ptr<const formats::model_catalog> model_set(std::string_view name) const override {
+        const auto list = mesh_list_of(name);
+        return list && *list ? supply::stand_in_catalog(**list, std::string(name)) : nullptr;
     }
-    bool has_models(std::string_view) const override { return false; }
+    bool has_models(std::string_view name) const override {
+        return safe(name) && files_.exists("models/" + std::string(name) + ".json");
+    }
+    /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
+    core::result<std::shared_ptr<const supply::mesh_set>>
+    meshes(std::string_view name) const override {
+        const auto list = mesh_list_of(name);
+        if (!list)
+            return std::unexpected(list.error());
+        if (!*list)
+            return std::shared_ptr<const supply::mesh_set>{};
+        auto set = std::make_shared<supply::mesh_set>();
+        for (const auto& entry : (*list)->entries) {
+            const std::string path = "models/" + entry.file;
+            const auto file = files_.read(path);
+            if (!file)
+                return core::fail(file.error().code, path + ": " + file.error().message);
+            auto model = formats::decode_gltf(*file);
+            if (!model)
+                return core::fail(model.error().code, path + ": " + model.error().message);
+            set->models.push_back({entry.name, std::move(*model), entry.scale, entry.radius});
+        }
+        return std::shared_ptr<const supply::mesh_set>(std::move(set));
+    }
     std::optional<formats::palette_range> colours(std::string_view) const override {
         return std::nullopt;
     }
@@ -482,6 +521,21 @@ private:
         if (!file)
             return core::fail(file.error().code, path + ": " + file.error().message);
         return std::optional<std::string>(text_of(*file));
+    }
+    /// The list of meshes of the set `name` (`models/<name>.json`): a null pointer if the pack
+    /// has none, an error naming the file if it is bad.
+    core::result<std::optional<supply::mesh_list>> mesh_list_of(std::string_view name) const {
+        if (!safe(name))
+            return std::optional<supply::mesh_list>{};
+        const std::string path = "models/" + std::string(name) + ".json";
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<std::optional<supply::mesh_list>>{std::nullopt}
+                        : std::unexpected(text.error());
+        auto list = supply::read_mesh_list_json(**text, path);
+        if (!list)
+            return std::unexpected(list.error());
+        return std::optional<supply::mesh_list>(std::move(*list));
     }
     /// A name that is one plain path part: letters, digits, '.', '-' and '_'.
     static bool safe(std::string_view name) {

@@ -22,3 +22,47 @@ A model a list does not reach, and a species it does not reach, have no boxes. B
 not named, a value of the wrong kind or out of range, or more models, boxes or species than are given above stops the
 launcher, which names the file and the place in it. The original games' boxes are a block in their program file, which
 their own content reads as before.
+
+## Models as meshes: `models/<set>.json`
+
+A pack gives the models of a set as glTF files (`.glb`, with their data inside) beside a list. The sets the screens ask
+for are `ships` (the player's craft and the fights' craft), `title` (the opening's), and `fleet.<name>` for a species'
+own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
+
+```json
+{"meshes": [{"name": "hammer", "file": "hammer.glb", "scale": 1.0, "radius": 50},
+            {"name": "spark",  "file": "spark.glb",  "radius": 12}]}
+```
+
+| Key | Meaning |
+|---|---|
+| `name` | what the mesh is called; each name once in a list |
+| `file` | the plain name of a `.glb` file in `models/` |
+| `scale` | what each point of the model is multiplied by to be in the game's units (default 1; above 0, at most 1000) |
+| `radius` | the model's size in the game's units, from 1 to 32767 (the ship viewer sizes a model by it) |
+
+A model's number in the game is its place in the list (at most 128). The game's models face as the original models do:
+a unit of the model is a unit of the game, x across, y up and z towards the viewer when it is not turned.
+
+**What stands in for the original's catalogue.** The screens ask for a set's `model_set` and draw an object of it by
+its number. For a pack's set that is a stand-in catalogue: an object for each mesh with one level of detail that has
+the mesh's radius and draws nothing itself. The presentation's mesh source finds the mesh by the catalogue's name and
+the object's number, and the painters draw it where they would draw the original model (a mesh is drawn if the source
+has one, whether or not the object also names an original shape). What reads the catalogue, and so what a mesh needs
+to stand in for:
+
+- the painters: the object's place in the catalogue, which a mesh answers by its number;
+- the ship viewer: the number of objects, whether one has a level of detail, and the first level's radius;
+- the target's picture and the fight's objects: the object's number and the catalogue's name;
+- nothing else of a fight reads the catalogue: an object's radius in a fight is the species' own number, and the
+  boxes shots are tested against are the [boxes](#collision-boxes-contenthit_boxesjson) above; the original renderer's
+  levels of detail and its plain version are the original models' own and a mesh has neither.
+
+A set that is listed is read as the game starts for `ships` and `title` (a bad list stops the launcher naming the
+file); its files are read when the set is asked for, and a file that is missing or is not a glTF model is refused,
+naming it.
+
+## The angle tables
+
+A pack's game has the arithmetic of angles the fights, the flight and the models use worked out in code, the same on
+every platform; it gives no file for them.

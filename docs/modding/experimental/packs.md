@@ -309,5 +309,4 @@ kind it does not know, or larger than it will read.
   a SoundFont 2 bank (`.sf2`) by TinySoundFont.
 
 The recordings and MIDI files a pack's `cues.json` names are played, mixed, as [sounds by name](sound.md) says.
-How models and pictures are drawn is on [drawing](drawing.md); no screen draws a pack's models yet. What a pack gives
-of them is read and checked when the screens that use them arrive.
+How models and pictures are drawn is on [drawing](drawing.md). A pack lists the meshes of a set in `models/<set>.json` (see [the tables a fight is made from](ship-content.md)); the launcher does not give the presentation a source of them, so they are drawn where a game's module does, with the content's `meshes`.

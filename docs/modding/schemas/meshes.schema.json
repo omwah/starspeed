@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "meshes",
+  "description": "The models of a set as glTF files, in models/<set>.json of a pack. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meshes"],
+  "properties": {
+    "meshes": {
+      "type": "array", "maxItems": 128,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "file", "radius"],
+        "properties": {
+          "name": {"description": "What the mesh is called; each name once in a list.", "type": "string", "minLength": 1, "maxLength": 64},
+          "file": {"description": "The plain name of a .glb file in models/.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*\\.glb$", "maxLength": 64},
+          "scale": {"description": "What each point is multiplied by to be in the game's units (default 1).", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+          "radius": {"description": "The model's size in the game's units.", "type": "integer", "minimum": 1, "maximum": 32767}
+        }
+      }
+    }
+  }
+}
