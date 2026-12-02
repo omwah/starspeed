@@ -1,0 +1,344 @@
+#include "games/common/supply/talk_layout_json.h"
+
+#include "games/common/sequence/front_json.h"
+
+#include <array>
+#include <cstddef>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::supply {
+
+namespace {
+
+using nlohmann::json;
+using layout = screens::talk_layout;
+
+constexpr int far = 4096;    ///< how far a place may be from the corner, either way
+constexpr int colours = 255; ///< the last palette entry
+
+/// The place of `key` within `where` (the file's top when `where` is empty).
+std::string place_of(std::string_view where, std::string_view key) {
+    const std::string named = "'" + std::string(key) + "'";
+    return where.empty() ? named : std::string(where) + ": " + named;
+}
+
+json point_json(const layout::point& p) {
+    return json::array({p.x, p.y});
+}
+json rect_json(const render::rect& r) {
+    return json::array({r.x, r.y, r.w, r.h});
+}
+
+/// Reads the parts of a layout, noting the first that is wrong in the reader.
+class layout_reader {
+public:
+    explicit layout_reader(const std::string& file) : in_(file) {}
+
+    sequence::json_reader& base() { return in_; }
+
+    /// Reads whole numbers in a list at `key`: exactly `count`, each from `low` to `high`.
+    bool numbers(const json& in, std::string_view key, std::size_t count, int low, int high,
+                 int* out, std::string_view where) {
+        const auto at = in.find(key);
+        if (at == in.end())
+            return in_.fail(where, "'" + std::string(key) + "' is needed");
+        return list(*at, count, low, high, out, place_of(where, key));
+    }
+    /// Reads `value` as exactly `count` whole numbers from `low` to `high`.
+    bool list(const json& value, std::size_t count, int low, int high, int* out,
+              const std::string& where) {
+        if (!value.is_array() || value.size() != count)
+            return in_.fail(where, "must be a list of " + std::to_string(count) + " whole numbers");
+        for (std::size_t i = 0; i < count; ++i) {
+            if (!sequence::whole_between(value[i], low, high))
+                return in_.fail(where, "each must be a whole number from " + std::to_string(low) +
+                                           " to " + std::to_string(high));
+            out[i] = value[i].get<int>();
+        }
+        return true;
+    }
+    /// Reads `[x, y]` at `key`.
+    bool point(const json& in, std::string_view key, layout::point& out, std::string_view where) {
+        std::array<int, 2> v{};
+        if (!numbers(in, key, 2, -far, far, v.data(), where))
+            return false;
+        out = {v[0], v[1]};
+        return true;
+    }
+    /// Reads `[x, y, width, height]` at `key`.
+    bool rect(const json& in, std::string_view key, render::rect& out, std::string_view where) {
+        std::array<int, 4> v{};
+        if (!numbers(in, key, 4, -far, far, v.data(), where))
+            return false;
+        if (v[2] < 0 || v[3] < 0)
+            return in_.fail(place_of(where, key), "must not be of a negative size");
+        out = {v[0], v[1], v[2], v[3]};
+        return true;
+    }
+    /// Reads a whole number that must be there.
+    bool needed(const json& in, std::string_view key, int low, int high, int& out,
+                std::string_view where) {
+        return in_.number(in, key, low, high, out, where, true);
+    }
+    /// Reads `{"area": [...], "colour": n}` at `key`.
+    bool fill(const json& in, std::string_view key, layout::fill& out, std::string_view where) {
+        const std::string place = place_of(where, key);
+        const auto at = in.find(key);
+        if (at == in.end())
+            return in_.fail(where, "'" + std::string(key) + "' is needed");
+        return in_.keys(*at, {"area", "colour"}, place) && rect(*at, "area", out.area, place) &&
+               needed(*at, "colour", 0, colours, out.colour, place);
+    }
+    /// Reads `{"area": [...], "from": n, "to": n}` at `key`.
+    bool swap(const json& in, std::string_view key, layout::swap& out, std::string_view where) {
+        const std::string place = place_of(where, key);
+        const auto at = in.find(key);
+        if (at == in.end())
+            return in_.fail(where, "'" + std::string(key) + "' is needed");
+        return in_.keys(*at, {"area", "from", "to"}, place) && rect(*at, "area", out.area, place) &&
+               needed(*at, "from", 0, colours, out.from, place) &&
+               needed(*at, "to", 0, colours, out.to, place);
+    }
+
+private:
+    sequence::json_reader in_;
+};
+
+bool read_terrains(layout_reader& r, const json& in, layout& out) {
+    const auto at = in.find("terrains");
+    if (at == in.end())
+        return true;
+    if (!at->is_array() || at->size() > 256)
+        return r.base().fail("'terrains'", "must be a list of at most 256 terrains");
+    for (std::size_t i = 0; i < at->size(); ++i) {
+        const auto& t = (*at)[i];
+        const std::string where = "terrain " + std::to_string(i);
+        layout::terrain_colours made;
+        if (!r.base().keys(t, {"terrain", "flickers", "turns"}, where) ||
+            !r.needed(t, "terrain", 0, 255, made.terrain, where) ||
+            !r.base().flag(t, "flickers", made.flickers, where))
+            return false;
+        for (const auto& other : out.terrains)
+            if (other.terrain == made.terrain)
+                return r.base().fail(where,
+                                     "terrain " + std::to_string(made.terrain) + " is given twice");
+        const auto turns = t.find("turns");
+        if (turns == t.end() || !turns->is_array() || turns->size() > 16)
+            return r.base().fail(where, "'turns' must be a list of at most 16 runs of colours");
+        for (std::size_t k = 0; k < turns->size(); ++k) {
+            const std::string run = where + ": run " + std::to_string(k);
+            layout::colour_turn turn;
+            if (!r.base().keys((*turns)[k], {"first", "count", "way"}, run) ||
+                !r.needed((*turns)[k], "first", 0, colours, turn.first, run) ||
+                !r.needed((*turns)[k], "count", 1, 256, turn.count, run) ||
+                !r.needed((*turns)[k], "way", -1, 1, turn.way, run))
+                return false;
+            if (turn.way == 0)
+                return r.base().fail(run, "'way' must be 1 or -1");
+            if (turn.first + turn.count > 256)
+                return r.base().fail(run, "the run goes past the last colour");
+            made.turns.push_back(turn);
+        }
+        out.terrains.push_back(std::move(made));
+    }
+    return true;
+}
+
+bool read_places(layout_reader& r, const json& in, layout& out) {
+    const auto at = in.find("places");
+    if (at == in.end() || !at->is_array() || at->size() != layout::place_count)
+        return r.base().fail("'places'", "must be a list of 10 places");
+    for (std::size_t i = 0; i < out.places.size(); ++i) {
+        const std::string where = "place " + std::to_string(i + 1);
+        auto& p = out.places[i];
+        const auto& v = (*at)[i];
+        if (!r.base().keys(v, {"left", "right", "top", "bottom", "corner"}, where) ||
+            !r.needed(v, "left", -far, far, p.left, where) ||
+            !r.needed(v, "right", -far, far, p.right, where) ||
+            !r.needed(v, "top", -far, far, p.top, where) ||
+            !r.needed(v, "bottom", -far, far, p.bottom, where) ||
+            !r.point(v, "corner", p.corner, where))
+            return false;
+    }
+    return true;
+}
+
+bool read_moves(layout_reader& r, const json& in, layout& out) {
+    const auto moves = in.find("moves");
+    if (moves == in.end() || !moves->is_array() || moves->empty() || moves->size() > 64)
+        return r.base().fail("'moves'", "must be a list of 1 to 64 arrangements");
+    out.moves.resize(moves->size());
+    for (std::size_t a = 0; a < moves->size(); ++a) {
+        const std::string where = "arrangement " + std::to_string(a);
+        const auto& list = (*moves)[a];
+        if (!list.is_array() || list.size() != layout::place_count)
+            return r.base().fail(where, "must be a list of the moves from each of the 10 places");
+        for (std::size_t p = 0; p < layout::place_count; ++p)
+            if (!r.list(list[p], 4, 0, layout::place_count, out.moves[a][p].data(),
+                        where + ": place " + std::to_string(p + 1)))
+                return false;
+    }
+    const auto at = in.find("arrangements");
+    // (a node has up to six choices on the left and two on the right)
+    constexpr std::size_t counts = 7 * 3;
+    if (at == in.end() || !at->is_array() || at->empty() || at->size() > counts)
+        return r.base().fail("'arrangements'", "must be a list of 1 to 21 arrangements' numbers");
+    out.arrangements.resize(at->size());
+    return r.list(*at, at->size(), 0, static_cast<int>(out.moves.size()) - 1,
+                  out.arrangements.data(), "'arrangements'");
+}
+
+bool read_sprites(layout_reader& r, const json& in, layout& out) {
+    const auto at = in.find("sprites");
+    if (at == in.end())
+        return r.base().fail("", "'sprites' is needed");
+    const std::string where = "'sprites'";
+    return r.base().keys(*at,
+                         {"scroll_up", "scroll_down", "button", "scroll_up_lit", "scroll_down_lit",
+                          "button_lit"},
+                         where) &&
+           r.rect(*at, "scroll_up", out.scroll_up_cut, where) &&
+           r.rect(*at, "scroll_down", out.scroll_down_cut, where) &&
+           r.rect(*at, "button", out.button_cut, where) &&
+           r.rect(*at, "scroll_up_lit", out.scroll_up_lit_cut, where) &&
+           r.rect(*at, "scroll_down_lit", out.scroll_down_lit_cut, where) &&
+           r.rect(*at, "button_lit", out.button_lit_cut, where);
+}
+
+} // namespace
+
+json talk_layout_to_json(const layout& l) {
+    json out;
+    out["space"] = json::array({l.space.width, l.space.height});
+    out["shape"] = l.space.shape == core::layout_space::pixel_shape::square ? "square" : "tall";
+    out["scene"] = point_json(l.scene);
+    out["clear_colour"] = l.clear_colour;
+    out["scene_colours"] = l.scene_colours;
+    out["terrains"] = json::array();
+    for (const auto& t : l.terrains) {
+        json turns = json::array();
+        for (const auto& turn : t.turns)
+            turns.push_back({{"first", turn.first}, {"count", turn.count}, {"way", turn.way}});
+        out["terrains"].push_back(
+            {{"terrain", t.terrain}, {"flickers", t.flickers}, {"turns", turns}});
+    }
+    out["places"] = json::array();
+    for (const auto& p : l.places)
+        out["places"].push_back({{"left", p.left},
+                                 {"right", p.right},
+                                 {"top", p.top},
+                                 {"bottom", p.bottom},
+                                 {"corner", point_json(p.corner)}});
+    out["probe"] = point_json(l.probe);
+    out["arrangements"] = l.arrangements;
+    out["moves"] = json::array();
+    for (const auto& a : l.moves) {
+        json places = json::array();
+        for (const auto& p : a)
+            places.push_back(json::array({p[0], p[1], p[2], p[3]}));
+        out["moves"].push_back(places);
+    }
+    out["sprites"] = {{"scroll_up", rect_json(l.scroll_up_cut)},
+                      {"scroll_down", rect_json(l.scroll_down_cut)},
+                      {"button", rect_json(l.button_cut)},
+                      {"scroll_up_lit", rect_json(l.scroll_up_lit_cut)},
+                      {"scroll_down_lit", rect_json(l.scroll_down_lit_cut)},
+                      {"button_lit", rect_json(l.button_lit_cut)}};
+    out["bar"] = {{"area", rect_json(l.bar.area)}, {"colour", l.bar.colour}};
+    out["button_area"] = {{"area", rect_json(l.button_area.area)},
+                          {"colour", l.button_area.colour}};
+    out["scroll_up_at"] = point_json(l.scroll_up_at);
+    out["scroll_down_at"] = point_json(l.scroll_down_at);
+    out["window"] = rect_json(l.window);
+    out["window_colour"] = l.window_colour;
+    out["text_x"] = l.text_x;
+    out["text_depth"] = l.text_depth;
+    out["centred_width"] = l.centred_width;
+    out["text_colour"] = l.text_colour;
+    out["left_label"] = point_json(l.left_label);
+    out["right_label_x"] = l.right_label_x;
+    out["right_label_dy"] = l.right_label_dy;
+    out["shadow"] = point_json(l.shadow);
+    out["label_colour"] = l.label_colour;
+    out["label_shadow"] = l.label_shadow;
+    out["lit_inset"] = point_json(l.lit_inset);
+    out["choice_colour"] = l.choice_colour;
+    out["choice_flash"] = l.choice_flash;
+    out["arrow_colour"] = l.arrow_colour;
+    out["arrow_flash"] = l.arrow_flash;
+    out["more_above"] = {{"area", rect_json(l.more_above.area)},
+                         {"from", l.more_above.from},
+                         {"to", l.more_above.to}};
+    out["more_below"] = {{"area", rect_json(l.more_below.area)},
+                         {"from", l.more_below.from},
+                         {"to", l.more_below.to}};
+    return out;
+}
+
+core::result<layout> talk_layout_from_json(const json& in, const std::string& file) {
+    layout_reader r(file);
+    auto& base = r.base();
+    layout out;
+    const bool ok =
+        base.keys(
+            in,
+            {"space",        "shape",         "scene",         "clear_colour",   "scene_colours",
+             "terrains",     "places",        "probe",         "arrangements",   "moves",
+             "sprites",      "bar",           "button_area",   "scroll_up_at",   "scroll_down_at",
+             "window",       "window_colour", "text_x",        "text_depth",     "centred_width",
+             "text_colour",  "left_label",    "right_label_x", "right_label_dy", "shadow",
+             "label_colour", "label_shadow",  "lit_inset",     "choice_colour",  "choice_flash",
+             "arrow_colour", "arrow_flash",   "more_above",    "more_below"},
+            "") &&
+        base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
+        base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
+        base.number(in, "scene_colours", 0, 256, out.scene_colours, "") &&
+        read_terrains(r, in, out) && read_places(r, in, out) &&
+        r.point(in, "probe", out.probe, "") && read_moves(r, in, out) && read_sprites(r, in, out) &&
+        r.fill(in, "bar", out.bar, "") && r.fill(in, "button_area", out.button_area, "") &&
+        r.point(in, "scroll_up_at", out.scroll_up_at, "") &&
+        r.point(in, "scroll_down_at", out.scroll_down_at, "") &&
+        r.rect(in, "window", out.window, "") &&
+        base.number(in, "window_colour", 0, colours, out.window_colour, "") &&
+        r.needed(in, "text_x", -far, far, out.text_x, "") &&
+        r.needed(in, "text_depth", 0, far, out.text_depth, "") &&
+        r.needed(in, "centred_width", 0, far, out.centred_width, "") &&
+        r.needed(in, "text_colour", 0, colours, out.text_colour, "") &&
+        r.point(in, "left_label", out.left_label, "") &&
+        r.needed(in, "right_label_x", -far, far, out.right_label_x, "") &&
+        r.needed(in, "right_label_dy", -far, far, out.right_label_dy, "") &&
+        r.point(in, "shadow", out.shadow, "") &&
+        r.needed(in, "label_colour", 0, colours, out.label_colour, "") &&
+        r.needed(in, "label_shadow", 0, colours, out.label_shadow, "") &&
+        r.point(in, "lit_inset", out.lit_inset, "") &&
+        r.needed(in, "choice_colour", 0, colours, out.choice_colour, "") &&
+        r.needed(in, "choice_flash", 0, colours, out.choice_flash, "") &&
+        r.needed(in, "arrow_colour", 0, colours, out.arrow_colour, "") &&
+        r.needed(in, "arrow_flash", 0, colours, out.arrow_flash, "") &&
+        r.swap(in, "more_above", out.more_above, "") &&
+        r.swap(in, "more_below", out.more_below, "");
+    if (!ok)
+        return std::unexpected(base.error());
+    return out;
+}
+
+core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
+    if (!files.exists(talk_layout_path))
+        return std::optional<layout>{};
+    const auto bytes = files.read(talk_layout_path);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    const auto in = json::parse(bytes->begin(), bytes->end(), nullptr, false);
+    if (in.is_discarded())
+        return core::fail(core::errc::invalid, std::string(talk_layout_path) + ": is not JSON");
+    auto made = talk_layout_from_json(in, talk_layout_path);
+    if (!made)
+        return std::unexpected(made.error());
+    return std::optional<layout>(std::move(*made));
+}
+
+} // namespace starspeed::games::supply

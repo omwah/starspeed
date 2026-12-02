@@ -1,0 +1,71 @@
+# The conversation's layout
+
+*Experimental.* A conversation with a species is drawn as a translator: the species' scene (a terrain picture with
+the species' animation over it), a window with what the species says, and a panel of buttons for the player's choices.
+Where each part goes is the layout's. Lightspeed and Hyperspeed have their own as part of their content; a
+[pack](packs.md) gives its own in `layouts/talk.json`. The file's form is in the
+[schema](../schemas/talk_layout.schema.json).
+
+The layout has a space of its own (`"space": [across, down]`, from 16 to 4096 each, and `"shape"`, `"tall"` or
+`"square"`; 320 by 200 and tall unless it says otherwise). Every position is in its units, from its top left corner,
+and so are the pointer and the places it hits: a layout for 1280 by 720 is laid out in 1280 by 720 units. Colours
+are palette entries (0 to 255). A point is `[x, y]`, a rectangle `[x, y, width, height]`.
+
+## The panel's places
+
+The panel has ten places. 1 and 2 scroll the words up and down; 3 to 8 are the choices of the left-hand list; 9 and 10
+are the right-hand buttons. A node shows as many of 3 to 8 as it has left-hand choices and as many of 9 and 10 as it
+has right-hand ones; a place it does not use cannot be pointed at.
+
+| Key | What it is |
+|---|---|
+| `places` | the ten places, in order: `left`, `right`, `top` and `bottom` (the pointer is on the place when it is strictly between them) and `corner`, where its button is drawn |
+| `probe` | where a key's move looks, from the corner of the place it leads to, for the place it lands on |
+| `arrangements` | for a node with `l` choices on the left and `r` on the right, the arrangement at `l * 3 + r` (up to 21 numbers) |
+| `moves` | for each arrangement, for each of the ten places, where up, down, right and left lead: a place's number, or 0 for nowhere |
+
+A click takes the place under the pointer; the arrow keys move along `moves`; Return takes the place the pointer is on.
+
+## The scene
+
+| Key | What it is |
+|---|---|
+| `scene` | where the scene's corner is |
+| `clear_colour` | the colour under it (default 0) |
+| `scene_colours` | how many of the palette's first entries the species' animation sets (default 256; the others are the terrain picture's) |
+| `terrains` | the colours that turn while a terrain is shown: for a `terrain` number, `turns` (runs of `first`, `count` and `way`, 1 or -1), turning a step at every other tick; with `"flickers": true` they turn in bursts that start at random instead |
+
+## The window, the bar and the buttons
+
+| Key | What it is |
+|---|---|
+| `window`, `window_colour` | the window the words are in, and its ground (default 0) |
+| `text_x` | where a line starts, across the screen; lines go down from the window's top, each a font's height |
+| `text_depth` | a line that would start lower than this, from the window's top, is not drawn (and the words can be scrolled) |
+| `centred_width`, `text_colour` | the width a species' centred words are centred in, from `text_x`; the words' colour |
+| `bar`, `button_area` | rectangles filled afresh with each node's choices: `{"area": [...], "colour": n}` |
+| `sprites` | the rectangles of the picture `talk.buttons` that hold `scroll_up`, `scroll_down`, `button` (a choice's), and each `..._lit` (drawn where the pointer is) |
+| `scroll_up_at`, `scroll_down_at` | where the scroll buttons are drawn |
+| `left_label` | where a left-hand choice's label is, from its place's corner |
+| `right_label_x`, `right_label_dy` | where the right-hand labels start across the screen, and how far down from their places' corners |
+| `shadow`, `label_colour`, `label_shadow` | where the labels' shadows are from the labels, and both colours |
+| `lit_inset` | the lit place flashes from this far in from its left and top to its right and bottom |
+| `choice_colour`, `choice_flash` | in a lit choice's place, the first colour flashes as the second |
+| `arrow_colour`, `arrow_flash` | in a lit scroll button's place likewise, while there are words that way |
+| `more_above`, `more_below` | the scroll arrows' lights while there are words above or below: `{"area": [...], "from": n, "to": n}` |
+
+The words are drawn in the species' font of the `talk` fonts, the labels in the `body` font; the buttons' picture is
+`talk.buttons`.
+
+## Checks
+
+The file is read as the game starts. A key that is not known, a value of the wrong kind or out of range, a part that
+is missing (all are needed but `space`, `shape`, `clear_colour`, `scene_colours`, `terrains` and `window_colour`), a
+terrain given twice, a run of colours past the last one, or an arrangement that names no list of moves stops the
+launcher, which names the file and the place in it.
+
+## What a pack cannot do yet
+
+A pack's catalogue offers `talk` only when it gives this layout, a `talk` font and the picture `talk.buttons`. A
+conversation also needs a species' dialogue and scene, which a pack cannot give yet, so a pack's game does not reach
+one.

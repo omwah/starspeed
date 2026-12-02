@@ -7,6 +7,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/system_view_layout_json.h"
+#include "games/common/supply/talk_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -133,6 +134,14 @@ public:
         if (auto ok = supply::apply_word_changes(files_, names_); !ok)
             return ok;
         return supply::apply_word_changes(files_, screens_);
+    }
+    /// Reads the layouts the pack gives its screens.
+    core::result<void> read_talk_layout() {
+        auto talk = supply::read_talk_layout(files_);
+        if (!talk)
+            return std::unexpected(talk.error());
+        translator_.layout = std::move(*talk);
+        return {};
     }
 
     /// Reads the system view's layout record, if the pack gives one.
@@ -397,6 +406,8 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_window_pages(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_ending_layout(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_talk_layout(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

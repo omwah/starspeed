@@ -190,7 +190,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | The system page | the chart's information: its words, names, pictures and the frames they are cut from | the page without its pictures |
 | The cockpit | the cockpit's picture, lights, glow shades and blink tables; the ship models and their colours; the angle tables; its layout record (`layouts/cockpit.json` for a pack: see [the cockpit's layout](layouts-cockpit.md)) | the chart instead |
 | A fight | the cockpit's content; the collision boxes; the player's weapons; the species' numbers; the ship's fittings; the fleet's models and colours | no fight |
-| A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
+| A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's [layout](layouts-talk.md); a terrain picture and the species' scene | no conversation |
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
 | The engine room | its [layout record](layouts-engine_room.md) (a pack's `layouts/engine_room.json`), and the pictures and font it names | no engine room |
 | The status page | the cockpit's picture and the ship models (it is drawn in the cockpit); the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
@@ -202,7 +202,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 A pack's catalogue of screens leaves out the names whose content it lacks, by these rules: `chart` and
 `system_page` need cluster 1; `cockpit`, `practice_fight`, `docking`, `main_menu`, `alien_menu`,
 `practice_clusters`, `view_clusters`, `ship_view`, `status_page` and `development_title` need the cockpit's picture and
-the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's tables; `trade` the
+the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's layout ([its layout](layouts-talk.md)), a `talk` font and the buttons' picture; `trade` the
 trading page ([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room; and `ending` the ending's picture, [layout record](layouts-ending.md),
 words and scene.
 

@@ -1,0 +1,774 @@
+// The conversation's translator display laid out by its record: every part drawn and hit where the
+// record puts it, at 320 by 200 and at 1280 by 720, and the record's JSON form.
+#include "formats/modern/png.h"
+#include "games/common/pack/pack_content.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/present/presentation.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/common/supply/talk_content.h"
+#include "games/common/supply/talk_layout_json.h"
+#include "games/common/ui/ui.h"
+#include "render/two_plane_renderer.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <fstream>
+#include <functional>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using layout = screens::talk_layout;
+
+namespace {
+
+// The colours the test's pictures and layout are drawn in.
+enum colour : int {
+    scroll_up_colour = 101,
+    scroll_down_colour = 102,
+    button_colour = 103,
+    lit_colour = 104, // (the lit scroll buttons' ground, which flashes)
+    button_lit_colour = 106,
+    choice_flash = 107,
+    below_light = 108,
+    bar_colour = 110,
+    button_area_colour = 111,
+    window_colour = 112,
+    text_colour = 113,
+    label_colour = 114,
+    shadow_colour = 115,
+    clear_colour = 116,
+    scene_colour = 117,
+    above_light = 118,
+    arrow_flash = 119,
+    up_lit_mark = 121, // (the last column of the lit scroll buttons tells them apart)
+    down_lit_mark = 122,
+};
+
+std::string read_text(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+content::font make_font() {
+    content::font f;
+    f.first_char = 32;
+    f.glyph_count = 95;
+    f.height = 5;
+    f.descender = 1;
+    f.spacing = 1;
+    f.fixed_width = 4;
+    f.row_bytes = 1;
+    for (int c = 0; c < 95; ++c)
+        f.glyphs.push_back(std::vector<std::uint8_t>(6, 0xF0));
+    return f;
+}
+
+/// A node with three choices on the left and two on the right, saying nine lines; and a reply with
+/// one choice on the right.
+std::shared_ptr<const formats::dialog_bin> make_bin() {
+    const std::vector<std::string> texts{"1\r2\r3\r4\r5\r6\r7\r8\r9", "A", "B", "C", "R", "S", "Z"};
+    std::string pool;
+    std::vector<int> at;
+    for (const auto& t : texts) {
+        at.push_back(static_cast<int>(pool.size()));
+        pool += t;
+        pool.push_back('\0');
+    }
+    auto put = [](std::vector<std::uint8_t>& f, int v) {
+        f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    std::vector<std::uint8_t> f;
+    put(f, 2);
+    auto node = [&](std::vector<int> left, std::vector<int> right, int prose) {
+        const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
+        left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
+        for (int w : left)
+            put(f, w);
+        for (int w : right)
+            put(f, w);
+        put(f, prose), put(f, lc), put(f, rc);
+    };
+    node({at[1], at[2], at[3]}, {at[4], at[5]}, at[0]);
+    node({}, {at[4]}, at[6]);
+    put(f, static_cast<int>(pool.size() - 1));
+    f.insert(f.end(), pool.begin(), pool.end());
+    auto bin = formats::parse_dialog_bin(f);
+    EXPECT_TRUE(bin) << (bin ? "" : bin.error().message);
+    return std::make_shared<const formats::dialog_bin>(*bin);
+}
+
+std::shared_ptr<const dialog::conversation> make_conversation() {
+    auto c = dialog::parse_conversation(nlohmann::json::parse(R"({
+      "bin": "x.bin", "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "remember": true, "choices": [ { "target": "reply" }, { "target": "reply" },
+                  { "target": "reply" }, { "target": "reply" }, { "target": "$end" } ] },
+        "reply": { "node": 1, "choices": [ { "target": "$previous" } ] } } })"));
+    EXPECT_TRUE(c) << (c ? "" : c.error().message);
+    return std::make_shared<const dialog::conversation>(*c);
+}
+
+/// A layout of the test's own at 320 by 200, its parts apart from each other.
+layout base_layout() {
+    layout l;
+    l.scene = {4, 4};
+    l.clear_colour = clear_colour;
+    l.terrains = {{3, false, {{200, 4, 1}}}};
+    l.window = {60, 30, 120, 60};
+    l.window_colour = window_colour;
+    l.text_x = 64;
+    l.text_depth = 20;
+    l.centred_width = 100;
+    l.text_colour = text_colour;
+    l.bar = {{60, 100, 150, 10}, bar_colour};
+    l.button_area = {{230, 30, 60, 40}, button_area_colour};
+    l.scroll_up_at = {40, 30};
+    l.scroll_down_at = {40, 50};
+    const std::array<layout::point, 10> corners{{{40, 130},
+                                                 {40, 150},
+                                                 {60, 130},
+                                                 {60, 145},
+                                                 {60, 160},
+                                                 {120, 130},
+                                                 {120, 145},
+                                                 {120, 160},
+                                                 {240, 130},
+                                                 {240, 150}}};
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        const auto c = corners[i];
+        l.places[i] = {c.x - 1, c.x + 12, c.y - 1, c.y + 8, c};
+    }
+    l.probe = {3, 2};
+    l.arrangements.assign(21, 0);
+    layout::moves_of_arrangement moves{};
+    for (int p = 1; p <= 10; ++p) {
+        auto& m = moves[static_cast<std::size_t>(p - 1)];
+        m = {p > 1 ? p - 1 : 0, p < 10 ? p + 1 : 0, p + 3 <= 10 ? p + 3 : 0, p > 3 ? p - 3 : 0};
+    }
+    l.moves = {moves};
+    l.scroll_up_cut = {0, 0, 8, 8};
+    l.scroll_down_cut = {8, 0, 8, 8};
+    l.button_cut = {16, 0, 10, 6};
+    l.scroll_up_lit_cut = {0, 8, 8, 8};
+    l.scroll_down_lit_cut = {8, 8, 8, 8};
+    l.button_lit_cut = {16, 8, 10, 6};
+    l.left_label = {14, 1};
+    l.right_label_x = 256;
+    l.right_label_dy = 1;
+    l.shadow = {1, 1};
+    l.label_colour = label_colour;
+    l.label_shadow = shadow_colour;
+    l.lit_inset = {4, 3};
+    l.choice_colour = button_lit_colour;
+    l.choice_flash = choice_flash;
+    l.arrow_colour = lit_colour;
+    l.arrow_flash = arrow_flash;
+    l.more_above = {{41, 31, 3, 3}, scroll_up_colour, above_light};
+    l.more_below = {{41, 51, 3, 3}, scroll_down_colour, below_light};
+    return l;
+}
+
+/// The base layout with every part moved by an offset of its own.
+layout moved_layout() {
+    auto l = base_layout();
+    const auto move = [](render::rect& r, int dx, int dy) { r.x += dx, r.y += dy; };
+    l.scene = {11, 7};
+    move(l.window, 11, -5);
+    l.text_x += 9;
+    l.text_depth = 26;
+    l.centred_width = 90;
+    move(l.bar.area, -13, 9);
+    move(l.button_area.area, 5, 17);
+    l.scroll_up_at = {37, 37};
+    l.scroll_down_at = {57, 39};
+    l.more_above.area = {40, 39, 3, 3};
+    l.more_below.area = {59, 43, 3, 3};
+    for (int p = 1; p <= 10; ++p) {
+        auto& place = l.places[static_cast<std::size_t>(p - 1)];
+        const int dx = 2 * p + 1, dy = p % 3 + 1;
+        place.left += dx, place.right += dx, place.top += dy, place.bottom += dy;
+        place.corner.x += dx, place.corner.y += dy;
+    }
+    l.probe = {5, 3};
+    l.scroll_up_cut = {2, 1, 8, 8};
+    l.scroll_down_cut = {13, 2, 8, 8};
+    l.button_cut = {25, 3, 10, 6};
+    l.scroll_up_lit_cut = {3, 13, 8, 8};
+    l.scroll_down_lit_cut = {14, 15, 8, 8};
+    l.button_lit_cut = {27, 17, 10, 6};
+    l.left_label = {15, 3};
+    l.right_label_x = 279;
+    l.right_label_dy = 2;
+    l.shadow = {2, 2};
+    l.lit_inset = {5, 4};
+    l.terrains = {{3, false, {{210, 4, -1}}}};
+    return l;
+}
+
+/// The moved layout again, far down and right in a space of 1280 by 720.
+layout wide_layout() {
+    auto l = moved_layout();
+    constexpr int dx = 613, dy = 421;
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    const auto move = [](render::rect& r) { r.x += dx, r.y += dy; };
+    const auto shift = [](layout::point& p) { p.x += dx, p.y += dy; };
+    shift(l.scene);
+    move(l.window);
+    l.text_x += dx;
+    move(l.bar.area);
+    move(l.button_area.area);
+    shift(l.scroll_up_at);
+    shift(l.scroll_down_at);
+    move(l.more_above.area);
+    move(l.more_below.area);
+    for (auto& place : l.places) {
+        place.left += dx, place.right += dx, place.top += dy, place.bottom += dy;
+        shift(place.corner);
+    }
+    l.right_label_x += dx;
+    return l;
+}
+
+/// The buttons' picture with each sprite where the layout cuts it from.
+std::shared_ptr<const content::image> buttons_for(const layout& l) {
+    auto b = std::make_shared<content::image>();
+    b->width = 64, b->height = 32;
+    b->pixels.assign(static_cast<std::size_t>(b->width * b->height), 0);
+    const auto paint = [&](const render::rect& r, int colour, int last_column) {
+        for (int y = 0; y < r.h; ++y)
+            for (int x = 0; x < r.w; ++x)
+                b->pixels[static_cast<std::size_t>((r.y + y) * b->width + r.x + x)] =
+                    static_cast<std::uint8_t>(x == r.w - 1 && last_column ? last_column : colour);
+    };
+    paint(l.scroll_up_cut, scroll_up_colour, 0);
+    paint(l.scroll_down_cut, scroll_down_colour, 0);
+    paint(l.button_cut, button_colour, 0);
+    paint(l.scroll_up_lit_cut, lit_colour, up_lit_mark);
+    paint(l.scroll_down_lit_cut, lit_colour, down_lit_mark);
+    paint(l.button_lit_cut, button_lit_colour, 0);
+    return b;
+}
+
+/// The base colours of the scene's picture: every entry its own.
+content::palette scene_palette() {
+    content::palette p;
+    for (int i = 0; i < 256; ++i)
+        p.colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i),
+                                                 static_cast<std::uint8_t>(i / 2),
+                                                 static_cast<std::uint8_t>(255 - i)};
+    return p;
+}
+
+screens::conversation_screen::translator translator_for(const layout& l) {
+    screens::conversation_screen::translator t;
+    auto backdrop = std::make_shared<content::image>();
+    backdrop->width = 30, backdrop->height = 20;
+    backdrop->pixels.assign(600, scene_colour);
+    backdrop->pal = scene_palette();
+    t.backdrop = backdrop;
+    auto pan = std::make_shared<formats::pan_file>();
+    pan->max_x = 29, pan->max_y = 19;
+    pan->control = {0x05, 0x00, 0x03, 0x00, 0x02, 0x15};
+    t.pan = pan;
+    t.buttons = buttons_for(l);
+    t.text_font = make_font();
+    t.label_font = make_font();
+    t.layout = l;
+    return t;
+}
+
+/// The two-plane renderer at `k` pixels to a unit.
+class two_plane_presentation final : public present::presentation {
+public:
+    explicit two_plane_presentation(int k) : k_(k) {}
+    std::unique_ptr<render::renderer> make_renderer() override {
+        return std::make_unique<render::two_plane_renderer>(k_);
+    }
+    int pixels_per_unit(const core::layout_space&) const override { return k_; }
+    std::unique_ptr<present::model_painter> make_painter(const space3d::trig& trig) override {
+        return below_->make_painter(trig);
+    }
+
+private:
+    int k_;
+    std::unique_ptr<present::presentation> below_ = present::make_original_presentation();
+};
+
+/// A talk on screen with a layout, drawn by the indexed renderer or the two-plane one.
+struct talk_run {
+    std::map<std::string, std::int64_t> vars;
+    std::unique_ptr<two_plane_presentation> drawing;
+    std::unique_ptr<session> s;
+    screens::conversation_screen* talk = nullptr;
+    layout l;
+    int k = 1;
+
+    talk_run(const layout& with, bool two_plane, int per_unit, bool centred = false)
+        : l(with), k(per_unit) {
+        if (two_plane)
+            drawing = std::make_unique<two_plane_presentation>(per_unit);
+        s = std::make_unique<session>(make_font(), ui::default_bindings(), content::font{},
+                                      drawing.get());
+        auto made = std::make_unique<screens::conversation_screen>(make_conversation(), make_bin(),
+                                                                   vars, "TESTER", nullptr);
+        talk = made.get();
+        auto t = translator_for(l);
+        t.centred = centred;
+        talk->set_translator(std::move(t), 3);
+        s->screens().push(std::move(made));
+        point(0, 0); // (the pointer's first place is not a move)
+    }
+    const content::image* shown_ = nullptr;
+    std::span<const std::uint8_t> indices_;
+    /// Draws the screen, a picture of the space `k` times over.
+    void draw() {
+        shown_ = &s->draw();
+        EXPECT_EQ(shown_->width, l.space.width * k);
+        EXPECT_EQ(shown_->height, l.space.height * k);
+        if (drawing)
+            indices_ = dynamic_cast<render::two_plane_renderer&>(s->renderer()).indices(0);
+    }
+    /// The picture's index at the pixel `px`, `py`.
+    int pixel(int px, int py) const {
+        const auto i = static_cast<std::size_t>(py * shown_->width + px);
+        return drawing ? indices_[i] : shown_->pixels.at(i);
+    }
+    /// The picture's index at the unit `x`, `y` (or -1 where the unit's pixels differ).
+    int at(int x, int y) const {
+        const int first = pixel(x * k, y * k);
+        return first == pixel(x * k + k - 1, y * k + k - 1) ? first : -1;
+    }
+    void tick(int n = 1) {
+        for (int i = 0; i < n; ++i)
+            s->tick();
+    }
+    /// Puts the pointer on the unit `x`, `y`.
+    void point(int x, int y) {
+        s->feed({input::input_event::kind::pointer, {}, false, x * k + k / 2, y * k + k / 2});
+        s->tick();
+    }
+    void click() {
+        s->feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+        s->tick();
+        s->feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+    }
+    const layout::place& place(int n) const { return l.places[static_cast<std::size_t>(n - 1)]; }
+    void point_at_place(int n) {
+        const auto& p = place(n);
+        point((p.left + p.right) / 2, (p.top + p.bottom) / 2);
+    }
+    /// Whether the place's lit button is drawn at its corner (a choice's, or a scroll button's).
+    bool lit(int n) {
+        const auto& c = place(n).corner;
+        if (n == 1)
+            return at(c.x + 7, c.y + 1) == up_lit_mark;
+        if (n == 2)
+            return at(c.x + 7, c.y + 1) == down_lit_mark;
+        return at(c.x + 9, c.y + 5) == button_lit_colour || at(c.x + 9, c.y + 5) == choice_flash;
+    }
+    /// Whether the lit choice at place `n` flashes from the layout's inset of the place.
+    bool flashing(int n) {
+        const auto& p = place(n);
+        const int x = p.left + l.lit_inset.x, y = p.top + l.lit_inset.y;
+        return at(x, y) == choice_flash && at(x - 1, y) == button_lit_colour &&
+               at(x, y - 1) == button_lit_colour;
+    }
+    /// Ticks until `seen` holds of a frame (at most `ticks`).
+    bool until(const std::function<bool()>& seen, int ticks = 40) {
+        for (int i = 0; i < ticks; ++i) {
+            tick();
+            draw();
+            if (seen())
+                return true;
+        }
+        return false;
+    }
+};
+
+/// Every part of the translator is drawn and hit where `l` puts it.
+void check_layout(const layout& l, bool two_plane, int k) {
+    SCOPED_TRACE(std::to_string(l.space.width) + " by " + std::to_string(l.space.height) + " at " +
+                 std::to_string(k) + (two_plane ? " on two planes" : ""));
+    talk_run run(l, two_plane, k);
+    // The words are up a tick after the scene; the pointer is put on the right-hand button 9.
+    run.point_at_place(9);
+    run.tick(8);
+    run.draw();
+    // The scene and what is under it.
+    EXPECT_EQ(run.at(l.scene.x + 1, l.scene.y + 1), scene_colour);
+    EXPECT_EQ(run.at(l.scene.x - 1, l.scene.y + 1), clear_colour);
+    // The bar, the buttons' ground and the scroll buttons.
+    EXPECT_EQ(run.at(l.bar.area.x + 1, l.bar.area.y + 1), bar_colour);
+    EXPECT_NE(run.at(l.bar.area.x - 1, l.bar.area.y + 1), bar_colour);
+    EXPECT_EQ(run.at(l.button_area.area.x + 1, l.button_area.area.y + 1), button_area_colour);
+    EXPECT_NE(run.at(l.button_area.area.x - 1, l.button_area.area.y + 1), button_area_colour);
+    EXPECT_EQ(run.at(l.scroll_up_at.x + 6, l.scroll_up_at.y + 6), scroll_up_colour);
+    EXPECT_NE(run.at(l.scroll_up_at.x - 1, l.scroll_up_at.y), scroll_up_colour);
+    EXPECT_EQ(run.at(l.scroll_down_at.x + 6, l.scroll_down_at.y + 6), scroll_down_colour);
+    EXPECT_NE(run.at(l.scroll_down_at.x - 1, l.scroll_down_at.y), scroll_down_colour);
+    // The window and its words, from text_x, down to the text's depth.
+    EXPECT_EQ(run.at(l.window.x + l.window.w - 2, l.window.y + l.window.h - 2), window_colour);
+    EXPECT_EQ(run.at(l.window.x, l.window.y), window_colour);
+    EXPECT_EQ(run.at(l.text_x + 1, l.window.y + 1), text_colour);
+    EXPECT_EQ(run.at(l.text_x - 1, l.window.y + 1), window_colour);
+    const int pitch = make_font().rows_in_units(), lines = l.text_depth / pitch + 1;
+    EXPECT_EQ(run.at(l.text_x + 1, l.window.y + (lines - 1) * pitch + 1), text_colour);
+    EXPECT_EQ(run.at(l.text_x + 1, l.window.y + lines * pitch + 1), window_colour);
+    // The left-hand choices (three of six places) and the right-hand buttons, with their labels.
+    for (int n = 3; n <= 8; ++n) {
+        const auto& c = run.place(n).corner;
+        const int x = c.x + l.left_label.x, y = c.y + l.left_label.y;
+        EXPECT_EQ(run.at(c.x + 1, c.y + 1) == button_colour, n <= 5) << n;
+        EXPECT_EQ(run.at(x + 1, y + 1) == label_colour, n <= 5) << n;
+        EXPECT_EQ(run.at(x + l.shadow.x + 3, y + l.shadow.y + 4) == shadow_colour, n <= 5) << n;
+    }
+    EXPECT_EQ(run.at(run.place(10).corner.x + 1, run.place(10).corner.y + 1), button_colour);
+    for (const int n : {9, 10}) {
+        const int y = run.place(n).corner.y + l.right_label_dy;
+        EXPECT_EQ(run.at(l.right_label_x + 1, y + 1), label_colour) << n;
+        EXPECT_EQ(run.at(l.right_label_x + l.shadow.x + 3, y + l.shadow.y + 4), shadow_colour) << n;
+    }
+    // The pointer's place is lit, and flashes from the inset; the words below light their arrow.
+    EXPECT_TRUE(run.until([&] { return run.lit(9); }));
+    EXPECT_TRUE(run.until([&] { return run.flashing(9); }));
+    const auto& below = l.more_below.area;
+    EXPECT_TRUE(run.until([&] {
+        return run.at(below.x, below.y) == below_light &&
+               run.at(below.x + below.w, below.y) == scroll_down_colour &&
+               run.at(below.x + below.w - 1, below.y + below.h - 1) == below_light;
+    }));
+    // The terrain's colours turn as the layout says.
+    const auto& turn = l.terrains.front().turns.front();
+    const auto base = scene_palette();
+    EXPECT_TRUE(run.until(
+        [&] {
+            const auto& now = run.s->renderer().palette().colors;
+            const auto same = [](const content::rgb& a, const content::rgb& b) {
+                return a.r == b.r && a.g == b.g && a.b == b.b;
+            };
+            if (!same(now[static_cast<std::size_t>(turn.first - 1)],
+                      base.colors[static_cast<std::size_t>(turn.first - 1)]) ||
+                !same(now[static_cast<std::size_t>(turn.first + turn.count)],
+                      base.colors[static_cast<std::size_t>(turn.first + turn.count)]))
+                return false;
+            // (turned one step that way)
+            for (int i = 0; i < turn.count; ++i) {
+                const int from = ((i - turn.way) % turn.count + turn.count) % turn.count;
+                if (!same(now[static_cast<std::size_t>(turn.first + i)],
+                          base.colors[static_cast<std::size_t>(turn.first + from)]))
+                    return false;
+            }
+            return true;
+        },
+        80));
+
+    // The pointer lights the place it is put on, and nothing else lights a place.
+    for (const int n : {4, 5, 3, 10, 1, 2}) {
+        run.point_at_place(n);
+        EXPECT_TRUE(run.until([&] { return run.lit(n); })) << n;
+    }
+    run.point_at_place(6); // (a place the node does not use: the pointer stays on 2)
+    EXPECT_TRUE(run.until([&] { return run.lit(2); }));
+    run.point(l.places[0].left, l.places[0].top); // (the edge is outside)
+    EXPECT_TRUE(run.until([&] { return run.lit(2); }));
+
+    // The keys move along the layout's moves, landing by its probe.
+    run.point_at_place(3);
+    EXPECT_TRUE(run.until([&] { return run.lit(3); }));
+    run.s->tap("key:down");
+    EXPECT_TRUE(run.until([&] { return run.lit(4); }));
+    run.s->tap("key:right"); // (to 7, which the node does not use: it stays)
+    EXPECT_TRUE(run.until([&] { return run.lit(4); }));
+    run.s->tap("key:up");
+    EXPECT_TRUE(run.until([&] { return run.lit(3); }));
+    run.s->tap("key:up");
+    EXPECT_TRUE(run.until([&] { return run.lit(2); }));
+
+    // Once the words are scrolled down a line, the arrow above lights.
+    run.s->tap("key:pagedown");
+    const auto& above = l.more_above.area;
+    EXPECT_TRUE(run.until(
+        [&] {
+            return run.at(above.x, above.y) == above_light &&
+                   run.at(above.x + above.w, above.y) == scroll_up_colour;
+        },
+        120));
+
+    // A click on a choice's place takes it; a click on the reply's button goes back.
+    run.point_at_place(4);
+    run.click();
+    run.tick(30);
+    EXPECT_EQ(run.talk->runner().current()->id, "reply");
+    run.point_at_place(9);
+    run.click();
+    run.tick(30);
+    EXPECT_EQ(run.talk->runner().current()->id, "menu");
+}
+
+/// A centred species' words are centred in the layout's width from text_x.
+void check_centred(const layout& l) {
+    talk_run run(l, false, 1, true);
+    run.tick(8);
+    run.draw();
+    // (a line of one letter: four units wide, and a unit of spacing)
+    const int x = l.text_x + (l.centred_width - 5) / 2;
+    EXPECT_EQ(run.at(x, l.window.y + 1), text_colour);
+    EXPECT_EQ(run.at(x - 1, l.window.y + 1), window_colour);
+    EXPECT_EQ(run.at(x + 4, l.window.y + 1), window_colour);
+}
+
+} // namespace
+
+TEST(talk_layout, the_test_layout_is_drawn_and_hit_where_it_says) {
+    check_layout(base_layout(), false, 1);
+    check_centred(base_layout());
+}
+
+TEST(talk_layout, every_part_moved_by_its_own_offset_is_drawn_and_hit_at_its_new_place) {
+    const auto base = base_layout(), moved = moved_layout();
+    // (every part is somewhere else)
+    EXPECT_NE(moved.scene, base.scene);
+    EXPECT_NE(moved.window, base.window);
+    EXPECT_NE(moved.text_x - moved.window.x, base.text_x - base.window.x);
+    EXPECT_NE(moved.bar, base.bar);
+    EXPECT_NE(moved.button_area, base.button_area);
+    EXPECT_NE(moved.scroll_up_at, base.scroll_up_at);
+    EXPECT_NE(moved.scroll_down_at, base.scroll_down_at);
+    EXPECT_NE(moved.more_above, base.more_above);
+    EXPECT_NE(moved.more_below, base.more_below);
+    for (std::size_t i = 0; i < moved.places.size(); ++i)
+        EXPECT_NE(moved.places[i], base.places[i]) << i;
+    EXPECT_NE(moved.left_label, base.left_label);
+    EXPECT_NE(moved.right_label_x, base.right_label_x);
+    EXPECT_NE(moved.right_label_dy, base.right_label_dy);
+    EXPECT_NE(moved.shadow, base.shadow);
+    EXPECT_NE(moved.lit_inset, base.lit_inset);
+    EXPECT_NE(moved.probe, base.probe);
+    EXPECT_NE(moved.scroll_up_cut, base.scroll_up_cut);
+    EXPECT_NE(moved.button_lit_cut, base.button_lit_cut);
+    check_layout(moved, false, 1);
+    check_centred(moved);
+}
+
+TEST(talk_layout, a_layout_of_1280_by_720_is_drawn_and_hit_on_both_software_renderers) {
+    const auto wide = wide_layout();
+    check_layout(wide, false, 1);
+    check_layout(wide, true, 2);
+    talk_run run(wide, false, 1);
+    EXPECT_EQ(run.talk->layout(), wide.space);
+}
+
+TEST(talk_layout, the_plain_conversation_keeps_the_original_space) {
+    std::map<std::string, std::int64_t> vars;
+    screens::conversation_screen talk(make_conversation(), make_bin(), vars, "TESTER", nullptr);
+    EXPECT_EQ(talk.layout(), core::layout_space{});
+}
+
+// ------------------------------------------------------------------- the original's layout
+
+TEST(talk_layout, the_originals_tables_become_places_arrangements_and_moves) {
+    core::byte_vector regions(154, 0), arrangements(20, 0), moves(840, 0);
+    // Place 3: left 10, right -2 (as a signed word), top 30, bottom 40, corner 11, 31.
+    const std::array<int, 7> words{10, -2, 30, 40, 11, 31, 3};
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        regions[3 * 14 + i * 2] = static_cast<std::uint8_t>(words[i] & 0xff);
+        regions[3 * 14 + i * 2 + 1] = static_cast<std::uint8_t>((words[i] >> 8) & 0xff);
+    }
+    arrangements[7] = 2;
+    // Arrangement 2, place 4, down (the second way): to the place numbered 9 (8 in the table).
+    moves[1 + (2 * 10 + 4) * 4] = 8;
+    // A move to a place past the table's ten goes nowhere.
+    moves[0 + (1 * 10 + 1) * 4] = 12;
+    const auto l = supply::original_talk_layout(regions, arrangements, moves);
+    ASSERT_TRUE(l);
+    EXPECT_EQ(l->places[2], (layout::place{10, -2, 30, 40, {11, 31}}));
+    EXPECT_EQ(l->arrangements.size(), 20u);
+    EXPECT_EQ(l->arrangements[7], 2);
+    EXPECT_EQ(l->moves[2][3][layout::down], 9);
+    EXPECT_EQ(l->moves[1][0][layout::up], 0);
+    EXPECT_EQ(l->moves[0][0][layout::up], 1);
+    // (the table holds 210 places' moves: the last arrangement's tenth place is past it)
+    ASSERT_EQ(l->moves.size(), 21u);
+    EXPECT_EQ(l->moves[20][9], (std::array<int, 4>{0, 0, 0, 0}));
+    EXPECT_EQ(l->moves[20][8], (std::array<int, 4>{1, 1, 1, 1}));
+    EXPECT_EQ(l->space, core::layout_space{});
+    EXPECT_FALSE(supply::original_talk_layout(regions, arrangements, core::byte_vector(839, 0)));
+    EXPECT_FALSE(supply::original_talk_layout(core::byte_vector(153, 0), arrangements, moves));
+}
+
+// ------------------------------------------------------------------- the JSON form
+
+TEST(talk_layout, its_json_reads_back_as_the_same_layout) {
+    core::byte_vector regions(154, 1), arrangements(20, 3), moves(840, 2);
+    const auto original = supply::original_talk_layout(regions, arrangements, moves);
+    ASSERT_TRUE(original);
+    for (const auto& l : {*original, moved_layout(), wide_layout()}) {
+        const auto json = supply::talk_layout_to_json(l);
+        const auto back = supply::talk_layout_from_json(json, "layouts/talk.json");
+        ASSERT_TRUE(back) << back.error().message;
+        EXPECT_TRUE(*back == l);
+    }
+}
+
+TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place) {
+    const auto good = supply::talk_layout_to_json(moved_layout());
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        std::string said;
+    };
+    const std::vector<bad_case> cases{
+        {[](auto& j) { j["colour"] = 3; }, "layouts/talk.json: there is nothing called 'colour'"},
+        {[](auto& j) { j["window"] = "wide"; },
+         "layouts/talk.json: 'window': must be a list of 4 whole numbers"},
+        {[](auto& j) { j["window"][2] = -1; }, "'window': must not be of a negative size"},
+        {[](auto& j) { j["scene"] = {1, 99999}; },
+         "'scene': each must be a whole number from -4096 to 4096"},
+        {[](auto& j) { j["text_colour"] = 256; },
+         "'text_colour' must be a whole number from 0 to 255"},
+        {[](auto& j) { j.erase("text_x"); }, "'text_x' is needed"},
+        {[](auto& j) { j["places"].erase(0); }, "'places': must be a list of 10 places"},
+        {[](auto& j) { j["places"][4]["middle"] = 1; },
+         "place 5: there is nothing called 'middle'"},
+        {[](auto& j) { j["moves"][0][3] = {1, 2, 3, 11}; },
+         "arrangement 0: place 4: each must be a whole number from 0 to 10"},
+        {[](auto& j) { j["arrangements"][2] = 1; },
+         "'arrangements': each must be a whole number from 0 to 0"},
+        {[](auto& j) { j["sprites"].erase("button"); }, "'sprites': 'button' is needed"},
+        {[](auto& j) { j["bar"]["colour"] = -1; },
+         "'bar': 'colour' must be a whole number from 0 to 255"},
+        {[](auto& j) { j["more_above"]["to"] = true; },
+         "'more_above': 'to' must be a whole number from 0 to 255"},
+        {[](auto& j) { j["terrains"][0]["turns"][0]["way"] = 0; },
+         "terrain 0: run 0: 'way' must be 1 or -1"},
+        {[](auto& j) { j["terrains"][0]["turns"][0]["first"] = 254; },
+         "the run goes past the last colour"},
+        {[](auto& j) { j["terrains"].push_back(j["terrains"][0]); },
+         "terrain 1: terrain 3 is given twice"},
+        {[](auto& j) { j["space"] = {8, 8}; }, "'space' must be two whole numbers from 16 to 4096"},
+        {[](auto& j) { j["shape"] = "round"; }, "'shape' must be \"tall\" or \"square\""},
+    };
+    for (const auto& [change, said] : cases) {
+        auto in = good;
+        change(in);
+        const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+        ASSERT_FALSE(read) << said;
+        EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
+    }
+    // What may be left out takes its default.
+    auto in = good;
+    for (const char* key :
+         {"space", "shape", "clear_colour", "scene_colours", "terrains", "window_colour"})
+        in.erase(key);
+    const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->space, core::layout_space{});
+    EXPECT_EQ(read->scene_colours, 256);
+    EXPECT_TRUE(read->terrains.empty());
+}
+
+TEST(talk_layout, the_schema_names_every_key_the_reader_knows) {
+    const auto schema = nlohmann::json::parse(read_text(
+        std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/talk_layout.schema.json"));
+    const auto json = supply::talk_layout_to_json(moved_layout());
+    const auto& properties = schema.at("properties");
+    for (const auto& [key, value] : json.items())
+        EXPECT_TRUE(properties.contains(key)) << key;
+    for (const auto& [key, value] : json.at("places")[0].items())
+        EXPECT_TRUE(properties.at("places").at("items").at("properties").contains(key)) << key;
+    for (const auto& [key, value] : json.at("sprites").items())
+        EXPECT_TRUE(properties.at("sprites").at("properties").contains(key)) << key;
+    for (const auto& [key, value] : json.at("terrains")[0].items())
+        EXPECT_TRUE(properties.at("terrains").at("items").at("properties").contains(key)) << key;
+    const auto all = schema.dump();
+    for (const char* key : {"first", "count", "way", "area", "colour", "from", "to"})
+        EXPECT_NE(all.find(std::string("\"") + key + "\""), std::string::npos) << key;
+    // (and what the reader needs, the schema needs)
+    for (const auto& key : schema.at("required"))
+        EXPECT_TRUE(json.contains(key.get<std::string>())) << key;
+}
+
+// ------------------------------------------------------------------- a pack's layout
+
+namespace {
+
+/// The pack's files: a cluster, with any more files given (as text, or as bytes).
+core::result<std::unique_ptr<supply::content_source>>
+pack_with(std::vector<std::pair<std::string, std::string>> more, vfs::vfs& files,
+          std::vector<std::pair<std::string, core::byte_vector>> binary = {}) {
+    auto source = std::make_unique<vfs::memory_source>();
+    source->add("clusters/1.json", R"({"systems": [{"name": "A", "position": [0, 0, 0]}]})");
+    for (const auto& [path, text] : more)
+        source->add(path, std::string_view(text));
+    for (auto& [path, bytes] : binary)
+        source->add(path, std::move(bytes));
+    files.mount("pack", std::move(source));
+    return pack::read_pack_content(files);
+}
+
+} // namespace
+
+TEST(talk_layout, a_pack_gives_its_layout_in_its_layouts_folder) {
+    {
+        vfs::vfs files;
+        auto content = pack_with({}, files);
+        ASSERT_TRUE(content) << content.error().message;
+        EXPECT_FALSE((*content)->translator().layout);
+        EXPECT_FALSE(pack::content_makes(**content, "talk"));
+    }
+    {
+        vfs::vfs files;
+        auto content = pack_with(
+            {{"layouts/talk.json", supply::talk_layout_to_json(wide_layout()).dump()}}, files);
+        ASSERT_TRUE(content) << content.error().message;
+        ASSERT_TRUE((*content)->translator().layout);
+        EXPECT_TRUE(*(*content)->translator().layout == wide_layout());
+        // (without a talk font and the buttons' picture the screen is still withheld)
+        EXPECT_FALSE(pack::content_makes(**content, "talk"));
+    }
+    {
+        vfs::vfs files;
+        auto content = pack_with({{"layouts/talk.json", R"({"places": 3})"}}, files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("layouts/talk.json: 'scene' is needed"),
+                  std::string::npos)
+            << content.error().message;
+    }
+    {
+        // With the talk fonts and the buttons' picture too, the catalogue may offer it.
+        const std::string fixture =
+            std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack/fonts/";
+        const auto atlas = read_text(fixture + "body.png");
+        auto buttons = *buttons_for(wide_layout());
+        buttons.pal = scene_palette();
+        const auto png = formats::encode_png(buttons);
+        ASSERT_TRUE(png);
+        vfs::vfs files;
+        auto content =
+            pack_with({{"layouts/talk.json", supply::talk_layout_to_json(wide_layout()).dump()},
+                       {"fonts/talk.json", read_text(fixture + "body.json")}},
+                      files,
+                      {{"fonts/body.png", core::byte_vector(atlas.begin(), atlas.end())},
+                       {"pictures/talk.buttons.png", *png}});
+        ASSERT_TRUE(content) << content.error().message;
+        EXPECT_TRUE(pack::content_makes(**content, "talk"));
+    }
+    {
+        vfs::vfs files;
+        auto content = pack_with({{"layouts/talk.json", "{"}}, files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("layouts/talk.json: is not JSON"),
+                  std::string::npos);
+    }
+}
