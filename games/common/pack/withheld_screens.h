@@ -15,6 +15,10 @@ namespace starspeed::games::pack {
 /// Settings and the file dialog), are drawn from: its picture and the ship models.
 bool content_draws_cockpit(const supply::content_source& content);
 
+/// Whether `content` can draw the pages of the cockpit's window (Pause, Settings, the file dialog
+/// and mods' pages): it has the cockpit, or a layout of those pages that is not over the cockpit.
+bool content_draws_window_pages(const supply::content_source& content);
+
 /// Whether `content` holds what the catalogue's screen `name` is made from (see the table of what a
 /// game's content gives the screens). A name it does not know is taken to be there.
 bool content_makes(const supply::content_source& content, std::string_view name);

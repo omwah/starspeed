@@ -26,6 +26,8 @@ public:
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return captures_; }
     bool keeps_layout() const override { return true; }
+    /// Where the frame goes.
+    const prompt_layout& place() const { return place_; }
 
 private:
     std::string question_, below_;

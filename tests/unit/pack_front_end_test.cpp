@@ -12,8 +12,10 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/preferences.h"
 #include "games/common/sequence/menu_screen.h"
 #include "games/common/session.h"
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 #include "vfs/vfs.h"
 
@@ -373,4 +375,116 @@ TEST(pack_front_end, a_pack_with_no_menus_starts_a_new_game_at_once) {
                   "content/screen_words.json"});
     ASSERT_TRUE(run.start());
     EXPECT_EQ(run.on_display(), "chart");
+}
+
+namespace {
+
+/// A pack's own layout of the window pages at 1280 by 720, with the words of its file dialog and
+/// menu lines for the settings and for loading.
+std::unique_ptr<vfs::memory_source> laid_out_pages() {
+    auto more = std::make_unique<vfs::memory_source>();
+    const auto add = [&more](const char* path, const std::string& text) {
+        more->add(path, vfs::bytes(text.begin(), text.end()));
+    };
+    add("layouts/window_pages.json", R"({"space": [1280, 720], "shape": "square",
+        "window": [100, 50, 1000, 500], "backdrop": "title", "clear": 241,
+        "menu": {"text_x": 300, "text_w": 600, "title_y": 120, "rule_y": 140, "rule_centre": 600,
+                 "first_y": 170, "line_step": 24, "green": 250, "white": 252},
+        "file_dialog": {"green": 250, "white": 252, "red": 251, "list": [30, 80], "column_step": 240,
+                        "row_step": 20},
+        "quit_prompt": {"margin": 13, "side": 21}})");
+    add("content/screen_words.json",
+        R"({"file_dialog": ["Name:", "", "No such game", "", "Save Game", "", "Load Game", "", "Bad game",
+                            "", "Cannot save"]})");
+    add("menus.json", R"({"pages": {"main_menu": {"choices": [
+        {"label": "New game", "action": "new_game"}, {"label": "Load game", "action": "load_game"},
+        {"label": "Settings", "action": "settings"}, {"label": "Quit", "action": "quit"}]}}})");
+    return more;
+}
+
+} // namespace
+
+TEST(pack_front_end, a_pack_that_lays_out_its_window_pages_has_settings_a_file_dialog_and_a_pause) {
+    const auto dir = fresh_dir("starspeed_pack_front_window_pages_test");
+    {
+        pack_run first(dir);
+        ASSERT_TRUE(first.start());
+        ASSERT_TRUE(first.game->begin_new_game(1));
+        ASSERT_TRUE(first.game->save_to(first.game->save_file_named("first")));
+    }
+    pack_run run(dir, laid_out_pages());
+    run.before_front = [&run] {
+        run.game->set_preferences(std::make_shared<games::preferences>(settings::settings{}));
+    };
+    ASSERT_TRUE(run.start()) << "the settings line is taken where the pages are laid out";
+    EXPECT_TRUE(games::pack::content_draws_window_pages(run.game->content_of_game()));
+    EXPECT_FALSE(games::pack::content_draws_cockpit(run.game->content_of_game()));
+    run.press("key:space");
+    ASSERT_EQ(run.on_display(), "main_menu");
+    // The settings, in the layout's space.
+    run.press("key:down");
+    run.press("key:down");
+    run.press("key:return");
+    ASSERT_EQ(run.on_display(), "settings");
+    EXPECT_EQ(run.session->screens().top()->layout().width, 1280);
+    EXPECT_EQ(run.session->draw().width, 1280);
+    run.press("key:escape");
+    ASSERT_EQ(run.on_display(), "main_menu");
+    // Loading opens the program's dialog, laid out by the pack, and takes the game saved.
+    run.press("key:up");
+    run.press("key:return");
+    ASSERT_EQ(run.on_display(), "file_dialog");
+    EXPECT_EQ(run.session->screens().top()->layout().height, 720);
+    {
+        const auto& frame = run.session->draw();
+        const auto title = run.game->content_of_game().picture("title");
+        ASSERT_TRUE(title);
+        EXPECT_EQ(frame.pixels[0], title->pixels[0]) << "the backdrop at the space's corner";
+        EXPECT_EQ(frame.pixels[719 * 1280 + 1279], 241) << "the clear colour beside it";
+        EXPECT_EQ(frame.pixels[540 * 1280 + 1090], 0) << "the window, cleared";
+        EXPECT_EQ(frame.pixels[540 * 1280 + 1110], 241) << "and beside it the clear colour";
+    }
+    run.press("key:return");
+    EXPECT_EQ(run.on_display(), "chart");
+    // The pause the program asks for is laid out the same way.
+    games::common::campaign_view_adapter view(*run.game);
+    auto answer = std::make_shared<games::screens::combat_screen::assets::pause_request>();
+    auto pause = ext::service_ref<games::hooks::port_pages>(run.host->services())
+                     ->pause_menu(view, answer, false, false);
+    ASSERT_TRUE(pause);
+    EXPECT_EQ(pause->name(), "pause_menu");
+    EXPECT_EQ(pause->layout().width, 1280);
+    // And the question asked before the game ends takes the pack's place for it.
+    auto asked = ext::service_ref<games::hooks::front_end>(run.host->services())
+                     ->quit_prompt(*run.host, false);
+    const auto* const prompt = dynamic_cast<games::ui::confirm_prompt*>(asked.get());
+    ASSERT_TRUE(prompt);
+    EXPECT_EQ(prompt->place().side, 21);
+    EXPECT_EQ(prompt->place().margin, 13);
+    run.expect_only_the_packs_files();
+}
+
+TEST(pack_front_end, a_bad_layout_of_the_window_pages_stops_the_game_naming_the_place) {
+    for (const auto& [text, said] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"menu": {"text_y": 3}})",
+              "layouts/window_pages.json: menu: there is nothing called 'text_y'"},
+             {R"({"menu": {"line_step": 0}})",
+              "menu: 'line_step' must be a whole number from 1 to 256"},
+             {R"({"file_dialog": {"list": [1]}})",
+              "file_dialog: 'list' must be a list of 2 whole numbers"},
+             {R"({"space": [640, 400], "backdrop": "", "window": [600, 0, 50, 10]})",
+              "'window' must be inside"},
+             {R"({"space": [640, 400]})", "the cockpit is 320 by 200"},
+             {R"({"status_page": {"icons": [[1, 2]]}})", "'icons' must be a list of 4 places"},
+             {R"({"clear": "black"})", "'clear' must be a whole number"},
+             {R"({"colour": 1})", "there is nothing called 'colour'"},
+             {R"([1)", "is not JSON"}}) {
+        auto more = std::make_unique<vfs::memory_source>();
+        more->add("layouts/window_pages.json", vfs::bytes(text.begin(), text.end()));
+        pack_run run(fresh_dir("starspeed_pack_front_bad_layout_test"), std::move(more));
+        const auto started = run.start();
+        ASSERT_FALSE(started) << text;
+        EXPECT_NE(std::string(started.message()).find(said), std::string::npos)
+            << started.message();
+    }
 }

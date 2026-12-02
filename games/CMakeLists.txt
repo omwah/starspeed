@@ -93,12 +93,13 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/pack/pack_game.cpp
     common/pack/pack_content.cpp
     common/screens/cockpit_layout_json.cpp
+    common/pack/window_layout_json.cpp
     common/pack/font_atlas.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
+target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence) # (the layout records read with its JSON helpers)

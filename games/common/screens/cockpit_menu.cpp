@@ -100,7 +100,7 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     }
     if (in.pressed("ui.back") && has_back_) {
         if (back_.what == screen_action::kind::quit) // (ending the game is asked about first)
-            return ui::ask_to_quit(captures_mouse());
+            return ui::ask_to_quit(captures_mouse(), assets_.layout.prompt);
         return std::move(back_);
     }
     const auto count = items_.size();

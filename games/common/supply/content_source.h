@@ -11,6 +11,7 @@
 #include "formats/original/pic.h"
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/system_view_layout.h"
+#include "games/common/screens/window_layout.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -88,6 +89,10 @@ public:
         static const auto original = screens::original_system_view_layout();
         return original;
     }
+    /// Where the pages drawn in the cockpit's window (the menus, Pause, Settings, the file dialog,
+    /// the status page, mods' pages) and the quit question put what they show: the original
+    /// games' own record unless the game gives its own.
+    virtual screens::window_pages_layout window_pages() const { return {}; }
 };
 
 } // namespace starspeed::games::supply

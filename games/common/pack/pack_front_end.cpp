@@ -59,7 +59,7 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
         const auto screens =
             ext::service_ref<hooks::screen_catalog>(state.host->services())->names();
         state.read = read_front_files(state.host->files(), pictures_of(*game), screens,
-                                      content_draws_cockpit(game->content_of_game()));
+                                      content_draws_window_pages(game->content_of_game()));
     }
     if (!*state.read) {
         why = state.read->error().message;
@@ -146,7 +146,9 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
             return screen ? ui::screen_action::push(std::move(screen)) : ui::screen_action::none();
         };
     case menu_choice::action::quit:
-        return [] { return ui::ask_to_quit(); };
+        return [&game] {
+            return ui::ask_to_quit(false, game.content_of_game().window_pages().prompt);
+        };
     }
     return {};
 }
@@ -287,7 +289,8 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
                 if (choice.what == menu_choice::action::settings && !settings_drawn)
                     return core::fail(core::errc::invalid,
                                       where + "this game cannot show the settings (they are drawn "
-                                              "in the cockpit, which its content does not have)");
+                                              "in the cockpit, which its content does not have, or "
+                                              "as layouts/window_pages.json lays them out)");
                 if (choice.what != menu_choice::action::screen)
                     continue;
                 if (std::ranges::find(screens, choice.target) == screens.end())

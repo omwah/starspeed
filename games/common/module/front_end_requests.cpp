@@ -1,12 +1,17 @@
 #include "games/common/module/front_end_requests.h"
 
 #include "games/common/campaign/campaign.h"
+#include "games/common/host/game_host.h"
 #include "games/common/ui/quit_prompt.h"
 
 namespace starspeed::games::common {
 
-std::unique_ptr<ui::screen> port_front_end::quit_prompt(hooks::host_view&, bool holds_mouse) {
-    return std::make_unique<ui::quit_prompt>(holds_mouse);
+std::unique_ptr<ui::screen> port_front_end::quit_prompt(hooks::host_view& host, bool holds_mouse) {
+    // (Where the game's content says where the question goes.)
+    const auto* const run = dynamic_cast<host::game_host*>(&host);
+    const auto* const game = run ? run->campaign() : nullptr;
+    return std::make_unique<ui::quit_prompt>(
+        holds_mouse, game ? game->content_of_game().window_pages().prompt : ui::prompt_layout{});
 }
 
 core::result<void> add_requested_screens(campaign* engine, const hooks::launch_request& request,

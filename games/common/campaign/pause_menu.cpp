@@ -50,12 +50,16 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
     if (!practice)
         add("Main menu", [this](screens::cockpit_menu_screen&) {
             return ui::screen_action::push(std::make_unique<ui::confirm_prompt>(
-                "RETURN TO THE MAIN MENU?  Y/N", "ANYTHING NOT SAVED IS LOST", [this] {
+                "RETURN TO THE MAIN MENU?  Y/N", "ANYTHING NOT SAVED IS LOST",
+                [this] {
                     forget_game();
                     return ui::screen_action::restart(title_page());
-                }));
+                },
+                false, content_of_game().window_pages().prompt));
         });
-    add("Quit game", [](screens::cockpit_menu_screen&) { return ui::ask_to_quit(); });
+    add("Quit game", [this](screens::cockpit_menu_screen&) {
+        return ui::ask_to_quit(false, content_of_game().window_pages().prompt);
+    });
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>("pause_menu", std::move(a), "Pause", std::move(items),
         [does = std::move(does), self](std::size_t i) { return does[i](**self); });

@@ -63,6 +63,10 @@ bool content_draws_cockpit(const supply::content_source& content) {
     return !content.cockpit().picture.empty() && content.has_models("ships");
 }
 
+bool content_draws_window_pages(const supply::content_source& content) {
+    return content_draws_cockpit(content) || !content.window_pages().over_cockpit();
+}
+
 bool content_makes(const supply::content_source& content, std::string_view name) {
     if (name == "chart" || name == "system_page")
         return content.has_cluster(1);

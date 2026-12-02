@@ -432,6 +432,9 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     a.math = flight_math_;
     a.font = message_font_;
     a.words = status_words();
+    // (Drawn over the cockpit: a layout that is not keeps the original's places.)
+    if (auto layout = content_->window_pages(); layout.over_cockpit())
+        a.layout = std::move(layout);
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
     if (const auto picture = content_->picture(status_picture_name_)) {
         constexpr std::array<std::array<int, 2>, 4> at{

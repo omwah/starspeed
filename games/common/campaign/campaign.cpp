@@ -207,6 +207,9 @@ void campaign::load_engine_room() {
 /// Missing pieces just leave the ship viewer out.
 void campaign::load_ship_assets() {
     const auto& tables = content_->ships();
+    // (The file dialog's words are wanted without the ship's tables too: a game that lays its
+    // window pages out without the cockpit has the dialog.)
+    dialog_words_ = content_->screens().file_dialog;
     if (!tables.angles)
         return;
     if (tables.flight_math)

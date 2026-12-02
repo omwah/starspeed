@@ -4,7 +4,9 @@
 #include "games/common/preferences.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/common/ui/ui.h"
 #include "games/common/world/species_ids.h"
+#include "render/indexed_renderer.h"
 
 namespace starspeed::games::common {
 
@@ -505,6 +507,25 @@ bool campaign::has_cockpit() {
 
 // What the original's menus are drawn on: the cockpit, with its view dark.
 bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
+    a.layout = content_->window_pages();
+    if (!a.layout.over_cockpit()) {
+        // A game laid out without the cockpit: its backdrop (if it names one) and its colours, with
+        // the toolkit's own in 240 to 255.
+        if (!a.layout.backdrop.empty() && !(a.backdrop = content_->picture(a.layout.backdrop)))
+            return false;
+        render::indexed_renderer colours;
+        ui::install_ui_palette(colours);
+        a.palette = colours.palette();
+        if (a.backdrop && a.backdrop->pal)
+            for (int i = std::max(0, a.backdrop->pal_first);
+                 i <= std::min(239, a.backdrop->pal_last); ++i)
+                a.palette.colors[static_cast<std::size_t>(i)] =
+                    a.backdrop->pal->colors[static_cast<std::size_t>(i)];
+        a.font = font_;
+        a.star_tables = star_tables_;
+        a.instruments.ship = &new_ship_;
+        return true;
+    }
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (!cockpit_ || !ship_assets_)
@@ -581,7 +602,8 @@ std::vector<hooks::menu_line> campaign::original_menu_lines(std::string_view men
                  auto page = settings_page();
                  return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
              }},
-            {{"Quit game", true}, [] { return ui::ask_to_quit(); }}};
+            {{"Quit game", true},
+             [this] { return ui::ask_to_quit(false, content_->window_pages().prompt); }}};
 }
 
 void campaign::add_menu_lines(screens::cockpit_menu_screen& menu) {
@@ -618,7 +640,9 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     screens::file_dialog_screen::assets a;
     a.cockpit = menu.cockpit;
     a.palette = menu.palette;
-    a.font = message_font_;
+    a.layout = menu.layout;
+    a.backdrop = menu.backdrop;
+    a.font = menu.layout.over_cockpit() ? message_font_ : menu.font;
     // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
     a.instruments = cockpit_shown_.expired() ? menu.instruments : instruments();
     const std::string title = dialog_words_[saving ? 4 : 6];

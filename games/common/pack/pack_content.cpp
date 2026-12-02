@@ -6,6 +6,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/system_view_layout_json.h"
+#include "games/common/pack/window_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -179,6 +180,21 @@ public:
         room_ = supply::engine_room_content{std::move(*layout)};
         return {};
     }
+    /// Reads the layout of the window pages, if the pack gives one.
+    core::result<void> read_window_pages() {
+        const std::string path(window_pages_file);
+        if (!files_.exists(path))
+            return {};
+        const auto text = files_.read(path);
+        if (!text)
+            return core::fail(text.error().code, path + ": " + text.error().message);
+        auto layout = read_window_pages_layout(std::string(text->begin(), text->end()), path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        window_pages_ = std::move(*layout);
+        return {};
+    }
+    screens::window_pages_layout window_pages() const override { return window_pages_; }
 
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
@@ -347,6 +363,7 @@ private:
     std::optional<supply::engine_room_content> room_;
     supply::translator_content translator_;
     std::optional<screens::chart_layout> chart_layout_;
+    screens::window_pages_layout window_pages_;
 };
 
 } // namespace
@@ -362,6 +379,8 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_layouts(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_cockpit_layout(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_window_pages(); !ok)
         return std::unexpected(ok.error());
     return content;
 }
