@@ -44,6 +44,7 @@ public:
 
 void load_module(hooks::mod_host& host) {
     originals::register_species(host);
+    originals::register_talk(host);
     // (A file that cannot be read stops the loading, which says which.)
     for (const std::string_view file : common::shipped_game_data_files)
         (void)host.add_data(file, common::shipped_game_data_file(host.id(), file));

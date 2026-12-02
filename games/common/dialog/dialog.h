@@ -2,6 +2,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "games/common/dialog/colour_run.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -26,23 +27,6 @@ struct condition {
     std::int64_t mask = -1; ///< the variable is ANDed with this before the comparison
 };
 
-/// A change to a variable made when a choice is taken or a node is entered.
-/// A run of the picture's palette shown in place of another: `count` colours from `from` on, at `to`.
-struct colour_run {
-    std::uint8_t to = 0, from = 0, count = 0;
-};
-
-/// The Cicisbeo of the first two clusters show how they regard the ship in the colours of their picture:
-/// the runs for a standing (none below 7, nor past 24; the byte is read as a signed number).
-inline std::vector<colour_run> standing_colours(std::uint8_t standing) {
-    switch ((static_cast<std::int8_t>(standing) - 1) / 6) {
-    case 1: return {{0x21, 0x26, 4}, {0x30, 0x40, 16}};
-    case 2: return {{0x21, 0x2B, 4}, {0x30, 0x50, 16}};
-    case 3: return {{0x21, 0x71, 4}, {0x30, 0x60, 16}};
-    default: return {};
-    }
-}
-
 /// A system of the cluster as a conversation sees it when it picks a species for the ship to seek out.
 struct seen_system {
     int species = 0;
@@ -50,8 +34,8 @@ struct seen_system {
     std::uint8_t mark = 0; ///< the header byte after the visit mark
 };
 
-/// A species the Zor of Hyperspeed speak of: systems are drawn, at most `tries` of them, until one is free and of a species
-/// not in `unnamed`. -1 if none was drawn.
+/// A species a conversation speaks of: systems are drawn, at most `tries` of them, until one is
+/// free and of a species not in `unnamed`. -1 if none was drawn.
 inline int draw_other_species(const std::vector<seen_system>& systems, const std::vector<int>& unnamed, int tries,
                            const std::function<unsigned()>& next) {
     for (int i = 0; i < tries && !systems.empty(); ++i) {
@@ -62,8 +46,9 @@ inline int draw_other_species(const std::vector<seen_system>& systems, const std
     return -1;
 }
 
-/// The system the Thoth of Hyperspeed's fourth cluster send the ship to: the first after the system numbered `last`
-/// (going round the cluster) that is free and of one of the species in `wanted`. -1 if the cluster has none such.
+/// The system a conversation sends the ship to: the first after the system numbered `last`
+/// (going round the cluster) that is free and of one of the species in `wanted`. -1 if the cluster
+/// has none such.
 inline int next_target_system(const std::vector<seen_system>& systems, int last, const std::vector<int>& wanted) {
     const int count = static_cast<int>(systems.size());
     int k = last;
@@ -76,26 +61,7 @@ inline int next_target_system(const std::vector<seen_system>& systems, int last,
     return -1;
 }
 
-/// The species the Thoth of the third cluster send the ship after: systems are drawn until one is
-/// free, marked 2, and of a species they will name. -1 if the cluster has none such.
-inline int draw_scout_target(const std::vector<seen_system>& systems, const std::function<unsigned()>& next) {
-    const auto fits = [](const seen_system& s) {
-        for (const int species : {22, 11, 19, 16, 20, 1, 0})
-            if (s.species == species)
-                return false;
-        return s.free && s.mark == 2;
-    };
-    bool any = false;
-    for (const auto& s : systems)
-        any = any || fits(s);
-    while (any) {
-        const auto& s = systems[next() % systems.size()];
-        if (fits(s))
-            return s.species;
-    }
-    return -1;
-}
-
+/// A change to a variable made when a choice is taken or a node is entered.
 struct effect {
     enum class kind { set, add, copy, clamp };
     std::string variable;
@@ -128,12 +94,13 @@ struct node {
 ///
 ///     { "start": "greeting",
 ///       "nodes": {
-///         "greeting": { "text": "fel.greeting",
-///                       "choices": [ { "text": "fel.peace", "target": "peace",
-///                                      "when": [ { "var": "standing.fel", "op": ">=", "value": 0 }
-///                                      ], "effects": [ { "var": "standing.fel", "add": 1 } ] } ]
+///         "greeting": { "text": "alien.greeting",
+///                       "choices": [ { "text": "alien.peace", "target": "peace",
+///                                      "when": [ { "var": "standing.alien", "op": ">=", "value": 0
+///                                      }
+///                                      ], "effects": [ { "var": "standing.alien", "add": 1 } ] } ]
 ///                                      },
-///         "peace": { "text": "fel.thanks" } } }
+///         "peace": { "text": "alien.thanks" } } }
 class graph {
 public:
     std::string start;
@@ -284,9 +251,10 @@ struct conversation {
     }
 };
 
-///     { "bin": "fel1.bin",
-///       "on_start": [ "update_treaty:fel" ],
-///       "start": [ { "when": [ { "var": "fel.treaty", "op": "==", "value": 2 } ], "state": "greet"
+///     { "bin": "alien1.bin",
+///       "on_start": [ "update_treaty:alien" ],
+///       "start": [ { "when": [ { "var": "alien.treaty", "op": "==", "value": 2 } ], "state":
+///       "greet"
 ///       },
 ///                  { "state": "negotiate" } ],
 ///       "states": {

@@ -75,6 +75,7 @@ public:
     void register_story_event(std::string, hooks::species_handlers::story_event) override {}
     void register_stock_rule(std::string, hooks::species_handlers::stock_rule) override {}
     void register_fight_sheet(hooks::species_handlers::fight_sheet) override {}
+    void register_talk_extras(hooks::species_handlers::talk_extras) override {}
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return {};
     }

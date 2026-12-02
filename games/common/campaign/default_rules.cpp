@@ -141,7 +141,15 @@ private:
 
 class original_talk_actions final : public hooks::talk_actions {
 public:
+    explicit original_talk_actions(std::shared_ptr<const hooks::species_handlers> handlers)
+        : handlers_(std::move(handlers)) {}
     hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        // (What the game registered is asked first; an action it does not handle is the common
+        // one.)
+        const auto& extra = handlers_->talk().actions;
+        if (const auto it = extra.find(call.name); it != extra.end())
+            if (auto result = it->second(view, call); result.handled)
+                return result;
         // (The originals' actions work on more of the campaign than a view shows.)
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_talk_action(call) : hooks::talk_result{};
@@ -162,8 +170,36 @@ public:
     std::function<std::string(int)> insert(hooks::campaign_view& view,
                                            hooks::species_number species) override {
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
-        return campaign ? campaign->original_talk_insert(species) : nullptr;
+        if (!campaign)
+            return nullptr;
+        // The species' own words are made first, whether or not they are the ones used (making
+        // them may draw).
+        std::function<std::string(int)> words;
+        if (const auto* const traits = view.traits(species);
+            traits && !traits->talk_insert.empty()) {
+            const auto& inserts = handlers_->talk().inserts;
+            if (const auto it = inserts.find(traits->talk_insert); it != inserts.end())
+                words = it->second(view);
+        }
+        return campaign->original_talk_insert(species, std::move(words));
     }
+    bool world_input(hooks::campaign_view& view, const std::string& name,
+                     std::int64_t& value) override {
+        const auto& inputs = handlers_->talk().inputs;
+        const auto it = inputs.find(name);
+        if (it == inputs.end())
+            return false;
+        value = it->second(view);
+        return true;
+    }
+    std::vector<dialog::colour_run> recolour(hooks::campaign_view& view,
+                                             hooks::species_number species) override {
+        const auto& f = handlers_->talk().recolouring;
+        return f ? f(view, species) : std::vector<dialog::colour_run>{};
+    }
+
+private:
+    std::shared_ptr<const hooks::species_handlers> handlers_;
 };
 
 /// Each cluster's story events are those its data names.
@@ -274,7 +310,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::page_keys>(std::make_unique<original_page_keys>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
-    context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
+    context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>(handlers));
     context.provide<hooks::world_events>(
         std::make_unique<original_world_events>(std::move(handlers)));
 }

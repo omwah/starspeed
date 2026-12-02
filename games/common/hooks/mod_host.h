@@ -54,6 +54,9 @@ public:
     /// Registers what a won fight does to the species' standings (see
     /// `species_handlers::fight_sheet`).
     virtual void register_fight_sheet(species_handlers::fight_sheet sheet) = 0;
+    /// Registers what a game adds to its conversations: actions, the words of their "%s", the
+    /// world's variables they ask for, the colours of the translator's picture.
+    virtual void register_talk_extras(species_handlers::talk_extras extras) = 0;
     /// The handlers registered, for whoever looks them up: what is registered later is in it too.
     virtual std::shared_ptr<const species_handlers> species_handler_catalog() const = 0;
 

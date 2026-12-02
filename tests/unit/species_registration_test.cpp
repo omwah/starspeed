@@ -65,6 +65,9 @@ public:
     void register_fight_sheet(hooks::species_handlers::fight_sheet sheet) override {
         handlers_->set_fight_sheet(std::move(sheet));
     }
+    void register_talk_extras(hooks::species_handlers::talk_extras extras) override {
+        handlers_->add_talk_extras(std::move(extras));
+    }
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return handlers_;
     }

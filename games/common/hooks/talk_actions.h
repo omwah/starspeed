@@ -1,4 +1,5 @@
 #pragma once
+#include "games/common/dialog/colour_run.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
 
@@ -6,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::hooks {
 
@@ -45,6 +47,10 @@ public:
     /// any node while the campaign lasts, and must not keep `view`.
     virtual std::function<std::string(int node)> insert(campaign_view& view,
                                                         species_number species) = 0;
+    /// The value of a variable a conversation asks the world for, if this layer knows it.
+    virtual bool world_input(campaign_view&, const std::string&, std::int64_t&) { return false; }
+    /// The colours of the translator's picture as a talk with the species opens (none: unchanged).
+    virtual std::vector<dialog::colour_run> recolour(campaign_view&, species_number) { return {}; }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -61,6 +67,12 @@ public:
     }
     std::function<std::string(int)> insert(campaign_view& view, species_number species) override {
         return next_->insert(view, species);
+    }
+    bool world_input(campaign_view& view, const std::string& name, std::int64_t& value) override {
+        return next_->world_input(view, name, value);
+    }
+    std::vector<dialog::colour_run> recolour(campaign_view& view, species_number species) override {
+        return next_->recolour(view, species);
     }
 
 protected:

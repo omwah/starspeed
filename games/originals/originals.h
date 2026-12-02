@@ -21,6 +21,9 @@ void install_world_fields();
 /// the book of their ships' numbers.
 void register_species(hooks::mod_host& host);
 
+/// Registers the actions, words and variables of the original games' conversations (both games').
+void register_talk(hooks::mod_host& host);
+
 /// Registers the first game's rules with the module being loaded: the stock rules its species' data
 /// names, and what a won fight of its second cluster does to the species' standings.
 void register_first_game_rules(hooks::mod_host& host);

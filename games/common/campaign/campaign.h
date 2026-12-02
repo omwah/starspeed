@@ -400,12 +400,10 @@ private:
     hooks::talk_result original_talk_action(int species, const std::string& action,
                                             std::map<std::string, std::int64_t>& vars,
                                             const std::function<void(bool)>& exchange_ship);
-    /// The words the original's conversations set into their text, by the handler a species' traits
-    /// name (empty: none in this cluster).
-    std::function<std::string(int)> original_talk_insert(const std::string& handler);
-    /// What the "%s" of the talk now opening stands for: the species its graph names, or what the
-    /// species' own words are (empty: nothing).
-    std::function<std::string(int)> original_talk_insert_for(hooks::species_number species);
+    /// What the "%s" of the talk now opening stands for: the species its graph names, or else
+    /// `words`, which the species' own handler made (empty: nothing).
+    std::function<std::string(int)> original_talk_insert_for(hooks::species_number species,
+                                                             std::function<std::string(int)> words);
     std::set<std::string> unknown_actions_; ///< actions no layer knew, each told of once
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
@@ -441,16 +439,14 @@ private:
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();
-    /// One of the three parts of the Stentors' gift (1: the home visit's refit, 2: the gifted ship with an empty hold, 3: the flight state, not modelled).
+    /// The first two parts of a species' gift (1: the home visit's refit, 2: the gifted ship with
+    /// an empty hold); a game gives the third.
     void give_gift(int part);
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
-    /// The first system that has been taken, if any, becomes a colony of the Didin under a new name.
-    void found_didin_colony();
-    void pick_named_species(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a species that is about to find the ship (see `encounter_world::forced`)
-    std::vector<std::string> second_names_; ///< what the second cluster's species call worlds they leave and take
-    std::vector<std::string> talk_words_, cicis_words_, dignee_titles_, dignee_world_;
+    std::vector<std::string>
+        second_names_; ///< what the second cluster's species call worlds they leave and take
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
@@ -630,9 +626,6 @@ private:
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
-    founded_system founded_;           ///< what event 5 makes of the first system
-    std::string didin_colony_name_; ///< what the Didin call the colony they settle
-    founded_system gift_base_;         ///< what the Stentors' gift makes of it
     std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
     bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
     emptied_system emptied_;           ///< what a system a species gives up is left as

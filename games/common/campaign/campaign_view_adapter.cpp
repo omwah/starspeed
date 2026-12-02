@@ -117,8 +117,18 @@ hooks::talk_result campaign_view_adapter::original_talk_action(const hooks::talk
 }
 
 std::function<std::string(int)>
-campaign_view_adapter::original_talk_insert(hooks::species_number species) {
-    return game_.original_talk_insert_for(species);
+campaign_view_adapter::original_talk_insert(hooks::species_number species,
+                                            std::function<std::string(int)> words) {
+    return game_.original_talk_insert_for(species, std::move(words));
+}
+
+const supply::world_names& campaign_view_adapter::names() const {
+    return game_.content_->names();
+}
+
+void campaign_view_adapter::take_stock(hooks::variable_map& vars) {
+    auto seen = game_.view();
+    game_.species_service().take_stock(seen, vars);
 }
 
 void campaign_view_adapter::first_cluster_events(int time) {

@@ -1,7 +1,10 @@
 #pragma once
+#include "games/common/dialog/colour_run.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/hooks/talk_actions.h"
 
+#include <cstdint>
 #include <entt/entt.hpp>
 #include <functional>
 #include <map>
@@ -52,6 +55,39 @@ public:
     /// The game's sheet, or null when it has none.
     const fight_sheet* find_fight_sheet() const { return sheet_ ? &sheet_ : nullptr; }
 
+    /// What a game adds to its conversations beyond the common actions.
+    struct talk_extras {
+        /// An action, by its name (before the first ':'); unhandled in the result: the common
+        /// actions are tried.
+        using action = std::function<talk_result(campaign_view& view, const talk_call& call)>;
+        /// What the "%s" of a conversation stands for (see `talk_actions::insert`), by the name a
+        /// species' data gives it; called as the talk opens.
+        using insert = std::function<std::function<std::string(int node)>(campaign_view& view)>;
+        /// The value of a variable a conversation asks the world for, by its name.
+        using world_input = std::function<std::int64_t(campaign_view& view)>;
+        /// The colours of the translator's picture for a species as a talk opens.
+        using recolour = std::function<std::vector<dialog::colour_run>(campaign_view& view,
+                                                                       species_number species)>;
+
+        std::map<std::string, action> actions;
+        std::map<std::string, insert> inserts;
+        std::map<std::string, world_input> inputs;
+        recolour recolouring;
+    };
+
+    /// Adds what is in `extras` (the same name replaces what was there).
+    void add_talk_extras(talk_extras extras) {
+        for (auto& [name, f] : extras.actions)
+            talk_.actions[name] = std::move(f);
+        for (auto& [name, f] : extras.inserts)
+            talk_.inserts[name] = std::move(f);
+        for (auto& [name, f] : extras.inputs)
+            talk_.inputs[name] = std::move(f);
+        if (extras.recolouring)
+            talk_.recolouring = std::move(extras.recolouring);
+    }
+    const talk_extras& talk() const { return talk_; }
+
     /// Adds a handler; one of the same name replaces what was there.
     void add_aftermath(std::string name, aftermath handler) {
         aftermaths_[std::move(name)] = std::move(handler);
@@ -88,6 +124,7 @@ private:
     std::map<std::string, story_event> stories_;
     std::map<std::string, stock_rule> stocks_;
     fight_sheet sheet_;
+    talk_extras talk_;
 };
 
 } // namespace starspeed::games::hooks

@@ -10,6 +10,7 @@
 #include "games/originals/combat/original_species.h"
 #include "games/originals/embedded_world_fields.h"
 #include "games/originals/standing.h"
+#include "games/originals/talk.h"
 
 #include <string>
 #include <utility>
@@ -49,6 +50,11 @@ void register_species(hooks::mod_host& host) {
     (void)host.register_ship_stats(supply::embedded_ship_stats("ship_stats"));
 }
 
+/// Hands the host what the original games' conversations ask for beyond the common actions.
+void register_talk(hooks::mod_host& host) {
+    host.register_talk_extras(talk_extras());
+}
+
 /// Hands the host the first game's stock rules and the second cluster's sheet of what a won fight
 /// does.
 void register_first_game_rules(hooks::mod_host& host) {
@@ -57,6 +63,7 @@ void register_first_game_rules(hooks::mod_host& host) {
     for (const auto& name : named.stock_rule_names())
         host.register_stock_rule(name, *named.find_stock_rule(name));
     host.register_fight_sheet(second_cluster_sheet);
+    register_talk(host);
 }
 
 /// The common rules with the originals' makers, the first game's stock rules and sheet (unless
@@ -68,6 +75,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
         add_first_game_stock_rules(*handlers);
         handlers->set_fight_sheet(second_cluster_sheet);
     }
+    handlers->add_talk_extras(talk_extras());
     return common::default_rules(
         more, std::move(handlers),
         std::make_shared<const combat::species_makers>(combat::original_species_makers()));

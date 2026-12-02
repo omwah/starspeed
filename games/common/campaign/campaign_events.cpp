@@ -60,30 +60,6 @@ void campaign::first_cluster_events(int time) {
     species_service().take_stock(seen, vars);
 }
 
-// The Athdalde speak of a species: the species of a world not taken, chosen at random (never the species
-// numbered 0, 1, 3, 9, 11, 13, 16 and 18), kept as the species' number less two.
-void campaign::pick_named_species(std::map<std::string, std::int64_t>& vars) {
-    const auto in_file_order = systems_in_file_order(world_);
-    if (in_file_order.empty())
-        return;
-    int named = -1;
-    const auto of = species_vars_of(data());
-    do {
-        const auto& s = world_.get<star_system_info>(
-            in_file_order[static_cast<std::size_t>(rng_.next15()) % in_file_order.size()]);
-        if (s.trailer[3] != 0)
-            continue;
-        const int species = s.species;
-        named = species;
-        if (species == of.number("athdal") || species == of.number("monad") ||
-            species == of.number("dignee") || species == of.number("cicisbeo") ||
-            species == of.number("vort") || species == of.number("balath") ||
-            species == player_species || species == no_species)
-            named = -1;
-    } while (named == -1);
-    species_bytes(vars).set(world_var::named_species, named - 2);
-}
-
 int campaign::live_worlds(int species) const {
     int n = 0;
     for (const auto e : world_.view<star_system_info>()) {
@@ -239,14 +215,6 @@ void campaign::give_gift(int part) {
         auto& cargo = world_.get<trade::ship_cargo>(player);
         cargo.goods.components.fill(0);
         cargo.fuel = trade::full_fuel;
-    } else if (part == 3) {
-        // The Stentors' new base: the first system of the cluster.
-        for (const auto e : world_.view<star_system_info>())
-            if (world_.get<star_system_info>(e).index == 0) {
-                found_base(world_.get<star_system_info>(e), data().species_of("stentor"),
-                           gift_base_);
-                break;
-            }
     }
 }
 
@@ -388,13 +356,6 @@ void campaign::apply_event(const std::string& spec) {
         teleported_ = true;
         break;
     }
-    case 5:
-        for (const auto e : world_.view<star_system_info>())
-            if (world_.get<star_system_info>(e).index == 0) {
-                found_system(world_.get<star_system_info>(e), data().species_of("venge"), founded_);
-                break;
-            }
-        break;
     case 2:
         give_up_systems(world_, argument, emptied_);
         break;

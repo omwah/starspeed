@@ -236,10 +236,6 @@ void campaign::load_ship_assets() {
     status_divisors_ = screen_words.status.divisors;
     status_picture_name_ = screen_words.status.icons_picture;
     mine_words_ = screen_words.chart.mine_refusals;
-    talk_words_ = names.talk_words;
-    cicis_words_ = names.cicis_words;
-    dignee_titles_ = names.dignee_titles;
-    dignee_world_ = names.dignee_world;
     species_symbols_ = names.symbols;
     if (names.symbols.size() > 2)
         brood_symbol_ = names.symbols[2]; // (the Broodmasters are species 2)
@@ -249,19 +245,10 @@ void campaign::load_ship_assets() {
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
     trade_tables_ = content_->trading().talk_tables;
-    for (const auto& [naming, system] :
-         {std::pair<const supply::system_naming*, founded_system*>{&names.founded, &founded_},
-          {&names.gift_base, &gift_base_}}) {
-        if (!naming->name.empty())
-            system->name = naming->name;
-        if (naming->mark)
-            system->header_byte = *naming->mark;
-    }
     if (!names.emptied.name.empty())
         emptied_.name = names.emptied.name;
     if (names.emptied.mark)
         emptied_.header_byte = *names.emptied.mark;
-    didin_colony_name_ = names.settled_colony;
     talk_names_ = names.given_in_talks;
     const auto& ending = content_->ending();
     ending_presence_ = ending.presence;

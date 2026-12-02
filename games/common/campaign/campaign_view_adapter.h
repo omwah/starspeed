@@ -5,6 +5,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/screens/screens.h"
+#include "games/common/supply/world_names.h"
 #include "games/common/ui/screen.h"
 
 #include <cstdint>
@@ -39,7 +40,8 @@ public:
     /// `talk_actions`).
     hooks::talk_result original_talk_action(const hooks::talk_call& call);
     /// The campaign's own words for a conversation's text (see `hooks::talk_actions::insert`).
-    std::function<std::string(int)> original_talk_insert(hooks::species_number species);
+    std::function<std::string(int)> original_talk_insert(hooks::species_number species,
+                                                         std::function<std::string(int)> words);
     /// The campaign's own ending and pages, for the common module's services.
     ending_outcome original_ending_outcome();
     std::unique_ptr<ui::screen> original_status_page();
@@ -52,6 +54,11 @@ public:
     std::unique_ptr<ui::screen> original_settings();
     std::unique_ptr<ui::screen>
     original_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink);
+    /// What the game calls the worlds and systems its events make, and the words it says of some
+    /// species.
+    const supply::world_names& names() const;
+    /// The species take stock of what the ship has done to them (see `hooks::species_rules`).
+    void take_stock(hooks::variable_map& vars);
     /// The campaign itself, for a game's pages, which draw on more of it than the view shows.
     campaign& game() { return game_; }
     /// The campaign's own events, for the services of the world's events.
