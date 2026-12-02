@@ -44,6 +44,11 @@ public:
               "QUIT THE GAME?  Y/N", {}, [] { return screen_action::quit(); }, captures, place) {}
 };
 
+/// Whether `code` is a notch of the mouse's wheel, which answers no question and binds to nothing.
+inline bool is_wheel(const input::input_code& code) {
+    return code == "mouse:wheel_up" || code == "mouse:wheel_down";
+}
+
 /// What a screen returns for its way out of the game: the question first.
 screen_action ask_to_quit(bool captures_mouse = false, prompt_layout place = {});
 

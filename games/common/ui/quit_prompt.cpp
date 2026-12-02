@@ -48,7 +48,7 @@ std::pair<int, int> inked_rows(const content::font& font, std::string_view text)
 screen_action confirm_prompt::update(screen_context& ctx) {
     if (answer_.empty()) {
         for (const auto& code : ctx.input.codes_pressed())
-            if (answer_.empty() || yes(code))
+            if (!is_wheel(code) && (answer_.empty() || yes(code)))
                 answer_ = code;
         // (A modifier alone answers nothing: Alt may still be going down or up.)
         if (answer_.ends_with("_alt") || answer_.ends_with("_shift") || answer_.ends_with("_ctrl"))

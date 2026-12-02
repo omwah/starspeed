@@ -4,6 +4,8 @@
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/ui/quit_prompt.h"
 
+#include <algorithm>
+
 namespace starspeed::games::screens {
 
 namespace {
@@ -81,12 +83,18 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (live_ && !plain_)
         items_ = live_();
     if (capture_) {
-        if (std::exchange(capture_fresh_, false) || in.codes_pressed().empty())
+        if (std::exchange(capture_fresh_, false))
+            return screen_action::none();
+        // (A notch of the wheel is no key to bind: it is passed over.)
+        const auto& codes = in.codes_pressed();
+        const auto code = std::ranges::find_if(
+            codes, [](const input::input_code& c) { return !ui::is_wheel(c); });
+        if (code == codes.end())
             return screen_action::none();
         const auto taken = std::exchange(capture_, nullptr);
         if (!in.code_pressed("key:escape")) {
             ctx.play(cues::confirm);
-            taken(*in.codes_pressed().begin());
+            taken(*code);
         }
         return screen_action::none();
     }
