@@ -135,7 +135,7 @@ public:
             return ok;
         return supply::apply_word_changes(files_, screens_);
     }
-    /// Reads the layouts the pack gives its screens.
+    /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
     core::result<void> read_talk_layout() {
         auto talk = supply::read_talk_layout(files_);
         if (!talk)
