@@ -209,7 +209,11 @@ public:
         species_bytes bytes(vars);
         for (const auto& s : view.data().species_list)
             for (const auto& [offset, value] : s.starting_record)
-                bytes.set(species_record(s.number, static_cast<unsigned>(offset)), value);
+                if (view.data().layout.positional)
+                    bytes.set(species_record(s.number, static_cast<unsigned>(offset)), value);
+                else // (a game with its own fields keeps them by name, not by place)
+                    vars[view.data().layout.variable(s.number, static_cast<unsigned>(offset))] =
+                        value;
     }
     void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
         reached();

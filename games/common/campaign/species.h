@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/combat/fight_outcome.h"
+#include "games/common/hooks/species_layout.h"
 #include "games/common/world/species_vars.h"
 #include "games/common/world/world_fields.h"
 
@@ -48,9 +49,11 @@ void count_fight(species_bytes& bytes, int species, int level, bool counts_kill 
 
 /// What a fight with `species` that ended as `effect` says does to the variables `vars`: the
 /// species' standing is moved by its `standing` (and kept from 1 to 24), the variables it names are
-/// added to and then set.
+/// added to and then set. A game whose speakers are declared (not positional) has the standing
+/// where `layout` puts it (its second field) and kept in that field's range.
 void apply_outcome(species_bytes& bytes, std::map<std::string, std::int64_t>& vars, int species,
-                   const combat::outcome_effect& effect);
+                   const combat::outcome_effect& effect,
+                   const hooks::species_layout* layout = nullptr);
 
 /// One species' standing byte, named by its variable, kept between 1 and 24.
 void clamp_standing(species_bytes& bytes, std::string_view name);

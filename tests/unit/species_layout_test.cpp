@@ -3,6 +3,7 @@
 // schema says, and a game with other counts and fields gets its attack rules, starting records and
 // variables by name.
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/species.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
@@ -13,9 +14,11 @@
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -375,4 +378,28 @@ TEST(species_layout, the_schema_names_the_keys_and_bounds_the_reader_has) {
     EXPECT_EQ(range.at("properties").at("min").at("minimum").get<int>(), -32768);
     EXPECT_EQ(range.at("properties").at("max").at("maximum").get<int>(), 32767);
     EXPECT_EQ(schema.at("properties").size(), 3u);
+}
+
+TEST(species_layout,
+     an_outcome_moves_the_standing_where_a_declared_layout_keeps_it_within_its_range) {
+    const auto data =
+        own_data(); // (fields by place, as the file's keys sort: debt 0, grievance 1, treaty 2)
+    std::map<std::string, std::int64_t> vars;
+    common::species_bytes bytes(vars);
+    games::combat::outcome_effect effect;
+    effect.standing = 5;
+    common::apply_outcome(bytes, vars, 3, effect, &data.layout);
+    // The second field is kept by name and held to its own range (0 to 24), not as a byte.
+    EXPECT_EQ(vars.at("species.3.grievance"), 5);
+    EXPECT_EQ(vars.count(common::species_field(3, 1)), 0u);
+    effect.standing = 30;
+    common::apply_outcome(bytes, vars, 3, effect, &data.layout);
+    EXPECT_EQ(vars.at("species.3.grievance"), 24);
+    effect.standing = -90;
+    common::apply_outcome(bytes, vars, 3, effect, &data.layout);
+    EXPECT_EQ(vars.at("species.3.grievance"), 0);
+    // A number the layout has no room for is left alone.
+    effect.standing = 1;
+    common::apply_outcome(bytes, vars, 9, effect, &data.layout);
+    EXPECT_EQ(vars.count("species.9.grievance"), 0u);
 }

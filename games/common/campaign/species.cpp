@@ -43,8 +43,17 @@ void count_fight(species_bytes& b, int species, int level, bool counts_kill) {
 }
 
 void apply_outcome(species_bytes& bytes, std::map<std::string, std::int64_t>& vars, int species,
-                   const combat::outcome_effect& effect) {
-    if (effect.standing != 0 && is_alien(species)) {
+                   const combat::outcome_effect& effect, const hooks::species_layout* layout) {
+    if (layout && !layout->positional) {
+        if (effect.standing != 0 && layout->is_alien(species)) {
+            const auto name = layout->variable(species, 1);
+            const auto found = vars.find(name);
+            const int now = found == vars.end() ? 0 : static_cast<int>(found->second);
+            const auto* field = layout->field_at(1);
+            vars[name] =
+                field ? layout->clamped(field->name, now + effect.standing) : now + effect.standing;
+        }
+    } else if (effect.standing != 0 && is_alien(species)) {
         const auto name = species_field(species, 1);
         bytes.add(name, effect.standing);
         clamp_standing(bytes, name);

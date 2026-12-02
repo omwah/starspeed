@@ -382,7 +382,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 for (const auto entity : world_.view<variables>()) {
                     auto& vars = world_.get<variables>(entity).values;
                     species_bytes bytes(vars, data().program.fight_counts_in_rows);
-                    apply_outcome(bytes, vars, species, effect);
+                    apply_outcome(bytes, vars, species, effect, &data().layout);
                 }
     };
     a.on_end = [then = std::move(a.on_end), over](const combat::ship_systems& ship, int missiles, bool won) {
