@@ -263,9 +263,9 @@ const char* const ship_text = R"({
   "hit_table": ["drive", "drive", "lance", "power"]
 })";
 
-hooks::game_data game_with(std::string_view ship) {
+hooks::game_data game_with(std::string_view ship, const char* items = items_text) {
     hooks::game_data data;
-    EXPECT_TRUE(common::add_game_data(data, common::items_file, items_text));
+    EXPECT_TRUE(common::add_game_data(data, common::items_file, items));
     const auto added = common::add_game_data(data, common::ship_file, ship);
     EXPECT_TRUE(added) << (added ? "" : added.error().message);
     return data;
@@ -802,8 +802,9 @@ TEST(ship_shape, a_pack_gives_its_ship_after_its_items) {
 struct own_ship_game {
     vfs::vfs files;
     std::unique_ptr<games::common::campaign> game;
-    hooks::game_data data = game_with(ship_text);
-    explicit own_ship_game(const char* name) {
+    hooks::game_data data;
+    explicit own_ship_game(const char* name, const char* items = items_text)
+        : data(game_with(ship_text, items)) {
         auto source =
             vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
         EXPECT_TRUE(source);
@@ -845,6 +846,41 @@ TEST(ship_model, a_campaign_of_a_game_with_its_own_ship_flies_it) {
     // The drive's working parts are the ship rules' to count.
     EXPECT_EQ(ships.player_model()->drive_working(),
               ships.player_model().declared()->working_in(2));
+}
+
+/// The items with money, a fitted item that is the currency, after the parts.
+const char* const items_with_money = R"({"items": [
+  {"id": "coil", "family": "parts", "kind": "fitted"},
+  {"id": "bell", "family": "parts", "kind": "fitted"},
+  {"id": "lens", "family": "parts", "kind": "fitted"},
+  {"id": "cell", "family": "parts", "kind": "fitted"},
+  {"id": "eye", "family": "parts", "kind": "fitted"},
+  {"id": "vane", "family": "parts", "kind": "fitted"},
+  {"id": "gold", "family": "parts", "kind": "fitted", "currency": true},
+  {"id": "fuel", "family": "parts", "kind": "tank"},
+  {"id": "ice", "family": "goods", "kind": "carried"}]})";
+
+TEST(ship_model, money_above_what_a_count_holds_is_no_spare_and_the_game_is_saved_and_read_back) {
+    own_ship_game g("starspeed_own_ship_money_test", items_with_money);
+    ASSERT_NE(g.game, nullptr);
+    auto* trade = dynamic_cast<games::common::trade_access*>(g.game->subsystem("trade"));
+    ASSERT_NE(trade, nullptr);
+    const auto gold = static_cast<std::size_t>(g.data.items->slot_of(g.data.items->find("gold")));
+    trade->starting_goods().add(static_cast<int>(gold), 50000);
+    g.game->start_new_game(1);
+    auto& ships = g.ships();
+    // (The money is in the hold, not in the spares.)
+    const auto money = static_cast<std::size_t>(g.data.items->find("gold"));
+    EXPECT_EQ(ships.player_model().declared()->spares[money], 0);
+    const auto file =
+        starspeed::test_files::temp_root() / "starspeed_own_ship_money_test" / "saved.json";
+    const auto saved = g.game->save_to(file);
+    ASSERT_TRUE(saved) << saved.error().message;
+    std::ifstream in(file);
+    const auto doc = nlohmann::json::parse(in);
+    EXPECT_FALSE(doc.at("ship").at("declared").at("spares").contains("gold"));
+    const auto loaded = g.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
 }
 
 TEST(ship_model, the_ship_of_a_game_with_its_own_ship_is_saved_by_item_and_read_back) {
@@ -966,6 +1002,58 @@ TEST(ship_model, a_layer_that_changes_only_the_original_ships_hits_is_asked_for_
     layered_hits = 0;
     rules.ship_hit(*held, 3, combat::hit_effect::breaks, 4, rng);
     EXPECT_EQ(layered_hits, 1);
+}
+
+/// A rules layer that changes only how a ship held through the model is hit, counting them.
+int layered_ship_hits = 0;
+struct ship_layer final : hooks::combat_rules_forward {
+    using combat_rules_forward::combat_rules_forward;
+    int ship_hit(combat::ship_model& ship, hooks::species_number species, combat::hit_effect effect,
+                 int amount, core::rng& rng) const override {
+        ++layered_ship_hits;
+        return base().ship_hit(ship, species, effect, amount, rng);
+    }
+};
+
+TEST(ship_model, stacked_layers_that_change_the_ships_hits_each_are_asked_whichever_is_above) {
+    for (const bool ship_layer_above : {false, true}) {
+        const auto services = common::default_rules(
+            [ship_layer_above](ext::context& context) {
+                const auto add_ship = [&context] {
+                    context.decorate<hooks::combat_rules>(
+                        [](std::unique_ptr<hooks::combat_rules> next)
+                            -> std::unique_ptr<hooks::combat_rules> {
+                            return std::make_unique<ship_layer>(std::move(next));
+                        });
+                };
+                const auto add_systems = [&context] {
+                    context.decorate<hooks::combat_rules>(
+                        [](std::unique_ptr<hooks::combat_rules> next)
+                            -> std::unique_ptr<hooks::combat_rules> {
+                            return std::make_unique<systems_layer>(std::move(next));
+                        });
+                };
+                if (ship_layer_above) {
+                    add_systems();
+                    add_ship();
+                } else {
+                    add_ship();
+                    add_systems();
+                }
+            },
+            nullptr, nullptr, false);
+        const auto& rules = *ext::service_ref<hooks::combat_rules>(*services);
+        combat::ship_holder held{ship_systems::gifted(hit_table)};
+        core::msc_lcg rng(3);
+        layered_hits = layered_ship_hits = 0;
+        rules.ship_hit(*held, 3, combat::hit_effect::breaks, 4, rng);
+        EXPECT_EQ(layered_hits, 1) << ship_layer_above;
+        EXPECT_EQ(layered_ship_hits, 1) << ship_layer_above;
+        // (A ship's hit by a layer asked for it is not left asking later hits to the wrong layer.)
+        rules.ship_hit(*held, 3, combat::hit_effect::breaks, 4, rng);
+        EXPECT_EQ(layered_hits, 2) << ship_layer_above;
+        EXPECT_EQ(layered_ship_hits, 2) << ship_layer_above;
+    }
 }
 
 TEST(ship_model, a_new_game_carries_the_starting_goods_with_the_new_ships_spares_as_one_store) {
@@ -1207,11 +1295,28 @@ TEST(ship_shape, the_roles_are_read_strictly_and_bounded) {
               std::string::npos);
     EXPECT_NE(bad(R"({"turret": {"bay": "lance", "cooled": 1}})"), "");
     EXPECT_NE(bad(R"({"weapon_jam": {"bay": "lance", "socket": 0, "part": "fuel"}})"), "");
+    // A part a socket does not take cannot jam, and one no barrel takes cannot make a heavy bolt.
+    const auto jam = bad(R"({"weapon_jam": {"bay": "lance", "socket": 0, "part": "eye"}})");
+    EXPECT_NE(jam.find("\"eye\""), std::string::npos);
+    EXPECT_NE(jam.find("socket 0 of bay \"lance\""), std::string::npos);
+    const auto heavy = bad(R"({"turret": {"bay": "lance", "heavy": ["vane"]}})");
+    EXPECT_NE(heavy.find("\"vane\""), std::string::npos);
+    EXPECT_NE(heavy.find("bay \"lance\""), std::string::npos);
     EXPECT_NE(bad(R"({"gauges": ["gone"]})"), "");
     EXPECT_NE(bad(R"({"gauges": [3]})"), "");
     EXPECT_NE(bad(R"({"lights": [{"bay": "drive", "socket": 4}]})"), "");
     EXPECT_NE(bad(R"({"refit": {"bays": ["gone"]}})"), "");
     EXPECT_NE(bad(R"({"refit": {"spares": ["ice"]}})"), "");
+    // A list names each place or part once.
+    EXPECT_NE(bad(R"({"lights": [{"bay": "drive", "socket": 1}, {"bay": "drive", "socket": 1}]})")
+                  .find("given twice"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"turret": {"bay": "lance", "heavy": ["eye", "eye"]}})").find("given twice"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"refit": {"bays": ["power", "power"]}})").find("given twice"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"refit": {"spares": ["coil", "coil"]}})").find("given twice"),
+              std::string::npos);
     EXPECT_NE(bad(R"({"colour": 1})"), "");
     // Counts are bounded.
     std::string gauges = R"({"gauges": [)";

@@ -215,6 +215,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
         auto& cargo = world_.get<trade::ship_cargo>(player);
         for (std::size_t slot = 0;
              slot < cargo.goods.components.size() && slot < items.fitted_count(); ++slot) {
+            if (items.fitted_item(slot) == items.currency_item())
+                continue; // (the money stays in the hold)
             const auto item = static_cast<std::size_t>(items.fitted_item(slot));
             const long long both = static_cast<long long>(ship->spares[item]) +
                                    std::max<long long>(cargo.goods.components[slot], 0);

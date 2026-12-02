@@ -38,7 +38,8 @@ public:
     virtual int ship_hit(combat::ship_model& ship, species_number species, hit_effect effect,
                          int amount, core::rng& rng) const {
         if (auto* const original = ship.systems())
-            return systems_hit(*original, species, effect, amount, rng);
+            return (dispatch_top() ? *dispatch_top() : *this)
+                .systems_hit(*original, species, effect, amount, rng);
         return ship.hit(effect, amount, rng);
     }
 
@@ -46,6 +47,16 @@ public:
     /// the game's data says of the species.
     virtual approach_rules approach(species_number species,
                                     const approach_rules& standard) const = 0;
+
+protected:
+    /// The layer a hit on a ship was first given to, while `ship_hit` is passed down through
+    /// decorators (null otherwise): the ship of the original games is at last hit by that layer's
+    /// `systems_hit`, so a layer that changes only that is asked for it however many layers lie
+    /// beneath it, and a lower layer's own `ship_hit` is reached all the same.
+    static const combat_rules*& dispatch_top() {
+        thread_local const combat_rules* top = nullptr;
+        return top;
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -64,9 +75,18 @@ public:
     }
     int ship_hit(combat::ship_model& ship, species_number species, hit_effect effect, int amount,
                  core::rng& rng) const override {
-        // (A layer that changes only the original ship's hits is asked for them there.)
-        if (auto* const original = ship.systems())
-            return systems_hit(*original, species, effect, amount, rng);
+        // (The hit goes down to the layer that has its own `ship_hit`, or to the rules at the
+        // bottom, which ask the first layer's `systems_hit` of the original ship.)
+        struct top_guard {
+            const combat_rules*& top;
+            bool set;
+            ~top_guard() {
+                if (set)
+                    top = nullptr;
+            }
+        } guard{dispatch_top(), dispatch_top() == nullptr};
+        if (guard.set)
+            guard.top = this;
         return next_->ship_hit(ship, species, effect, amount, rng);
     }
     approach_rules approach(species_number species, const approach_rules& standard) const override {

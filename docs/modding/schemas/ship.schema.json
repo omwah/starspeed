@@ -46,7 +46,7 @@
       "properties": {
         "navigator": {"description": "The socket whose working part the emergency spindrive needs. Default: none is needed.", "allOf": [{"type": "object", "required": ["bay", "socket"], "properties": {"bay": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, "socket": {"type": "integer", "minimum": 0, "maximum": 63}}, "additionalProperties": false}]},
         "gauges": {"description": "The bay each bar of the cockpit's gauges shows the working share of, one for each bar (null: never dark). Default: bar i shows bay i.", "type": "array", "maxItems": 16, "items": {"oneOf": [{"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, {"type": "null"}]}},
-        "lights": {"description": "The socket each light on the cockpit's panels shows, in the panels' order. Default: the sockets in order, bay by bay.", "type": "array", "maxItems": 256, "items": {"type": "object", "required": ["bay", "socket"], "properties": {"bay": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, "socket": {"type": "integer", "minimum": 0, "maximum": 63}}, "additionalProperties": false}},
+        "lights": {"description": "The socket each light on the cockpit's panels shows, in the panels' order. Default: the sockets in order, bay by bay.", "type": "array", "uniqueItems": true, "maxItems": 256, "items": {"type": "object", "required": ["bay", "socket"], "properties": {"bay": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, "socket": {"type": "integer", "minimum": 0, "maximum": 63}}, "additionalProperties": false}},
         "turret": {
           "description": "The turret's barrels: the first four sockets of a bay. Default: the ship has no turret.",
           "type": "object", "required": ["bay"],
@@ -54,7 +54,7 @@
             "bay": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
             "volley": {"description": "How many barrels fire at a time: 1 one after another, 2 two at a time, 3 all (default 1).", "type": "integer", "minimum": 1, "maximum": 3},
             "cooled": {"description": "Whether a barrel never runs hot (default false).", "type": "boolean"},
-            "heavy": {"description": "Items that make a barrel fire the heavier bolt.", "type": "array", "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}}
+            "heavy": {"description": "Items that make a barrel fire the heavier bolt.", "type": "array", "uniqueItems": true, "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}}
           },
           "additionalProperties": false
         },
@@ -68,8 +68,8 @@
           "description": "What a refit clears when a conversation counts what the ship carries and does not fit: parts of these bays that are fitted and do not work, and spares of these items. Default: nothing.",
           "type": "object",
           "properties": {
-            "bays": {"type": "array", "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}},
-            "spares": {"type": "array", "maxItems": 64, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}}
+            "bays": {"type": "array", "uniqueItems": true, "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}},
+            "spares": {"type": "array", "uniqueItems": true, "maxItems": 64, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}}
           },
           "additionalProperties": false
         }

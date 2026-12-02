@@ -795,8 +795,15 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_lights))
                 throw std::runtime_error("\"lights\" must list at most " +
                                          std::to_string(ship_shape::most_lights) + " sockets");
-            for (const auto& at : list)
-                roles.lights.push_back(place_of(at, "a light"));
+            for (const auto& at : list) {
+                const auto place = place_of(at, "a light");
+                if (std::find(roles.lights.begin(), roles.lights.end(), place) !=
+                    roles.lights.end())
+                    throw std::runtime_error(
+                        "the light of socket " + std::to_string(place.socket) + " of bay \"" +
+                        made.bays[static_cast<std::size_t>(place.bay)].name + "\" is given twice");
+                roles.lights.push_back(place);
+            }
         }
         if (in.contains("turret")) {
             const auto& t = in.at("turret");
@@ -816,8 +823,13 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                     list.size() > static_cast<std::size_t>(ship_shape::most_heavy))
                     throw std::runtime_error("\"heavy\" must list at most " +
                                              std::to_string(ship_shape::most_heavy) + " items");
-                for (const auto& id : list)
+                for (const auto& id : list) {
                     turret.heavy.push_back(item_id_of(id, "heavy"));
+                    if (std::count(turret.heavy.begin(), turret.heavy.end(), turret.heavy.back()) >
+                        1)
+                        throw std::runtime_error("the heavy part \"" + turret.heavy.back() +
+                                                 "\" is given twice");
+                }
             }
             roles.turret = std::move(turret);
         }
@@ -839,8 +851,14 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                     list.size() > static_cast<std::size_t>(ship_shape::most_bays))
                     throw std::runtime_error("\"bays\" of the refit must list at most " +
                                              std::to_string(ship_shape::most_bays) + " bays");
-                for (const auto& name : list)
-                    roles.refit.bays.push_back(bay_number(name_of(name, "bays")));
+                for (const auto& name : list) {
+                    const int bay = bay_number(name_of(name, "bays"));
+                    if (std::find(roles.refit.bays.begin(), roles.refit.bays.end(), bay) !=
+                        roles.refit.bays.end())
+                        throw std::runtime_error("the bay \"" + name.get<std::string>() +
+                                                 "\" of the refit is given twice");
+                    roles.refit.bays.push_back(bay);
+                }
             }
             if (r.contains("spares")) {
                 const auto& list = r.at("spares");
@@ -849,8 +867,13 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                     throw std::runtime_error("\"spares\" of the refit must list at most " +
                                              std::to_string(ship_shape::most_refit_spares) +
                                              " items");
-                for (const auto& id : list)
+                for (const auto& id : list) {
                     roles.refit.spares.push_back(item_id_of(id, "spares"));
+                    if (std::count(roles.refit.spares.begin(), roles.refit.spares.end(),
+                                   roles.refit.spares.back()) > 1)
+                        throw std::runtime_error("the spare \"" + roles.refit.spares.back() +
+                                                 "\" of the refit is given twice");
+                }
             }
         }
     }

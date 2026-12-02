@@ -6,6 +6,7 @@
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 namespace starspeed::games::common {
@@ -209,22 +210,27 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // (One cell for each part the ship fits, however many there are: at most what a count
         // of spares may be.)
         const auto& items = *data().items;
-        const auto fitted = items.fitted_count();
-        std::vector<std::int16_t> cells(fitted);
+        // (The money is not a part: it has no cell, and stays in the hold.)
+        std::vector<std::size_t> cell_item; // the item number of each cell
         std::array<std::size_t, trade::component_count> places{};
-        for (std::size_t i = 0; i < fitted; ++i) {
+        for (std::size_t i = 0; i < items.fitted_count(); ++i) {
+            const auto item = static_cast<std::size_t>(items.fitted_item(i));
+            const bool money = items.fitted_item(i) == items.currency_item();
             if (i < places.size())
-                places[i] = i;
-            cells[i] = static_cast<std::int16_t>(
-                ship.spares[static_cast<std::size_t>(items.fitted_item(i))]);
+                places[i] = money ? items.fitted_count() : cell_item.size();
+            if (!money)
+                cell_item.push_back(item);
         }
+        std::vector<std::int16_t> cells(cell_item.size());
+        for (std::size_t i = 0; i < cells.size(); ++i)
+            cells[i] = static_cast<std::int16_t>(ship.spares[cell_item[i]]);
         const ship_stores stores{cargo, hold, cells, places};
         if (after)
             mirror->store(values, stores);
         else
             mirror->load(values, stores);
-        for (std::size_t i = 0; i < fitted; ++i)
-            ship.spares[static_cast<std::size_t>(items.fitted_item(i))] =
+        for (std::size_t i = 0; i < cells.size(); ++i)
+            ship.spares[cell_item[i]] =
                 std::clamp<int>(cells[i], 0, combat::ship_shape::most_count);
     };
     sync(false);
@@ -620,9 +626,10 @@ void campaign::hold_into_spares() {
             if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
                 for (std::size_t slot = 0;
                      slot < cargo->goods.components.size() && slot < items.fitted_count(); ++slot)
-                    ship->spares[static_cast<std::size_t>(items.fitted_item(slot))] =
-                        std::clamp(static_cast<int>(cargo->goods.components[slot]), 0,
-                                   combat::ship_shape::most_count);
+                    if (items.fitted_item(slot) != items.currency_item()) // (the money is no part)
+                        ship->spares[static_cast<std::size_t>(items.fitted_item(slot))] =
+                            std::clamp(static_cast<int>(cargo->goods.components[slot]), 0,
+                                       combat::ship_shape::most_count);
         return;
     }
     for (const auto p : world_.view<player_tag>())
@@ -639,8 +646,9 @@ void campaign::spares_into_hold() {
             if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
                 for (std::size_t slot = 0;
                      slot < cargo->goods.components.size() && slot < items.fitted_count(); ++slot)
-                    cargo->goods.components[slot] =
-                        ship->spares[static_cast<std::size_t>(items.fitted_item(slot))];
+                    if (items.fitted_item(slot) != items.currency_item()) // (the money is no part)
+                        cargo->goods.components[slot] =
+                            ship->spares[static_cast<std::size_t>(items.fitted_item(slot))];
         return;
     }
     for (const auto p : world_.view<player_tag>())

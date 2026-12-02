@@ -130,6 +130,17 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
             auto number = fitted_item(items, id, "the turret's heavy parts");
             if (!number)
                 return core::fail(number.error().code, number.error().message);
+            // (The heavy bolt is fired by a part a barrel holds: one of the first four sockets.)
+            const auto& sockets = out.bays[static_cast<std::size_t>(role.turret->bay)].sockets;
+            bool takes = false;
+            for (std::size_t s = 0; s < sockets.size() && s < 4; ++s)
+                takes = takes || std::find(sockets[s].takes.begin(), sockets[s].takes.end(),
+                                           *number) != sockets[s].takes.end();
+            if (!takes)
+                return core::fail(
+                    core::errc::invalid,
+                    "the turret's heavy part \"" + id + "\" is taken by no barrel of bay \"" +
+                        out.bays[static_cast<std::size_t>(role.turret->bay)].name + "\"");
             out.heavy_parts.push_back(*number);
         }
     }
@@ -139,6 +150,16 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
         auto number = fitted_item(items, role.weapon_jam->part, "the jamming of weapons");
         if (!number)
             return core::fail(number.error().code, number.error().message);
+        const auto& takes = out.bays[static_cast<std::size_t>(role.weapon_jam->at.bay)]
+                                .sockets[static_cast<std::size_t>(role.weapon_jam->at.socket)]
+                                .takes;
+        if (std::find(takes.begin(), takes.end(), *number) == takes.end())
+            return core::fail(core::errc::invalid,
+                              "the jamming of weapons is by \"" + role.weapon_jam->part +
+                                  "\", which socket " + std::to_string(role.weapon_jam->at.socket) +
+                                  " of bay \"" +
+                                  out.bays[static_cast<std::size_t>(role.weapon_jam->at.bay)].name +
+                                  "\" does not take");
         out.jam_part = *number;
     }
     for (const int bay : role.refit.bays)
