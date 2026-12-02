@@ -24,8 +24,6 @@ public:
           captures_(captures), place_(place) {}
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    void old_draw(screen_context& ctx);
-    bool old_path = false; ///< (temporary: draws as before the layout)
     bool captures_mouse() const override { return captures_; }
     bool keeps_layout() const override { return true; }
 

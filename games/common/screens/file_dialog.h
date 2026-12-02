@@ -42,9 +42,6 @@ public:
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    screen_action old_update(screen_context& ctx);
-    void old_draw(screen_context& ctx);
-    bool old_path = false; ///< (temporary: draws and runs as before the layout)
     const std::string& typed() const { return typed_; }
     std::size_t selected() const { return selected_; }
 

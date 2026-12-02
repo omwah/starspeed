@@ -8,14 +8,6 @@
 namespace starspeed::games::screens {
 
 namespace {
-// (Temporary: the values the page had before its layout.)
-constexpr int old_view_x = cockpit_panel::window_x + 8;
-constexpr int old_view_w = mod_page_screen::columns * mod_page_screen::cell_width;
-constexpr int old_title_y = 5, old_rule_y = 14, old_first_y = 18;
-constexpr int old_green = 0x13, old_white = 0x0F;
-constexpr int old_arrow_x = old_view_x + old_view_w + 3, old_arrow_above_y = old_first_y + 1,
-              old_arrow_below_y =
-                  old_first_y + (mod_page_screen::rows - 1) * mod_page_screen::row_height + 1;
 
 /// `text` cut to fit `width` pixels, ending in the mark when something was cut.
 std::string cut(render::renderer& r, const content::font& font, std::string text, int width) {
@@ -147,8 +139,6 @@ void mod_page_screen::follow_selection() {
 }
 
 screen_action mod_page_screen::update(screen_context& ctx) {
-    if (old_path)
-        return old_update(ctx);
     if (panel_)
         panel_->tick();
     const auto& pl = assets_.layout.page;
@@ -226,8 +216,6 @@ screen_action mod_page_screen::update(screen_context& ctx) {
 }
 
 void mod_page_screen::draw(screen_context& ctx) {
-    if (old_path)
-        return old_draw(ctx);
     auto& r = ctx.renderer;
     const auto& pl = assets_.layout.page;
     r.set_palette(0, assets_.palette.colors);
@@ -297,8 +285,6 @@ void mod_page_screen::draw(screen_context& ctx) {
 }
 
 int mod_page_screen::arrow_at(int x, int y) const {
-    if (old_path)
-        return old_arrow_at(x, y);
     const auto& pl = assets_.layout.page;
     const int arrow_x = pl.view_x + view_width() + pl.arrow_gap;
     const int above = pl.first_y + 1, below = pl.first_y + (pl.rows - 1) * pl.row_height + 1;
@@ -339,161 +325,6 @@ void mod_page_screen::keep_selection_shown() {
             return;
         }
     }
-}
-
-screen_action mod_page_screen::old_update(screen_context& ctx) {
-    panel_->tick();
-    // (What a page opened from this one did may show here.)
-    if (!shown_ || std::exchange(covered_, false)) {
-        shown_ = true;
-        return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
-    }
-    const auto& in = ctx.input;
-    if (in.pressed("ui.back"))
-        return screen_action::pop();
-    const int shown_rows = static_cast<int>(rows_shown());
-    const auto bottom = laid_.size() > static_cast<std::size_t>(shown_rows)
-                            ? laid_.size() - static_cast<std::size_t>(shown_rows)
-                            : 0;
-    // A click on an arrow head scrolls a row its way, and the wheel three rows a notch; on a list
-    // the line chosen stays on the page.
-    const int arrow =
-        in.code_pressed("mouse:left") ? old_arrow_at(in.pointer_x(), in.pointer_y()) : 0;
-    int scroll = arrow;
-    if (in.code_pressed("mouse:wheel_up"))
-        scroll -= wheel_rows;
-    if (in.code_pressed("mouse:wheel_down"))
-        scroll += wheel_rows;
-    if (scroll < 0)
-        first_ -= std::min(first_, static_cast<std::size_t>(-scroll));
-    if (scroll > 0)
-        first_ = std::min(bottom, first_ + static_cast<std::size_t>(scroll));
-    if (scroll != 0 && content_.what == page_content::kind::list)
-        keep_selection_shown();
-    if (arrow != 0)
-        return screen_action::none(); // (the click takes no line)
-    const bool up = in.pressed("ui.up"), down = in.pressed("ui.down");
-    const bool page_up = in.code_pressed("key:pageup"), page_down = in.code_pressed("key:pagedown");
-    if (content_.what != page_content::kind::list) {
-        const std::size_t step = page_up || page_down ? static_cast<std::size_t>(shown_rows) : 1;
-        if (up || page_up)
-            first_ -= std::min(first_, step);
-        if (down || page_down)
-            first_ = std::min(bottom, first_ + step);
-        return screen_action::none();
-    }
-    const auto count = content_.lines.size();
-    if (count == 0)
-        return screen_action::none();
-    const std::size_t step = page_up || page_down ? rows : 1;
-    if (up || page_up)
-        selected_ -= std::min(selected_, step), follow_selection();
-    if (down || page_down)
-        selected_ = std::min(count - 1, selected_ + step), follow_selection();
-    // The pointer chooses the line it is over, and a click on a line takes it.
-    const int x = in.pointer_x() - old_view_x, y = in.pointer_y() - old_first_y;
-    int under = -1;
-    if (x >= 0 && x < old_view_w && y >= 0 && y / row_height < rows)
-        if (const auto at = first_ + static_cast<std::size_t>(y / row_height); at < laid_.size())
-            under = laid_[at].choice;
-    const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
-    if (under >= 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
-        selected_ = static_cast<std::size_t>(under);
-    if (clicked && under < 0)
-        return screen_action::none();
-    if (!in.pressed("ui.select") || !source_.choose)
-        return screen_action::none();
-    ctx.play(cues::confirm);
-    auto answer = source_.choose(selected_);
-    switch (answer.then) {
-    case page_answer::what::close:
-        return screen_action::pop();
-    case page_answer::what::open:
-        covered_ = answer.next != nullptr;
-        return screen_action::push(std::move(answer.next));
-    case page_answer::what::stay:
-        break;
-    }
-    return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
-}
-
-void mod_page_screen::old_draw(screen_context& ctx) {
-    auto& r = ctx.renderer;
-    r.set_palette(0, assets_.palette.colors);
-    panel_->apply_colours(r);
-    r.clear(0, 0);
-    content::image picture;
-    picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
-    picture.pixels = panel_->compose(assets_.instruments);
-    r.draw_sprite({}, 0, 0, picture);
-    // Colours the picture does not use, for the words.
-    std::array<int, 6> pen{old_green, old_white, old_green, old_green, old_green, old_green};
-    {
-        bool used[192] = {};
-        for (const auto pixel : picture.pixels)
-            if (pixel < 192)
-                used[pixel] = true;
-        static constexpr std::uint8_t shades[][3] = {
-            {63, 16, 16}, {63, 63, 16}, {24, 32, 63}, {32, 32, 32}};
-        std::size_t next = 0;
-        for (int i = 191; i > old_green && next < std::size(shades); --i)
-            if (!used[i]) {
-                const content::rgb colour =
-                    content::palette::from_vga6(shades[next][0], shades[next][1], shades[next][2]);
-                r.set_palette(i, std::span<const content::rgb>(&colour, 1));
-                pen[next++ + 2] = i;
-            }
-    }
-    const auto write = [&](int x, int y, const std::string& text, int colour, bool bold) {
-        render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
-        r.draw_text({}, assets_.font, style, x, y, text);
-        if (bold)
-            r.draw_text({}, assets_.font, style, x + 1, y, text);
-    };
-    const int title_width = r.text_width(assets_.font, content_.title);
-    const int middle = old_view_x + old_view_w / 2;
-    write(middle - title_width / 2, old_title_y, content_.title, old_green, false);
-    r.line({}, {old_green, render::color_op::replace}, middle - title_width / 2 - 2, old_rule_y,
-           middle + title_width / 2 + 2, old_rule_y);
-    int y = old_first_y;
-    const auto draw_row = [&](const row& line, bool chosen) {
-        for (const auto& piece : line.pieces) {
-            const int colour =
-                chosen ? old_white : pen[static_cast<std::size_t>(piece.words.colour)];
-            write(old_view_x + piece.x, y, piece.words.text, colour, piece.words.bold);
-        }
-        y += row_height;
-    };
-    if (heading_)
-        draw_row(*heading_, false);
-    const auto shown_rows = rows_shown();
-    for (std::size_t i = first_; i < laid_.size() && i < first_ + shown_rows; ++i)
-        draw_row(laid_[i], laid_[i].choice >= 0 && laid_[i].choice == static_cast<int>(selected_));
-    // Arrow heads beside the rows say that there is more above or below (a click on one scrolls).
-    const auto arrow = [&](int top, int step) {
-        for (int k = 0; k < 3; ++k) {
-            const int line = top + (step > 0 ? k : 2 - k);
-            r.line({}, {old_white, render::color_op::replace}, old_arrow_x - (2 - k), line,
-                   old_arrow_x + (2 - k), line);
-        }
-    };
-    if (first_ > 0)
-        arrow(old_arrow_above_y, -1);
-    if (first_ + shown_rows < laid_.size())
-        arrow(old_arrow_below_y, 1);
-}
-
-int mod_page_screen::old_arrow_at(int x, int y) const {
-    // (A head is five pixels wide and three high; it can be hit a little beside it.)
-    const auto near = [&](int top) {
-        return x >= old_arrow_x - 4 && x <= old_arrow_x + 4 && y >= top - 3 && y <= top + 5;
-    };
-    if (first_ > 0 && near(old_arrow_above_y))
-        return -1;
-    if (first_ + rows_shown() < laid_.size() && near(old_arrow_below_y))
-        return 1;
-    return 0;
 }
 
 } // namespace starspeed::games::screens

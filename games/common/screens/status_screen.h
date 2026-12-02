@@ -58,8 +58,6 @@ public:
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    void old_draw(screen_context& ctx);
-    bool old_path = false; ///< (temporary: draws as before the layout)
     bool captures_mouse() const override { return true; }
 
 private:

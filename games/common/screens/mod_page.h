@@ -63,10 +63,7 @@ struct page_source {
 /// Words wrap, and the page scrolls up and down. Escape leaves it.
 class mod_page_screen final : public screen {
 public:
-    /// The width of a cell and the height of a row of the grid, in the picture's pixels.
-    static constexpr int cell_width = 6, row_height = 9;
-    /// How many cells fit across the view, and how many rows below the title.
-    static constexpr int columns = 40, rows = 9;
+    // (The grid's cells and rows, and the view's room, are the layout's: `page_layout`.)
     /// What stands at the end of a table's cell that did not fit.
     static constexpr std::string_view cut_mark = "..";
     /// How many rows a notch of the mouse's wheel scrolls.
@@ -78,9 +75,6 @@ public:
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    screen_action old_update(screen_context& ctx);
-    void old_draw(screen_context& ctx);
-    bool old_path = false; ///< (temporary: draws and runs as before the layout)
 
     /// Words on one row of the laid-out page.
     struct piece {
@@ -107,7 +101,6 @@ private:
     /// The arrow head a click at `x`, `y` (pixels of the picture) is on: -1 the one above, 1 the
     /// one below, 0 none (a head that is not shown is not there to click).
     int arrow_at(int x, int y) const;
-    int old_arrow_at(int x, int y) const;
     /// Rows below the title, and the room across them, as the layout has them.
     std::size_t page_rows() const {
         return static_cast<std::size_t>(std::max(1, assets_.layout.page.rows));

@@ -41,14 +41,10 @@ public:
 
     /// The line (from 1) under the pointer at (x, y) when `count` lines are shown, 0 for none.
     int line_at(int x, int y, int count) const;
-    static int old_line_at(int x, int y, int count);
 
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    screen_action old_update(screen_context& ctx);
-    void old_draw(screen_context& ctx);
-    bool old_path = false; ///< (temporary: draws and runs as before the layout)
     /// The menu's layout.
     const window_pages_layout& page_layout() const { return assets_.layout; }
     bool uses_escape() const override { return has_back_; }
@@ -83,6 +79,11 @@ public:
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
+    /// How many lines the view holds: a longer menu shows this many at a time, turning as the
+    /// choice moves.
+    std::size_t lines_a_page() const {
+        return static_cast<std::size_t>(assets_.layout.menu.lines_a_page);
+    }
     /// Makes room for a seventh line on a page: the title and the lines stand a little higher.
     void set_seven_lines() {
         page_ = static_cast<std::size_t>(assets_.layout.menu.lines_a_page) + 1;
@@ -106,8 +107,6 @@ public:
         capture_fresh_ = true;
     }
     bool capturing() const { return static_cast<bool>(capture_); }
-    /// How many lines the view holds: a longer menu shows this many at a time, turning as the choice moves.
-    static constexpr std::size_t lines_a_page = 6;
     /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
     void add_line(item line, std::function<screen_action()> on_choose);
     /// What Escape does (nothing by default: the original's menus have no way back).

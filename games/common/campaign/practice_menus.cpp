@@ -2,15 +2,11 @@
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
 
+#include <algorithm>
+
 /// The first menu's practice combat and ship viewer for every cluster: the port's own menus, in the look of the
 /// original's.
 namespace starspeed::games::common {
-
-namespace {
-
-constexpr std::size_t aliens_a_page = 6; ///< and below them the line that turns to the next page
-
-} // namespace
 
 std::vector<int> campaign::cluster_species(int cluster) const {
     std::vector<int> species_list;
@@ -49,7 +45,9 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
     const auto species_list = cluster_species(cluster);
     if (!menu_assets(a) || species_list.empty())
         return nullptr;
-    // Seven fit; more than that are shown six at a time.
+    // A page and one line more fit; more than that are shown a page at a time, with the line that
+    // turns to the next page below them.
+    const auto aliens_a_page = static_cast<std::size_t>(std::max(1, a.layout.menu.lines_a_page));
     const bool paged = species_list.size() > aliens_a_page + 1;
     const std::size_t pages = paged ? (species_list.size() + aliens_a_page - 1) / aliens_a_page : 1;
     const std::size_t first = paged ? page * aliens_a_page : 0;

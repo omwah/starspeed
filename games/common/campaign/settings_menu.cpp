@@ -23,11 +23,10 @@ struct line {
 
 std::string on_off(bool on) { return on ? "On" : "Off"; }
 
-constexpr std::size_t line_room = 42; ///< the letters a line of the view holds
-
-/// An action's line: its name and keys, and what else on the same screens has one of them.
+/// An action's line: its name and keys, and what else on the same screens has one of them, in at
+/// most `line_room` letters (what a line of the view holds) where it can be.
 std::string key_line(const ui::action_registry& known, const settings::settings& s,
-                     const std::string& action) {
+                     const std::string& action, std::size_t line_room) {
     auto bound = known.defaults();
     bound.apply_overrides(s.binding_overrides);
     const auto& codes = bound.codes(action);
@@ -106,10 +105,11 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
         if (e.action.starts_with(group))
             actions.push_back(e.action);
     const auto kept = preferences_;
-    const auto items = [known = actions_, kept, actions] {
+    const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));
+    const auto items = [known = actions_, kept, actions, room] {
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& action : actions)
-            out.push_back({key_line(*known, kept->values(), action), true});
+            out.push_back({key_line(*known, kept->values(), action, room), true});
         out.push_back({"Restore defaults", true});
         return out;
     };
