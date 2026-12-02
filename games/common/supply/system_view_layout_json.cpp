@@ -84,6 +84,31 @@ public:
                in_.number(*at, "step", 0, most, out.step, w);
     }
 
+    /// Reads `pointer`: `true` (the places follow the menu's lines), `false` (none), or
+    /// `{"x", "y", "width", "step"}` (the top left of the first line's area, its width, and the
+    /// lines' height: 0 is the font's line height).
+    bool pointer(const json& from, layout& l) {
+        const auto at = from.find("pointer");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'pointer'";
+        if (at->is_boolean()) {
+            if (at->get<bool>())
+                l.pointer = screens::pointer_places_of(l.menu);
+            return true;
+        }
+        layout::pointer_lines out =
+            screens::pointer_places_of(l.menu); // (what is left out follows the menu)
+        if (!in_.keys(*at, {"x", "y", "width", "step"}, w) ||
+            !in_.number(*at, "x", 0, most, out.at.x, w) ||
+            !in_.number(*at, "y", 0, most, out.at.y, w) ||
+            !in_.number(*at, "width", 1, most, out.width, w) ||
+            !in_.number(*at, "step", 0, most, out.step, w))
+            return false;
+        l.pointer = out;
+        return true;
+    }
+
     /// Reads the palette entries at `colours`.
     bool colours(const json& from, layout::colour_roles& out) {
         const auto at = from.find("colours");
@@ -127,7 +152,11 @@ public:
                within(l.deposits.across < w && l.deposits.down < h, "deposits") &&
                inside(l.nothing, "nothing") && inside(l.message, "message") &&
                inside(l.menu.at, "menu") &&
-               within(l.menu.at.x + l.menu.width <= w && l.menu.step < h, "menu");
+               within(l.menu.at.x + l.menu.width <= w && l.menu.step < h, "menu") &&
+               (!l.pointer ||
+                (inside(l.pointer->at, "pointer") &&
+                 within(l.pointer->at.x + l.pointer->width <= w && l.pointer->step < h,
+                        "pointer")));
     }
 
 private:
@@ -146,17 +175,18 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
     if (doc.is_discarded())
         return core::fail(core::errc::invalid, file + ": is not JSON");
     layout l = screens::original_system_view_layout();
-    const bool ok =
-        in.keys(doc,
-                {"space", "shape", "title", "frame", "owner", "status", "position",
-                 "deposits_heading", "deposits", "nothing", "message", "menu", "colours"},
-                "") &&
-        in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
-        r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
-        r.place(doc, "position", l.position) &&
-        r.place(doc, "deposits_heading", l.deposits_heading) && r.deposits(doc, l.deposits) &&
-        r.place(doc, "nothing", l.nothing) && r.place(doc, "message", l.message) &&
-        r.menu(doc, l.menu) && r.colours(doc, l.colours) && r.fits(l);
+    const bool ok = in.keys(doc,
+                            {"space", "shape", "title", "frame", "owner", "status", "position",
+                             "deposits_heading", "deposits", "nothing", "message", "menu",
+                             "pointer", "colours"},
+                            "") &&
+                    in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
+                    r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
+                    r.place(doc, "position", l.position) &&
+                    r.place(doc, "deposits_heading", l.deposits_heading) &&
+                    r.deposits(doc, l.deposits) && r.place(doc, "nothing", l.nothing) &&
+                    r.place(doc, "message", l.message) && r.menu(doc, l.menu) &&
+                    r.pointer(doc, l) && r.colours(doc, l.colours) && r.fits(l);
     if (!ok)
         return std::unexpected(in.error());
     return l;

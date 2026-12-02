@@ -33,7 +33,16 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `nothing` | the word for no deposits | 26, 72 |
 | `message` | what mining said | 20, 132 |
 | `menu` | the first line's words at `x`, `y`; each line `width` across, its bar two units left of the words and one up; the lines `step` apart (0: the font's line height) | 30, 150, 120, 0 |
+| `pointer` | where the pointer is at home on the menu's lines: `true` for the lines' bars, or `x`, `y` (the first line's area), `width` and `step` (0: the font's line height), a key left out following the menu; see below | none |
 | `colours` | palette entries for `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
 
-The page has no places for the pointer: its menu is moved through with the keys. Its words are the game's own and
-are not part of the layout.
+**The pointer.** Unless the record has `pointer`, the page has no places for it: its menu is moved through with the keys,
+as in the original games. With `"pointer": true` each menu line's area is its bar (from two units left of its words
+and one up, `width` across, `step` high), so moving the pointer over a line chooses it and a click takes it, as on the
+other laid-out pages; a click anywhere else does nothing, and a line that cannot be chosen (a dimmed one) is not
+chosen by the pointer either. `{"x": 960, "y": 590, "width": 240, "step": 20}` places the areas apart from the bars
+(each of the four may be left out and then follows the menu), for a page whose lines are drawn over a picture. The keys
+work as before in either case. The areas must lie inside the space, as the menu must. Places and the pointer are in
+the page's units, whatever size the picture is shown at.
+
+Its words are the game's own and are not part of the layout.

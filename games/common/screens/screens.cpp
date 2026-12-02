@@ -199,6 +199,19 @@ void system_screen::mine_next_deposit() {
     }
 }
 
+std::optional<int> system_screen::line_under(int x, int y, int line_height) const {
+    if (!layout_.pointer)
+        return std::nullopt;
+    const auto& p = *layout_.pointer;
+    const int step = p.step > 0 ? p.step : std::max(1, line_height);
+    if (x < p.at.x || x >= p.at.x + p.width || y < p.at.y)
+        return std::nullopt;
+    const int line = (y - p.at.y) / step;
+    if (line >= static_cast<int>(menu_.items().size()))
+        return std::nullopt;
+    return line;
+}
+
 screen_action system_screen::update(screen_context& ctx) {
     if (talked_) {
         // Back from the conversation: if it ended in hostilities ("Fight"), the ship goes into
@@ -213,7 +226,26 @@ screen_action system_screen::update(screen_context& ctx) {
             }
         }
     }
-    switch (menu_.handle(ctx.input)) {
+    auto answer = ui::menu::result::none;
+    bool pointed = false; // (a click took the line under the pointer)
+    if (layout_.pointer) {
+        const auto& in = ctx.input;
+        const auto under = line_under(in.pointer_x(), in.pointer_y(), ctx.line_height);
+        const bool enabled = under && menu_.items()[static_cast<std::size_t>(*under)].enabled;
+        if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
+            menu_.select(*under);
+        // (A click takes only the line it is on.)
+        if (in.code_pressed("mouse:left") && in.pressed("ui.select")) {
+            if (!enabled)
+                return screen_action::none();
+            menu_.select(*under);
+            answer = ui::menu::result::chosen;
+            pointed = true;
+        }
+    }
+    if (!pointed)
+        answer = menu_.handle(ctx.input);
+    switch (answer) {
     case ui::menu::result::back:
         return screen_action::pop();
     case ui::menu::result::chosen:

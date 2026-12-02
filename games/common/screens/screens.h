@@ -151,6 +151,8 @@ private:
     std::string status_;
     entt::entity player() const;
     void mine_next_deposit();
+    /// The line of the menu the pointer's places hold (`x`, `y` in units) of the page, if any.
+    std::optional<int> line_under(int x, int y, int line_height) const;
 };
 
 /// A conversation run from a scripted state machine over a species' dialogue file: the alien's words

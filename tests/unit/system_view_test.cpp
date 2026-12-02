@@ -453,7 +453,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 13u);
+    EXPECT_EQ(top.size(), 14u);
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())
@@ -464,6 +464,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     EXPECT_EQ(keys("frame"), (std::vector<std::string>{"height", "width", "x", "y"}));
     EXPECT_EQ(keys("deposits"), (std::vector<std::string>{"across", "columns", "down", "x", "y"}));
     EXPECT_EQ(keys("menu"), (std::vector<std::string>{"step", "width", "x", "y"}));
+    EXPECT_EQ(keys("pointer"), (std::vector<std::string>{"step", "width", "x", "y"}));
     EXPECT_EQ(keys("colours"), (std::vector<std::string>{"background", "dim", "frame", "highlight",
                                                          "highlight_text", "text"}));
     // Each key the schema names is one the reader takes (and the reader refuses any other).
@@ -489,4 +490,177 @@ TEST(system_view, a_smaller_space_alone_is_refused_naming_the_title) {
     ASSERT_FALSE(read);
     EXPECT_NE(read.error().message.find("layouts/system_view.json: 'title'"), std::string::npos)
         << read.error().message;
+}
+
+namespace {
+
+/// A page of 1280 by 720 with the menu where the wide layout puts it (the bar of line `n` is 200
+/// across from (998, 599 + 18 n)), the pointer on or off, on either renderer.
+struct pointed_page {
+    std::unique_ptr<present::presentation> drawing;
+    world_of_one w{{{4, 2}, {5, 3}}};
+    std::unique_ptr<session> s;
+    int k;
+
+    pointed_page(int per_unit, const std::optional<layout::pointer_lines>& pointer) : k(per_unit) {
+        drawing = per_unit == 1 ? present::make_original_presentation()
+                                : present::make_truecolour_presentation(per_unit, {}, nullptr);
+        s = std::make_unique<session>(test_font(), ui::default_bindings(), content::font{},
+                                      drawing.get());
+        auto made = w.page();
+        auto l = wide_layout();
+        l.pointer = pointer;
+        made->set_layout(l);
+        s->screens().push(std::move(made));
+        s->tick();
+    }
+    /// The pointer moved to (x, y) of the page (in units), and a tick seen.
+    void go(int x, int y) {
+        s->feed({input::input_event::kind::pointer, {}, false, 0, 0});
+        s->tick();
+        s->feed({input::input_event::kind::pointer, {}, false, x * k, y * k});
+        s->tick();
+    }
+    /// Whether the bar of menu line `n` is the one drawn chosen.
+    bool chosen(int n) {
+        s->draw();
+        return s->renderer().get_pixel(0, 998, 599 + 18 * n) == ui::theme{}.highlight;
+    }
+    /// How many deposits have been mined.
+    int mined() {
+        int out = 0;
+        for (const auto slot : w.world.get<system_deposits>(w.systems[0]).slots)
+            out += slot != 0xFF && (slot & 0x10) != 0;
+        return out;
+    }
+};
+
+} // namespace
+
+TEST(system_view_layout,
+     a_pointer_over_the_menu_chooses_a_line_and_a_click_takes_it_on_either_renderer) {
+    for (const int k : {1, 2}) {
+        pointed_page p(k, screens::pointer_places_of(wide_layout().menu));
+        EXPECT_TRUE(p.chosen(2)) << k << " (the first line that can be chosen is mine)";
+        EXPECT_EQ(p.mined(), 0);
+        // Over the last line, the bar follows; it is not taken until it is clicked.
+        p.go(1100, 600 + 18 * 5 + 3);
+        EXPECT_TRUE(p.chosen(5)) << k;
+        EXPECT_FALSE(p.chosen(2)) << k;
+        // Both ends of the area, and just outside it, belong or not.
+        p.go(998, 600 + 18 * 2);
+        EXPECT_TRUE(p.chosen(2)) << k;
+        p.go(997, 600 + 18 * 5);
+        EXPECT_TRUE(p.chosen(2)) << k << " (one unit left of the bars)";
+        p.go(1197, 599 + 18 * 5);
+        EXPECT_TRUE(p.chosen(5)) << k;
+        p.go(1198, 600 + 18 * 2);
+        EXPECT_TRUE(p.chosen(5)) << k << " (one unit right of the bars)";
+        // A dimmed line (talk) is not chosen by the pointer, and a click on it does nothing.
+        p.go(1100, 600 + 3);
+        EXPECT_TRUE(p.chosen(5)) << k;
+        p.s->tap("mouse:left");
+        EXPECT_FALSE(p.s->screens().empty()) << k;
+        EXPECT_EQ(p.mined(), 0);
+        // A click beside the lines does nothing, though a key is ready to take the chosen line.
+        p.go(100, 100);
+        p.s->tap("mouse:left");
+        EXPECT_FALSE(p.s->screens().empty()) << k;
+        EXPECT_TRUE(p.chosen(5)) << k;
+        // A click on the mining line mines, and the screen stays; one on LEAVE leaves.
+        p.go(1100, 600 + 18 * 2 + 5);
+        p.s->tap("mouse:left");
+        EXPECT_EQ(p.mined(), 1) << k;
+        EXPECT_FALSE(p.s->screens().empty()) << k;
+        p.go(1100, 600 + 18 * 5 + 5);
+        p.s->tap("mouse:left");
+        EXPECT_TRUE(p.s->screens().empty()) << k;
+    }
+}
+
+TEST(system_view_layout, the_keys_work_as_before_when_there_are_places_for_the_pointer) {
+    pointed_page p(1, screens::pointer_places_of(wide_layout().menu));
+    p.s->tap("key:return");
+    EXPECT_EQ(p.mined(), 1);
+    for (int i = 0; i < 3; ++i)
+        p.s->tap("key:down");
+    EXPECT_TRUE(p.chosen(5));
+    p.s->tap("key:return");
+    EXPECT_TRUE(p.s->screens().empty());
+}
+
+TEST(system_view_layout, without_places_for_the_pointer_it_does_nothing_as_in_the_original_games) {
+    for (const int k : {1, 2}) {
+        pointed_page p(k, std::nullopt);
+        p.go(1100, 600 + 18 * 5 + 5);
+        EXPECT_TRUE(p.chosen(2)) << k;
+        // (A click is the select key's, as ever: it takes the line the keys chose, wherever the
+        // pointer is.)
+        p.s->tap("mouse:left");
+        EXPECT_FALSE(p.s->screens().empty()) << k;
+        EXPECT_EQ(p.mined(), 1);
+        EXPECT_TRUE(p.chosen(2)) << k;
+    }
+    EXPECT_FALSE(screens::original_system_view_layout().pointer);
+}
+
+TEST(system_view_layout, places_given_apart_from_the_bars_are_the_ones_the_pointer_has) {
+    // Areas 60 across from (100, 100), 20 high: the lines' bars are not places.
+    for (const int k : {1, 2}) {
+        pointed_page p(k, layout::pointer_lines{{100, 100}, 60, 20});
+        p.go(1100, 600 + 18 * 5 + 5);
+        EXPECT_TRUE(p.chosen(2)) << k << " (the bars are not places)";
+        p.go(130, 100 + 20 * 5 + 19);
+        EXPECT_TRUE(p.chosen(5)) << k;
+        p.go(130, 100 + 20 * 6);
+        p.s->tap("mouse:left"); // (beyond the sixth line)
+        EXPECT_FALSE(p.s->screens().empty()) << k;
+        p.go(130, 100 + 20 * 2);
+        p.s->tap("mouse:left");
+        EXPECT_EQ(p.mined(), 1) << k;
+    }
+    // A step of none is the screens' line height (9 units).
+    pointed_page p(1, layout::pointer_lines{{100, 100}, 60, 0});
+    p.go(130, 100 + 9 * 2 + 1);
+    p.s->tap("mouse:left");
+    EXPECT_EQ(p.mined(), 1);
+}
+
+TEST(system_view_layout, reads_the_places_of_the_pointer_and_refuses_what_is_wrong_with_them) {
+    const auto menu = R"("menu": {"x": 53, "y": 157, "width": 131, "step": 13})";
+    EXPECT_FALSE(read("{}")->pointer);
+    EXPECT_FALSE(read(R"({"pointer": false})")->pointer);
+    // (true follows the menu, whichever comes first in the file)
+    for (const std::string text : {std::string("{") + menu + R"(, "pointer": true})",
+                                   std::string(R"({"pointer": true, )") + menu + "}"}) {
+        const auto r = read(text);
+        ASSERT_TRUE(r) << r.error().message;
+        ASSERT_TRUE(r->pointer);
+        EXPECT_EQ(*r->pointer, (layout::pointer_lines{{51, 156}, 131, 13}));
+        EXPECT_EQ(*r->pointer, screens::pointer_places_of(r->menu));
+    }
+    // (a key left out follows the menu, too)
+    const auto part = read(std::string("{") + menu + R"(, "pointer": {"x": 7}})");
+    ASSERT_TRUE(part) << part.error().message;
+    EXPECT_EQ(*part->pointer, (layout::pointer_lines{{7, 156}, 131, 13}));
+    const auto full = read(R"({"pointer": {"x": 1, "y": 2, "width": 3, "step": 4}})");
+    ASSERT_TRUE(full) << full.error().message;
+    EXPECT_EQ(*full->pointer, (layout::pointer_lines{{1, 2}, 3, 4}));
+
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"({"pointer": 3})", "'pointer'"},
+        {R"({"pointer": "yes"})", "'pointer'"},
+        {R"({"pointer": {"z": 1}})", "'pointer': there is nothing called 'z'"},
+        {R"({"pointer": {"width": 0}})", "'pointer': 'width' must be a whole number from 1"},
+        {R"({"pointer": {"x": -1}})", "'pointer': 'x' must be a whole number from 0"},
+        {R"({"pointer": {"x": 320}})", "'pointer': lies outside the space (320 by 200)"},
+        {R"({"pointer": {"x": 300, "width": 40}})",
+         "'pointer': goes beyond the space (320 by 200)"},
+    };
+    for (const auto& [text, why] : cases) {
+        const auto r = read(text);
+        ASSERT_FALSE(r) << text;
+        EXPECT_NE(r.error().message.find("layouts/system_view.json: " + why), std::string::npos)
+            << text << ": " << r.error().message;
+    }
 }

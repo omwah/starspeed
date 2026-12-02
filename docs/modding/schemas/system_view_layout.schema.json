@@ -57,6 +57,17 @@
         "step": {"$ref": "#/$defs/coordinate"}
       }
     },
+    "pointer": {
+      "description": "Where the pointer is at home on the menu's lines, which then it chooses as it moves over them and takes with a click. true: the lines' bars (two units left of the words and one up, `width` across, `step` high). Or the first line's area at x, y, `width` across, `step` high (0: the font's line height); a key left out follows the menu. Left out or false (the original games'): the page has no places for the pointer.",
+      "type": ["boolean", "object"],
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "step": {"$ref": "#/$defs/coordinate"}
+      }
+    },
     "colours": {
       "description": "Palette entries by what they colour; one left out is the toolkit's own.",
       "type": "object",

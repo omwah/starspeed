@@ -35,6 +35,10 @@ struct system_view_layout {
         int width = 0, step = 0;
         friend constexpr bool operator==(const menu_lines&, const menu_lines&) = default;
     };
+    /// The places the pointer has on the menu: a row of lines whose areas start at `at` (their top
+    /// left), each `width` across and `step` high (0: the font's line height), the lines one under
+    /// another. Moving the pointer over a line chooses it, and a click on it takes it.
+    using pointer_lines = menu_lines;
     /// Palette entries by what they colour; one not given is the toolkit's own.
     struct colour_roles {
         std::optional<render::color_index> background; ///< the page behind everything
@@ -54,8 +58,18 @@ struct system_view_layout {
     place nothing; ///< what is written when there are no deposits
     place message; ///< what mining said
     menu_lines menu;
+    /// Where the pointer is at home on the menu's lines; none (the original games'): the page is
+    /// moved through with keys alone.
+    std::optional<pointer_lines> pointer;
     colour_roles colours;
 };
+
+/// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it
+/// (two units left of the words and one up, `width` across, `step` high).
+constexpr system_view_layout::pointer_lines
+pointer_places_of(const system_view_layout::menu_lines& menu) {
+    return {{menu.at.x - 2, menu.at.y - 1}, menu.width, menu.step};
+}
 
 /// The original games' system view: 320 by 200 tall units, in the toolkit's colours.
 constexpr system_view_layout original_system_view_layout() {
