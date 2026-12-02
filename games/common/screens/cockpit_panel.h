@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/content.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/screens/cockpit_compositor.h"
@@ -55,7 +56,8 @@ public:
     void tick() { blink_.step(); }
     /// One frame of the game's loop: the glow moves along.
     void frame() { glow_.step(); }
-    void refresh_lights(const combat::ship_systems& ship);
+    /// Paints the panels' lights as the ship shows them (see `ship_model::light_at`).
+    void refresh_lights(const combat::ship_model& ship);
 
     /// The picture with the lights as last refreshed and the meter, the missiles and the gauges as
     /// `readings` has them, the view and the bar under it cleared.

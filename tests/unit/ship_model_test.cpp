@@ -1,6 +1,7 @@
 // The player's ship behind the ship model: the original games' ship answers through the interface
 // exactly as its own routines do, and a ship of a game's own shape (`rules/ship.json`) fights, is
 // hit, pays a demand and is saved and read back, with the arithmetic of the game's ship rules.
+#include "cockpit_test_assets.h"
 #include "core/rng.h"
 #include "ext/context.h"
 #include "ext/event_bus.h"
@@ -17,6 +18,10 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/ship_rules.h"
 #include "games/common/pack/pack_game.h"
+#include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/cockpit_panel.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -452,6 +457,14 @@ TEST(ship_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
     EXPECT_EQ(socket.at("takes").at("maxItems"), combat::ship_shape::most_takes);
     EXPECT_EQ(socket.at("repeat").at("maximum"), combat::ship_shape::most_sockets_in_bay);
     EXPECT_EQ(props.at("hit_table").at("maxItems"), combat::ship_shape::most_hit_table);
+    const auto& roles = props.at("roles").at("properties");
+    EXPECT_EQ(roles.at("gauges").at("maxItems"), combat::ship_shape::most_gauges);
+    EXPECT_EQ(roles.at("lights").at("maxItems"), combat::ship_shape::most_lights);
+    EXPECT_EQ(roles.at("turret").at("properties").at("heavy").at("maxItems"),
+              combat::ship_shape::most_heavy);
+    EXPECT_EQ(roles.at("refit").at("properties").at("spares").at("maxItems"),
+              combat::ship_shape::most_refit_spares);
+    EXPECT_EQ(roles.size(), 6u);
     EXPECT_EQ(props.at("new_ship").at("properties").at("plating").at("maximum"),
               combat::ship_shape::most_count);
 }
@@ -965,6 +978,317 @@ TEST(ship_model, a_new_game_carries_the_starting_goods_with_the_new_ships_spares
     EXPECT_EQ(g.ships().player_model().declared()->spares[0], 7);
     g.game->start_new_game(1);
     EXPECT_EQ(g.ships().player_model().declared()->spares[0], 7);
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the cockpit and the talks read of the ship that depends on which place does what.
+
+/// The reads as the program made them from the original ship's bytes before the ship model
+/// answered them (old, to be compared with the new).
+namespace old_reads {
+
+std::array<int, 2> light(const ship_systems& s, int i) {
+    struct group {
+        int count;
+        std::uint16_t fitted, stamp, working;
+    };
+    static constexpr group groups[5] = {{13, 106, 132, 119},
+                                        {13, 66, 92, 79},
+                                        {10, 0, 20, 10},
+                                        {7, 146, 160, 153},
+                                        {12, 30, 54, 42}};
+    int light = 0;
+    for (const auto& g : groups)
+        for (int k = 0; k < g.count; ++k, ++light)
+            if (light == i) {
+                const auto at = [&](std::uint16_t base) {
+                    return s.at(static_cast<std::uint16_t>(base + k));
+                };
+                return {(at(g.fitted) != 0) + static_cast<std::int8_t>(at(g.stamp)) * 2,
+                        static_cast<std::int8_t>(at(g.working))};
+            }
+    return {};
+}
+
+int gauge(const ship_systems& s, int bar) {
+    static constexpr std::uint16_t groups[5][2] = {
+        {79, 13}, {153, 7}, {42, 12}, {119, 13}, {10, 10}};
+    int total = 0;
+    for (int c = 0; c < groups[bar][1]; ++c)
+        total += static_cast<std::int8_t>(s.at(static_cast<std::uint16_t>(groups[bar][0] + c)));
+    return total;
+}
+
+std::int64_t parts(const ship_systems& s) {
+    std::int64_t count = 0;
+    for (std::size_t i = 0; i < 12; ++i)
+        if (s.raw[66 + i] != 0 && s.raw[66 + 26 + i] == 0)
+            ++count;
+    for (std::size_t i = 0; i < 13; ++i) {
+        const auto present = 146 + i < s.raw.size() ? s.raw[146 + i] : 0;
+        const auto fitted = 160 + i < s.raw.size() ? s.raw[160 + i] : 0;
+        if (present != 0 && fitted == 0)
+            ++count;
+    }
+    return count;
+}
+
+std::int64_t kept(const ship_systems& s, bool want_cleared) {
+    struct table {
+        std::size_t at, fitted_at, count;
+        bool cleared;
+    };
+    constexpr table tables[] = {{0, 20, 10, false},
+                                {30, 24, 12, false},
+                                {66, 26, 13, true},
+                                {106, 26, 13, false},
+                                {146, 14, 7, true}};
+    std::int64_t count = 0;
+    for (const auto& t : tables)
+        if (t.cleared == want_cleared)
+            for (std::size_t i = 0; i < t.count; ++i)
+                if (s.raw[t.at + i] != 0 && s.raw[t.at + t.fitted_at + i] == 0)
+                    ++count;
+    for (std::size_t k = 0; k < s.spares.size(); ++k)
+        if ((k == 3 || k == 8 || k == 14 || k == 25) == want_cleared)
+            count += s.spares[k];
+    return count;
+}
+
+} // namespace old_reads
+
+TEST(ship_model, the_original_ships_reads_are_what_the_programs_own_code_read_from_its_bytes) {
+    core::msc_lcg rng(77);
+    for (int round = 0; round < 40; ++round) {
+        ship_systems s = ship_systems::gifted(hit_table);
+        for (int i = 0; i < round % 9; ++i)
+            s.hit(round % 3 == 0 ? combat::hit_effect::upsets : combat::hit_effect::breaks, 1 + i,
+                  rng);
+        if (round % 5 == 0)
+            s.jettison(7, rng);
+        if (round % 4 == 1)
+            s.surrender_set();
+        s.spares[9] = static_cast<std::int16_t>(round % 2);
+        s.raw[0x76] = static_cast<std::uint8_t>(round % 3);
+        const combat::original_ship_model model(s);
+        EXPECT_EQ(model.light_count(55), 55);
+        EXPECT_EQ(model.light_count(54), 0);
+        for (int i = 0; i < 55; ++i) {
+            const auto now = model.light_at(i);
+            const auto then = old_reads::light(s, i);
+            EXPECT_EQ(now.state, then[0]) << round << " light " << i;
+            EXPECT_EQ(now.item, then[1]) << round << " light " << i;
+        }
+        for (int bar = 0; bar < 5; ++bar)
+            EXPECT_EQ(model.gauge_total(bar), std::optional<int>(old_reads::gauge(s, bar)));
+        EXPECT_EQ(model.weapon_lock(), s.fitted_at(4, 2));
+        const auto turret = model.turret();
+        EXPECT_EQ(turret.mode, s.at(0x4E));
+        for (int k = 0; k < 4; ++k) {
+            const auto& barrel = turret.barrels[static_cast<std::size_t>(k)];
+            EXPECT_EQ(barrel.present, s.at(static_cast<std::uint16_t>(79 + k)) != 0);
+            EXPECT_EQ(barrel.cooled, s.at(static_cast<std::uint16_t>(74 + k)) != 0);
+            EXPECT_EQ(barrel.heavy, s.at(static_cast<std::uint16_t>(66 + k)) >= 2);
+        }
+        const auto navigator = model.navigator();
+        if (s.at(0x76) != 0) {
+            EXPECT_EQ(navigator, combat::navigator_state::ready);
+        } else {
+            const bool none = s.spares[9] == 0 && s.spares[20] == 0 && s.spares[31] == 0;
+            EXPECT_EQ(navigator, none ? combat::navigator_state::none_spare
+                                      : combat::navigator_state::missing);
+        }
+        EXPECT_EQ(model.unfitted(combat::unfitted_count::parts), old_reads::parts(s));
+        EXPECT_EQ(model.unfitted(combat::unfitted_count::kept), old_reads::kept(s, false));
+        EXPECT_EQ(model.unfitted(combat::unfitted_count::cleared), old_reads::kept(s, true));
+    }
+}
+
+/// The three-bay ship of the tests with roles that put everything somewhere other than where the
+/// original has it.
+std::string ship_with_roles(const std::string& roles) {
+    auto doc = nlohmann::json::parse(ship_text);
+    doc["roles"] = nlohmann::json::parse(roles);
+    return doc.dump();
+}
+
+const char* const roles_text = R"({
+  "navigator": {"bay": "power", "socket": 1},
+  "gauges": ["power", null, "drive"],
+  "lights": [{"bay": "power", "socket": 0}, {"bay": "drive", "socket": 3}],
+  "turret": {"bay": "lance", "volley": 2, "cooled": true, "heavy": ["eye"]},
+  "weapon_jam": {"bay": "lance", "socket": 2, "part": "eye"},
+  "refit": {"bays": ["power"], "spares": ["coil"]}
+})";
+
+TEST(ship_model, a_ship_of_the_games_own_shape_answers_the_cockpits_reads_by_its_roles) {
+    const auto data = game_with(ship_with_roles(roles_text));
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    auto& d = *ship.declared();
+    // The lights: two of the panel's, the sockets the roles name.
+    EXPECT_EQ(ship.light_count(55), 2);
+    EXPECT_EQ(ship.light_count(1), 1);
+    EXPECT_EQ(ship.light_at(0).state, 1);
+    EXPECT_EQ(ship.light_at(0).item, 1);
+    d.bays[2][0].part = -1;
+    d.bays[2][0].hit = true;
+    d.refresh();
+    EXPECT_EQ(ship.light_at(0).state, 2);
+    // The gauges: bar 0 shows the power bay, bar 1 none, bar 2 the drive.
+    EXPECT_EQ(ship.gauge_total(0), std::optional<int>(1));
+    EXPECT_EQ(ship.gauge_total(1), std::nullopt);
+    EXPECT_EQ(ship.gauge_total(2), std::optional<int>(4));
+    EXPECT_EQ(ship.gauge_total(3), std::nullopt);
+    // The turret: the lance bay's first sockets, two at a time, cooled; a socket without a part
+    // has no barrel, and the part named heavy makes a heavy one.
+    auto turret = ship.turret();
+    EXPECT_EQ(turret.mode, 2);
+    EXPECT_TRUE(turret.barrels[0].present);
+    EXPECT_TRUE(turret.barrels[1].present);
+    EXPECT_FALSE(turret.barrels[2].present);
+    EXPECT_FALSE(turret.barrels[3].present);
+    EXPECT_TRUE(turret.barrels[0].cooled);
+    EXPECT_FALSE(turret.barrels[0].heavy);
+    EXPECT_EQ(ship.weapon_lock(), 0);
+    d.bays[1][2].part = 4; // an eye
+    d.refresh();
+    turret = ship.turret();
+    EXPECT_TRUE(turret.barrels[2].present);
+    EXPECT_TRUE(turret.barrels[2].heavy);
+    EXPECT_EQ(ship.weapon_lock(), 2);
+    d.bays[1][2].part = 2; // a lens
+    EXPECT_EQ(ship.weapon_lock(), 1);
+    // The navigator: ready while the socket works; missing with a spare for it or none.
+    EXPECT_EQ(ship.navigator(), combat::navigator_state::ready);
+    d.bays[2][1].part = -1;
+    d.refresh();
+    EXPECT_EQ(ship.navigator(), combat::navigator_state::none_spare);
+    d.spares[3] = 1; // a cell
+    EXPECT_EQ(ship.navigator(), combat::navigator_state::missing);
+    // What a conversation counts: parts of the refit's bay that are fitted and do not work.
+    d.bays[2][0].part = 3;
+    d.bays[2][0].working = false;
+    EXPECT_EQ(ship.unfitted(combat::unfitted_count::parts), 1);
+    EXPECT_EQ(ship.unfitted(combat::unfitted_count::cleared), 1 + 2);  // (and two coils)
+    EXPECT_EQ(ship.unfitted(combat::unfitted_count::kept), 1 + 1 + 3); // (a cell, a lens, plating)
+}
+
+TEST(ship_model, a_ship_that_gives_no_roles_has_the_defaults) {
+    const auto data = game_with(ship_text);
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    // The lights are the sockets in order, bay by bay, and bar `i` shows bay `i`.
+    EXPECT_EQ(ship.light_count(55), 9);
+    EXPECT_EQ(ship.light_count(5), 5);
+    EXPECT_EQ(ship.light_at(4).state, 1); // the lance bay's first socket
+    EXPECT_EQ(ship.light_at(6).state, 0); // its third, empty
+    EXPECT_EQ(ship.gauge_total(1), std::optional<int>(2));
+    EXPECT_EQ(ship.gauge_total(3), std::nullopt);
+    EXPECT_EQ(ship.turret().mode, 0);
+    EXPECT_EQ(ship.weapon_lock(), 0);
+    EXPECT_EQ(ship.navigator(), combat::navigator_state::ready);
+    EXPECT_EQ(ship.unfitted(combat::unfitted_count::cleared), 0);
+    EXPECT_EQ(ship.unfitted(combat::unfitted_count::kept), 1 + 2 + 3); // (spares and plating)
+}
+
+TEST(ship_shape, the_roles_are_read_strictly_and_bounded) {
+    EXPECT_EQ(refusal(ship_with_roles(roles_text)), "");
+    const auto bad = [](const char* roles) { return refusal(ship_with_roles(roles)); };
+    EXPECT_NE(bad(R"({"navigator": {"bay": "gone", "socket": 0}})").find("gone"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"navigator": {"bay": "power", "socket": 2}})").find("socket"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"navigator": {"bay": "power"}})"), "");
+    EXPECT_NE(bad(R"({"turret": {"bay": "lance", "volley": 4}})").find("volley"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"turret": {"bay": "lance", "heavy": ["gone"]}})").find("gone"),
+              std::string::npos);
+    EXPECT_NE(bad(R"({"turret": {"bay": "lance", "cooled": 1}})"), "");
+    EXPECT_NE(bad(R"({"weapon_jam": {"bay": "lance", "socket": 0, "part": "fuel"}})"), "");
+    EXPECT_NE(bad(R"({"gauges": ["gone"]})"), "");
+    EXPECT_NE(bad(R"({"gauges": [3]})"), "");
+    EXPECT_NE(bad(R"({"lights": [{"bay": "drive", "socket": 4}]})"), "");
+    EXPECT_NE(bad(R"({"refit": {"bays": ["gone"]}})"), "");
+    EXPECT_NE(bad(R"({"refit": {"spares": ["ice"]}})"), "");
+    EXPECT_NE(bad(R"({"colour": 1})"), "");
+    // Counts are bounded.
+    std::string gauges = R"({"gauges": [)";
+    for (int i = 0; i <= combat::ship_shape::most_gauges; ++i)
+        gauges += std::string(i ? "," : "") + "null";
+    EXPECT_NE(bad((gauges + "]}").c_str()), "");
+    std::string lights = R"({"lights": [)";
+    for (int i = 0; i <= combat::ship_shape::most_lights; ++i)
+        lights += std::string(i ? "," : "") + R"({"bay": "drive", "socket": 0})";
+    EXPECT_NE(bad((lights + "]}").c_str()), "");
+}
+
+TEST(ship_model, the_panels_lights_and_gauges_show_the_sockets_a_ship_of_its_own_shape_names) {
+    const auto data = game_with(ship_with_roles(roles_text));
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    // A panel of the original's size with two lights in the colour of an empty one.
+    auto picture = std::make_shared<content::image>();
+    picture->width = 320, picture->height = 200;
+    picture->pixels.assign(320 * 200, 0x55);
+    const auto paint = [&](int x) {
+        for (int j = 0; j < 3; ++j)
+            for (int i = 0; i < 3; ++i)
+                picture->pixels[static_cast<std::size_t>((150 + j) * 320 + x + i)] = 73;
+    };
+    paint(4);
+    paint(12);
+    screens::cockpit_panel::assets a;
+    a.picture = picture;
+    a.lights = {{4, 150, 3, 3}, {12, 150, 3, 3}};
+    content::palette colours{};
+    screens::cockpit_panel panel(a, colours);
+    panel.refresh_lights(ship);
+    const auto lit = [&](int x) {
+        return panel.compose({})[static_cast<std::size_t>(151 * 320 + x + 1)];
+    };
+    // Both sockets hold a working part: the bright colour.
+    EXPECT_EQ(lit(4), 174);
+    EXPECT_EQ(lit(12), 174);
+    // The power bay's first socket is knocked out by a hit: the colour of a light that was hit.
+    ship.declared()->bays[2][0].part = -1;
+    ship.declared()->bays[2][0].hit = true;
+    ship.declared()->refresh();
+    panel.refresh_lights(ship);
+    EXPECT_EQ(lit(4), 13);
+    EXPECT_EQ(lit(12), 174);
+    // The gauges: bar 0 shows the power bay, whose working share has fallen to a half.
+    std::array<std::uint8_t, 29> table{};
+    table[0] = 10, table[6] = 20, table[12] = 4, table[18] = 8, table[24] = 2;
+    const auto bars = screens::dark_bars(table, ship);
+    ASSERT_EQ(bars.size(), 1u);
+    EXPECT_EQ(bars[0].h, 4); // half of the bar's height of 8
+    EXPECT_EQ(bars[0].w, 4);
+}
+
+TEST(ship_model, a_cockpit_flies_and_draws_with_a_ship_of_the_games_own_shape) {
+    const auto data = game_with(ship_with_roles(roles_text));
+    const counting_rules rules;
+    auto a = test::cockpit_assets(screens::original_cockpit_layout());
+    a.ship =
+        combat::ship_holder(std::make_unique<combat::declared_ship_model>(data.ship_layout, rules));
+    a.lights = {{4, 150, 3, 3}, {12, 150, 3, 3}};
+    a.options.heavy_cannon_from_fitting = true;
+    screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    // (The original ship's block is not there to read: asking for it is refused, not undefined.)
+    EXPECT_THROW((void)screen.ship(), std::logic_error);
+    EXPECT_NE(screen.ship_model().declared(), nullptr);
+    const auto font = test::block_font();
+    ui::theme theme;
+    input::bindings bindings = ui::default_bindings();
+    input::input_state input{bindings};
+    render::indexed_renderer r(screens::original_cockpit_layout().space);
+    ui::screen_context ctx{r, input, font, theme};
+    for (int i = 0; i < 40; ++i) {
+        (void)screen.update(ctx);
+        screen.draw(ctx);
+    }
+    EXPECT_EQ(screen.ship_model().turret().mode, 2);
 }
 
 } // namespace

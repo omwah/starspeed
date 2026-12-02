@@ -98,6 +98,58 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
                                                        std::to_string(bay) +
                                                        ", which the ship does not have");
     out.hit_table = shape.hit_table;
+    // The roles name places and parts the ship has.
+    out.role = shape.role;
+    const auto& role = shape.role;
+    const auto place_ok = [&](const ship_shape::place& at,
+                              const std::string& what) -> core::result<void> {
+        if (at.bay < 0 || at.bay >= static_cast<int>(out.bays.size()) || at.socket < 0 ||
+            at.socket >= out.socket_count(at.bay))
+            return core::fail(core::errc::invalid, what + " names a socket the ship does not have");
+        return {};
+    };
+    const auto bay_ok = [&](int bay, const std::string& what) -> core::result<void> {
+        if (bay < 0 || bay >= static_cast<int>(out.bays.size()))
+            return core::fail(core::errc::invalid, what + " names a bay the ship does not have");
+        return {};
+    };
+    if (role.navigator)
+        if (auto ok = place_ok(*role.navigator, "the navigator"); !ok)
+            return std::unexpected(ok.error());
+    for (const int bay : role.gauges)
+        if (bay != -1)
+            if (auto ok = bay_ok(bay, "a gauge"); !ok)
+                return std::unexpected(ok.error());
+    for (const auto& at : role.lights)
+        if (auto ok = place_ok(at, "a light"); !ok)
+            return std::unexpected(ok.error());
+    if (role.turret) {
+        if (auto ok = bay_ok(role.turret->bay, "the turret"); !ok)
+            return std::unexpected(ok.error());
+        for (const auto& id : role.turret->heavy) {
+            auto number = fitted_item(items, id, "the turret's heavy parts");
+            if (!number)
+                return core::fail(number.error().code, number.error().message);
+            out.heavy_parts.push_back(*number);
+        }
+    }
+    if (role.weapon_jam) {
+        if (auto ok = place_ok(role.weapon_jam->at, "the jamming of weapons"); !ok)
+            return std::unexpected(ok.error());
+        auto number = fitted_item(items, role.weapon_jam->part, "the jamming of weapons");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        out.jam_part = *number;
+    }
+    for (const int bay : role.refit.bays)
+        if (auto ok = bay_ok(bay, "the refit"); !ok)
+            return std::unexpected(ok.error());
+    for (const auto& id : role.refit.spares) {
+        auto number = fitted_item(items, id, "the refit's spares");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        out.refit_spares.push_back(*number);
+    }
     return out;
 }
 

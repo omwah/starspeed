@@ -52,36 +52,23 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
     light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
 }
 
-void cockpit_panel::refresh_lights(const combat::ship_systems& ship) {
+void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
     // Each fitted item has a light on the panels: dark when nothing is fitted there, dim when it is
-    // fitted but not working, bright when it works, and another colour once it has been hit.
-    if (assets_.lights.size() != 55)
-        return;
-    struct group {
-        int count;
-        std::uint16_t fitted, stamp, working;
-    };
-    static constexpr group groups[5] = {{13, 106, 132, 119},
-                                        {13, 66, 92, 79},
-                                        {10, 0, 20, 10},
-                                        {7, 146, 160, 153},
-                                        {12, 30, 54, 42}};
-    std::size_t light = 0;
-    for (const auto& g : groups) {
-        for (int i = 0; i < g.count; ++i, ++light) {
-            const auto at = [&](std::uint16_t base) { return ship.at(static_cast<std::uint16_t>(base + i)); };
-            const int state = (at(g.fitted) != 0) + static_cast<std::int8_t>(at(g.stamp)) * 2;
-            const int item = static_cast<std::int8_t>(at(g.working));
-            const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
-                                        : state == 1 ? assets_.light_colours[item == 0 ? 1 : 2]
-                                                     : assets_.light_colours[3];
-            auto& now = light_now_[light];
-            if (state == now)
-                continue;
-            const auto& rect = assets_.lights[light];
-            compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
-            now = colour;
-        }
+    // fitted but not working, bright when it works, and another colour once it has been hit. The
+    // ship says which socket each light shows (the original games' has 55).
+    const int driven = ship.light_count(assets_.lights.size());
+    for (int light = 0; light < driven; ++light) {
+        const auto shown = ship.light_at(light);
+        const int state = shown.state;
+        const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
+                                    : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
+                                                 : assets_.light_colours[3];
+        auto& now = light_now_[static_cast<std::size_t>(light)];
+        if (state == now)
+            continue;
+        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
+        compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
+        now = colour;
     }
 }
 

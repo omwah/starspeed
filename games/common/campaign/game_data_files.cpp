@@ -660,7 +660,7 @@ std::string item_id_of(const json& value, const std::string& field) {
 void read_ship_shape(const json& entry, const trade::item_table& items, combat::ship_shape& shape,
                      std::shared_ptr<const combat::ship_layout>& layout) {
     using combat::ship_shape;
-    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table"});
+    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table", "roles"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
@@ -757,6 +757,101 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             if (!name.is_string())
                 throw std::runtime_error("\"hit_table\" must list the names of bays");
             made.hit_table.push_back(bay_number(name.get<std::string>()));
+        }
+    }
+    if (entry.contains("roles")) {
+        const auto& in = entry.at("roles");
+        fields_of(in, "\"roles\"", {},
+                  {"navigator", "gauges", "lights", "turret", "weapon_jam", "refit"});
+        // A socket: its bay's name and its place in the bay.
+        const auto place_of = [&](const json& at, const char* what) {
+            fields_of(at, what, {"bay", "socket"});
+            ship_shape::place made_place;
+            made_place.bay = bay_number(name_of(at.at("bay"), "bay"));
+            made_place.socket =
+                whole(at.at("socket"), "socket", 0,
+                      static_cast<int>(
+                          made.bays[static_cast<std::size_t>(made_place.bay)].sockets.size()) -
+                          1);
+            return made_place;
+        };
+        auto& roles = made.role;
+        if (in.contains("navigator"))
+            roles.navigator = place_of(in.at("navigator"), "\"navigator\"");
+        if (in.contains("gauges")) {
+            const auto& list = in.at("gauges");
+            if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_gauges))
+                throw std::runtime_error("\"gauges\" must list at most " +
+                                         std::to_string(ship_shape::most_gauges) + " bays");
+            for (const auto& name : list)
+                roles.gauges.push_back(
+                    name.is_null() ? -1
+                    : name.is_string()
+                        ? bay_number(name.get<std::string>())
+                        : throw std::runtime_error("\"gauges\" must list names of bays or null"));
+        }
+        if (in.contains("lights")) {
+            const auto& list = in.at("lights");
+            if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_lights))
+                throw std::runtime_error("\"lights\" must list at most " +
+                                         std::to_string(ship_shape::most_lights) + " sockets");
+            for (const auto& at : list)
+                roles.lights.push_back(place_of(at, "a light"));
+        }
+        if (in.contains("turret")) {
+            const auto& t = in.at("turret");
+            fields_of(t, "\"turret\"", {"bay"}, {"volley", "cooled", "heavy"});
+            ship_shape::roles::turret_roles turret;
+            turret.bay = bay_number(name_of(t.at("bay"), "bay"));
+            if (t.contains("volley"))
+                turret.volley = whole(t.at("volley"), "volley", 1, 3);
+            if (t.contains("cooled")) {
+                if (!t.at("cooled").is_boolean())
+                    throw std::runtime_error("\"cooled\" must be true or false");
+                turret.cooled = t.at("cooled").get<bool>();
+            }
+            if (t.contains("heavy")) {
+                const auto& list = t.at("heavy");
+                if (!list.is_array() ||
+                    list.size() > static_cast<std::size_t>(ship_shape::most_heavy))
+                    throw std::runtime_error("\"heavy\" must list at most " +
+                                             std::to_string(ship_shape::most_heavy) + " items");
+                for (const auto& id : list)
+                    turret.heavy.push_back(item_id_of(id, "heavy"));
+            }
+            roles.turret = std::move(turret);
+        }
+        if (in.contains("weapon_jam")) {
+            const auto& j = in.at("weapon_jam");
+            fields_of(j, "\"weapon_jam\"", {"bay", "socket", "part"});
+            ship_shape::roles::jam jam;
+            jam.at =
+                place_of(json{{"bay", j.at("bay")}, {"socket", j.at("socket")}}, "\"weapon_jam\"");
+            jam.part = item_id_of(j.at("part"), "part");
+            roles.weapon_jam = std::move(jam);
+        }
+        if (in.contains("refit")) {
+            const auto& r = in.at("refit");
+            fields_of(r, "\"refit\"", {}, {"bays", "spares"});
+            if (r.contains("bays")) {
+                const auto& list = r.at("bays");
+                if (!list.is_array() ||
+                    list.size() > static_cast<std::size_t>(ship_shape::most_bays))
+                    throw std::runtime_error("\"bays\" of the refit must list at most " +
+                                             std::to_string(ship_shape::most_bays) + " bays");
+                for (const auto& name : list)
+                    roles.refit.bays.push_back(bay_number(name_of(name, "bays")));
+            }
+            if (r.contains("spares")) {
+                const auto& list = r.at("spares");
+                if (!list.is_array() ||
+                    list.size() > static_cast<std::size_t>(ship_shape::most_refit_spares))
+                    throw std::runtime_error("\"spares\" of the refit must list at most " +
+                                             std::to_string(ship_shape::most_refit_spares) +
+                                             " items");
+                for (const auto& id : list)
+                    roles.refit.spares.push_back(item_id_of(id, "spares"));
+            }
         }
     }
     made.declared = true;

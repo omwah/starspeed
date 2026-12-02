@@ -584,8 +584,8 @@ void starmap_screen::draw(screen_context& ctx) {
         }
     }
     panel_->apply_colours(r);
-    if (st.instruments.ship)
-        panel_->refresh_lights(*st.instruments.ship); // (as the ship is from the first picture on)
+    if (st.instruments.model)
+        panel_->refresh_lights(*st.instruments.model); // (as the ship is from the first picture on)
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     content::image picture;
     picture.width = panel_->space().width, picture.height = panel_->space().height;

@@ -37,8 +37,8 @@ std::unique_ptr<cockpit_panel> window_panel(const window_pages_layout& layout,
     if (!layout.over_cockpit() || !cockpit.picture)
         return nullptr;
     auto panel = std::make_unique<cockpit_panel>(cockpit, palette);
-    if (readings.ship)
-        panel->refresh_lights(*readings.ship);
+    if (readings.model)
+        panel->refresh_lights(*readings.model);
     return panel;
 }
 

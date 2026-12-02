@@ -204,6 +204,12 @@ item or no fitted item (or the currency), a `fitted` key that names no bay, a pa
 counts. A game with `own_rules = true` that gives none is listed by `campaign::inherited_rules()` as still having the
 originals' (as `ship_shape`), and one that gives a ship must also replace the `ship_rules` service. The saved game of a ship of
 the game's own shape is written by item id, not by position (the schema of the save comes with the saved games' own).
+`roles` says which place does what where the cockpit and the talks read the ship, each part with a default: `navigator`
+(a bay and a socket; the emergency spindrive needs its part to work; default none), `gauges` (the bay each bar of the cockpit's
+gauges shows, null for none; default bar i shows bay i), `lights` (the socket each light of the panels shows; default the
+sockets in order), `turret` (a `bay` whose first four sockets are the barrels, a `volley` of 1 to 3, `cooled`, and `heavy` parts;
+default no turret), `weapon_jam` (a socket and the part that jams a species' weapons while it is fitted; default none) and
+`refit` (`bays` and `spares` that a refit clears in what a conversation counts as carried and not fitted; default nothing).
 `ship_rules` is listed as inherited only for a game that gives a ship. The money (the item marked `currency`) is a store of the
 hold and is neither fitted nor carried as a spare. The hold's counts of fitted items and the ship's spares are one store: a new
 game starts with the ship's `new_ship.spares` plus the game's starting goods. A conversation's variables that name the spares

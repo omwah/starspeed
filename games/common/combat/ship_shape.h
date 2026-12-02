@@ -35,6 +35,10 @@ struct ship_shape {
     static constexpr int most_takes = 16;
     static constexpr int most_hit_table = 64;
     static constexpr int most_count = 32767;
+    static constexpr int most_gauges = 16;
+    static constexpr int most_lights = 256;
+    static constexpr int most_heavy = 16;
+    static constexpr int most_refit_spares = 64;
 
     /// A place in a bay that holds one part, of the kinds it takes.
     struct socket {
@@ -47,7 +51,57 @@ struct ship_shape {
         friend bool operator==(const bay&, const bay&) = default;
     };
 
+    /// A socket named by its bay's number and its place in the bay.
+    struct place {
+        int bay = -1;
+        int socket = 0;
+        friend bool operator==(const place&, const place&) = default;
+    };
+    /// What the program asks of the ship that depends on which place does what. A game that gives
+    /// none of these has the defaults written beside each.
+    struct roles {
+        /// The socket whose working part the emergency spindrive needs (none: no part is needed).
+        std::optional<place> navigator;
+        /// The bay each bar of the cockpit's gauges shows the working share of, one for each bar
+        /// of the cockpit's table (-1: the bar is never dark). Default: bar `i` shows bay `i`.
+        std::vector<int> gauges;
+        /// The socket each light on the cockpit's panels shows, in the panels' order. Default: the
+        /// sockets in order, bay by bay.
+        std::vector<place> lights;
+        /// The turret's barrels: the first four sockets of `bay` (a barrel fires while its socket
+        /// works), `volley` of them at a time (1 one after another, 2 two at a time, 3 all; the
+        /// ship has no switch for it), a barrel `cooled` never runs hot, and one that holds a part
+        /// of `heavy` fires the heavier bolt (where the game's fight rules allow it).
+        struct turret_roles {
+            int bay = -1;
+            int volley = 1;
+            bool cooled = false;
+            std::vector<std::string> heavy;
+            friend bool operator==(const turret_roles&, const turret_roles&) = default;
+        };
+        std::optional<turret_roles> turret; ///< default: the ship has no turret
+        /// With `part` fitted at `at` a species that is jammed by it cannot bring its weapons to
+        /// bear.
+        struct jam {
+            place at;
+            std::string part;
+            friend bool operator==(const jam&, const jam&) = default;
+        };
+        std::optional<jam> weapon_jam; ///< default: no part jams a species' weapons
+        /// What a conversation counts as carried and not fitted: the parts of `bays` that are
+        /// fitted and do not work, and the spares of `spares`, are what a refit clears; the same
+        /// of every other bay and item is what it keeps. Default: nothing is cleared.
+        struct refit_roles {
+            std::vector<int> bays;
+            std::vector<std::string> spares;
+            friend bool operator==(const refit_roles&, const refit_roles&) = default;
+        };
+        refit_roles refit;
+        friend bool operator==(const roles&, const roles&) = default;
+    };
+
     std::vector<bay> bays;
+    roles role;
     /// What a new ship is fitted with: for each bay, the id fitted in each socket in turn (empty:
     /// none). A bay's list may be shorter than its sockets: the rest are empty.
     std::vector<std::vector<std::string>> fitted;
@@ -79,6 +133,10 @@ struct ship_layout {
     std::vector<int> new_spares; ///< a new ship's spares by item number
     int plating = 0;
     std::vector<int> hit_table;
+    /// The roles, with the ids resolved to the numbers of the game's items.
+    ship_shape::roles role;
+    std::vector<int> heavy_parts, refit_spares;
+    int jam_part = -1;
 
     /// The layout the shape gives, or why it does not fit the list: an id that is no item, a socket
     /// that takes an item the ship does not fit (an item of a kind that is not `fitted`), a part

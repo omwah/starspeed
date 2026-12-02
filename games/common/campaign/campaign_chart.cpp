@@ -732,12 +732,9 @@ void campaign::aim_at_chosen_system() {
 }
 
 std::string campaign::emergency_refusal(const combat::ship_model& ship) const {
-    // (The navigator is a fitting of the original games' ship; another ship has none to ask for.)
-    if (const auto* const original = ship.systems(); original && original->at(0x76) == 0) {
-        const bool none_spare =
-            original->spares[9] == 0 && original->spares[20] == 0 && original->spares[31] == 0;
-        return travel_words(none_spare ? 11 : 10);
-    }
+    // (The ship says whether its navigator works and, if not, whether it has a spare for it.)
+    if (const auto navigator = ship.navigator(); navigator != combat::navigator_state::ready)
+        return travel_words(navigator == combat::navigator_state::none_spare ? 11 : 10);
     const auto here = ship_position();
     if (travelling().journey().to == entt::null || !world_.valid(travelling().journey().to) ||
         !world_.all_of<star_system_info>(travelling().journey().to))

@@ -1,6 +1,7 @@
 #pragma once
 // The instruments a fight draws over the cockpit: the sight, the bracket on the chosen target, the bar of its
 // hull, and the bars that show how much of the ship's systems still works.
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/screens/cockpit_layout.h"
@@ -42,6 +43,10 @@ struct dark_bar {
 /// What of the bars along the panel is dark: each shows how much of its group of the ship's systems works (two
 /// stand upright, three lie across). `table` is the original's: five bars' places, sizes and full counts.
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const combat::ship_systems& ship);
+/// The same for a ship of any shape: bar `i` is dark by the share of the working total the ship
+/// says it shows (see `ship_model::gauge_total`) that is missing from the bar's full count.
+std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
+                                const combat::ship_model& ship);
 
 /// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
 /// pixel apart.

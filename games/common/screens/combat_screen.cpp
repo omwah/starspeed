@@ -448,8 +448,7 @@ void combat_screen::frame() {
     } else {
         world_.shield_front = ship_->shield_front();
         world_.shield_back = ship_->shield_back();
-        // (A ship of another shape has no such place.)
-        world_.fifth_group_third = ship_.systems() ? ship_.systems()->fitted_at(4, 2) : 0;
+        world_.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         // (the word the original tests is the ship's speed: the enemy warns only a ship that
         // moves.)
         world_.approach.power = world_.objects[0].speed != 0;
@@ -1048,39 +1047,23 @@ void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int 
 void combat_screen::refresh_lights() {
     // Each fitted item has a light on the panels: dark when nothing is fitted there, dim when it is
     // fitted but not working, bright when it works, and another colour once it has been hit. A
-    // light is painted by replacing the colour it has now.
-    // (The lights are the original ship's: a ship of another shape has none to show.)
-    const auto* const original = ship_.systems();
-    if (panel_.empty() || assets_.lights.size() != 55 || !original)
+    // light is painted by replacing the colour it has now. The ship says which socket each light
+    // shows.
+    if (panel_.empty())
         return;
-    struct group {
-        int count;
-        std::uint16_t fitted, stamp, working;
-    };
-    // In the order of the table: (the fitted flag, the hit mark, what the item works as).
-    static constexpr group groups[5] = {{13, 106, 132, 119},
-                                        {13, 66, 92, 79},
-                                        {10, 0, 20, 10},
-                                        {7, 146, 160, 153},
-                                        {12, 30, 54, 42}};
-    std::size_t light = 0;
-    for (const auto& g : groups) {
-        for (int i = 0; i < g.count; ++i, ++light) {
-            const auto at = [&](std::uint16_t base) {
-                return original->at(static_cast<std::uint16_t>(base + i));
-            };
-            const int state = (at(g.fitted) != 0) + static_cast<std::int8_t>(at(g.stamp)) * 2;
-            const int item = static_cast<std::int8_t>(at(g.working));
-            const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
-                                        : state == 1 ? assets_.light_colours[item == 0 ? 1 : 2]
-                                                     : assets_.light_colours[3];
-            auto& now = light_now_[light];
-            if (state == now)
-                continue;
-            const auto& rect = assets_.lights[light];
-            compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
-            now = colour;
-        }
+    const int driven = ship_->light_count(assets_.lights.size());
+    for (int light = 0; light < driven; ++light) {
+        const auto shown = ship_->light_at(light);
+        const int state = shown.state;
+        const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
+                                    : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
+                                                 : assets_.light_colours[3];
+        auto& now = light_now_[static_cast<std::size_t>(light)];
+        if (state == now)
+            continue;
+        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
+        compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
+        now = colour;
     }
 }
 
@@ -1419,25 +1402,24 @@ screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
 void combat_screen::fire_turret() {
     // The turret's barrels: how many are fitted says how a volley goes (one barrel after another,
     // two at a time, or all four), and a barrel that has run out of shots does not fire. Each is
-    // a bolt of the cannon from the turret, meeting the line of fire where the sights see.
-    const auto* const original = ship_.systems();
-    if (!original) // (the turret's barrels are the original ship's fittings)
-        return;
-    const int mode = original->at(0x4E);
+    // a bolt of the cannon from the turret, meeting the line of fire where the sights see. The
+    // ship says which of its parts are the barrels.
+    const auto turret = ship_->turret();
+    const int mode = turret.mode;
     std::array<int, 4> barrel{-1, -1, -1, -1};
     for (int k = 0, n = 0; k < 4; ++k)
-        if (original->at(static_cast<std::uint16_t>(79 + k)) != 0)
+        if (turret.barrels[static_cast<std::size_t>(k)].present)
             barrel[static_cast<std::size_t>(n++)] = k;
     const auto shoot = [&](int slot) {
         const int k = barrel[static_cast<std::size_t>(slot)];
         if (k < 0 || turret_heat_[static_cast<std::size_t>(k)] <= 0)
             return;
         // A radiator keeps the barrel cool.
-        if (original->at(static_cast<std::uint16_t>(74 + k)) == 0)
+        if (!turret.barrels[static_cast<std::size_t>(k)].cooled)
             --turret_heat_[static_cast<std::size_t>(k)];
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
         const bool heavy = assets_.options.heavy_cannon_from_fitting &&
-                           original->at(static_cast<std::uint16_t>(66 + k)) >= 2;
+                           turret.barrels[static_cast<std::size_t>(k)].heavy;
         world_.fire_cannon(
             1, slot, std::min<int>(world_.in_sight(1).reach, assets_.numbers.bolt_range), heavy);
     };
@@ -1455,9 +1437,8 @@ void combat_screen::fire_turret() {
 
 void combat_screen::draw_missile_gauges() {
     std::vector<cockpit_compositor::dark_place> dark;
-    if (const auto* const original = ship_.systems())
-        for (const auto& bar : dark_bars(assets_.gauge_bars, *original))
-            dark.push_back({bar.x, bar.y, bar.w, bar.h});
+    for (const auto& bar : dark_bars(assets_.gauge_bars, *ship_))
+        dark.push_back({bar.x, bar.y, bar.w, bar.h});
     // The three instruments at the right: the missile's hull, speed and range.
     const auto& m =
         world_

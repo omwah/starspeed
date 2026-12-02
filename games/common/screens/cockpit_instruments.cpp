@@ -58,24 +58,29 @@ void draw_bracket(render::renderer& r, const render::view& window, const content
     r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 
-std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const combat::ship_systems& ship) {
-    static constexpr std::uint16_t groups[5][2] = {{79, 13}, {153, 7}, {42, 12}, {119, 13}, {10, 10}};
+std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
+                                const combat::ship_model& ship) {
     std::vector<dark_bar> out;
     for (int i = 0; i < 5; ++i) {
         const auto k = static_cast<std::size_t>(i);
-        int total = 0;
-        for (int c = 0; c < groups[i][1]; ++c)
-            total += static_cast<std::int8_t>(ship.at(static_cast<std::uint16_t>(groups[i][0] + c)));
         const int top = static_cast<std::int8_t>(table[24 + k]);
         const int w = static_cast<std::int8_t>(table[12 + k]);
         const int h = static_cast<std::int8_t>(table[18 + k]);
         if (top == 0)
             continue;
-        const int n = ((top - total) * (i < 2 ? h : w)) / top;
+        const auto total = ship.gauge_total(i);
+        if (!total)
+            continue;
+        const int n = ((top - *total) * (i < 2 ? h : w)) / top;
         if (n > 0)
             out.push_back({table[k], table[6 + k], i < 2 ? w : n, i < 2 ? n : h});
     }
     return out;
+}
+
+std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
+                                const combat::ship_systems& ship) {
+    return dark_bars(table, combat::original_ship_model(ship));
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,

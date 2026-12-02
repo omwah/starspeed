@@ -11,6 +11,8 @@
 #include "games/common/combat/ship_systems.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -50,6 +52,33 @@ public:
     /// What a talk's refit of a bay leaves.
     virtual void restore(declared_ship& ship, int bay) const = 0;
 };
+
+/// What a light on the cockpit's panels shows of a socket: its `state` (0 nothing fitted there, 1
+/// fitted, 2 or more once it was hit) and `item` (what the fitted part works as: 0 when it does
+/// not work).
+struct panel_light {
+    int state = 0;
+    int item = 0;
+};
+
+/// The turret's barrels as the fight reads them: how a volley goes (`mode`: 0 none, 1 one barrel
+/// after another, 2 two at a time, 3 all four) and each of the four barrels.
+struct turret_barrels {
+    struct barrel {
+        bool present = false; ///< whether the barrel works
+        bool cooled = false;  ///< whether it never runs hot
+        bool heavy = false;   ///< whether it fires the heavier bolt
+    };
+    int mode = 0;
+    std::array<barrel, 4> barrels{};
+};
+
+/// What a conversation counts of the ship that is carried and not fitted.
+enum class unfitted_count { parts, kept, cleared };
+
+/// How the emergency spindrive's navigator stands: ready, missing with spares in the hold for it,
+/// or missing with none to fit.
+enum class navigator_state { ready, missing, none_spare };
 
 /// The model of the player's ship. The program reads and changes the ship only through it; the
 /// places that need the original games' block of bytes (the engine room, the original saved game)
@@ -115,6 +144,23 @@ public:
     virtual int plating() const = 0;
     virtual void set_plating(int value) = 0;
 
+    /// What the cockpit reads of the ship that depends on which place does what (the defaults of a
+    /// ship of the game's own shape are those of `ship_shape::roles`). The panels' lights: how many
+    /// of a panel's `rects` lights the ship drives, and what light `i` shows.
+    virtual int light_count(std::size_t rects) const = 0;
+    virtual panel_light light_at(int i) const = 0;
+    /// The working total that bar `bar` of the cockpit's gauges is drawn from (none: the bar is
+    /// never dark).
+    virtual std::optional<int> gauge_total(int bar) const = 0;
+    /// The turret's barrels, and what a species that a part jams reads (2: the jamming part is
+    /// fitted, 1: something else is, 0: nothing).
+    virtual turret_barrels turret() const = 0;
+    virtual int weapon_lock() const = 0;
+    /// Whether the emergency spindrive's navigator works.
+    virtual navigator_state navigator() const = 0;
+    /// What a conversation counts as carried and not fitted.
+    virtual std::int64_t unfitted(unfitted_count which) const = 0;
+
     /// A ramming ship breaks one of the places on the panels that it has not broken yet: returns
     /// the place (or -1), and says how many it has broken. The panels are mended all at once. A
     /// ship with no such places answers -1 and 0.
@@ -162,6 +208,13 @@ public:
     int break_panel(core::rng& rng) override { return ship_.break_panel(rng); }
     int panels_broken() const override { return ship_.panels_broken; }
     void mend_panels() override { ship_.mend_panels(); }
+    int light_count(std::size_t rects) const override { return rects == 55 ? 55 : 0; }
+    panel_light light_at(int i) const override;
+    std::optional<int> gauge_total(int bar) const override;
+    turret_barrels turret() const override;
+    int weapon_lock() const override { return ship_.fitted_at(4, 2); }
+    navigator_state navigator() const override;
+    std::int64_t unfitted(unfitted_count which) const override;
 
 private:
     ship_systems ship_;
@@ -212,8 +265,17 @@ public:
     int break_panel(core::rng&) override { return -1; }
     int panels_broken() const override { return 0; }
     void mend_panels() override {}
+    int light_count(std::size_t rects) const override;
+    panel_light light_at(int i) const override;
+    std::optional<int> gauge_total(int bar) const override;
+    turret_barrels turret() const override;
+    int weapon_lock() const override;
+    navigator_state navigator() const override;
+    std::int64_t unfitted(unfitted_count which) const override;
 
 private:
+    /// The socket light `i` shows (bay -1: none).
+    ship_shape::place light_place(int i) const;
     declared_ship ship_;
     const ship_rules* rules_;
 };

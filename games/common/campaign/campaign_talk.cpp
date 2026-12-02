@@ -68,59 +68,13 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             }
             continue;
         }
-        // (What the ship carries unfitted, in the original games' tables: another ship has none of
-        // them.)
-        if ((name == "ship.parts" || name == "ship.kept" || name == "ship.cleared") &&
-            !ships().player_model().systems()) {
-            vars[name] = 0;
-            continue;
-        }
-        if (name == "ship.parts") {
-            // How many of the ship's armour and engine parts are carried and not fitted (the original counts
-            // the third table's twelve and the fifth's thirteen places, the latter running past its seven).
-            std::int64_t count = 0;
-            for (std::size_t i = 0; i < 12; ++i)
-                if (ships().player_ship().raw[66 + i] != 0 &&
-                    ships().player_ship().raw[66 + 26 + i] == 0)
-                    ++count;
-            for (std::size_t i = 0; i < 13; ++i) {
-                const auto present = 146 + i < ships().player_ship().raw.size()
-                                         ? ships().player_ship().raw[146 + i]
-                                         : 0;
-                const auto fitted = 160 + i < ships().player_ship().raw.size()
-                                        ? ships().player_ship().raw[160 + i]
-                                        : 0;
-                if (present != 0 && fitted == 0)
-                    ++count;
-            }
-            vars[name] = count;
-            continue;
-        }
-        if (name == "ship.kept" || name == "ship.cleared") {
-            // What the ship carries that is not fitted, with its spares: the original counts, in each of five
-            // tables (of 10, 12, 13, 13 and 7 items), a present byte whose fitted byte is clear, and adds the
-            // spares' words. Taking the parts off for a refit (a conversation does) clears the third and fifth
-            // tables and four of the spares; `ship.cleared` is what that takes away, `ship.kept` the rest.
-            struct table {
-                std::size_t at, fitted_at, count;
-                bool cleared;
-            };
-            constexpr table tables[] = {{0, 20, 10, false}, {30, 24, 12, false}, {66, 26, 13, true},
-                                        {106, 26, 13, false}, {146, 14, 7, true}};
-            const bool want_cleared = name == "ship.cleared";
-            std::int64_t count = 0;
-            for (const auto& t : tables)
-                if (t.cleared == want_cleared)
-                    for (std::size_t i = 0; i < t.count; ++i)
-                        if (ships().player_ship().raw[t.at + i] != 0 &&
-                            ships().player_ship().raw[t.at + t.fitted_at + i] == 0)
-                            ++count;
-            for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k) {
-                const bool cleared = k == 3 || k == 8 || k == 14 || k == 25;
-                if (cleared == want_cleared)
-                    count += ships().player_ship().spares[k];
-            }
-            vars[name] = count;
+        // What the ship carries and does not fit: the ship counts it as its own tables do (a ship
+        // of the game's own shape by its refit roles).
+        if (name == "ship.parts" || name == "ship.kept" || name == "ship.cleared") {
+            vars[name] = ships().player_model()->unfitted(
+                name == "ship.parts"  ? combat::unfitted_count::parts
+                : name == "ship.kept" ? combat::unfitted_count::kept
+                                      : combat::unfitted_count::cleared);
             continue;
         }
         if (name.starts_with("system.is_named:") || name == "system.visit_mark") {
