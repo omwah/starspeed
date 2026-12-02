@@ -29,6 +29,7 @@
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/engine_room.h"
+#include "games/common/screens/engine_room_old.h"
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
@@ -133,6 +134,10 @@ public:
     /// What the original's trading page is drawn from (null when the program has none of it).
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
+    // TEMPORARY: the old engine room's assets.
+    const screens::old_engine_room::assets* old_engine_room_assets() const {
+        return old_engine_ui_ ? &*old_engine_ui_ : nullptr;
+    }
 
     /// The files the game was started from.
     const vfs::vfs& files() const { return *files_; }
@@ -508,6 +513,7 @@ private:
     std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
     std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
     std::optional<screens::engine_room::assets> engine_ui_; ///< the original's engine room, when the program has it
+    std::optional<screens::old_engine_room::assets> old_engine_ui_; // TEMPORARY
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;

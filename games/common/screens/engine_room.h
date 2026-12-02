@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/common/screens/engine_room_layout.h"
 #include "games/common/ui/screen.h"
 #include "render/renderer.h"
 
@@ -17,43 +18,27 @@
 namespace starspeed::games::screens {
 
 /// The ship's engine room as the original shows it: a circuit board with every fitted item laid out
-/// on it, the items that work moving, the spare parts in the hold down the right-hand side.
+/// on it, the items that work moving, the spare parts in the hold down the right-hand side. Where
+/// everything is comes from its layout record.
 class engine_room {
 public:
-    struct cut {
-        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    };
-    struct assets {
+    /// The layout record with what it names loaded: the pictures, the palette and the font.
+    struct assets : engine_room_layout {
         std::shared_ptr<const content::image> backdrop, sheet_a, sheet_b;
         content::palette palette;
-        std::vector<cut> rects_a, rects_b; ///< where each picture is cut from its sheet
-        std::vector<std::uint8_t> frames;  ///< the lists of frames the pieces animate through
-        std::vector<std::uint8_t> cells;   ///< which place each cell of the spares' rows is drawn at
-        std::vector<std::uint8_t> places;  ///< the places (corners, and the picture of each)
-        struct box {
-            int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        };
-        /// The boxes each group's fittings are picked at, in the order the original lists them, with the
-        /// column of spares each takes from.
-        struct pick {
-            box area;
-            int column = 0;
-        };
-        std::array<std::vector<pick>, 5> picks;
-        std::vector<box> zones;                    ///< the parts of the board that are named
-        std::vector<std::string> zone_text;        ///< and their names
-        std::vector<std::string> words;            ///< what the spares are called, and how they are listed
-        content::font font;                        ///< the words are set in this
+        content::font font; ///< the words are set in this
     };
-    static constexpr int spare_columns = 11, spare_rows = 3, animation_count = 18;
+    static constexpr int spare_columns = engine_room_layout::spare_columns,
+                         spare_rows = engine_room_layout::spare_rows;
 
     /// What moves from one frame to the next: where each list of frames has got to, the lights down the
     /// middle of the board, and which row of each spare column is shown.
     struct animation {
-        std::array<int, animation_count> position{};
+        std::vector<int> position; ///< the frame each list is at
         int lights = 0;
         std::array<int, spare_columns> row{};
-        std::array<int, 8> flash{}; ///< the eight places that can be lit up (0: plain)
+        std::array<int, engine_room_layout::flash_places>
+            flash{}; ///< the places that can be lit up (0: plain)
         void advance(const assets& a);
     };
 
@@ -83,24 +68,27 @@ public:
     /// A click at a point: a place is filled from the spares (or emptied into them), or a column of spares is turned
     /// to its next row. Returns the sound to make (0: none).
     cues::name click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
-    /// Which fitting is the one that is lit up (the original's eight lit places), as group and slot.
-    static std::pair<int, int> flash_slot(int flash);
+    /// Which fitting is the one that is lit up (one of the board's places that can be), as group
+    /// and slot.
+    std::pair<int, int> flash_slot(int flash) const;
 
 private:
     assets assets_;
     std::vector<content::image> a_, b_;
-    std::vector<std::uint16_t> initial_;
-    int word(const std::vector<std::uint8_t>& v, std::size_t at) const;
+    render::view whole_screen() const;
     void sprite_a(render::renderer& r, int index, int x, int y) const;
     void sprite_b(render::renderer& r, int index, int x, int y) const;
 };
 
-/// The engine room as a screen: shown until back (or the pointer's second button) is pressed.
+/// The engine room as a screen, in its record's space: shown until back (or the pointer's second
+/// button) is pressed.
 class engine_room_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "engine_room"; }
     engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
                        std::function<void()> on_leave = nullptr);
+    /// The space of the room's record.
+    core::layout_space layout() const override { return room_->data().space; }
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
 
@@ -110,7 +98,7 @@ private:
     std::function<void()> on_leave_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
-    int pointer_x_ = 300, pointer_y_ = 100;
+    int pointer_x_ = 0, pointer_y_ = 0;
     ui::screen_action leave();
 };
 

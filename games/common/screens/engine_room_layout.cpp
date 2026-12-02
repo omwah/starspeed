@@ -1,0 +1,400 @@
+#include "games/common/screens/engine_room_layout.h"
+
+#include "games/common/combat/ship_systems.h"
+#include "games/common/sequence/front_json.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <utility>
+
+namespace starspeed::games::screens {
+
+namespace {
+
+using nlohmann::json;
+using layout = engine_room_layout;
+
+/// How far outside its space a place may be, and the most pictures a sheet may be cut into.
+constexpr int lowest = -4096, highest = 8191, most_pictures = 1024, most_frames = 256,
+              most_lists = 64, most_places = 256;
+
+/// Reads the record's parts, remembering the first thing that is wrong.
+class reader {
+public:
+    explicit reader(const std::string& file) : r_(file) {}
+
+    sequence::json_reader& base() { return r_; }
+
+    /// Whole numbers from `low` to `high`, `count` of them (any number up to `most` when `count` is
+    /// 0), as a list at `key`.
+    bool numbers(const json& in, std::string_view key, std::size_t count, int low, int high,
+                 std::vector<int>& out, std::string_view where, bool needed = true,
+                 std::size_t most = 0) {
+        const auto at = in.find(key);
+        if (at == in.end())
+            return needed ? r_.fail(where, "'" + std::string(key) + "' is needed") : true;
+        const bool sized = at->is_array() && (count ? at->size() == count : at->size() <= most);
+        if (!sized || !std::ranges::all_of(*at, [&](const json& v) {
+                return sequence::whole_between(v, low, high);
+            }))
+            return r_.fail(where,
+                           "'" + std::string(key) + "' must be " +
+                               (count ? std::to_string(count) : "at most " + std::to_string(most)) +
+                               " whole numbers from " + std::to_string(low) + " to " +
+                               std::to_string(high));
+        out.clear();
+        for (const auto& v : *at)
+            out.push_back(v.get<int>());
+        return true;
+    }
+    /// A place: `[x, y]`.
+    bool point(const json& in, std::string_view key, layout::point& out, std::string_view where,
+               bool needed = true) {
+        std::vector<int> v;
+        if (!numbers(in, key, 2, lowest, highest, v, where, needed))
+            return false;
+        if (v.size() == 2)
+            out = {v[0], v[1]};
+        return true;
+    }
+    /// A box: `[x0, y0, x1, y1]`, the second corner not before the first.
+    bool box(const json& in, std::string_view key, layout::box& out, std::string_view where) {
+        std::vector<int> v;
+        if (!numbers(in, key, 4, lowest, highest, v, where))
+            return false;
+        if (v[2] < v[0] || v[3] < v[1])
+            return r_.fail(where, "'" + std::string(key) + "' must not end before it starts");
+        out = {v[0], v[1], v[2], v[3]};
+        return true;
+    }
+    /// A list at `key` of at most `most` items, each read by `item` with its place named.
+    template <typename F>
+    bool list(const json& in, std::string_view key, std::size_t most, std::string_view where,
+              bool needed, F&& item) {
+        const auto at = in.find(key);
+        if (at == in.end())
+            return needed ? r_.fail(where, "'" + std::string(key) + "' is needed") : true;
+        if (!at->is_array() || at->size() > most)
+            return r_.fail(where, "'" + std::string(key) + "' must be a list of at most " +
+                                      std::to_string(most));
+        for (std::size_t i = 0; i < at->size(); ++i)
+            if (!item((*at)[i], std::string(key) + " " + std::to_string(i)))
+                return false;
+        return true;
+    }
+    /// The pictures of a sheet: a list of `[x, y, width, height]`.
+    bool cuts(const json& in, std::string_view key, std::vector<layout::cut>& out,
+              std::string_view where) {
+        return list(in, key, most_pictures, where, true, [&](const json& c, const std::string& at) {
+            if (!c.is_array() || c.size() != 4 || !std::ranges::all_of(c, [](const json& v) {
+                    return sequence::whole_between(v, 0, highest);
+                }))
+                return r_.fail(at, "a picture is four whole numbers from 0 to " +
+                                       std::to_string(highest) + " (x, y, width, height)");
+            out.push_back({c[0].get<int>(), c[1].get<int>(), c[2].get<int>(), c[3].get<int>()});
+            return true;
+        });
+    }
+
+private:
+    sequence::json_reader r_;
+};
+
+/// Whether `n` is one of the `count` pictures (or -1, none, where `none` is allowed).
+bool picture_of(int n, std::size_t count) {
+    return n >= 0 && static_cast<std::size_t>(n) < count;
+}
+
+core::result<layout> read(const json& in, const std::string& file) {
+    reader rd(file);
+    auto& r = rd.base();
+    layout out;
+    const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
+    if (!r.keys(in, {"space",       "shape",        "pictures",       "font",      "clear",
+                     "backdrop_at", "cuts_a",       "cuts_b",         "offset_a",  "offset_b",
+                     "lists",       "board",        "flash_pictures", "lights",    "columns",
+                     "picks",       "pick_order",   "zones",          "zone_name", "listing",
+                     "key_step",    "pointer_start"},
+                "") ||
+        !r.space(in, out.space, ""))
+        return failed();
+    // The pictures and the font, by name.
+    const auto object = [&](std::string_view key,
+                            std::initializer_list<std::string_view> known) -> const json* {
+        const auto at = in.find(key);
+        if (at == in.end()) {
+            r.fail("", "'" + std::string(key) + "' is needed");
+            return nullptr;
+        }
+        return r.keys(*at, known, key) ? &*at : nullptr;
+    };
+    const auto* pictures = object("pictures", {"backdrop", "sheet_a", "sheet_b"});
+    if (!pictures ||
+        !r.words(*pictures, "backdrop", out.pictures.backdrop, "pictures", true, true) ||
+        !r.words(*pictures, "sheet_a", out.pictures.sheet_a, "pictures", true, true) ||
+        !r.words(*pictures, "sheet_b", out.pictures.sheet_b, "pictures", true, true))
+        return failed();
+    const auto* font = object("font", {"name", "index"});
+    if (!font || !r.words(*font, "name", out.text_font.name, "font", true, true) ||
+        !r.number(*font, "index", 0, 15, out.text_font.index, "font"))
+        return failed();
+    if (!r.number(in, "clear", 0, 255, out.clear, "") ||
+        !rd.point(in, "backdrop_at", out.backdrop_at, "", false) ||
+        !rd.cuts(in, "cuts_a", out.cuts_a, "") || !rd.cuts(in, "cuts_b", out.cuts_b, "") ||
+        !rd.point(in, "offset_a", out.offset_a, "", false) ||
+        !rd.point(in, "offset_b", out.offset_b, "", false))
+        return failed();
+    const auto a_count = out.cuts_a.size(), b_count = out.cuts_b.size();
+    // The frame lists.
+    if (!rd.list(in, "lists", most_lists, "", true, [&](const json& l, const std::string& at) {
+            layout::frame_list made;
+            std::vector<int> frames;
+            if (!r.keys(l, {"still", "start", "frames"}, at) ||
+                !r.number(l, "still", 0, most_pictures - 1, made.still, at, true) ||
+                !rd.numbers(l, "frames", 0, 0, most_pictures - 1, frames, at, true, most_frames))
+                return false;
+            if (frames.empty())
+                return r.fail(at, "'frames' must have at least one picture");
+            if (!r.number(l, "start", 0, static_cast<int>(frames.size()) - 1, made.start, at))
+                return false;
+            if (!picture_of(made.still, a_count) ||
+                !std::ranges::all_of(frames, [&](int f) { return picture_of(f, a_count); }))
+                return r.fail(at, "a frame must be one of the pictures of 'cuts_a'");
+            made.frames = std::move(frames);
+            out.lists.push_back(std::move(made));
+            return true;
+        }))
+        return failed();
+    // The board.
+    if (!rd.list(in, "board", most_places, "", true, [&](const json& p, const std::string& at) {
+            layout::place made;
+            std::string how;
+            std::vector<int> lists;
+            if (!r.keys(p,
+                        {"group", "slot", "at", "ghost", "style", "checked", "only_one", "flash",
+                         "lists", "picture", "line"},
+                        at) ||
+                !r.number(p, "group", 0, layout::groups - 1, made.group, at, true))
+                return false;
+            const int slots =
+                combat::ship_systems::group_size[static_cast<std::size_t>(made.group)];
+            if (!r.number(p, "slot", 0, slots - 1, made.slot, at, true) ||
+                !rd.point(p, "at", made.at, at) ||
+                !r.number(p, "ghost", -1, most_pictures - 1, made.ghost, at) ||
+                !r.words(p, "style", how, at, true) || !r.flag(p, "checked", made.checked, at) ||
+                !r.flag(p, "only_one", made.only_one, at) ||
+                !r.number(p, "flash", -1, layout::flash_places - 1, made.flash, at) ||
+                !rd.numbers(p, "lists", 0, -1, most_lists - 1, lists, at, false, 3) ||
+                !r.number(p, "picture", -1, most_pictures - 1, made.fixed, at))
+                return false;
+            if (p.contains("ghost") && made.ghost >= 0 && !picture_of(made.ghost, b_count))
+                return r.fail(at, "'ghost' must be one of the pictures of 'cuts_b'");
+            if (p.contains("picture") && made.fixed >= 0 && !picture_of(made.fixed, a_count))
+                return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
+            if (!p.contains("ghost"))
+                made.ghost = -1;
+            if (!p.contains("picture"))
+                made.fixed = -1;
+            if (how == "animated")
+                made.how = layout::style::animated;
+            else if (how == "kinds")
+                made.how = layout::style::kinds;
+            else if (how == "fixed")
+                made.how = layout::style::fixed;
+            else
+                return r.fail(at, "'style' must be \"animated\", \"kinds\" or \"fixed\"");
+            for (std::size_t i = 0; i < lists.size(); ++i) {
+                if (lists[i] >= static_cast<int>(out.lists.size()))
+                    return r.fail(at, "'lists' names a list there is not");
+                made.lists[i] = lists[i];
+            }
+            if (made.how == layout::style::animated && made.lists[0] < 0)
+                return r.fail(at, "an animated place needs its list in 'lists'");
+            if (made.how == layout::style::fixed && made.fixed < 0)
+                return r.fail(at, "a fixed place needs its 'picture'");
+            if (const auto line = p.find("line"); line != p.end()) {
+                layout::line rule;
+                if (!r.keys(*line, {"from", "to", "y", "colour"}, at + " line") ||
+                    !r.number(*line, "from", lowest, highest, rule.x0, at + " line", true) ||
+                    !r.number(*line, "to", lowest, highest, rule.x1, at + " line", true) ||
+                    !r.number(*line, "y", lowest, highest, rule.y, at + " line", true) ||
+                    !r.number(*line, "colour", 0, 255, rule.colour, at + " line", true))
+                    return false;
+                made.rule = rule;
+            }
+            out.board.push_back(made);
+            return true;
+        }))
+        return failed();
+    // The places that can be lit up, and the lights.
+    const auto* flash = object("flash_pictures", {"lit", "hit"});
+    if (!flash ||
+        !r.number(*flash, "lit", 0, most_pictures - 1, out.flash_lit, "flash_pictures", true) ||
+        !r.number(*flash, "hit", 0, most_pictures - 1, out.flash_hit, "flash_pictures", true))
+        return failed();
+    if (!picture_of(out.flash_lit, b_count) || !picture_of(out.flash_hit, b_count))
+        return r.fail("flash_pictures", "each must be one of the pictures of 'cuts_b'"), failed();
+    const auto* lights = object("lights", {"places", "lit", "off", "on", "cycle"});
+    const auto points = [&](const json& from, std::string_view key,
+                            std::vector<layout::point>& into, const std::string& where) {
+        return rd.list(
+            from, key, most_places, where, true, [&](const json& p, const std::string& at) {
+                if (!p.is_array() || p.size() != 2 || !std::ranges::all_of(p, [](const json& v) {
+                        return sequence::whole_between(v, lowest, highest);
+                    }))
+                    return r.fail(at, "a place is two whole numbers from " +
+                                          std::to_string(lowest) + " to " +
+                                          std::to_string(highest) + " (x, y)");
+                into.push_back({p[0].get<int>(), p[1].get<int>()});
+                return true;
+            });
+    };
+    if (!lights || !points(*lights, "places", out.lights.places, "lights") ||
+        !points(*lights, "lit", out.lights.lit, "lights") ||
+        !r.number(*lights, "off", 0, most_pictures - 1, out.lights.off, "lights", true) ||
+        !r.number(*lights, "on", 0, most_pictures - 1, out.lights.on, "lights", true) ||
+        !r.number(*lights, "cycle", 1, 1000, out.lights.cycle, "lights", true))
+        return failed();
+    if (!picture_of(out.lights.off, a_count) || !picture_of(out.lights.on, a_count))
+        return r.fail("lights", "'off' and 'on' must be pictures of 'cuts_a'"), failed();
+    // The columns of spares.
+    const auto columns = in.find("columns");
+    if (columns == in.end() || !columns->is_array() ||
+        columns->size() != static_cast<std::size_t>(layout::spare_columns))
+        return r.fail("", "'columns' must be a list of " + std::to_string(layout::spare_columns)),
+               failed();
+    for (std::size_t c = 0; c < columns->size(); ++c) {
+        const auto& in_column = (*columns)[c];
+        const std::string at = "columns " + std::to_string(c);
+        auto& column = out.columns[c];
+        if (!r.keys(in_column, {"area", "cells", "tiers", "follows_row"}, at))
+            return failed();
+        if (in_column.contains("area")) {
+            layout::box area;
+            if (!rd.box(in_column, "area", area, at))
+                return failed();
+            column.area = area;
+        }
+        if (const auto cells = in_column.find("cells"); cells != in_column.end()) {
+            if (!cells->is_array() || cells->size() != static_cast<std::size_t>(layout::spare_rows))
+                return r.fail(at, "'cells' must be a list of " +
+                                      std::to_string(layout::spare_rows) +
+                                      " (null for a row not shown)"),
+                       failed();
+            for (std::size_t row = 0; row < cells->size(); ++row) {
+                const auto& cell = (*cells)[row];
+                if (cell.is_null())
+                    continue;
+                const std::string cell_at = at + " cell " + std::to_string(row);
+                layout::cell made;
+                if (!r.keys(cell, {"at", "picture"}, cell_at) ||
+                    !rd.point(cell, "at", made.at, cell_at) ||
+                    !r.number(cell, "picture", 0, most_pictures - 1, made.picture, cell_at, true))
+                    return failed();
+                if (!picture_of(made.picture, a_count))
+                    return r.fail(cell_at, "'picture' must be one of the pictures of 'cuts_a'"),
+                           failed();
+                column.cells[row] = made;
+            }
+        }
+        if (!rd.list(in_column, "tiers", static_cast<std::size_t>(layout::spare_rows), at, false,
+                     [&](const json& t, const std::string& tier_at) {
+                         layout::tier made;
+                         if (!r.keys(t, {"one", "many"}, at + " " + tier_at) ||
+                             !r.words(t, "one", made.one, at + " " + tier_at, true) ||
+                             !r.words(t, "many", made.many, at + " " + tier_at, true))
+                             return false;
+                         column.tiers.push_back(std::move(made));
+                         return true;
+                     }) ||
+            !r.flag(in_column, "follows_row", column.follows_row, at))
+            return failed();
+        if (column.follows_row && column.tiers.size() != 1)
+            return r.fail(at, "a column that follows its row has one tier"), failed();
+    }
+    // Where the fittings are picked, and in which order the groups are tried.
+    const auto picks = in.find("picks");
+    if (picks == in.end() || !picks->is_array() ||
+        picks->size() != static_cast<std::size_t>(layout::groups))
+        return r.fail("", "'picks' must be a list of " + std::to_string(layout::groups) +
+                              " lists, one for each group"),
+               failed();
+    for (std::size_t g = 0; g < picks->size(); ++g) {
+        const int slots = combat::ship_systems::group_size[g];
+        const auto& group = (*picks)[g];
+        const std::string at = "picks " + std::to_string(g);
+        if (!group.is_array() || group.size() > static_cast<std::size_t>(slots))
+            return r.fail(at, "must be a list of at most " + std::to_string(slots) + " picks"),
+                   failed();
+        for (std::size_t i = 0; i < group.size(); ++i) {
+            const std::string pick_at = at + " " + std::to_string(i);
+            layout::pick made;
+            if (!r.keys(group[i], {"area", "slot", "column"}, pick_at) ||
+                !rd.box(group[i], "area", made.area, pick_at) ||
+                !r.number(group[i], "slot", 0, slots - 1, made.slot, pick_at, true) ||
+                !r.number(group[i], "column", 0, layout::spare_columns - 1, made.column, pick_at,
+                          true))
+                return failed();
+            out.picks[g].push_back(made);
+        }
+    }
+    if (in.contains("pick_order")) {
+        std::vector<int> order;
+        if (!rd.numbers(in, "pick_order", layout::groups, 0, layout::groups - 1, order, ""))
+            return failed();
+        auto sorted = order;
+        std::ranges::sort(sorted);
+        if (std::ranges::adjacent_find(sorted) != sorted.end())
+            return r.fail("", "'pick_order' must name each group once"), failed();
+        std::ranges::copy(order, out.pick_order.begin());
+    }
+    // The words: the named parts of the board, and the listing of a column.
+    if (!rd.list(in, "zones", most_places, "", false, [&](const json& z, const std::string& at) {
+            layout::zone made;
+            if (!r.keys(z, {"area", "name"}, at) || !rd.box(z, "area", made.area, at) ||
+                !r.words(z, "name", made.name, at, true))
+                return false;
+            out.zones.push_back(std::move(made));
+            return true;
+        }))
+        return failed();
+    const auto* zone_name = object("zone_name", {"x", "width", "y", "colour"});
+    if (!zone_name ||
+        !r.number(*zone_name, "x", lowest, highest, out.zone_name.x, "zone_name", true) ||
+        !r.number(*zone_name, "width", 0, highest, out.zone_name.width, "zone_name", true) ||
+        !r.number(*zone_name, "y", lowest, highest, out.zone_name.y, "zone_name", true) ||
+        !r.number(*zone_name, "colour", 0, 255, out.zone_name.colour, "zone_name", true))
+        return failed();
+    const auto* listing = object("listing", {"at", "step", "colour", "shown_colour", "separator"});
+    if (!listing || !rd.point(*listing, "at", out.listing.at, "listing") ||
+        !r.number(*listing, "step", 0, highest, out.listing.step, "listing", true) ||
+        !r.number(*listing, "colour", 0, 255, out.listing.colour, "listing", true) ||
+        !r.number(*listing, "shown_colour", 0, 255, out.listing.shown_colour, "listing", true) ||
+        !r.words(*listing, "separator", out.listing.separator, "listing"))
+        return failed();
+    // The pointer.
+    out.pointer_start = {out.space.width / 2, out.space.height / 2};
+    if (!r.number(in, "key_step", 1, std::max(out.space.width, out.space.height), out.key_step,
+                  "") ||
+        !rd.point(in, "pointer_start", out.pointer_start, "", false))
+        return failed();
+    if (out.pointer_start.x < 0 || out.pointer_start.y < 0 ||
+        out.pointer_start.x >= out.space.width || out.pointer_start.y >= out.space.height)
+        return r.fail("", "'pointer_start' must be inside the space"), failed();
+    return out;
+}
+
+} // namespace
+
+core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
+                                                         const std::string& file) {
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return core::fail(core::errc::invalid, file + ": is not JSON");
+    return read(in, file);
+}
+
+} // namespace starspeed::games::screens

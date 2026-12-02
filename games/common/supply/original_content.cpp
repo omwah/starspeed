@@ -8,6 +8,7 @@
 #include "formats/original/packed.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/supply/original_engine_room.h"
 #include "games/common/supply/words_json.h"
 #include "games/common/world/species_ids.h"
 #include "import/manifest.h"
@@ -514,20 +515,20 @@ trade_content read_trade(const blocks& from, const content::game_content& progra
     return t;
 }
 
-std::optional<engine_room_content> read_engine_room(const blocks& from,
-                                                    const content::game_content& program) {
+std::optional<engine_room_content> old_read_engine_room(const blocks& from,
+                                                        const content::game_content& program) {
     auto blob = [&](const char* id) { return from.first(id); };
     for (const auto* id : {"engine.ui.rects_a", "engine.ui.rects_b", "engine.ui.frames",
                            "engine.ui.cells", "engine.ui.places"})
         if (!blob(id))
             return std::nullopt;
     engine_room_content made;
-    made.backdrop = from.text("engine.ui.backdrop");
-    made.sheet_a = from.text("engine.ui.sheet_a");
-    made.sheet_b = from.text("engine.ui.sheet_b");
-    auto& a = made.room;
+    made.old_backdrop = from.text("engine.ui.backdrop");
+    made.old_sheet_a = from.text("engine.ui.sheet_a");
+    made.old_sheet_b = from.text("engine.ui.sheet_b");
+    auto& a = made.old_room;
     const auto cuts = [&](const char* id) {
-        std::vector<screens::engine_room::cut> out;
+        std::vector<screens::old_engine_room::cut> out;
         const auto& b = *blob(id);
         for (std::size_t i = 0; i + 7 < b.size(); i += 8) {
             const auto w = [&](std::size_t k) {
@@ -575,6 +576,48 @@ std::optional<engine_room_content> read_engine_room(const blocks& from,
                 word.push_back(static_cast<char>(c));
         }
     }
+    return made;
+}
+
+/// The engine room's tables in the program, made into its layout record.
+std::optional<engine_room_content> read_engine_room(const blocks& from,
+                                                    const content::game_content& program) {
+    original_engine_room_tables t;
+    const auto blob = [&](const char* id) { return from.first(id); };
+    for (auto [id, into] :
+         {std::pair{"engine.ui.rects_a", &t.rects_a}, std::pair{"engine.ui.rects_b", &t.rects_b},
+          std::pair{"engine.ui.frames", &t.frames}, std::pair{"engine.ui.cells", &t.cells},
+          std::pair{"engine.ui.places", &t.places}, std::pair{"engine.ui.hits_0", &t.hits[0]},
+          std::pair{"engine.ui.hits_1", &t.hits[1]}, std::pair{"engine.ui.hits_2", &t.hits[2]},
+          std::pair{"engine.ui.hits_3", &t.hits[3]}, std::pair{"engine.ui.hits_4", &t.hits[4]}}) {
+        if (!blob(id))
+            return std::nullopt;
+        *into = *blob(id);
+    }
+    t.backdrop = from.text("engine.ui.backdrop");
+    t.sheet_a = from.text("engine.ui.sheet_a");
+    t.sheet_b = from.text("engine.ui.sheet_b");
+    if (const auto* z = blob("engine.ui.zones"))
+        t.zones = *z;
+    for (int i = 0; i < 7; ++i)
+        if (const auto* name = program.strings.find("engine.ui.zone_text." + std::to_string(i)))
+            t.zone_names.push_back(*name);
+    if (const auto* w = blob("engine.ui.words")) {
+        std::string word;
+        for (const auto c : *w) {
+            if (c == 0)
+                t.words.push_back(std::move(word)), word.clear();
+            else
+                word.push_back(static_cast<char>(c));
+        }
+    }
+    auto layout = original_engine_room_layout(t);
+    if (!layout)
+        return std::nullopt;
+    auto made = old_read_engine_room(from, program);
+    if (!made)
+        return std::nullopt;
+    made->layout = std::move(*layout);
     return made;
 }
 

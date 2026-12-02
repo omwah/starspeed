@@ -1,0 +1,168 @@
+#pragma once
+// The engine room's layout record: everything the screen places, draws and hit-tests, told in its
+// own units, with the names of the pictures and the font it is drawn with.
+
+#include "core/error.h"
+#include "core/layout.h"
+
+#include <array>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// Where everything of the engine room is and what it is drawn with. The original games' record
+/// is made by their content's provider from the program's tables; a pack gives its own in
+/// `layouts/engine_room.json` (read by `read_engine_room_layout`).
+///
+/// The five groups of fittings, the eleven columns of spares with three rows each and the eight
+/// places that can be lit up are the rules' model: the record says where they are, not how many.
+struct engine_room_layout {
+    static constexpr int groups = 5, spare_columns = 11, spare_rows = 3, flash_places = 8;
+
+    struct point {
+        int x = 0, y = 0;
+        friend bool operator==(const point&, const point&) = default;
+    };
+    /// A box, both corners inside it.
+    struct box {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        friend bool operator==(const box&, const box&) = default;
+    };
+    /// A picture cut from a sheet: its corner on the sheet and its size.
+    struct cut {
+        int x = 0, y = 0, w = 0, h = 0;
+        friend bool operator==(const cut&, const cut&) = default;
+    };
+    /// A list of pictures (of the first sheet) a piece moves through, one a frame: the picture it
+    /// stands at while it is not working, the frame it starts at, and the frames in turn.
+    struct frame_list {
+        int still = 0;
+        int start = 0;
+        std::vector<int> frames;
+        friend bool operator==(const frame_list&, const frame_list&) = default;
+    };
+    /// How a place on the board shows its fitting: moving through a list of frames, through the
+    /// list of the kind fitted (1 to 3), or as one picture.
+    enum class style { animated, kinds, fixed };
+    /// A line drawn across, from `x0` to `x1` at `y`, in a palette entry.
+    struct line {
+        int x0 = 0, x1 = 0, y = 0, colour = 0;
+        friend bool operator==(const line&, const line&) = default;
+    };
+    /// One place on the board: which fitting (group and slot) is drawn there, and how.
+    struct place {
+        int group = 0, slot = 0;
+        point at;
+        int ghost = 0; ///< the picture (second sheet) left where a fitting was knocked out
+        style how = style::animated;
+        bool checked = false;  ///< stands at its still picture while it is not working
+        bool only_one = false; ///< shown only while the fitting is of kind 1
+        int flash = -1;        ///< the place that can be lit up there (-1: none)
+        std::array<int, 3> lists{-1, -1, -1}; ///< the frame lists: one, or one for each kind
+        int fixed = 0;                        ///< the picture of a `fixed` place (first sheet)
+        std::optional<line> rule;             ///< a line drawn after the place
+        friend bool operator==(const place&, const place&) = default;
+    };
+    /// The lights: each place shows the `off` picture, and one of `lit` shows `on` at a time, in
+    /// turn, a step each frame drawn; the turn is `cycle` frames long (the steps past the end of
+    /// `lit` show none).
+    struct lights_layout {
+        std::vector<point> places, lit;
+        int off = 0, on = 0, cycle = 1;
+        friend bool operator==(const lights_layout&, const lights_layout&) = default;
+    };
+    /// Where a row of a column of spares shows what is in it, and with which picture (first sheet).
+    struct cell {
+        point at;
+        int picture = 0;
+        friend bool operator==(const cell&, const cell&) = default;
+    };
+    /// What a kind of spare part is called, one of it and more.
+    struct tier {
+        std::string one, many;
+        friend bool operator==(const tier&, const tier&) = default;
+    };
+    /// A column of spares: where it is clicked to turn it to its next row, where each row is shown,
+    /// and how it is listed: one line for each tier, or, when it `follows_row`, the count of the
+    /// row it is turned to.
+    struct spare_column {
+        std::optional<box> area;
+        std::array<std::optional<cell>, spare_rows> cells;
+        std::vector<tier> tiers;
+        bool follows_row = false;
+        friend bool operator==(const spare_column&, const spare_column&) = default;
+    };
+    /// Where a fitting of a group is picked: its box, its slot and the column of spares it takes
+    /// from.
+    struct pick {
+        box area;
+        int slot = 0, column = 0;
+        friend bool operator==(const pick&, const pick&) = default;
+    };
+    /// A part of the board that is named while the pointer is on it.
+    struct zone {
+        box area;
+        std::string name;
+        friend bool operator==(const zone&, const zone&) = default;
+    };
+    /// Words centred across `width` from `x`, their top at `y`.
+    struct centred_text {
+        int x = 0, width = 0, y = 0, colour = 0;
+        friend bool operator==(const centred_text&, const centred_text&) = default;
+    };
+    /// The lines a column of spares is listed in: the first at `at`, each next `step` down, in
+    /// `colour`, or `shown_colour` for the tier of the row the column is turned to; a line is the
+    /// count, the `separator` and the name.
+    struct listing_text {
+        point at;
+        int step = 0, colour = 0, shown_colour = 0;
+        std::string separator;
+        friend bool operator==(const listing_text&, const listing_text&) = default;
+    };
+    /// A font by the name it is kept under, and which of the fonts kept there.
+    struct font_ref {
+        std::string name;
+        int index = 0;
+        friend bool operator==(const font_ref&, const font_ref&) = default;
+    };
+    /// The pictures by name: the backdrop and the two sheets the others are cut from.
+    struct picture_names {
+        std::string backdrop, sheet_a, sheet_b;
+        friend bool operator==(const picture_names&, const picture_names&) = default;
+    };
+
+    core::layout_space space;
+    picture_names pictures;
+    font_ref text_font;
+    int clear = 0;                   ///< the palette entry the page is cleared to
+    point backdrop_at;               ///< where the backdrop's corner goes
+    std::vector<cut> cuts_a, cuts_b; ///< the pictures of each sheet
+    point offset_a, offset_b;        ///< where a sheet's picture goes from the place it is drawn at
+    std::vector<frame_list> lists;
+    std::vector<place> board; ///< drawn in this order
+    int flash_lit = 0;        ///< the picture (second sheet) of a place lit up
+    int flash_hit = 0;        ///< and of a place that can be lit up, knocked out
+    lights_layout lights;
+    std::array<spare_column, spare_columns> columns;
+    std::array<std::vector<pick>, groups> picks;
+    std::array<int, groups> pick_order{0, 1, 2, 3,
+                                       4}; ///< the groups' picks are tried in this order
+    std::vector<zone> zones;
+    centred_text zone_name;
+    listing_text listing;
+    int key_step = 8;    ///< how far a key moves the pointer
+    point pointer_start; ///< where the pointer is when the room opens
+
+    friend bool operator==(const engine_room_layout&, const engine_room_layout&) = default;
+};
+
+/// The engine room's record from the JSON text of `file` (`layouts/engine_room.json`): unknown
+/// keys, values of the wrong kind and numbers out of range are refused, naming the file and the
+/// place.
+core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
+                                                         const std::string& file);
+
+} // namespace starspeed::games::screens
