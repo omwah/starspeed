@@ -101,10 +101,13 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         for (const auto& entry : *list) {
             const auto* name = entry.as_string();
             if (!name || std::ranges::find(known, std::string_view(name->get())) == std::end(known))
-                return core::fail(core::errc::invalid,
-                                  "game.toml: 'subsystems' lists something that is not a "
-                                  "subsystem (one of chart, travel, ship, fights, trade, mining, "
-                                  "talks, ending)");
+                return core::fail(
+                    core::errc::invalid,
+                    std::string("game.toml: 'subsystems' lists ") +
+                        (name ? "'" + name->get().substr(0, 40) + "'"
+                              : std::string("something that is not a name")) +
+                        ", which is not a subsystem (one of chart, travel, ship, fights, trade, "
+                        "mining, talks, ending)");
             if (std::ranges::find(names, name->get()) != names.end())
                 return core::fail(core::errc::invalid,
                                   "game.toml: 'subsystems' names '" + name->get() + "' twice");

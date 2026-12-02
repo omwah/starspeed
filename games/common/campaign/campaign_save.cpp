@@ -5,6 +5,20 @@
 
 namespace starspeed::games::common {
 
+namespace {
+
+/// A name out of a saved game made fit to be shown: control characters as '?', at most 80 letters.
+std::string printable(std::string text) {
+    for (auto& c : text)
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F)
+            c = '?';
+    if (text.size() > 80)
+        text = text.substr(0, 77) + "...";
+    return text;
+}
+
+} // namespace
+
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
 std::vector<std::string> campaign::saved_names() const {
@@ -134,8 +148,8 @@ nlohmann::json campaign::save_document() {
     // What the modules keep, by section name, each with the version that wrote it.
     if (const auto* const sections = module_sections(); sections && !sections->all().empty())
         for (const auto& section : sections->all())
-            doc["sections"][std::string(section->name())] = {{"version", section->version()},
-                                                             {"data", section->write()}};
+            doc["sections"][std::string(section.name)] = {{"version", section.version},
+                                                          {"data", section.section->write()}};
     if (pending_resume_) {
         // Where the game resumes: the screen, and what it is made with (the system by its place in
         // the file).
@@ -294,10 +308,10 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 ? doc->at("sections")
                 : none;
         for (const auto& section : sections->all()) {
-            const std::string name(section->name());
+            const std::string name(section.name);
             const auto it = held.find(name);
             if (it == held.end()) {
-                if (section->when_missing() == hooks::section_missing::refuse)
+                if (section.missing == hooks::section_missing::refuse)
                     return fail(errc::invalid, "the saved game has no section '" + name +
                                                    "', which this game cannot do without");
                 continue;
@@ -307,19 +321,19 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 return fail(errc::invalid, "the saved game's section '" + name +
                                                "' is not an object of a version and data");
             const auto version = it->at("version").get<long long>();
-            if (version < 1 || version > section->version())
+            if (version < 1 || version > section.version)
                 return fail(errc::invalid, "the saved game's section '" + name +
                                                "' is of version " + std::to_string(version) +
                                                ", and this game reads up to " +
-                                               std::to_string(section->version()));
+                                               std::to_string(section.version));
         }
         for (const auto& [name, value] : held.items())
             if (std::ranges::none_of(sections->all(),
-                                     [&](const auto& s) { return s->name() == name; }))
+                                     [&](const auto& s) { return s.name == name; }))
                 std::fprintf(stderr,
                              "warning: the saved game has a section '%s' that no module keeps; it "
                              "is dropped\n",
-                             name.c_str());
+                             printable(name).c_str());
     }
     // Where the game resumes, if it says (a game that declared no places has no checkpoints to
     // name).
@@ -415,17 +429,18 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         // what it is given refuses the load before the game is touched.
         for (const auto& section : sections->all()) {
             const auto held = doc->contains("sections")
-                                  ? doc->at("sections").find(std::string(section->name()))
+                                  ? doc->at("sections").find(std::string(section.name))
                                   : doc->end();
             if (!doc->contains("sections") || held == doc->at("sections").end())
                 continue;
-            const auto before = section->write();
-            const auto why = section->read(held->at("data"), held->at("version").get<int>());
-            if (!section->read(before, section->version()).empty())
-                section->reset();
+            const auto before = section.section->write();
+            const auto why =
+                section.section->read(held->at("data"), held->at("version").get<int>());
+            if (!section.section->read(before, section.version).empty())
+                section.section->reset();
             if (!why.empty())
                 return fail(errc::invalid, "the saved game's section '" +
-                                               std::string(section->name()) +
+                                               std::string(section.name) +
                                                "' cannot be read: " + why);
         }
     }
@@ -469,16 +484,17 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         // read.)
         for (const auto& section : sections->all()) {
             const auto held = doc->contains("sections")
-                                  ? doc->at("sections").find(std::string(section->name()))
+                                  ? doc->at("sections").find(std::string(section.name))
                                   : doc->end();
             if (!doc->contains("sections") || held == doc->at("sections").end())
                 continue;
-            if (const auto why = section->read(held->at("data"), held->at("version").get<int>());
+            if (const auto why =
+                    section.section->read(held->at("data"), held->at("version").get<int>());
                 !why.empty()) {
                 for (const auto& each : sections->all())
-                    each->reset();
+                    each.section->reset();
                 return fail(errc::invalid, "the saved game's section '" +
-                                               std::string(section->name()) +
+                                               std::string(section.name) +
                                                "' cannot be read: " + why);
             }
         }

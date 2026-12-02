@@ -27,6 +27,17 @@ const char* kind_word(trade::item_kind kind) {
     return "fitted";
 }
 
+/// Words of a saved game made fit to be shown: at most 80 letters, control characters shown as
+/// '?' (a saved game is not to be trusted to be tidy).
+std::string shown(std::string text) {
+    for (auto& c : text)
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F)
+            c = '?';
+    if (text.size() > 80)
+        text = text.substr(0, 77) + "...";
+    return text;
+}
+
 /// Adds to `out` the lines that tell how two values differ at `path` (objects are walked by their
 /// keys; anything else is compared whole).
 void diff(const std::string& path, const json& saved, const json& game,
@@ -38,22 +49,23 @@ void diff(const std::string& path, const json& saved, const json& game,
             const auto here = path.empty() ? key : path + "." + key;
             if (!saved.contains(key)) {
                 if (out.size() < most_difference_lines)
-                    out.push_back((path.empty() ? "the game has '" : path + ": the game has '") +
-                                  key + "', the saved game does not");
+                    out.push_back(
+                        (path.empty() ? "the game has '" : shown(path) + ": the game has '") +
+                        shown(key) + "', the saved game does not");
             } else {
                 diff(here, saved.at(key), value, out);
             }
         }
         for (const auto& [key, value] : saved.items())
             if (!game.contains(key) && out.size() < most_difference_lines)
-                out.push_back(
-                    (path.empty() ? "the saved game has '" : path + ": the saved game has '") +
-                    key + "', the game does not");
+                out.push_back((path.empty() ? "the saved game has '"
+                                            : shown(path) + ": the saved game has '") +
+                              shown(key) + "', the game does not");
         return;
     }
     if (saved != game)
-        out.push_back(path + ": the saved game has " + saved.dump() + ", the game has " +
-                      game.dump());
+        out.push_back(shown(path) + ": the saved game has " + shown(saved.dump()) +
+                      ", the game has " + shown(game.dump()));
 }
 
 } // namespace

@@ -297,6 +297,18 @@ TEST(save_description, differences_are_named_by_place_and_bounded) {
         wide["k" + std::to_string(i)] = i;
     none["other"] = 1;
     EXPECT_LE(common::description_differences(none, wide).size(), common::most_difference_lines);
+    // What a saved game says is shown short and without control characters.
+    json untidy = {{"items", {{std::string("bad\nkey\x01") + std::string(200, 'x'), 1}}}};
+    json plain = {{"items", json::object()}};
+    for (const auto& line : common::description_differences(untidy, plain))
+        for (const char c : line) {
+            EXPECT_GE(static_cast<unsigned char>(c), 0x20) << line;
+            EXPECT_LT(line.size(), 200u) << line;
+        }
+    json value_saved = {{"v", std::string(500, 'y')}}, value_game = {{"v", "z"}};
+    const auto cut = common::description_differences(value_saved, value_game);
+    ASSERT_EQ(cut.size(), 1u);
+    EXPECT_LT(cut[0].size(), 200u);
 }
 
 TEST(save_description, a_game_has_a_description_of_its_own_only_when_it_gave_one) {

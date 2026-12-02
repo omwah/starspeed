@@ -44,22 +44,32 @@ public:
     virtual void reset() = 0;
 };
 
+/// A section as it was registered: its name, version and rule as they were then (a section that
+/// answers differently later is not believed), and the section itself.
+struct registered_section {
+    std::string name;
+    int version = 1;
+    section_missing missing = section_missing::defaults;
+    std::shared_ptr<save_section> section;
+};
+
 /// The sections the modules have registered.
 class save_sections {
 public:
     static constexpr std::size_t most = 16;
     virtual ~save_sections() = default;
     /// Registers a section. Returns nothing if it was added; otherwise why not (a name that is not
-    /// plain or taken, a version out of range, more than `most` sections).
-    virtual std::string add(std::shared_ptr<save_section> section) = 0;
+    /// plain or taken, a version out of range, more than `most` sections). The answer must be
+    /// looked at.
+    [[nodiscard]] virtual std::string add(std::shared_ptr<save_section> section) = 0;
     /// The sections, in the order they were registered.
-    virtual const std::vector<std::shared_ptr<save_section>>& all() const = 0;
+    virtual const std::vector<registered_section>& all() const = 0;
 };
 
 /// The sections as the program keeps them.
 class save_section_list final : public save_sections {
 public:
-    std::string add(std::shared_ptr<save_section> section) override {
+    [[nodiscard]] std::string add(std::shared_ptr<save_section> section) override {
         if (!section)
             return "there is no section";
         const auto name = std::string(section->name());
@@ -70,17 +80,19 @@ public:
             return "the section's name '" + name + "' is not 1 to 48 of a-z, 0-9, _ and .";
         if (section->version() < 1 || section->version() > save_section::highest_version)
             return "the section '" + name + "' has a version outside 1 to 1000";
-        if (std::ranges::any_of(sections_, [&](const auto& s) { return s->name() == name; }))
+        if (std::ranges::any_of(sections_, [&](const auto& s) { return s.name == name; }))
             return "the section '" + name + "' is registered already";
         if (sections_.size() >= most)
             return "there are already " + std::to_string(most) + " sections";
-        sections_.push_back(std::move(section));
+        const auto version = section->version();
+        const auto missing = section->when_missing();
+        sections_.push_back({name, version, missing, std::move(section)});
         return {};
     }
-    const std::vector<std::shared_ptr<save_section>>& all() const override { return sections_; }
+    const std::vector<registered_section>& all() const override { return sections_; }
 
 private:
-    std::vector<std::shared_ptr<save_section>> sections_;
+    std::vector<registered_section> sections_;
 };
 
 } // namespace starspeed::games::hooks

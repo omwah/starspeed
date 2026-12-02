@@ -165,7 +165,8 @@ TEST(subsystem_absence, a_manifest_refuses_what_is_not_a_subsystem_and_what_miss
     };
     EXPECT_NE(refusal("\"chart\"").find("list"), std::string::npos);
     EXPECT_NE(refusal("[\"chart\", 3]").find("subsystem"), std::string::npos);
-    EXPECT_NE(refusal("[\"harbour\"]").find("subsystem"), std::string::npos);
+    EXPECT_NE(refusal("[\"harbour\"]").find("'harbour'"),
+              std::string::npos); // (the entry is named)
     EXPECT_NE(refusal("[\"chart\", \"chart\"]").find("twice"), std::string::npos);
     const auto fights = refusal("[\"fights\"]");
     EXPECT_NE(fights.find("'fights' needs 'ship'"), std::string::npos) << fights;
