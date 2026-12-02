@@ -138,12 +138,12 @@ void campaign::forget_game() {
         trading().prices() = *trade_part().first_prices;
     trading().prices_reshuffled() = false;
     player_ship_ = new_ship_;
-    forced_meeting_ = 0; // (a meeting waiting in the game before is not this one's)
-    journey_ = {};
-    journey_from_ = entt::null;
+    travel_part().forced_meeting = 0; // (a meeting waiting in the game before is not this one's)
+    travelling().journey() = {};
+    travel_part().journey_from = entt::null;
     greeting_.clear();
-    drive_frames_ = 0;
-    drive_next_.reset();
+    travelling().drive_frames() = 0;
+    travelling().drive_next().reset();
     leaving_bay_ = false;
     absent_mod_states_ = nlohmann::json::object();
     if (mod_states_)
@@ -172,10 +172,11 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     current_cluster_ = cluster_index;
     ticks_ = 0;
     // A new game starts with the ship ten units off the home base's place on the chart.
-    ship_adrift_ = !systems.empty();
-    if (ship_adrift_) {
+    travelling().ship_adrift() = !systems.empty();
+    if (travelling().ship_adrift()) {
         const auto& home = world_.get<star_system_info>(systems.front());
-        space_position_ = {static_cast<std::int16_t>(home.x + 10), static_cast<std::int16_t>(home.y + 10), home.z};
+        travelling().space_position() = {static_cast<std::int16_t>(home.x + 10),
+                                         static_cast<std::int16_t>(home.y + 10), home.z};
     }
     publish(hooks::game_started{cluster_index});
     return make_chart();
@@ -215,7 +216,7 @@ std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit
 
 std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     entt::entity here = entt::null;
-    if (!ship_adrift_)
+    if (!travelling().ship_adrift())
         for (const auto p : world_.view<player_tag, location>())
             here = world_.get<location>(p).system;
     if (here != entt::null && world_.valid(here)) {
@@ -278,7 +279,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         for (const auto p : world_.view<player_tag, location>()) {
             s.here = world_.get<location>(p).system;
             if (s.here == entt::null)
-                s.here = journey_from_;
+                s.here = travel_part().journey_from;
             const auto* vars = world_.try_get<variables>(p);
             if (vars)
                 s.species_met = [vars](int species) {
@@ -367,8 +368,8 @@ std::optional<content::palette> campaign::load_named_palette(const std::string& 
 }
 
 std::array<std::int16_t, 3> campaign::ship_position() const {
-    if (ship_adrift_)
-        return space_position_;
+    if (travelling().ship_adrift())
+        return travelling().space_position();
     for (const auto p : world_.view<player_tag, location>()) {
         const auto at = world_.get<location>(p).system;
         if (at != entt::null && world_.all_of<star_system_info>(at)) {
@@ -376,7 +377,7 @@ std::array<std::int16_t, 3> campaign::ship_position() const {
             return {s.x, s.y, s.z};
         }
     }
-    return space_position_;
+    return travelling().space_position();
 }
 
 // The journey to a system: how far it is and what the drive burns (the whole distance's cost is
@@ -626,22 +627,23 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
         return nullptr;
     }
     begin_journey(to);
-    return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
+    return drive_view(
+        fly_on(), 100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
 }
 
 void campaign::begin_journey(entt::entity to) {
-    journey_ = {};
+    travelling().journey() = {};
     for (const auto p : world_.view<player_tag, location>())
         if (world_.get<location>(p).system != entt::null)
-            journey_from_ = world_.get<location>(p).system;
-    journey_.to = to;
-    journey_.legs = travel_service().legs(journey_distance(to));
+            travel_part().journey_from = world_.get<location>(p).system;
+    travelling().journey().to = to;
+    travelling().journey().legs = travel_service().legs(journey_distance(to));
     const auto from = ship_position();
     for (std::size_t i = 0; i < 3; ++i)
-        journey_.at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
-    journey_.at.whole = from;
-    journey_.active = true;
-    ship_adrift_ = false; // (from here the ship is wherever the journey has it)
+        travelling().journey().at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
+    travelling().journey().at.whole = from;
+    travelling().journey().active = true;
+    travelling().ship_adrift() = false; // (from here the ship is wherever the journey has it)
 }
 
 // Why the emergency spindrive will not do (in the order the original asks): no working navigator,
@@ -651,7 +653,7 @@ void campaign::aim_at_chosen_system() {
     const auto& vars = world_.get<variables>(ensure_player(world_)).values;
     if (const auto kept = vars.find(world_var::chart_selected);
         kept != vars.end() && kept->second > 0 && static_cast<std::size_t>(kept->second) <= systems.size())
-        journey_.to = systems[static_cast<std::size_t>(kept->second) - 1];
+        travelling().journey().to = systems[static_cast<std::size_t>(kept->second) - 1];
 }
 
 std::string campaign::emergency_refusal(const combat::ship_systems& ship) const {
@@ -660,10 +662,10 @@ std::string campaign::emergency_refusal(const combat::ship_systems& ship) const 
         return travel_words(none_spare ? 11 : 10);
     }
     const auto here = ship_position();
-    if (journey_.to == entt::null || !world_.valid(journey_.to) ||
-        !world_.all_of<star_system_info>(journey_.to))
+    if (travelling().journey().to == entt::null || !world_.valid(travelling().journey().to) ||
+        !world_.all_of<star_system_info>(travelling().journey().to))
         return travel_words(12);
-    const auto& there = world_.get<star_system_info>(journey_.to);
+    const auto& there = world_.get<star_system_info>(travelling().journey().to);
     if (there.x == here[0] && there.y == here[1] && there.z == here[2])
         return travel_words(12);
     for (const auto e : world_.view<trade::ship_cargo>())
@@ -713,8 +715,9 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
-    begin_journey(journey_.to);
-    return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
+    begin_journey(travelling().journey().to);
+    return drive_view(
+        fly_on(), 100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
 }
 
 // On at a price: ten hits of one point each on the ship, then on to the chosen system.
@@ -736,10 +739,12 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
-    const auto to = journey_.to;
+    const auto to = travelling().journey().to;
     cockpit.show_drive_hits(std::move(hits), [this, to] {
         begin_journey(to);
-        return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
+        return drive_view(
+            fly_on(),
+            100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
     });
     return nullptr;
 }
@@ -747,13 +752,13 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
 std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> next, int frames) {
     if (!next)
         return next;
-    drive_frames_ = frames;
-    drive_next_ = std::make_shared<std::unique_ptr<ui::screen>>(std::move(next));
+    travelling().drive_frames() = frames;
+    travelling().drive_next() = std::make_shared<std::unique_ptr<ui::screen>>(std::move(next));
     auto rush = make_cockpit(entt::null);
-    drive_frames_ = 0;
+    travelling().drive_frames() = 0;
     if (!rush) {
-        auto kept = std::move(*drive_next_);
-        drive_next_.reset();
+        auto kept = std::move(*travelling().drive_next());
+        travelling().drive_next().reset();
         return kept;
     }
     return rush;
@@ -774,13 +779,14 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
     auto& vars = world_.get<variables>(player).values;
-    const auto& target = world_.get<star_system_info>(journey_.to);
+    const auto& target = world_.get<star_system_info>(travelling().journey().to);
     const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
     const int working = player_ship_.working_in_fourth_group();
-    const int stages = static_cast<int>(journey_.legs.size()) - 1; // (the last is the remainder)
-    while (journey_.active) {
-        const int k = static_cast<int>(journey_.next);
-        const int leg = journey_.legs[journey_.next++];
+    const int stages =
+        static_cast<int>(travelling().journey().legs.size()) - 1; // (the last is the remainder)
+    while (travelling().journey().active) {
+        const int k = static_cast<int>(travelling().journey().next);
+        const int leg = travelling().journey().legs[travelling().journey().next++];
         vars["score.total"] += leg; // (the time the expedition takes)
         vars["time.since_home"] += leg;
         {
@@ -792,7 +798,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
             cargo.fuel = 0;
-            journey_.active = false;
+            travelling().journey().active = false;
             world_.get<location>(player).system = entt::null;
             // (Adrift: the cockpit, in open space, where the escape pod is.)
             auto adrift = make_cockpit(entt::null);
@@ -803,15 +809,15 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         cargo.fuel -= burn;
         if (k >= stages) {
             // The last stretch brings the ship to the system.
-            journey_.active = false;
-            space_position_ = destination;
-            world_.get<location>(player).system = journey_.to;
+            travelling().journey().active = false;
+            travelling().space_position() = destination;
+            world_.get<location>(player).system = travelling().journey().to;
             {
                 auto seen = view();
-                world_event_service().arrived(seen, journey_.to);
+                world_event_service().arrived(seen, travelling().journey().to);
             }
             // The world is marked as its species' again (Hyperspeed leaves a taken one its new mark).
-            if (auto& there = world_.get<star_system_info>(journey_.to);
+            if (auto& there = world_.get<star_system_info>(travelling().journey().to);
                 remarked_on_arrival(there.trailer[3] != 0,
                                     data().rules.taken_worlds_keep_their_mark) &&
                 there.species < species_symbols_.size())
@@ -819,41 +825,42 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             publish(hooks::system_reached{{target.index}});
             if (target.species == player_species)
                 visit_home();
-            if (colony_ship_waits(journey_.to))
+            if (colony_ship_waits(travelling().journey().to))
                 if (auto last = make_ending())
                     return last;
             if (target.species != player_species)
-                world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
+                world_.get<star_system_info>(travelling().journey().to).trailer[1] = 1; // (visited)
             {
                 // The game's flow may name where the arrival leads; with no answer it is as below.
                 hooks::flow_event event;
                 event.what = hooks::flow_event::kind::arrived;
                 event.cluster = current_cluster_;
-                event.system = journey_.to;
+                event.system = travelling().journey().to;
                 if (auto elsewhere = follow_flow(event))
                     return elsewhere;
             }
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.
             if (target.species == player_species)
-                if (auto arrival = make_arrival(journey_.to))
+                if (auto arrival = make_arrival(travelling().journey().to))
                     return arrival;
             // A system with a species in sight shows its base and ships (the approach: the enemy warns the ship
             // off unless there is a treaty; the original shows them on arrival).
-            const int seen = species_in_sight(journey_.to);
+            const int seen = species_in_sight(travelling().journey().to);
             if (seen != 1)
-                greeting_ = arrival_words(journey_.to);
+                greeting_ = arrival_words(travelling().journey().to);
             if (seen >= 2)
-                if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
+                if (auto near =
+                        make_combat(seen, fleet_level(target), true, travelling().journey().to))
                     return out_of_drive(stays_after_win(std::move(near)));
             if (target.species != player_species)
-                if (auto cockpit = make_cockpit(journey_.to))
+                if (auto cockpit = make_cockpit(travelling().journey().to))
                     return out_of_drive(std::move(cockpit));
             greeting_.clear();
-            return make_system_screen(journey_.to);
+            return make_system_screen(travelling().journey().to);
         }
-        journey_.at = journey_step(journey_.at, destination, stages, k);
-        space_position_ = journey_.at.whole;
+        travelling().journey().at = journey_step(travelling().journey().at, destination, stages, k);
+        travelling().space_position() = travelling().journey().at.whole;
         world_.get<location>(player).system = entt::null;
 
         encounter_world w;
@@ -869,7 +876,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto& s = world_.get<star_system_info>(e);
             w.systems.push_back({s.x, s.y, s.z, s.species});
         }
-        w.position = space_position_;
+        w.position = travelling().space_position();
         w.lives = [this](int species) {
             for (const auto e : world_.view<star_system_info>()) {
                 const auto& s = world_.get<star_system_info>(e);
@@ -879,7 +886,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             return false;
         };
         w.signed_treaty = [this](int species) { return treaty_with(species); };
-        w.forced = &forced_meeting_;
+        w.forced = &travel_part().forced_meeting;
         const auto met = travel_service().roll_encounter(w);
         if (met.species == no_meeting)
             continue;
@@ -896,7 +903,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
             // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
             // who is attacking.
-            journey_.active = false;
+            travelling().journey().active = false;
             auto fight = out_of_drive(stays_after_win(make_combat(species, level, false)));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
                 cockpit->say(attack_words(species));

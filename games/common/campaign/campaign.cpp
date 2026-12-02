@@ -251,7 +251,7 @@ void campaign::load_ship_assets() {
     species_symbols_ = names.symbols;
     chart_part().chart_text = screen_words.chart.labels;
     talks_part().teleported_words = screen_words.journey.teleported;
-    travel_text_ = screen_words.journey.lines;
+    travel_part().travel_text = screen_words.journey.lines;
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
     trading().special_tables() = content_->trading().talk_tables;

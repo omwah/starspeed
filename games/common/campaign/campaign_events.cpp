@@ -56,9 +56,9 @@ screens::combat_screen::assets::navigation campaign::navigate_from_fight(
     auto chart = make_chart();
     auto* map = static_cast<screens::starmap_screen*>(chart.get());
     const auto asking = [this, ship, fighting, go](bool emergency) {
-        return [this, ship, fighting, go, emergency](entt::entity to, std::string& refusal)
-                   -> std::unique_ptr<ui::screen> {
-            journey_.to = to;
+        return [this, ship, fighting, go,
+                emergency](entt::entity to, std::string& refusal) -> std::unique_ptr<ui::screen> {
+            travelling().journey().to = to;
             auto why = emergency_refusal(ship);
             if (why.empty() && !emergency && fighting)
                 why = travel_words(14);
@@ -106,7 +106,8 @@ bool campaign::bring_pod_home() {
 }
 
 std::string campaign::travel_words(std::size_t index) const {
-    return index < travel_text_.size() ? travel_text_[index] : std::string();
+    return index < travel_part().travel_text.size() ? travel_part().travel_text[index]
+                                                    : std::string();
 }
 
 bool campaign::colony_ship_waits(entt::entity system) const { return ending_service().ends_at(world_, system); }
@@ -163,8 +164,8 @@ void campaign::apply_event(const std::string& spec) {
             break;
         for (const auto p : world_.view<player_tag, location>())
             world_.get<location>(p).system = order[static_cast<std::size_t>(put.system)].second;
-        ship_adrift_ = true;
-        space_position_ = put.at;
+        travelling().ship_adrift() = true;
+        travelling().space_position() = put.at;
         talks_part().teleported = true;
         break;
     }

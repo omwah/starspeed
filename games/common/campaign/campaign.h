@@ -232,7 +232,7 @@ public:
     int live_worlds(int species) const;
 
     /// The species that is about to find the ship (0 when none).
-    [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
+    [[nodiscard]] int forced_meeting() const { return travel_part().forced_meeting; }
     std::vector<std::string>
         delivery_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
 
@@ -413,6 +413,7 @@ private:
     ending_subsystem& ending_part() const { return subsystems_.get<ending_subsystem>(); }
     /// What the subsystems ask of each other (see `subsystem_services.h`).
     trade_access& trading() const { return trade_part(); }
+    travel_access& travelling() const { return travel_part(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
@@ -526,8 +527,6 @@ private:
     void give_gift(int part);
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
-    int forced_meeting_ =
-        0; ///< a species that is about to find the ship (see `encounter_world::forced`)
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
@@ -665,19 +664,8 @@ private:
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
-    std::vector<std::string> travel_text_; ///< the words of a journey
-    struct {
-        bool active = false;
-        entt::entity to = entt::null;
-        std::vector<int> legs;
-        std::size_t next = 0;
-        journey_position at;
-    } journey_;
     /// What the chart's information key needs, read from the program's data and the pictures.
     screens::starmap_screen::assets::information load_chart_information();
-    bool ship_adrift_ =
-        false; ///< the ship is a little way off its system (as a new game starts it)
-    entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
     core::shared_rng rng_; ///< the game's one stream of random numbers: every screen is given it
     std::shared_ptr<ext::registry> own_services_ = default_rules();
@@ -685,7 +673,6 @@ private:
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
-    std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
@@ -705,8 +692,6 @@ private:
     /// What is said as `species` falls on the ship in the drive.
     std::string attack_words(int species) const;
     std::string greeting_; ///< said by the next cockpit made
-    int drive_frames_ = 0; ///< asked of the next cockpit made (see `drive_view`)
-    std::shared_ptr<std::unique_ptr<ui::screen>> drive_next_;
     std::uint64_t ticks_ = 0;
 };
 

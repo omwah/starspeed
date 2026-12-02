@@ -131,7 +131,7 @@ void campaign_view_adapter::take_stock(hooks::variable_map& vars) {
 }
 
 void campaign_view_adapter::meet_by_force(int species) {
-    game_.forced_meeting_ = species;
+    game_.travel_part().forced_meeting = species;
 }
 
 const std::vector<std::string>& campaign_view_adapter::fourth_cluster_names() const {

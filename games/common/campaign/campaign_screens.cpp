@@ -218,11 +218,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     };
     for (const auto e : world_.view<variables>())
         a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
-    if (drive_frames_ > 0) {
-        a.drive_frames = drive_frames_;
-        a.after_drive = [next = std::move(drive_next_)]() mutable { return std::move(*next); };
-        drive_frames_ = 0;
-        drive_next_.reset();
+    if (travelling().drive_frames() > 0) {
+        a.drive_frames = travelling().drive_frames();
+        a.after_drive = [next = std::move(travelling().drive_next())]() mutable {
+            return std::move(*next);
+        };
+        travelling().drive_frames() = 0;
+        travelling().drive_next().reset();
     }
     a.greeting = std::exchange(greeting_, {});
     a.on_status = [this] { return make_status_page(); };

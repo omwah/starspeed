@@ -202,9 +202,9 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         put(F::unknown_f, {3});
         put(F::triple, {0, 5, 10});
         put(F::last_system_state, {static_cast<std::uint16_t>(current_cluster_)});
-        put(F::first_unknown, {static_cast<std::uint16_t>(space_position_[0])});
-        put(F::second_unknown, {static_cast<std::uint16_t>(space_position_[1])});
-        put(F::third_unknown, {static_cast<std::uint16_t>(space_position_[2])});
+        put(F::first_unknown, {static_cast<std::uint16_t>(travelling().space_position()[0])});
+        put(F::second_unknown, {static_cast<std::uint16_t>(travelling().space_position()[1])});
+        put(F::third_unknown, {static_cast<std::uint16_t>(travelling().space_position()[2])});
         for (const auto& l : loose_fields_of(data().program)) // (what the species' conversations
                                                               // have kept replaces the new game's)
             if (record_bytes.has(l.names[0]))
@@ -377,9 +377,10 @@ campaign::import_original_save(const std::filesystem::path& file) {
     {
         constexpr F::field place[] = {F::first_unknown, F::second_unknown, F::third_unknown};
         for (std::size_t i = 0; i < 3; ++i)
-            space_position_[i] = static_cast<std::int16_t>(saved->word(place[i]));
+            travelling().space_position()[i] = static_cast<std::int16_t>(saved->word(place[i]));
         const auto& at = world_.get<star_system_info>(systems[here]);
-        ship_adrift_ = space_position_ != std::array<std::int16_t, 3>{at.x, at.y, at.z};
+        travelling().ship_adrift() =
+            travelling().space_position() != std::array<std::int16_t, 3>{at.x, at.y, at.z};
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
