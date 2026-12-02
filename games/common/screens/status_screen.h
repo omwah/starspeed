@@ -71,4 +71,8 @@ private:
     bool congratulating_ = false; ///< the second page is up
 };
 
+/// Draws the outline of a circle of `radius` about (`cx`, `cy`) in `colour`, as the game draws
+/// the empty planet of the status page.
+void outline_circle(render::renderer& r, int radius, int cx, int cy, int colour);
+
 } // namespace starspeed::games::screens

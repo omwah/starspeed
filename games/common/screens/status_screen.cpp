@@ -4,14 +4,16 @@
 #include "render/indexed_renderer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 
 namespace starspeed::games::screens {
 
-namespace {
-
-// The game's midpoint circle (an outline), four points at a time.
-void circle(render::renderer& r, int radius, int cx, int cy, int colour) {
-    auto plot4 = [&](int x, int y) {
+// The game's midpoint circle (an outline), four points at a time. (Its sums are worked in 64
+// bits: a radius cubed is past 32 bits from about 1290 units.)
+void outline_circle(render::renderer& r, int radius, int cx, int cy, int colour) {
+    auto plot4 = [&](std::int64_t across, std::int64_t down) {
+        const int x = static_cast<int>(across), y = static_cast<int>(down);
         const render::pen pen{static_cast<render::color_index>(colour), render::color_op::replace};
         r.plot({}, pen, cx + x, cy + y);
         if (x != 0)
@@ -21,14 +23,18 @@ void circle(render::renderer& r, int radius, int cx, int cy, int colour) {
         if (x != 0 && y != 0)
             r.plot({}, pen, cx - x, cy - y);
     };
-    const std::int32_t a = radius, b = radius;
-    const std::int32_t a2 = a * a, b2 = b * b;
-    const std::int32_t four_a2 = 4 * a2, four_b2 = 4 * b2, six_a2 = 6 * a2, six_b2 = 6 * b2;
-    const auto root = static_cast<std::int32_t>(std::sqrt(static_cast<double>(a2 + b2)));
+    const std::int64_t a = radius, b = radius;
+    const std::int64_t a2 = a * a, b2 = b * b;
+    const std::int64_t four_a2 = 4 * a2, four_b2 = 4 * b2, six_a2 = 6 * a2, six_b2 = 6 * b2;
+    const auto root = static_cast<std::int64_t>(std::sqrt(static_cast<double>(a2 + b2)));
+    if (root == 0) { // (a circle of no size: its middle)
+        plot4(0, 0);
+        return;
+    }
     {
-        std::int32_t x = 0, y = b;
-        const std::int32_t limit = a2 / root;
-        std::int32_t d = a2 + 2 * (b2 - b * a2);
+        std::int64_t x = 0, y = b;
+        const std::int64_t limit = a2 / root;
+        std::int64_t d = a2 + 2 * (b2 - b * a2);
         while (x <= limit) {
             plot4(x, y);
             if (d < 0) {
@@ -42,9 +48,9 @@ void circle(render::renderer& r, int radius, int cx, int cy, int colour) {
         }
     }
     {
-        std::int32_t x = a, y = 0;
-        const std::int32_t limit = b2 / root;
-        std::int32_t d = b2 + 2 * (a2 - a * b2);
+        std::int64_t x = a, y = 0;
+        const std::int64_t limit = b2 / root;
+        std::int64_t d = b2 + 2 * (a2 - a * b2);
         while (y <= limit) {
             plot4(x, y);
             if (d < 0) {
@@ -58,7 +64,6 @@ void circle(render::renderer& r, int radius, int cx, int cy, int colour) {
         }
     }
 }
-} // namespace
 
 status_screen::status_screen(assets a, data d, const instrument_readings& instruments)
     : assets_(std::move(a)), data_(std::move(d)), instruments_(instruments) {
@@ -144,8 +149,8 @@ void status_screen::draw(screen_context& ctx) {
     // The planets settled: a lit sphere, or an empty circle.
     const int planet_x = win.x + st.planet.x, planet_y = win.y + st.planet.y;
     if (data_.colonies == 0) {
-        circle(r, st.planet_radius, planet_x, planet_y, shadow);
-        circle(r, st.planet_radius, planet_x + st.empty_offset.x, planet_y + st.empty_offset.y,
+        outline_circle(r, st.planet_radius, planet_x, planet_y, shadow);
+        outline_circle(r, st.planet_radius, planet_x + st.empty_offset.x, planet_y + st.empty_offset.y,
                fore);
         for (std::size_t i = 0; i < st.empty_words.size(); ++i)
             say(st.empty_words[i], word(2 + i));

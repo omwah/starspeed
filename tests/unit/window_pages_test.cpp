@@ -13,6 +13,7 @@
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <fstream>
 #include <functional>
@@ -1044,4 +1045,25 @@ TEST(window_pages, a_layout_read_puts_every_value_where_it_says) {
     EXPECT_EQ(read->prompt.side, 30);
     EXPECT_EQ(read->menu.title_y, screens::menu_layout{}.title_y)
         << "what is left out is the original's";
+}
+
+TEST(window_pages, the_empty_planets_circle_is_round_at_the_largest_radius_a_layout_allows) {
+    // (At 2048 units the sums of the circle are past 32 bits.)
+    for (const int radius : {0x1D, 2048}) {
+        recording_renderer r;
+        screens::outline_circle(r, radius, 0, 0, 5);
+        ASSERT_FALSE(r.plots.empty());
+        int left = 0, right = 0, top = 0, bottom = 0;
+        for (const auto& [x, y, c] : r.plots) {
+            EXPECT_EQ(c, 5);
+            const double out = std::sqrt(static_cast<double>(x) * x + static_cast<double>(y) * y);
+            EXPECT_NEAR(out, radius, 1.5) << x << "," << y;
+            left = std::min(left, x), right = std::max(right, x);
+            top = std::min(top, y), bottom = std::max(bottom, y);
+        }
+        EXPECT_EQ(left, -radius);
+        EXPECT_EQ(right, radius);
+        EXPECT_EQ(top, -radius);
+        EXPECT_EQ(bottom, radius);
+    }
 }
