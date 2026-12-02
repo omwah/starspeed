@@ -39,6 +39,10 @@ files. The other libraries (EnTT, toml++, nlohmann/json and, for the tests, Goog
 otherwise downloaded at fixed versions while CMake configures, so the first configuration needs a network
 connection.
 
+Shaders: the mesh painter's SPIR-V is committed, so a build needs no shader compiler. Only changing the shaders
+(`engine/platform/shaders/`) does: install glslang and the SPIRV tools (on Ubuntu `glslang-tools` and `spirv-tools`) and
+run `tools/shaders/compile_mesh_shaders.sh`, which compiles with glslang 16.2.0 and checks the result with `spirv-val`.
+
 Sound for the Roland MT-32 is built on libmt32emu, from the [Munt](https://github.com/munt/munt) project: an
 installed copy (2.6 or later) is used, else a pinned release is downloaded and built, and if neither works the
 configuration warns and carries on without it. `-DSTARSPEED_MT32=OFF` leaves it out; `=ON` makes its absence an

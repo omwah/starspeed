@@ -56,11 +56,11 @@ The path is chosen before the window is made: the original games never open a GP
 ## For those who build the game
 
 The mesh painter's shaders are written in GLSL (`engine/platform/shaders/mesh.vert` and `mesh.frag`). Their SPIR-V,
-`mesh_shaders.h`, is committed, so no build needs a shader compiler. The committed SPIR-V comes from
-`tools/shaders/assemble_mesh_shaders.py`, which writes the same two programs instruction by instruction without a
-compiler. `tools/shaders/compile_mesh_shaders.sh` is the other route: it compiles the GLSL with glslang 15.1.0 and
-writes the same header. Nothing here checks the SPIR-V with `spirv-val`; the GPU tests, which draw with it, are what
-checks it.
+`mesh_shaders.h`, is committed, so building the game needs no shader compiler. Change a shader by editing the GLSL and
+running `tools/shaders/compile_mesh_shaders.sh`, which compiles it with glslang 16.2.0, checks the result with
+`spirv-val` and rewrites the header (commit the header with the GLSL). That needs glslang and the SPIRV tools; on
+Ubuntu they are the packages `glslang-tools` and `spirv-tools` (`glslang-dev` is the library and headers, which is not
+what is wanted).
 
 The GPU tests (`starspeed_gpu_tests`) run on SDL's `offscreen` video driver on Linux, with lavapipe if
 `VK_ICD_FILENAMES` names no driver and it is installed, and on the `windows` driver on Windows. Without a device they
