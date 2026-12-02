@@ -48,6 +48,11 @@ public:
     virtual const screens::chart_layout& chart_layout() const {
         return screens::original_chart_layout();
     }
+    /// Where everything of the cockpit is (the layout record); none if the game gives no record.
+    /// The original games' is their own cockpit's.
+    virtual std::optional<screens::cockpit_layout> cockpit_layout() const {
+        return screens::original_cockpit_layout();
+    }
 
     // The game's larger pieces, by name. Each request reads and decodes afresh. The engine asks
     // for these by what they are for: the pictures "talk.buttons" and "title.logo"; the scenes

@@ -188,7 +188,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 |---|---|---|
 | The chart | a cluster; the body font; the chart's colours, the cockpit picture, the ship tables (angles, flight arithmetic and models) and four words for the fuel lines | a plain chart, without the cockpit around it |
 | The system page | the chart's information: its words, names, pictures and the frames they are cut from | the page without its pictures |
-| The cockpit | the cockpit's picture, lights, glow shades and blink tables; the ship models and their colours; the angle tables | the chart instead |
+| The cockpit | the cockpit's picture, lights, glow shades and blink tables; the ship models and their colours; the angle tables; its layout record (`layouts/cockpit.json` for a pack: see [the cockpit's layout](layouts-cockpit.md)) | the chart instead |
 | A fight | the cockpit's content; the collision boxes; the player's weapons; the species' numbers; the ship's fittings; the fleet's models and colours | no fight |
 | A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |

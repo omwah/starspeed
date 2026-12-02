@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cockpit layout",
+  "description": "Where everything of the cockpit and its views goes, in layouts/cockpit.json of a pack. Every key may be left out: it is then the original games' value. Places are in units of the space; colours are palette entries. Every place must lie inside the space. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {"description": "Units across and down (default [320, 200]). The cockpit's picture, the missile's panel and the doors are this size.", "$ref": "#/$defs/pair_from_16"},
+    "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
+    "window": {"description": "The 3D view out of the ship (default x 32, y 1, w 256, h 106); the sight is at its middle.", "$ref": "#/$defs/rect"},
+    "star_field": {"description": "Where the stars of a view wrap: the last column and row of their field (default [255, 105]; at most 511 each).", "type": "array", "prefixItems": [{"$ref": "#/$defs/star"}, {"$ref": "#/$defs/star"}], "minItems": 2, "maxItems": 2},
+    "radar": {"description": "The radar's field (default x 161, y 124, w 100, h 75); its middle is the ship's place.", "$ref": "#/$defs/rect"},
+    "display": {"description": "The target's display (default x 60, y 124, w 100, h 75).", "$ref": "#/$defs/rect"},
+    "hull_bar": {
+      "description": "The target's hull bar.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "y": {"description": "Its row (default 120).", "$ref": "#/$defs/place"},
+        "middle": {"description": "Its middle (default 160).", "$ref": "#/$defs/place"},
+        "clear_from": {"description": "The part of the row cleared for it, from (default 87)...", "$ref": "#/$defs/place"},
+        "clear_to": {"description": "... to (default 231).", "$ref": "#/$defs/place"},
+        "whole_colour": {"description": "The whole hull (default 13).", "$ref": "#/$defs/colour"},
+        "left_colour": {"description": "What is left of it (default 4).", "$ref": "#/$defs/colour"}
+      }
+    },
+    "message": {
+      "description": "The bar under the view that lines are put up in.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clear": {"description": "Cleared (default x 73, y 108, w 174, h 7); a line is centred over its width.", "$ref": "#/$defs/rect"},
+        "text": {"description": "Where a line starts before it is centred (default [74, 109]).", "$ref": "#/$defs/pair"},
+        "colour": {"description": "The line's colour (default 2).", "$ref": "#/$defs/colour"}
+      }
+    },
+    "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21).", "$ref": "#/$defs/rect"},
+    "crosses": {"description": "The missiles carried: two rows four units high, at y and y + 6, four columns to a missile (default x 295, y 49, w 20, h 10).", "$ref": "#/$defs/rect"},
+    "slider": {
+      "description": "The speed slider, a piece of the cockpit picture.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"description": "Its column (default 295).", "$ref": "#/$defs/place"},
+        "top": {"description": "Its top at full speed (default 61).", "$ref": "#/$defs/place"},
+        "w": {"description": "Its size (default 10 by 39).", "$ref": "#/$defs/size"},
+        "h": {"$ref": "#/$defs/size"},
+        "cut": {"description": "Where it is cut from the cockpit picture (default [35, 2]).", "$ref": "#/$defs/pair"},
+        "max_y": {"description": "Nothing of it below this row (default 99).", "$ref": "#/$defs/place"},
+        "travel": {"description": "How far it sinks at a stop (default 37).", "$ref": "#/$defs/place"}
+      }
+    },
+    "fuel": {
+      "description": "The fuel gauge, a piece of the cockpit picture sinking from the slider's top as the tank empties, with a line beside it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"description": "Its column (default 306).", "$ref": "#/$defs/place"},
+        "w": {"description": "What is cleared for it (default 11 by 40).", "$ref": "#/$defs/size"},
+        "h": {"$ref": "#/$defs/size"},
+        "cut_x": {"description": "Where it is cut from, across (default 50; down: the slider's).", "$ref": "#/$defs/place"},
+        "cut_w": {"description": "The piece's width (default 13).", "$ref": "#/$defs/size"},
+        "line_x": {"description": "The line's column (default 318).", "$ref": "#/$defs/place"},
+        "max_y": {"description": "Nothing of it, nor of the line, below this row (default 100).", "$ref": "#/$defs/place"},
+        "travel": {"description": "How far it sinks when empty (default 38).", "$ref": "#/$defs/place"},
+        "line_colour": {"description": "The line's colour (default 129).", "$ref": "#/$defs/colour"}
+      }
+    },
+    "glow_first": {"description": "The first of the five palette entries of the red glow (default 26).", "type": "integer", "minimum": 0, "maximum": 251},
+    "sight_colour": {"description": "The sight (default 7).", "$ref": "#/$defs/colour"},
+    "glare_colour": {"description": "The view when a ray has done its harm (default 16).", "$ref": "#/$defs/colour"},
+    "doors": {"description": "Where the bay doors' picture's corner goes (default [0, 0]); only what falls in the window is drawn.", "type": "array", "prefixItems": [{"$ref": "#/$defs/offset"}, {"$ref": "#/$defs/offset"}], "minItems": 2, "maxItems": 2},
+    "missile": {
+      "description": "What is flown away from the ship: the view across the top, the missile's panel under it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view_h": {"description": "The view's rows (default 114; the turret's view is the whole space).", "$ref": "#/$defs/size"},
+        "radar": {"description": "The radar's field on the panel (default [109, 124]; its size is the cockpit radar's).", "$ref": "#/$defs/pair"},
+        "flash_colour": {"description": "The white-out when the missile hits (default 13).", "$ref": "#/$defs/colour"},
+        "gauges": {"description": "The room of the three instruments, cleared (default x 250, y 142, w 43, h 39).", "$ref": "#/$defs/rect"},
+        "gauges_max_y": {"description": "Nothing of them below this row (default 180).", "$ref": "#/$defs/place"},
+        "piece_base": {"description": "The row the pieces rise from (default 176).", "type": "integer", "minimum": -4096, "maximum": 4096},
+        "piece": {"description": "Each piece's size (default [16, 38]).", "$ref": "#/$defs/pair"},
+        "filler": {"description": "A strip filled beside them (default x 293, y 142, w 3, h 39).", "$ref": "#/$defs/rect"},
+        "filler_colour": {"description": "Its colour (default 8).", "$ref": "#/$defs/colour"},
+        "hull": {"description": "The hull's piece (default cut [150, 161], x 280).", "$ref": "#/$defs/cut"},
+        "speed": {"description": "The speed's piece (default cut [133, 161], x 265).", "$ref": "#/$defs/cut"},
+        "charge": {"description": "The blasters' charge's piece (default cut [116, 161], x 250).", "$ref": "#/$defs/cut"},
+        "dark_bar": {"description": "The colours of the systems' bars that go dark, each [from, to] (default [[10, 12], [73, 26]]).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2}},
+        "system_name": {"description": "The name of the system last hit, centred over the width (default x 31, y 174, w 44, h 7).", "$ref": "#/$defs/rect"},
+        "name_colours": {"description": "The name and its shadow a unit apart (default [26, 12]).", "type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2}
+      }
+    },
+    "plain": {
+      "description": "A fight drawn without a cockpit picture.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view": {"description": "The view at the top left (default [320, 150]).", "$ref": "#/$defs/pair"},
+        "text_x": {"description": "Where the lines of text start (default 8).", "$ref": "#/$defs/place"},
+        "banner_y": {"description": "The row of a line over the view (default 4).", "$ref": "#/$defs/place"},
+        "lines": {"description": "The rows of the three lines under the view, from its bottom (default [6, 18, 30]).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/place"}}
+      }
+    }
+  },
+  "$defs": {
+    "place": {"type": "integer", "minimum": 0, "maximum": 4096},
+    "size": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "offset": {"type": "integer", "minimum": -4096, "maximum": 4096},
+    "star": {"type": "integer", "minimum": 1, "maximum": 511},
+    "colour": {"type": "integer", "minimum": 0, "maximum": 255},
+    "pair": {"type": "array", "prefixItems": [{"$ref": "#/$defs/place"}, {"$ref": "#/$defs/place"}], "minItems": 2, "maxItems": 2},
+    "pair_from_16": {"type": "array", "prefixItems": [{"type": "integer", "minimum": 16, "maximum": 4096}, {"type": "integer", "minimum": 16, "maximum": 4096}], "minItems": 2, "maxItems": 2},
+    "rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "w": {"$ref": "#/$defs/size"},
+        "h": {"$ref": "#/$defs/size"}
+      }
+    },
+    "cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cut": {"$ref": "#/$defs/pair"},
+        "x": {"$ref": "#/$defs/place"}
+      }
+    }
+  }
+}

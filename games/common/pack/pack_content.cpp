@@ -5,6 +5,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/system_view_layout_json.h"
+#include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -207,6 +208,23 @@ public:
     const screens::chart_layout& chart_layout() const override {
         return chart_layout_ ? *chart_layout_ : screens::original_chart_layout();
     }
+    // The cockpit's layout record, `layouts/cockpit.json` (none: the pack has no cockpit of its
+    // own).
+    std::optional<screens::cockpit_layout> cockpit_layout() const override {
+        return cockpit_layout_;
+    }
+    core::result<void> read_cockpit_layout() {
+        const std::string path = "layouts/cockpit.json";
+        const auto file = files_.read(path);
+        if (!file)
+            return {};
+        auto read = screens::read_cockpit_layout(text_of(*file), path);
+        if (!read)
+            return std::unexpected(read.error());
+        cockpit_layout_ = *read;
+        return {};
+    }
+    std::optional<screens::cockpit_layout> cockpit_layout_;
 
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
         if (!safe(name))
@@ -342,6 +360,8 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_engine_room(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_layouts(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_cockpit_layout(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

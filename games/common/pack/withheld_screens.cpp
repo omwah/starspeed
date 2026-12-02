@@ -66,6 +66,9 @@ bool content_draws_cockpit(const supply::content_source& content) {
 bool content_makes(const supply::content_source& content, std::string_view name) {
     if (name == "chart" || name == "system_page")
         return content.has_cluster(1);
+    // (A fight's cockpit is laid out by its record: the game must give one.)
+    if (name == "cockpit" || name == "practice_fight")
+        return content_draws_cockpit(content) && content.cockpit_layout().has_value();
     if (among(cockpit_screens, name))
         return content_draws_cockpit(content);
     if (among(opening_screens, name))

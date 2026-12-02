@@ -1,0 +1,711 @@
+// The cockpit laid out by its record: the reader of a pack's record, every element drawn where a
+// moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
+#include "cockpit_test_assets.h"
+#include "games/common/pack/pack_content.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/screens/bay_doors.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/session.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <functional>
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using games::screens::cockpit_compositor;
+using games::screens::cockpit_layout;
+using games::screens::cockpit_rect;
+namespace controls = games::controls;
+namespace flight = games::flight;
+
+namespace {
+
+/// A layout in which every place is moved from the original's by an offset of its own, none a
+/// multiple of another's, in a space of 400 x 260.
+cockpit_layout moved_layout() {
+    cockpit_layout l;
+    l.space = {400, 260, core::layout_space::pixel_shape::tall};
+    l.window = {0x20 + 7, 1 + 3, 256 - 11, 106 + 5};
+    l.star_field_w = 255 - 13, l.star_field_h = 105 + 9;
+    l.radar = {0xA1 + 17, 0x7C + 29, 100 + 3, 75 - 7};
+    l.display = {0x3C + 19, 0x7C + 31, 100 - 9, 75 + 4};
+    l.hull_bar = {0x78 + 125, 0xA0 + 23, 0x57 + 13, 0xE7 + 21, 13 + 1, 4 + 2};
+    l.message.clear = {73 + 41, 108 + 9, 174 - 13, 7 + 2};
+    l.message.text_x = 74 + 41, l.message.text_y = 109 + 9, l.message.colour = 2 + 3;
+    l.meter = {0x12F + 47, 0x13 + 53, 12 + 1, 0x15 + 2};
+    l.crosses = {0x127 + 59, 0x31 + 61, 0x14, 10};
+    l.slider = {0x127 + 67, 0x3D + 71, 10 + 1, 0x27 - 3, 0x23 + 73, 2 + 79, 99 + 83, 0x25 - 5};
+    l.fuel = {0x132 + 33, 0xB + 2,  0x28 - 1, 0x32 + 89, 13 - 1,
+              0x13E + 39, 100 + 97, 0x26 - 7, 0x81 + 5};
+    l.glow_first = 26 + 101;
+    l.sight_colour = 7 + 1;
+    l.glare_colour = 0x10 + 3;
+    l.doors_x = 0 + 51, l.doors_y = 0 + 57;
+    auto& m = l.missile;
+    m.view_h = 0x72 + 3;
+    m.radar_x = 0x6D + 107, m.radar_y = 0x7C + 19;
+    m.flash_colour = 13 + 7;
+    m.gauges = {0xFA + 63, 0x8E + 49, 0x2B + 3, 0x27 - 5};
+    m.gauges_max_y = 0xB4 + 47;
+    m.piece_base = 0xB0 + 51;
+    m.piece_w = 0x10 - 1, m.piece_h = 0x26 - 3;
+    m.filler = {0x125 + 77, 0x8E + 49, 3 + 2, 0x27 - 5};
+    m.filler_colour = 8 + 9;
+    m.hull = {0x96 + 11, 0xA1 + 13, 0x118 + 59};
+    m.speed = {0x85 + 17, 0xA1 + 19, 0x109 + 61};
+    m.charge = {0x74 + 23, 0xA1 + 29, 0xFA + 63};
+    m.dark_bar = {{{10 + 1, 0x0C + 2}, {0x49 + 3, 0x1A + 4}}};
+    m.system_name = {31 + 113, 174 + 27, 44 + 5, 7 + 1};
+    m.name_colour = 0x1A + 5, m.name_shadow = 0x0C + 6;
+    l.plain = {320 + 27, 150 + 31, 8 + 3, 4 + 5, {6 + 1, 18 + 2, 30 + 4}};
+    return l;
+}
+
+std::uint8_t pixel(const content::image& frame, int x, int y) {
+    return frame.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.width) +
+                        static_cast<std::size_t>(x)];
+}
+
+/// The colour of the left end of the radar's outer ring at its middle range, in a field at (x, y),
+/// w x h.
+std::uint8_t ring(const content::image& frame, int x, int y, int w, int h) {
+    return pixel(frame, x + (w - 1) / 2 - 0x2C, y + (h - 1) / 2 + 4);
+}
+
+bool in(const cockpit_rect& r, int x, int y) {
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
+/// A cockpit picture of the layout's size all of colour `ground`, with the meter's block dark, the
+/// crosses lit, and the slider's and fuel gauge's pieces in colours of their own at their cuts.
+std::shared_ptr<content::image> marked_cockpit(const cockpit_layout& l, std::uint8_t ground) {
+    auto image = std::make_shared<content::image>();
+    image->width = l.space.width, image->height = l.space.height;
+    image->pixels.assign(static_cast<std::size_t>(image->width * image->height), ground);
+    const auto fill = [&](int x, int y, int w, int h, std::uint8_t c) {
+        for (int j = 0; j < h; ++j)
+            for (int i = 0; i < w; ++i)
+                image->pixels[static_cast<std::size_t>((y + j) * image->width + x + i)] = c;
+    };
+    fill(l.meter.x, l.meter.y, l.meter.w, l.meter.h, 73);
+    fill(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, 174);
+    fill(l.slider.cut_x, l.slider.cut_y, l.slider.w, l.slider.h, 0x66);
+    fill(l.fuel.cut_x, l.slider.cut_y, l.fuel.cut_w, l.fuel.h, 0x67);
+    return image;
+}
+
+struct drawn_cockpit {
+    std::unique_ptr<games::screens::combat_screen> screen;
+    content::font font = test::block_font();
+    games::ui::theme theme;
+    input::bindings bindings = games::ui::default_bindings();
+    input::input_state input{bindings};
+};
+
+/// A cockpit of `layout` with the marked picture, run for `ticks`.
+std::unique_ptr<drawn_cockpit> cockpit_of(const cockpit_layout& layout, int missiles, int ticks) {
+    auto out = std::make_unique<drawn_cockpit>();
+    auto a = test::cockpit_assets(layout);
+    a.cockpit = marked_cockpit(layout, 0x55);
+    a.missiles = missiles;
+    out->screen =
+        std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5));
+    render::indexed_renderer scratch(layout.space);
+    games::ui::screen_context ctx{scratch, out->input, out->font, out->theme};
+    for (int i = 0; i < ticks; ++i)
+        (void)out->screen->update(ctx);
+    // (On an odd frame: the sight's box, shown on a target in reach, blinks off on the even ones.)
+    for (int i = 0; i < 16 && out->screen->frames() % 2 == 0; ++i)
+        (void)out->screen->update(ctx);
+    return out;
+}
+
+content::image frame_of(drawn_cockpit& c, render::renderer& r) {
+    games::ui::screen_context ctx{r, c.input, c.font, c.theme};
+    c.screen->draw(ctx);
+    return r.snapshot();
+}
+
+} // namespace
+
+// ---- The reader of a pack's record ----
+
+TEST(cockpit_layout, an_empty_record_is_the_original_games_cockpit) {
+    const auto read = games::screens::read_cockpit_layout("{}", "layouts/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(*read, games::screens::original_cockpit_layout());
+    EXPECT_EQ(games::screens::cockpit_layout_problem(games::screens::original_cockpit_layout()),
+              "");
+}
+
+TEST(cockpit_layout, a_written_record_reads_back_as_it_was) {
+    for (const auto& l : {games::screens::original_cockpit_layout(), moved_layout()}) {
+        const auto text = games::screens::write_cockpit_layout(l);
+        const auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+        ASSERT_TRUE(read) << read.error().message;
+        EXPECT_EQ(*read, l);
+    }
+}
+
+TEST(cockpit_layout,
+     the_reader_refuses_unknown_keys_wrong_kinds_and_numbers_out_of_range_naming_the_place) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+        return read ? std::string() : read.error().message;
+    };
+    EXPECT_EQ(refused(R"({"windows": {}})"),
+              "layouts/cockpit.json: there is nothing called 'windows'");
+    EXPECT_EQ(refused(R"({"missile": {"flash": 1}})"),
+              "layouts/cockpit.json: missile: there is nothing called 'flash'");
+    EXPECT_EQ(refused(R"({"window": {"x": "left"}})"),
+              "layouts/cockpit.json: window: 'x' must be a whole number from 0 to 4096");
+    EXPECT_EQ(refused(R"({"sight_colour": 256})"),
+              "layouts/cockpit.json: 'sight_colour' must be a whole number from 0 to 255");
+    EXPECT_EQ(refused(R"({"star_field": [512, 100]})"),
+              "layouts/cockpit.json: 'star_field' must be two whole numbers, each from 1 to 511");
+    EXPECT_EQ(refused(R"({"window": {"x": 100}})"),
+              "layouts/cockpit.json: 'window' does not lie inside the space");
+    EXPECT_EQ(refused(R"({"space": [200, 200]})"),
+              "layouts/cockpit.json: 'window' does not lie inside the space");
+    EXPECT_EQ(refused(R"({"crosses": {"y": 192}})"),
+              "layouts/cockpit.json: 'crosses' (with its two rows, 10 units down) does not lie "
+              "inside the space");
+    EXPECT_EQ(refused(R"({"missile": {"hull": {"cut": [310, 0]}}})"),
+              "layouts/cockpit.json: a piece of 'missile' does not lie inside the space");
+    EXPECT_EQ(refused(R"({"shape": "round"})"),
+              "layouts/cockpit.json: 'shape' must be \"tall\" or \"square\"");
+    EXPECT_EQ(refused("[1, 2"), "layouts/cockpit.json: is not JSON");
+}
+
+TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
+    std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
+                       "/docs/modding/schemas/cockpit_layout.schema.json");
+    ASSERT_TRUE(file);
+    std::stringstream text;
+    text << file.rdbuf();
+    const auto schema = nlohmann::json::parse(text.str());
+    const auto written =
+        nlohmann::json::parse(games::screens::write_cockpit_layout(moved_layout()));
+    // Every object the record writes has the keys its schema's object names, and no other.
+    const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>
+        same =
+            [&](const nlohmann::json& value, const nlohmann::json& form, const std::string& where) {
+                auto shape = form;
+                if (shape.contains("$ref")) {
+                    const auto name =
+                        shape.at("$ref").get<std::string>().substr(std::string("#/$defs/").size());
+                    shape = schema.at("$defs").at(name);
+                }
+                if (!value.is_object())
+                    return;
+                ASSERT_TRUE(shape.contains("properties")) << where;
+                std::set<std::string> written_keys, schema_keys;
+                for (const auto& [key, v] : value.items())
+                    written_keys.insert(key);
+                for (const auto& [key, v] : shape.at("properties").items())
+                    schema_keys.insert(key);
+                EXPECT_EQ(written_keys, schema_keys) << where;
+                for (const auto& [key, v] : value.items())
+                    same(v, shape.at("properties").at(key), where + "." + key);
+            };
+    same(written, schema, "");
+}
+
+// ---- Every element where the moved record puts it ----
+
+TEST(cockpit_layout, every_element_of_the_panel_is_drawn_where_a_moved_layout_puts_it) {
+    const auto l = moved_layout();
+    auto c = cockpit_of(l, 3, 40);
+    ASSERT_GE(c->screen->target(), 0) << "the ship ahead is the target";
+    EXPECT_EQ(c->screen->layout(), l.space);
+    render::indexed_renderer r(l.space);
+    const auto frame = frame_of(*c, r);
+    ASSERT_EQ(frame.width, l.space.width);
+    ASSERT_EQ(frame.height, l.space.height);
+    const auto& w = l.window;
+    const int mx = w.x + (w.w + 1) / 2, my = w.y + (w.h + 1) / 2;
+    std::set<std::pair<int, int>> sight, bracket;
+    for (int y = 0; y < frame.height; ++y)
+        for (int x = 0; x < frame.width; ++x) {
+            const auto p = pixel(frame, x, y);
+            if (in(w, x, y)) {
+                EXPECT_NE(p, 0x55) << "the window is cleared at " << x << ", " << y;
+                if (p == l.sight_colour)
+                    sight.insert({x, y});
+                if (p == 0x77)
+                    bracket.insert({x, y});
+            }
+            if (in(l.meter, x, y))
+                EXPECT_EQ(p, 174) << "the gun's meter is bright when it is ready";
+        }
+    // The sight about the window's middle; the bracket on the target ahead, in the window.
+    ASSERT_FALSE(sight.empty());
+    for (const auto& [x, y] : sight) {
+        EXPECT_LE(std::abs(x - mx), 12);
+        EXPECT_LE(std::abs(y - my), 12);
+    }
+    EXPECT_FALSE(bracket.empty());
+    // Just outside the window the panel is as it was.
+    EXPECT_EQ(pixel(frame, w.x - 1, w.y + 5), 0x55);
+    EXPECT_EQ(pixel(frame, w.x + w.w, w.y + 5), 0x55);
+    EXPECT_EQ(pixel(frame, w.x + 5, w.y - 1), 0x55);
+    // The crosses: 3 missiles light the lower row's last 12 columns; the rest is dark.
+    const auto& x0 = l.crosses;
+    for (int y = x0.y; y < x0.y + x0.h; ++y)
+        for (int x = x0.x; x < x0.x + x0.w; ++x) {
+            const bool lit = y >= x0.y + 6 && y < x0.y + 10 && x >= x0.x + x0.w - 12;
+            EXPECT_EQ(pixel(frame, x, y), lit ? 174 : 73) << x << ", " << y;
+        }
+    // The slider is at the bottom of its column at a stop; the fuel gauge at the top, full; its
+    // line beside it.
+    const auto& s = l.slider;
+    EXPECT_EQ(pixel(frame, s.x, s.top), 0);
+    EXPECT_EQ(pixel(frame, s.x, s.top + s.travel), 0x66);
+    EXPECT_EQ(pixel(frame, s.x + s.w - 1, s.top + s.travel), 0x66);
+    EXPECT_EQ(pixel(frame, s.x + s.w, s.top + s.travel), 0x55);
+    const auto& f = l.fuel;
+    EXPECT_EQ(pixel(frame, f.x, s.top), 0x67);
+    EXPECT_EQ(pixel(frame, f.x + f.cut_w - 1, s.top), 0x67);
+    for (int y = s.top; y <= f.max_y; ++y)
+        EXPECT_EQ(pixel(frame, f.line_x, y), f.line_colour);
+    EXPECT_EQ(pixel(frame, f.line_x, f.max_y + 1), 0x55);
+    // The hull bar's row: cleared, with the whole hull's bar about its middle in what is left's
+    // colour.
+    const auto& hb = l.hull_bar;
+    EXPECT_EQ(pixel(frame, hb.middle, hb.y), hb.left_colour);
+    EXPECT_EQ(pixel(frame, hb.clear_from, hb.y), 0);
+    EXPECT_EQ(pixel(frame, hb.clear_to, hb.y), 0);
+    EXPECT_EQ(pixel(frame, hb.clear_to + 1, hb.y), 0x55);
+    EXPECT_EQ(pixel(frame, hb.middle, hb.y - 1), 0x55);
+    // The message bar is cleared; the radar's middle has the ship's mark.
+    for (int y = l.message.clear.y; y < l.message.clear.y + l.message.clear.h; ++y)
+        for (int x = l.message.clear.x; x < l.message.clear.x + l.message.clear.w; ++x)
+            EXPECT_EQ(pixel(frame, x, y), 0);
+    EXPECT_EQ(ring(frame, l.radar.x, l.radar.y, l.radar.w, l.radar.h), 2);
+    // The target's display and the 3D view are the record's windows.
+    const auto display = games::screens::combat_screen::display_window(l);
+    EXPECT_EQ(display.left, l.display.x);
+    EXPECT_EQ(display.top, l.display.y);
+    EXPECT_EQ(display.right, l.display.x + l.display.w - 1);
+    EXPECT_EQ(display.bottom, l.display.y + l.display.h - 1);
+    const auto scene = c->screen->scene_window();
+    EXPECT_EQ(scene.left, w.x);
+    EXPECT_EQ(scene.top, w.y);
+    EXPECT_EQ(scene.right, w.x + w.w - 1);
+    EXPECT_EQ(scene.bottom, w.y + w.h - 1);
+}
+
+TEST(cockpit_layout, a_line_is_put_up_in_the_moved_message_bar) {
+    const auto l = moved_layout();
+    auto c = cockpit_of(l, 3, 4);
+    c->screen->say("A LINE");
+    render::indexed_renderer r(l.space);
+    const auto frame = frame_of(*c, r);
+    int inked = 0;
+    for (int y = 0; y < frame.height; ++y)
+        for (int x = 0; x < frame.width; ++x)
+            if (pixel(frame, x, y) == l.message.colour) {
+                ++inked;
+                EXPECT_TRUE(in(l.message.clear, x, y)) << x << ", " << y;
+            }
+    EXPECT_GT(inked, 0);
+}
+
+TEST(cockpit_layout, the_plain_view_is_laid_out_by_the_record) {
+    const auto l = moved_layout();
+    auto a = test::cockpit_assets(l, false);
+    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    content::font font = test::block_font();
+    games::ui::theme theme;
+    const auto bindings = games::ui::default_bindings();
+    input::input_state input(bindings);
+    render::indexed_renderer r(l.space);
+    games::ui::install_ui_palette(r);
+    games::ui::screen_context ctx{r, input, font, theme};
+    screen.draw(ctx);
+    const auto frame = r.snapshot();
+    // The cross in the middle of the view, the text's lines starting at their places under it.
+    const int cx = l.plain.view_w / 2, cy = l.plain.view_h / 2;
+    const auto mark = pixel(frame, cx - 10, cy);
+    EXPECT_NE(mark, 0);
+    EXPECT_EQ(pixel(frame, cx, cy - 8), mark);
+    EXPECT_EQ(pixel(frame, cx - 11, cy), 0);
+    for (const int line : l.plain.lines) {
+        bool ink = false;
+        for (int x = l.plain.text_x; x < l.plain.text_x + 3; ++x)
+            ink = ink || pixel(frame, x, l.plain.view_h + line) != 0;
+        EXPECT_TRUE(ink) << "a line at " << line;
+        EXPECT_EQ(pixel(frame, l.plain.text_x - 1, l.plain.view_h + line), 0);
+    }
+}
+
+TEST(cockpit_layout,
+     the_turret_looks_over_the_whole_space_with_the_radar_where_the_missile_panel_has_it) {
+    const auto l = moved_layout();
+    auto a = test::cockpit_assets(l);
+    auto asked = std::make_shared<bool>(false);
+    a.make_controls = [asked] {
+        struct turret_key final : controls::flight_controls {
+            std::shared_ptr<bool> asked;
+            controls::flight_orders orders(const input::input_state&,
+                                           const controls::flight_situation&) override {
+                controls::flight_orders o;
+                o.next_view = std::exchange(*asked, false);
+                return o;
+            }
+            controls::throttle_orders fly(const input::input_state&,
+                                          const controls::flight_situation&) override {
+                return {};
+            }
+            flight::asked_turn take_turn(const controls::flight_situation&) override { return {}; }
+            int turn_limit(int craft, const controls::flight_situation&) const override {
+                return craft;
+            }
+        };
+        auto made = std::make_unique<turret_key>();
+        made->asked = asked;
+        return std::unique_ptr<controls::flight_controls>(std::move(made));
+    };
+    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    content::font font = test::block_font();
+    games::ui::theme theme;
+    const auto bindings = games::ui::default_bindings();
+    input::input_state input(bindings);
+    render::indexed_renderer r(l.space);
+    games::ui::screen_context ctx{r, input, font, theme};
+    *asked = true;
+    for (int i = 0; i < 10; ++i)
+        (void)screen.update(ctx);
+    ASSERT_EQ(screen.world().viewpoint, 1);
+    screen.draw(ctx);
+    const auto frame = r.snapshot();
+    // The radar's middle at the missile panel's place for it; the sight in the middle of the whole
+    // space.
+    EXPECT_EQ(ring(frame, l.missile.radar_x, l.missile.radar_y, l.radar.w, l.radar.h), 2);
+    const int mx = (l.space.width + 1) / 2, my = (l.space.height + 1) / 2;
+    bool sight = false;
+    for (int y = my - 12; y <= my + 12; ++y)
+        for (int x = mx - 12; x <= mx + 12; ++x)
+            sight = sight || pixel(frame, x, y) == l.sight_colour;
+    EXPECT_TRUE(sight);
+}
+
+TEST(cockpit_layout, the_missile_panel_is_composed_where_a_moved_layout_puts_it) {
+    const auto l = moved_layout();
+    cockpit_compositor c(l);
+    // The panel's picture all 0x55, with the pieces in colours of their own at their cuts.
+    content::image panel;
+    panel.width = l.space.width, panel.height = l.space.height;
+    panel.pixels.assign(static_cast<std::size_t>(panel.width * panel.height), 0x55);
+    const auto& m = l.missile;
+    const auto put = [&](const games::screens::cockpit_cut& cut, std::uint8_t colour) {
+        for (int j = 0; j < m.piece_h; ++j)
+            for (int i = 0; i < m.piece_w; ++i)
+                panel.pixels[static_cast<std::size_t>((cut.cut_y + j) * panel.width + cut.cut_x +
+                                                      i)] = colour;
+    };
+    put(m.hull, 0x61), put(m.speed, 0x62), put(m.charge, 0x63);
+    // A systems' bar dark over a few units of the panel, in the bar's first colour.
+    for (int i = 0; i < 4; ++i)
+        panel.pixels[static_cast<std::size_t>(230 * panel.width + 300 + i)] = m.dark_bar[0].from;
+    c.start_missile_panel(panel.pixels, false);
+    const std::vector<cockpit_compositor::dark_place> dark{{300, 230, 2, 1}};
+    c.missile_gauges(panel, dark, {.hull_rise = 5, .speed_rise = 7, .charge_rise = 9});
+    const auto at = [&](int x, int y) { return c.at(x, y); };
+    // The view's rows and the radar's field are cleared, the rest is the panel.
+    EXPECT_EQ(at(5, m.view_h - 1), 0);
+    EXPECT_EQ(at(5, m.view_h), 0x55);
+    EXPECT_EQ(at(m.radar_x, m.radar_y), 0);
+    EXPECT_EQ(at(m.radar_x + l.radar.w - 1, m.radar_y + l.radar.h - 1), 0);
+    EXPECT_EQ(at(m.radar_x + l.radar.w, m.radar_y), 0x55);
+    // The dark bar turns only its own place.
+    EXPECT_EQ(at(300, 230), m.dark_bar[0].to);
+    EXPECT_EQ(at(301, 230), m.dark_bar[0].to);
+    EXPECT_EQ(at(302, 230), m.dark_bar[0].from);
+    // The instruments' room cleared, the filler beside it, and each piece risen by its reading.
+    EXPECT_EQ(at(m.filler.x, m.filler.y), m.filler_colour);
+    EXPECT_EQ(at(m.filler.x + m.filler.w - 1, m.filler.y + m.filler.h - 1), m.filler_colour);
+    EXPECT_EQ(at(m.hull.x + m.piece_w - 1, m.piece_base - 5), 0x61);
+    EXPECT_EQ(at(m.hull.x + m.piece_w - 1, m.piece_base - 6), 0);
+    EXPECT_EQ(at(m.speed.x + m.piece_w - 1, m.piece_base - 7), 0x62);
+    EXPECT_EQ(at(m.charge.x, m.piece_base - 9), 0x63);
+    EXPECT_EQ(at(m.charge.x, m.gauges_max_y), 0x63);
+    EXPECT_EQ(at(m.charge.x, m.gauges_max_y + 1), 0x55);
+}
+
+TEST(cockpit_layout, the_system_name_and_the_hull_bar_follow_the_record) {
+    const auto l = moved_layout();
+    render::indexed_renderer r(l.space);
+    const auto font = test::block_font();
+    games::screens::draw_system_name(r, {}, font, "AB", l.missile);
+    const auto frame = r.snapshot();
+    const auto& n = l.missile.system_name;
+    int name = 0, shadow = 0;
+    for (int y = 0; y < frame.height; ++y)
+        for (int x = 0; x < frame.width; ++x) {
+            const auto p = pixel(frame, x, y);
+            if (p == l.missile.name_colour || p == l.missile.name_shadow) {
+                EXPECT_TRUE(x >= n.x && x <= n.x + n.w && y >= n.y && y < n.y + n.h + 1)
+                    << x << ", " << y;
+                (p == l.missile.name_colour ? name : shadow)++;
+            }
+        }
+    EXPECT_GT(name, 0);
+    EXPECT_GT(shadow, 0);
+}
+
+TEST(cockpit_layout, the_doors_are_put_at_their_place_and_only_in_the_window) {
+    const auto l = moved_layout();
+    content::image doors;
+    doors.width = 320, doors.height = 200;
+    doors.pixels.assign(320 * 200, 0x44);
+    std::vector<std::uint8_t> screen(static_cast<std::size_t>(l.space.width * l.space.height), 0);
+    games::screens::draw_bay_doors(screen, doors, 0, l);
+    const auto at = [&](int x, int y) {
+        return screen[static_cast<std::size_t>(y * l.space.width + x)];
+    };
+    const auto& w = l.window;
+    // Closed, the doors' columns 0..153 and 166.. fill the window from their corner on, the gap
+    // between black.
+    EXPECT_EQ(at(w.x + w.w - 1, w.y + w.h - 1), 0x44);
+    EXPECT_EQ(at(l.doors_x + 153, w.y + w.h - 1), 0x44);
+    EXPECT_EQ(at(l.doors_x + 160, w.y + w.h - 1), 0);
+    EXPECT_EQ(at(l.doors_x, w.y + w.h - 1), 0x44);
+    EXPECT_EQ(at(l.doors_x - 1, w.y + w.h - 1), 0);
+    // Above the doors' first row and outside the window nothing is drawn.
+    EXPECT_EQ(at(w.x + 20, l.doors_y - 1), 0);
+    EXPECT_EQ(at(w.x + 20, l.doors_y), 0x44);
+    EXPECT_EQ(at(w.x - 1, w.y + w.h - 1), 0);
+    EXPECT_EQ(at(w.x + 20, w.y + w.h), 0);
+}
+
+TEST(cockpit_layout, the_shake_reads_the_whole_space_a_few_units_on) {
+    const core::layout_space space{400, 260};
+    render::indexed_renderer r(space);
+    content::image ramp;
+    ramp.width = 400, ramp.height = 260;
+    for (int i = 0; i < 400 * 260; ++i)
+        ramp.pixels.push_back(static_cast<std::uint8_t>(i % 251 + 1));
+    r.draw_sprite({}, 0, 0, ramp);
+    cockpit_compositor::shake(r, space, 3);
+    const auto frame = r.snapshot();
+    EXPECT_EQ(pixel(frame, 0, 0), pixel(ramp, 3, 0));
+    EXPECT_EQ(pixel(frame, 397, 0), pixel(ramp, 0, 1)); // (the end of a row is the next's start)
+    EXPECT_EQ(pixel(frame, 399, 258), pixel(ramp, 2, 259));
+    EXPECT_EQ(pixel(frame, 397, 259), 0); // (the last row runs out into black)
+}
+
+TEST(cockpit_layout, the_radar_puts_its_middle_in_the_middle_of_its_field) {
+    struct marks final : games::flight::radar_canvas {
+        std::vector<std::pair<int, int>> plotted;
+        void plot(int x, int y, int) override { plotted.push_back({x, y}); }
+        void line(int, int, int, int, int) override {}
+    } canvas;
+    games::flight::radar radar;
+    radar.set_field(103, 68);
+    radar.draw_rings(canvas);
+    EXPECT_EQ(canvas.plotted.back(), std::make_pair(51, 33));
+}
+
+// ---- A cockpit at 1280 x 720 ----
+
+namespace {
+
+cockpit_layout wide_layout() {
+    const auto read = games::screens::read_cockpit_layout(R"({
+        "space": [1280, 720], "shape": "square",
+        "window": {"x": 128, "y": 4, "w": 1024, "h": 420},
+        "star_field": [511, 420],
+        "radar": {"x": 700, "y": 500, "w": 100, "h": 75},
+        "display": {"x": 200, "y": 500, "w": 100, "h": 75},
+        "hull_bar": {"y": 480, "middle": 640, "clear_from": 300, "clear_to": 980},
+        "message": {"clear": {"x": 300, "y": 440, "w": 680, "h": 7}, "text": [300, 441]},
+        "meter": {"x": 1200, "y": 60, "w": 24, "h": 40},
+        "crosses": {"x": 1180, "y": 120, "w": 20, "h": 10},
+        "slider": {"x": 1180, "top": 200, "w": 10, "h": 39, "cut": [35, 2], "max_y": 260, "travel": 37},
+        "fuel": {"x": 1220, "w": 11, "h": 40, "cut_x": 50, "cut_w": 13, "line_x": 1240, "max_y": 260},
+        "missile": {"view_h": 460, "radar": [600, 600], "gauges": {"x": 1000, "y": 560, "w": 43, "h": 39},
+                    "gauges_max_y": 600, "piece_base": 596, "filler": {"x": 1043, "y": 560, "w": 3, "h": 39},
+                    "hull": {"cut": [150, 161], "x": 1030}, "speed": {"cut": [133, 161], "x": 1015},
+                    "charge": {"cut": [116, 161], "x": 1000}, "system_name": {"x": 100, "y": 680, "w": 44, "h": 7}},
+        "plain": {"view": [1280, 600]}
+    })",
+                                                          "wide.json");
+    EXPECT_TRUE(read) << read.error().message;
+    return read ? *read : cockpit_layout{};
+}
+
+} // namespace
+
+TEST(cockpit_layout,
+     a_cockpit_at_1280_by_720_is_drawn_on_the_indexed_renderer_and_the_two_plane_one_alike) {
+    const auto l = wide_layout();
+    ASSERT_EQ(l.space.width, 1280);
+    auto c = cockpit_of(l, 7, 40);
+    render::indexed_renderer one(l.space);
+    const auto frame = frame_of(*c, one);
+    ASSERT_EQ(frame.width, 1280);
+    ASSERT_EQ(frame.height, 720);
+    // The window cleared, the panel round it, the radar's mark and the meter where the record has
+    // them.
+    EXPECT_NE(pixel(frame, l.window.x + 3, l.window.y + 3), 0x55);
+    EXPECT_EQ(pixel(frame, l.window.x - 1, l.window.y + 3), 0x55);
+    EXPECT_EQ(ring(frame, l.radar.x, l.radar.y, l.radar.w, l.radar.h), 2);
+    EXPECT_EQ(pixel(frame, l.meter.x + l.meter.w - 1, l.meter.y + l.meter.h - 1), 174);
+    // At two pixels to a unit, the same picture a block of four pixels to a unit.
+    render::two_plane_renderer two(2, l.space);
+    two.begin_frame(l.space);
+    games::ui::screen_context ctx{two, c->input, c->font, c->theme};
+    c->screen->draw(ctx);
+    const auto indices = two.indices(0);
+    ASSERT_EQ(indices.size(), static_cast<std::size_t>(2560 * 1440));
+    int differing = 0;
+    for (int y = 0; y < 1440; ++y)
+        for (int x = 0; x < 2560; ++x)
+            if (indices[static_cast<std::size_t>(y * 2560 + x)] != pixel(frame, x / 2, y / 2))
+                ++differing;
+    EXPECT_EQ(differing, 0);
+}
+
+TEST(cockpit_layout, a_mouse_sweep_across_1280_units_steers_as_one_across_320) {
+    // The same sweep of the hand: a quarter of the picture's width, in a cockpit at 320 x 200 and
+    // at 1280 x 720.
+    const auto turned = [](const cockpit_layout& l) {
+        games::session session(test::block_font(), games::ui::default_bindings());
+        auto a = test::cockpit_assets(l);
+        a.approach = true;
+        session.screens().push(
+            std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5)));
+        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        (void)session.tick();
+        const int step = l.space.width / 80; // (4 units of 320 a tick)
+        int x = l.space.width / 4;
+        for (int i = 0; i < 20; ++i) {
+            session.feed({input::input_event::kind::pointer, {}, false, x, l.space.height / 2});
+            x += step;
+            (void)session.tick();
+        }
+        for (int i = 0; i < 20; ++i)
+            (void)session.tick();
+        return cockpit->world().objects[0].heading;
+    };
+    const auto at_320 = turned(games::screens::original_cockpit_layout());
+    const auto at_1280 = turned(wide_layout());
+    EXPECT_NE(at_320, 0) << "the sweep turned the ship";
+    EXPECT_EQ(at_1280, at_320);
+}
+
+// ---- A pack's record ----
+
+namespace {
+
+/// A pack's content with the cockpit's picture and the ship models said to be there.
+class with_cockpit final : public games::supply::content_source {
+public:
+    explicit with_cockpit(std::unique_ptr<games::supply::content_source> pack)
+        : pack_(std::move(pack)) {
+        cockpit_.picture = "cockpit";
+    }
+    const content::string_table& strings() const override { return pack_->strings(); }
+    const games::supply::cockpit_content& cockpit() const override { return cockpit_; }
+    const games::supply::fight_words& fight() const override { return pack_->fight(); }
+    const games::supply::world_names& names() const override { return pack_->names(); }
+    const games::supply::screen_words& screens() const override { return pack_->screens(); }
+    const games::supply::opening_content& opening() const override { return pack_->opening(); }
+    const games::supply::ending_content& ending() const override { return pack_->ending(); }
+    const games::supply::ship_tables& ships() const override { return pack_->ships(); }
+    const games::supply::trade_content& trading() const override { return pack_->trading(); }
+    const std::optional<games::supply::engine_room_content>& engine_room() const override {
+        return pack_->engine_room();
+    }
+    const games::supply::translator_content& translator() const override {
+        return pack_->translator();
+    }
+    std::optional<games::screens::cockpit_layout> cockpit_layout() const override {
+        return pack_->cockpit_layout();
+    }
+    std::shared_ptr<const content::image> picture(std::string_view name) const override {
+        return pack_->picture(name);
+    }
+    std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
+        return pack_->animation(name);
+    }
+    std::shared_ptr<const formats::model_catalog> model_set(std::string_view name) const override {
+        return pack_->model_set(name);
+    }
+    bool has_models(std::string_view name) const override {
+        return name == "ships" || pack_->has_models(name);
+    }
+    std::optional<formats::palette_range> colours(std::string_view name) const override {
+        return pack_->colours(name);
+    }
+    core::result<std::vector<content::font>> fonts(std::string_view name) const override {
+        return pack_->fonts(name);
+    }
+    std::optional<core::result<content::cluster>> cluster(int number) const override {
+        return pack_->cluster(number);
+    }
+    bool has_cluster(int number) const override { return pack_->has_cluster(number); }
+    std::optional<core::result<formats::dialog_bin>>
+    dialogue(std::string_view name) const override {
+        return pack_->dialogue(name);
+    }
+    std::optional<std::vector<std::string>> text_pages(std::string_view name) const override {
+        return pack_->text_pages(name);
+    }
+    std::optional<std::vector<std::string>> ending_words() const override {
+        return pack_->ending_words();
+    }
+
+private:
+    std::unique_ptr<games::supply::content_source> pack_;
+    games::supply::cockpit_content cockpit_;
+};
+
+core::result<std::unique_ptr<games::supply::content_source>> pack_with(const char* record,
+                                                                       vfs::vfs& files) {
+    auto source = std::make_unique<vfs::memory_source>();
+    if (record)
+        source->add("layouts/cockpit.json", record);
+    files.mount("pack", std::move(source));
+    return games::pack::read_pack_content(files);
+}
+
+} // namespace
+
+TEST(cockpit_layout, a_pack_gives_its_record_and_the_catalogue_offers_its_cockpit_only_with_one) {
+    vfs::vfs without_files, with_files, bad_files;
+    auto without = pack_with(nullptr, without_files);
+    ASSERT_TRUE(without) << without.error().message;
+    EXPECT_FALSE((*without)->cockpit_layout().has_value());
+    auto with = pack_with(
+        R"({"space": [1280, 720], "window": {"x": 128, "y": 4, "w": 1024, "h": 420}})", with_files);
+    ASSERT_TRUE(with) << with.error().message;
+    ASSERT_TRUE((*with)->cockpit_layout().has_value());
+    EXPECT_EQ((*with)->cockpit_layout()->space.width, 1280);
+    EXPECT_EQ((*with)->cockpit_layout()->window.w, 1024);
+    const auto bad = pack_with(R"({"window": {"x": 500}})", bad_files);
+    ASSERT_FALSE(bad);
+    EXPECT_EQ(bad.error().message, "layouts/cockpit.json: 'window' does not lie inside the space");
+    // The cockpit, and a practice fight, need the record as well as the picture and the models.
+    const with_cockpit drawn_without(std::move(*without)), drawn_with(std::move(*with));
+    EXPECT_TRUE(games::pack::content_draws_cockpit(drawn_without));
+    EXPECT_FALSE(games::pack::content_makes(drawn_without, "cockpit"));
+    EXPECT_FALSE(games::pack::content_makes(drawn_without, "practice_fight"));
+    EXPECT_TRUE(games::pack::content_makes(drawn_with, "cockpit"));
+    EXPECT_TRUE(games::pack::content_makes(drawn_with, "practice_fight"));
+    EXPECT_TRUE(games::pack::content_makes(drawn_without,
+                                           "main_menu")); // (the pages keep the original's places)
+}

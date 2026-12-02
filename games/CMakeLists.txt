@@ -92,6 +92,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/pack/pack_manifest.cpp
     common/pack/pack_game.cpp
     common/pack/pack_content.cpp
+    common/screens/cockpit_layout_json.cpp
     common/pack/font_atlas.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)

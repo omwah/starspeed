@@ -133,6 +133,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!cockpit_)
         cockpit_ = load_cockpit();
     a.cockpit = cockpit_;
+    if (auto layout = content_->cockpit_layout())
+        a.layout = std::move(*layout);
     if (leaving_bay_) {
         leaving_bay_ = false;
         a.arrival_banner = refit_text_;
