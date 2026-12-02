@@ -123,6 +123,8 @@ public:
     /// What mines a deposit, in place of `survey::mine_into`.
     using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
     void set_miner(miner by) { miner_ = std::move(by); }
+    /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
+    void set_starting_pods(int pods) { starting_pods_ = pods; }
     /// Called when a deposit of this type has been mined here.
     void set_mined(std::function<void(int type)> mined) { mined_ = std::move(mined); }
     /// Lays the page out by `layout` (the original games' by default).
@@ -143,6 +145,7 @@ private:
     ship_factory ships_, flight_;
     fight_factory fight_;
     miner miner_;
+    int starting_pods_ = survey::starting_pods;
     std::function<void(int type)> mined_;
     bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;

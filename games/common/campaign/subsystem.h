@@ -77,7 +77,7 @@ private:
     std::vector<std::unique_ptr<campaign_subsystem>> parts_;
 };
 
-/// The subsystem that owns catalogue screen `screen` (`subsystem_names::core` when none does;
+/// The subsystem that owns catalogue screen `screen` (`subsystem_names::campaign_core` when none does;
 /// empty when it is not a screen of the catalogue).
 std::string_view owner_of_screen(std::string_view screen);
 

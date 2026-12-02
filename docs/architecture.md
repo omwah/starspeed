@@ -114,9 +114,9 @@ subsystems it needs (`fights` needs `ship`, `mining` needs `trade`), the catalog
 the campaign calls once as it registers it, in that fixed order, in a `subsystem_registry`. What a subsystem keeps
 (its state, loaded data and pictures) is its own and the campaign reaches it through the registry; what is left in
 the campaign is the core: the world of systems and speakers, the variables, the clock, the game's flow, saving, the
-menus, pause and settings. A subsystem does not reach into another's state: what one asks of another it asks through
-the small interfaces of `subsystem_services.h` (the ship, the hold and prices, the journey, the cockpit), which the
-owner implements. `screen_owners()` is the table that gives each screen of the catalogue to one subsystem or to the
+menus, pause and settings. Today the state is held in the subsystems as plain data and the campaign's methods use it directly; the
+state that other subsystems read (the ship, the prices, the journey, the cockpit) is reached through the small
+interfaces of `subsystem_services.h`, which the owner implements, so those calls can be answered when a subsystem is absent. `screen_owners()` is the table that gives each screen of the catalogue to one subsystem or to the
 core, and a test checks it against `campaign::screen_names()`. Every subsystem is always present today.
 
 How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the

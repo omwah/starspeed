@@ -555,8 +555,6 @@ private:
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
     std::unique_ptr<ui::screen> make_flight();
 
-    subsystem_registry
-        subsystems_; ///< the parts of the campaign (see `subsystem.h`), registered in `campaign()`
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
     std::string build_id_;
@@ -659,6 +657,9 @@ private:
     /// What is said as `species` falls on the ship in the drive.
     std::string attack_words(int species) const;
     std::uint64_t ticks_ = 0;
+    /// The parts of the campaign (see `subsystem.h`), registered in `campaign()`. Last, so that what they
+    /// keep is gone before what they were built on.
+    subsystem_registry subsystems_;
 };
 
 } // namespace starspeed::games::common

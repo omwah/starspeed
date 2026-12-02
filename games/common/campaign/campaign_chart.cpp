@@ -288,6 +288,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 };
         }
         s.instruments = instruments();
+        // (The chart prints the fuel in the same units as the fuel a leg needs, not as the gauge's scale.)
+        for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
+            s.instruments.fuel = cargo.fuel;
         return s;
     });
     if (!fights_part().cockpit)
@@ -580,6 +583,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
             return make_combat(species, fleet_level(info), false, at);
         });
+    page->set_starting_pods(data().numbers.starting_pods);
     page->set_miner([this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
         return mining_service().mine(hold, site, cargo);
     });

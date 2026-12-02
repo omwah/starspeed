@@ -100,10 +100,10 @@ TEST(rule_numbers, are_the_original_games_unless_the_game_gives_others) {
     EXPECT_EQ(trade::full_missiles, 10);
     EXPECT_EQ(trade::max_component_slots, 12);
     EXPECT_EQ(trade::max_resource_slots, 8);
-    for (const auto module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
-        const auto data = games::common::shipped_game_data(module);
+    for (const auto game_module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto data = games::common::shipped_game_data(game_module);
         ASSERT_TRUE(data) << data.error().message;
-        EXPECT_EQ(data->numbers, original) << module;
+        EXPECT_EQ(data->numbers, original) << game_module;
     }
 }
 
