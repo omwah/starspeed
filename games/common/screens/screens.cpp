@@ -724,7 +724,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         for (; scene_steps_ < elapsed / 2; ++scene_steps_)
             scene_->step();
         turned_ = (elapsed + 1) / 2;
-        for (; terrain_ == 2 && flicker_seen_ < turned_; ++flicker_seen_) {
+        for (; flickers() && flicker_seen_ < turned_; ++flicker_seen_) {
             if (flicker_left_ > 0) {
                 ++flicker_turns_;
                 --flicker_left_;
@@ -871,7 +871,10 @@ screen_action conversation_screen::update(screen_context& ctx) {
 
 void conversation_screen::draw(screen_context& ctx) {
     if (tr_ && scene_) {
-        draw_translator(ctx);
+        if (draw_as_before) // TEMPORARY
+            old_draw_translator(ctx);
+        else
+            draw_translator(ctx);
         return;
     }
     auto& r = ctx.renderer;

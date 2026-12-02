@@ -180,9 +180,11 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
         talk_fonts_ = std::move(*fonts);
         t.text_font = talk_fonts_[0];
         t.label_font = message_font_;
-        t.regions = talk_regions_, t.places = talk_places_, t.classes = talk_classes_, t.navigation = talk_navigation_;
-        if (t.regions.size() < 154 || t.classes.size() < 20 || t.navigation.size() < 840)
+        t.regions = talk_regions_, t.classes = talk_classes_,
+        t.navigation = talk_navigation_; // TEMPORARY
+        if (!talk_layout_)
             return std::nullopt;
+        t.layout = *talk_layout_;
         talk_view_ = std::move(t);
     }
     auto pic = content_->picture(*terrain);
@@ -190,9 +192,11 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     if (!pic || !loaded)
         return std::nullopt;
     auto pan = std::make_shared<formats::pan_file>(*loaded);
-    // (The original keeps only the animation's first 128 colours: the others stay the terrain picture's.)
-    if (pan->palette && pic->pal && pan->palette->last > 127)
-        pan->palette->last = 127;
+    // (The animation's own colours take only the layout's first entries: the others stay the
+    // terrain picture's.)
+    if (const int last = talk_view_->layout.scene_colours - 1;
+        pan->palette && pic->pal && pan->palette->last > last)
+        pan->palette->last = last;
     auto t = *talk_view_;
     const auto font_at = talk_font_.find(key);
     t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];

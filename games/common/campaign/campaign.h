@@ -492,7 +492,9 @@ private:
         opening_graph_; // of the talk now opening, while it asks its words
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
     std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each species' words are set in the font of its number less two
-    core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;
+    core::byte_vector talk_regions_, talk_classes_, talk_navigation_; // TEMPORARY
+    std::optional<screens::talk_layout>
+        talk_layout_;              ///< where the translator display puts its parts
     std::map<int, int> talk_font_; ///< which font of ALIENS.FNT sets the species' words (the original names it per conversation)
     std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>

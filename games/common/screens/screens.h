@@ -23,6 +23,7 @@
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
+#include "games/common/screens/talk_layout.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -223,9 +224,9 @@ public:
         std::shared_ptr<const content::image> backdrop, buttons;
         std::shared_ptr<const formats::pan_file> pan;
         content::font text_font, label_font;
-        /// The original's tables of the panel: its places, their corners, the layout of each count of
-        /// choices and where each key leads from a place.
-        std::vector<std::uint8_t> regions, places, classes, navigation;
+        /// Where the parts are, the panel's places and where each key leads from a place.
+        talk_layout layout;
+        std::vector<std::uint8_t> regions, classes, navigation; // TEMPORARY: the original's tables
         /// The variable of the species' record that, when set, takes the FIGHT button away.
         std::string fight_flag;
         /// The words are set in the middle of the window (the original does it for two of the species).
@@ -237,6 +238,91 @@ public:
     void set_translator(translator t, int terrain);
     /// Whether the original's translator display is what is drawn.
     bool has_translator() const { return tr_.has_value() && scene_ != nullptr; }
+    /// The translator's space (its layout's), or the plain conversation's 320 by 200.
+    core::layout_space layout() const override {
+        return has_translator() ? tr_->layout.space : core::layout_space{};
+    }
+    // TEMPORARY: the drawing and the places as they were, to compare with.
+    static inline bool draw_as_before = false;
+    int old_place_at(int x, int y) const;
+    int new_place_at(int x, int y) const { return place_at(x, y); }
+    int old_move(int direction) {
+        const int was = place_;
+        old_move_place(direction);
+        return std::exchange(place_, was);
+    }
+    int new_move(int direction) {
+        const int was = place_;
+        move_place(direction);
+        return std::exchange(place_, was);
+    }
+    int old_start() const { return old_start_place(); }
+    int new_start() const { return start_place(); }
+    void put_place(int p) { place_ = p; }
+    std::array<int, 10> compare_probe() const {
+        const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+        return {place_,
+                scrolled_,
+                scroll_dir_,
+                red_since_,
+                updates_,
+                terrain_,
+                tr_ && tr_->centred,
+                flickers(),
+                tr_ && !tr_->recolour.empty(),
+                place_ >= 1 && place_ <= 10 && (elapsed - node_tick_ >= first_toggle_ || lit_) &&
+                    !(taken_ >= 0 && elapsed >= dark_from()) && scroll_dir_ == 0};
+    }
+    bool old_flickers() const { return terrain_ == 2; }
+    /// Every move of the old tables against the layout's; false where they differ.
+    bool compare_moves_agree() const {
+        const auto& l = tr_->layout;
+        if (l.arrangements.size() != tr_->classes.size())
+            return false;
+        for (std::size_t i = 0; i < l.arrangements.size(); ++i)
+            if (l.arrangements[i] != tr_->classes[i])
+                return false;
+        for (int a = 0; a < 256; ++a)
+            for (int p = 1; p <= 10; ++p)
+                for (int d = 0; d < 4; ++d) {
+                    const auto at = static_cast<std::size_t>(d + (a * 10 + p) * 4);
+                    int old_to = at < tr_->navigation.size() ? tr_->navigation[at] + 1 : 0;
+                    if (old_to > 10) {
+                        // (a place past the table: its corner is 0, 0, and the probe there must hit
+                        // none)
+                        for (const auto& pl : l.places)
+                            if (pl.left < 3 && 3 < pl.right && pl.top < 2 && 2 < pl.bottom)
+                                return false;
+                        old_to = 0;
+                    }
+                    const int new_to =
+                        static_cast<std::size_t>(a) < l.moves.size()
+                            ? l.moves[static_cast<std::size_t>(a)][static_cast<std::size_t>(p - 1)]
+                                     [static_cast<std::size_t>(d)]
+                            : 0;
+                    if (old_to != new_to)
+                        return false;
+                }
+        for (int id = 1; id <= 10; ++id) {
+            const auto o = old_region(id);
+            const auto& n = l.places[static_cast<std::size_t>(id - 1)];
+            if (o[0] != n.left || o[1] != n.right || o[2] != n.top || o[3] != n.bottom ||
+                o[4] != n.corner.x || o[5] != n.corner.y)
+                return false;
+        }
+        return true;
+    }
+    std::array<int, 6> old_region(int id) const;
+    std::array<content::rgb, 256> compare_colours(const std::array<content::rgb, 256>& base,
+                                             bool old) const {
+        return old ? old_cycled_colours(base) : cycled_colours(base);
+    }
+    bool old_below(int first_line, int y) const {
+        return old_words_below(static_cast<std::size_t>(runner_.node()), first_line, y);
+    }
+    bool new_below(int first_line, int y) const {
+        return words_below(static_cast<std::size_t>(runner_.node()), first_line, y);
+    }
 
 private:
     void rebuild_menu();
@@ -291,9 +377,28 @@ private:
     void begin_scroll(int button);
     void restart_flash(int first);
     std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
+    /// The colours of the scene's terrain that turn, if any do.
+    const talk_layout::terrain_colours* terrain_colours() const;
+    /// Whether the scene's terrain flickers at random.
+    bool flickers() const;
+    /// The place numbered `id` (1 to 10).
+    const talk_layout::place& place_numbered(int id) const;
+    // TEMPORARY: as they were.
+    void old_draw_translator(screen_context& ctx);
+    void old_set_sprites();
+    int old_start_place() const;
+    void old_move_place(int direction);
+    bool old_words_below(std::size_t node, int first_line, int y) const;
+    std::array<content::rgb, 256>
+    old_cycled_colours(const std::array<content::rgb, 256>& base) const;
+    std::array<content::image, 9> old_sprites_;
     std::optional<translator> tr_;
     std::unique_ptr<animated_scene> scene_;
-    std::array<content::image, 9> sprites_;
+    /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each
+    /// lit.
+    struct cut_sprites {
+        content::image scroll_up, scroll_down, button, scroll_up_lit, scroll_down_lit, button_lit;
+    } sprites_;
     int updates_ = 0, scene_steps_ = 0, terrain_ = 0, turned_ = 0, place_ = 99, scrolled_ = 0;
     bool placed_ = false, keyed_ = true;
     // The flashing of the lit button: when the node began (in ticks of the 18.2 Hz clock), how many of the

@@ -90,6 +90,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/supply/original_trade_layout.cpp
     common/supply/words_json.cpp
     common/supply/system_view_layout_json.cpp
+    common/supply/talk_layout_original.cpp
     common/pack/pack_manifest.cpp
     common/pack/pack_game.cpp
     common/pack/pack_content.cpp

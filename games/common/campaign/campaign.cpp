@@ -169,10 +169,10 @@ void campaign::load_trade_page() {
 /// The tables of the translator display's panel (its places, the key moves between them).
 void campaign::load_talk_tables() {
     const auto& from = content_->translator();
-    talk_regions_ = from.regions;
-    talk_places_ = from.places;
-    talk_classes_ = from.classes;
-    talk_navigation_ = from.navigation;
+    talk_layout_ = from.layout;
+    talk_regions_ = from.old_regions;       // TEMPORARY
+    talk_classes_ = from.old_classes;       // TEMPORARY
+    talk_navigation_ = from.old_navigation; // TEMPORARY
 }
 
 /// The engine room: its layout record, with the pictures and the font it names (a backdrop with its

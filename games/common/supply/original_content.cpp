@@ -576,8 +576,9 @@ translator_content read_translator(const blocks& from) {
         const auto* bytes = from.first(id);
         return bytes ? *bytes : core::byte_vector{};
     };
-    return {kept("talk.regions"), kept("talk.places"), kept("talk.classes"),
-            kept("talk.navigation")};
+    return {
+        original_talk_layout(kept("talk.regions"), kept("talk.classes"), kept("talk.navigation")),
+        kept("talk.regions"), kept("talk.classes"), kept("talk.navigation")}; // TEMPORARY
 }
 
 /// The files the engine asks for by what they are for, and where a game keeps them.
