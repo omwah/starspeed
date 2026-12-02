@@ -39,9 +39,7 @@ struct sdl_platform::impl {
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
     int logical_w = 0, logical_h = 0;   ///< the game's own size
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
-<<<<<<< HEAD
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
-=======
 #ifdef STARSPEED_HAVE_GPU
     std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
 #endif
@@ -75,7 +73,6 @@ struct sdl_platform::impl {
             SDL_SetRenderLogicalPresentation(renderer, picture_w, picture_h,
                                              SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
->>>>>>> eea5c0f (Draw new models on the GPU through the platform, or in software without one)
 };
 
 namespace {
