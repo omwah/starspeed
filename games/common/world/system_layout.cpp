@@ -1,5 +1,7 @@
 #include "games/common/world/system_layout.h"
 
+#include "games/common/json_whole.h"
+
 #include <algorithm>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -22,8 +24,7 @@ bool is_name(const std::string& name, bool dotted) {
 
 /// The whole number in a field of an object, within a range.
 int whole(const json& value, const std::string& place, int least, int most) {
-    if (!value.is_number_integer() || value.get<long long>() < least ||
-        value.get<long long>() > most)
+    if (!common::is_whole_in(value, least, most))
         throw std::runtime_error("\"" + place + "\" must be a whole number from " +
                                  std::to_string(least) + " to " + std::to_string(most));
     return value.get<int>();

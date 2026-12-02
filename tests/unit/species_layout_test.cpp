@@ -282,6 +282,22 @@ TEST(species_layout, an_attack_rule_names_a_field_and_a_declared_game_has_no_oth
         "");
 }
 
+TEST(species_layout, a_rule_by_a_field_of_the_originals_takes_the_values_a_signed_byte_can_match) {
+    const auto read = [](const char* value) {
+        hooks::game_data original;
+        return refusal(original, "species.json",
+                       std::string(R"({"species": [{"number": 2, "name": "wary", "attacks":
+            {"1": {"what": "standing", "field": "treaty", "value": )") +
+                           value + "}}}]}");
+    };
+    EXPECT_EQ(read("127"), "");
+    EXPECT_EQ(read("-128"), "");
+    EXPECT_NE(read("128"),
+              ""); // (a byte of 128 or more reads as a negative one: it would never match)
+    EXPECT_NE(read("255"), "");
+    EXPECT_NE(read("-129"), "");
+}
+
 TEST(species_layout, a_rule_of_a_declared_field_reads_the_whole_number_and_a_byte_is_still_signed) {
     common::attack_rule rule;
     rule.what = common::attack_rule::kind::standing;

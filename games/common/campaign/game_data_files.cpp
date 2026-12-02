@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 
+#include "games/common/json_whole.h"
 #include "games/common/world/world_fields.h"
 
 #include <algorithm>
@@ -86,6 +87,10 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
             throw std::runtime_error("\"field\" must name a field of the game's species");
         rule.offset = f->offset;
         least = f->least, most = f->most;
+        // (A positional record's byte is compared as a signed one, so a value of 128 or more could
+        // never match: a field that starts from 0 takes what a signed byte takes.)
+        if (layout.positional)
+            least = f->least == 0 ? -128 : f->least, most = std::min(f->most, 127);
     }
     if (!layout.positional) {
         if (rule.what == kind::standing && !entry.contains("field"))
@@ -331,7 +336,7 @@ void read_cluster(const json& entry, hooks::cluster_data& c, const hooks::specie
 }
 
 int whole(const json& value, const std::string& field, int least, int most) {
-    if (!value.is_number_integer() || value.get<std::int64_t>() < least || value.get<std::int64_t>() > most)
+    if (!is_whole_in(value, least, most))
         throw std::runtime_error("\"" + field + "\" must be a whole number from " + std::to_string(least) + " to " +
                                  std::to_string(most));
     return value.get<int>();
