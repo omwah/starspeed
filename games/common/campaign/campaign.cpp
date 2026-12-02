@@ -152,7 +152,8 @@ void campaign::load_talk_tables() {
     talk_navigation_ = from.navigation;
 }
 
-/// The original's engine room: its picture and sheets, where each piece is cut from, and the lists of frames.
+/// The engine room: its layout record, with the pictures and the font it names (a backdrop with its
+/// own colours is needed). The room is left out when one of them is not there.
 void campaign::load_engine_room() {
     const auto& from = content_->engine_room();
     if (!from)
@@ -160,21 +161,6 @@ void campaign::load_engine_room() {
     const auto load_picture = [&](const std::string& name) {
         return name.empty() ? nullptr : content_->picture(name);
     };
-    {
-        // TEMPORARY: the old engine room, loaded as it was.
-        auto a = from->old_room;
-        a.backdrop = load_picture(from->old_backdrop);
-        a.sheet_a = load_picture(from->old_sheet_a);
-        a.sheet_b = load_picture(from->old_sheet_b);
-        if (a.backdrop && a.sheet_a && a.sheet_b && a.backdrop->pal) {
-            a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
-            for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
-                a.palette.colors[static_cast<std::size_t>(i)] =
-                    a.backdrop->pal->colors[static_cast<std::size_t>(i)];
-            a.font = message_font_;
-            old_engine_ui_ = std::move(a);
-        }
-    }
     screens::engine_room::assets a;
     static_cast<screens::engine_room_layout&>(a) = from->layout;
     a.backdrop = load_picture(a.pictures.backdrop);
