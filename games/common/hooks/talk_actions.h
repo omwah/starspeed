@@ -28,10 +28,12 @@ struct talk_call {
 struct talk_result {
     bool handled = false; ///< false: no layer knows the action, and it does nothing
     /// A screen the conversation hands over to, by name, or empty: `trade`,
-    /// `trade_special:<table>`, `ending`, or any other name of the campaign's catalogue
-    /// (`follow_args` is what it is asked for; the species spoken to is given when it has no
-    /// `species`). A name the campaign cannot make is said on the error stream, and the
-    /// conversation goes on.
+    /// `trade_special:<table>`, `ending`, or any other name of the campaign's catalogue except
+    /// `talk` (`follow_args` is what a catalogue screen is asked for; the species spoken to is
+    /// given when it has no `species`. `trade`, `trade_special` and `ending` take no
+    /// `follow_args`: the trade screen takes its table from the name and its species from the
+    /// conversation). A name the campaign cannot make, or `talk`, is said on the error stream, and
+    /// the conversation goes on.
     std::string follow_up;
     screen_args follow_args;
 };

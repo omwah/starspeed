@@ -361,6 +361,14 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         return make_trade(species);
     if (result.follow_up.starts_with("trade_special:"))
         return make_trade(species, trade_tables_["special." + result.follow_up.substr(14)]);
+    if (result.follow_up == "talk") {
+        // (A conversation that hands over to a conversation would make a second one while the
+        // first runs, and overwrite what the first keeps.)
+        if (refused_screens_.insert(result.follow_up).second)
+            std::fprintf(stderr, "a conversation hands over to a screen that cannot be made: a "
+                                 "conversation may not hand over to a conversation\n");
+        return nullptr;
+    }
     if (!result.follow_up.empty()) {
         hooks::flow_step step{result.follow_up, result.follow_args};
         step.args.numbers.emplace("species", species);

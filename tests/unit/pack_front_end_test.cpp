@@ -669,6 +669,11 @@ TEST(game_flow, a_talks_follow_up_may_name_any_screen_of_the_catalogue) {
     testing::internal::CaptureStderr();
     EXPECT_FALSE(run.game->follow_up_screen(2, result));
     EXPECT_NE(testing::internal::GetCapturedStderr().find("no screen named"), std::string::npos);
+    result.follow_up = "talk"; // (a second conversation while the first runs)
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(run.game->follow_up_screen(2, result));
+    EXPECT_NE(testing::internal::GetCapturedStderr().find("may not hand over to a conversation"),
+              std::string::npos);
     result.follow_up.clear(); // (no follow-up: the talk goes on)
     EXPECT_FALSE(run.game->follow_up_screen(2, result));
 }
