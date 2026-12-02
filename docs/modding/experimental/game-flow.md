@@ -52,6 +52,10 @@ by default each is what the original games do.
   and the armour the new ship has once home (15). A game whose loss ends it gives `replaces_ship` and `restocks` false,
   no days, and ends the game from `ship_lost` (or from a flow's answer to the `ship_lost` event).
 
+Lua mods have no override point for either step (their `world.*` rules cover `leg_flown`, `arrived` and `fight_won`
+only). A game with `own_rules = true` stops the program when a visit home or a pod trip reaches the original's step, so
+such a game needs a C++ module that replaces `world_events` and answers both.
+
 ## Writing one
 
 A flow wraps the one beneath it, as the other services do:
