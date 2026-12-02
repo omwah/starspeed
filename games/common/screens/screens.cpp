@@ -846,6 +846,12 @@ screen_action conversation_screen::update(screen_context& ctx) {
         chosen = option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
         picked_ = -1;
     }
+    // (A line whose conditions have stopped holding is not taken, and is not heard being taken.)
+    if (chosen >= 0 && !runner_.still_holds(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen))) {
+        rebuild_menu();
+        tell_words();
+        chosen = -1;
+    }
     if (tr_ && scene_) {
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
         // (The pointer's place goes dark on the second tick after the key, or the first where that is an even one, and

@@ -290,7 +290,11 @@ public:
     /// The tune variant for the current state (its `music`, plus its `music_var` if any).
     int music() const;
     const std::string& previous() const { return previous_; }
-    /// Takes option `n` of the current state's node. @return false if there is no such option.
+    /// Whether option `n` may be taken now: a line of the state's own list whose conditions no
+    /// longer hold is not (the lines shown are then made again); every other option is.
+    bool still_holds(std::size_t n);
+    /// Takes option `n` of the current state's node. @return false if there is no such option, or
+    /// it is a line whose conditions no longer hold (nothing is then applied).
     bool choose(std::size_t n);
     /// Enters a state as if the conversation had come to it (for scripts and tests).
     void jump(const std::string& id) { enter(id); }

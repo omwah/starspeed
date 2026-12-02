@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <map>
@@ -273,4 +274,37 @@ TEST(conversation_system_changes, an_earlier_versions_leftovers_are_dropped_unap
                    {"species.23.standing", 7}};
     starspeed::games::common::drop_system_changes(vars);
     EXPECT_EQ(vars, (variables{{"system.31.f17", 4}, {"species.23.standing", 7}}));
+}
+
+// A line of a state's own list is taken only if its conditions still hold when it is chosen. The
+// variables a talk's screen mirrors from the game (`hs_*`) are brought up to date only as a choice
+// is made, so no shipped line may depend on one: it would be refused on stale figures.
+TEST(conversation_graphs, no_list_line_of_a_shipped_graph_reads_a_mirrored_variable) {
+    namespace fs = std::filesystem;
+    int lines = 0;
+    for (const char* game : {"lightspeed", "hyperspeed"}) {
+        const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / "games" / game / "dialog";
+        ASSERT_TRUE(fs::exists(dir)) << dir;
+        for (const auto& entry : fs::directory_iterator(dir)) {
+            if (entry.path().extension() != ".json")
+                continue;
+            std::ifstream in(entry.path());
+            const json document = json::parse(in, nullptr, false);
+            if (!document.is_object() || !document.contains("states"))
+                continue; // (an index, not a graph)
+            const auto parsed = parse_conversation(document);
+            ASSERT_TRUE(parsed) << entry.path() << ": " << parsed.error().message;
+            for (const auto& [id, state] : parsed->states)
+                for (const auto& line : state.list) {
+                    ++lines;
+                    for (const auto& when : line.when) {
+                        EXPECT_FALSE(when.variable.starts_with("hs_"))
+                            << entry.path().filename() << " " << id << ": " << when.variable;
+                        EXPECT_FALSE(when.other.starts_with("hs_"))
+                            << entry.path().filename() << " " << id << ": " << when.other;
+                    }
+                }
+        }
+    }
+    EXPECT_GT(lines, 0);
 }
