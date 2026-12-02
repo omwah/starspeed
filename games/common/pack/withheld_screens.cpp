@@ -78,9 +78,11 @@ bool content_makes(const supply::content_source& content, std::string_view name)
     if (among(opening_screens, name))
         return content.has_models("title");
     if (name == "talk") {
+        // (what is not there asks for no file: the layout is looked at first)
+        if (!content.translator().layout)
+            return false;
         const auto fonts = content.fonts("talk");
-        return content.translator().layout.has_value() && fonts && !fonts->empty() &&
-               content.picture("talk.buttons") != nullptr;
+        return fonts && !fonts->empty() && content.picture("talk.buttons") != nullptr;
     }
     if (name == "trade") // (its layout, and the species' prices)
         return content.trading().page.has_value() && !content.trading().prices.empty();
