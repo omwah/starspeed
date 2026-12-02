@@ -16,4 +16,12 @@ std::span<const builtin_module> builtin_modules() {
     return modules;
 }
 
+std::vector<std::string_view> pack_module_names(std::span<const builtin_module> table) {
+    std::vector<std::string_view> names;
+    for (const auto& module : table)
+        if (module.for_packs)
+            names.push_back(module.id);
+    return names;
+}
+
 } // namespace starspeed::games

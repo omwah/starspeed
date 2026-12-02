@@ -1,0 +1,7 @@
+id = "extras"
+name = "Extras the game bundles"
+version = "1.2.0"
+kind = "lua"
+entry = "main.lua"
+api = 1
+depends = ["starspeed.testgame"]

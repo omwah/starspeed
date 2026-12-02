@@ -17,6 +17,11 @@ namespace starspeed::ext {
 struct found_mod {
     mod_manifest manifest;     ///< its `mod.toml`
     std::filesystem::path dir; ///< its directory
+    /// The game brings it (a mod the game bundles, or the game's own script) and it is always on.
+    bool by_game = false;
+    /// The game's own script: `dir` is the game's own directory, whose files are already the
+    /// game's, so they are neither mounted over it nor read again as a mod's data.
+    bool own_script = false;
 };
 
 /// The program's own modules, as a mod may name them.
@@ -48,9 +53,16 @@ struct player_mods {
 /// A mod that depends on a built-in module that is not running, or conflicts with one that is, is
 /// left out, and so is every mod that depends on a mod left out. Naming a built-in module the
 /// program does not have is an error.
-core::result<player_mods> find_player_mods(
-    const std::filesystem::path& mods_dir, const std::optional<std::vector<std::string>>& enabled = std::nullopt,
-    std::span<const std::pair<std::string_view, std::string_view>> renamed = {}, const builtin_names& builtins = {});
+///
+/// `bundled` are directories of mods the game brings, each with a `mod.toml`: they are found as
+/// the others are but are always enabled whatever `enabled` says, are marked `by_game`, and load
+/// before the others. A missing `mod.toml` or one that is malformed is an error naming it.
+core::result<player_mods>
+find_player_mods(const std::filesystem::path& mods_dir,
+                 const std::optional<std::vector<std::string>>& enabled = std::nullopt,
+                 std::span<const std::pair<std::string_view, std::string_view>> renamed = {},
+                 const builtin_names& builtins = {},
+                 std::span<const std::filesystem::path> bundled = {});
 
 /// Layers each mod's directory onto `files` as `mod:<id>`, in load order, so that a mod's files shadow the game's
 /// and a later mod's an earlier one's: a mod replaces a file by giving the same path. Whatever its kind, a mod's

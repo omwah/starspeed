@@ -1,0 +1,6 @@
+id = "own-game"
+name = "A pack with a module and a script of its own"
+api = 1
+module = "starspeed.testgame"
+script = "game.lua"
+mods = ["mods/extras"]

@@ -19,7 +19,7 @@ gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
   target_link_libraries(starspeed_unit_tests PRIVATE starspeed::lua starspeed::script)
-  target_sources(starspeed_unit_tests PRIVATE unit/lua_mod_test.cpp)
+  target_sources(starspeed_unit_tests PRIVATE unit/lua_mod_test.cpp unit/pack_game_test.cpp)
   target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_script)
 endif()
 

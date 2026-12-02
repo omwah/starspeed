@@ -1,0 +1,2 @@
+A pack that names a module of its own (the test supplies it), a script of its own and a mod it
+bundles. The tests start it.

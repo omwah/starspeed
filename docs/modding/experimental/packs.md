@@ -9,12 +9,15 @@ A directory is a pack when it has a `game.toml`:
     id = "my-game"          # for saves and files: lower-case letters, digits, '-' and '_'
     name = "My game"        # shown in the window's title
     api = 1                 # the version of this page's contract
-    module = "starspeed.common"   # optional, and the only module a pack may name
+    module = "starspeed.common"   # optional: the common module, or a built-in module a game may name
+    script = "game.lua"     # optional: the game's own Lua script
+    mods = ["mods/extras"]  # optional: mods the game bundles
 
     [program]               # the game's options, named as the tables of a game's own game.json are
     save_layout = 0
 
-Anything else in the file stops the launcher, which says what it did not understand. A saved game of a pack names the
+Anything else in the file stops the launcher, which says what it did not understand. The file's keys are
+described by [its schema](../schemas/game.schema.json). A saved game of a pack names the
 pack (`pack:my-game`), and another pack, or a game of an original, refuses it. A pack keeps its saved games in a
 folder of its own (`packs/<id>` in the saves directory).
 
@@ -75,6 +78,28 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   picks what it draws, and the window follows.
 
 The original games take none of this: their pictures are the same at every window size.
+
+## A game's own module, script and mods
+
+`module` names the module the game runs on besides the common one. `starspeed.common` (the default) brings the
+pack's own front end, described below. Another name must be of a built-in module the program lists as one a game
+may run on; any other name stops the launcher with a message that names `game.toml` and the names it may take. A
+game's own module does not get the pack's front end unless it brings it (it can call the pack module's
+`load_module`).
+
+`script` names a Lua file inside the pack. It runs as a mod that belongs to the game: its id is the pack's `id`,
+it is always on, and it is loaded before the game's bundled mods and the player's. It has the same functions as any
+Lua mod's script (see [the modding guide](../README.md)) and is told it is experimental, so the notices that
+tell a mod to say so are not given. The file must be inside the pack (no `..`, no drive, no absolute path, a name
+that ends in `.lua`); a name that is not stops the launcher. The script's files are the game's own, so the pack's
+directory is not mounted a second time over itself. A saved game does not list the script among the mods.
+
+`mods` lists directories of the pack (at most 16), each with a `mod.toml` (of any kind of mod). They are mounted
+over the pack's files and enabled at launch whatever the player's settings enable, and each is listed at launch as
+the game's (`mod: <id> (the game's)`). Their ids may not be the pack's `id` or another mod's. A saved game lists
+them with their versions, as it lists the player's mods. They load before the player's mods, in the order of
+their dependencies and then of their ids; a bundled mod that needs a module the game does not run is left out
+and the launcher says so.
 
 ## What a pack's files hold
 

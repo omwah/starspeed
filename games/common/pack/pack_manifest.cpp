@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <span>
 #include <sstream>
 #include <string>
 #include <toml++/toml.hpp>
@@ -20,7 +21,26 @@ bool good_id(const std::string& id) {
 
 } // namespace
 
-core::result<pack_manifest> read_pack_manifest(std::string_view text) {
+bool stays_in_pack(std::string_view path) {
+    if (path.empty() || path.size() > 200 || path.front() == '/')
+        return false;
+    if (path.find_first_of("\\:") != std::string_view::npos)
+        return false;
+    std::size_t at = 0;
+    while (at <= path.size()) {
+        auto end = path.find('/', at);
+        if (end == std::string_view::npos)
+            end = path.size();
+        const auto part = path.substr(at, end - at);
+        if (part.empty() || part == ".." || part == ".")
+            return false;
+        at = end + 1;
+    }
+    return true;
+}
+
+core::result<pack_manifest> read_pack_manifest(std::string_view text,
+                                               std::span<const std::string_view> game_modules) {
     toml::table table;
     try {
         table = toml::parse(text);
@@ -46,10 +66,40 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text) {
         return std::unexpected(ok.error());
     if (auto ok = text_of("module", out.runs_on); !ok)
         return std::unexpected(ok.error());
-    if (out.runs_on != common_module_id)
-        return core::fail(
-            core::errc::invalid,
-            "game.toml: 'module' must be \"starspeed.common\" (a pack runs on the common module)");
+    if (out.runs_on != common_module_id &&
+        std::ranges::find(game_modules, std::string_view(out.runs_on)) == game_modules.end()) {
+        std::string names = "\"" + std::string(common_module_id) + "\"";
+        for (const auto name : game_modules)
+            names += ", \"" + std::string(name) + "\"";
+        return core::fail(core::errc::invalid,
+                          "game.toml: 'module' is \"" + out.runs_on +
+                              "\", which is not a module a game may run on (one of " + names + ")");
+    }
+    if (auto ok = text_of("script", out.script); !ok)
+        return std::unexpected(ok.error());
+    if (table.contains("script") && (!stays_in_pack(out.script) || !out.script.ends_with(".lua")))
+        return core::fail(core::errc::invalid,
+                          "game.toml: 'script' must name a .lua file inside the pack");
+    if (const auto* mods = table.get("mods")) {
+        const auto* list = mods->as_array();
+        if (!list)
+            return core::fail(core::errc::invalid,
+                              "game.toml: 'mods' must be a list of directories of the pack");
+        if (list->size() > most_bundled_mods)
+            return core::fail(core::errc::invalid, "game.toml: 'mods' names more than " +
+                                                       std::to_string(most_bundled_mods) + " mods");
+        for (const auto& entry : *list) {
+            const auto* name = entry.as_string();
+            if (!name || !stays_in_pack(name->get()))
+                return core::fail(
+                    core::errc::invalid,
+                    "game.toml: each of 'mods' must name a directory inside the pack");
+            if (std::ranges::find(out.bundled_mods, name->get()) != out.bundled_mods.end())
+                return core::fail(core::errc::invalid,
+                                  "game.toml: 'mods' names '" + name->get() + "' twice");
+            out.bundled_mods.push_back(name->get());
+        }
+    }
     if (!good_id(out.id))
         return core::fail(core::errc::invalid,
                           "game.toml: 'id' must be 1 to 40 lower-case letters, digits, '-' or '_'");
@@ -100,7 +150,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text) {
     for (const auto& [key, value] : table) {
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
-            name == "display")
+            name == "display" || name == "script" || name == "mods")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

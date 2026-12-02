@@ -2,12 +2,15 @@
 // Starting a game from a pack.
 
 #include "ext/registry.h"
+#include "ext/mod_discovery.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_manifest.h"
 
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,8 +20,26 @@ namespace starspeed::games::pack {
 /// Whether `files` holds a pack (a `game.toml`).
 bool holds_pack(const vfs::vfs& files);
 
-/// Reads the manifest of the pack in `files`.
-core::result<pack_manifest> read_manifest(const vfs::vfs& files);
+/// Reads the manifest of the pack in `files`; `game_modules` are the built-in modules a game may
+/// name besides the common one (see `read_pack_manifest`).
+core::result<pack_manifest> read_manifest(const vfs::vfs& files,
+                                          std::span<const std::string_view> game_modules = {});
+
+/// The directories of the mods the pack bundles, in the pack at `pack_dir`: each is checked to be
+/// a directory (that does not lead out of the pack by a link) with a `mod.toml`. A fault is
+/// reported naming `game.toml` and the mod.
+core::result<std::vector<std::filesystem::path>>
+bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& manifest);
+
+/// The pack's own script as a mod of the game's (empty: it has none): its id is the pack's, it runs
+/// the script named in the manifest, and its directory is the pack's. Checks that the file is
+/// there.
+core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
+                                                           const pack_manifest& manifest);
+
+/// Puts the game's own script (if any) first in the load order of `mods`. Refused if a mod already
+/// has its id.
+core::result<void> add_own_script(ext::player_mods& mods, std::optional<ext::found_mod> script);
 
 /// The module a pack's game runs on besides the common one: the one its manifest names, or the pack
 /// module (which brings its front end) when it names the common one.

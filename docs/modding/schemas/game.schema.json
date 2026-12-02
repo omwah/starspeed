@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "game",
+  "description": "A pack's game.toml, written here as the JSON of the same table. Experimental.",
+  "type": "object",
+  "required": ["id", "name", "api"],
+  "properties": {
+    "id": {
+      "description": "The pack's name for saves and files.",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,40}$"
+    },
+    "name": {"description": "What the player is shown.", "type": "string", "minLength": 1},
+    "api": {"description": "The version of the pack contract.", "const": 1},
+    "module": {
+      "description": "The module the game runs on: starspeed.common (the default, which brings the pack's front end), or a built-in module the program lets a game run on. A name the program does not list stops the launcher.",
+      "type": "string"
+    },
+    "script": {
+      "description": "The game's own script: a Lua file inside the pack, run as a mod of the game's that is always on.",
+      "type": "string",
+      "pattern": "^[^\\\\:/][^\\\\:]{0,198}\\.lua$",
+      "maxLength": 200
+    },
+    "mods": {
+      "description": "The mods the game bundles: directories inside the pack, each with a mod.toml, mounted and enabled at launch and listed as the game's.",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\\\:/][^\\\\:]*$"}
+    }
+  },
+  "additionalProperties": {
+    "description": "A table of the game's options, named as the tables of a game.json are.",
+    "type": "object"
+  }
+}

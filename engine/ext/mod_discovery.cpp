@@ -8,46 +8,62 @@
 
 namespace starspeed::ext {
 
-core::result<player_mods> find_player_mods(const std::filesystem::path& mods_dir,
-                                           const std::optional<std::vector<std::string>>& enabled,
-                                           std::span<const std::pair<std::string_view, std::string_view>> renamed,
-                                           const builtin_names& builtins) {
-    namespace fs = std::filesystem;
+namespace fs = std::filesystem;
+
+core::result<player_mods>
+find_player_mods(const std::filesystem::path& mods_dir,
+                 const std::optional<std::vector<std::string>>& enabled,
+                 std::span<const std::pair<std::string_view, std::string_view>> renamed,
+                 const builtin_names& builtins, std::span<const fs::path> bundled) {
     player_mods out;
     std::error_code ec;
-    if (!fs::is_directory(mods_dir, ec)) {
-        if (enabled && !enabled->empty())
-            return core::fail(core::errc::not_found, "no mod '" + enabled->front() + "' in " + mods_dir.string());
-        return out;
-    }
     std::vector<fs::path> dirs;
-    for (const auto& entry : fs::directory_iterator(mods_dir, ec))
-        if (entry.is_directory() && fs::exists(entry.path() / "mod.toml"))
-            dirs.push_back(entry.path());
-    std::sort(dirs.begin(), dirs.end());
+    if (!fs::is_directory(mods_dir, ec)) {
+        if (enabled && !enabled->empty() && bundled.empty())
+            return core::fail(core::errc::not_found, "no mod '" + enabled->front() + "' in " + mods_dir.string());
+    } else {
+        for (const auto& entry : fs::directory_iterator(mods_dir, ec))
+            if (entry.is_directory() && fs::exists(entry.path() / "mod.toml"))
+                dirs.push_back(entry.path());
+        std::sort(dirs.begin(), dirs.end());
+    }
 
     std::vector<found_mod> found;
-    for (const auto& dir : dirs) {
+    const auto read_dir = [&](const fs::path& dir, bool by_game) -> core::result<void> {
         std::ifstream in(dir / "mod.toml");
+        if (!in)
+            return core::fail(core::errc::not_found,
+                              (dir / "mod.toml").string() + ": cannot be read");
         std::stringstream text;
         text << in.rdbuf();
         auto manifest = parse_manifest(text.str());
         if (!manifest)
             return core::fail(manifest.error().code, (dir / "mod.toml").string() + ": " + manifest.error().message);
-        found.push_back({std::move(*manifest), dir});
-    }
+        found.push_back({std::move(*manifest), dir, by_game});
+        return {};
+    };
+    for (const auto& dir : bundled)
+        if (auto read = read_dir(dir, true); !read)
+            return std::unexpected(read.error());
+    for (const auto& dir : dirs)
+        if (auto read = read_dir(dir, false); !read)
+            return std::unexpected(read.error());
     if (enabled)
         for (const auto& id : *enabled)
             if (std::none_of(found.begin(), found.end(), [&](const found_mod& m) { return m.manifest.id == id; }))
                 return core::fail(core::errc::not_found, "no mod '" + id + "' in " + mods_dir.string());
-    // (By id, so that the order depends on the manifests alone.)
-    std::stable_sort(found.begin(), found.end(),
-                     [](const found_mod& a, const found_mod& b) { return a.manifest.id < b.manifest.id; });
+    // (By id, so that the order depends on the manifests alone; the game's own first.)
+    std::stable_sort(found.begin(), found.end(), [](const found_mod& a, const found_mod& b) {
+        if (a.by_game != b.by_game)
+            return a.by_game;
+        return a.manifest.id < b.manifest.id;
+    });
 
     std::vector<mod_manifest> wanted;
     for (const auto& mod : found) {
         const auto& id = mod.manifest.id;
-        if (enabled && std::find(enabled->begin(), enabled->end(), id) == enabled->end()) {
+        if (!mod.by_game && enabled &&
+            std::find(enabled->begin(), enabled->end(), id) == enabled->end()) {
             out.not_enabled.push_back(id);
             continue;
         }
@@ -125,13 +141,15 @@ core::result<player_mods> find_player_mods(const std::filesystem::path& mods_dir
                     return core::fail(core::errc::bad_format, "mod '" + manifest.id + "': " + std::string(old) +
                                                                   " has been renamed to " + std::string(now));
         }
-        out.mods.push_back({std::move(manifest), at->dir});
+        out.mods.push_back({std::move(manifest), at->dir, at->by_game});
     }
     return out;
 }
 
 core::result<void> mount_player_mods(vfs::vfs& files, const player_mods& mods) {
     for (const auto& mod : mods.mods) {
+        if (mod.own_script)
+            continue;
         auto source = vfs::directory_source::open(mod.dir);
         if (!source)
             return std::unexpected(source.error());

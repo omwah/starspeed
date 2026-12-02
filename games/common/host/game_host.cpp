@@ -174,7 +174,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         return data_read_;
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)
-            if (mod.manifest.id == id && !mod.dir.empty())
+            if (mod.manifest.id == id && !mod.dir.empty() && !mod.own_script)
                 if (auto added = add_data_of(mod); !added)
                     return added;
     // The data's names must all be known by now.
@@ -187,7 +187,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
 #endif
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)
-            if (mod.manifest.id == id)
+            if (mod.manifest.id == id && !mod.own_script)
                 records_.push_back({id, ext::to_string(mod.manifest.ver)});
     return {};
 }

@@ -10,17 +10,92 @@
 #include <memory>
 #include <utility>
 
+#include <algorithm>
+#include <filesystem>
+#include <iterator>
+#include <system_error>
+
 namespace starspeed::games::pack {
 
 bool holds_pack(const vfs::vfs& files) {
     return files.exists(manifest_file);
 }
 
-core::result<pack_manifest> read_manifest(const vfs::vfs& files) {
+core::result<pack_manifest> read_manifest(const vfs::vfs& files,
+                                          std::span<const std::string_view> game_modules) {
     const auto text = files.read(manifest_file);
     if (!text)
         return std::unexpected(text.error());
-    return read_pack_manifest(std::string(text->begin(), text->end()));
+    return read_pack_manifest(std::string(text->begin(), text->end()), game_modules);
+}
+
+namespace {
+
+/// Whether `inside` is `root` or a place under it, once links are followed.
+bool is_under(const std::filesystem::path& root, const std::filesystem::path& inside) {
+    const auto [at, ignored] =
+        std::mismatch(root.begin(), root.end(), inside.begin(), inside.end());
+    return at == root.end();
+}
+
+} // namespace
+
+core::result<std::vector<std::filesystem::path>>
+bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& manifest) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const auto root = fs::canonical(pack_dir, error);
+    if (error)
+        return core::fail(core::errc::io, "game.toml: the pack's directory cannot be read");
+    std::vector<fs::path> out;
+    for (const auto& name : manifest.bundled_mods) {
+        const auto dir = pack_dir / fs::path(name);
+        const auto real = fs::canonical(dir, error);
+        if (error || !fs::is_directory(real, error) || !is_under(root, real))
+            return core::fail(core::errc::not_found, "game.toml: 'mods' names '" + name +
+                                                         "', which is not a directory of the pack");
+        if (!fs::is_regular_file(real / "mod.toml", error))
+            return core::fail(core::errc::not_found,
+                              "game.toml: the mod '" + name + "' has no mod.toml");
+        out.push_back(dir);
+    }
+    return out;
+}
+
+core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
+                                                           const pack_manifest& manifest) {
+    namespace fs = std::filesystem;
+    if (manifest.script.empty())
+        return std::optional<ext::found_mod>{};
+    std::error_code error;
+    const auto file = fs::canonical(pack_dir / fs::path(manifest.script), error);
+    const auto root = fs::canonical(pack_dir, error);
+    if (error || !fs::is_regular_file(file, error) || !is_under(root, file))
+        return core::fail(core::errc::not_found, "game.toml: 'script' names '" + manifest.script +
+                                                     "', which is not a file of the pack");
+    ext::found_mod mod;
+    mod.manifest.id = manifest.id;
+    mod.manifest.name = manifest.name;
+    mod.manifest.ver = {1, 0, 0};
+    mod.manifest.kind = ext::mod_kind::lua;
+    mod.manifest.entry = manifest.script;
+    mod.manifest.api = ext::api_version;
+    mod.manifest.experimental = true; // (the game's own script uses what packs offer, which is)
+    mod.dir = pack_dir;
+    mod.by_game = true;
+    mod.own_script = true;
+    return std::optional<ext::found_mod>(std::move(mod));
+}
+
+core::result<void> add_own_script(ext::player_mods& mods, std::optional<ext::found_mod> script) {
+    if (!script)
+        return {};
+    for (const auto& mod : mods.mods)
+        if (mod.manifest.id == script->manifest.id)
+            return core::fail(core::errc::invalid, "game.toml: a mod called '" + mod.manifest.id +
+                                                       "' has the id of the game's own script");
+    mods.mods.insert(mods.mods.begin(), std::move(*script));
+    return {};
 }
 
 std::string module_of(const pack_manifest& manifest) {

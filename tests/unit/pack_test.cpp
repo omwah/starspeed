@@ -21,6 +21,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -188,6 +189,75 @@ TEST(pack_manifest, refuses_what_is_missing_or_unknown) {
           "id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"starspeed.other\"\n",
           "id = ", "id = 5\nname = \"x\"\napi = 1\n"})
         EXPECT_FALSE(games::pack::read_pack_manifest(text)) << text;
+}
+
+TEST(pack_manifest, a_game_may_name_a_module_from_the_list_it_is_given_and_no_other) {
+    const std::string_view listed[] = {"starspeed.mine"};
+    const auto m = games::pack::read_pack_manifest(
+        "id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"starspeed.mine\"\n", listed);
+    ASSERT_TRUE(m) << m.error().message;
+    EXPECT_EQ(m->runs_on, "starspeed.mine");
+    EXPECT_EQ(games::pack::module_of(*m), "starspeed.mine");
+    // The common module is always allowed, and brings the pack module.
+    const auto common = games::pack::read_pack_manifest(
+        "id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"starspeed.common\"\n", listed);
+    ASSERT_TRUE(common) << common.error().message;
+    EXPECT_EQ(games::pack::module_of(*common), "starspeed.pack");
+    // A module that is not listed is refused, and the message names the file and the choices.
+    for (const char* name : {"starspeed.other", "starspeed.pack", "starspeed.lightspeed", ""}) {
+        const auto bad = games::pack::read_pack_manifest(
+            std::string("id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"") + name + "\"\n", listed);
+        ASSERT_FALSE(bad) << name;
+        EXPECT_NE(bad.error().message.find("game.toml:"), std::string::npos) << bad.error().message;
+        EXPECT_NE(bad.error().message.find("starspeed.mine"), std::string::npos)
+            << bad.error().message;
+    }
+    // With no list, only the common module is there.
+    EXPECT_FALSE(games::pack::read_pack_manifest(
+        "id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"starspeed.mine\"\n"));
+    EXPECT_FALSE(
+        games::pack::read_pack_manifest("id = \"x\"\nname = \"x\"\napi = 1\nmodule = 3\n", listed));
+}
+
+TEST(pack_manifest, reads_the_script_and_the_mods_a_game_bundles) {
+    const auto m = games::pack::read_pack_manifest(
+        "id = \"x\"\nname = \"x\"\napi = 1\nscript = \"lua/game.lua\"\n"
+        "mods = [\"mods/a\", \"b\"]\n[program]\nsave_layout = 0\n");
+    ASSERT_TRUE(m) << m.error().message;
+    EXPECT_EQ(m->script, "lua/game.lua");
+    EXPECT_EQ(m->bundled_mods, (std::vector<std::string>{"mods/a", "b"}));
+    EXPECT_NE(m->options.find("save_layout"), std::string::npos);
+    EXPECT_EQ(m->options.find("script"), std::string::npos);
+    const auto none = games::pack::read_pack_manifest("id = \"x\"\nname = \"x\"\napi = 1\n");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->script.empty());
+    EXPECT_TRUE(none->bundled_mods.empty());
+}
+
+TEST(pack_manifest, refuses_a_script_or_a_bundled_mod_that_is_not_inside_the_pack) {
+    const std::string head = "id = \"x\"\nname = \"x\"\napi = 1\n";
+    std::string many = "mods = [";
+    for (std::size_t i = 0; i <= games::pack::most_bundled_mods; ++i)
+        many += "\"m" + std::to_string(i) + "\",";
+    many += "]\n";
+    for (const std::string& line : std::vector<std::string>{
+             "script = \"../game.lua\"\n", "script = \"/game.lua\"\n", "script = \"a\\\\b.lua\"\n",
+             "script = \"C:/game.lua\"\n", "script = \"game.txt\"\n", "script = \"\"\n",
+             "script = 4\n", "script = \"a//b.lua\"\n", "mods = \"a\"\n", "mods = [1]\n",
+             "mods = [\"../a\"]\n", "mods = [\"/a\"]\n", "mods = [\"a\", \"a\"]\n",
+             "mods = [\"\"]\n", many}) {
+        const auto bad = games::pack::read_pack_manifest(head + line);
+        ASSERT_FALSE(bad) << line;
+        EXPECT_NE(bad.error().message.find("game.toml:"), std::string::npos) << line;
+    }
+}
+
+TEST(pack_manifest, stays_in_pack_accepts_only_relative_places_below_the_pack) {
+    EXPECT_TRUE(games::pack::stays_in_pack("a"));
+    EXPECT_TRUE(games::pack::stays_in_pack("a/b/c.lua"));
+    for (const char* bad : {"", "/a", "a/", "a/../b", "..", ".", "./a", "a\\b", "c:/a", "a//b"})
+        EXPECT_FALSE(games::pack::stays_in_pack(bad)) << bad;
+    EXPECT_FALSE(games::pack::stays_in_pack(std::string(201, 'a')));
 }
 
 TEST(font_atlas, cuts_glyphs_from_a_picture_by_the_measures) {

@@ -479,7 +479,8 @@ int launch(int argc, char** argv) {
     // a game of an original.
     std::optional<games::pack::pack_manifest> pack_manifest;
     if (games::pack::holds_pack(files)) {
-        auto read = games::pack::read_manifest(files);
+        const auto game_modules = games::pack_module_names();
+        auto read = games::pack::read_manifest(files, game_modules);
         if (!read) {
             std::fprintf(stderr, "%s\n", read.error().message.c_str());
             return 1;
@@ -500,10 +501,28 @@ int launch(int argc, char** argv) {
         builtins.running = {std::string(games::common_module_id), game->build->module_id};
     else
         builtins.running = builtins.known;
-    const auto mods = ext::find_player_mods(o.mods_dir.empty() ? fs::path("mods") : o.mods_dir, prefs.enabled_mods,
-                                            games::old_names::files, builtins);
+    // A pack's own script and the mods it bundles are the game's, and are always on.
+    std::vector<fs::path> bundled;
+    std::optional<ext::found_mod> own_script;
+    if (pack_manifest) {
+        auto dirs = games::pack::bundled_mod_dirs(o.data, *pack_manifest);
+        auto script = games::pack::own_script_mod(o.data, *pack_manifest);
+        if (!dirs || !script) {
+            std::fprintf(stderr, "%s\n", (!dirs ? dirs.error() : script.error()).message.c_str());
+            return 1;
+        }
+        bundled = std::move(*dirs);
+        own_script = std::move(*script);
+    }
+    auto mods =
+        ext::find_player_mods(o.mods_dir.empty() ? fs::path("mods") : o.mods_dir,
+                              prefs.enabled_mods, games::old_names::files, builtins, bundled);
     if (!mods) {
         std::fprintf(stderr, "mods: %s\n", mods.error().message.c_str());
+        return 1;
+    }
+    if (auto added = games::pack::add_own_script(*mods, std::move(own_script)); !added) {
+        std::fprintf(stderr, "%s\n", added.error().message.c_str());
         return 1;
     }
     if (const auto mounted = ext::mount_player_mods(files, *mods); !mounted) {
@@ -513,7 +532,10 @@ int launch(int argc, char** argv) {
     for (const auto& mod : mods->left_out)
         std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
     for (const auto& mod : mods->mods)
-        std::fprintf(stderr, "mod: %s\n", mod.manifest.id.c_str());
+        std::fprintf(stderr, "mod: %s%s\n", mod.manifest.id.c_str(),
+                     mod.own_script ? " (the game's script)"
+                     : mod.by_game  ? " (the game's)"
+                                    : "");
     // Which game it is.
     std::unique_ptr<games::host::game_host> game;
     if (pack_manifest)

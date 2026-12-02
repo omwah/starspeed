@@ -4,8 +4,10 @@
 #include "core/error.h"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::pack {
 
@@ -26,9 +28,16 @@ struct pack_manifest {
     std::string
         id; ///< the pack's name for saves and files: lower-case letters, digits, '-' and '_'
     std::string name;   ///< what the player is shown
-    /// The module the game runs on (`module` in the file): the common one, the only one a pack may
-    /// name. (Not called `module`, which C++20 compilers may take for the start of a module.)
+    /// The module the game runs on (`module` in the file): the common one, or one the program
+    /// lists as one a game may run on. (Not called `module`, which C++20 compilers may take for the
+    /// start of a module.)
     std::string runs_on;
+    /// The game's own script (`script`): a Lua file in the pack, run as a mod of the game's that is
+    /// always on (empty: none).
+    std::string script;
+    /// The mods the game bundles (`mods`): directories in the pack, each with a `mod.toml`, that
+    /// are mounted and enabled at launch.
+    std::vector<std::string> bundled_mods;
     /// The options of the game (the tables of the file other than the reserved ones), as the JSON
     /// of a `game.json`.
     std::string options;
@@ -42,10 +51,19 @@ struct pack_manifest {
 /// The name of the file that makes a directory a pack.
 inline constexpr const char* manifest_file = "game.toml";
 
-/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1) and
-/// `module`, the table `display` (`width` and `height` from 160 to 7680, and `truecolour`), and the
-/// tables of the game's options, named as the tables of a `game.json` are.
-/// Anything else, or a missing `id`, `name` or `api`, is refused.
-core::result<pack_manifest> read_pack_manifest(std::string_view text);
+/// The most mods a game may bundle.
+inline constexpr std::size_t most_bundled_mods = 16;
+
+/// Whether `path` names a file or directory inside the pack: relative, with no `..`, no drive or
+/// backslash, and not long.
+bool stays_in_pack(std::string_view path);
+
+/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `module`,
+/// `script` and `mods`, the table `display` (`width` and `height` from 160 to 7680, and `truecolour`),
+/// and the tables of the game's options, named as the tables of a `game.json` are.
+/// Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common module
+/// or one of `game_modules` (the built-in modules the program lets a game run on).
+core::result<pack_manifest> read_pack_manifest(std::string_view text,
+                                               std::span<const std::string_view> game_modules = {});
 
 } // namespace starspeed::games::pack
