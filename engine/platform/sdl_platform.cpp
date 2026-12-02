@@ -2,9 +2,9 @@
 
 #include "content/convert.h"
 #include "platform/codes.h"
+#include "platform/window_size.h"
 #ifdef STARSPEED_HAVE_GPU
 #include "platform/sdl_gpu.h"
-#include "platform/window_size.h"
 #endif
 
 #include <SDL3/SDL.h>
