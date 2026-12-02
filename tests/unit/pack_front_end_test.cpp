@@ -121,7 +121,7 @@ struct pack_run {
             EXPECT_TRUE(read.origin.empty() || read.origin == "pack" || read.origin == "mod:more")
                 << read.path << " was read from " << read.origin;
             const bool own =
-                read.path == "game.toml" || read.path == "menus.json" ||
+                read.path == "game.toml" || read.path == "menus.json" || read.path == "cues.json" ||
                 read.path.rfind("content/", 0) == 0 || read.path.rfind("clusters/", 0) == 0 ||
                 read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0 ||
                 read.path.rfind("sequences/", 0) == 0;
