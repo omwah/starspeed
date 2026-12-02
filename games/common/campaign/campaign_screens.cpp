@@ -785,30 +785,28 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                            return loaded ? ui::screen_action::push(std::move(*loaded))
                                          : ui::screen_action::none();
                        }});
-    entries.push_back({label(3),
-                       fights_part().hit_boxes && fights_part().fight_ready &&
-                           ship_part().ship_assets && fights_part().weapon_stats &&
-                           first != hooks::no_species,
-                       [this, first]() -> ui::screen_action {
-                           auto fight = make_combat(first, 2);
-                           return fight ? ui::screen_action::push(std::move(fight))
-                                        : ui::screen_action::none();
-                       }});
+    entries.push_back(
+        {label(3),
+         fights_part().hit_boxes && fights_part().fight_ready && ship_part().ship_assets &&
+             fights_part().weapon_stats && first != hooks::no_species,
+         [this, first]() -> ui::screen_action {
+             auto fight = make_combat(first, 2);
+             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
+         }});
     entries.push_back(
         {label(4), ship_part().ship_assets.has_value(), [this]() -> ui::screen_action {
              auto viewer = make_ship_view();
              return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
          }});
     // Not one of the original's menu entries: the fleet fight, named here.
-    entries.push_back({"FLEET FIGHT",
-                       fights_part().hit_boxes && fights_part().fight_ready &&
-                           ship_part().ship_assets && fights_part().weapon_stats &&
-                           first != hooks::no_species,
-                       [this, first]() -> ui::screen_action {
-                           auto fight = make_combat(first, 0);
-                           return fight ? ui::screen_action::push(std::move(fight))
-                                        : ui::screen_action::none();
-                       }});
+    entries.push_back(
+        {"FLEET FIGHT",
+         fights_part().hit_boxes && fights_part().fight_ready && ship_part().ship_assets &&
+             fights_part().weapon_stats && first != hooks::no_species,
+         [this, first]() -> ui::screen_action {
+             auto fight = make_combat(first, 0);
+             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
+         }});
     for (const int level : {2, 0}) {
         if (second == hooks::no_species)
             break;
