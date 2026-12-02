@@ -41,7 +41,8 @@ std::string text_of(const core::byte_vector& bytes) {
 /// is read unsigned, and is too large rather than wrapped round).
 bool whole(const json& v, long long low, long long high) {
     if (v.is_number_unsigned())
-        return v.get<unsigned long long>() <= static_cast<unsigned long long>(std::max(high, 0LL)) &&
+        return v.get<unsigned long long>() <=
+                   static_cast<unsigned long long>(std::max(high, 0LL)) &&
                (low <= 0 || v.get<unsigned long long>() >= static_cast<unsigned long long>(low));
     return v.is_number_integer() && v.get<long long>() >= low && v.get<long long>() <= high;
 }

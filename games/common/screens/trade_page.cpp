@@ -122,11 +122,11 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const int item = left[i];
         const auto& slot = l.left_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, picture(item));
-        put_text(
-            slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-            fill_trade_format(assets_.count_format, s.session->available(item),
-                        static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
-                            item)]))); // (the original shows a price as a signed byte)
+        put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
+                 fill_trade_format(
+                     assets_.count_format, s.session->available(item),
+                     static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
+                         item)]))); // (the original shows a price as a signed byte)
     }
     const auto right = right_items(*s.session);
     r.fill_rect(v, clear, l.right_list.clear);
@@ -141,9 +141,9 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         r.draw_sprite(v, slot.x0, slot.y0, picture(item));
         put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
                  fill_trade_format(assets_.price_format,
-                             static_cast<std::int8_t>(
-                                 s.session->prices().sells[static_cast<std::size_t>(item)]),
-                             0));
+                                   static_cast<std::int8_t>(
+                                       s.session->prices().sells[static_cast<std::size_t>(item)]),
+                                   0));
     }
 }
 
@@ -263,9 +263,9 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
         r.draw_sprite(v, at.x, at.y, picture(l.item_picture[static_cast<std::size_t>(item)]));
         render::text_style t;
         t.fg = static_cast<render::color_index>(l.colours.text);
-        r.draw_text(
-            v, assets_.label_font, t, at.x + page.text.x, at.y + page.text.y,
-            fill_trade_format(assets_.resource_count_format, have,
+        r.draw_text(v, assets_.label_font, t, at.x + page.text.x, at.y + page.text.y,
+                    fill_trade_format(
+                        assets_.resource_count_format, have,
                         static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
                             item)]))); // (the original shows a price as a signed byte)
     }
@@ -852,8 +852,7 @@ std::string trade_format_problem(const std::string& pattern) {
         for (++i; i < pattern.size() && pattern[i] >= '0' && pattern[i] <= '9'; ++i)
             width = std::min(width * 10 + (pattern[i] - '0'), most_format_width + 1);
         if (width > most_format_width)
-            return "a number is padded to at most " + std::to_string(most_format_width) +
-                   " places";
+            return "a number is padded to at most " + std::to_string(most_format_width) + " places";
     }
     return {};
 }

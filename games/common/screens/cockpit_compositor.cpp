@@ -26,9 +26,9 @@ void cockpit_compositor::put(const content::image& from, int cut_x, int cut_y, i
         for (int i = 0; i < w; ++i) {
             if (x + i < 0 || x + i >= width() || cut_x + i < 0 || cut_x + i >= from.width)
                 continue;
-            const auto index = static_cast<std::size_t>(cut_y + j) *
-                                   static_cast<std::size_t>(from.width) +
-                               static_cast<std::size_t>(cut_x + i);
+            const auto index =
+                static_cast<std::size_t>(cut_y + j) * static_cast<std::size_t>(from.width) +
+                static_cast<std::size_t>(cut_x + i);
             if (index >= from.pixels.size())
                 continue;
             const auto c = from.pixels[index];
@@ -124,9 +124,8 @@ void cockpit_compositor::paint_light(std::span<std::uint8_t> panel, int x, int y
     const int across = layout_.space.width, down = layout_.space.height;
     for (int py = std::max(y, 0); py < y + h && py < down; ++py)
         for (int px = std::max(x, 0); px < x + w && px < across; ++px) {
-            const auto index =
-                static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
-                static_cast<std::size_t>(px);
+            const auto index = static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
+                               static_cast<std::size_t>(px);
             if (index >= panel.size()) // (a panel smaller than the layout's space)
                 return;
             auto& pixel = panel[index];

@@ -76,11 +76,13 @@ public:
         if (failed())
             return 0;
         // (A number past what a signed 64-bit field holds is read unsigned: it would wrap round.)
-        const bool whole =
-            in.is_number_unsigned()
-                ? in.get<unsigned long long>() <= static_cast<unsigned long long>(std::max(high, 0)) &&
-                      (low <= 0 || in.get<unsigned long long>() >= static_cast<unsigned long long>(low))
-                : in.is_number_integer() && in.get<long long>() >= low && in.get<long long>() <= high;
+        const bool whole = in.is_number_unsigned()
+                               ? in.get<unsigned long long>() <=
+                                         static_cast<unsigned long long>(std::max(high, 0)) &&
+                                     (low <= 0 || in.get<unsigned long long>() >=
+                                                      static_cast<unsigned long long>(low))
+                               : in.is_number_integer() && in.get<long long>() >= low &&
+                                     in.get<long long>() <= high;
         if (!whole) {
             refuse(at, "must be a whole number from " + std::to_string(low) + " to " +
                            std::to_string(high));

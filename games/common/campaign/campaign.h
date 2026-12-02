@@ -482,7 +482,8 @@ private:
     std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block
     std::string build_id_;
     content::font font_;
-    content::font message_font_; ///< the first of the game's fonts: the small one the fight's lines use
+    content::font
+        message_font_; ///< the first of the game's fonts: the small one the fight's lines use
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
@@ -491,11 +492,12 @@ private:
     std::shared_ptr<const dialog::conversation>
         opening_graph_; // of the talk now opening, while it asks its words
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
-    std::vector<content::font>
-        talk_fonts_; ///< the species' fonts: each species' words are set in the font of its number less two
+    std::vector<content::font> talk_fonts_; ///< the species' fonts: each species' words are set in
+                                            ///< the font of its number less two
     std::optional<screens::talk_layout>
-        talk_layout_;              ///< where the translator display puts its parts
-    std::map<int, int> talk_font_; ///< which of the species' fonts sets their words (named per conversation)
+        talk_layout_; ///< where the translator display puts its parts
+    std::map<int, int>
+        talk_font_; ///< which of the species' fonts sets their words (named per conversation)
     std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files_; // the species' dialogue file
@@ -508,7 +510,8 @@ private:
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
     std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
-    std::optional<screens::trade_page::assets> trade_ui_; ///< the trading page, when the game lays one out
+    std::optional<screens::trade_page::assets>
+        trade_ui_; ///< the trading page, when the game lays one out
     std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, if there is one
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.

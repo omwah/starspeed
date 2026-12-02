@@ -150,8 +150,8 @@ void status_screen::draw(screen_context& ctx) {
     const int planet_x = win.x + st.planet.x, planet_y = win.y + st.planet.y;
     if (data_.colonies == 0) {
         outline_circle(r, st.planet_radius, planet_x, planet_y, shadow);
-        outline_circle(r, st.planet_radius, planet_x + st.empty_offset.x, planet_y + st.empty_offset.y,
-               fore);
+        outline_circle(r, st.planet_radius, planet_x + st.empty_offset.x,
+                       planet_y + st.empty_offset.y, fore);
         for (std::size_t i = 0; i < st.empty_words.size(); ++i)
             say(st.empty_words[i], word(2 + i));
     } else {

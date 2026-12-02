@@ -472,7 +472,8 @@ TEST(trade_page_record, refuses_a_number_padded_past_32_places_naming_the_place)
         for (const char* format : {"%33d", "%999999999d", "%0099999999999999999999d"}) {
             auto j = good;
             j["words"][key] = format;
-            const auto read = games::screens::read_trade_page_record(j.dump(), "layouts/trade.json");
+            const auto read =
+                games::screens::read_trade_page_record(j.dump(), "layouts/trade.json");
             ASSERT_FALSE(read) << key << " " << format;
             EXPECT_EQ(read.error().message, std::string("layouts/trade.json: words.") + key +
                                                 ": a number is padded to at most 32 places");

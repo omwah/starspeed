@@ -19,9 +19,9 @@ engine_room_parts(const supply::content_source& content) {
     const auto load = [&](const std::string& name) {
         return name.empty() ? nullptr : content.picture(name);
     };
-    for (auto [picture, name] : {std::pair{&a.backdrop, &a.pictures.backdrop},
-                                 std::pair{&a.sheet_a, &a.pictures.sheet_a},
-                                 std::pair{&a.sheet_b, &a.pictures.sheet_b}})
+    for (auto [picture, name] :
+         {std::pair{&a.backdrop, &a.pictures.backdrop}, std::pair{&a.sheet_a, &a.pictures.sheet_a},
+          std::pair{&a.sheet_b, &a.pictures.sheet_b}})
         if (!(*picture = load(*name)))
             return core::fail(core::errc::invalid,
                               "the picture '" + *name + "' is not there or cannot be read");
@@ -33,9 +33,8 @@ engine_room_parts(const supply::content_source& content) {
         return core::fail(core::errc::invalid, "the font '" + a.text_font.name +
                                                    "' cannot be read: " + fonts.error().message);
     if (a.text_font.index < 0 || static_cast<std::size_t>(a.text_font.index) >= fonts->size())
-        return core::fail(core::errc::invalid,
-                          "the font '" + a.text_font.name + "' has no font " +
-                              std::to_string(a.text_font.index));
+        return core::fail(core::errc::invalid, "the font '" + a.text_font.name + "' has no font " +
+                                                   std::to_string(a.text_font.index));
     a.font = (*fonts)[static_cast<std::size_t>(a.text_font.index)];
     a.palette = *a.backdrop->pal;
     return a;
@@ -46,9 +45,9 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
     if (!ending.layout || ending.picture.empty())
         return core::fail(core::errc::not_found, "there is no ending");
     if (ending.words.size() < ending_words::program_count)
-        return core::fail(core::errc::invalid,
-                          "the ending has fewer than " +
-                              std::to_string(ending_words::program_count) + " words");
+        return core::fail(core::errc::invalid, "the ending has fewer than " +
+                                                   std::to_string(ending_words::program_count) +
+                                                   " words");
     const auto& layout = *ending.layout;
     ending_parts parts;
     parts.scene = content.animation("ending");
@@ -71,8 +70,8 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
     const auto& cut = layout.planet;
     if (cut.cut_x < 0 || cut.cut_y < 0 || cut.width < 0 || cut.height < 0 ||
         cut.cut_x + cut.width > parts.picture->width ||
-        cut.cut_y + cut.height > parts.picture->height ||
-        !parts.picture->valid() || parts.picture->format != content::pixel_format::indexed8)
+        cut.cut_y + cut.height > parts.picture->height || !parts.picture->valid() ||
+        parts.picture->format != content::pixel_format::indexed8)
         return core::fail(core::errc::invalid,
                           "the ending's planet is not cut from inside its picture");
     return parts;

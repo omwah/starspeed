@@ -124,8 +124,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
     if (!assets_.stars)
-        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w,
-                       assets_.layout.window.h);
+        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
     combat::spawn_player(world_);
     world_.system_number = assets_.system_number;
     world_.level = assets_.level;
@@ -650,8 +649,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (back_from_room_) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
-        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w,
-                       assets_.layout.window.h);
+        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
         ctx.play(cues::stop);
         view_sound();
     }
@@ -1316,8 +1314,7 @@ void combat_screen::fly_missile(int index) {
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
     fire_ready_ = false; // the fire key has to be let go and pressed again
-    missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width,
-                           view_height());
+    missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     view_sound();
 }

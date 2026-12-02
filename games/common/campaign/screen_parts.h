@@ -16,8 +16,7 @@ namespace starspeed::games::common {
 
 /// The engine room's layout record with the pictures and the font it names; its palette is the
 /// backdrop's own. A failure says what is missing or wrong (the room cannot be made).
-core::result<screens::engine_room::assets>
-engine_room_parts(const supply::content_source& content);
+core::result<screens::engine_room::assets> engine_room_parts(const supply::content_source& content);
 
 /// What the ending is drawn from besides its words: its scene, its picture (in which the planet's
 /// cut lies), and its fonts (as many as the layout's text and title fonts need).

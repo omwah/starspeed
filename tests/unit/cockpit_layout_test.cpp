@@ -785,8 +785,8 @@ TEST(cockpit_layout, crosses_too_small_for_two_rows_of_five_are_refused_by_name)
         games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":20,"h":9}})", "c.json");
     ASSERT_FALSE(low);
     EXPECT_NE(low.error().message.find("'crosses'"), std::string::npos);
-    EXPECT_TRUE(
-        games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":20,"h":10}})", "c.json"));
+    EXPECT_TRUE(games::screens::read_cockpit_layout(R"({"crosses":{"x":0,"y":0,"w":20,"h":10}})",
+                                                    "c.json"));
 }
 
 TEST(cockpit_layout, the_crosses_of_many_missiles_light_nothing_outside_the_picture) {
