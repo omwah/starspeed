@@ -2,16 +2,20 @@
 // lists.
 #include "games/common/combat/combat.h"
 #include "games/common/pack/pack_content.h"
+#include "games/common/pack/withheld_screens.h"
 #include "games/common/present/mesh_painter.h"
+#include "games/common/supply/cockpit_content_json.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
 #include "unit/mesh_scenes.h"
 #include "vfs/vfs.h"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -398,4 +402,132 @@ TEST(ship_tables, a_pack_has_the_angle_arithmetic_worked_out_in_code) {
     EXPECT_EQ(ships.angles->trig->sin(0x4000), 32767);
     EXPECT_LT(std::abs(ships.angles->trig->sin(0)), 64); // (the original's own table is not exact)
     EXPECT_EQ(ships.flight_math->sin(0x4000), ships.angles->trig->sin(0x4000));
+}
+
+// ------------------------------------------------------------------------ the cockpit's content
+
+namespace {
+
+/// A cockpit's content with every key given.
+std::string full_cockpit() {
+    nlohmann::json j;
+    j["picture"] = "cockpit";
+    j["bracket_picture"] = "bracket";
+    j["stars"] = {
+        {"colours", {1, 2, 3, 4, 5}}, {"speeds", std::vector<int>(25, 7)}, {"vga_ramp", true}};
+    j["radar"] = {{"range", {100, 200, 300}},
+                  {"box_width", {0, 0, 0, 0, 1, 1, 2}},
+                  {"box_height", {0, 0, 0, 0, 0, 1, 2}}};
+    nlohmann::json colour = {63, 32, 0};
+    j["blink"] = {{"pulse", nlohmann::json::array({colour, colour, colour, colour})},
+                  {"amber", nlohmann::json(std::vector<nlohmann::json>(16, colour))},
+                  {"blue", nlohmann::json(std::vector<nlohmann::json>(16, colour))}};
+    j["lights"] = {{{"x", 10}, {"y", 20}, {"width", 3}, {"height", 2}},
+                   {{"x", 14}, {"y", 20}, {"width", 3}, {"height", 2}}};
+    j["gauge_bars"] = {30, 20, 10};
+    j["system_names"] = {"Lance", "Hull"};
+    j["glow_shades"] = {163, 164};
+    return j.dump();
+}
+
+} // namespace
+
+TEST(cockpit_content, reads_the_names_and_every_table) {
+    const auto read = supply::read_cockpit_content_json(full_cockpit(), "content/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->picture, "cockpit");
+    EXPECT_EQ(read->bracket_picture, "bracket");
+    ASSERT_TRUE(read->stars);
+    EXPECT_EQ(read->stars->colours[4], 5);
+    EXPECT_EQ(read->stars->speeds[24], 7);
+    EXPECT_TRUE(read->stars->vga_ramp);
+    ASSERT_TRUE(read->radar);
+    EXPECT_EQ(read->radar->range[2], 300);
+    EXPECT_EQ(read->radar->box_width[6], 2);
+    ASSERT_TRUE(read->blink);
+    EXPECT_EQ(read->blink->pulse[3], (std::array<std::uint8_t, 3>{63, 32, 0}));
+    EXPECT_EQ(read->blink->blue[15][1], 32);
+    ASSERT_EQ(read->lights.size(), 2u);
+    EXPECT_EQ(read->lights[1].x, 14);
+    EXPECT_EQ(read->lights[1].h, 2);
+    EXPECT_EQ(read->gauge_bars, (std::vector<int>{30, 20, 10}));
+    EXPECT_EQ(read->system_names, (std::vector<std::string>{"Lance", "Hull"}));
+    EXPECT_EQ(read->glow_shades, (std::vector<int>{163, 164}));
+    // Every key may be left out: then the content is empty.
+    const auto empty = supply::read_cockpit_content_json("{}", "c.json");
+    ASSERT_TRUE(empty);
+    EXPECT_TRUE(empty->picture.empty());
+    EXPECT_FALSE(empty->stars);
+    EXPECT_TRUE(empty->lights.empty());
+}
+
+TEST(cockpit_content, refuses_what_is_not_the_form_and_names_the_place) {
+    const auto fails = [](const std::string& text, const std::string& expect) {
+        const auto read = supply::read_cockpit_content_json(text, "content/cockpit.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_NE(read.error().message.find("content/cockpit.json: "), std::string::npos);
+        EXPECT_NE(read.error().message.find(expect), std::string::npos) << read.error().message;
+    };
+    fails("{", "is not JSON");
+    fails("[]", "must be an object");
+    fails(R"({"colour": 1})", "'colour' is not a key here");
+    fails(R"({"picture": "../x"})", "'picture': must be a plain name");
+    fails(R"({"picture": 4})", "'picture': must be a plain name");
+    fails(R"({"stars": {"colours": [1, 2]}})", "'stars' 'colours': must be a list of 5");
+    fails(R"({"stars": {"colours": [1, 2, 3, 4, 300]}})",
+          "'stars' 'colours' 4: must be a whole number from 0 to 255");
+    fails(R"({"stars": {"vga_ramp": 1}})", "'stars' 'vga_ramp': must be true or false");
+    fails(R"({"stars": {"more": 1}})", "'stars': 'more' is not a key here");
+    fails(R"({"radar": {"range": [300, 200, 100]}})", "'radar' 'range': must each be further");
+    fails(R"({"radar": {"range": [1, 2]}})", "'radar' 'range': must be a list of 3");
+    fails(R"({"blink": {"pulse": [[1, 2, 3]]}})", "'blink' 'pulse': must be a list of 4 colours");
+    fails(R"({"blink": {"pulse": [[1, 2, 64], [0, 0, 0], [0, 0, 0], [0, 0, 0]]}})",
+          "'blink' 'pulse' 0 2: must be a whole number from 0 to 63");
+    fails(R"({"lights": [{"x": 1, "y": 1, "width": 1}]})", "'lights' 0: 'height' is needed");
+    fails(R"({"lights": [{"x": 1, "y": 1, "width": 0, "height": 1}]})",
+          "'lights' 0 'width': must be a whole number from 1 to 4096");
+    fails(R"({"lights": 3})", "'lights': must be a list");
+    fails(R"({"gauge_bars": [256]})", "'gauge_bars' 0: must be a whole number from 0 to 255");
+    fails(R"({"system_names": ["café"]})", "'system_names' 0: must be a text");
+    fails(R"({"system_names": [")" + std::string(33, 'a') + R"("]})", "'system_names' 0");
+    fails(R"({"glow_shades": [1, 2, 3, 4, 5, 6, 7]})",
+          "'glow_shades': must be a list of at most 6");
+    std::string many = R"({"lights": [)";
+    for (int i = 0; i < 129; ++i)
+        many += std::string(i ? "," : "") + R"({"x": 0, "y": 0, "width": 1, "height": 1})";
+    fails(many + "]}", "'lights': must be a list of at most 128");
+}
+
+TEST(cockpit_content, a_pack_gives_it_and_a_cockpit_needs_it_with_its_models_and_layout) {
+    // The cockpit is made where the pack gives its picture's name, the models of `ships` and the
+    // layout record.
+    const auto content_of = [](std::vector<std::pair<std::string, std::string>> files_given) {
+        auto files = std::make_unique<vfs::vfs>();
+        auto source = pack_source(std::move(files_given));
+        source->add("models/hammer.glb", triangle_file());
+        source->add("models/spark.glb", triangle_file());
+        files->mount("pack", std::move(source));
+        auto content = games::pack::read_pack_content(*files);
+        return std::pair{std::move(files), std::move(content)};
+    };
+    {
+        auto [files, content] = content_of({{"models/ships.json", two_meshes},
+                                            {"content/cockpit.json", full_cockpit()},
+                                            {"layouts/cockpit.json", "{}"}});
+        ASSERT_TRUE(content) << content.error().message;
+        EXPECT_EQ((*content)->cockpit().picture, "cockpit");
+        EXPECT_TRUE(games::pack::content_makes(**content, "cockpit"));
+    }
+    {
+        auto [files, content] = content_of(
+            {{"models/ships.json", two_meshes}, {"layouts/cockpit.json", "{}"}}); // (no picture)
+        ASSERT_TRUE(content);
+        EXPECT_FALSE(games::pack::content_makes(**content, "cockpit"));
+    }
+    {
+        auto [files, content] = content_of({{"content/cockpit.json", R"({"lights": 1})"}});
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("content/cockpit.json: 'lights'"), std::string::npos)
+            << content.error().message;
+    }
 }

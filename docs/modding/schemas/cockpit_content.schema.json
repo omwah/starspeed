@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cockpit content",
+  "description": "The names of the cockpit's pictures and the tables its instruments work from, in content/cockpit.json of a pack. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "picture": {"$ref": "#/$defs/name"},
+    "bracket_picture": {"$ref": "#/$defs/name"},
+    "stars": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "colours": {"description": "Five palette entries, by how bright a star is.", "type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+        "speeds": {"description": "How hard the ship's speed, in tens, pushes the stars out.", "type": "array", "minItems": 25, "maxItems": 25, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
+        "vga_ramp": {"description": "A star's colour is its brightness over the grey ramp.", "type": "boolean"}
+      }
+    },
+    "radar": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "range": {"description": "How far the radar sees at its three levels, nearest first, each further than the last.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 1, "maximum": 32767}},
+        "box_width": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+        "box_height": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+      }
+    },
+    "blink": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "pulse": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/colour"}},
+        "amber": {"type": "array", "minItems": 16, "maxItems": 16, "items": {"$ref": "#/$defs/colour"}},
+        "blue": {"type": "array", "minItems": 16, "maxItems": 16, "items": {"$ref": "#/$defs/colour"}}
+      }
+    },
+    "lights": {
+      "type": "array", "maxItems": 128,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["x", "y", "width", "height"],
+        "properties": {
+          "x": {"type": "integer", "minimum": 0, "maximum": 4096},
+          "y": {"type": "integer", "minimum": 0, "maximum": 4096},
+          "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+          "height": {"type": "integer", "minimum": 1, "maximum": 4096}
+        }
+      }
+    },
+    "gauge_bars": {"type": "array", "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+    "system_names": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 32, "pattern": "^[ -~]*$"}},
+    "glow_shades": {"type": "array", "maxItems": 6, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+  },
+  "$defs": {
+    "name": {"description": "A plain name: letters, digits, '.', '-' and '_', not beginning with '.'.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "colour": {"description": "Red, green and blue, 0 to 63 each.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 63}}
+  }
+}

@@ -35,6 +35,8 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///  - `fonts/<name>.json`: a list of the measures of fonts, each with its `atlas`, the name of its
 ///  picture in `fonts`
 ///    (see `read_font_atlas`);
+///  - `content/cockpit.json`: the cockpit's pictures' names and tables (see
+///    `read_cockpit_content_json`);
 ///  - `content/hit_boxes.json`: the boxes shots are tested against, as lists (see
 ///    `read_hit_boxes_json`);
 ///  - `models/<set>.json` and the `.glb` files it lists: the meshes of a set of models (see

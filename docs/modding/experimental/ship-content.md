@@ -62,6 +62,26 @@ A set that is listed is read as the game starts for `ships` and `title` (a bad l
 file); its files are read when the set is asked for, and a file that is missing or is not a glTF model is refused,
 naming it.
 
+## The cockpit's pictures and tables: `content/cockpit.json`
+
+The names of the cockpit's pictures and the tables its instruments work from. Every key may be left out; what is left
+out is empty, and the screens that need it are withheld (the cockpit needs `picture`, the models of `ships` and its
+[layout record](layouts-cockpit.md)). Schema: [`cockpit_content.schema.json`](../schemas/cockpit_content.schema.json).
+
+| Key | Meaning |
+|---|---|
+| `picture`, `bracket_picture` | the plain names of the cockpit's picture and of the picture the target's bracket is cut from (`pictures/<name>.png`) |
+| `stars` | `colours`: five palette entries, by how bright a star is; `speeds`: 25 numbers, how hard the ship's speed (in tens) pushes the stars out; `vga_ramp`: a star's colour is its brightness over the grey ramp instead |
+| `radar` | `range`: how far the radar sees at its three levels, nearest first (each further than the last); `box_width` and `box_height`: seven numbers each, the size of the box round the chosen mark by kind of thing |
+| `blink` | the colours the blinking lights step through, each three numbers from 0 to 63 (red, green, blue): `pulse` (4), `amber` (16) and `blue` (16) |
+| `lights` | the rectangles of the cockpit's picture that light up: `{"x", "y", "width", "height"}`, at most 128, in the order the ship's systems are lit |
+| `gauge_bars` | the width of each gauge's bar, at most 64 numbers |
+| `system_names` | the ship's systems as the cockpit names them: at most 64 texts of at most 32 printable ASCII characters |
+| `glow_shades` | at most six palette entries the red glow takes its shades from |
+
+A key that is not named, a value of the wrong kind or out of range, or a list of the wrong length stops the launcher,
+which names the file and the place in it. The file does not check that the picture exists.
+
 ## The angle tables
 
 A pack's game has the arithmetic of angles the fights, the flight and the models use worked out in code, the same on

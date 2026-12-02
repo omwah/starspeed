@@ -10,6 +10,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/chart_layout_json.h"
+#include "games/common/supply/cockpit_content_json.h"
 #include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
@@ -227,6 +228,17 @@ public:
         for (const char* set : {"ships", "title"})
             if (const auto list = mesh_list_of(set); !list)
                 return std::unexpected(list.error());
+        // The cockpit's pictures' names and tables.
+        const std::string cockpit_path = "content/cockpit.json";
+        auto cockpit = text_at(cockpit_path);
+        if (!cockpit)
+            return std::unexpected(cockpit.error());
+        if (*cockpit) {
+            auto read = supply::read_cockpit_content_json(**cockpit, cockpit_path);
+            if (!read)
+                return std::unexpected(read.error());
+            cockpit_ = std::move(*read);
+        }
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);
         if (!text || !*text)

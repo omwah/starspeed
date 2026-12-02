@@ -1,0 +1,260 @@
+#include "games/common/supply/cockpit_content_json.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::supply {
+
+namespace {
+
+using nlohmann::json;
+
+/// Notes the first thing wrong in a file, as a message naming the file and the place.
+class reader {
+public:
+    explicit reader(const std::string& where) : where_(where) {}
+
+    bool failed() const { return !error_.empty(); }
+    core::error error() const { return {core::errc::invalid, where_ + ": " + error_}; }
+    bool fail(const std::string& place, const std::string& why) {
+        if (error_.empty())
+            error_ = (place.empty() ? "" : place + ": ") + why;
+        return false;
+    }
+
+    /// Whether `in` is an object that has only the keys `allowed`.
+    bool keys(const json& in, std::initializer_list<const char*> allowed,
+              const std::string& place) {
+        if (!in.is_object())
+            return fail(place, "must be an object");
+        for (const auto& [key, value] : in.items())
+            if (std::ranges::none_of(allowed, [&](const char* k) { return key == k; }))
+                return fail(place, "'" + key + "' is not a key here");
+        return true;
+    }
+    /// A whole number from `low` to `high`.
+    bool whole(const json& v, long long low, long long high, long long& out,
+               const std::string& place) {
+        if (!v.is_number_integer() || v.get<long long>() < low || v.get<long long>() > high)
+            return fail(place, "must be a whole number from " + std::to_string(low) + " to " +
+                                   std::to_string(high));
+        out = v.get<long long>();
+        return true;
+    }
+    /// A plain name: letters, digits, '.', '-' and '_', not beginning with '.'.
+    bool plain_name(const json& v, std::string& out, const std::string& place) {
+        const bool ok = v.is_string() && !v.get<std::string>().empty() &&
+                        v.get<std::string>().size() <= 64 && v.get<std::string>().front() != '.' &&
+                        std::ranges::all_of(v.get<std::string>(), [](char c) {
+                            return std::isalnum(static_cast<unsigned char>(c)) || c == '.' ||
+                                   c == '-' || c == '_';
+                        });
+        if (!ok)
+            return fail(place, "must be a plain name");
+        out = v.get<std::string>();
+        return true;
+    }
+    /// Exactly `count` whole numbers from `low` to `high` in `v`, into `out` (of that size).
+    template <typename T>
+    bool numbers(const json& v, std::size_t count, long long low, long long high, T* out,
+                 const std::string& place) {
+        if (!v.is_array() || v.size() != count)
+            return fail(place, "must be a list of " + std::to_string(count) + " whole numbers");
+        for (std::size_t i = 0; i < count; ++i) {
+            long long n = 0;
+            if (!whole(v[i], low, high, n, place + " " + std::to_string(i)))
+                return false;
+            out[i] = static_cast<T>(n);
+        }
+        return true;
+    }
+    /// `count` colours of three numbers from 0 to 63 each.
+    bool colours(const json& v, std::size_t count, std::array<std::uint8_t, 3>* out,
+                 const std::string& place) {
+        if (!v.is_array() || v.size() != count)
+            return fail(place, "must be a list of " + std::to_string(count) + " colours");
+        for (std::size_t i = 0; i < count; ++i)
+            if (!numbers(v[i], 3, 0, 63, out[i].data(), place + " " + std::to_string(i)))
+                return false;
+        return true;
+    }
+
+private:
+    std::string where_, error_;
+};
+
+/// A list at `key` of `in`, if there is one: its elements, or null.
+const json* list_at(const json& in, const char* key) {
+    const auto at = in.find(key);
+    return at == in.end() ? nullptr : &*at;
+}
+
+bool read_stars(reader& r, const json& v, cockpit_content& out) {
+    if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
+        return false;
+    flight::starfield::tables t;
+    if (const auto* c = list_at(v, "colours");
+        c && !r.numbers(*c, t.colours.size(), 0, 255, t.colours.data(), "'stars' 'colours'"))
+        return false;
+    if (const auto* s = list_at(v, "speeds");
+        s && !r.numbers(*s, t.speeds.size(), -32768, 32767, t.speeds.data(), "'stars' 'speeds'"))
+        return false;
+    if (const auto* g = list_at(v, "vga_ramp")) {
+        if (!g->is_boolean())
+            return r.fail("'stars' 'vga_ramp'", "must be true or false");
+        t.vga_ramp = g->get<bool>();
+    }
+    out.stars = t;
+    return true;
+}
+
+bool read_radar(reader& r, const json& v, cockpit_content& out) {
+    if (!r.keys(v, {"range", "box_width", "box_height"}, "'radar'"))
+        return false;
+    flight::radar::tables t;
+    if (const auto* a = list_at(v, "range");
+        a && !r.numbers(*a, t.range.size(), 1, 32767, t.range.data(), "'radar' 'range'"))
+        return false;
+    if (const auto* a = list_at(v, "box_width");
+        a && !r.numbers(*a, t.box_width.size(), 0, 255, t.box_width.data(), "'radar' 'box_width'"))
+        return false;
+    if (const auto* a = list_at(v, "box_height");
+        a &&
+        !r.numbers(*a, t.box_height.size(), 0, 255, t.box_height.data(), "'radar' 'box_height'"))
+        return false;
+    if (t.range[0] >= t.range[1] || t.range[1] >= t.range[2])
+        return r.fail("'radar' 'range'", "must each be further than the last");
+    out.radar = t;
+    return true;
+}
+
+bool read_blink(reader& r, const json& v, cockpit_content& out) {
+    if (!r.keys(v, {"pulse", "amber", "blue"}, "'blink'"))
+        return false;
+    flight::palette_blink::tables t;
+    if (const auto* a = list_at(v, "pulse");
+        a && !r.colours(*a, t.pulse.size(), t.pulse.data(), "'blink' 'pulse'"))
+        return false;
+    if (const auto* a = list_at(v, "amber");
+        a && !r.colours(*a, t.amber.size(), t.amber.data(), "'blink' 'amber'"))
+        return false;
+    if (const auto* a = list_at(v, "blue");
+        a && !r.colours(*a, t.blue.size(), t.blue.data(), "'blink' 'blue'"))
+        return false;
+    out.blink = t;
+    return true;
+}
+
+bool read_lights(reader& r, const json& v, cockpit_content& out) {
+    if (!v.is_array() || v.size() > 128)
+        return r.fail("'lights'", "must be a list of at most 128 rectangles");
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const std::string place = "'lights' " + std::to_string(i);
+        if (!r.keys(v[i], {"x", "y", "width", "height"}, place))
+            return false;
+        screens::combat_screen::assets::light_rect light;
+        long long n = 0;
+        struct side {
+            const char* key;
+            int* at;
+            long long low;
+        };
+        for (const side& s : {side{"x", &light.x, 0}, side{"y", &light.y, 0},
+                              side{"width", &light.w, 1}, side{"height", &light.h, 1}}) {
+            const auto* at = list_at(v[i], s.key);
+            if (!at)
+                return r.fail(place, std::string("'") + s.key + "' is needed");
+            if (!r.whole(*at, s.low, 4096, n, place + " '" + s.key + "'"))
+                return false;
+            *s.at = static_cast<int>(n);
+        }
+        out.lights.push_back(light);
+    }
+    return true;
+}
+
+} // namespace
+
+core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
+                                                        const std::string& where) {
+    reader r(where);
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return std::unexpected(core::error{core::errc::invalid, where + ": is not JSON"});
+    cockpit_content out;
+    const auto done = [&]() -> core::result<cockpit_content> {
+        return r.failed() ? core::result<cockpit_content>(std::unexpected(r.error()))
+                          : core::result<cockpit_content>(std::move(out));
+    };
+    if (!r.keys(in,
+                {"picture", "bracket_picture", "stars", "radar", "blink", "lights", "gauge_bars",
+                 "system_names", "glow_shades"},
+                ""))
+        return done();
+    if (const auto* v = list_at(in, "picture"); v && !r.plain_name(*v, out.picture, "'picture'"))
+        return done();
+    if (const auto* v = list_at(in, "bracket_picture");
+        v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
+        return done();
+    if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))
+        return done();
+    if (const auto* v = list_at(in, "radar"); v && !read_radar(r, *v, out))
+        return done();
+    if (const auto* v = list_at(in, "blink"); v && !read_blink(r, *v, out))
+        return done();
+    if (const auto* v = list_at(in, "lights"); v && !read_lights(r, *v, out))
+        return done();
+    if (const auto* v = list_at(in, "gauge_bars")) {
+        if (!v->is_array() || v->size() > 64) {
+            r.fail("'gauge_bars'", "must be a list of at most 64 widths");
+            return done();
+        }
+        for (std::size_t i = 0; i < v->size(); ++i) {
+            long long n = 0;
+            if (!r.whole((*v)[i], 0, 255, n, "'gauge_bars' " + std::to_string(i)))
+                return done();
+            out.gauge_bars.push_back(static_cast<int>(n));
+        }
+    }
+    if (const auto* v = list_at(in, "system_names")) {
+        if (!v->is_array() || v->size() > 64) {
+            r.fail("'system_names'", "must be a list of at most 64 texts");
+            return done();
+        }
+        for (std::size_t i = 0; i < v->size(); ++i) {
+            const auto& name = (*v)[i];
+            if (!name.is_string() || name.get<std::string>().size() > 32 ||
+                !std::ranges::all_of(name.get<std::string>(),
+                                     [](char c) { return c >= 32 && c <= 126; })) {
+                r.fail("'system_names' " + std::to_string(i),
+                       "must be a text of at most 32 printable ASCII characters");
+                return done();
+            }
+            out.system_names.push_back(name.get<std::string>());
+        }
+    }
+    if (const auto* v = list_at(in, "glow_shades")) {
+        if (!v->is_array() || v->size() > 6) {
+            r.fail("'glow_shades'", "must be a list of at most 6 palette entries");
+            return done();
+        }
+        for (std::size_t i = 0; i < v->size(); ++i) {
+            long long n = 0;
+            if (!r.whole((*v)[i], 0, 255, n, "'glow_shades' " + std::to_string(i)))
+                return done();
+            out.glow_shades.push_back(static_cast<int>(n));
+        }
+    }
+    return done();
+}
+
+} // namespace starspeed::games::supply
