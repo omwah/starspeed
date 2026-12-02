@@ -871,6 +871,17 @@ core::result<void> add_mod_data(hooks::game_data& data, std::string_view file,
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
     try {
         hooks::game_data changed = data;
+        // (The files with a size of their own are measured before they are parsed.)
+        if (file == items_file && json_text.size() > 65536)
+            throw std::runtime_error("the file is too long to be a list of items");
+        if (file == numbers_file && json_text.size() > 4096)
+            throw std::runtime_error("the file is too long to be a list of numbers");
+        if (file == species_fields_file && json_text.size() > 65536)
+            throw std::runtime_error("the file is too long to describe species");
+        if (file == fight_shape_file && json_text.size() > 4096)
+            throw std::runtime_error("the file is too long to be a shape");
+        if (file == fight_file && json_text.size() > 8192)
+            throw std::runtime_error("the file is too long to be a list of numbers");
         const json parsed = json::parse(json_text);
         if (file == "species.json") {
             merge(changed.species_list, parsed, "species",
@@ -898,33 +909,23 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row, *changed.items);
         } else if (file == items_file) {
-            if (json_text.size() > 65536)
-                throw std::runtime_error("the file is too long to be a list of items");
             if (!changed.prices.empty())
                 throw std::runtime_error("the items must be given before any prices");
             changed.items = read_items(parsed);
             changed.gave_items = true;
         } else if (file == numbers_file) {
-            if (json_text.size() > 4096)
-                throw std::runtime_error("the file is too long to be a list of numbers");
             read_numbers(parsed, changed.numbers);
         } else if (file == systems_file) {
             std::string why;
             if (!read_system_layout(json_text, changed.systems, why))
                 throw std::runtime_error(why);
         } else if (file == species_fields_file) {
-            if (json_text.size() > 65536)
-                throw std::runtime_error("the file is too long to describe species");
             if (!changed.species_list.empty())
                 throw std::runtime_error("it must be read before the species are");
             read_species_fields(parsed, changed.layout);
         } else if (file == fight_shape_file) {
-            if (json_text.size() > 4096)
-                throw std::runtime_error("the file is too long to be a shape");
             read_fight_shape(parsed, changed.fight_shape);
         } else if (file == fight_file) {
-            if (json_text.size() > 8192)
-                throw std::runtime_error("the file is too long to be a list of numbers");
             read_fight_numbers(parsed, changed.fight_numbers);
         } else if (file == "cues.json") {
             auto cues = audio::cue_map::parse(json_text);

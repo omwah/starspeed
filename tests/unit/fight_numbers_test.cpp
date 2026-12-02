@@ -237,6 +237,22 @@ TEST(fight_numbers, a_throw_back_is_no_longer_than_the_frames_it_is_counted_in_c
     EXPECT_NE(refused.error().message.find("bounce_ticks"), std::string::npos);
 }
 
+TEST(fight_numbers, a_file_that_is_too_long_is_refused_before_it_is_parsed) {
+    // (Text that is not JSON at all: were it parsed first, the refusal would be the parser's.)
+    for (const auto& [file, size] : std::vector<std::pair<std::string_view, std::size_t>>{
+             {common::fight_file, 9000},
+             {common::fight_shape_file, 5000},
+             {common::numbers_file, 5000},
+             {common::items_file, 70000},
+             {common::species_fields_file, 70000}}) {
+        hooks::game_data data;
+        const auto added = common::add_game_data(data, file, std::string(size, '['));
+        ASSERT_FALSE(added) << file;
+        EXPECT_NE(added.error().message.find("too long"), std::string::npos)
+            << file << ": " << added.error().message;
+    }
+}
+
 TEST(fight_numbers, a_mod_cannot_change_the_numbers) {
     hooks::game_data data;
     const auto refused = common::add_mod_data(data, common::fight_file, R"({"gun_speed": 320})");
