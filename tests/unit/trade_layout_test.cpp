@@ -121,7 +121,8 @@ trade_page_layout test_layout(int sx = 1, int sy = 1) {
                 l.button_moves.push_back(static_cast<std::uint8_t>(
                     from >= shown
                         ? 0
-                        : (way % 2 == 1 ? (from + 1) % shown : (from + shown - 1) % shown) + 1));
+                        : (way == 1 || way == 2 ? (from + 1) % shown : (from + shown - 1) % shown) +
+                              1));
     l.face = {.picture = {-1, -1}, .words = place(9, 4), .shadow = {1, 1}};
     l.mark = {-1, -1, X(19), Y(16)};
     l.caption = centred(0, 116, 300);
@@ -201,6 +202,8 @@ std::shared_ptr<const content::image> test_sheet() {
     fill({0, 20, 34, 18}, 31);
     fill({4, 24, 10, 4}, 0xc);
     fill({16, 24, 10, 4}, 0xbe);
+    fill({32, 24, 1, 4}, 0xc); // (at the edges of the area the blink swaps in)
+    fill({4, 36, 4, 1}, 0xbe);
     fill({0, 40, 34, 18}, 35);
     fill({40, 0, 12, 7}, 32);
     fill({60, 0, 9, 104}, 33);
@@ -518,5 +521,762 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
         auto j = good;
         j.erase(key.get<std::string>());
         EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t")) << key;
+    }
+}
+
+// ---- No fixed place remains ----------------------------------------------------------------
+
+namespace {
+
+/// A renderer that writes down what it is asked to draw, and where.
+class recorder final : public render::renderer {
+public:
+    struct call {
+        char kind = 0; ///< 'c'lear, 'l'ine, 'r'ectangle, 's'prite, 't'ext, 'p'oint
+        int a = 0, b = 0, c = 0, d = 0;
+        int colour = -1;
+        std::string what; ///< the words, or the sprite's size and pixels
+        friend bool operator==(const call&, const call&) = default;
+    };
+    std::vector<call> calls;
+
+    render::page_id create_page() override { return 1; }
+    void destroy_page(render::page_id) override {}
+    void clear(render::page_id, render::color_index c) override {
+        calls.push_back({'c', 0, 0, 0, 0, c, {}});
+    }
+    void show(render::page_id) override {}
+    void swap_with_screen(render::page_id) override {}
+    void set_palette(int, std::span<const content::rgb>) override {}
+    const content::palette& palette() const override { return palette_; }
+    render::color_index get_pixel(render::page_id, int, int) const override { return 0; }
+    void plot(const render::view&, const render::pen& p, int x, int y) override {
+        calls.push_back({'p', x, y, 0, 0, p.color, {}});
+    }
+    void line(const render::view&, const render::pen& p, int x0, int y0, int x1, int y1) override {
+        calls.push_back({'l', x0, y0, x1, y1, p.color, {}});
+    }
+    void fill_spans(const render::view&, render::color_index, int, int,
+                    std::span<const std::uint16_t>, std::span<const std::uint16_t>) override {}
+    void fill_rect(const render::view&, const render::pen& p, const render::rect& r) override {
+        calls.push_back({'r', r.x, r.y, r.w, r.h, p.color, {}});
+    }
+    void replace_color(const render::view&, const render::rect&, render::color_index,
+                       render::color_index) override {}
+    void copy_rect(const render::view&, int, int, int, int, const render::view&, int,
+                   int) override {}
+    std::optional<render::rect> draw_sprite(const render::view&, int x, int y,
+                                            const content::image& sprite) override {
+        calls.push_back({'s', x, y, sprite.width, sprite.height, -1,
+                         std::string(sprite.pixels.begin(), sprite.pixels.end())});
+        return std::nullopt;
+    }
+    std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int, int,
+                                                   const content::image& sprite) override {
+        return draw_sprite(v, x, y, sprite);
+    }
+    int draw_text(const render::view&, const content::font& font, render::text_style& style, int x,
+                  int y, std::string_view text, unsigned) override {
+        calls.push_back({'t', x, y, 0, 0, style.fg, std::string(text)});
+        return x + text_width(font, text);
+    }
+    int text_width(const content::font&, std::string_view text) const override {
+        return 5 * static_cast<int>(text.size());
+    }
+    const content::image& screen_image() override { return image_; }
+    content::image snapshot() override { return image_; }
+
+private:
+    content::palette palette_{};
+    content::image image_;
+};
+
+/// The call moved by `by`.
+recorder::call shifted(recorder::call c, std::pair<int, int> by) {
+    c.a += by.first, c.b += by.second;
+    if (c.kind == 'l')
+        c.c += by.first, c.d += by.second;
+    return c;
+}
+
+/// One element of the layout and how to move it: by (dx, dy) for a place (it returns how far what
+/// it places moves), or a change of a size, a piece of the sheet or a colour (it returns nothing).
+struct element {
+    std::string name;
+    std::function<std::optional<std::pair<int, int>>(trade_page_layout&, int dx, int dy)> move;
+    bool drawn = true; ///< false: only hit-tested
+};
+
+std::vector<element> elements() {
+    using L = trade_page_layout;
+    std::vector<element> out;
+    const auto by = [](int dx, int dy) {
+        return std::optional<std::pair<int, int>>(std::pair{dx, dy});
+    };
+    const auto place = [&](const std::string& name,
+                           std::function<games::screens::trade_page_place&(L&)> get,
+                           bool drawn = true) {
+        out.push_back({name,
+                       [get, by](L& l, int dx, int dy) {
+                           auto& p = get(l);
+                           p.x += dx, p.y += dy;
+                           return by(dx, dy);
+                       },
+                       drawn});
+    };
+    const auto corners = [&](const std::string& name,
+                             std::function<games::screens::trade_page_cut&(L&)> get,
+                             bool drawn = true) {
+        out.push_back({name,
+                       [get, by](L& l, int dx, int dy) {
+                           auto& c = get(l);
+                           c.x0 += dx, c.y0 += dy, c.x1 += dx, c.y1 += dy;
+                           return by(dx, dy);
+                       },
+                       drawn});
+    };
+    const auto segment = [&](const std::string& name, std::function<L::segment&(L&)> get) {
+        out.push_back({name, [get, by](L& l, int dx, int dy) {
+                           auto& c = get(l);
+                           c.x0 += dx, c.y0 += dy, c.x1 += dx, c.y1 += dy;
+                           return by(dx, dy);
+                       }});
+    };
+    // A rectangle is two elements: where it is, and its size.
+    const auto rect = [&](const std::string& name, std::function<render::rect&(L&)> get,
+                          bool content = false) {
+        out.push_back({name + " at", [get, by, content](L& l, int dx, int dy) {
+                           auto& r = get(l);
+                           r.x += dx, r.y += dy;
+                           return content ? std::nullopt : by(dx, dy);
+                       }});
+        out.push_back({name + " size", [get](L& l, int dx, int dy) {
+                           auto& r = get(l);
+                           r.w += dx, r.h += dy;
+                           return std::optional<std::pair<int, int>>();
+                       }});
+    };
+    const auto centred = [&](const std::string& name, std::function<L::centred&(L&)> get) {
+        out.push_back({name + " at", [get, by](L& l, int dx, int dy) {
+                           auto& c = get(l);
+                           c.x += dx, c.y += dy;
+                           return by(dx, dy);
+                       }});
+        out.push_back({name + " width", [get](L& l, int dx, int) {
+                           get(l).width += 2 * dx + 1; // (odd, so the centring moves)
+                           return std::optional<std::pair<int, int>>();
+                       }});
+    };
+    const auto colour = [&](const std::string& name, std::function<int&(L&)> get) {
+        out.push_back({"colour " + name, [get](L& l, int dx, int) {
+                           get(l) = (get(l) + dx + 100) % 256;
+                           return std::optional<std::pair<int, int>>();
+                       }});
+    };
+    const auto each_place =
+        [&](const std::string& name,
+            std::function<std::vector<games::screens::trade_page_place>&(L&)> list, std::size_t n) {
+            for (std::size_t i = 0; i < n; ++i)
+                place(name + "[" + std::to_string(i) + "]",
+                      [list, i](L& l) -> games::screens::trade_page_place& { return list(l)[i]; });
+        };
+    const auto each_segment = [&](const std::string& name,
+                                  std::function<std::vector<L::segment>&(L&)> list, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i)
+            segment(name + "[" + std::to_string(i) + "]",
+                    [list, i](L& l) -> L::segment& { return list(l)[i]; });
+    };
+    const L base = test_layout();
+
+    colour("background", [](L& l) -> int& { return l.colours.background; });
+    colour("text", [](L& l) -> int& { return l.colours.text; });
+    colour("scroll_bar", [](L& l) -> int& { return l.colours.scroll_bar; });
+    colour("shadow", [](L& l) -> int& { return l.colours.shadow; });
+    colour("button_text", [](L& l) -> int& { return l.colours.button_text; });
+    colour("mark", [](L& l) -> int& { return l.colours.mark; });
+    colour("mark_alternate", [](L& l) -> int& { return l.colours.mark_alternate; });
+    colour("panel", [](L& l) -> int& { return l.colours.panel; });
+    colour("value_even", [](L& l) -> int& { return l.colours.value_even; });
+    colour("value_short", [](L& l) -> int& { return l.colours.value_short; });
+    colour("value_over", [](L& l) -> int& { return l.colours.value_over; });
+    rect("piece button", [](L& l) -> render::rect& { return l.pieces.button; }, true);
+    rect("piece marked button", [](L& l) -> render::rect& { return l.pieces.marked_button; }, true);
+    rect("piece blink area", [](L& l) -> render::rect& { return l.pieces.blink_area; }, true);
+    rect("piece marker", [](L& l) -> render::rect& { return l.pieces.marker; }, true);
+    rect("piece bar", [](L& l) -> render::rect& { return l.pieces.bar; }, true);
+    out.push_back({"piece blinked button", [](L& l, int dx, int dy) {
+                       l.pieces.blinked_button = render::rect{dx, 40 + dy % 4, 34, 18};
+                       return std::optional<std::pair<int, int>>();
+                   }});
+    for (std::size_t i = 0; i < base.item_cuts.size(); ++i)
+        rect(
+            "item cut " + std::to_string(i), [i](L& l) -> render::rect& { return l.item_cuts[i]; },
+            true);
+    for (std::size_t i = 0; i < base.item_picture.size(); ++i)
+        out.push_back({"item picture " + std::to_string(i), [i](L& l, int, int) {
+                           l.item_picture[i] = (l.item_picture[i] + 1) % 23;
+                           return std::optional<std::pair<int, int>>();
+                       }});
+
+    place("backdrop", [](L& l) -> games::screens::trade_page_place& { return l.backdrop_at; });
+    place("title", [](L& l) -> games::screens::trade_page_place& { return l.title; });
+    place("species", [](L& l) -> games::screens::trade_page_place& { return l.species; });
+    each_segment(
+        "heading line", [](L& l) -> std::vector<L::segment>& { return l.heading_lines; },
+        base.heading_lines.size());
+    for (const auto& [name, column] :
+         {std::pair{"left", &L::left_list}, std::pair{"right", &L::right_list}}) {
+        rect(std::string(name) + " list clear",
+             [column](L& l) -> render::rect& { return (l.*column).clear; });
+        place(std::string(name) + " list bar",
+              [column](L& l) -> games::screens::trade_page_place& { return (l.*column).bar_at; });
+        rect(std::string(name) + " list scroll",
+             [column](L& l) -> render::rect& { return (l.*column).scroll; });
+    }
+    for (std::size_t i = 0; i < base.left_slots.size(); ++i)
+        corners("left row " + std::to_string(i),
+                [i](L& l) -> games::screens::trade_page_cut& { return l.left_slots[i]; });
+    for (std::size_t i = 0; i < base.right_slots.size(); ++i)
+        corners("right row " + std::to_string(i),
+                [i](L& l) -> games::screens::trade_page_cut& { return l.right_slots[i]; });
+    place("list text", [](L& l) -> games::screens::trade_page_place& { return l.list_text; });
+    each_place(
+        "offer",
+        [](L& l) -> std::vector<games::screens::trade_page_place>& { return l.offer_slots; },
+        base.offer_slots.size());
+    each_place(
+        "request",
+        [](L& l) -> std::vector<games::screens::trade_page_place>& { return l.request_slots; },
+        base.request_slots.size());
+    segment("table line", [](L& l) -> L::segment& { return l.table_line; });
+    for (std::size_t i = 0; i < base.buttons.size(); ++i)
+        corners(
+            "button " + std::to_string(i),
+            [i](L& l) -> games::screens::trade_page_cut& { return l.buttons[i].area; },
+            i < 6); // (the scroll arrows are not drawn: the backdrop has them)
+    place("button picture",
+          [](L& l) -> games::screens::trade_page_place& { return l.face.picture; });
+    place("button words", [](L& l) -> games::screens::trade_page_place& { return l.face.words; });
+    place("button shadow", [](L& l) -> games::screens::trade_page_place& { return l.face.shadow; });
+    corners("mark", [](L& l) -> games::screens::trade_page_cut& { return l.mark; });
+    centred("caption", [](L& l) -> L::centred& { return l.caption; });
+
+    rect("value bar clear", [](L& l) -> render::rect& { return l.value_bar.clear; });
+    corners("value bar frame",
+            [](L& l) -> games::screens::trade_page_cut& { return l.value_bar.frame; });
+    out.push_back({"value marker y", [by](L& l, int, int dy) {
+                       l.value_bar.marker_y += dy;
+                       return by(0, dy);
+                   }});
+    for (std::size_t k = 0; k < base.value_bar.marker_places.size(); ++k)
+        out.push_back({"marker place " + std::to_string(k), [k, by](L& l, int dx, int) {
+                           l.value_bar.marker_places[k] += dx;
+                           return by(dx, 0);
+                       }});
+    rect("value light", [](L& l) -> render::rect& { return l.value_bar.light; });
+
+    using R = L::resources_layout;
+    const auto res = [](L& l) -> R& { return l.resources; };
+    rect("resources clear", [res](L& l) -> render::rect& { return res(l).clear; });
+    rect("resources panel", [res](L& l) -> render::rect& { return res(l).panel; });
+    place("resources title",
+          [res](L& l) -> games::screens::trade_page_place& { return res(l).title; });
+    place("resources species",
+          [res](L& l) -> games::screens::trade_page_place& { return res(l).species; });
+    each_segment(
+        "resources line", [res](L& l) -> std::vector<L::segment>& { return res(l).lines; },
+        base.resources.lines.size());
+    rect("resources left clear", [res](L& l) -> render::rect& { return res(l).left_clear; });
+    rect("resources right clear", [res](L& l) -> render::rect& { return res(l).right_clear; });
+    place("resources text",
+          [res](L& l) -> games::screens::trade_page_place& { return res(l).text; });
+    place(
+        "resources hit size",
+        [res](L& l) -> games::screens::trade_page_place& { return res(l).hit; }, false);
+    each_place(
+        "resources left",
+        [res](L& l) -> std::vector<games::screens::trade_page_place>& { return res(l).left_slots; },
+        4);
+    each_place(
+        "resources right",
+        [res](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return res(l).right_slots;
+        },
+        4);
+    each_place(
+        "resources offer",
+        [res](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return res(l).offer_slots;
+        },
+        8);
+    each_place(
+        "resources request",
+        [res](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return res(l).request_slots;
+        },
+        8);
+    for (std::size_t i = 0; i < base.resources.hits.size(); ++i)
+        corners(
+            "resources hit " + std::to_string(i),
+            [i](L& l) -> games::screens::trade_page_cut& { return l.resources.hits[i].area; },
+            i >= 6); // (the buttons' areas only stop a click from reaching a row)
+
+    using V = L::values_layout;
+    const auto val = [](L& l) -> V& { return l.values; };
+    rect("values name clear", [val](L& l) -> render::rect& { return val(l).name_clear; });
+    rect("values clear", [val](L& l) -> render::rect& { return val(l).clear; });
+    rect("values panel", [val](L& l) -> render::rect& { return val(l).panel; });
+    rect("values inner clear", [val](L& l) -> render::rect& { return val(l).inner_clear; });
+    each_segment(
+        "values line", [val](L& l) -> std::vector<L::segment>& { return val(l).lines; },
+        base.values.lines.size());
+    each_segment(
+        "values inner line", [val](L& l) -> std::vector<L::segment>& { return val(l).inner_lines; },
+        base.values.inner_lines.size());
+    centred("values heading", [val](L& l) -> L::centred& { return val(l).heading; });
+    centred("values other", [val](L& l) -> L::centred& { return val(l).other; });
+    centred("values valued", [val](L& l) -> L::centred& { return val(l).valued; });
+    centred("values offered", [val](L& l) -> L::centred& { return val(l).offered; });
+    place("values picture",
+          [val](L& l) -> games::screens::trade_page_place& { return val(l).picture; });
+    place("values number",
+          [val](L& l) -> games::screens::trade_page_place& { return val(l).number; });
+    each_place(
+        "values component valued",
+        [val](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return val(l).component_valued;
+        },
+        8);
+    each_place(
+        "values component offered",
+        [val](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return val(l).component_offered;
+        },
+        8);
+    each_place(
+        "values resource valued",
+        [val](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return val(l).resource_valued;
+        },
+        4);
+    each_place(
+        "values resource offered",
+        [val](L& l) -> std::vector<games::screens::trade_page_place>& {
+            return val(l).resource_offered;
+        },
+        4);
+    return out;
+}
+
+/// Element `k`'s offset: different for each, odd both ways, and none the same as another's.
+std::pair<int, int> offset_of(std::size_t k) {
+    return {1 + 2 * static_cast<int>(k % 19), 1 + 2 * static_cast<int>(k / 19)};
+}
+
+/// The test layout with every element moved by its own offset.
+trade_page_layout moved_layout() {
+    auto l = test_layout();
+    const auto all = elements();
+    for (std::size_t k = 0; k < all.size(); ++k)
+        all[k].move(l, offset_of(k).first, offset_of(k).second);
+    return l;
+}
+
+/// What the species trades in for the tests: everything, at 1 a unit.
+games::trade::price_row everything() {
+    games::trade::price_row p;
+    for (int i = 0; i < games::trade::item_count; ++i) {
+        p.sells[static_cast<std::size_t>(i)] = 1;
+        p.buys[static_cast<std::size_t>(i)] = i == games::trade::fuel_item ? 0 : 1;
+    }
+    return p;
+}
+
+games::trade::holdings lots() {
+    games::trade::holdings h;
+    h.components.fill(20);
+    h.resources.fill(20);
+    return h;
+}
+
+/// The page's states the tests draw: every view, every row marked, the blink, the value marker at
+/// each of its places.
+struct scene {
+    games::trade::price_row prices = everything(), valued;
+    std::vector<std::unique_ptr<games::trade::session>> sessions;
+    std::vector<trade_page::state> states;
+
+    scene() {
+        for (int i = 0; i < 8; ++i)
+            valued.buys[static_cast<std::size_t>(i)] = 2,
+            valued.sells[static_cast<std::size_t>(i)] = 1;
+        for (int i = games::trade::first_resource; i < games::trade::item_count; ++i)
+            valued.buys[static_cast<std::size_t>(i)] = 1,
+            valued.sells[static_cast<std::size_t>(i)] = 1;
+        auto& full =
+            *sessions.emplace_back(std::make_unique<games::trade::session>(prices, lots(), 100));
+        const auto left = trade_page::left_items(full), right = trade_page::right_items(full);
+        for (std::size_t i = 0; i < 12; ++i) {
+            full.offer(left[i % left.size()]);
+            full.request(right[i % right.size()]);
+        }
+        for (int i = 0; i < 8; ++i) {
+            full.offer(games::trade::first_resource + i % 4);
+            full.request(games::trade::first_resource + i % 4);
+        }
+        trade_page::state st;
+        st.session = &full;
+        st.species_name = "SPECIES";
+        st.caption = "CAPTION";
+        st.deals_in_resources = true;
+        for (int i = 0; i < 6; ++i) {
+            st.hovered_left = st.hovered_right = i;
+            st.selected_button = i;
+            st.box_alternate = i % 2 == 1;
+            st.left_offset = i == 3 ? 1 : 0;
+            st.right_offset = i == 4 ? 2 : 0;
+            states.push_back(st);
+        }
+        // The lists scrolled to their ends: every item's picture is shown.
+        st.left_offset = static_cast<int>(left.size()) - 6;
+        st.right_offset = static_cast<int>(right.size()) - 6;
+        states.push_back(st);
+        st.left_offset = st.right_offset = 6;
+        states.push_back(st);
+        st.left_offset = st.right_offset = 0;
+        st.deals_in_resources = false;
+        st.hovered_left = st.hovered_right = -1;
+        st.selected_button = -1;
+        states.push_back(st);
+        st.resources = true;
+        for (int i = 0; i < 4; ++i) {
+            st.hovered_left = st.hovered_right = i;
+            st.selected_button = i;
+            st.box_alternate = i % 2 == 1;
+            states.push_back(st);
+        }
+        st.resources = false;
+        st.hovered_left = st.hovered_right = -1;
+        for (const bool of_resources : {false, true}) {
+            st.values = trade_page::values_view{"SPECIES", &valued, of_resources};
+            states.push_back(st);
+        }
+        st.values.reset();
+        // The value marker at each place: offered less, the same (or nothing) and more.
+        for (int d = -7; d <= 7; ++d) {
+            auto& s = *sessions.emplace_back(
+                std::make_unique<games::trade::session>(prices, lots(), 100));
+            for (int k = 0; k < -d; ++k)
+                s.offer(k);
+            for (int k = 0; k < d; ++k)
+                s.request(k);
+            st.session = &s;
+            states.push_back(st);
+        }
+    }
+};
+
+std::vector<recorder::call> record(const trade_page_layout& layout, const scene& s) {
+    const trade_page page(test_assets(layout));
+    recorder r;
+    for (const auto& st : s.states)
+        page.draw(r, st);
+    return r.calls;
+}
+
+/// Where a pointer goes to click in the middle of corners.
+std::pair<int, int> middle(const games::screens::trade_page_cut& c) {
+    return {(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2};
+}
+bool inside(const games::screens::trade_page_cut& c, std::pair<int, int> p) {
+    return c.x0 < p.first && p.first < c.x1 && c.y0 < p.second && p.second < c.y1;
+}
+
+/// The page as a screen in a session, with a presentation of `k` pixels to a unit.
+class trade_run {
+public:
+    trade_run(trade_page_layout layout, const games::trade::price_row& prices, int k = 1)
+        : drawing_(k), cargo_{lots(), 100, 10} {
+        page_ = std::make_shared<const trade_page>(test_assets(std::move(layout)));
+        session_ = std::make_unique<games::session>(block_font(), games::ui::default_bindings(),
+                                                    content::font{}, k > 1 ? &drawing_ : nullptr);
+        auto screen = std::make_unique<games::screens::original_trade_screen>(
+            page_, "SPECIES", prices, cargo_, [this](const games::trade::deal&) { ++deals; });
+        screen_ = screen.get();
+        session_->screens().push(std::move(screen));
+        session_->tick();
+        session_->draw();
+    }
+    /// A left click at `at` (in units).
+    void click(std::pair<int, int> at) {
+        const int k = drawing_.k;
+        session_->feed({input::input_event::kind::pointer, {}, false, at.first * k, at.second * k});
+        session_->tick();
+        session_->tap("mouse:left");
+        session_->tick();
+        session_->draw();
+    }
+    void key(const char* code) {
+        session_->tap(code);
+        session_->tick();
+        session_->draw();
+    }
+    bool up() { return session_->screens().top() == screen_; }
+    const games::trade::session& trade() const { return screen_->session(); }
+    const trade_page& page() const { return *page_; }
+    games::session& session() { return *session_; }
+    int deals = 0;
+
+private:
+    /// Pictures of `k` pixels to a unit, on the two-plane renderer.
+    struct presentation final : games::present::presentation {
+        explicit presentation(int per_unit) : k(per_unit) {}
+        std::unique_ptr<render::renderer> make_renderer() override {
+            return std::make_unique<render::two_plane_renderer>(k);
+        }
+        int pixels_per_unit(const core::layout_space&) const override { return k; }
+        std::unique_ptr<games::present::model_painter>
+        make_painter(const games::space3d::trig&) override {
+            return nullptr;
+        }
+        int k = 1;
+    } drawing_;
+    games::trade::ship_cargo cargo_;
+    std::shared_ptr<const trade_page> page_;
+    std::unique_ptr<games::session> session_;
+    games::screens::original_trade_screen* screen_ = nullptr;
+};
+
+/// Clicks each row, button, arrow and resources area of `layout` at its place, and sees it taken.
+void expect_hit_where_laid_out(const trade_page_layout& layout, int k) {
+    const auto prices = everything();
+    {
+        trade_run run(layout, prices, k);
+        const auto left = trade_page::left_items(run.trade()),
+                   right = trade_page::right_items(run.trade());
+        ASSERT_GE(left.size(), 7u);
+        ASSERT_GE(right.size(), 7u);
+        const auto c = games::trade::category::components;
+        for (std::size_t i = 0; i < 6; ++i) {
+            run.click(middle(layout.left_slots[i]));
+            ASSERT_FALSE(run.trade().offered(c).empty()) << "left row " << i;
+            EXPECT_EQ(run.trade().offered(c).back(), left[i]) << "left row " << i;
+            run.click(middle(layout.right_slots[i]));
+            ASSERT_FALSE(run.trade().requested(c).empty()) << "right row " << i;
+            EXPECT_EQ(run.trade().requested(c).back(), right[i]) << "right row " << i;
+        }
+        // The cancel button clears the table; then the arrows scroll the left list a row and back.
+        run.click(middle(layout.buttons[1].area));
+        EXPECT_TRUE(run.trade().offered(c).empty());
+        run.click(middle(layout.buttons[7].area));
+        run.click(middle(layout.left_slots[0]));
+        ASSERT_EQ(run.trade().offered(c).size(), 1u);
+        EXPECT_EQ(run.trade().offered(c).back(), left[1]) << "the down arrow scrolled the list";
+        run.click(middle(layout.buttons[6].area));
+        run.click(middle(layout.left_slots[0]));
+        EXPECT_EQ(run.trade().offered(c).back(), left[0]) << "the up arrow scrolled it back";
+        run.click(middle(layout.buttons[9].area));
+        run.click(middle(layout.right_slots[0]));
+        EXPECT_EQ(run.trade().requested(c).back(), right[1]) << "the right list's down arrow";
+        run.click(middle(layout.buttons[8].area));
+        // Accept settles the deal; the sixth button (leave) closes the page.
+        run.click(middle(layout.buttons[0].area));
+        EXPECT_EQ(run.deals, 1);
+        run.click(middle(layout.buttons[5].area));
+        EXPECT_FALSE(run.up());
+    }
+    {
+        // The resources page: its button, then its rows by their click areas.
+        trade_run run(layout, prices, k);
+        const auto r = games::trade::category::resources;
+        run.click(middle(layout.buttons[2].area));
+        const auto left = trade_page::resource_items(run.trade(), false);
+        const auto right = trade_page::resource_items(run.trade(), true);
+        for (std::size_t i = 0; i < 4; ++i) {
+            run.click(middle(layout.resources.hits[6 + i].area));
+            ASSERT_FALSE(run.trade().offered(r).empty()) << "resources row " << i;
+            EXPECT_EQ(run.trade().offered(r).back(), left[i]);
+            run.click(middle(layout.resources.hits[10 + i].area));
+            ASSERT_FALSE(run.trade().requested(r).empty()) << "resources row " << i;
+            EXPECT_EQ(run.trade().requested(r).back(), right[i]);
+        }
+    }
+    {
+        // Without click areas, a resources row is its place and the hit size.
+        auto without = layout;
+        without.resources.hits.clear();
+        trade_run run(without, prices, k);
+        const auto r = games::trade::category::resources;
+        run.click(middle(layout.buttons[2].area));
+        const auto left = trade_page::resource_items(run.trade(), false);
+        for (std::size_t i = 0; i < 4; ++i) {
+            const auto& at = without.resources.left_slots[i];
+            run.click({at.x + without.resources.hit.x - 2, at.y + without.resources.hit.y - 2});
+            ASSERT_EQ(run.trade().offered(r).size(), i + 1) << "resources row " << i;
+            EXPECT_EQ(run.trade().offered(r).back(), left[i]);
+        }
+    }
+}
+
+} // namespace
+
+TEST(trade_layout, every_element_is_drawn_from_the_record) {
+    const scene s;
+    const auto base = record(test_layout(), s);
+    const auto all = elements();
+    ASSERT_GT(all.size(), 150u);
+    for (std::size_t k = 0; k < all.size(); ++k) {
+        auto l = test_layout();
+        const auto [dx, dy] = offset_of(k);
+        const auto expected = all[k].move(l, dx, dy);
+        const auto moved = record(l, s);
+        ASSERT_EQ(moved.size(), base.size()) << all[k].name;
+        int changed = 0;
+        for (std::size_t i = 0; i < base.size(); ++i) {
+            if (moved[i] == base[i])
+                continue;
+            ++changed;
+            if (expected)
+                EXPECT_EQ(moved[i], shifted(base[i], *expected))
+                    << all[k].name << ": call " << i << " (" << base[i].kind
+                    << ") is not moved by it alone";
+        }
+        if (all[k].drawn)
+            EXPECT_GT(changed, 0) << all[k].name << " is not drawn from the record";
+        else
+            EXPECT_EQ(changed, 0) << all[k].name;
+    }
+}
+
+TEST(trade_layout, with_every_element_moved_nothing_is_drawn_where_it_was) {
+    const scene s;
+    const auto base = record(test_layout(), s);
+    const auto moved = record(moved_layout(), s);
+    ASSERT_EQ(moved.size(), base.size());
+    for (std::size_t i = 0; i < base.size(); ++i) {
+        if (base[i].kind == 'c')
+            continue;
+        EXPECT_TRUE(moved[i].a != base[i].a || moved[i].b != base[i].b)
+            << "call " << i << " (" << base[i].kind << ")";
+        if (base[i].kind == 'l')
+            EXPECT_TRUE(moved[i].c != base[i].c || moved[i].d != base[i].d) << "call " << i;
+    }
+}
+
+TEST(trade_layout, with_every_element_moved_each_is_hit_at_its_new_place) {
+    const auto layout = moved_layout();
+    expect_hit_where_laid_out(layout, 1);
+    // A click where a row was, and where no row or button is now, takes nothing.
+    const auto prices = everything();
+    trade_run run(layout, prices);
+    const auto base = test_layout();
+    int tried = 0;
+    for (std::size_t i = 0; i < 6; ++i) {
+        const auto at = middle(base.left_slots[i]);
+        bool taken = false;
+        for (std::size_t j = 0; j < 6; ++j)
+            taken = taken || inside(layout.left_slots[j], at) || inside(layout.right_slots[j], at);
+        for (const auto& b : layout.buttons)
+            taken = taken || inside(b.area, at);
+        if (taken)
+            continue;
+        ++tried;
+        run.click(at);
+        EXPECT_TRUE(run.trade().offered(games::trade::category::components).empty())
+            << "left row " << i << "'s old place";
+    }
+    EXPECT_GT(tried, 0);
+}
+
+// ---- Another size ---------------------------------------------------------------------------
+
+namespace {
+
+/// The test layout four times across and three times down, in a space of 1280x720.
+trade_page_layout layout_1280() {
+    auto l = test_layout(4, 3);
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    return l;
+}
+
+/// The page's main view at 1280x720: each piece where its layout puts it, past 320x200 too.
+void expect_main_view(const trade_page_layout& l, const std::function<int(int, int)>& at) {
+    games::trade::session session(everything(), lots(), 100);
+    const auto left = trade_page::left_items(session), right = trade_page::right_items(session);
+    EXPECT_EQ(at(l.backdrop_at.x + 1, l.backdrop_at.y + 1), 9) << "the backdrop";
+    const auto& b = l.buttons[0].area;
+    EXPECT_EQ(at(b.x0 + 2, b.y0 + 2), 30) << "a button";
+    EXPECT_EQ(at(l.left_slots[0].x0 + 2, l.left_slots[0].y0 + 2), 40 + left[0])
+        << "the left list's first row";
+    EXPECT_EQ(at(l.right_slots[5].x0 + 2, l.right_slots[5].y0 + 2), 40 + right[5])
+        << "the right list's sixth row";
+    EXPECT_EQ(at(l.left_list.bar_at.x + 1, l.left_list.bar_at.y + 2), 33)
+        << "the left scroll bar's picture";
+    EXPECT_EQ(at(l.value_bar.marker_places[6] + 1, l.value_bar.marker_y + 1), 32)
+        << "the value marker";
+    EXPECT_EQ(at(l.title.x, l.title.y), l.colours.text) << "the title";
+    EXPECT_EQ(at(l.species.x, l.species.y), l.colours.text) << "the species' name, past 320";
+    EXPECT_EQ(at(l.table_line.x0, l.table_line.y0 + 5), l.colours.text) << "the table's line";
+}
+
+} // namespace
+
+TEST(trade_layout, a_page_of_1280_by_720_is_drawn_at_its_places_on_both_renderers) {
+    const auto l = layout_1280();
+    const trade_page page(test_assets(l));
+    games::trade::session session(everything(), lots(), 100);
+    trade_page::state st;
+    st.session = &session;
+    st.species_name = "SPECIES";
+    st.deals_in_resources = true;
+    render::indexed_renderer one(l.space);
+    page.draw(one, st);
+    ASSERT_EQ(one.width(), 1280);
+    expect_main_view(
+        l, [&](int x, int y) { return one.pixels(0)[static_cast<std::size_t>(y * 1280 + x)]; });
+    render::two_plane_renderer two(2, l.space);
+    page.draw(two, st);
+    const auto indices = two.indices(0);
+    ASSERT_EQ(indices.size(), std::size_t{2560} * 1440);
+    expect_main_view(
+        l, [&](int x, int y) { return indices[static_cast<std::size_t>(2 * y * 2560 + 2 * x)]; });
+    // Both draw the same picture, a unit to a block of pixels.
+    for (int y = 0; y < 720; y += 7)
+        for (int x = 0; x < 1280; x += 5)
+            ASSERT_EQ(indices[static_cast<std::size_t>((2 * y + 1) * 2560 + 2 * x + 1)],
+                      one.pixels(0)[static_cast<std::size_t>(y * 1280 + x)])
+                << x << "," << y;
+}
+
+TEST(trade_layout,
+     a_page_of_1280_by_720_is_hit_where_it_is_laid_out_with_the_pointer_and_the_keys) {
+    const auto l = layout_1280();
+    for (const int k : {1, 2}) {
+        SCOPED_TRACE(k);
+        expect_hit_where_laid_out(l, k);
+        // The session gives the screen its space, and the pointer in its units.
+        trade_run run(l, everything(), k);
+        EXPECT_EQ(run.session().draw().width, 1280 * k);
+        // The keys: down the left list, choose; to the buttons, right to the second (cancel), press
+        // it.
+        const auto c = games::trade::category::components;
+        const auto left = trade_page::left_items(run.trade());
+        run.key("key:down");
+        run.key("key:return");
+        ASSERT_EQ(run.trade().offered(c).size(), 1u);
+        EXPECT_EQ(run.trade().offered(c).back(), left[1]);
+        run.key("key:space");
+        run.key("key:right");
+        run.key("key:return");
+        EXPECT_TRUE(run.trade().offered(c).empty()) << "the keys pressed the second button";
+        // The keys walk the list past its rows: it scrolls by the layout's rows.
+        run.key("key:space");
+        for (int i = 0; i < 7; ++i)
+            run.key("key:down");
+        run.key("key:return");
+        EXPECT_EQ(run.trade().offered(c).back(), left[7]);
+        run.click(middle(l.left_slots[5]));
+        EXPECT_EQ(run.trade().offered(c).back(), left[7])
+            << "the list scrolled two rows to show the eighth";
     }
 }
