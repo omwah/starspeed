@@ -137,7 +137,7 @@ void campaign::forget_game() {
     else
         trading().prices() = *trade_part().first_prices;
     trading().prices_reshuffled() = false;
-    player_ship_ = new_ship_;
+    ships().player_ship() = ships().escape_ship();
     travel_part().forced_meeting = 0; // (a meeting waiting in the game before is not this one's)
     travelling().journey() = {};
     travel_part().journey_from = entt::null;
@@ -232,7 +232,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
 
 screens::instrument_readings campaign::instruments() const {
     screens::instrument_readings now;
-    now.ship = &player_ship_;
+    now.ship = &ships().player_ship();
     for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
         now.fuel = gauge_fuel(cargo.fuel), now.missiles = cargo.missiles;
     if (const auto shown = cockpit_shown_.lock()) {
@@ -293,7 +293,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         cockpit_ = load_cockpit();
     if (!chart_part().chart_palette)
         load_chart_palette();
-    if (chart_part().chart_palette && ship_assets_ && flight_math_) {
+    if (chart_part().chart_palette && ship_part().ship_assets && flight_math_) {
         if (cockpit_ && chart_part().chart_text.size() >= 4) {
             screens::starmap_screen::assets a;
             a.cockpit.picture = cockpit_;
@@ -352,12 +352,12 @@ void campaign::load_chart_palette() {
 }
 
 std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
-    if (!ship_assets_ || !cockpit_)
+    if (!ship_part().ship_assets || !cockpit_)
         return std::nullopt;
     const auto named = content_->colours(wanted);
     if (!named)
         return std::nullopt;
-    content::palette colours = ship_assets_->palette;
+    content::palette colours = ship_part().ship_assets->palette;
     if (cockpit_->pal)
         for (std::size_t i = 0; i < 192; ++i)
             colours.colors[i] = cockpit_->pal->colors[i];
@@ -393,7 +393,8 @@ std::string campaign::journey_line(entt::entity to) const {
     for (const auto e : world_.view<trade::ship_cargo>())
         fuel = world_.get<trade::ship_cargo>(e).fuel;
     return "FUEL " + std::to_string(fuel) + "  COST " +
-           std::to_string(travel_service().fuel_for(journey_distance(to), player_ship_.working_in_fourth_group()));
+           std::to_string(travel_service().fuel_for(
+               journey_distance(to), ships().player_ship().working_in_fourth_group()));
 }
 
 std::vector<std::string> campaign::status_words() const {
@@ -433,7 +434,7 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
 }
 
 std::optional<screens::status_screen::assets> campaign::status_assets() {
-    if (!flight_math_ || !ship_assets_ || ending_part().status_words.size() < 20)
+    if (!flight_math_ || !ship_part().ship_assets || ending_part().status_words.size() < 20)
         return std::nullopt;
     if (!cockpit_)
         cockpit_ = load_cockpit();
@@ -607,7 +608,7 @@ bool campaign::treaty_with(int species) const {
 
 std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& refusal) {
     const auto player = ensure_player(world_);
-    if (auto sprung = spring_drive_trap(player_ship_); !sprung.empty()) {
+    if (auto sprung = spring_drive_trap(ships().player_ship()); !sprung.empty()) {
         spares_into_hold();
         refusal = std::move(sprung);
         return nullptr;
@@ -711,7 +712,7 @@ std::string campaign::spring_drive_trap(combat::ship_systems& ship) {
 
 // Out of the fight on the drive: on to the chosen system.
 std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems& ship, int missiles) {
-    player_ship_ = ship;
+    ships().player_ship() = ship;
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -735,7 +736,7 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
         lost += broke;
         hits.push_back({std::to_string(lost) + travel_words(16), broke, ship});
     }
-    player_ship_ = ship;
+    ships().player_ship() = ship;
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -781,7 +782,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
     auto& vars = world_.get<variables>(player).values;
     const auto& target = world_.get<star_system_info>(travelling().journey().to);
     const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
-    const int working = player_ship_.working_in_fourth_group();
+    const int working = ships().player_ship().working_in_fourth_group();
     const int stages =
         static_cast<int>(travelling().journey().legs.size()) - 1; // (the last is the remainder)
     while (travelling().journey().active) {

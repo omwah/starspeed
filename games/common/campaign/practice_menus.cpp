@@ -100,7 +100,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (cockpit_ && cockpit_->pal)
-        p.load = [listed = viewer_species_.size(), load = p.load, cockpit = cockpit_,
+        p.load = [listed = ship_part().viewer_species.size(), load = p.load, cockpit = cockpit_,
                   blink = blink_tables_](std::size_t at) {
             auto fleet = load(at);
             if (fleet && at >= listed) {

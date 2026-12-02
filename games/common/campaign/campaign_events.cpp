@@ -23,7 +23,7 @@ void campaign::give_gift(int part) {
         visit_home();
     } else if (part == 2) {
         // The gifted ship: every slot fitted, nothing in the hold.
-        player_ship_ = combat::ship_systems::gifted(new_ship_.picks);
+        ships().player_ship() = combat::ship_systems::gifted(ships().escape_ship().picks);
         auto& cargo = world_.get<trade::ship_cargo>(player);
         cargo.goods.components.fill(0);
         cargo.fuel = data().numbers.tank;
@@ -36,13 +36,13 @@ void campaign::visit_home() {
     auto& hold = mining_hold_of(player);
     auto& vars = world_.get<variables>(player).values;
     home_refit_state state;
-    state.armour = player_ship_.armour();
+    state.armour = ships().player_ship().armour();
     state.since_home = static_cast<std::int16_t>(vars["time.since_home"]);   // (a signed word)
     state = home_refit(state, data().numbers);
     cargo.fuel = state.fuel;
     cargo.missiles = state.missiles;
     hold.pods = state.pods;
-    player_ship_.armour() = static_cast<std::int16_t>(state.armour);
+    ships().player_ship().armour() = static_cast<std::int16_t>(state.armour);
     spares_into_hold();
     vars["time.since_home"] = state.since_home;
 }
@@ -86,7 +86,7 @@ bool campaign::bring_pod_home() {
         return false;
     // A new Trailblazer waits at the home base; the pod's trip costs two thousand days, which take the
     // place of the days since the ship was last there.
-    player_ship_ = new_ship_;
+    ships().player_ship() = ships().escape_ship();
     auto& goods = world_.get<trade::ship_cargo>(player);
     goods.goods.components = trading().starting_goods().components;
     world_.get<location>(player).system = home;
@@ -99,7 +99,7 @@ bool campaign::bring_pod_home() {
     }
     hold_into_spares();
     visit_home();
-    player_ship_.armour() = combat::ship_systems::new_ship_armour;
+    ships().player_ship().armour() = combat::ship_systems::new_ship_armour;
     spares_into_hold();
     publish(hooks::system_reached{{world_.get<star_system_info>(home).index}});
     return true;
@@ -128,12 +128,12 @@ void campaign::apply_event(const std::string& spec) {
     };
     switch (number) {
     case 0:
-        player_ship_.break_panel(rng_);
+        ships().player_ship().break_panel(rng_);
         if (auto* v = player_vars())
-            v->values[world_var::panels_broken] = player_ship_.panels_broken;
+            v->values[world_var::panels_broken] = ships().player_ship().panels_broken;
         break;
     case 1:
-        player_ship_.mend_panels();
+        ships().player_ship().mend_panels();
         if (auto* v = player_vars()) {
             v->values[world_var::panels_broken] = 0;
             v->values[data().talk.panels_mended_var] = 1;
@@ -145,7 +145,7 @@ void campaign::apply_event(const std::string& spec) {
         break;
     case 6:
         if (current_cluster_ == stripping_cluster)
-            player_ship_.strip(rng_);
+            ships().player_ship().strip(rng_);
         else if (auto* v = player_vars())
             ++v->values[world_var::goal_raise];
         break;

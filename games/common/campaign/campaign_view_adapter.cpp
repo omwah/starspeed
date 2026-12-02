@@ -73,7 +73,7 @@ bool campaign_view_adapter::treaty_with(hooks::species_number species) const {
 }
 
 combat::ship_systems& campaign_view_adapter::player_ship() {
-    return game_.player_ship_;
+    return game_.ships().player_ship();
 }
 
 trade::holdings& campaign_view_adapter::cargo() {

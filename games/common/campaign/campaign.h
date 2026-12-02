@@ -137,7 +137,7 @@ public:
     /// How many of each resource the cluster being played asks for.
     int resource_goal();
     const std::vector<int>& status_divisors() const { return ending_part().status_divisors; }
-    const combat::ship_systems& player_ship() const { return player_ship_; }
+    const combat::ship_systems& player_ship() const { return ships().player_ship(); }
     /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
     /// at rest.
     screens::instrument_readings instruments() const;
@@ -149,7 +149,9 @@ public:
     const screens::trade_page::assets* trade_page_assets() const {
         return trade_part().trade_ui ? &*trade_part().trade_ui : nullptr;
     }
-    const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
+    const screens::engine_room::assets* engine_room_assets() const {
+        return ship_part().engine_ui ? &*ship_part().engine_ui : nullptr;
+    }
 
     /// The subsystems the campaign is made of, in the order they were registered.
     const subsystem_registry& subsystems() const { return subsystems_; }
@@ -414,6 +416,7 @@ private:
     /// What the subsystems ask of each other (see `subsystem_services.h`).
     trade_access& trading() const { return trade_part(); }
     travel_access& travelling() const { return travel_part(); }
+    ship_access& ships() const { return ship_part(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
@@ -528,7 +531,6 @@ private:
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
-    std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
@@ -537,7 +539,6 @@ private:
                                                                    bool fighting);
     /// The pod's work (a new ship at the home base, for the time it takes); false if there is no home.
     bool bring_pod_home();
-    combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
     /// world). `flow_after`: whether the end of the talk is told to the game's flow, which may name
@@ -563,13 +564,7 @@ private:
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
-    /// Where each of the 18 components is among the ship's three rows of eleven spares.
-    std::array<std::size_t, trade::component_count> spare_cell_{};
     std::shared_ptr<const content::image> backdrop_;
-    /// What the ship viewer needs; empty if the models or palette are missing.
-    std::optional<screens::ship_view_screen::assets> ship_assets_;
-    std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, if there is one
-    std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
     const controls::flight_layer_catalog* flight_layers_ = &controls::flight_layer_catalog::shipped();
@@ -630,22 +625,17 @@ private:
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
-    /// The ship viewer's list: each species' ships with the distance each comes to, and the eye's slant.
-    std::vector<std::vector<screens::ship_view_screen::shot>> viewer_species_;
     std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};
     /// The ship viewer's parade of the original's lists; false if its data is not there.
     bool ship_parade(screens::ship_view_screen::parade& p);
     std::unique_ptr<ui::screen> make_cluster_menu(std::string name,
         std::function<std::unique_ptr<ui::screen>(int cluster)> then);
     std::unique_ptr<ui::screen> make_cluster_aliens(int cluster, std::size_t page);
-    std::uint16_t viewer_pitch_ = 0;
     /// A species' ships and colours, as a fight at `level` shows them (species 1: the player's own).
     std::optional<screens::ship_view_screen::fleet> load_fleet(int species, int level) const;
     /// The colours of the fleet whose files' name is `stem`.
     std::optional<content::palette> fleet_palette(std::string_view stem) const;
     flight::palette_blink::tables blink_tables_;
-    std::array<std::uint8_t, 29> gauge_bars_{};
-    std::array<std::string, 6> system_names_;
     std::shared_ptr<const content::image> missile_panel_; ///< the picture a missile is flown from
     std::array<int, 6> glow_shades_{163, 163, 164, 165, 165, 164}; ///< palette entries
 
@@ -656,7 +646,6 @@ private:
     screens::cockpit_layout cockpit_layout_in_use() const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
-    combat::ship_systems player_ship_; ///< the ship as the last fight left it
     std::weak_ptr<screens::combat_screen* const> cockpit_shown_; ///< the cockpit there is, while there is one
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien

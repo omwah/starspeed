@@ -82,9 +82,10 @@ std::optional<content::palette> campaign::fleet_palette(std::string_view stem) c
 
 std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species, int level) const {
     if (species == player_species) {
-        if (!ship_assets_)
+        if (!ship_part().ship_assets)
             return std::nullopt;
-        return screens::ship_view_screen::fleet{ship_assets_->models, ship_assets_->palette};
+        return screens::ship_view_screen::fleet{ship_part().ship_assets->models,
+                                                ship_part().ship_assets->palette};
     }
     if (fleet_stem(species, level).empty())
         return std::nullopt;
@@ -101,7 +102,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                                          entt::entity system, bool empty, bool opening) {
     if (species == hooks::no_species)
         species = data().species_of(data().fights.cockpit);
-    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !fights_ || !weapon_stats_)
+    if (!ship_part().ship_assets || !flight_math_ || !hit_boxes_ || !fights_ || !weapon_stats_)
         return nullptr;
     const auto rules =
         fight_service().species(species, {ship_stats_, species_files_,
@@ -113,7 +114,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return nullptr;
     screens::combat_screen::assets a;
     a.stars = std::exchange(carried_stars_, nullptr);
-    a.player = *ship_assets_;
+    a.player = *ship_part().ship_assets;
     a.player.presentation = &presentation_service();
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
@@ -141,7 +142,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.messages = combat_messages_;
     a.message_font = message_font_;
-    a.ship = player_ship_;
+    a.ship = ships().player_ship();
     if (!cockpit_)
         cockpit_ = load_cockpit();
     a.cockpit = cockpit_;
@@ -162,8 +163,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!missile_panel_ && !bracket_picture_name_.empty())
         missile_panel_ = content_->picture(bracket_picture_name_);
     a.missile_panel = missile_panel_;
-    a.gauge_bars = gauge_bars_;
-    a.system_names = system_names_;
+    a.gauge_bars = ship_part().gauge_bars;
+    a.system_names = ship_part().system_names;
     for (const auto entity : world_.view<trade::ship_cargo>()) {
         a.fuel = [this, entity] {
             const auto* cargo = world_.valid(entity) ? world_.try_get<trade::ship_cargo>(entity) : nullptr;
@@ -193,7 +194,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         for (const auto e : world_.view<star_system_info>())
             if (world_.get<star_system_info>(e).species == player_species)
                 return std::string();
-        return pod_home_text_;
+        return ship_part().pod_home_text;
     };
     a.emergency_refusal = [this](const combat::ship_systems& ship) {
         aim_at_chosen_system(); // (the cockpit's drive keys go where the chart's cursor was left)
@@ -247,7 +248,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.frame_rate_text = frame_rate_text_;
     a.on_engine_room = [this](combat::ship_systems& ship) {
         return make_engine_room(ship, [this, &ship] {
-            player_ship_ = ship; // (a game saved from this cockpit has the ship as it now is)
+            ships().player_ship() =
+                ship; // (a game saved from this cockpit has the ship as it now is)
             spares_into_hold();
         });
     };
@@ -342,9 +344,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return plain_spindrive(ship, missiles);
     };
     a.spindrive_in_fight = travel_words(14);
-    a.on_end = [this, system, species, level, opening](const combat::ship_systems& ship, int missiles,
-                                           bool won) {
-        player_ship_ = ship;
+    a.on_end = [this, system, species, level, opening](const combat::ship_systems& ship,
+                                                       int missiles, bool won) {
+        ships().player_ship() = ship;
         spares_into_hold(); // (what was picked up and lost)
         // What is left in the store goes with the ship.
         for (const auto entity : world_.view<trade::ship_cargo>())
@@ -458,9 +460,9 @@ void campaign::take_system(entt::entity system, int species) {
 }
 
 std::unique_ptr<ui::screen> campaign::make_flight() {
-    if (!ship_assets_ || !flight_math_)
+    if (!ship_part().ship_assets || !flight_math_)
         return nullptr;
-    auto view = *ship_assets_;
+    auto view = *ship_part().ship_assets;
     view.presentation = &presentation_service();
     return std::make_unique<screens::flight_screen>(
         screens::flight_screen::assets{std::move(view),
@@ -479,14 +481,14 @@ std::unique_ptr<ui::screen> campaign::make_ship_view() {
 }
 
 bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
-    if (!ship_assets_ || !flight_math_ || viewer_species_.empty())
+    if (!ship_part().ship_assets || !flight_math_ || ship_part().viewer_species.empty())
         return false;
-    p.trig = ship_assets_->trig;
+    p.trig = ship_part().ship_assets->trig;
     p.presentation = &presentation_service();
     p.math = flight_math_;
     p.star_tables = star_tables_;
-    p.species_list = viewer_species_;
-    p.pitch = viewer_pitch_;
+    p.species_list = ship_part().viewer_species;
+    p.pitch = ship_part().viewer_pitch;
     p.closing_sound = !data().front.silent_viewer_end;
     for (const auto& s : data().species_list) { // (a species' place is the one before its number)
         if (s.number < player_species)
@@ -501,7 +503,7 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
         auto fleet = load_fleet(static_cast<int>(at) + 1, 0);
         if (fleet && at > 0) {
             // A fleet's colours are the top 64, over the player's own.
-            auto colours = ship_assets_->palette;
+            auto colours = ship_part().ship_assets->palette;
             for (std::size_t i = 192; i < 256; ++i)
                 colours.colors[i] = fleet->palette.colors[i];
             fleet->palette = colours;
@@ -549,7 +551,7 @@ std::unique_ptr<ui::screen> campaign::make_title_screen() {
 bool campaign::has_cockpit() {
     if (!cockpit_)
         cockpit_ = load_cockpit();
-    return cockpit_ && ship_assets_;
+    return cockpit_ && ship_part().ship_assets;
 }
 
 // What the original's menus are drawn on: the cockpit, with its view dark.
@@ -570,12 +572,12 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
                     a.backdrop->pal->colors[static_cast<std::size_t>(i)];
         a.font = font_;
         a.star_tables = star_tables_;
-        a.instruments.ship = &new_ship_;
+        a.instruments.ship = &ships().escape_ship();
         return true;
     }
     if (!cockpit_)
         cockpit_ = load_cockpit();
-    if (!cockpit_ || !ship_assets_)
+    if (!cockpit_ || !ship_part().ship_assets)
         return false;
     a.cockpit.picture = cockpit_;
     a.cockpit.layout = cockpit_layout_in_use();
@@ -583,14 +585,15 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
     a.cockpit.blink_tables = blink_tables_;
-    a.palette = ship_assets_->palette;
+    a.palette = ship_part().ship_assets->palette;
     if (cockpit_->pal)
         for (std::size_t i = 0; i < 192; ++i)
             a.palette.colors[i] = cockpit_->pal->colors[i];
     a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
     a.font = font_;
     a.star_tables = star_tables_;
-    a.instruments.ship = &new_ship_; // (a menu over a cockpit shows that cockpit's readings instead)
+    a.instruments.ship =
+        &ships().escape_ship(); // (a menu over a cockpit shows that cockpit's readings instead)
     return true;
 }
 
@@ -603,12 +606,13 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     if (!menu_assets(a) || list.size() < 13)
         return nullptr;
     std::vector<screens::cockpit_menu_screen::item> items;
-    const bool fights = hit_boxes_ && fights_ && ship_assets_ && weapon_stats_;
+    const bool fights = hit_boxes_ && fights_ && ship_part().ship_assets && weapon_stats_;
     items.push_back({(*words)[1], true});
     items.push_back({(*words)[2], content_->has_cluster(2)});
     items.push_back({(*words)[3], true});
     items.push_back({has_port_menus() ? "Practice Combat" : (*words)[4], fights});
-    items.push_back({has_port_menus() ? "View Ships" : (*words)[5], ship_assets_.has_value()});
+    items.push_back(
+        {has_port_menus() ? "View Ships" : (*words)[5], ship_part().ship_assets.has_value()});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>("main_menu", std::move(a), (*words)[0], std::move(items),
         [this, self](std::size_t i) -> ui::screen_action {
@@ -736,7 +740,7 @@ std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {
 
 std::unique_ptr<ui::screen> campaign::make_practice(int species) {
     // (A new ship, as the original's practice gives, and the hardest of the species' fights.)
-    player_ship_ = new_ship_;
+    ships().player_ship() = ships().escape_ship();
     auto fight = make_combat(species, 3);
     if (!fight)
         return nullptr;
@@ -777,32 +781,34 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                            return loaded ? ui::screen_action::push(std::move(*loaded))
                                          : ui::screen_action::none();
                        }});
-    entries.push_back(
-        {label(3),
-         hit_boxes_ && fights_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
-         [this, first]() -> ui::screen_action {
-             auto fight = make_combat(first, 2);
-             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
-         }});
-    entries.push_back({label(4), ship_assets_.has_value(), [this]() -> ui::screen_action {
-                           auto viewer = make_ship_view();
-                           return viewer ? ui::screen_action::push(std::move(viewer))
-                                         : ui::screen_action::none();
+    entries.push_back({label(3),
+                       hit_boxes_ && fights_ && ship_part().ship_assets && weapon_stats_ &&
+                           first != hooks::no_species,
+                       [this, first]() -> ui::screen_action {
+                           auto fight = make_combat(first, 2);
+                           return fight ? ui::screen_action::push(std::move(fight))
+                                        : ui::screen_action::none();
                        }});
-    // Not one of the original's menu entries: the fleet fight, named here.
     entries.push_back(
-        {"FLEET FIGHT",
-         hit_boxes_ && fights_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
-         [this, first]() -> ui::screen_action {
-             auto fight = make_combat(first, 0);
-             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
+        {label(4), ship_part().ship_assets.has_value(), [this]() -> ui::screen_action {
+             auto viewer = make_ship_view();
+             return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
          }});
+    // Not one of the original's menu entries: the fleet fight, named here.
+    entries.push_back({"FLEET FIGHT",
+                       hit_boxes_ && fights_ && ship_part().ship_assets && weapon_stats_ &&
+                           first != hooks::no_species,
+                       [this, first]() -> ui::screen_action {
+                           auto fight = make_combat(first, 0);
+                           return fight ? ui::screen_action::push(std::move(fight))
+                                        : ui::screen_action::none();
+                       }});
     for (const int level : {2, 0}) {
         if (second == hooks::no_species)
             break;
         entries.push_back({screens::species_name(strings_, second) +
                                (level == 2 ? " FIGHT" : " FLEET"),
-                           hit_boxes_ && ship_assets_ && flight_math_ && weapon_stats_,
+                           hit_boxes_ && ship_part().ship_assets && flight_math_ && weapon_stats_,
                            [this, level, second]() -> ui::screen_action {
                                auto fight = make_combat(second, level);
                                return fight ? ui::screen_action::push(std::move(fight))
@@ -829,7 +835,7 @@ std::unique_ptr<ui::screen> campaign::make_intro() {
 }
 
 std::unique_ptr<ui::screen> campaign::make_opening() {
-    if (!ship_assets_ || !flight_math_)
+    if (!ship_part().ship_assets || !flight_math_)
         return nullptr;
     const auto models = content_->model_set("title");
     const auto logo = content_->picture("title.logo");
@@ -837,7 +843,7 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
         return nullptr;
     screens::opening_screen::assets a;
     a.models = models;
-    a.trig = ship_assets_->trig;
+    a.trig = ship_part().ship_assets->trig;
     a.presentation = &presentation_service();
     a.math = flight_math_;
     a.star_tables = star_tables_;
@@ -923,7 +929,7 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
 // ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
 std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> chance) {
-    if (!ship_assets_ || !flight_math_)
+    if (!ship_part().ship_assets || !flight_math_)
         return nullptr;
     const auto models = content_->model_set("title");
     auto cockpit = load_cockpit();
@@ -931,13 +937,13 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
         return nullptr;
     screens::opening_screen::assets a;
     a.models = models;
-    a.trig = ship_assets_->trig;
+    a.trig = ship_part().ship_assets->trig;
     a.presentation = &presentation_service();
     a.later_rounding = data().rules.fight.later_rounding;
     a.math = flight_math_;
     a.star_tables = star_tables_;
     // The colours: the ships' (the catalog's US3D) under the cockpit's own.
-    a.palette = ship_assets_->palette;
+    a.palette = ship_part().ship_assets->palette;
     for (std::size_t i = 0; i < 192; ++i)
         a.palette.colors[i] = cockpit->pal->colors[i];
     if (auto pan = content_->animation("bay"); pan && pan->background)

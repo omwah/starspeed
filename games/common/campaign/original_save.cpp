@@ -149,12 +149,12 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     formats::set_sav_dword(saved, F::score, static_cast<std::uint32_t>(vars["score.total"]));
     formats::set_sav_word(saved, F::congratulated, 0,
                           static_cast<std::uint16_t>(vars[world_var::congratulated]));
-    for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
+    for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k)
         formats::set_sav_word(saved, F::spares, k,
-                              static_cast<std::uint16_t>(player_ship_.spares[k]));
-    for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
+                              static_cast<std::uint16_t>(ships().player_ship().spares[k]));
+    for (std::size_t k = 0; k < ships().player_ship().kind_counts.size(); ++k)
         saved.blocks[F::kind_counts].bytes[k] =
-            static_cast<std::uint8_t>(player_ship_.kind_counts[k]);
+            static_cast<std::uint8_t>(ships().player_ship().kind_counts[k]);
     species_bytes record_bytes(vars, this->data().program.fight_counts_in_rows);
     const std::size_t species_count = hs ? 29 : 17;
     for (std::size_t r = 0; r < species_count; ++r)
@@ -166,9 +166,9 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         for (unsigned i = 0; i < 23; ++i)
             saved.blocks[F::species_records_b].bytes[r * 23 + i] = static_cast<std::uint8_t>(
                 record_bytes.get(record_bytes.counter(static_cast<int>(r) + 2, i)));
-    for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
+    for (std::size_t k = 0; k < ships().player_ship().flash.size(); ++k)
         formats::set_sav_word(saved, F::eight_words, k,
-                              static_cast<std::uint16_t>(player_ship_.flash[k]));
+                              static_cast<std::uint16_t>(ships().player_ship().flash[k]));
     for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
         auto& b = saved.blocks[F::prices].bytes;
         std::copy(trading().prices()[row].sells.begin(), trading().prices()[row].sells.end(),
@@ -182,7 +182,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     for (std::size_t g = F::ship_group_0; g <= F::ship_group_4; ++g) {
         auto& b = saved.blocks[g].bytes;
         for (auto& v : b)
-            v = at < player_ship_.raw.size() ? player_ship_.raw[at++] : 0;
+            v = at < ships().player_ship().raw.size() ? ships().player_ship().raw[at++] : 0;
         if (g == F::ship_group_2 || g == F::ship_group_3)
             ++at;
     }
@@ -305,7 +305,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     cargo.missiles = saved->word(F::missiles);
     for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
         cargo.goods.components[item] =
-            static_cast<std::int16_t>(saved->word(F::spares, spare_cell_[item]));
+            static_cast<std::int16_t>(saved->word(F::spares, ship_part().spare_cell[item]));
     for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
         cargo.goods.resources[r] = static_cast<std::int16_t>(saved->word(F::resource_counts, r));
     world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
@@ -358,13 +358,13 @@ campaign::import_original_save(const std::filesystem::path& file) {
         }
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();
-    for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
-        player_ship_.flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
-    std::copy(ship.begin(), ship.end(), player_ship_.raw.begin());
-    for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
-        player_ship_.kind_counts[k] = saved->byte(F::kind_counts, k);
-    for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
-        player_ship_.spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
+    for (std::size_t k = 0; k < ships().player_ship().flash.size(); ++k)
+        ships().player_ship().flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
+    std::copy(ship.begin(), ship.end(), ships().player_ship().raw.begin());
+    for (std::size_t k = 0; k < ships().player_ship().kind_counts.size(); ++k)
+        ships().player_ship().kind_counts[k] = saved->byte(F::kind_counts, k);
+    for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k)
+        ships().player_ship().spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
     // What each species charges and pays.
     for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
         const auto& b = saved->blocks[F::prices].bytes;

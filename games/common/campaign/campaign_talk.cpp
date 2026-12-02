@@ -70,11 +70,16 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             // the third table's twelve and the fifth's thirteen places, the latter running past its seven).
             std::int64_t count = 0;
             for (std::size_t i = 0; i < 12; ++i)
-                if (player_ship_.raw[66 + i] != 0 && player_ship_.raw[66 + 26 + i] == 0)
+                if (ships().player_ship().raw[66 + i] != 0 &&
+                    ships().player_ship().raw[66 + 26 + i] == 0)
                     ++count;
             for (std::size_t i = 0; i < 13; ++i) {
-                const auto present = 146 + i < player_ship_.raw.size() ? player_ship_.raw[146 + i] : 0;
-                const auto fitted = 160 + i < player_ship_.raw.size() ? player_ship_.raw[160 + i] : 0;
+                const auto present = 146 + i < ships().player_ship().raw.size()
+                                         ? ships().player_ship().raw[146 + i]
+                                         : 0;
+                const auto fitted = 160 + i < ships().player_ship().raw.size()
+                                        ? ships().player_ship().raw[160 + i]
+                                        : 0;
                 if (present != 0 && fitted == 0)
                     ++count;
             }
@@ -97,12 +102,13 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             for (const auto& t : tables)
                 if (t.cleared == want_cleared)
                     for (std::size_t i = 0; i < t.count; ++i)
-                        if (player_ship_.raw[t.at + i] != 0 && player_ship_.raw[t.at + t.fitted_at + i] == 0)
+                        if (ships().player_ship().raw[t.at + i] != 0 &&
+                            ships().player_ship().raw[t.at + t.fitted_at + i] == 0)
                             ++count;
-            for (std::size_t k = 0; k < player_ship_.spares.size(); ++k) {
+            for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k) {
                 const bool cleared = k == 3 || k == 8 || k == 14 || k == 25;
                 if (cleared == want_cleared)
-                    count += player_ship_.spares[k];
+                    count += ships().player_ship().spares[k];
             }
             vars[name] = count;
             continue;
@@ -213,7 +219,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     clamp_standings(standings, data().last_species());
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
-    world_.get<variables>(player).values[world_var::panels_broken] = player_ship_.panels_broken;
+    world_.get<variables>(player).values[world_var::panels_broken] =
+        ships().player_ship().panels_broken;
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto sync = [this, mirror, player](bool after) {
@@ -224,7 +231,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player, fresh_cargo());
         auto& hold = mining_hold_of(player);
         auto& values = world_.get<variables>(player).values;
-        const ship_stores stores{cargo, hold, player_ship_.spares, spare_cell_};
+        const ship_stores stores{cargo, hold, ships().player_ship().spares, ship_part().spare_cell};
         if (after)
             mirror->store(values, stores);
         else
@@ -412,18 +419,18 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         action.starts_with("ship_strip:")) {
         exchange_ship(true);
         if (action == "ship_renew")
-            player_ship_ = new_ship_;
+            ships().player_ship() = ships().escape_ship();
         else if (action == "ship_remove_four")
-            player_ship_.surrender_set();
+            ships().player_ship().surrender_set();
         else if (action.starts_with("ship_take:")) { // (the group and the slot, joined by '.')
             const auto dot = action.find('.');
             if (dot != std::string::npos)
-                player_ship_.take(std::atoi(action.c_str() + 10),
-                                  std::atoi(action.c_str() + dot + 1));
+                ships().player_ship().take(std::atoi(action.c_str() + 10),
+                                           std::atoi(action.c_str() + dot + 1));
         } else if (action.starts_with("ship_strip:"))
-            player_ship_.strip_group(std::atoi(action.c_str() + 11));
+            ships().player_ship().strip_group(std::atoi(action.c_str() + 11));
         else
-            player_ship_.restore(std::atoi(action.c_str() + 13));
+            ships().player_ship().restore(std::atoi(action.c_str() + 13));
         // The components in the hold are spares of the engine room: they follow what became of
         // those.
         if (action == "ship_renew" || action == "ship_remove_four")
@@ -562,9 +569,9 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             return out;
         };
         std::function<std::unique_ptr<ui::screen>()> engine;
-        if (engine_ui_)
+        if (ship_part().engine_ui)
             engine = [this]() -> std::unique_ptr<ui::screen> {
-                auto room = make_engine_room(player_ship_, [this] { spares_into_hold(); });
+                auto room = make_engine_room(ships().player_ship(), [this] { spares_into_hold(); });
                 if (room) // (the hold moves into the spares only for a room that opens)
                     hold_into_spares();
                 return room;
@@ -584,11 +591,13 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
 
 std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& ship,
                                                        std::function<void()> on_leave) {
-    if (!engine_ui_)
+    if (!ship_part().engine_ui)
         return nullptr;
-    if (!engine_room_)
-        engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
-    return std::make_unique<screens::engine_room_screen>(engine_room_, ship, std::move(on_leave));
+    if (!ship_part().engine_room)
+        ship_part().engine_room =
+            std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
+    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
+                                                         std::move(on_leave));
 }
 
 void campaign::give_components(int species, int count) {
@@ -598,7 +607,7 @@ void campaign::give_components(int species, int count) {
         return;
     hold_into_spares();
     for (int i = 0; i < count; ++i)
-        player_ship_.add_spare(salvage_table_[at + (rng_.next15() & (kinds - 1))], 1);
+        ships().player_ship().add_spare(salvage_table_[at + (rng_.next15() & (kinds - 1))], 1);
     spares_into_hold();
 }
 
@@ -606,14 +615,16 @@ void campaign::hold_into_spares() {
     for (const auto p : world_.view<player_tag>())
         if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
             for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
-                player_ship_.spares[spare_cell_[item]] = static_cast<std::int16_t>(cargo->goods.components[item]);
+                ships().player_ship().spares[ship_part().spare_cell[item]] =
+                    static_cast<std::int16_t>(cargo->goods.components[item]);
 }
 
 void campaign::spares_into_hold() {
     for (const auto p : world_.view<player_tag>())
         if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
             for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
-                cargo->goods.components[item] = player_ship_.spares[spare_cell_[item]];
+                cargo->goods.components[item] =
+                    ships().player_ship().spares[ship_part().spare_cell[item]];
 }
 
 } // namespace starspeed::games::common

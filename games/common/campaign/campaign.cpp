@@ -60,7 +60,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     const auto& trading = g->content_->trading();
     g->trading().prices() = trading.prices;
     g->trading().starting_goods() = trading.starting_goods;
-    g->spare_cell_ = trading.spare_cells;
+    g->ship_part().spare_cell = trading.spare_cells;
 
     // The body font: the second of the game's fonts.
     auto fonts = g->content_->fonts("body");
@@ -152,7 +152,7 @@ void campaign::load_trade_page() {
             std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(), backdrop_name.c_str());
         return;
     }
-    a.palette = ship_assets_ ? ship_assets_->palette : *coloured->pal;
+    a.palette = ship_part().ship_assets ? ship_part().ship_assets->palette : *coloured->pal;
     for (int i = coloured->pal_first; i <= coloured->pal_last && i < 256; ++i)
         a.palette.colors[static_cast<std::size_t>(i)] =
             coloured->pal->colors[static_cast<std::size_t>(i)];
@@ -197,12 +197,12 @@ void campaign::load_engine_room() {
     if (!parts)
         return;
     auto& a = *parts;
-    if (ship_assets_)
-        a.palette = ship_assets_->palette;
+    if (ship_part().ship_assets)
+        a.palette = ship_part().ship_assets->palette;
     for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
         a.palette.colors[static_cast<std::size_t>(i)] =
             a.backdrop->pal->colors[static_cast<std::size_t>(i)];
-    engine_ui_ = std::move(a);
+    ship_part().engine_ui = std::move(a);
 }
 
 /// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.
@@ -233,7 +233,7 @@ void campaign::load_ship_assets() {
     ending_part().fourth_names = names.fourth_cluster;
     delivery_names_ = names.delivery;
     const auto& fight = content_->fight();
-    pod_home_text_ = fight.pod_needs_home;
+    ship_part().pod_home_text = fight.pod_needs_home;
     detail_text_ = fight.detail_level;
     frame_rate_text_ = fight.frame_rate;
     probe_launched_text_ = fight.probe_launched;
@@ -267,15 +267,16 @@ void campaign::load_ship_assets() {
     ending_part().layout = ending.layout;
     const auto& cockpit = content_->cockpit();
     cockpit_name_ = cockpit.picture;
-    viewer_species_ = tables.viewer.species;
-    viewer_pitch_ = tables.viewer.pitch;
+    ship_part().viewer_species = tables.viewer.species;
+    ship_part().viewer_pitch = tables.viewer.pitch;
     if (cockpit.stars)
         star_tables_ = *cockpit.stars;
     lights_ = cockpit.lights;
-    for (std::size_t i = 0; i < gauge_bars_.size() && i < cockpit.gauge_bars.size(); ++i)
-        gauge_bars_[i] = static_cast<std::uint8_t>(cockpit.gauge_bars[i]);
-    for (std::size_t i = 0; i < system_names_.size() && i < cockpit.system_names.size(); ++i)
-        system_names_[i] = cockpit.system_names[i];
+    for (std::size_t i = 0; i < ship_part().gauge_bars.size() && i < cockpit.gauge_bars.size(); ++i)
+        ship_part().gauge_bars[i] = static_cast<std::uint8_t>(cockpit.gauge_bars[i]);
+    for (std::size_t i = 0; i < ship_part().system_names.size() && i < cockpit.system_names.size();
+         ++i)
+        ship_part().system_names[i] = cockpit.system_names[i];
     for (std::size_t i = 0; i < glow_shades_.size() && i < cockpit.glow_shades.size(); ++i)
         glow_shades_[i] = cockpit.glow_shades[i];
     if (cockpit.blink)
@@ -295,7 +296,7 @@ void campaign::load_ship_assets() {
     combat_messages_[10] = fight.fleet_destroyed;
     salvage_table_ = fight.salvage;
     if (tables.new_ship)
-        player_ship_ = new_ship_ = *tables.new_ship;
+        ships().player_ship() = ships().escape_ship() = *tables.new_ship;
     if (!tables.angles->trig)
         return;
     const auto models = content_->model_set("ships");
@@ -311,7 +312,7 @@ void campaign::load_ship_assets() {
         for (int i = 0; i < 256; ++i)
             a.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
         a.title = "SHIP";
-        ship_assets_ = std::move(a);
+        ship_part().ship_assets = std::move(a);
     }
 }
 

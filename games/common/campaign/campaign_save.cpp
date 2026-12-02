@@ -124,10 +124,14 @@ nlohmann::json campaign::save_document() {
             if (in_file_order[i] == travel_part().journey_from)
                 from = static_cast<int>(i);
         nlohmann::json ship;
-        ship["raw"] = std::vector<int>(player_ship_.raw.begin(), player_ship_.raw.end());
-        ship["kinds"] = std::vector<int>(player_ship_.kind_counts.begin(), player_ship_.kind_counts.end());
-        ship["spares"] = std::vector<int>(player_ship_.spares.begin(), player_ship_.spares.end());
-        ship["flash"] = std::vector<int>(player_ship_.flash.begin(), player_ship_.flash.end());
+        ship["raw"] =
+            std::vector<int>(ships().player_ship().raw.begin(), ships().player_ship().raw.end());
+        ship["kinds"] = std::vector<int>(ships().player_ship().kind_counts.begin(),
+                                         ships().player_ship().kind_counts.end());
+        ship["spares"] = std::vector<int>(ships().player_ship().spares.begin(),
+                                          ships().player_ship().spares.end());
+        ship["flash"] = std::vector<int>(ships().player_ship().flash.begin(),
+                                         ships().player_ship().flash.end());
         ship["space"] = std::vector<int>(travelling().space_position().begin(),
                                          travelling().space_position().end());
         ship["adrift"] = travelling().ship_adrift();
@@ -185,10 +189,10 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 for (std::size_t i = 0; i < out.size(); ++i)
                     out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>((*f)[i].template get<int>());
         };
-        fill("raw", player_ship_.raw);
-        fill("kinds", player_ship_.kind_counts);
-        fill("spares", player_ship_.spares);
-        fill("flash", player_ship_.flash);
+        fill("raw", ships().player_ship().raw);
+        fill("kinds", ships().player_ship().kind_counts);
+        fill("spares", ships().player_ship().spares);
+        fill("flash", ships().player_ship().flash);
         fill("space", travelling().space_position());
         travelling().ship_adrift() = it->value("adrift", false);
         const int from = it->value("from", -1);
