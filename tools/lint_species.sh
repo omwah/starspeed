@@ -11,7 +11,7 @@ names="$here/lint/original_species_names.txt"
 allowed="$here/lint/original_species_allowed.txt"
 
 pattern=$(perl -ne 'chomp; next if /^\s*(#|$)/;
-                    if (s/^=//) { push @w, "(?<![A-Za-z])$_(?![A-Za-z])" } else { push @w, "(?<![A-Za-z])$_" }
+                    if (s/^=//) { push @w, "(?<![A-Za-z])$_(?:s|es)?(?![A-Za-z])" } else { push @w, "(?<![A-Za-z])$_" }
                     END { print join("|", @w) }' "$names")
 skip=$(perl -ne 's/\s*#.*//; next if /^\s*$/; chomp; print "$_\n"' "$allowed")
 

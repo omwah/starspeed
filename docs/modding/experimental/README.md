@@ -153,7 +153,8 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
 
 **`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster; and `events`,
 the story events the cluster runs on each leg of a journey, by name, replacing the list: `first_cluster`,
-`second_cluster` and, in Hyperspeed, `third_cluster` and `fourth_cluster`.
+`second_cluster` and, in Hyperspeed, `third_cluster` and `fourth_cluster`. These exist only in the two original
+games' modules; a pack game or a mod of another game names events its own module registers.
 
     {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
 

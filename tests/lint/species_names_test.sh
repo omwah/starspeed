@@ -36,6 +36,10 @@ sample games/common/a.cpp 'int brood_stage = 0;'
 expect fail "a species' name in an identifier"
 sample games/common/a.cpp '// The Broodmasters come back.'
 expect fail "a name with another ending, in a comment"
+sample games/common/a.cpp '// The Humans come back.'
+expect fail "a short name in the plural"
+sample games/common/a.cpp '// A fell wind.'
+expect pass "a word that only begins like a short name"
 sample engine/a.h 'enum { fel_standing };'
 expect fail "a short name in the engine"
 sample games/common/a.cpp 'int fell = 0; // the jot of it, felt'

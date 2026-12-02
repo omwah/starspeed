@@ -347,7 +347,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
         for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
             record_bytes.set(l.names[i], saved->byte(l.field, i));
     if (saved->version ==
-        3) // (what the Humans' installations have been given: every second of the extra blocks)
+        3) // (what the saved games of the first cluster have been given: every second of the extra blocks)
         for (int p = 0; p < 5; ++p) {
             const auto& given = saved->blocks[F::field_count + 2 * p + 1].bytes;
             for (std::size_t k = 0; k < given.size(); ++k)
