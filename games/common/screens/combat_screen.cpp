@@ -98,7 +98,9 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     }
     scene_view_.window = scene_window();
     attitude_.orientation = flight::identity();
-    radar_ = flight::radar(assets_.radar_tables);
+    radar_ = flight::radar(with_layout_ranges(assets_.layout, assets_.radar_tables));
+    stars_.set_size(assets_.layout.stars);
+    missile_stars_.set_size(assets_.layout.stars);
     radar_.set_field(assets_.layout.radar.w, assets_.layout.radar.h);
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
@@ -120,6 +122,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
                 at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
         glow_ = flight::palette_cycle(start, shades);
         blink_ = flight::palette_blink(assets_.blink_tables);
+        blink_.set_entries(assets_.layout.blink);
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
@@ -1556,9 +1559,7 @@ void combat_screen::apply_palettes(screen_context& ctx) {
         for (std::size_t i = 0; i < glow.size(); ++i)
             glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
         r.set_palette(assets_.layout.glow_first, glow);
-        for (const int entry :
-             {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
-              flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
+        for (const int entry : blink_.entries()) {
             if (!blink_.has(entry))
                 continue;
             const auto c = blink_.at(entry);

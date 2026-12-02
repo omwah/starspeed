@@ -228,7 +228,7 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
                   line.x1 + space_scene::centre_x, line.y1 + space_scene::centre_y,
                   static_cast<std::uint8_t>(line.colour));
     // The stars: each is a pixel, measured from the middle of the screen.
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    for (int i = 0; i < scene.stars.size(); ++i) {
         const auto star = scene.stars.at(i);
         const int x = star.x + space_scene::centre_x, y = star.y + space_scene::centre_y;
         if (x >= 0 && x < width && y >= 0 && y < height)

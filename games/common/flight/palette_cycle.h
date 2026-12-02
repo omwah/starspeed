@@ -51,6 +51,12 @@ public:
     palette_blink() = default;
     explicit palette_blink(const tables& t) : tables_(t) {}
 
+    /// The palette entries the four lights blink: the flash, the pulse, the amber sweep and the
+    /// blue sweep, in that order (the constants above unless a game's cockpit says otherwise).
+    using entry_set = std::array<int, 4>;
+    const entry_set& entries() const { return entries_; }
+    void set_entries(const entry_set& entries) { entries_ = entries; }
+
     /// One tick of the game's clock.
     void step();
 
@@ -65,6 +71,8 @@ public:
     int scroll() const { return scroll_ * 4; }
 
 private:
+    int slot(int entry) const;
+    entry_set entries_{flash_entry, pulse_entry, amber_entry, blue_entry};
     tables tables_{};
     std::uint16_t seed_ = 1234; ///< the flash's generator
     std::uint16_t count_ = 0;   ///< three steps of this per tick

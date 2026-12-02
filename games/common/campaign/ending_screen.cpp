@@ -127,7 +127,7 @@ void ending_screen::compose() {
                      static_cast<std::size_t>(x)] = v;
     };
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    for (int i = 0; i < stars_.size(); ++i) {
         const auto s = stars_.at(i);
         put(s.x * l.stars.spread + l.stars.centre.x, s.y * l.stars.spread + l.stars.centre.y,
             static_cast<std::uint8_t>(s.colour));

@@ -5,9 +5,11 @@
 // is a palette entry.
 
 #include "core/layout.h"
+#include "games/common/flight/radar.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace starspeed::games::screens {
 
@@ -38,6 +40,14 @@ struct cockpit_layout {
     cockpit_rect window{0x20, 1, 256, 106};
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
+    /// How many stars the view has (30 in the original games; at most 64).
+    int stars = 30;
+    /// How far the radar sees at its three levels, nearest first, where the game says so; none: the
+    /// ranges of the cockpit's own data (3800, 6400 and 16384 in the original games).
+    std::optional<std::array<int, 3>> radar_ranges;
+    /// The palette entries of the four blinking lights: the alarm's flash, a pulse, an amber sweep
+    /// and a blue sweep.
+    std::array<int, 4> blink{13, 16, 17, 18};
     /// The radar's field on the panel (the marks are clipped to it; its middle is the ship's).
     cockpit_rect radar{0xA1, 0x7C, 100, 75};
     /// The target's display, where the chosen target turns.
@@ -64,6 +74,8 @@ struct cockpit_layout {
     /// The crosses that show the missiles carried: two rows of four columns to a missile, the
     /// lower row (at `y` + 6) filled first from the right.
     cockpit_rect crosses{0x127, 0x31, 0x14, 10};
+    /// How many missiles stand in a row of the crosses (four units each; 5 in the original games).
+    int missiles_per_row = 5;
     /// The speed slider: the piece of the cockpit picture at (`cut_x`, `cut_y`), `w` x `h`, put in
     /// its column from `top` (at full speed) down by up to `travel`, nothing below `max_y`.
     struct slider_place {
@@ -128,6 +140,10 @@ struct cockpit_layout {
 
     friend constexpr bool operator==(const cockpit_layout&, const cockpit_layout&) = default;
 };
+
+/// The radar's tables with the ranges the layout gives (none given: `tables` as they are).
+flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
+                                         flight::radar::tables tables);
 
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();

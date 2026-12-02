@@ -1109,7 +1109,7 @@ void ship_view_screen::draw(screen_context& ctx) {
             r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
         }
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    for (int i = 0; i < stars_.size(); ++i) {
         const auto s = stars_.at(i);
         const int x = (view_width - 1) / 2 + s.x, y = (view_height - 1) / 2 + s.y;
         if (x >= 0 && x < view_width && y >= 0 && y < view_height)

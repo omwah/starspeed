@@ -1,6 +1,7 @@
 // The cockpit laid out by its record: the reader of a pack's record, every element drawn where a
 // moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
 #include "cockpit_test_assets.h"
+#include "games/common/flight/starfield.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/screens/bay_doors.h"
@@ -202,8 +203,9 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     std::stringstream text;
     text << file.rdbuf();
     const auto schema = nlohmann::json::parse(text.str());
-    const auto written =
-        nlohmann::json::parse(games::screens::write_cockpit_layout(moved_layout()));
+    auto moved = moved_layout();
+    moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
+    const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
     // Every object the record writes has the keys its schema's object names, and no other.
     const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>
         same =
@@ -831,4 +833,179 @@ TEST(cockpit_layout, a_record_that_is_there_but_cannot_be_read_stops_the_pack_na
     const auto read = games::pack::read_pack_content(files);
     ASSERT_FALSE(read);
     EXPECT_EQ(read.error().message, "layouts/cockpit.json: the disk would not give it");
+}
+
+// ---- The cockpit's counts: stars, radar ranges, blinking lights and missiles to a row ----
+
+TEST(cockpit_layout, the_original_cockpit_has_the_original_games_counts) {
+    const auto& l = games::screens::original_cockpit_layout();
+    EXPECT_EQ(l.stars, 30);
+    EXPECT_EQ(l.missiles_per_row, 5);
+    EXPECT_FALSE(l.radar_ranges.has_value());
+    EXPECT_EQ(l.blink, (std::array<int, 4>{13, 16, 17, 18}));
+    EXPECT_EQ(games::flight::starfield::count, 30);
+    // A record that gives none of them reads as the original's, and a written one reads back.
+    const auto read = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(read);
+    EXPECT_EQ(read->stars, 30);
+    auto varied = moved_layout();
+    varied.stars = 47, varied.missiles_per_row = 7, varied.radar_ranges = {{1000, 2000, 30000}};
+    varied.blink = {{40, 41, 42, 43}};
+    varied.crosses.w = 28;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, varied);
+}
+
+TEST(cockpit_layout, the_reader_refuses_counts_out_of_range_naming_the_place) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "c.json");
+        return read ? std::string() : read.error().message;
+    };
+    for (const char* bad : {R"({"stars": 0})", R"({"stars": 65})", R"({"stars": "30"})"})
+        EXPECT_NE(refused(bad).find("'stars'"), std::string::npos) << bad;
+    for (const char* bad : {R"({"missiles_per_row": 0})", R"({"missiles_per_row": 17})",
+                            R"({"missiles_per_row": 2.5})"})
+        EXPECT_NE(refused(bad).find("'missiles_per_row'"), std::string::npos) << bad;
+    for (const char* bad : {R"({"radar_ranges": [1, 2]})", R"({"radar_ranges": [0, 5, 9]})",
+                            R"({"radar_ranges": [1, 2, 40000]})", R"({"radar_ranges": 7})"})
+        EXPECT_NE(refused(bad).find("'radar_ranges'"), std::string::npos) << bad;
+    // Each further than the last.
+    EXPECT_NE(refused(R"({"radar_ranges": [5, 5, 9]})").find("'radar_ranges'"), std::string::npos);
+    EXPECT_EQ(refused(R"({"radar_ranges": [5, 6, 9]})"), "");
+    EXPECT_NE(refused(R"({"blink_entries": {"flash": 256}})").find("blink_entries"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"blink_entries": {"glow": 5}})").find("'glow'"), std::string::npos);
+    // (16 is the pulse's already.)
+    EXPECT_NE(refused(R"({"blink_entries": {"flash": 16}})").find("blink_entries"),
+              std::string::npos);
+    // Crosses must hold a row of the size asked.
+    EXPECT_NE(refused(R"({"missiles_per_row": 8, "crosses": {"x": 0, "y": 0, "w": 31, "h": 10}})")
+                  .find("32 units wide"),
+              std::string::npos);
+}
+
+TEST(cockpit_layout, the_games_radar_ranges_replace_the_cockpit_datas_and_none_leaves_them) {
+    games::flight::radar::tables given;
+    given.range = {111, 222, 333};
+    auto l = games::screens::original_cockpit_layout();
+    EXPECT_EQ(games::screens::with_layout_ranges(l, given).range, given.range);
+    l.radar_ranges = {{1000, 2000, 3000}};
+    const auto changed = games::screens::with_layout_ranges(l, given);
+    EXPECT_EQ(changed.range, (std::array<std::int16_t, 3>{1000, 2000, 3000}));
+    EXPECT_EQ(changed.box_width, given.box_width);
+}
+
+TEST(cockpit_layout, a_cockpit_has_as_many_stars_as_its_layout_says) {
+    for (const int stars : {30, 12, 64}) {
+        auto l = games::screens::original_cockpit_layout();
+        l.stars = stars;
+        auto c = cockpit_of(l, 3, 4);
+        EXPECT_EQ(c->screen->stars().size(), stars);
+        // Only that many are scattered over the view: the rest of the table is untouched.
+        int placed = 0;
+        for (int i = 0; i < games::flight::starfield::capacity; ++i)
+            placed += c->screen->stars().x[static_cast<std::size_t>(i)] != 0 ||
+                              c->screen->stars().y[static_cast<std::size_t>(i)] != 0
+                          ? 1
+                          : 0;
+        EXPECT_GT(placed, stars / 2);
+        EXPECT_LE(placed, stars);
+    }
+}
+
+TEST(cockpit_layout, the_blinking_lights_are_the_palette_entries_the_layout_names) {
+    const auto frame_of_layout = [](const cockpit_layout& l) {
+        auto c = cockpit_of(l, 3, 40);
+        render::indexed_renderer r(l.space);
+        return frame_of(*c, r);
+    };
+    const auto original = frame_of_layout(games::screens::original_cockpit_layout());
+    auto l = games::screens::original_cockpit_layout();
+    l.blink = {{40, 41, 42, 43}};
+    const auto moved = frame_of_layout(l);
+    ASSERT_TRUE(original.pal && moved.pal);
+    for (int i = 0; i < 4; ++i) {
+        const auto was = original.pal->colors[static_cast<std::size_t>(13 + (i == 0 ? 0 : 2 + i))];
+        const auto now = moved.pal->colors[static_cast<std::size_t>(40 + i)];
+        EXPECT_EQ(now.r, was.r) << i;
+        EXPECT_EQ(now.g, was.g) << i;
+        EXPECT_EQ(now.b, was.b) << i;
+    }
+}
+
+TEST(cockpit_layout, the_crosses_show_the_missiles_in_rows_of_the_size_the_layout_says) {
+    auto l = games::screens::original_cockpit_layout();
+    l.missiles_per_row = 8;
+    l.crosses = {288, 10, 32, 10};
+    cockpit_compositor c(l);
+    std::vector<std::uint8_t> panel(320 * 200, 73);
+    content::image picture;
+    picture.width = 320, picture.height = 200, picture.pixels = panel;
+    // Eleven missiles: the lower row full (eight, 32 units), three in the upper row (12 units, at
+    // its right end).
+    c.compose_panel(panel, picture, {.gun_wait = 0, .missiles = 11, .speed = 0, .fuel = 500},
+                    {73, 168, 174, 13});
+    for (int x = 288; x < 320; ++x) {
+        EXPECT_EQ(c.at(x, 17), 174) << x;                 // the lower row, lit all along
+        EXPECT_EQ(c.at(x, 11), x >= 308 ? 174 : 73) << x; // the upper, from the right
+    }
+    // The original's five to a row, in the same place, is the original's picture.
+    l.missiles_per_row = 5;
+    l.crosses = {300, 10, 20, 10};
+    cockpit_compositor five(l);
+    five.compose_panel(panel, picture, {.gun_wait = 0, .missiles = 7, .speed = 0, .fuel = 500},
+                       {73, 168, 174, 13});
+    for (int x = 300; x < 320; ++x) {
+        EXPECT_EQ(five.at(x, 17), 174) << x;
+        EXPECT_EQ(five.at(x, 11), x >= 312 ? 174 : 73) << x;
+    }
+}
+
+TEST(cockpit_layout, more_missiles_than_the_rows_hold_light_nothing_beside_the_crosses) {
+    // (A store larger than a game's two rows can show: the crosses fill and stop at their edges.)
+    auto l = games::screens::original_cockpit_layout();
+    const auto composed = [&](int missiles) {
+        cockpit_compositor c(l);
+        std::vector<std::uint8_t> panel(320 * 200, 73);
+        content::image picture;
+        picture.width = 320, picture.height = 200, picture.pixels = panel;
+        c.compose_panel(panel, picture,
+                        {.gun_wait = 0, .missiles = missiles, .speed = 0, .fuel = 500},
+                        {73, 168, 174, 13});
+        return std::vector<std::uint8_t>(c.picture().begin(), c.picture().end());
+    };
+    const auto none = composed(0), many = composed(30);
+    int lit = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            const auto at = static_cast<std::size_t>(y * 320 + x);
+            if (many[at] == none[at])
+                continue;
+            ++lit;
+            EXPECT_TRUE(x >= l.crosses.x && x < l.crosses.x + l.crosses.w && y >= l.crosses.y &&
+                        y < l.crosses.y + l.crosses.h)
+                << x << "," << y;
+        }
+    EXPECT_GT(lit, 0);
+}
+
+TEST(cockpit_layout,
+     a_radar_of_another_size_is_drawn_in_its_own_field_with_its_middle_in_the_middle) {
+    for (const auto size : {std::pair{120, 70}, std::pair{91, 60}}) {
+        auto l = games::screens::original_cockpit_layout();
+        l.radar = {100, 90, size.first, size.second};
+        ASSERT_EQ(games::screens::cockpit_layout_problem(l), "");
+        auto c = cockpit_of(l, 3, 8);
+        render::indexed_renderer r(l.space);
+        const auto frame = frame_of(*c, r);
+        // The middle range's outer ring at its left end, and the ship's mark in the middle.
+        EXPECT_EQ(ring(frame, l.radar.x, l.radar.y, l.radar.w, l.radar.h), 2)
+            << size.first << "x" << size.second;
+        EXPECT_EQ(pixel(frame, l.radar.x + (l.radar.w - 1) / 2, l.radar.y + (l.radar.h - 1) / 2),
+                  2);
+        // Nothing of it outside its field.
+        EXPECT_EQ(pixel(frame, l.radar.x - 1, l.radar.y + (l.radar.h - 1) / 2 + 4), 0x55);
+    }
 }

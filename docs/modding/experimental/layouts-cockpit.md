@@ -41,6 +41,12 @@ window they stream about its middle.
 
 ## What stays as it is
 
+- `stars` (30 in the original games, at most 64) is how many stars the view has; `radar_ranges` (three whole numbers,
+  each further than the last; left out, the cockpit's own data gives them) is how far the radar sees at its three levels;
+  `blink_entries` (`flash`, `pulse`, `amber`, `blue`; 13, 16, 17 and 18 in the original games) names the four palette
+  entries that blink, which must differ; `missiles_per_row` (5 in the original games, at most 16) is how many missiles
+  stand in a row of the crosses, which must then be four units wide for each. The two rows hold twice that many; more
+  missiles than they hold light nothing beside them.
 - The radar's rings and marks are the original's at their size: a field larger than 100 x 75 has them in its middle.
 - The sight, the bracket and the beams keep their shapes; the sight is at the window's middle.
 - The doors' picture is split and slid apart as the original's is (at its columns 154 and 166).

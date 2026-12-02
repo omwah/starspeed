@@ -19,6 +19,9 @@ using json = nlohmann::json;
 constexpr int most_units = 4096;
 /// The stars' field is kept in 64ths of a unit in 16 bits: at most this many units each way.
 constexpr int most_star_field = 511;
+/// The most stars a view may have (the starfield's capacity), missiles to a row of the crosses, and
+/// the farthest the radar may see.
+constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_range = 32767;
 
 /// Reads one file's values, keeping the first thing that is wrong.
 class reader {
@@ -159,11 +162,13 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
 }
 
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
-    if (!in.keys(at,
-                 {"space", "shape", "window", "star_field", "radar", "display", "hull_bar",
-                  "message", "meter", "crosses", "slider", "fuel", "glow_first", "sight_colour",
-                  "glare_colour", "doors", "missile", "plain"},
-                 ""))
+    if (!in.keys(
+            at,
+            {"space",      "shape",        "window",        "star_field",      "radar",   "display",
+             "hull_bar",   "message",      "meter",         "crosses",         "slider",  "fuel",
+             "glow_first", "sight_colour", "glare_colour",  "doors",           "missile", "plain",
+             "stars",      "radar_ranges", "blink_entries", "missiles_per_row"},
+            ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
         return false;
@@ -184,6 +189,32 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         !in.colour(at, "glare_colour", l.glare_colour, "") ||
         !in.pair(at, "doors", -most_units, most_units, l.doors_x, l.doors_y, ""))
         return false;
+    if (!in.number(at, "stars", 1, starfield_capacity, l.stars, "") ||
+        !in.number(at, "missiles_per_row", 1, most_missiles_per_row, l.missiles_per_row, ""))
+        return false;
+    if (const auto r = at.find("radar_ranges"); r != at.end()) {
+        std::array<int, 3> ranges{};
+        if (!r->is_array() || r->size() != 3)
+            return in.fail("", "'radar_ranges' must be three whole numbers, nearest first");
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto& value = (*r)[i];
+            if (!value.is_number_integer() || value.get<long long>() < 1 ||
+                value.get<long long>() > most_radar_range)
+                return in.fail("", "'radar_ranges' must be three whole numbers from 1 to " +
+                                       std::to_string(most_radar_range) +
+                                       ", each further than the last");
+            ranges[i] = value.get<int>();
+        }
+        l.radar_ranges = ranges;
+    }
+    if (const auto b = at.find("blink_entries"); b != at.end()) {
+        if (!in.keys(*b, {"flash", "pulse", "amber", "blue"}, "blink_entries") ||
+            !in.number(*b, "flash", 0, 255, l.blink[0], "blink_entries") ||
+            !in.number(*b, "pulse", 0, 255, l.blink[1], "blink_entries") ||
+            !in.number(*b, "amber", 0, 255, l.blink[2], "blink_entries") ||
+            !in.number(*b, "blue", 0, 255, l.blink[3], "blink_entries"))
+            return false;
+    }
     if (const auto h = at.find("hull_bar"); h != at.end()) {
         auto& b = l.hull_bar;
         if (!in.keys(*h, {"y", "middle", "clear_from", "clear_to", "whole_colour", "left_colour"},
@@ -280,10 +311,22 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return outside("'message.clear'");
     if (!inside(l.meter, w, h))
         return outside("'meter'");
-    // (The crosses are drawn four units to a missile, five to a row, in two rows four high and
-    // six apart: their place holds that much.)
-    if (l.crosses.w < 20 || l.crosses.h < 10)
-        return "'crosses' must be at least 20 units wide and 10 high (two rows of five missiles)";
+    // (The crosses are drawn four units to a missile, five to a row in the original games, in two
+    // rows four high and six apart: their place holds that much.)
+    if (l.crosses.w < 4 * l.missiles_per_row || l.crosses.h < 10)
+        return "'crosses' must be at least " + std::to_string(4 * l.missiles_per_row) +
+               " units wide and 10 high (two rows of " +
+               (l.missiles_per_row == 5 ? "five" : std::to_string(l.missiles_per_row)) +
+               " missiles)";
+    if (l.stars < 1 || l.stars > starfield_capacity)
+        return "'stars' must be from 1 to " + std::to_string(starfield_capacity);
+    if (l.radar_ranges && !((*l.radar_ranges)[0] < (*l.radar_ranges)[1] &&
+                            (*l.radar_ranges)[1] < (*l.radar_ranges)[2]))
+        return "'radar_ranges' must each be further than the last";
+    for (std::size_t i = 0; i < l.blink.size(); ++i)
+        for (std::size_t j = i + 1; j < l.blink.size(); ++j)
+            if (l.blink[i] == l.blink[j])
+                return "'blink_entries' must be four different palette entries";
     if (!inside(l.crosses, w, h))
         return outside("'crosses'");
     const auto& s = l.slider;
@@ -372,6 +415,12 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                       {"colour", l.message.colour}};
     out["meter"] = rect_json(l.meter);
     out["crosses"] = rect_json(l.crosses);
+    out["missiles_per_row"] = l.missiles_per_row;
+    out["stars"] = l.stars;
+    if (l.radar_ranges)
+        out["radar_ranges"] = *l.radar_ranges;
+    out["blink_entries"] = {
+        {"flash", l.blink[0]}, {"pulse", l.blink[1]}, {"amber", l.blink[2]}, {"blue", l.blink[3]}};
     out["slider"] = {{"x", l.slider.x},
                      {"top", l.slider.top},
                      {"w", l.slider.w},

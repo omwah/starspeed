@@ -148,7 +148,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         window_backdrop(l, panel_.get(), assets_.instruments, assets_.backdrop);
     // The stars still in the dark view.
     const int w = l.window.w, h = l.window.h;
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    for (int i = 0; i < stars_->size(); ++i) {
         const auto s = stars_->at(i);
         const auto plot = [&](int x, int y) {
             x += (w - 1) / 2, y += (h - 1) / 2;

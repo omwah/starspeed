@@ -9,6 +9,20 @@
     "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
     "window": {"description": "The 3D view out of the ship (default x 32, y 1, w 256, h 106); the sight is at its middle.", "$ref": "#/$defs/rect"},
     "star_field": {"description": "Where the stars of a view wrap: the last column and row of their field (default [255, 105]; at most 511 each).", "type": "array", "prefixItems": [{"$ref": "#/$defs/star"}, {"$ref": "#/$defs/star"}], "minItems": 2, "maxItems": 2},
+    "stars": {"description": "How many stars the view has (default 30, the original games'; at most 64).", "type": "integer", "minimum": 1, "maximum": 64},
+    "radar_ranges": {"description": "How far the radar sees at its three levels, nearest first, each further than the last (default: the cockpit's own data, 3800, 6400 and 16384 in the original games).", "type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 32767}, "minItems": 3, "maxItems": 3},
+    "blink_entries": {
+      "description": "The palette entries of the four blinking lights (default 13, 16, 17 and 18); four different entries.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "flash": {"description": "The alarm's flash (default 13).", "$ref": "#/$defs/colour"},
+        "pulse": {"description": "The blue and white pulse (default 16).", "$ref": "#/$defs/colour"},
+        "amber": {"description": "The amber sweep (default 17).", "$ref": "#/$defs/colour"},
+        "blue": {"description": "The blue sweep (default 18).", "$ref": "#/$defs/colour"}
+      }
+    },
+    "missiles_per_row": {"description": "How many missiles stand in a row of the crosses (default 5, the original games'; at most 16); `crosses` must be four units wide for each.", "type": "integer", "minimum": 1, "maximum": 16},
     "radar": {"description": "The radar's field (default x 161, y 124, w 100, h 75); its middle is the ship's place.", "$ref": "#/$defs/rect"},
     "display": {"description": "The target's display (default x 60, y 124, w 100, h 75).", "$ref": "#/$defs/rect"},
     "hull_bar": {

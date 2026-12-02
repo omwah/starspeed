@@ -160,7 +160,7 @@ void space_scene::streak_stars() {
                                      env_.frame_rate, screen_width - 1, screen_height - 1,
                                      screen_width - 1, screen_height - 1);
     const auto pixels = [](i16 v) { return v < 0 ? -((-v) >> 6) : (v >> 6); };
-    for (int i = 0; i < flight::starfield::count; ++i) {
+    for (int i = 0; i < stars.size(); ++i) {
         const auto& m = moves[static_cast<std::size_t>(i)];
         streaks.push_back({pixels(m.from_x), pixels(m.from_y), pixels(m.to_x), pixels(m.to_y),
                            stars.colour[static_cast<std::size_t>(i)]});

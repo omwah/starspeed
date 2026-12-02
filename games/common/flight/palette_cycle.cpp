@@ -20,20 +20,14 @@ namespace {
 // The flash picks one of four EGA colours: light red, red, light red and yellow.
 constexpr palette_blink::colour flash_colours[4] = {
     {63, 21, 21}, {42, 0, 0}, {63, 21, 21}, {63, 63, 21}};
-int slot(int entry) {
-    switch (entry) {
-    case palette_blink::flash_entry:
-        return 0;
-    case palette_blink::pulse_entry:
-        return 1;
-    case palette_blink::amber_entry:
-        return 2;
-    case palette_blink::blue_entry:
-        return 3;
-    }
+} // namespace
+
+int palette_blink::slot(int entry) const {
+    for (std::size_t i = 0; i < entries_.size(); ++i)
+        if (entries_[i] == entry)
+            return static_cast<int>(i);
     return -1;
 }
-} // namespace
 
 void palette_blink::step() {
     seed_ = static_cast<std::uint16_t>(seed_ * 5 + 1);

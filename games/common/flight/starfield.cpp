@@ -24,7 +24,7 @@ int pixels(i16 v) {
 } // namespace
 
 void starfield::scatter(core::rng& rng, const tables& t, int width, int height) {
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < size_; ++i) {
         const auto k = static_cast<std::size_t>(i);
         x[k] = random_spot(rng, width);
         y[k] = random_spot(rng, height);
@@ -44,7 +44,7 @@ void starfield::step(const flight_math& math, core::rng& rng, const tables& t, c
     const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
     const i16 sine = math.sin(static_cast<std::uint16_t>(m.roll));
     const i16 cosine = math.cos(static_cast<std::uint16_t>(m.roll));
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < size_; ++i) {
         const auto k = static_cast<std::size_t>(i);
         if (m.odd_only && i % 2 == 0)
             continue;
@@ -86,7 +86,7 @@ void starfield::step(const flight_math& math, core::rng& rng, const tables& t, c
     }
 }
 
-std::array<starfield::run, starfield::count>
+std::array<starfield::run, starfield::capacity>
 starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, int field_width,
                    int field_height, int window_width, int window_height) {
     const i16 push = t.speeds[static_cast<std::size_t>((speed + 9) / 10) % t.speeds.size()];
@@ -94,8 +94,8 @@ starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, 
     field_height = std::min(field_height, most_field);
     const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
     const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
-    std::array<run, count> out{};
-    for (int i = 0; i < count; ++i) {
+    std::array<run, capacity> out{};
+    for (int i = 0; i < size_; ++i) {
         const auto k = static_cast<std::size_t>(i);
         auto& r = out[k];
         r.to_x = x[k], r.to_y = y[k];
