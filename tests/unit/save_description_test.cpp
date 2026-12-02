@@ -168,6 +168,7 @@ TEST(save_description, a_count_or_a_price_of_an_item_the_game_has_not_is_refused
     g.game->start_new_game(1);
     trade->prices()[0].sells[0] = 2; // (a row that has changed is saved)
     const auto doc = g.saved();
+    const auto hash_now = g.game->state_hash();
     const auto refused = [&](auto change) {
         auto bad = doc;
         change(bad);
@@ -193,6 +194,14 @@ TEST(save_description, a_count_or_a_price_of_an_item_the_game_has_not_is_refused
               std::string::npos);
     EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["buys"].erase("ice"); }).find("ice"),
               std::string::npos);
+    // (A refused load changes nothing, even when the price row is read last.)
+    trade->prices()[0].sells[0] = 3;
+    const auto changed = g.game->state_hash();
+    EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["sells"]["gem"] = 1; }).find("gem"),
+              std::string::npos);
+    EXPECT_EQ(g.game->state_hash(), changed);
+    EXPECT_EQ(trade->prices()[0].sells[0], 3);
+    EXPECT_NE(changed, hash_now);
 }
 
 TEST(save_description, a_game_of_other_items_refuses_the_saved_game_and_says_what_differs) {

@@ -112,7 +112,7 @@ TEST(save_sections, a_module_registers_a_section_and_the_game_writes_and_reads_i
     ASSERT_EQ(g.load(doc), "");
     EXPECT_EQ(counter->count, 7);
     EXPECT_EQ(counter->note, "seven");
-    EXPECT_EQ(counter->reads, 1);
+    EXPECT_GE(counter->reads, 1); // (also tried once before the game is touched)
     EXPECT_EQ(counter->read_version, 2);
     // The saved game's hash has the section in it.
     const auto before = g.game().state_hash();
@@ -207,7 +207,12 @@ TEST(save_sections, a_section_that_cannot_read_what_it_holds_refuses_the_load_an
     g.game().begin_new_game(1);
     auto doc = g.save();
     doc["sections"]["tally.count"]["data"] = {{"count", "many"}};
+    counter->count = 5;
+    const auto hash = g.game().state_hash();
     const auto refused = g.load(doc);
+    // (A refused load changes nothing: the game is as it was.)
+    EXPECT_EQ(counter->count, 5);
+    EXPECT_EQ(g.game().state_hash(), hash);
     EXPECT_NE(refused.find("tally.count"), std::string::npos) << refused;
     EXPECT_NE(refused.find("not a whole number"), std::string::npos) << refused;
 }

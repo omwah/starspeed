@@ -367,6 +367,63 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                          [&](const save::mod_record& m) { return m.id == saved.id; }))
             std::fprintf(stderr, "warning: this game was saved with the mod '%s', which is not loaded\n",
                          saved.id.c_str());
+    // Everything that can fail is read into temporaries first, so a refused load changes nothing.
+    std::vector<std::optional<trade::price_row>> price_rows;
+    if (const auto it = doc->find("prices");
+        it != doc->end() && it->is_object() && has_subsystem(subsystem_names::trade)) {
+        price_rows.resize(trading().prices().size());
+        for (std::size_t row = 0; row < price_rows.size(); ++row) {
+            const auto f = it->find(std::to_string(row));
+            if (f != it->end() && f->is_object()) { // (by the ids of the game's items)
+                auto parsed = price_row_from_ids(*f, *data().items);
+                if (!parsed)
+                    return fail(errc::invalid, "saved prices, row " + std::to_string(row) + ": " +
+                                                   parsed.error().message);
+                price_rows[row] = std::move(*parsed);
+                continue;
+            }
+            if (f == it->end() || !f->is_array() || f->size() != 2 * data().items->size())
+                continue;
+            std::vector<std::uint8_t> bytes;
+            for (const auto& v : *f)
+                bytes.push_back(static_cast<std::uint8_t>(v.get<int>()));
+            if (auto parsed = trade::price_row::from_bytes(bytes, *data().items))
+                price_rows[row] = *parsed;
+        }
+    }
+    std::optional<combat::declared_ship> declared_read;
+    if (const auto it = doc->find("ship");
+        it != doc->end() && it->is_object() && has_subsystem(subsystem_names::ship)) {
+        if (const auto* const own = ships().player_model().declared()) {
+            const auto saved = it->find("declared");
+            auto read = saved == it->end()
+                            ? core::result<combat::declared_ship>(fail(
+                                  errc::invalid, "the saved game has no ship of this game's shape"))
+                            : combat::read_ship(own->layout, saved->dump());
+            if (!read)
+                return fail(errc::invalid, read.error().message);
+            declared_read = std::move(*read);
+        }
+    }
+    if (const auto* const sections = module_sections()) {
+        // Each section is tried on what it holds now and put back, so that one that cannot read
+        // what it is given refuses the load before the game is touched.
+        for (const auto& section : sections->all()) {
+            const auto held = doc->contains("sections")
+                                  ? doc->at("sections").find(std::string(section->name()))
+                                  : doc->end();
+            if (!doc->contains("sections") || held == doc->at("sections").end())
+                continue;
+            const auto before = section->write();
+            const auto why = section->read(held->at("data"), held->at("version").get<int>());
+            if (!section->read(before, section->version()).empty())
+                section->reset();
+            if (!why.empty())
+                return fail(errc::invalid, "the saved game's section '" +
+                                               std::string(section->name()) +
+                                               "' cannot be read: " + why);
+        }
+    }
     forget_game();
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);
@@ -381,14 +438,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         if (!has_subsystem(subsystem_names::ship)) {
             // (A game without a ship has none to read: what a saved game holds of one is dropped.)
         } else if (auto* const own = ships().player_model().declared()) {
-            const auto saved = it->find("declared");
-            auto read = saved == it->end()
-                            ? core::result<combat::declared_ship>(fail(
-                                  errc::invalid, "the saved game has no ship of this game's shape"))
-                            : combat::read_ship(own->layout, saved->dump());
-            if (!read)
-                return fail(errc::invalid, read.error().message);
-            *own = std::move(*read);
+            *own = std::move(*declared_read);
         } else {
             fill("raw", ships().player_ship().raw);
             fill("kinds", ships().player_ship().kind_counts);
@@ -405,26 +455,9 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         }
     }
     // (A save without them has the program's prices, which `forget_game` has put back.)
-    if (const auto it = doc->find("prices");
-        it != doc->end() && it->is_object() && has_subsystem(subsystem_names::trade))
-        for (std::size_t row = 0; row < trading().prices().size(); ++row) {
-            const auto f = it->find(std::to_string(row));
-            if (f != it->end() && f->is_object()) { // (by the ids of the game's items)
-                auto parsed = price_row_from_ids(*f, *data().items);
-                if (!parsed)
-                    return fail(errc::invalid, "saved prices, row " + std::to_string(row) + ": " +
-                                                   parsed.error().message);
-                trading().prices()[row] = std::move(*parsed);
-                continue;
-            }
-            if (f == it->end() || !f->is_array() || f->size() != 2 * data().items->size())
-                continue;
-            std::vector<std::uint8_t> bytes;
-            for (const auto& v : *f)
-                bytes.push_back(static_cast<std::uint8_t>(v.get<int>()));
-            if (auto parsed = trade::price_row::from_bytes(bytes, *data().items))
-                trading().prices()[row] = *parsed;
-        }
+    for (std::size_t row = 0; row < price_rows.size(); ++row)
+        if (price_rows[row])
+            trading().prices()[row] = *price_rows[row];
     drop_left_out_components();
     if (const auto* const sections = module_sections()) {
         // (`forget_game` has put every section as a new game has it; those the saved game holds are
