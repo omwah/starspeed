@@ -98,3 +98,15 @@ gives no list of items has the original games' ids (`component_0` and so on). Sc
 
 A pack's game has the arithmetic of angles the fights, the flight and the models use worked out in code, the same on
 every platform; it gives no file for them.
+
+## content/ship_stats.json
+
+The book of the species' ships (the same text form the original games' ship tables use) is
+given as the text of `content/ship_stats.json`; a bad one stops the launcher, naming the file.
+
+## scenes/<name>.json: a flip-book scene
+
+A scene of frames shown in turn, with the palette picture that holds them in `scenes/`; see
+`schemas/flipbook_scene.schema.json`. A conversation or the ending shows it as it shows an
+original's scene. The picture's colour 0 is clear; `loop` names the frames in order and
+`ticks_a_frame` how long each stays.

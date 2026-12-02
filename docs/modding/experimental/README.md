@@ -234,7 +234,7 @@ The layout records a game's content may give, one page each:
 - [the conversation](layouts-talk.md) (`layouts/talk.json`)
 - [the trading page](layouts-trade.md) (`layouts/trade.json`)
 - [the list of items](items.md) (`rules/items.json`)
-- [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`)
+- [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 

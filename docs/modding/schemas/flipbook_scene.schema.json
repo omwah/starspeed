@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flip-book scene",
+  "description": "A scene of frames shown in turn, in scenes/<name>.json of a pack, with its picture beside it. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["picture", "at", "frames", "loop", "ticks_a_frame"],
+  "properties": {
+    "kind": {"description": "Only \"speaker\" (a note: a terrain is a picture, not a flip-book).", "const": "speaker"},
+    "speaker": {"description": "A note; not used.", "type": "string"},
+    "species": {"description": "A note; not used.", "type": "integer", "minimum": 0, "maximum": 1000},
+    "terrain": {"description": "A note; not used.", "type": "string"},
+    "space": {"description": "The size of the scene's picture, in units (default: the size of the frames' picture).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}},
+    "frame_size": {"description": "A note; not used.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}},
+    "picture": {"description": "The plain name of a palette picture in scenes/ that holds the frames; its colour 0 is clear.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "at": {"description": "Where the frames' top left corners are put on the scene's picture.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+    "frames": {
+      "description": "The rectangles of the picture that are the frames: x, y, width, height.",
+      "type": "array", "minItems": 1, "maxItems": 250,
+      "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": 0, "maximum": 16384}}
+    },
+    "loop": {"description": "The order the frames are shown in, by their places in 'frames', over and over.", "type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "integer", "minimum": 0, "maximum": 249}},
+    "ticks_a_frame": {"description": "How many ticks of the game's clock each entry of the loop is shown for.", "type": "integer", "minimum": 1, "maximum": 255}
+  }
+}

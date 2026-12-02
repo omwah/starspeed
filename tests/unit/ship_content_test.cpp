@@ -1,6 +1,7 @@
 // What a pack gives of the tables a fight is made from: the boxes shots are tested against, as
 // lists.
 #include "games/common/combat/combat.h"
+#include "games/common/combat/ship_stats.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/present/mesh_painter.h"
@@ -404,6 +405,37 @@ TEST(ship_tables, a_pack_has_the_angle_arithmetic_worked_out_in_code) {
     EXPECT_EQ(ships.angles->trig->sin(0x4000), 32767);
     EXPECT_LT(std::abs(ships.angles->trig->sin(0)), 64); // (the original's own table is not exact)
     EXPECT_EQ(ships.flight_math->sin(0x4000), ships.angles->trig->sin(0x4000));
+}
+
+// ------------------------------------------------------------------------------- ship stats
+
+TEST(ship_stats_file, a_pack_gives_the_book_of_its_species_ships_and_a_bad_one_stops_it) {
+    constexpr const char* book =
+        R"({"kite": {"fighter": {"hull": 120, "top_speed": 30, "radius": 9, "starts_at_top_speed": true}}})";
+    vfs::vfs files;
+    files.mount("pack", pack_source({{"content/ship_stats.json", book}}));
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content) << content.error().message;
+    const auto& text = (*content)->ships().ship_stats;
+    ASSERT_FALSE(text.empty());
+    const auto read = games::combat::stats_book::from_text(text);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->at("kite", "fighter").hull, 120);
+    EXPECT_TRUE(read->at("kite", "fighter").starts_at_top_speed);
+    // No file: no book.
+    vfs::vfs none;
+    none.mount("pack", pack_source());
+    const auto empty = games::pack::read_pack_content(none);
+    ASSERT_TRUE(empty);
+    EXPECT_TRUE((*empty)->ships().ship_stats.empty());
+    // A field the book does not know stops the pack, naming the file.
+    vfs::vfs bad;
+    bad.mount("pack", pack_source({{"content/ship_stats.json",
+                                    R"({"kite": {"fighter": {"colour": 1}}})"}}));
+    const auto refused = games::pack::read_pack_content(bad);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("content/ship_stats.json: "), std::string::npos)
+        << refused.error().message;
 }
 
 // ---------------------------------------------------------------------------- starting goods

@@ -12,6 +12,7 @@
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/cockpit_content_json.h"
 #include "games/common/supply/dialogue_json.h"
+#include "games/common/supply/flipbook_scene.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
 #include "games/common/supply/starting_goods_json.h"
@@ -262,6 +263,16 @@ public:
                 return std::unexpected(read.error());
             trade_.starting_goods = std::move(*read);
         }
+        // The book of the species' ships (the numbers their makers read).
+        const std::string stats_path = "content/ship_stats.json";
+        auto stats = text_at(stats_path);
+        if (!stats)
+            return std::unexpected(stats.error());
+        if (*stats) {
+            if (const auto book = combat::stats_book::from_text(**stats); !book)
+                return core::fail(book.error().code, stats_path + ": " + book.error().message);
+            ships_.ship_stats = **stats;
+        }
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);
         if (!text || !*text)
@@ -418,8 +429,23 @@ public:
             return nullptr;
         return std::make_shared<const content::image>(std::move(*image));
     }
-    std::shared_ptr<const formats::pan_file> animation(std::string_view) const override {
-        return nullptr;
+    /// A scene of the pack: a flip-book in `scenes/<name>.json` with the picture it names beside
+    /// it (see `read_flipbook_scene`); null if there is none or it is bad.
+    std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
+        if (!safe(name))
+            return nullptr;
+        const std::string path = "scenes/" + std::string(name) + ".json";
+        const auto text = text_at(path);
+        if (!text || !*text)
+            return nullptr;
+        auto scene = supply::read_flipbook_scene(
+            **text, path, [this](const std::string& file) -> core::result<content::image> {
+                const auto bytes = files_.read("scenes/" + file);
+                if (!bytes)
+                    return std::unexpected(bytes.error());
+                return formats::decode_png(*bytes);
+            });
+        return scene ? std::make_shared<const formats::pan_file>(std::move(*scene)) : nullptr;
     }
     /// The stand-in catalogue of the meshes the pack lists for the set (`models/<set>.json`); null
     /// if it lists none or the list is bad.
