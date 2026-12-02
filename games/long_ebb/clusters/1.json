@@ -1,0 +1,9 @@
+{"systems": [
+  {"name": "Harbour", "position": [120, 110, 20], "species": 5, "kind": "home", "surveyed": true, "visited": true, "deposits": [null, null, null, null, null, null, null, null, null, null, null]},
+  {"name": "Margin", "position": [95, 70, 10], "species": 2, "kind": "colony", "surveyed": true, "visited": false, "deposits": [null, null, null, null, null, null, null, null, null, null, null]},
+  {"name": "Lectern", "position": [60, 40, 35], "species": 2, "kind": "home", "surveyed": true, "visited": false, "deposits": [null, null, null, null, null, null, null, null, null, null, null]},
+  {"name": "Anvil", "position": [210, 60, 25], "species": 3, "kind": "home", "surveyed": true, "visited": false, "deposits": [{"type": 0}, null, null, null, null, null, null, null, null, null, null]},
+  {"name": "Slag", "position": [235, 105, 5], "species": 3, "kind": "colony", "surveyed": true, "visited": false, "deposits": [{"type": 0}, {"type": 0}, {"type": 0}, {"type": 0}, null, null, null, null, null, null, null]},
+  {"name": "Shepherd", "position": [170, 170, 30], "species": 4, "kind": "home", "surveyed": true, "visited": false, "deposits": [null, null, null, null, null, null, null, null, null, null, null]},
+  {"name": "Lowwater", "position": [40, 165, 15], "kind": "empty", "surveyed": true, "visited": false, "deposits": [{"type": 0}, {"type": 0}, {"type": 0}, {"type": 0}, {"type": 0}, null, null, null, null, null, null]}
+]}

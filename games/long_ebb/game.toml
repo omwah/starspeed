@@ -1,0 +1,16 @@
+# The Long Ebb: a game made of files, run by its own module (games/long_ebb/*.cpp).
+id = "long-ebb"
+name = "The Long Ebb"
+api = 1
+module = "starspeed.long_ebb"
+# The game's rules are still the program's own until the rule files (rules/*.json) are written; the
+# game then says `own_rules = true`.
+own_rules = false
+subsystems = ["chart", "travel", "ship", "fights", "trade", "mining", "talks", "ending"]
+
+# The picture is 1920 by 1080 in true colour. A screen laid out in 960 by 540 units is drawn 2
+# pixels to a unit, one laid out in 1920 by 1080 units 1 pixel to a unit.
+[display]
+width = 1920
+height = 1080
+truecolour = true

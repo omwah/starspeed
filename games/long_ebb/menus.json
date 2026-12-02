@@ -1,0 +1,17 @@
+{
+  "first": "main_menu",
+  "pages": {
+    "main_menu": {
+      "space": [960, 540],
+      "shape": "square",
+      "background": "title",
+      "lines": {"x": 20, "y": 170, "width": 220, "step": 30},
+      "choices": [
+        {"label": "New game", "action": "new_game", "cluster": 1},
+        {"label": "Load game", "action": "load_game"},
+        {"label": "Settings", "action": "settings"},
+        {"label": "Quit", "action": "quit"}
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@
 #include "games/common/pack/pack_module.h"
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
+#include "games/long_ebb/long_ebb_module.h"
 
 namespace starspeed::games {
 
@@ -12,6 +13,7 @@ std::span<const builtin_module> builtin_modules() {
         {pack::pack_module_id, pack::load_module},
         {lightspeed::module_id, lightspeed::load_module},
         {hyperspeed::module_id, hyperspeed::load_module},
+        {long_ebb::module_id, long_ebb::load_module, true},
     };
     return modules;
 }

@@ -1,0 +1,23 @@
+{
+  "space": [960, 540],
+  "shape": "square",
+  "steps": [
+    {"sound": "music.title"},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "Seven suns sit in a fold of dust called the Shoal.", "x": 480, "y": 490, "colour": 250, "align": "centre"},
+    {"input": 280},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "Every nine centuries the Ebb crosses it,", "x": 480, "y": 490, "colour": 250, "align": "centre"},
+    {"input": 210},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "and stills every drive for a hundred years.", "x": 480, "y": 490, "colour": 250, "align": "centre"},
+    {"input": 210},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "It arrives in forty days.", "x": 480, "y": 490, "colour": 250, "align": "centre"},
+    {"input": 280}
+  ]
+}

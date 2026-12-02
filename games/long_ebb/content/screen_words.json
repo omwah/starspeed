@@ -1,0 +1,4 @@
+{
+  "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
+                  "That is not a saved game.", "", "The game could not be saved."]
+}

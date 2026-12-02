@@ -18,6 +18,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a con
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
@@ -67,7 +68,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

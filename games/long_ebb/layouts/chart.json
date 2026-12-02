@@ -1,0 +1,18 @@
+{
+  "space": [960, 540],
+  "shape": "square",
+  "view": {"x": 64, "y": 12, "width": 832, "height": 330},
+  "centre": {"x": 416, "y": 165},
+  "bar": {"x": 180, "y": 352, "width": 600, "colour": 250},
+  "fuel_required": {"x": 690, "y": 400, "colour": 250},
+  "fuel_onboard": {"x": 690, "y": 424, "colour": 250},
+  "clear_colour": 1,
+  "marks": {"course": 250, "track": 247, "chosen": 252, "box_half": 6},
+  "plain": {
+    "title": {"x": 40, "y": 30, "words": "THE SHOAL"},
+    "list": {"x": 40, "y": 100, "bottom": 460, "step": 28},
+    "help": {"x": 40, "y": 490, "words": "UP DOWN CHOOSE   ESC BACK"},
+    "chosen_mark": "> ",
+    "other_mark": "  "
+  }
+}

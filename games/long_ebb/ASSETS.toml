@@ -1,0 +1,965 @@
+# Every file of this game, with the script that made it (or "hand-written"), its SHA-256 and its licence.
+# Written by tools/assets_ledger.py from ledger/*.toml and the rules in that script; read by
+# `starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml`.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0", "MIT"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "d57f7577a0347684769cc400049121115451470bfd5d2d358df6800e8b59c5cb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "f65635d556a2988e4273f4bb23bb4e05fd6b16e76a8268589d77e205882a74a5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/deal.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py deal"
+sha256 = "fbfeff42cefccf5f92513d83273d14654f56249acb5a4b700a0334d33d7c9091"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/ebb.wav"
+generator = "tools/tune.py"
+command = "python3 tools/tune.py --render"
+inputs = ["tools/bank.py"]
+sha256 = "c1c06059b7f4a1371980cb94e880283b6f340133beab69c6d48ddbd631bc240e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/explosion.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py explosion"
+seed = 41
+sha256 = "7013fbe8ab3e5d0252bd8d4f3515b30b77a485b5bc116e87858654da5092f15b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hail.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hail"
+sha256 = "ae4c2a978019667329c2d081607d7197dfc7c0bb0e7ef5300253b8241f1a1abf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hit_given.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hit_given"
+seed = 37
+sha256 = "e80bd0728dec28239c9c54841b112563b04293a12f60acf41b946c963eb6e3d2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/hit_taken.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py hit_taken"
+seed = 23
+sha256 = "d824ce9ac47a59da503b3b9e0a415fb76620a90b2172926e6d1f2d862c64019e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/lance.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py lance"
+seed = 11
+sha256 = "bd3420633dbeb1c11a7a866960af5dbd90df62fa45d93d4253056887d0903c2c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/launch.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py launch"
+seed = 53
+sha256 = "3e057a6826c93b30bb756cdffd536dc1ee04e26b7fe99d2e6cbfc7644efa0ef8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_confirm.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py menu_confirm"
+sha256 = "bb145f4e33e10ddad26a36bd6017b7e97e7744f1bb10acff1323a8650290ec29"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_move.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py menu_move"
+sha256 = "18ae83cfc1ad070c3d948ebf5bb92e88a188c47b3e003ed9ede5af3ff98f6a83"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "366fa993cc7256d4fc966b6e71a87711edfcc879180bd743bf5d163e5c0aa628"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "3f45ee3a183088a7c8be33cca218bc2a6b716dc7992a028d6071b032fc0137ea"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/ships.json"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "2142df374b91e7eb89ea3d3361cad51486ba3c4dd327aeb36d4f22b6fd990eb9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "cues.json"
+generator = "tools/cues_merge.py"
+command = "python3 tools/cues_merge.py"
+inputs = ["tools/cues.fragment.json"]
+sha256 = "19c75e4f7912636652cdc76721d1817d67c47720cd3050c73c92f48d4cbd7cae"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/orrow.json"
+generator = "hand-written"
+inputs = ["words/orrow.json"]
+sha256 = "00d3f2c42f8e8f514623995d45ccca9422a320c6337877a16b9edce7b4383d50"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/sesh.json"
+generator = "hand-written"
+inputs = ["words/sesh.json"]
+sha256 = "49e31a0c43080374a3dca0f3b26c5dfe6d877a4f6d6b06e8646ab56c02e6b262"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/vellid.json"
+generator = "hand-written"
+inputs = ["words/vellid.json"]
+sha256 = "19c833c4953efbf97f2043834d37c5cc76712fede32403c54a91ea31b9130c1d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/warden.json"
+generator = "hand-written"
+inputs = ["words/warden.json"]
+sha256 = "916807ec57a238a3998894feec39c57ac71b7c5e41c08869f9c943005123ef72"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body.json"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c1bed8659b375bbba7b671131e9d44e04abf5abffa0d7dc0c05899d7025de16c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c5d387f5f332d0edc88126adb0a7b9eab081639cd4743e146cb40ee9825e4bd0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "07271b9e21887a27fefbd4e8e81f074e06821e928dd77ca35a34745995dfda31"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk.json"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "126e5783986aaba120810657265ab0442476f9b7b9eeebc92b20be94535883bb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_orrow.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c93011911d2e603adc72e8c337f816ca1038c9464be52ceb6a85222c3a40376b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_sesh.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "f64fa7206b119f8d2bd852d4fbceb2e74ac125223b7332b82a48a7306d11a554"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_vellid.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e80040bfd919ef4fcc2538387fd11b1d2b46745b7ba44a1ab29df39905637298"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_warden.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "841bcfd19e6603e77f2a3fad8fc3dc50b986df58fd2d9edb496fdf27b9041c2b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "0c133dafe3c296e6be9913925b409f389b8b7453b7526b598a87e23a25ad917d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/chart.json"
+generator = "hand-written"
+sha256 = "d1d71f7079c9ac409c67ee2755d2684bdc59e8d8cc1110733ebb41a7bcb5189f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/window_pages.json"
+generator = "hand-written"
+sha256 = "c4b91b919da4fede734bfa5873bb7ecdee7e2955c4cc5eed6847387d3279c1b2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "ledger/audio.toml"
+generator = "tools/check_ledger_audio.py"
+command = "python3 tools/check_ledger_audio.py --update"
+sha256 = "76a87631a50632a6fa484e3dfde58b4f92a0fd4eb972025bfcc7d0b527fd09da"
+licence = "CC0-1.0"
+
+[[file]]
+path = "ledger/models.toml"
+generator = "tools/models_ledger.py"
+command = "python3 tools/models_ledger.py"
+sha256 = "15cdefc7a040397d67dcbb490c54e3f816e704ae10d5b2b0596a6fc5764b6f28"
+licence = "CC0-1.0"
+
+[[file]]
+path = "ledger/pictures.toml"
+generator = "tools/pictures_ledger.py"
+command = "python3 tools/pictures_ledger.py"
+sha256 = "4e2fac3c8596eadde943c3c85c57f2c3d791a1ad88c1a8099bd9191757283893"
+licence = "CC0-1.0"
+
+[[file]]
+path = "ledger/words.toml"
+generator = "hand-written"
+sha256 = "f1a823ae79616fbf84ed4ce39748d81bddf91d3d7b618adc826a4ebf26587928"
+licence = "CC0-1.0"
+
+[[file]]
+path = "long_ebb_module.cpp"
+generator = "hand-written"
+sha256 = "fe393af4bdd8ca4161e018e5b864b8eb2218e5a796e4962d53ec058558eab34f"
+licence = "MIT"
+
+[[file]]
+path = "long_ebb_module.h"
+generator = "hand-written"
+sha256 = "e6044754291ea0ea2d12b104c1923dffe2f206ff22a46b8e0f7d3132ef2a524b"
+licence = "MIT"
+
+[[file]]
+path = "menus.json"
+generator = "hand-written"
+sha256 = "e37ac1baff02003c0f5830c35eab9c359eccb95ebea828feb830538f49c9a2fc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bolt.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- bolt"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "8991e19d1957c104792e78662e1e2c356bd542f9735fa7000cff345b82d64cba"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/gnat.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- gnat"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "0f24caec97ada5b8de6c3053a0bb7aa1918eecb31e24330b0c95245262db5108"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hail_buoy.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hail_buoy"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "221c93e1e08dbf40272bbdec49976a7b817f7d1aa0045a8d7cd71e98531ec9dd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hammer.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hammer"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "9a192574cb5f2c50c97b3d20e4a7be6dd91d37dbcab50d95e857fe70b5f50e7c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hornet.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- hornet"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "3f67da299939f0f4349c86228d52a46f1796559d84fe448e5cba6b0450d4fd3b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/kite.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- kite"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "44080010295cc67bcd3333c48978a3e50e78b2b5c6fb4adaf202e928cfcfa81c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/maul.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- maul"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "5c33be07f76e05b81eeccbcb9abb7b19be654b50e1c03645f26634565ffc2e4c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/skiff.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- skiff"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "46a174ac7c0b843b60f39f0aa4273840619d11370480670a3875a9a3d38be05b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/spark.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- spark"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "fc9b9f0c0904932c5df7240ae6897ed28baaa0c263aea8f2a904ab3b5ffcdf6f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/ebb.mid"
+generator = "tools/tune.py"
+command = "python3 tools/tune.py"
+inputs = ["tools/bank.py"]
+sha256 = "510bf0b0d2b8e802325403e0088e17e27a945ba974cdfc878cfa4d7e905819e9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/ebb.sf2"
+generator = "tools/bank.py"
+command = "python3 tools/bank.py"
+sha256 = "97b0b86fbf3f482b9f387a91f52b5dd519b985ec18ea16187ff8bbbb6e50d5a1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/cockpit.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "dce1aea4862477bab733cb7b2abf8e7d913c56cb8565c41c4fe82cd78166f64e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/cockpit_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "e4d3aeb661990f9b0a9bb1276147c885ff51c565b5768c046094461f11d73ff2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ending.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 629
+sha256 = "a96545359eec1d54efdc3a807bfc760817ad730be18c3630c0247f8b19799306"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ending_scene.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1250
+sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/frame.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 523
+sha256 = "871e7298de180298f10f536d3a525f62b26e73027e02e6f6fe9220d118c826f1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hornet_panel.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1279
+sha256 = "7fd31ea42e628513dd9a2ed6dede9f1fa576356e83965b5c3657a0d282112a8a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/planets_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "4472fd8707151f61ba7405fd88a71c2388ade9535fd18dccd3bcc9f56d1361b6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_back.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 941
+sha256 = "b64ef57460adc7289a546a8c95b02843f0ef5dd1f95f81f7bcd6a8a25125fbaf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_marks.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "3d56869ec4f2b1cd02fde4513e14e2fe18100962a851ba9ca18eafeebd54fe73"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_parts.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "2ac3a9d034ab548b00a7d7d3eb1042afd36fb9f262e8215d5163902c398b7ea0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/sheets.cuts.json"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "d46c13988853b8b51b6d9e086fa1aff6c924d12108eb87eab1d6f5b756c58794"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/stars_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "52bbbe539d0883d46c8a44b05872338b68b95e9b7c242cb32000832b3d19019e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/talk_buttons.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "b016e237d03e7dad9e865b6f751ad57570e396fa23713c7153c570cfeca57e94"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/title.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
+seed = 546
+sha256 = "c7a3e5f0eefafe9057c8af088eb5f9172fe0865485beb9bb83fffd438ac5ec8b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_back.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1024
+sha256 = "431792ec79c2e05df6b409400137a7017b5d5bba588a8e14598c9813a2f17143"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "812a25bbae0437ca583de39934154180c7045bfa6bfaab48a80ebbcc13166eff"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/saving.json"
+generator = "hand-written"
+sha256 = "c5622d676295fb210e9d67ae492ed8d8f126aacf553bf7fbce82386492d23b0d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/anvil.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "4628aeb87a9a1041fcd1a5a486ba634d074bc405f701879f3e7d2af01424cbe8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/anvil.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "93fb378046313166bdb97244d18b5fc27c200feb5a87b5c17363883a1406b1bd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/bridge.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "829c1be58102a3221bfd482882df9f91c3db0fe4c2ccab7f481b8f5d930e4dc1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/bridge.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "fd29b29e2ace20d85e189e86a6a4c735ee46403d0e4e5b3f52b37919cd8857ee"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/lectern.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "7f1918c8ee21ea7a1454a00e62bc7340a6792b537d11a2a605d271c869946d64"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/lectern.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "f7291639ba5dce34b4d0612d8896ee6e4656cb15ab29cf2f79bc0dc7c10d50cf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "debf40d659d8e757af53e246a4b5500d81749c9007bb9d1195ee56cb4f2c8ee0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "3cf5c86f5428c3407076671bdd3110416ebb42c004ae51f226b2ea9839b6eb15"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "cd747060ae8efac13832df9d201fc3505c332fe95f45bdfb593872106c3eff32"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "f394cd4b877d108cb50f6d6ec7143debcdb5cc4ef9d1074e7eb2c4ca814dfe4f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/shepherd.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "5989ef194c5b1fe009e501e2ad93b17dbed1614513fe6374c1bf68d9d39e2311"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/shepherd.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "b8c3674e61a7543cbd1aeb0479d0b24c36f2263ff33ea08269ba72ca0f212dfd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/vellid.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "09e6d4ddb6d3c72c993bf9ead11c9b160a07ab0783bfda9e66e6a149e4b31a98"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/vellid.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "7708ce7ef72556c5b63c230aaa5a75611640b325c72fd593f6629537cf97e54e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/warden.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "f8b919b86bebfe004d9784031a13b601bc751233a520f9bc588dad666800eea6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/warden.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "3d9c1c094cb37d7e7be744d86241fdf224abcb0ef3b2124a8e4215571ec0ea3b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sequences/title.json"
+generator = "hand-written"
+sha256 = "18cf4962d78020008265170561aaabf5f9ed87fc800e44d97f1b813e45502225"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tests/long_ebb_pack_test.cpp"
+generator = "hand-written"
+sha256 = "1ac0704c1c1d56824ff9c227ce34516f908306fe179615edbbe802a6cb0852f3"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_test.cpp"
+generator = "hand-written"
+sha256 = "c991ee2e0a0b3b20a93185efd1a49524959801ce421f4cf829794281711ddfb0"
+licence = "MIT"
+
+[[file]]
+path = "tools/.gitignore"
+generator = "hand-written"
+sha256 = "c7cd0fc55d4b88bc4ed87b1cdc33670d9046174ab762188a0f2ce10290bb56e0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/assets_ledger.py"
+generator = "hand-written"
+sha256 = "4d214f5fa8f31e2240b52cab713c8a7f7efd6a25b04fe90fa19c211bfdc1aa3c"
+licence = "MIT"
+
+[[file]]
+path = "tools/audio.md"
+generator = "hand-written"
+sha256 = "ae5c2b1a6af469959e85c88536a0e7002677e4bc8c6bd01af52cec617d53ed18"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/bank.py"
+generator = "hand-written"
+sha256 = "095b0bdebb77dc57220d70933628916a9a442fb2f64b3e6952ff4a2fc3fe40e0"
+licence = "MIT"
+
+[[file]]
+path = "tools/blend.py"
+generator = "hand-written"
+sha256 = "5ba961a0b350236b8b0f9290b1f5a205fdd6ef4ba314dc129ec9dd05d0db6316"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_fit.py"
+generator = "hand-written"
+sha256 = "060eb793406623dd9fffc71bb89af632c39325169310643600c136b7f57c5a1a"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_ledger.py"
+generator = "hand-written"
+sha256 = "7a01fd3231a9ce49c09ceed72832b71c094a1fafdaeb09322f2dafa4985da375"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_ledger_audio.py"
+generator = "hand-written"
+sha256 = "b10d1fe7e21005d2b7dc24fc57ec403cc3feb8fd3ec4f5f1961d4212efac5aa2"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_ledger_pictures.py"
+generator = "hand-written"
+sha256 = "8a19b63c813b94b737e85533a31737f02fbb9cf9297bce64cb4a74722470fde2"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_levels.py"
+generator = "hand-written"
+sha256 = "f5c5c4e97bf6389e43dbc1d25a1016b25299423fbac48ba0d18283b93a0f8bc5"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_models.py"
+generator = "hand-written"
+sha256 = "aa8bab05de919ba2efe3d732dadd856c2ac6a6181b9e728fac12d65be40127e2"
+licence = "MIT"
+
+[[file]]
+path = "tools/check_words.py"
+generator = "hand-written"
+sha256 = "76be05935283b97f4fc60c52d6a7d0398285c3bfd51812b94e7b666f32065f12"
+licence = "MIT"
+
+[[file]]
+path = "tools/colours.py"
+generator = "hand-written"
+sha256 = "f9e8ea0a0d445218c575be52ce6c783a98556db837d81f027a492a3541436800"
+licence = "MIT"
+
+[[file]]
+path = "tools/cues.fragment.json"
+generator = "hand-written"
+sha256 = "6795c3ea19f8fabe9db36f44b7ab88c071d65bcf5998875518129fc24d090e51"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/cues_merge.py"
+generator = "hand-written"
+sha256 = "01abb15278b884f0ae05d4cd7aaa9559613f2419e885e64a5df3e82d59430e2f"
+licence = "MIT"
+
+[[file]]
+path = "tools/font.py"
+generator = "hand-written"
+sha256 = "05a8f839d311da5f39a4398c3d9efffa28df6aec354ab5c03ab76f595a4ac2c5"
+licence = "MIT"
+
+[[file]]
+path = "tools/glb_read.py"
+generator = "hand-written"
+sha256 = "b48f8ae40486952ce040d7e346fc03a35ca535e81591a14bed62a5349b6e198c"
+licence = "MIT"
+
+[[file]]
+path = "tools/icons.py"
+generator = "hand-written"
+sha256 = "88fd7a9af553d1c46e623b037b2d02fdbf9efbf7a91ae806075ec8b5fe6590d2"
+licence = "MIT"
+
+[[file]]
+path = "tools/models.md"
+generator = "hand-written"
+sha256 = "377bf694167359892f1bf51e4a1fdb7a00c0e37f27321b9cd5e596eef00ebac8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/models_ledger.py"
+generator = "hand-written"
+sha256 = "4e1c70bd512db5345cb9ad972b9e60715248b895431722aa9f127dc879fae28c"
+licence = "MIT"
+
+[[file]]
+path = "tools/palette.json"
+generator = "tools/palette.py"
+command = "python3 tools/palette.py"
+sha256 = "82be6c0aa9c793e892b76d052154be21e2146b9525b42f08575497d36d6c6a9e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.py"
+generator = "hand-written"
+sha256 = "9f1fc0279da0ab5468dd778b799c57dc48429352e25c1adad17f538289420456"
+licence = "MIT"
+
+[[file]]
+path = "tools/pictures.md"
+generator = "hand-written"
+sha256 = "98bff194765b3a4aa592b805ee6d63d0468aa5365d8af85986535e1ddea574a4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pictures.py"
+generator = "hand-written"
+sha256 = "3318775f2c9384df1e3ce8c868f28bb79575451eb0416aab4cc40fc3b3cc1908"
+licence = "MIT"
+
+[[file]]
+path = "tools/pictures_ledger.py"
+generator = "hand-written"
+sha256 = "0d11cd8162ba916dc8f804da31a91317840bae805f3da830838955b9727495d9"
+licence = "MIT"
+
+[[file]]
+path = "tools/places.py"
+generator = "hand-written"
+sha256 = "e5fcf4abfac3aede20970f7a96c3acb9e7ab774f0541d7b4e06da7025aaa0520"
+licence = "MIT"
+
+[[file]]
+path = "tools/preview.py"
+generator = "hand-written"
+sha256 = "1087c61e7adc74d7b3ffdb77475004a4e125294ce4ab6c5f6c18932e3987a912"
+licence = "MIT"
+
+[[file]]
+path = "tools/preview_pictures.py"
+generator = "hand-written"
+sha256 = "27bb50c1392272277116a412c20236739bbccdb6ed73e723fd79fc7a51ebf2c9"
+licence = "MIT"
+
+[[file]]
+path = "tools/quantise.py"
+generator = "hand-written"
+sha256 = "70b7addd85ead445f632e1448810e4c938b33d8a9ee84af23c02f8bbbc4922b0"
+licence = "MIT"
+
+[[file]]
+path = "tools/rooms.py"
+generator = "hand-written"
+sha256 = "30fddf316eecd7dfb4b0055d3a3ff7a91016f188d103220449e747f21e2fdc1e"
+licence = "MIT"
+
+[[file]]
+path = "tools/sfx.py"
+generator = "hand-written"
+sha256 = "6eb5f467364b18540e93d2d37fc82a9e95f5635bd129e601fe6c8a1f5170fa2f"
+licence = "MIT"
+
+[[file]]
+path = "tools/sheets.py"
+generator = "hand-written"
+sha256 = "a21b8c72c417c26bc294e7dd6217991efc8d5c85207b9d407ea4f944c5b7ef77"
+licence = "MIT"
+
+[[file]]
+path = "tools/ships.py"
+generator = "hand-written"
+sha256 = "83967be1cdb277e5d03569162ad8f560a169d1540a5274a40765bde6dd4672fe"
+licence = "MIT"
+
+[[file]]
+path = "tools/ships_colours.json"
+generator = "tools/colours.py"
+command = "python3 tools/colours.py"
+inputs = ["tools/palette.json"]
+sha256 = "a5ce4083adbfd594e54cd2f8f93e48b66bd117bf8ed8e7a1bce542cdc0c031a3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/strokes/base.json"
+generator = "hand-written"
+sha256 = "6cad4f6e33893c41776e33bb485a8891f01d10225fcacfe45712e9bbffb04c94"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/strokes/faces.json"
+generator = "hand-written"
+sha256 = "a4a087fa5c40eafb6379ffb9eda3433d46e6f86b2c9eb938052a7ff0d9245837"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/tune.py"
+generator = "hand-written"
+sha256 = "e8858c40eb633b4e2377a418cd21d325344dfaff58dac058b3287b0c1129f28f"
+licence = "MIT"
+
+[[file]]
+path = "tools/views.py"
+generator = "hand-written"
+sha256 = "fec23558c6c9a8ae7540323cd7f9703028ff1d57bb35668dacff03d5bca9f2c2"
+licence = "MIT"
+
+[[file]]
+path = "tools/words.md"
+generator = "hand-written"
+sha256 = "f60b778e12b06e0f7a96530f8a56a0673ba4a5a5985e6499571f6ff438cbbe5d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/words_scenarios.json"
+generator = "hand-written"
+sha256 = "7aeec6cf920f837ad18dc5854501052240bacb687096fb5195cc713bfe22147d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/words_walk.py"
+generator = "hand-written"
+sha256 = "3cfee235b937a1187040ecdcb082053ddcabd6a2f87bc0b6cfe3b574a9a2c939"
+licence = "MIT"
+
+[[file]]
+path = "words/orrow.json"
+generator = "hand-written"
+sha256 = "ff2fb6dec6cd7f4bbc46ba6488fde76cbf0ba3a8421d06440ac515392c76b2a2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/screens.json"
+generator = "hand-written"
+sha256 = "80368c0b493b042d507faa14558d46bc534ff82ca3d8768860fb5f9df9c771d9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/sesh.json"
+generator = "hand-written"
+sha256 = "3cfd48061113a32f15e0c702473364975bb5ea99c53fe805e2c1eb3b2c383bba"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/vellid.json"
+generator = "hand-written"
+sha256 = "042b1b8fff07430556b3170e165d97715bee0cc7bbadd698c591cb996b573b80"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/warden.json"
+generator = "hand-written"
+sha256 = "75f66a49471058f942593ce7ae14d6512bce7235dcc5ffc1ec0bf5877bea82f8"
+licence = "CC0-1.0"

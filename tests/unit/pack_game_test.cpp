@@ -126,8 +126,9 @@ TEST(pack_game, a_module_is_listed_for_games_only_if_it_says_so) {
                                            {"starspeed.c", load_test_game, true}};
     EXPECT_EQ(games::pack_module_names(table),
               (std::vector<std::string_view>{"starspeed.a", "starspeed.c"}));
-    // (The program's own list offers none of its games' modules.)
-    EXPECT_TRUE(games::pack_module_names().empty());
+    // (The program's own list offers the module of The Long Ebb, which is made of files, and no
+    // original game's.)
+    EXPECT_EQ(games::pack_module_names(), (std::vector<std::string_view>{"starspeed.long_ebb"}));
 }
 
 TEST(pack_game, the_mod_it_bundles_is_mounted_enabled_and_listed_as_the_games) {

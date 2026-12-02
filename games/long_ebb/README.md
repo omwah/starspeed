@@ -1,0 +1,86 @@
+# The Long Ebb
+
+A short game on the Starspeed engine, made of files. Seven suns sit in a fold of dust called the Shoal. Every nine
+centuries a tide of cold dust, the Ebb, crosses it and stills every drive for a hundred years. It arrives in forty days.
+The human ark *Patient Hand* lies crippled at Harbour, and you fly its last working tug, the *Marrow*. The ark can
+leave only if the three peoples of the Shoal, the Vellid, the Orrow and the Sesh, each lend the one thing only they
+make, and nobody there uses money: every agreement is paid for with parts taken out of your own engine room.
+
+It is a [pack](../../docs/modding/experimental/packs.md) (`game.toml`) that runs on its own built-in module
+(`long_ebb_module.cpp`, named in `game.toml` as `starspeed.long_ebb`). It uses no file of Lightspeed or Hyperspeed.
+
+## What runs now
+
+The game is being built a screen at a time. Today it starts to its title, with the tune playing, then its menu
+(New game, Load game, Settings, Quit) and the Settings, load and quit pages laid out in the game's own frame. A new
+game opens the chart of the Shoal as a list of the seven systems. The picture is 1920 by 1080 in true colour; the
+window shows it whole at any size.
+
+The conversations, the engine room, the trading page, the cockpit and fights, and the ending are made (the words,
+pictures, models, sounds and scenes are here) but not yet shown: each is laid out and wired in as the engine's own
+screens for it are given the game's files.
+
+## Running it
+
+From the root of the repository, with the program built:
+
+    starspeed --data games/long_ebb
+
+Saved games go to a folder of their own (`packs/long-ebb` in the saves directory). To look at it without a window:
+
+    starspeed --data games/long_ebb --keys key:return --shot chart.png --save-dir /tmp/saves --settings /tmp/settings.json
+
+## Checking it
+
+    starspeed-pack check games/long_ebb
+    starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml
+
+The first reads every file as the game reads it; the second compares every file with `ASSETS.toml`. The unit tests
+(`games/long_ebb/tests/`) run both, and start the game headless to its menu and its chart.
+
+## Licences
+
+Everything in this directory that is not program code (words, numbers and tables, pictures, models, fonts, sounds,
+music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
+`LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Nothing is downloaded,
+sampled or taken from elsewhere: every file is written by hand or made by a script of `tools/` from numbers in that
+script. `ASSETS.toml` lists each file with the script that made it (or `hand-written`), its SHA-256 and its licence.
+
+## Rebuilding the files
+
+Scripts of `tools/` make the fonts, pictures, models, sounds and music, from this directory:
+
+| Files | How | Notes |
+|---|---|---|
+| `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
+| `pictures/`, `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
+| `audio/*.wav`, `music/*` | `tools/sfx.py`, `tools/bank.py`, `tools/tune.py` | [sound](tools/audio.md) |
+| `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
+| `cues.json` | `python3 tools/cues_merge.py` | below |
+| `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
+| `ASSETS.toml` | `python3 tools/assets_ledger.py` | |
+
+After a change, run the area's ledger script, then `python3 tools/assets_ledger.py`, and check with
+`python3 tools/check_ledger.py` and `starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml`.
+Run the scripts with `PYTHONDONTWRITEBYTECODE=1`, or delete `tools/__pycache__` before the provenance check, which
+lists every file in the directory.
+The ship models' colours are entries of the shared palette: `python3 tools/colours.py` sets them, and `--check`
+(which `tools/check_models.py` runs) tests it.
+
+## The sounds' names
+
+The sound notes name each effect for what it is; the program's screens ask for a sound by their own names, so
+`tools/cues_merge.py` writes `cues.json` from `tools/cues.fragment.json` with these:
+
+| Sound file | Name in the notes | Name in `cues.json` |
+|---|---|---|
+| `ebb.mid`, `ebb.wav` | `music.title`, `music.talk.<people>` | the same: a talk's tune is `music.talk.` and the speaker's name |
+| `ebb.mid`, `ebb.wav` (closing) | `music.ending.won` | `music.ending.outcome_1`, `_2` and `_3` (the ending's three outcomes) |
+| `lance.wav` | `effect.fight.lance` | `effect.cockpit.main_gun` |
+| `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
+| `hit_taken.wav` | `effect.cockpit.system_damaged` | the same, and also `effect.cockpit.hit` (a little quieter) |
+| `launch.wav`, `menu_confirm.wav` | `effect.cockpit.launch`, `effect.ui.confirm` | the same |
+| `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |
+
+`numbers` in `cues.json` are the program's own sound numbers (5 launch, 6 main gun, 9 explosion, 10 hit, 15 system
+damaged), not the notes' numbers 1 to 5, which would have been read as the program's.

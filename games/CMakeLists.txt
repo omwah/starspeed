@@ -214,7 +214,8 @@ target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens s
 add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/common_module.cpp common/module/front_end_requests.cpp
   common/module/campaign_catalog.cpp
   common/pack/pack_module.cpp common/pack/pack_front_end.cpp common/pack/withheld_screens.cpp
-  lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp)
+  lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp
+  long_ebb/long_ebb_module.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)
