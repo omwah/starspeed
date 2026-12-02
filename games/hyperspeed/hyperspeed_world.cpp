@@ -9,6 +9,9 @@
 #include "games/common/world/components.h"
 #include "games/common/world/species_ids.h"
 
+#include <algorithm>
+#include <cstdint>
+
 namespace starspeed::games::hyperspeed {
 
 using namespace common;
@@ -66,7 +69,7 @@ void third_cluster_events(common::campaign_view_adapter& view) {
                 old.name = third_names[0];
                 if (auto* deposits = view.world().try_get<system_deposits>(
                         in_file_order[static_cast<std::size_t>(to)]))
-                    deposits->slots.fill(0xFF);
+                    std::ranges::fill(deposits->slots, std::uint8_t{0xFF});
                 auto& s = system(to);
                 s.species = static_cast<std::uint8_t>(view.species_of("athdal"));
                 s.header_fields[0] = 0;

@@ -8,6 +8,7 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/trade/rule_numbers.h"
 #include "games/common/trade/trade.h"
+#include "games/common/world/system_layout.h"
 
 #include <cstdint>
 #include <map>
@@ -98,6 +99,9 @@ struct game_data {
         species_layout::original(); ///< how the speakers are numbered and what each keeps
                                     ///< (`rules/species_fields.json`; the original games' without
                                     ///< it)
+    system_layout systems = system_layout::original(); ///< the places for deposits, the kinds
+                                                       ///< of deposit and the fields a system has
+                                                       ///< (`rules/systems.json`)
     trade::rule_numbers numbers; ///< the tank, the craft store, the table's places and the starting
                                  ///< pods (`rules/numbers.json`)
     /// The items the game trades in (`rules/items.json`); the original games' list where it gives

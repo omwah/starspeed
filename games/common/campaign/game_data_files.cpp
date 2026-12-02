@@ -567,11 +567,11 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     if (beneath)
         fields_of(entry, "a cluster's encounters", {},
                   {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius",
-                   "default_species"});
+                   "default_species", "systems_looked_at"});
     else
         fields_of(entry, "a cluster's encounters",
                   {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius"},
-                  {"default_species"});
+                  {"default_species", "systems_looked_at"});
     if (entry.empty())
         throw std::runtime_error("a cluster's encounters give nothing");
     encounter_table t = beneath ? *beneath : encounter_table{};
@@ -583,6 +583,9 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     number("pick_modulus", 1, t.pick_modulus);
     number("near_from", 0, t.near_from);
     number("near_radius", 0, t.near_radius);
+    number("systems_looked_at", 1, t.systems_looked_at);
+    if (t.systems_looked_at > 256) // (a cluster has at most 256 systems)
+        throw std::runtime_error("\"systems_looked_at\" must be a whole number from 1 to 256");
     const json none = json::array();
     const json& ranges = entry.contains("ranges") ? entry.at("ranges") : none;
     if (!ranges.is_array())
@@ -678,6 +681,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot change the game's items");
     if (file == species_fields_file)
         throw std::runtime_error("a mod cannot change the game's species' fields");
+    if (file == systems_file)
+        throw std::runtime_error("a mod cannot change the game's systems");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -814,6 +819,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (json_text.size() > 4096)
                 throw std::runtime_error("the file is too long to be a list of numbers");
             read_numbers(parsed, changed.numbers);
+        } else if (file == systems_file) {
+            std::string why;
+            if (!read_system_layout(json_text, changed.systems, why))
+                throw std::runtime_error(why);
         } else if (file == species_fields_file) {
             if (json_text.size() > 65536)
                 throw std::runtime_error("the file is too long to describe species");

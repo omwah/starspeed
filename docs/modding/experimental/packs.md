@@ -88,7 +88,7 @@ The file is refused, naming it and the key, if it is not a JSON object, holds a 
 is not a whole number in its range, or no key at all. Only the pack's own file counts: a mod cannot change the numbers.
 
 `own_rules = true` in `game.toml` says the game has rules of its own. The launcher then refuses the game unless
-`rules/numbers.json` gives every one of the five numbers and `rules/items.json` gives its list of items. Every rule of the original games that the program installs
+`rules/numbers.json` gives every one of the five numbers `rules/items.json` gives its list of items, and `rules/species_fields.json` and `rules/systems.json` exist. Every rule of the original games that the program installs
 (travel, trading, combat, fights, mining, endings, the game's flow, the species' standings and talks, the world's
 events, and the pages: status, ending, port pages, menu lines and page keys) stops the program, with an error naming the
 rule and saying the game has not replaced it, as soon as the game reaches it. A module replaces a rule by decorating its
@@ -121,17 +121,44 @@ the pack itself, so a mod cannot change it. A file that is not an object, has a 
 value that is not a whole number in its range, a `min` above a `max`, a bad name or no field is refused, naming
 the file and the place. With `own_rules = true` the launcher also refuses a game that gives no such file.
 
+## Systems and their deposits
+
+*Experimental.* The original games' systems have eleven places for deposits, written out in the cluster file whether
+used or not, each of one of five kinds by number (0 to 4); a pack without `rules/systems.json` has those, and its
+cluster files keep the form above.
+
+`rules/systems.json` ([schema](../schemas/systems.schema.json)) describes a game's own:
+
+    {"places": 3,
+     "kinds": [{"name": "ice", "yields": "ballast_ice"}, {"name": "dust"}],
+     "fields": {"drowns_on": {"min": 0, "max": 60}}}
+
+| Key | What it sets | Range |
+|---|---|---|
+| `places` | the most deposits a system may have | 0 to 32 |
+| `kinds` | the kinds of deposit, in order; each has a `name` (small letters, digits and underscores) and may have `yields`, the id of the item a pod of it gives (kept as written; the hold's own resources are the original games') | 1 to 16 kinds |
+| `fields` | optional: what a system keeps about itself, by name, each with a `min` and `max` | up to 16 fields, each bound from -32768 to 32767 |
+
+A cluster file of a game with this file gives each system's `deposits` as a list of at most `places`, each
+`{"type": "<a kind's name>", "mined": true or false}`, and its `fields` as an object of whole numbers within the
+ranges the game gave (one left out is 0, or the nearest its range holds); a numbered `type` or a `null` place is refused.
+The ship's mining hold keeps one stock for each kind. The file is read only from the pack itself, so a mod cannot
+change it; a file that is not an object, has a key that is not in the table, a bad name or number, or a `min` above a
+`max` is refused, naming the file and the place. With `own_rules = true` the launcher also refuses a game that gives
+no such file.
+
 ## What a pack's files hold
 
 | Path | What it is | Schema |
 |---|---|---|
 | `content/fight_words.json`, `content/world_names.json`, `content/screen_words.json` | the game's words, in the forms [mods change them](README.md#changing-a-games-words) | [schemas](../schemas) |
-| `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`) | [cluster](../schemas/cluster.schema.json) |
+| `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`); a game with [its own systems](#systems-and-their-deposits) gives its deposits as a list and its `fields` | [cluster](../schemas/cluster.schema.json) |
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
 | `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
+| `rules/systems.json` | the game's own systems: the places for deposits, the kinds of deposit and what each yields, the fields a system keeps; see [systems and their deposits](#systems-and-their-deposits) | [systems](../schemas/systems.schema.json) |
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |

@@ -52,7 +52,7 @@ core::result<content::cluster> parse_cluster(core::byte_view file) {
     }
     for (auto& s : c.systems) {
         const auto rec = r.bytes(occupant_size);
-        std::copy(rec.begin(), rec.end(), s.deposits.begin());
+        s.deposits.assign(rec.begin(), rec.end());
     }
     return c;
 }
@@ -79,7 +79,8 @@ core::byte_vector write_cluster(const content::cluster& c) {
     for (const auto& s : c.systems)
         out.insert(out.end(), s.state.begin(), s.state.end());
     for (const auto& s : c.systems)
-        out.insert(out.end(), s.deposits.begin(), s.deposits.end());
+        for (std::size_t i = 0; i < occupant_size; ++i) // (the file has eleven, none or not)
+            out.push_back(i < s.deposits.size() ? s.deposits[i] : std::uint8_t{0xFF});
     return out;
 }
 

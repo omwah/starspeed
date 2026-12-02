@@ -55,15 +55,41 @@
             "type": "boolean"
           },
           "deposits": {
-            "type": "array",
-            "minItems": 11,
-            "maxItems": 11,
-            "items": {
-              "oneOf": [
-                {
-                  "type": "null"
-                },
-                {
+            "description": "The originals' form (a game without rules/systems.json): eleven places, each null or a deposit of a kind by number. A game with rules/systems.json gives a list of at most its `places`, each a deposit of a kind by name.",
+            "oneOf": [
+              {
+                "type": "array",
+                "minItems": 11,
+                "maxItems": 11,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4
+                        },
+                        "mined": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -71,16 +97,23 @@
                   ],
                   "properties": {
                     "type": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 4
+                      "type": "string"
                     },
                     "mined": {
                       "type": "boolean"
                     }
                   }
                 }
-              ]
+              }
+            ]
+          },
+          "fields": {
+            "description": "Only in a game with rules/systems.json that declares fields: each field's value, a whole number within the range the game gives it.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -32768,
+              "maximum": 32767
             }
           }
         }

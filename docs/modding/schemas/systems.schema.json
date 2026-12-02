@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/systems.json",
+  "description": "A pack's own star systems: how many deposits a system may have, the kinds of deposit and what each yields, and the fields a system keeps. Experimental. A game without this file has the original games' systems (eleven places, five kinds by number, no fields). With it a cluster file gives each system's deposits as a list of at most `places`, each of a kind by name, and a system's fields by name. The file is read only from the pack itself (a mod cannot change it), and a game with own_rules must give it.",
+  "type": "object",
+  "required": ["places", "kinds"],
+  "properties": {
+    "places": {
+      "description": "The most deposits a system may have (0 for a game without any).",
+      "type": "integer", "minimum": 0, "maximum": 32
+    },
+    "kinds": {
+      "description": "The kinds of deposit, in order: a deposit is of the kind with this name, and the hold keeps one stock for each.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "description": "The kind's name (small letters, digits and underscores, starting with a letter), which a cluster's deposit gives as its `type`. No two kinds share one.",
+            "type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$"
+          },
+          "yields": {
+            "description": "What a pod of it yields: an item's id, kept as given (small letters, digits, underscores and dots). Left out, the kind yields nothing to the hold.",
+            "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,47}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "fields": {
+      "description": "What a system keeps about itself, by name, each with the whole numbers it may hold. A cluster's system gives its values in `fields`; one left out is 0 (or the nearest the range holds).",
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,47}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["min", "max"],
+        "properties": {
+          "min": { "type": "integer", "minimum": -32768, "maximum": 32767 },
+          "max": { "type": "integer", "minimum": -32768, "maximum": 32767 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

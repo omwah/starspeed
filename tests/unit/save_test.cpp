@@ -1,6 +1,7 @@
 #include "games/common/world/world_save.h"
 
 #include <gtest/gtest.h>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -158,7 +159,8 @@ TEST(save, reports_which_component_is_damaged) {
     spawn_cluster(r, sample_cluster());
     const auto serializers = world_serializers();
     auto doc = save::write_save(r, serializers, {});
-    doc["entities"][1]["system_deposits"] = save::json::array({1, 2}); // too short
+    doc["entities"][1]["system_deposits"] =
+        save::json(std::vector<int>(33, 1)); // more than a game may declare
     entt::registry loaded;
     const auto result = save::read_save(doc, serializers, loaded);
     ASSERT_FALSE(result);

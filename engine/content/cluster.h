@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -21,9 +22,14 @@ struct star_system {
     std::array<std::uint8_t, 6> trailer{};         ///< the six bytes after the name
     /// 36 bytes of per-system game state (saved with the game; not decoded yet).
     std::array<std::uint8_t, 36> state{};
-    /// The system's 11 resource deposits: 0xFF for none, otherwise the low nibble is the deposit
-    /// type (0-4) and +0x10 marks it already mined.
-    std::array<std::uint8_t, 11> deposits{};
+    /// The system's resource deposits, one byte each: 0xFF for none, otherwise the low nibble is
+    /// the deposit's kind (0-4 in the original games) and +0x10 marks it already mined. The
+    /// original games' files have eleven of them, none or not; a game of its own may have none to
+    /// as many as its layout allows.
+    std::vector<std::uint8_t> deposits = std::vector<std::uint8_t>(11);
+    /// What a game that declares fields on its systems keeps there, by name (the original games:
+    /// none).
+    std::map<std::string, int> fields;
 
     /// The last byte of the trailer classifies the system: 2 a home, 1 a colony, 0xFF empty.
     std::uint8_t kind() const { return trailer[5]; }

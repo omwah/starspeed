@@ -1,5 +1,11 @@
 #include "games/common/world/world_save.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace starspeed::games {
 
@@ -22,6 +28,18 @@ template <std::size_t N> std::array<std::uint8_t, N> bytes_from_json(const json&
     for (std::size_t i = 0; i < N; ++i)
         a[i] = j[i].get<std::uint8_t>();
     return a;
+}
+
+/// A system's deposits: a list of as many as a game's layout allows (the bound a reader holds
+/// untrusted input to), each a byte.
+std::vector<std::uint8_t> deposits_from_json(const json& j) {
+    constexpr std::size_t most = 32;
+    if (!j.is_array() || j.size() > most)
+        throw std::runtime_error("expected an array of at most " + std::to_string(most) + " bytes");
+    std::vector<std::uint8_t> out;
+    for (const auto& b : j)
+        out.push_back(b.get<std::uint8_t>());
+    return out;
 }
 
 } // namespace
@@ -56,8 +74,29 @@ save::component_serializers world_serializers() {
         });
     s.add<system_deposits>(
         "system_deposits",
-        [](const system_deposits& v, const entity_index&) { return bytes_to_json(v.slots); },
-        [](const json& j, const entity_index&) { return system_deposits{bytes_from_json<11>(j)}; });
+        [](const system_deposits& v, const entity_index&) {
+            json arr = json::array();
+            for (const auto b : v.slots)
+                arr.push_back(b);
+            return arr;
+        },
+        [](const json& j, const entity_index&) { return system_deposits{deposits_from_json(j)}; });
+    s.add<system_fields>(
+        "system_fields",
+        [](const system_fields& v, const entity_index&) {
+            json object = json::object();
+            for (const auto& [name, value] : v.values)
+                object[name] = value;
+            return object;
+        },
+        [](const json& j, const entity_index&) {
+            if (!j.is_object() || j.size() > 16)
+                throw std::runtime_error("expected an object of at most 16 fields");
+            system_fields out;
+            for (const auto& [name, value] : j.items())
+                out.values[name] = value.get<int>();
+            return out;
+        });
     s.add<system_state>(
         "system_state",
         [](const system_state& v, const entity_index&) { return bytes_to_json(v.bytes); },

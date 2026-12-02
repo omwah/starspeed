@@ -129,7 +129,7 @@ void second_cluster_events(hooks::campaign_view& view) {
                 give_name(from, 2);
                 if (auto* deposits =
                         world.try_get<system_deposits>(in_file_order[static_cast<std::size_t>(to)]))
-                    deposits->slots.fill(0xFF);
+                    std::ranges::fill(deposits->slots, std::uint8_t{0xFF});
                 auto& s = system(to);
                 s.species = static_cast<std::uint8_t>(species_of("athdal"));
                 s.header_fields[0] = 0;

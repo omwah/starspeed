@@ -4,12 +4,18 @@
 #include "core/error.h"
 #include "games/common/supply/content_source.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/world/system_layout.h"
 #include "vfs/vfs.h"
 
 #include <cstddef>
 #include <memory>
 
 namespace starspeed::games::pack {
+
+/// The layout of the pack's systems (`rules/systems.json` in the pack itself, not a mod's over it):
+/// the places a system has for deposits, the kinds of deposit and the fields a system keeps. A pack
+/// without one has the original games'.
+core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 
 /// The content of the pack mounted in `files` (with any mods over it), which must outlive what is
 /// returned.
@@ -23,7 +29,9 @@ namespace starspeed::games::pack {
 ///  z], "species",
 ///    "kind": "home" | "colony" | "empty", "surveyed", "visited", "taken", "deposits": [11 items,
 ///    each null or
-///    {"type": 0 to 4, "mined"}]}]}` (every field but `name` and `position` may be left out);
+///    {"type": 0 to 4, "mined"}]}]}` (every field but `name` and `position` may be left out); a
+///    pack with `rules/systems.json` gives instead a list of at most its places, each
+///    `{"type": a kind's name, "mined"}`, and the fields it declares in "fields";
 ///  - `fonts/<name>.json`: a list of the measures of fonts, each with its `atlas`, the name of its
 ///  picture in `fonts`
 ///    (see `read_font_atlas`);

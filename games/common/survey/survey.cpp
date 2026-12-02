@@ -22,7 +22,8 @@ mine_result mine(mining_hold& hold, mining_site& site) {
         return mine_result::no_deposit;
     if (is_mined(site.deposit))
         return mine_result::already_mined;
-    if (const int type = deposit_type(site.deposit); type < deposit_type_count)
+    if (const int type = deposit_type(site.deposit);
+        static_cast<std::size_t>(type) < hold.stock.size())
         ++hold.stock[static_cast<std::size_t>(type)];
     site.deposit = static_cast<std::uint8_t>(site.deposit + mined_marker);
     --hold.pods;
@@ -31,7 +32,7 @@ mine_result mine(mining_hold& hold, mining_site& site) {
 
 mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* cargo) {
     const auto result = mine(hold, site);
-    if (result == mine_result::mined && cargo)
+    if (result == mine_result::mined && cargo && site.yields_to_hold)
         if (const int type = deposit_type(site.deposit);
             type >= 0 && static_cast<std::size_t>(type) < cargo->resources.size())
             ++cargo->resources[static_cast<std::size_t>(type)];
@@ -48,9 +49,10 @@ void add_mining_serializer(save::component_serializers& serializers) {
             mining_hold h;
             h.pods = j.at("pods").get<int>();
             const auto stock = j.at("stock").get<std::vector<int>>();
-            if (stock.size() != h.stock.size())
+            constexpr std::size_t most = 16; // (the most kinds of deposit a game may declare)
+            if (stock.size() > most)
                 throw std::runtime_error("mining stock has the wrong length");
-            std::copy(stock.begin(), stock.end(), h.stock.begin());
+            h.stock = stock;
             return h;
         });
 }

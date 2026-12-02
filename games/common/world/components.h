@@ -7,6 +7,7 @@
 #include <entt/entt.hpp>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace starspeed::games {
 
@@ -24,9 +25,17 @@ struct star_system_info {
     std::uint16_t index = 0xFFFF;
 };
 
-/// The system's 11 resource deposits: 0xFF none, low nibble type 0-4, +0x10 once mined.
+/// The system's resource deposits: 0xFF none, low nibble the kind (0-4 in the original games, whose
+/// systems have eleven places), +0x10 once mined. A game of its own may give a system none to as
+/// many as its layout allows.
 struct system_deposits {
-    std::array<std::uint8_t, 11> slots{};
+    std::vector<std::uint8_t> slots = std::vector<std::uint8_t>(11);
+};
+
+/// What a game that declares fields on its systems keeps there, by name (a system of the original
+/// games has none of this component).
+struct system_fields {
+    std::map<std::string, int> values;
 };
 
 /// The original's 36 bytes of per-system state (meaning not decoded yet).

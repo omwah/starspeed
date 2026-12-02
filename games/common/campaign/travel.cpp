@@ -51,12 +51,13 @@ std::vector<int> journey_legs(int distance) {
 }
 
 namespace {
-int near_species(const encounter_world& w, int radius) {
+int near_species(const encounter_world& w, int radius, int looked_at) {
     int best = 0x7fff, found = 0;
-    // (Only the first nineteen systems of the file are looked at, as the original does.)
+    // (Only the first systems of the file are looked at: nineteen, as the original does, unless the
+    // game's table says another number.)
     int looked = 0;
     for (const auto& s : w.systems) {
-        if (looked++ >= 19)
+        if (looked++ >= looked_at)
             break;
         using fm = flight::flight_math;
         const std::int16_t dy = static_cast<std::int16_t>(s.y - w.position[1]);
@@ -94,7 +95,7 @@ encounter roll_encounter(const encounter_world& w) {
         if (pick >= r.low && pick < r.high)
             species = r.species;
     if (pick >= table.near_from) {
-        species = near_species(w, table.near_radius);
+        species = near_species(w, table.near_radius, table.systems_looked_at);
         if (species != nobody)
             out.level = 2;
     }

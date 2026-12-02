@@ -381,11 +381,16 @@ public:
                              trade::holdings* cargo) const override {
         static_assert(std::tuple_size_v<decltype(points::mining_mine_args::stock)> ==
                       survey::deposit_type_count);
+        // (The function is told of the original games' five stocks; a game with other kinds of
+        // deposit has the rules underneath.)
+        if (hold.stock.size() != survey::deposit_type_count)
+            return base().mine(hold, site, cargo);
         // (One count for each carried item of the game's list: the length of the hold's.)
         const trade::holdings none;
         const std::size_t carried = (cargo ? *cargo : none).resources.size();
-        points::mining_mine_args args{site.deposit, hold.pods,       hold.stock,  {},
+        points::mining_mine_args args{site.deposit, hold.pods,       {},          {},
                                       site.in_view, site.is_current, site.minable};
+        std::copy(hold.stock.begin(), hold.stock.end(), args.stock.begin());
         args.cargo.assign(carried, 0);
         if (cargo)
             std::copy(cargo->resources.begin(), cargo->resources.end(), args.cargo.begin());
@@ -399,7 +404,7 @@ public:
         const auto write = [&](int deposit, int pods, const auto& stock, const auto& resources) {
             site.deposit = static_cast<std::uint8_t>(deposit);
             hold.pods = pods;
-            hold.stock = stock;
+            hold.stock.assign(stock.begin(), stock.end());
             if (cargo)
                 std::copy(resources.begin(), resources.end(), cargo->resources.begin());
         };
@@ -410,9 +415,10 @@ public:
         const auto answer = layer_->ask<points::mining_mine_result, points::mining_mine_args>(
             args,
             [&](const points::mining_mine_args& a) {
-                survey::mining_hold given_hold{a.pods, a.stock};
+                survey::mining_hold given_hold{a.pods, {a.stock.begin(), a.stock.end()}};
                 survey::mining_site given_site{a.in_view, a.is_current, a.minable,
-                                               static_cast<std::uint8_t>(a.deposit)};
+                                               static_cast<std::uint8_t>(a.deposit),
+                                               site.yields_to_hold};
                 trade::holdings held = cargo ? *cargo : none;
                 std::copy(a.cargo.begin(), a.cargo.end(), held.resources.begin());
                 const auto came = base().mine(given_hold, given_site, cargo ? &held : nullptr);
@@ -422,8 +428,9 @@ public:
                     std::string(mining_words[static_cast<std::size_t>(came)]),
                     given_site.deposit,
                     given_hold.pods,
-                    given_hold.stock,
+                    {},
                     {}};
+                std::copy(given_hold.stock.begin(), given_hold.stock.end(), out.stock.begin());
                 out.cargo.assign(held.resources.begin(), held.resources.end());
                 return out;
             },

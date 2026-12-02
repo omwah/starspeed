@@ -345,7 +345,8 @@ public:
         if (auto* held = world_.try_get<survey::mining_hold>(player))
             return *held;
         return world_.emplace<survey::mining_hold>(
-            player, survey::mining_hold{data().numbers.starting_pods, {}});
+            player, survey::mining_hold{data().numbers.starting_pods,
+                                        std::vector<int>(data().systems.kinds.size())});
     }
     /// What the fuel gauge shows for `fuel`: the original's scale is a tank of 500, so the game's
     /// tank is stretched or shrunk to it.

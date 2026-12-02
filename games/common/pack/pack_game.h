@@ -85,6 +85,12 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
 /// does not.
 core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_data& data);
 
+/// Gives `data` the layout of the pack's own `rules/systems.json` (the copy in the pack itself, not
+/// a mod's over it): the places a system has for deposits, the kinds of deposit and the fields a
+/// system keeps. A pack without one has the original games' systems, unless it has `own_rules`:
+/// then it must give one, and is refused naming the file if it does not.
+core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& data);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

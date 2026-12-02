@@ -21,6 +21,8 @@ std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content:
         registry.emplace<star_system_info>(e, std::move(info));
         registry.emplace<system_deposits>(e, system_deposits{s.deposits});
         registry.emplace<system_state>(e, system_state{s.state});
+        if (!s.fields.empty())
+            registry.emplace<system_fields>(e, system_fields{s.fields});
         out.push_back(e);
     }
     return out;

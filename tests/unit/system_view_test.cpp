@@ -150,7 +150,7 @@ struct world_of_one {
         s.x = 1, s.y = 2, s.z = 3;
         s.species = 5;
         s.trailer = {0, 0, 0, 0, 0, 2};
-        s.deposits.fill(0xFF);
+        s.deposits.assign(11, 0xFF);
         for (const auto& [slot, byte] : slots)
             s.deposits[static_cast<std::size_t>(slot)] = static_cast<std::uint8_t>(byte);
         content::star_system t = s;

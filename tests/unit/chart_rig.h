@@ -59,7 +59,7 @@ struct chart_rig {
             trailer[5] = static_cast<std::uint8_t>(kind);
             s.trailer = trailer;
             s.header_fields = {0, 0, static_cast<std::uint8_t>(colour)};
-            s.deposits.fill(0xFF);
+            s.deposits.assign(11, 0xFF);
             s.state.fill(0xFF);
             c.systems.push_back(s);
         };

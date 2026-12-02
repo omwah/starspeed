@@ -211,6 +211,29 @@ core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_d
     return {};
 }
 
+core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& data) {
+    // (The pack's own file only: a mod cannot change what a system holds.)
+    const auto manifests = files.read_layers(manifest_file);
+    if (!manifests || manifests->empty())
+        return core::fail(core::errc::not_found, "there is no pack here");
+    const auto& pack = manifests->front().origin;
+    bool given = false;
+    if (const auto layers = files.read_layers(common::systems_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::systems_file, text); !added)
+                    return added;
+                given = true;
+            }
+    if (data.program.own_rules && !given)
+        return core::fail(core::errc::invalid,
+                          std::string(common::systems_file) +
+                              ": a game with its own rules must describe its systems; the pack "
+                              "has no such file");
+    return {};
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
@@ -234,6 +257,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(numbers.error());
     if (auto fields = read_pack_species_fields(files, from.data); !fields)
         return std::unexpected(fields.error());
+    if (auto systems = read_pack_systems(files, from.data); !systems)
+        return std::unexpected(systems.error());
     auto content = read_pack_content(files, from.data.items->size());
     if (!content)
         return std::unexpected(content.error());

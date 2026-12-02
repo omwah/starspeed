@@ -93,7 +93,8 @@ At the end of each leg of a journey a random number is drawn, and someone is met
 Another number from 0 to `pick_modulus` less 1 is the pick. The species is that of the last range holding the pick
 (`low` included, `high` not), or of `default_species` (`{"from": 12, "species": 27}`: picks of 12 or more) where no
 range holds it. A pick of `near_from` or more instead meets the species of the nearest system, if it is within
-`near_radius`. A species with no system left, or with a treaty with the player, is not met.
+`near_radius`, looking only at the first `systems_looked_at` systems of the cluster's file (1 to 256; 19 unless the
+table says another number, as in the original games). A species with no system left, or with a treaty with the player, is not met.
 
 **`game.json`**: its `rules` object turns rules on or off, each `true` or `false`; the ones it names change, e.g.
 `{"rules": {"one_probe_at_a_time": true}}`. `parts_score_nothing`,

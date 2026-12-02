@@ -1,10 +1,10 @@
 #pragma once
 #include "games/common/trade/trade.h"
-
 #include "save/save.h"
 
-#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace starspeed::games::survey {
 
@@ -12,6 +12,8 @@ namespace starspeed::games::survey {
 /// 0x10 is added once the deposit has been mined.
 inline constexpr std::uint8_t no_deposit = 0xFF;
 inline constexpr std::uint8_t mined_marker = 0x10;
+/// The kinds of deposit the original games have; a game of its own says how many it has (`stock` is
+/// as long as that).
 inline constexpr int deposit_type_count = 5;
 inline constexpr int starting_pods = 3;
 
@@ -25,7 +27,8 @@ constexpr int deposit_type(std::uint8_t deposit) {
 /// What the ship carries for mining. Attached to the player entity.
 struct mining_hold {
     int pods = starting_pods;
-    std::array<int, deposit_type_count> stock{}; ///< ore taken so far, by deposit type
+    std::vector<int> stock =
+        std::vector<int>(deposit_type_count); ///< ore taken so far, by kind of deposit
 };
 
 /// What stands between the player and a mined deposit, checked in this order.
@@ -35,6 +38,10 @@ struct mining_site {
     bool minable = true;    ///< the system's own flag (trailer byte 2) is set
     std::uint8_t deposit =
         no_deposit; ///< the selected slot's byte, or no_deposit if no slot is selected
+    /// What is mined goes into the hold's resource counts, the kind's number being the resource's
+    /// (as in the original games). A game of its own, whose kinds yield items by id, turns this
+    /// off.
+    bool yields_to_hold = true;
 };
 
 enum class mine_result {
@@ -48,8 +55,8 @@ enum class mine_result {
 };
 
 /// Tries to mine the selected deposit. On success one pod is used, the stock of that type grows
-/// and `site.deposit` gains the mined marker. Deposit types beyond the five stocks are still
-/// consumed (they add to no stock), as in the original.
+/// and `site.deposit` gains the mined marker. Deposit kinds beyond the stocks the hold has (five in
+/// the original games) are still consumed (they add to no stock), as in the original.
 mine_result mine(mining_hold& hold, mining_site& site);
 
 /// `mine`, and what is mined goes into the resource counts of `cargo` (null: the ship has none). The fifth kind, a

@@ -1,6 +1,7 @@
 #include "games/common/pack/pack_content.h"
 
 #include "formats/modern/png_read.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/window_layout_json.h"
@@ -49,14 +50,39 @@ bool whole(const json& v, long long low, long long high) {
     return v.is_number_integer() && v.get<long long>() >= low && v.get<long long>() <= high;
 }
 
+} // namespace
+
+core::result<system_layout> read_pack_system_layout(const vfs::vfs& files) {
+    // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs.)
+    const auto manifests = files.read_layers("game.toml");
+    if (!manifests || manifests->empty())
+        return system_layout::original();
+    const auto& pack = manifests->front().origin;
+    if (const auto layers = files.read_layers(common::systems_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                system_layout out;
+                std::string why;
+                if (!read_system_layout(std::string(layer.data.begin(), layer.data.end()), out,
+                                        why))
+                    return std::unexpected(bad(std::string(common::systems_file), why));
+                return out;
+            }
+    return system_layout::original();
+}
+
+namespace {
+
 /// A system of a cluster from its JSON.
-core::result<content::star_system> read_system(const json& in, const std::string& where) {
-    static const char* const known[] = {"name",     "position", "species", "kind",
-                                        "surveyed", "visited",  "taken",   "deposits"};
+core::result<content::star_system> read_system(const json& in, const std::string& where,
+                                               const system_layout& layout) {
+    static const char* const known[] = {"name",    "position", "species",  "kind",  "surveyed",
+                                        "visited", "taken",    "deposits", "fields"};
     if (!in.is_object())
         return std::unexpected(bad(where, "a system must be an object"));
     for (const auto& [key, value] : in.items()) {
-        if (std::ranges::none_of(known, [&](const char* k) { return key == k; }))
+        if (std::ranges::none_of(known, [&](const char* k) { return key == k; }) ||
+            (key == "fields" && layout.fields.empty()))
             return std::unexpected(bad(where, "there is nothing called '" + key + "'"));
     }
     content::star_system system;
@@ -99,8 +125,32 @@ core::result<content::star_system> read_system(const json& in, const std::string
             return std::unexpected(bad(where, std::string("'") + key + "' must be true or false"));
         system.trailer[static_cast<std::size_t>(at)] = in.at(key).get<bool>() ? 1 : 0;
     }
-    system.deposits.fill(0xFF);
-    if (in.contains("deposits")) {
+    // The originals' form: eleven places, each null or a deposit of a kind by number 0 to 4. A
+    // game's own: as many deposits as its layout allows, each of a kind by name.
+    system.deposits.assign(layout.declared ? 0 : layout.places, 0xFF);
+    if (layout.declared && in.contains("deposits")) {
+        const auto& list = in.at("deposits");
+        if (!list.is_array() || list.size() > layout.places)
+            return std::unexpected(bad(where, "'deposits' must be a list of at most " +
+                                                  std::to_string(layout.places) + " deposits"));
+        for (const auto& d : list) {
+            if (!d.is_object())
+                return std::unexpected(bad(where, "a deposit must be an object"));
+            for (const auto& [key, value] : d.items())
+                if (key != "type" && !(key == "mined" && value.is_boolean()))
+                    return std::unexpected(
+                        bad(where, "a deposit has only 'type' and 'mined' (true or false)"));
+            const int kind = d.contains("type") && d.at("type").is_string()
+                                 ? layout.kind_named(d.at("type").get<std::string>())
+                                 : -1;
+            if (kind < 0)
+                return std::unexpected(
+                    bad(where, "a deposit needs a 'type' that names one of the game's kinds"));
+            const bool mined =
+                d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
+            system.deposits.push_back(static_cast<std::uint8_t>(kind + (mined ? 0x10 : 0)));
+        }
+    } else if (in.contains("deposits")) {
         const auto& list = in.at("deposits");
         if (!list.is_array() || list.size() != system.deposits.size())
             return std::unexpected(bad(where, "'deposits' must have 11 items"));
@@ -119,6 +169,26 @@ core::result<content::star_system> read_system(const json& in, const std::string
                 d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
             system.deposits[i] =
                 static_cast<std::uint8_t>(d.at("type").get<int>() + (mined ? 0x10 : 0));
+        }
+    }
+    // What the game declares of its systems: each field named, in its range; one left out is 0 (or
+    // the nearest the range has).
+    for (const auto& f : layout.fields)
+        system.fields[f.name] = std::clamp(0, f.least, f.most);
+    if (in.contains("fields")) {
+        const auto& given = in.at("fields");
+        if (!given.is_object())
+            return std::unexpected(bad(where, "'fields' must be an object"));
+        for (const auto& [name, value] : given.items()) {
+            const auto* f = layout.field(name);
+            if (!f)
+                return std::unexpected(
+                    bad(where, "the game's systems have no field '" + name + "'"));
+            if (!whole(value, f->least, f->most))
+                return std::unexpected(bad(where, "'" + name + "' must be a whole number from " +
+                                                      std::to_string(f->least) + " to " +
+                                                      std::to_string(f->most)));
+            system.fields[name] = value.get<int>();
         }
     }
     return system;
@@ -350,9 +420,13 @@ public:
         if (in.at("systems").size() > 256)
             return core::result<content::cluster>(
                 std::unexpected(bad(path, "has more than 256 systems")));
+        const auto layout = read_pack_system_layout(files_);
+        if (!layout)
+            return core::result<content::cluster>(std::unexpected(layout.error()));
         content::cluster made;
         for (std::size_t i = 0; i < in.at("systems").size(); ++i) {
-            auto system = read_system(in.at("systems")[i], path + " system " + std::to_string(i));
+            auto system =
+                read_system(in.at("systems")[i], path + " system " + std::to_string(i), *layout);
             if (!system)
                 return core::result<content::cluster>(std::unexpected(system.error()));
             made.systems.push_back(std::move(*system));
