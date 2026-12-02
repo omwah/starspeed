@@ -50,23 +50,77 @@ std::vector<std::uint8_t> deposits_from_json(const json& j, const system_layout*
     return out;
 }
 
+/// Whether a game gave its own layout of systems (then a saved system is described by names).
+bool described(const layout_source& layout) {
+    return layout && layout().declared;
+}
+
+/// A system's deposits as a game of its own writes them: a list with one entry for each place, null
+/// for an empty place, else the name of the kind and whether it is mined.
+json deposits_by_name(const system_deposits& v, const system_layout& layout) {
+    json arr = json::array();
+    for (const auto b : v.slots) {
+        if (b == 0xFF) {
+            arr.push_back(nullptr);
+            continue;
+        }
+        const auto kind = static_cast<std::size_t>(b & 0xF);
+        arr.push_back(
+            {{"kind", kind < layout.kinds.size() ? layout.kinds[kind].name : std::string()},
+             {"mined", b >= 0x10}});
+    }
+    return arr;
+}
+
+/// The reverse of `deposits_by_name`: a kind the layout does not have, or a list longer than its
+/// places, is refused naming it.
+std::vector<std::uint8_t> deposits_from_names(const json& j, const system_layout& layout) {
+    if (!j.is_array() || j.size() > layout.places)
+        throw std::runtime_error("expected a list of at most " + std::to_string(layout.places) +
+                                 " deposits");
+    std::vector<std::uint8_t> out;
+    for (const auto& d : j) {
+        if (d.is_null()) {
+            out.push_back(0xFF);
+            continue;
+        }
+        if (d.is_number_integer()) { // (a byte, as a game of the originals' layout keeps them)
+            if (!common::is_whole_in(d, 0, 255))
+                throw std::runtime_error("a deposit is a whole number from 0 to 255");
+            out.push_back(static_cast<std::uint8_t>(d.get<int>()));
+            continue;
+        }
+        if (!d.is_object() || !d.contains("kind") || !d.at("kind").is_string())
+            throw std::runtime_error("a deposit is null or an object with a 'kind'");
+        const auto name = d.at("kind").get<std::string>();
+        const int kind = layout.kind_named(name);
+        if (kind < 0)
+            throw std::runtime_error("the game has no kind of deposit '" + name + "'");
+        const bool mined =
+            d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
+        out.push_back(static_cast<std::uint8_t>(kind | (mined ? 0x10 : 0)));
+    }
+    return out;
+}
+
 } // namespace
 
 save::component_serializers world_serializers(layout_source layout) {
     save::component_serializers s;
     s.add<star_system_info>(
         "star_system_info",
-        [](const star_system_info& v, const entity_index&) {
-            return json{{"name", v.name},
-                        {"x", v.x},
-                        {"y", v.y},
-                        {"z", v.z},
-                        {"species", v.species},
-                        {"kind", v.kind},
-                        {"header_reserved", bytes_to_json(v.header_reserved)},
-                        {"header_fields", bytes_to_json(v.header_fields)},
-                        {"trailer", bytes_to_json(v.trailer)},
-                        {"index", v.index}};
+        [layout](const star_system_info& v, const entity_index&) {
+            json out{{"name", v.name},       {"x", v.x},      {"y", v.y}, {"z", v.z},
+                     {"species", v.species}, {"kind", v.kind}};
+            // (The original's blocks of unnamed bytes belong to a game of the originals' layout; a
+            // game that described its systems keeps none.)
+            if (!described(layout)) {
+                out["header_reserved"] = bytes_to_json(v.header_reserved);
+                out["header_fields"] = bytes_to_json(v.header_fields);
+                out["trailer"] = bytes_to_json(v.trailer);
+            }
+            out["index"] = v.index;
+            return out;
         },
         [](const json& j, const entity_index&) {
             star_system_info v;
@@ -74,21 +128,28 @@ save::component_serializers world_serializers(layout_source layout) {
             v.x = j.at("x").get<std::int16_t>(), v.y = j.at("y").get<std::int16_t>(),
             v.z = j.at("z").get<std::int16_t>();
             v.species = j.at("species").get<std::uint8_t>(), v.kind = j.at("kind").get<std::uint8_t>();
-            v.header_reserved = bytes_from_json<4>(j.at("header_reserved"));
-            v.header_fields = bytes_from_json<3>(j.at("header_fields"));
-            v.trailer = bytes_from_json<6>(j.at("trailer"));
+            if (j.contains("header_reserved"))
+                v.header_reserved = bytes_from_json<4>(j.at("header_reserved"));
+            if (j.contains("header_fields"))
+                v.header_fields = bytes_from_json<3>(j.at("header_fields"));
+            if (j.contains("trailer"))
+                v.trailer = bytes_from_json<6>(j.at("trailer"));
             v.index = j.value("index", std::uint16_t{0xFFFF}); // (older saves keep the order they were written in)
             return v;
         });
     s.add<system_deposits>(
         "system_deposits",
-        [](const system_deposits& v, const entity_index&) {
+        [layout](const system_deposits& v, const entity_index&) {
+            if (described(layout))
+                return deposits_by_name(v, layout());
             json arr = json::array();
             for (const auto b : v.slots)
                 arr.push_back(b);
             return arr;
         },
         [layout](const json& j, const entity_index&) {
+            if (described(layout))
+                return system_deposits{deposits_from_names(j, layout())};
             return system_deposits{deposits_from_json(j, layout ? &layout() : nullptr)};
         });
     s.add<system_fields>(
@@ -121,8 +182,14 @@ save::component_serializers world_serializers(layout_source layout) {
         });
     s.add<system_state>(
         "system_state",
-        [](const system_state& v, const entity_index&) { return bytes_to_json(v.bytes); },
-        [](const json& j, const entity_index&) { return system_state{bytes_from_json<36>(j)}; });
+        [layout](const system_state& v, const entity_index&) {
+            // (The 36 bytes of the original's state mean nothing to a game of its own.)
+            return described(layout) ? json::object() : bytes_to_json(v.bytes);
+        },
+        [](const json& j, const entity_index&) {
+            return j.is_object() && j.empty() ? system_state{}
+                                              : system_state{bytes_from_json<36>(j)};
+        });
     s.add<location>(
         "location",
         [](const location& v, const entity_index& idx) {

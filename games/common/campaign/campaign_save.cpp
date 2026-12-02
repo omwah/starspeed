@@ -1,5 +1,6 @@
 #include "core/fnv.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
 
 namespace starspeed::games::common {
@@ -96,6 +97,10 @@ nlohmann::json campaign::save_document() {
     header.mods = player_mods_;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
+    // A game with a description of its own (items, systems, speakers, ship, subsystems) says what
+    // it was saved for, so that another game's saved game is refused by name and not misread.
+    if (const auto parts = subsystems_.names(); has_own_description(data(), parts.size()))
+        doc[description_key] = describe_game(data(), parts);
     if (auto kept = mod_state_now();
         !kept.empty()) // (without mods a saved game is as it always was)
         doc["mod_state"] = std::move(kept);
@@ -150,6 +155,10 @@ nlohmann::json campaign::save_document() {
             const auto &now = trading().prices()[row], &first = (*trade_part().first_prices)[row];
             if (now.sells == first.sells && now.buys == first.buys)
                 continue;
+            if (data().gave_items) { // (a game of its own items saves the prices by their ids)
+                doc["prices"][std::to_string(row)] = price_row_by_id(now, *data().items);
+                continue;
+            }
             std::vector<int> bytes(now.sells.begin(), now.sells.end());
             bytes.insert(bytes.end(), now.buys.begin(), now.buys.end());
             doc["prices"][std::to_string(row)] = std::move(bytes);
@@ -171,6 +180,24 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         return std::unexpected(doc.error());
     if (doc->is_object() && doc->value("version", 0) == 1)
         old_names::convert_version_1_save(*doc);
+    // What the game was saved for must be what this game is.
+    if (doc->is_object() && doc->contains("game") && doc->at("game").is_string() &&
+        doc->at("game").get<std::string>() != build_id_)
+        return fail(errc::invalid, "this save is for " + doc->at("game").get<std::string>() +
+                                       ", not " + build_id_);
+    {
+        const auto parts = subsystems_.names();
+        const auto mine = has_own_description(data(), parts.size()) ? describe_game(data(), parts)
+                                                                    : nlohmann::json::object();
+        const auto saved =
+            doc->contains(description_key) ? doc->at(description_key) : nlohmann::json::object();
+        if (const auto differ = description_differences(saved, mine); !differ.empty()) {
+            std::string message = "this saved game is not of this game's description:";
+            for (const auto& line : differ)
+                message += "\n  " + line;
+            return fail(errc::invalid, message);
+        }
+    }
     entt::registry loaded;
     auto header = save::read_save(*doc, serializers_, loaded);
     if (!header)
@@ -220,6 +247,14 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     if (const auto it = doc->find("prices"); it != doc->end() && it->is_object())
         for (std::size_t row = 0; row < trading().prices().size(); ++row) {
             const auto f = it->find(std::to_string(row));
+            if (f != it->end() && f->is_object()) { // (by the ids of the game's items)
+                auto parsed = price_row_from_ids(*f, *data().items);
+                if (!parsed)
+                    return fail(errc::invalid, "saved prices, row " + std::to_string(row) + ": " +
+                                                   parsed.error().message);
+                trading().prices()[row] = std::move(*parsed);
+                continue;
+            }
             if (f == it->end() || !f->is_array() || f->size() != 2 * data().items->size())
                 continue;
             std::vector<std::uint8_t> bytes;

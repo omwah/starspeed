@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -45,15 +46,44 @@ mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* car
 }
 
 void add_mining_serializer(save::component_serializers& serializers,
-                           std::function<std::size_t()> kinds) {
+                           std::function<std::size_t()> kinds,
+                           std::function<std::vector<std::string>()> kind_names) {
     serializers.add<mining_hold>(
         "mining_hold",
-        [](const mining_hold& h, const entity_index&) {
-            return json{{"pods", h.pods}, {"stock", h.stock}};
+        [kind_names](const mining_hold& h, const entity_index&) {
+            const auto names = kind_names ? kind_names() : std::vector<std::string>{};
+            if (names.empty() || names.size() != h.stock.size())
+                return json{{"pods", h.pods}, {"stock", h.stock}};
+            json stock = json::object();
+            for (std::size_t i = 0; i < names.size(); ++i)
+                stock[names[i]] = h.stock[i];
+            return json{{"pods", h.pods}, {"stock", std::move(stock)}};
         },
-        [kinds = std::move(kinds)](const json& j, const entity_index&) {
+        [kinds = std::move(kinds), kind_names](const json& j, const entity_index&) {
             mining_hold h;
             h.pods = j.at("pods").get<int>();
+            if (j.at("stock").is_object()) {
+                // (A stock by the names of the game's kinds of deposit: each kind has its count.)
+                const auto names = kind_names ? kind_names() : std::vector<std::string>{};
+                std::vector<int> by_name(names.size(), 0);
+                std::vector<bool> seen(names.size(), false);
+                for (const auto& [name, count] : j.at("stock").items()) {
+                    const auto at = std::find(names.begin(), names.end(), name);
+                    if (at == names.end())
+                        throw std::runtime_error("the game has no kind of deposit '" + name + "'");
+                    if (!count.is_number_integer())
+                        throw std::runtime_error("the stock of '" + name +
+                                                 "' is not a whole number");
+                    by_name[static_cast<std::size_t>(at - names.begin())] = count.get<int>();
+                    seen[static_cast<std::size_t>(at - names.begin())] = true;
+                }
+                for (std::size_t i = 0; i < names.size(); ++i)
+                    if (!seen[i])
+                        throw std::runtime_error("the saved game has no stock of '" + names[i] +
+                                                 "'");
+                h.stock = std::move(by_name);
+                return h;
+            }
             const auto stock = j.at("stock").get<std::vector<int>>();
             constexpr std::size_t most = 16; // (the most kinds of deposit a game may declare)
             // (A stock has a count for each kind the game has.)

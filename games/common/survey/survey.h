@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::survey {
@@ -69,8 +70,10 @@ mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* car
 
 /// Saves and loads `mining_hold`. `kinds` says how many kinds of deposit the game has when a saved
 /// game is read: the stock must have a count for each (without it, any length up to the most a
-/// game may declare).
+/// game may declare). `kind_names` gives the names of the kinds of a game that described its own
+/// (empty for the original games'): the stock is then saved as an object by those names.
 void add_mining_serializer(save::component_serializers& serializers,
-                           std::function<std::size_t()> kinds = {});
+                           std::function<std::size_t()> kinds = {},
+                           std::function<std::vector<std::string>()> kind_names = {});
 
 } // namespace starspeed::games::survey

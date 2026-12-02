@@ -1,0 +1,192 @@
+#include "games/common/campaign/save_description.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+namespace starspeed::games::common {
+
+using nlohmann::json;
+
+namespace {
+
+/// The number of subsystems the program has.
+constexpr std::size_t all_subsystems = 8;
+
+/// The name of what an item is: how the ship holds it.
+const char* kind_word(trade::item_kind kind) {
+    switch (kind) {
+    case trade::item_kind::fitted:
+        return "fitted";
+    case trade::item_kind::carried:
+        return "carried";
+    case trade::item_kind::tank:
+        return "tank";
+    }
+    return "fitted";
+}
+
+/// Adds to `out` the lines that tell how two values differ at `path` (objects are walked by their
+/// keys; anything else is compared whole).
+void diff(const std::string& path, const json& saved, const json& game,
+          std::vector<std::string>& out) {
+    if (out.size() >= most_difference_lines)
+        return;
+    if (saved.is_object() && game.is_object()) {
+        for (const auto& [key, value] : game.items()) {
+            const auto here = path.empty() ? key : path + "." + key;
+            if (!saved.contains(key)) {
+                if (out.size() < most_difference_lines)
+                    out.push_back((path.empty() ? "the game has '" : path + ": the game has '") +
+                                  key + "', the saved game does not");
+            } else {
+                diff(here, saved.at(key), value, out);
+            }
+        }
+        for (const auto& [key, value] : saved.items())
+            if (!game.contains(key) && out.size() < most_difference_lines)
+                out.push_back(
+                    (path.empty() ? "the saved game has '" : path + ": the saved game has '") +
+                    key + "', the game does not");
+        return;
+    }
+    if (saved != game)
+        out.push_back(path + ": the saved game has " + saved.dump() + ", the game has " +
+                      game.dump());
+}
+
+} // namespace
+
+/// Whether anything of the game's description is its own.
+bool has_own_description(const hooks::game_data& data, std::size_t subsystem_count) {
+    return data.gave_items || data.systems.declared || data.ship.complete() ||
+           !data.layout.positional || subsystem_count != all_subsystems;
+}
+
+/// The description of the parts the game gave, by names.
+json describe_game(const hooks::game_data& data, std::span<const std::string_view> subsystems) {
+    json out = json::object();
+    if (data.gave_items && data.items) {
+        json items = json::object();
+        for (const auto& item : data.items->items()) {
+            json entry{{"kind", kind_word(item.kind)}, {"family", item.family}};
+            if (item.currency)
+                entry["currency"] = true;
+            items[item.id] = std::move(entry);
+        }
+        out["items"] = std::move(items);
+    }
+    if (data.systems.declared) {
+        json kinds = json::object(), fields = json::object();
+        for (const auto& kind : data.systems.kinds)
+            kinds[kind.name] = {{"yields", kind.yields}};
+        for (const auto& field : data.systems.fields)
+            fields[field.name] = {{"min", field.least}, {"max", field.most}};
+        out["systems"] = {{"places", data.systems.places}, {"kinds", kinds}, {"fields", fields}};
+    }
+    if (!data.layout.positional) {
+        json fields = json::object();
+        for (const auto& field : data.layout.fields)
+            fields[field.name] = {{"min", field.least}, {"max", field.most}};
+        out["species"] = {
+            {"first", data.layout.first_alien}, {"count", data.layout.aliens}, {"fields", fields}};
+    }
+    if (data.ship.complete()) {
+        json bays = json::object();
+        for (const auto& bay : data.ship.bays) {
+            json sockets = json::array();
+            for (const auto& socket : bay.sockets)
+                sockets.push_back(socket.takes);
+            bays[bay.name] = std::move(sockets);
+        }
+        out["ship"] = {{"bays", std::move(bays)}};
+    }
+    // (The subsystems are listed only for a game that left one out: with all eight the list says
+    // nothing the program does not already.)
+    if (subsystems.size() != all_subsystems) {
+        json present = json::object();
+        for (const auto name : subsystems)
+            present[std::string(name)] = true;
+        out["subsystems"] = std::move(present);
+    }
+    return out;
+}
+
+/// The differences of two descriptions, named.
+std::vector<std::string> description_differences(const json& saved, const json& game) {
+    std::vector<std::string> out;
+    const bool saved_has = saved.is_object() && !saved.empty();
+    const bool game_has = game.is_object() && !game.empty();
+    if (!saved_has && !game_has)
+        return out;
+    if (!saved_has) {
+        out.push_back("the saved game has no description of its game, and this game has one");
+        return out;
+    }
+    if (!game_has) {
+        out.push_back(
+            "the saved game is of a game with a description of its own, and this game has none");
+        return out;
+    }
+    diff("", saved, game, out);
+    return out;
+}
+
+/// A row by ids.
+json price_row_by_id(const trade::price_row& row, const trade::item_table& items) {
+    json sells = json::object(), buys = json::object();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& id = items.at(static_cast<int>(i)).id;
+        sells[id] = i < row.sells.size() ? row.sells[i] : 0;
+        buys[id] = i < row.buys.size() ? row.buys[i] : 0;
+    }
+    return {{"sells", std::move(sells)}, {"buys", std::move(buys)}};
+}
+
+namespace {
+
+/// One side of a row, by ids.
+core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const char* side,
+                                                      const trade::item_table& items) {
+    if (!saved.contains(side) || !saved.at(side).is_object())
+        return core::fail(core::errc::invalid,
+                          std::string("a saved price row has no object of '") + side + "'");
+    std::vector<std::uint8_t> out(items.size(), 0);
+    std::vector<bool> seen(items.size(), false);
+    for (const auto& [id, value] : saved.at(side).items()) {
+        const int number = items.find(id);
+        if (number < 0)
+            return core::fail(core::errc::invalid,
+                              "the game has no item '" + id + "' (a saved price)");
+        if (!value.is_number_integer() || value.get<long long>() < 0 ||
+            value.get<long long>() > 255)
+            return core::fail(core::errc::invalid, "the saved price of '" + id +
+                                                       "' is not a whole number from 0 to 255");
+        out[static_cast<std::size_t>(number)] = static_cast<std::uint8_t>(value.get<int>());
+        seen[static_cast<std::size_t>(number)] = true;
+    }
+    for (std::size_t i = 0; i < items.size(); ++i)
+        if (!seen[i])
+            return core::fail(core::errc::invalid, "the saved prices have none of '" +
+                                                       items.at(static_cast<int>(i)).id + "'");
+    return out;
+}
+
+} // namespace
+
+/// A row from ids.
+core::result<trade::price_row> price_row_from_ids(const json& saved,
+                                                  const trade::item_table& items) {
+    if (!saved.is_object())
+        return core::fail(core::errc::invalid, "a saved price row is not an object");
+    auto sells = side_from_ids(saved, "sells", items);
+    if (!sells)
+        return std::unexpected(sells.error());
+    auto buys = side_from_ids(saved, "buys", items);
+    if (!buys)
+        return std::unexpected(buys.error());
+    return trade::price_row(std::move(*sells), std::move(*buys));
+}
+
+} // namespace starspeed::games::common

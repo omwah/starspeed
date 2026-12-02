@@ -219,8 +219,15 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->serializers_ = world_serializers(
         [game = g.get()]() -> const system_layout& { return game->data().systems; });
     trade::add_cargo_serializer(g->serializers_, [game = g.get()] { return game->data().items; });
-    survey::add_mining_serializer(g->serializers_,
-                                  [game = g.get()] { return game->data().systems.kinds.size(); });
+    survey::add_mining_serializer(
+        g->serializers_, [game = g.get()] { return game->data().systems.kinds.size(); },
+        [game = g.get()] {
+            std::vector<std::string> names;
+            if (game->data().systems.declared)
+                for (const auto& kind : game->data().systems.kinds)
+                    names.push_back(kind.name);
+            return names;
+        });
     return g;
 }
 
