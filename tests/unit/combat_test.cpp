@@ -898,6 +898,36 @@ TEST(ship_mirror, every_spare_part_and_both_bytes_of_the_tank_can_be_written_by_
     EXPECT_EQ(cargo.fuel, 500);
 }
 
+TEST(ship_mirror,
+     a_game_with_fewer_items_than_the_originals_is_mirrored_without_going_past_its_holds) {
+    namespace trade = starspeed::games::trade;
+    auto made = trade::item_table::make({{"plate", "parts", "", trade::item_kind::fitted, false},
+                                         {"coil", "parts", "", trade::item_kind::fitted, false},
+                                         {"ore", "goods", "", trade::item_kind::carried, false}});
+    ASSERT_TRUE(made);
+    trade::ship_cargo cargo{trade::holdings(std::make_shared<const trade::item_table>(*made))};
+    cargo.goods.components = {3, 4};
+    cargo.goods.resources = {5};
+    starspeed::games::survey::mining_hold hold;
+    std::array<std::int16_t, ship_systems::spare_cells> spares{};
+    std::array<std::size_t, trade::component_count> cells{};
+    for (std::size_t i = 0; i < cells.size(); ++i)
+        cells[i] = i; // (the items the game lacks have cells too)
+    starspeed::games::common::ship_mirror mirror;
+    const starspeed::games::common::ship_stores stores{cargo, hold, spares, cells};
+    starspeed::games::common::ship_mirror::variables vars;
+    mirror.load(vars, stores);
+    EXPECT_EQ(vars.at("hs_radioactives"), 5);
+    EXPECT_EQ(vars.count("hs_water"), 0u); // (the hold has no second resource)
+    EXPECT_EQ(vars.at("hs_spare.0.0"), 3);
+    vars.at("hs_radioactives") += 2;
+    vars.at("hs_spare.0.2") += 1; // (the second part, in the cell after the first)
+    vars["hs_water"] = 9;         // (nothing is kept for a resource the game lacks)
+    mirror.store(vars, stores);
+    EXPECT_EQ(cargo.goods.resources, (std::vector<std::int32_t>{7}));
+    EXPECT_EQ(cargo.goods.components, (std::vector<std::int32_t>{3, 5}));
+}
+
 TEST(ship_systems, jettisoning_gives_up_spares_before_fitted_items) {
     std::array<std::uint8_t, ship_systems::pick_entries> picks{};
     ship_systems ship({}, picks);

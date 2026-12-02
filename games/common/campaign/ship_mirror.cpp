@@ -10,6 +10,12 @@ namespace {
 // The resources in the order the hold counts them.
 constexpr const char* resource_names[trade::resource_count] = {"hs_radioactives", "hs_water", "hs_organics", "hs_metal"};
 
+// A game with its own list of items may hold fewer components or resources than the originals'
+// eighteen and four: what the hold lacks is not counted.
+std::size_t resources_held(const ship_stores& ship) {
+    return std::min<std::size_t>(trade::resource_count, ship.cargo.goods.resources.size());
+}
+
 // A talk names a spare part by its place in the engine room's three rows of eleven: two bytes each,
 // so the name's two numbers are the part's offset over eleven and the remainder.
 std::string spare_name(std::size_t cell) {
@@ -17,7 +23,8 @@ std::string spare_name(std::size_t cell) {
 }
 
 std::optional<std::size_t> component_at(const ship_stores& ship, std::size_t cell) {
-    for (std::size_t item = 0; item < ship.spare_cells.size(); ++item)
+    const auto held = std::min(ship.spare_cells.size(), ship.cargo.goods.components.size());
+    for (std::size_t item = 0; item < held; ++item)
         if (ship.spare_cells[item] == cell)
             return item;
     return std::nullopt;
@@ -38,8 +45,8 @@ void set_spare(const ship_stores& ship, std::size_t cell, std::int64_t count) {
 
 void ship_mirror::load(variables& v, const ship_stores& ship) {
     seen_.clear();
-    for (int r = 0; r < trade::resource_count; ++r)
-        seen_[resource_names[r]] = ship.cargo.goods.resources[static_cast<std::size_t>(r)];
+    for (std::size_t r = 0; r < resources_held(ship); ++r)
+        seen_[resource_names[r]] = ship.cargo.goods.resources[r];
     for (std::size_t cell = 0; cell < ship.spares.size(); ++cell)
         seen_[spare_name(cell)] = spare(ship, cell);
     seen_["hs_fuel"] = ship.cargo.fuel & 0xff; // (the tank is kept as two bytes)
@@ -58,8 +65,8 @@ void ship_mirror::store(const variables& v, const ship_stores& ship) {
             return 0;
         return now->second - was->second;
     };
-    for (int r = 0; r < trade::resource_count; ++r)
-        ship.cargo.goods.resources[static_cast<std::size_t>(r)] += static_cast<std::int32_t>(change(resource_names[r]));
+    for (std::size_t r = 0; r < resources_held(ship); ++r)
+        ship.cargo.goods.resources[r] += static_cast<std::int32_t>(change(resource_names[r]));
     for (std::size_t cell = 0; cell < ship.spares.size(); ++cell)
         if (const auto d = change(spare_name(cell)); d != 0)
             set_spare(ship, cell, spare(ship, cell) + d);
