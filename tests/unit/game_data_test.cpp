@@ -1,6 +1,7 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/ending_report.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/species.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/campaign/travel.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
@@ -544,4 +545,53 @@ TEST(game_data, a_mod_may_change_how_a_species_starts_and_talks) {
     EXPECT_TRUE(data.traits(6)->flagless_in_clusters.contains(1));
     EXPECT_EQ(data.traits(6)->contact_count, "by_score");
     EXPECT_EQ(data.traits(6)->talk_insert, "named_species");
+}
+
+TEST(game_data, a_species_declares_what_its_fights_leave_and_the_originals_declare_none) {
+    hooks::game_data data;
+    ASSERT_TRUE(
+        add_game_data(data, "species.json", R"({"species": [{"number": 5, "name": "fel"}]})"));
+    EXPECT_TRUE(data.traits(5)->outcomes.won.empty());
+    ASSERT_TRUE(add_game_data(
+        data, "species.json",
+        R"({"species": [{"number": 5, "outcomes": {"won": {"standing": -3, "add": {"score": 10}},
+            "paid": {"set": {"debt": 2}}}}]})"));
+    const auto& o = data.traits(5)->outcomes;
+    EXPECT_EQ(o.won.standing, -3);
+    EXPECT_EQ(o.won.add.at("score"), 10);
+    EXPECT_EQ(o.paid.set.at("debt"), 2);
+    EXPECT_TRUE(o.lost.empty());
+    EXPECT_EQ(&o.of(starspeed::games::combat::fight_end::paid), &o.paid);
+}
+
+TEST(game_data, outcomes_with_unknown_keys_or_bad_values_are_refused_and_change_nothing) {
+    hooks::game_data data;
+    ASSERT_TRUE(
+        add_game_data(data, "species.json", R"({"species": [{"number": 5, "name": "fel"}]})"));
+    for (const char* bad :
+         {R"({"won": {"standing": 25}})", R"({"won": {"standing": "up"}})", R"({"fled": {}})",
+          R"({"won": {"mood": 1}})", R"({"won": {"add": {"Bad Name": 1}}})",
+          R"({"won": {"add": {"x": 70000}}})", R"({"won": {"set": [1]}})"}) {
+        const auto text = std::string(R"({"species": [{"number": 5, "outcomes": )") + bad + "}]}";
+        EXPECT_FALSE(add_game_data(data, "species.json", text)) << bad;
+        EXPECT_TRUE(data.traits(5)->outcomes.won.empty()) << bad;
+    }
+}
+
+TEST(game_data, applying_an_outcome_moves_the_standing_within_bounds_and_the_variables) {
+    std::map<std::string, std::int64_t> vars;
+    common::species_bytes bytes(vars);
+    bytes.set(common::species_field(5, 1), 22);
+    combat::outcome_effect effect;
+    effect.standing = 5;
+    effect.add = {{"score", 4}};
+    effect.set = {{"flag", 1}};
+    vars["score"] = 3;
+    common::apply_outcome(bytes, vars, 5, effect);
+    EXPECT_EQ(bytes.get(common::species_field(5, 1)), 24);
+    EXPECT_EQ(vars["score"], 7);
+    EXPECT_EQ(vars["flag"], 1);
+    effect.standing = -40;
+    common::apply_outcome(bytes, vars, 5, effect);
+    EXPECT_EQ(bytes.get(common::species_field(5, 1)), 1);
 }

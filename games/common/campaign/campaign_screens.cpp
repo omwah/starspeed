@@ -368,9 +368,22 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             *fighting = true;
             publish(hooks::fight_started{species, level});
         };
-    const auto over = [this, species, level, fighting](bool won) {
-        if (std::exchange(*fighting, false))
-            publish(hooks::fight_ended{species, level, won});
+    // How the fight ended (the cockpit says before it hands the ship back; left by the pod it is
+    // lost).
+    auto ended = std::make_shared<combat::fight_end>(combat::fight_end::lost);
+    a.on_outcome = [ended](combat::fight_end end) { *ended = end; };
+    const auto over = [this, species, level, fighting, ended](bool won) {
+        if (!std::exchange(*fighting, false))
+            return;
+        publish(hooks::fight_ended{species, level, won});
+        // What the species' data says this end does to its standing and the game's variables.
+        if (const auto* traits = data().traits(species))
+            if (const auto& effect = traits->outcomes.of(*ended); !effect.empty())
+                for (const auto entity : world_.view<variables>()) {
+                    auto& vars = world_.get<variables>(entity).values;
+                    species_bytes bytes(vars, data().program.fight_counts_in_rows);
+                    apply_outcome(bytes, vars, species, effect);
+                }
     };
     a.on_end = [then = std::move(a.on_end), over](const combat::ship_systems& ship, int missiles, bool won) {
         then(ship, missiles, won);

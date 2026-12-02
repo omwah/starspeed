@@ -42,6 +42,19 @@ void count_fight(species_bytes& b, int species, int level, bool counts_kill) {
     b.add(b.counter(species, level == 0 ? 1u : level == 1 ? 0u : 2u), 1);
 }
 
+void apply_outcome(species_bytes& bytes, std::map<std::string, std::int64_t>& vars, int species,
+                   const combat::outcome_effect& effect) {
+    if (effect.standing != 0 && is_alien(species)) {
+        const auto name = species_field(species, 1);
+        bytes.add(name, effect.standing);
+        clamp_standing(bytes, name);
+    }
+    for (const auto& [name, delta] : effect.add)
+        vars[name] += delta;
+    for (const auto& [name, value] : effect.set)
+        vars[name] = value;
+}
+
 /// One species' standing byte, kept between 1 and 24.
 void clamp_standing(species_bytes& b, std::string_view name) {
     if (b.get(name) < 1)

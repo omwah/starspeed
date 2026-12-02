@@ -302,6 +302,8 @@ void combat_screen::tell_of_hostilities() {
 
 void combat_screen::end_fight() {
     tell_of_hostilities();
+    if (assets_.on_outcome && !settled_)
+        assets_.on_outcome(ended_as());
     if (assets_.on_end)
         assets_.on_end(ship_, missiles_, won_ && !settled_);
     settled_ = settled_ || won_;
@@ -533,6 +535,7 @@ void combat_screen::frame() {
             banner_ = std::to_string(e.value) + assets_.messages[7];
             banner_clock_ = banner_seconds * 15;
             won_ = true;
+            paid_ = true;
             ends_with_banner_ = true;
             break;
         case combat::event::kind::loot:

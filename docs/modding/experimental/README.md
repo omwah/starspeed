@@ -176,6 +176,14 @@ ships' models for the ship viewer where the game's data has none.
 
 `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been mended.
 
+`outcomes` (in a pack's own `species.json`; a mod cannot change it) says what a species' fights leave in the world:
+`{"won": {...}, "lost": {...}, "paid": {...}}`, each with `standing` (added to the species' standing, from -24 to 24; the
+standing is kept from 1 to 24), `add` (variables of the game, each given a whole number from -32768 to 32767 to add)
+and `set` (variables set to such numbers, after the additions); at most 16 variables each, named in lower case letters,
+digits, `_` and `.`. `won` is an enemy cleared or fled; `paid` a demand met; `lost` a fight left, fled from or given up,
+including by the escape pod. A fight that was never fought (no shooting) leaves nothing. The original games declare
+none: what follows their fights stays in their own rules. Not settled yet.
+
 `takes_no_system` (in `species.json`) marks a species whose beaten base takes no system. In `presentation`,
 `viewer_pitch`, `viewer_lights` and `viewer_model_lights` (by model number) say how the ship viewer shows its ships.
 

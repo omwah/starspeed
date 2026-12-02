@@ -172,6 +172,31 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
     }
 }
 
+/// One way a fight ends and what it does: `standing`, and variables to `add` to or `set`.
+combat::outcome_effect read_outcome_effect(const json& entry, const std::string& end) {
+    fields_of(entry, ("\"" + end + "\"").c_str(), {}, {"standing", "add", "set"});
+    combat::outcome_effect effect;
+    if (entry.contains("standing"))
+        effect.standing = whole(entry.at("standing"), "standing", -24, 24);
+    for (const auto& [field, into] :
+         {std::pair{"add", &effect.add}, std::pair{"set", &effect.set}}) {
+        if (!entry.contains(field))
+            continue;
+        const auto& list = entry.at(field);
+        if (!list.is_object() || list.size() > 16)
+            throw std::runtime_error("\"" + std::string(field) + "\" of \"" + end +
+                                     "\" must be an object of at most 16 variables");
+        for (const auto& [name, value] : list.items()) {
+            if (name.empty() || name.size() > 64 ||
+                name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") !=
+                    std::string::npos)
+                throw std::runtime_error("\"" + name + "\" is not the name of a variable");
+            (*into)[name] = whole(value, name, -32768, 32767);
+        }
+    }
+    return effect;
+}
+
 /// Reads the fields an entry gives into `s`; the others stay as they are.
 void read_species(const json& entry, hooks::species_traits& s,
                   const hooks::species_layout& layout) {
@@ -267,7 +292,16 @@ void read_species(const json& entry, hooks::species_traits& s,
             s.takes_no_system = true_or_false(value, key);
         else if (key == "stock")
             s.stock = name_or_none(value, key);
-        else
+        else if (key == "outcomes") {
+            fields_of(value, "\"outcomes\"", {}, {"won", "lost", "paid"});
+            s.outcomes = {};
+            if (value.contains("won"))
+                s.outcomes.won = read_outcome_effect(value.at("won"), "won");
+            if (value.contains("lost"))
+                s.outcomes.lost = read_outcome_effect(value.at("lost"), "lost");
+            if (value.contains("paid"))
+                s.outcomes.paid = read_outcome_effect(value.at("paid"), "paid");
+        } else
             throw std::runtime_error("the field \"" + key + "\" of a species is not read");
     }
     if (!hooks::is_alien(s.number) || s.name.empty())

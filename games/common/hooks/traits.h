@@ -1,6 +1,7 @@
 #pragma once
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/rating_weights.h"
+#include "games/common/combat/fight_outcome.h"
 #include "games/common/combat/fight_traits.h"
 #include "games/common/hooks/ids.h"
 
@@ -62,6 +63,10 @@ struct species_traits : combat::fight_traits { // (the base: what a fight asks)
     /// The bytes of its record as a new game sets them, by their offset (the first is its
     /// standing).
     std::map<int, int> starting_record;
+
+    /// What a fight with it leaves in the world when it ends won, lost or paid off (none: the
+    /// species' own rules, as the original games' stay).
+    combat::fight_outcomes outcomes;
 
     // Conversations.
     std::string talk_insert;

@@ -6,6 +6,7 @@
 #include "formats/original/model.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/combat/enemy_species.h"
+#include "games/common/combat/fight_outcome.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
 #include "games/common/controls/flight_controls.h"
@@ -584,6 +585,9 @@ public:
         /// Called when the player leaves the fight, with the ship as the fight left it, the
         /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
+        /// Called as the fight ends (just before `on_end`) with how it ended: won, paid off (a
+        /// demand met), or lost (left, fled from, or given up).
+        std::function<void(combat::fight_end)> on_outcome;
         /// Called once, when there is shooting: as the enemy opens fire or the player does, or as
         /// the cockpit first moves if they already have.
         std::function<void()> on_hostilities;
@@ -705,6 +709,12 @@ public:
     int missiles() const { return missiles_; }
     /// What the blasters of a craft have to fire with (0 to 0x800).
     int blaster_charge() const { return blaster_charge_; }
+    /// How the fight stands: won (the enemy cleared), paid off (a demand met) or lost.
+    combat::fight_end ended_as() const {
+        return paid_  ? combat::fight_end::paid
+               : won_ ? combat::fight_end::won
+                      : combat::fight_end::lost;
+    }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -835,6 +845,7 @@ private:
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false;
+    bool paid_ = false;             ///< the fight was ended by meeting a demand
     bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
     bool stays_after_win_ = false;
     bool settled_ = false; ///< what the win left has been taken stock of

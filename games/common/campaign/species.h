@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/combat/fight_outcome.h"
 #include "games/common/world/species_vars.h"
 #include "games/common/world/world_fields.h"
 
@@ -44,6 +45,12 @@ inline unsigned species_record(int species, unsigned offset = 0) { return record
 /// forgotten, and the kind of fight is counted (both in the species' record and in the counters)
 /// unless `counts_kill` is false (the kind of fight is then not counted).
 void count_fight(species_bytes& bytes, int species, int level, bool counts_kill = true);
+
+/// What a fight with `species` that ended as `effect` says does to the variables `vars`: the
+/// species' standing is moved by its `standing` (and kept from 1 to 24), the variables it names are
+/// added to and then set.
+void apply_outcome(species_bytes& bytes, std::map<std::string, std::int64_t>& vars, int species,
+                   const combat::outcome_effect& effect);
 
 /// One species' standing byte, named by its variable, kept between 1 and 24.
 void clamp_standing(species_bytes& bytes, std::string_view name);
