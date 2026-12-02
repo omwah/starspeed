@@ -60,7 +60,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks,
-              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options}),
+              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options, assets_.numbers}),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {

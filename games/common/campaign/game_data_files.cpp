@@ -550,6 +550,29 @@ void read_species_fields(const json& entry, hooks::species_layout& layout) {
     if (entry.contains("saved_variables"))
         read_saved_variables(entry.at("saved_variables"), out.saved_variables);
     layout = std::move(out);
+/// Sets the fight's numbers the object gives (`rules/fight.json`), and notes which they are.
+void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
+    if (!entry.is_object())
+        throw std::runtime_error("the file must be an object");
+    if (entry.empty())
+        throw std::runtime_error("the file gives no number");
+    const auto fields = combat::fight_number_fields();
+    for (const auto& [key, value] : entry.items())
+        if (std::none_of(fields.begin(), fields.end(),
+                         [&](const combat::fight_number_field& f) { return f.key == key; }))
+            throw std::runtime_error("\"" + key + "\" is not a number of a fight");
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const auto& f = fields[i];
+        const std::string key(f.key);
+        if (!entry.contains(key))
+            continue;
+        numbers.*f.member = whole(entry.at(key), key, f.least, f.most);
+        numbers.given.set(i);
+    }
+    // (A random number of components is the least plus a mask's worth: the mask is one less than a
+    // power of two.)
+    if ((numbers.demand_spread_mask & (numbers.demand_spread_mask + 1)) != 0)
+        throw std::runtime_error("\"demand_spread_mask\" must be one less than a power of two");
 }
 
 /// A cluster's number as a key of an object.
@@ -675,7 +698,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
-    if (file == numbers_file)
+    if (file == numbers_file || file == fight_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -829,6 +852,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (!changed.species_list.empty())
                 throw std::runtime_error("it must be read before the species are");
             read_species_fields(parsed, changed.layout);
+        } else if (file == fight_file) {
+            if (json_text.size() > 8192)
+                throw std::runtime_error("the file is too long to be a list of numbers");
+            read_fight_numbers(parsed, changed.fight_numbers);
         } else if (file == "cues.json") {
             auto cues = audio::cue_map::parse(json_text);
             if (!cues)

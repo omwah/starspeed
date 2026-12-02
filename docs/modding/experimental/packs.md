@@ -146,6 +146,21 @@ The ship's mining hold keeps one stock for each kind. The file is read only from
 change it; a file that is not an object, has a key that is not in the table, a bad name or number, or a `min` above a
 `max` is refused, naming the file and the place. With `own_rules = true` the launcher also refuses a game that gives
 no such file.
+## Fight numbers
+
+`rules/fight.json` gives the numbers a fight is made of that the program used to fix: how the player's ship and the craft it
+launches are made (sizes, hulls, speeds, turn rates, how far under the ship they leave from), the escape pod and the probe,
+the main gun, the cannon and the blasters (damage, speed, size, how long a bolt lives, how far it is aimed), what a
+collision costs, how far a craft may stray, how far a ship sees and flees, the warning before an attack, the demand's
+counts and clocks, the score and salvage a fight gives, and the length of the slow beat. A number the file leaves out is the
+original games'; the schema lists every key with its range and the original games' value. A number counted in ticks is
+multiplied by the ticks of a frame, as the program does.
+
+The file is refused, naming it and the key, if it is not a JSON object, holds a key that is not in the schema, a value that is
+not a whole number in its range, or no key at all (`demand_spread_mask` must also be one less than a power of two). Only the
+pack's own file counts: a mod cannot change the numbers. A game with `own_rules = true` that gives the file gives every
+number of it; a game that gives none is listed by `campaign::inherited_rules()` as still having the originals' (as
+`fight_numbers`).
 
 ## What a pack's files hold
 
@@ -160,6 +175,7 @@ no such file.
 | `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
 | `rules/systems.json` | the game's own systems: the places for deposits, the kinds of deposit and what each yields, the fields a system keeps; see [systems and their deposits](#systems-and-their-deposits) | [systems](../schemas/systems.schema.json) |
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
+| `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |

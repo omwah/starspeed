@@ -128,6 +128,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.species = rules;
     a.weapons = fights_part().weapon_stats;
     a.options = data().rules.fight;
+    a.numbers = data().fight_numbers;
     if (const auto* traits = data().traits(species))
         a.traits = *traits;
     a.enemy_name = screens::species_name(strings_, species);

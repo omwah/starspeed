@@ -1,0 +1,110 @@
+#pragma once
+/// The numbers a fight is made of that the program used to fix: how the player's craft and guns are
+/// made, how far a shot reaches and how long it lives, what a collision costs, the ranges and
+/// timers of the fight's rules. A game gives them in `rules/fight.json`; a game that gives none has
+/// the original games' numbers, which are what the members hold until a file changes them.
+#include <bitset>
+#include <cstddef>
+#include <span>
+#include <string_view>
+
+namespace starspeed::games::combat {
+
+struct fight_numbers {
+    // The player's own two records.
+    int player_radius =
+        0x200; ///< size of the player's ship (and what it is given back after a hit is checked)
+    int player_hull = 0x200;      ///< hull of the player's ship
+    int player_turn_rate = 0x800; ///< most the player's ship turns in a frame
+    int player_top_speed = 0x28;  ///< top speed of the player's ship until the ship's power sets it
+    int cockpit_turn_rate = 0x4000; ///< the cockpit's (the view's) turn rate
+    int sight_range = 250;          ///< how far the ship sees its fight-mates
+
+    // Launched craft.
+    int launched_limit =
+        20;                 ///< craft of the player's in flight that are kept in the cockpit's list
+    int unguided_limit = 4; ///< unguided ones in flight at most
+    int homing_drop = 0x32; ///< how far under the ship a homing missile leaves from
+    int launch_drop = 0x50; ///< how far under the ship the other launched craft leave from, before
+                            ///< `launch_drop_per_tick` a tick of the frame is added
+    int launch_drop_per_tick = 5;   ///< added to `launch_drop` for each tick of a frame
+    int missile_radius = 0x19;      ///< size (and hull) of a launched craft
+    int armed_missile_hull = 1;     ///< hull of one that does damage when it hits
+    int missile_turn_rate = 0x3000; ///< most a launched craft turns in a frame
+    int pod_speed = 200;            ///< speed of the escape pod
+    int pod_radius = 1;             ///< size of the escape pod
+    int pod_ticks = 2;              ///< the pod flies this many frames' ticks before it is ready
+    int probe_drop = 0x32;          ///< how far under the ship the probe leaves from
+    int probe_speed = 150;          ///< speed of the probe
+    int probe_radius = 1;           ///< size of the probe
+    int probe_ticks = 3;            ///< frames' ticks the probe flies before it is gone
+
+    // The guns.
+    int gun_ahead = 100;      ///< how far ahead of the ship the main gun's bolt starts
+    int gun_speed = 300;      ///< speed of the main gun's bolt
+    int gun_radius = 10;      ///< size of the main gun's bolt
+    int gun_life_ticks = 4;   ///< frames' ticks the bolt lives
+    int gun_alarm_ticks = 3;  ///< frames' ticks after a shot that the enemy ships may leave off
+    int cannon_damage = 0x14; ///< damage of a bolt of the cannon
+    int heavy_cannon_damage = 0x50; ///< damage of a bolt of a heavy barrel
+    int cannon_life_extra = 1;      ///< ticks added to a frame's for the cannon's bolt to live
+    int blaster_damage = 10;        ///< damage of a bolt of a blaster
+    int bolt_speed = 400;           ///< speed of a bolt of the cannon or the blasters
+    int bolt_turn_rate = 0x4000;    ///< turn rate of such a bolt
+    int bolt_radius = 4;            ///< size of such a bolt
+    int bolt_side = 0x1e;           ///< how far to the side of the craft a barrel is
+    int bolt_range = 800;           ///< the farthest a bolt is aimed to cross the line of fire
+
+    // Hits, collisions and the damage a hull takes.
+    int damage_per_hull = 2;    ///< a ship is gone when what it has taken is its hull times this
+    int craft_check_radius = 1; ///< what a craft's size is made while its collisions are checked
+    int halt_hull = 0x5a;       ///< a thing with a hull above this stops the player's ship dead
+    int halt_damage = 0x40;     ///< what running into it does
+    int bounce_ticks = 2;       ///< frames' ticks a craft is thrown back for
+    int bump_damage_shift = 1;  ///< a bump costs the craft its hull shifted right by this
+    int player_struck_radius =
+        0x80;               ///< size of the player's ship while enemy shots are checked against it
+    int heavy_hit = 100;    ///< a shot that does more than this makes a ship flash
+    int armour_hull = 0xc9; ///< a ship with a hull this big or more shrugs off a light hit
+    int spark_life = 0xb;   ///< frames a glancing bolt tumbles on as a spark
+    int spark_speed = 200;  ///< speed of that spark
+    int explosion_life = 8; ///< frames an explosion lasts
+
+    // The fight's rules.
+    int come_home_distance =
+        0x4269; ///< how far a craft may stray from the ship before it turns back
+    int sight_cone =
+        0x1000; ///< how far off the ship's heading (in turns of 65536) a thing may be seen
+    int flee_distance = 4000;   ///< a ship running from the fight is gone when it is this far
+    int warning_ticks = 5;      ///< frames' ticks of warning before the enemy opens fire
+    int demand_least = 3;       ///< components a demand asks for at first, at least
+    int demand_spread_mask = 3; ///< a random number from 0 to this (one less than a power of two)
+                                ///< is added to `demand_least`
+    int demand_first_ticks = 2; ///< frames' ticks before the first demand
+    int demand_next_ticks = 60; ///< frames' ticks before each demand after the first
+    int score_per_hull = 2;     ///< score for each point of hull of a ship destroyed
+    int salvage_divisor = 100;  ///< pieces of salvage: score over this, at random
+    int salvage_absorbed_shift = 1; ///< the damage the ship's systems took, shifted right by this,
+                                    ///< is added to the pieces of salvage
+    int beat_length = 15;           ///< ticks of the slow beat
+    int spin_rate = 0x80;           ///< the turn of the first of the nine spinning angles each tick
+
+    friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
+
+    /// Which numbers the game gave in a file, in the order of `fight_number_fields()`.
+    std::bitset<128> given;
+    /// Whether the game gave every one of its numbers.
+    bool complete() const;
+};
+
+/// One number of `fight_numbers`: the key of the file, the member and the range the file may give.
+struct fight_number_field {
+    std::string_view key;
+    int fight_numbers::* member;
+    int least, most;
+};
+
+/// Every number, in the order the file lists them.
+std::span<const fight_number_field> fight_number_fields();
+
+} // namespace starspeed::games::combat

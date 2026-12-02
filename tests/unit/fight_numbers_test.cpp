@@ -1,0 +1,510 @@
+// The numbers a fight is made of (how the player's craft and guns are made, the ranges and timers
+// of the fight's rules), read from a game's own file and used where the program once fixed them.
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/game_data_files.h"
+#include "games/common/combat/fight_numbers.h"
+#include "games/common/combat/world.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/pack/pack_game.h"
+#include "temp_root.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <numbers>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+using combat::fight_numbers;
+
+/// A game's data with the fight numbers the text gives.
+hooks::game_data data_with(std::string_view text) {
+    hooks::game_data data;
+    const auto added = common::add_game_data(data, common::fight_file, text);
+    EXPECT_TRUE(added) << (added ? "" : added.error().message);
+    return data;
+}
+
+/// A sine table of the layout the program's maths reads.
+std::vector<std::uint8_t> sine_table() {
+    std::vector<std::uint8_t> bytes;
+    for (std::size_t i = 0; i < flight::flight_math::table_entries; ++i) {
+        const auto v = static_cast<std::int16_t>(std::lround(
+            32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
+        bytes.push_back(static_cast<std::uint8_t>(v & 0xFF));
+        bytes.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
+    }
+    return bytes;
+}
+
+/// The three launchable weapons: damage words, then parts, guidance and speed bytes (all unguided
+/// but the second).
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90, 0x01, 100, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 100, 100, 200, 0};
+}
+
+/// A world with the player in it, made with the fight numbers given.
+struct fight {
+    combat::weapon_stats weapons{weapon_table()};
+    flight::flight_math math{sine_table()};
+    core::msc_lcg rng{1};
+    combat::world w;
+    explicit fight(const fight_numbers& numbers = {})
+        : w(combat::environment{
+              &math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, numbers}) {
+        combat::spawn_player(w);
+    }
+};
+
+/// How far the object is from the player's ship, which stands at the origin (the craft leave along
+/// one axis, whichever the matrix puts the drop on).
+int away(const combat::object& o) {
+    return std::abs(o.x) + std::abs(o.y) + std::abs(o.z);
+}
+
+std::filesystem::path fresh_dir(const char* name) {
+    const auto dir = starspeed::test_files::temp_root() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+} // namespace
+
+TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
+    // (Each number as the program has always fixed it, written out here on its own.)
+    const std::vector<std::pair<std::string_view, int>> original{{"player_radius", 0x200},
+                                                                 {"player_hull", 0x200},
+                                                                 {"player_turn_rate", 0x800},
+                                                                 {"player_top_speed", 0x28},
+                                                                 {"cockpit_turn_rate", 0x4000},
+                                                                 {"sight_range", 250},
+                                                                 {"launched_limit", 20},
+                                                                 {"unguided_limit", 4},
+                                                                 {"homing_drop", 0x32},
+                                                                 {"launch_drop", 0x50},
+                                                                 {"launch_drop_per_tick", 5},
+                                                                 {"missile_radius", 0x19},
+                                                                 {"armed_missile_hull", 1},
+                                                                 {"missile_turn_rate", 0x3000},
+                                                                 {"pod_speed", 200},
+                                                                 {"pod_radius", 1},
+                                                                 {"pod_ticks", 2},
+                                                                 {"probe_drop", 0x32},
+                                                                 {"probe_speed", 150},
+                                                                 {"probe_radius", 1},
+                                                                 {"probe_ticks", 3},
+                                                                 {"gun_ahead", 100},
+                                                                 {"gun_speed", 300},
+                                                                 {"gun_radius", 10},
+                                                                 {"gun_life_ticks", 4},
+                                                                 {"gun_alarm_ticks", 3},
+                                                                 {"cannon_damage", 0x14},
+                                                                 {"heavy_cannon_damage", 0x50},
+                                                                 {"cannon_life_extra", 1},
+                                                                 {"blaster_damage", 10},
+                                                                 {"bolt_speed", 400},
+                                                                 {"bolt_turn_rate", 0x4000},
+                                                                 {"bolt_radius", 4},
+                                                                 {"bolt_side", 0x1e},
+                                                                 {"bolt_range", 800},
+                                                                 {"damage_per_hull", 2},
+                                                                 {"craft_check_radius", 1},
+                                                                 {"halt_hull", 0x5a},
+                                                                 {"halt_damage", 0x40},
+                                                                 {"bounce_ticks", 2},
+                                                                 {"bump_damage_shift", 1},
+                                                                 {"player_struck_radius", 0x80},
+                                                                 {"heavy_hit", 100},
+                                                                 {"armour_hull", 0xc9},
+                                                                 {"spark_life", 0xb},
+                                                                 {"spark_speed", 200},
+                                                                 {"explosion_life", 8},
+                                                                 {"come_home_distance", 0x4269},
+                                                                 {"sight_cone", 0x1000},
+                                                                 {"flee_distance", 4000},
+                                                                 {"warning_ticks", 5},
+                                                                 {"demand_least", 3},
+                                                                 {"demand_spread_mask", 3},
+                                                                 {"demand_first_ticks", 2},
+                                                                 {"demand_next_ticks", 60},
+                                                                 {"score_per_hull", 2},
+                                                                 {"salvage_divisor", 100},
+                                                                 {"salvage_absorbed_shift", 1},
+                                                                 {"beat_length", 15},
+                                                                 {"spin_rate", 0x80}};
+    const fight_numbers numbers;
+    const auto fields = combat::fight_number_fields();
+    ASSERT_EQ(fields.size(), original.size());
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        EXPECT_EQ(fields[i].key, original[i].first) << i;
+        EXPECT_EQ(numbers.*fields[i].member, original[i].second) << fields[i].key;
+        // (The default is in its own range, and the range is not empty.)
+        EXPECT_LE(fields[i].least, original[i].second) << fields[i].key;
+        EXPECT_GE(fields[i].most, original[i].second) << fields[i].key;
+    }
+    EXPECT_FALSE(numbers.complete());
+    EXPECT_EQ(numbers.given.count(), 0u);
+    // The two original games give nothing of their own: they have the originals' numbers.
+    for (const auto module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto data = common::shipped_game_data(module);
+        ASSERT_TRUE(data) << data.error().message;
+        EXPECT_EQ(data->fight_numbers, numbers) << module;
+    }
+    // Every member is a field: nothing is left out of the table, and none is listed twice.
+    for (std::size_t i = 0; i < fields.size(); ++i)
+        for (std::size_t j = i + 1; j < fields.size(); ++j)
+            EXPECT_TRUE(fields[i].member != fields[j].member)
+                << fields[i].key << " " << fields[j].key;
+    EXPECT_EQ(sizeof(fight_numbers) - sizeof(numbers.given), fields.size() * sizeof(int));
+}
+
+TEST(fight_numbers, a_file_sets_the_numbers_it_gives_and_notes_which) {
+    const auto some = data_with(R"({"gun_speed": 320, "pod_ticks": 3})");
+    EXPECT_EQ(some.fight_numbers.gun_speed, 320);
+    EXPECT_EQ(some.fight_numbers.pod_ticks, 3);
+    EXPECT_EQ(some.fight_numbers.bolt_speed, 400); // (left as the originals have it)
+    EXPECT_EQ(some.fight_numbers.given.count(), 2u);
+    EXPECT_FALSE(some.fight_numbers.complete());
+    // Every key at once: complete, and each number is what the file said.
+    nlohmann::json all = nlohmann::json::object();
+    int next = 1;
+    for (const auto& f : combat::fight_number_fields())
+        all[std::string(f.key)] =
+            f.key == "demand_spread_mask" ? 7 : std::clamp(next++ % 7 + 1, f.least, f.most);
+    const auto full = data_with(all.dump());
+    EXPECT_TRUE(full.fight_numbers.complete());
+    for (const auto& f : combat::fight_number_fields())
+        EXPECT_EQ(full.fight_numbers.*f.member, all.at(std::string(f.key)).get<int>()) << f.key;
+}
+
+TEST(fight_numbers, a_bad_file_is_refused_naming_the_file_and_the_place_and_changes_nothing) {
+    hooks::game_data data;
+    const std::vector<std::pair<std::string, std::string>> bad{
+        {R"({"gun_speeds": 300})", "gun_speeds"}, // an unknown key
+        {R"({"gun_speed": "300"})", "gun_speed"}, // text, not a number
+        {R"({"gun_speed": 3.5})", "gun_speed"},   // not whole
+        {R"({"gun_speed": -1})", "gun_speed"},    // below its range
+        {R"({"gun_speed": 32768})", "gun_speed"}, // above its range
+        {R"({"flee_distance": 0})", "flee_distance"},
+        {R"({"demand_spread_mask": 4})", "demand_spread_mask"}, // not one less than a power of two
+        {R"({})", "no number"},
+        {R"([1])", "object"},
+        {R"(300)", "object"}};
+    for (const auto& [text, place] : bad) {
+        const auto before = data.fight_numbers;
+        const auto added = common::add_game_data(data, common::fight_file, text);
+        ASSERT_FALSE(added) << text;
+        EXPECT_NE(added.error().message.find("rules/fight.json"), std::string::npos) << text;
+        EXPECT_NE(added.error().message.find(place), std::string::npos) << added.error().message;
+        EXPECT_EQ(data.fight_numbers, before) << text;
+    }
+    // A file too long to be a list of numbers.
+    EXPECT_FALSE(common::add_game_data(
+        data, common::fight_file, "{\"gun_speed\": 3, \"x\": \"" + std::string(9000, 'a') + "\"}"));
+}
+
+TEST(fight_numbers, a_mod_cannot_change_the_numbers) {
+    hooks::game_data data;
+    const auto refused = common::add_mod_data(data, common::fight_file, R"({"gun_speed": 320})");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("cannot change"), std::string::npos);
+    EXPECT_EQ(data.fight_numbers, fight_numbers{});
+}
+
+TEST(fight_numbers, the_schema_names_the_keys_and_bounds_the_reader_has) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/fight_numbers.schema.json");
+    const auto schema = nlohmann::json::parse(in);
+    const auto& keys = schema.at("properties");
+    EXPECT_FALSE(schema.at("additionalProperties").get<bool>());
+    ASSERT_EQ(keys.size(), combat::fight_number_fields().size());
+    for (const auto& f : combat::fight_number_fields()) {
+        const auto& rule = keys.at(std::string(f.key));
+        EXPECT_EQ(rule.at("minimum").get<int>(), f.least) << f.key;
+        EXPECT_EQ(rule.at("maximum").get<int>(), f.most) << f.key;
+        // The top and the bottom of each range is accepted, one beyond is not.
+        const auto given = [&](int value) {
+            hooks::game_data data;
+            return common::add_game_data(data, common::fight_file,
+                                         "{\"" + std::string(f.key) +
+                                             "\": " + std::to_string(value) + "}")
+                .has_value();
+        };
+        EXPECT_TRUE(given(f.most)) << f.key;
+        EXPECT_TRUE(given(f.least)) << f.key;
+        EXPECT_FALSE(given(f.most + 1)) << f.key;
+        EXPECT_FALSE(given(f.least - 1)) << f.key;
+    }
+}
+
+TEST(fight_numbers, the_originals_numbers_make_the_originals_craft_and_guns) {
+    fight f;
+    auto& w = f.w;
+    // The player's own two records.
+    EXPECT_EQ(w.objects[0].radius, 0x200);
+    EXPECT_EQ(w.objects[0].hull, 0x200);
+    EXPECT_EQ(w.objects[0].turn_rate, 0x800);
+    EXPECT_EQ(w.objects[0].top_speed, 0x28);
+    EXPECT_EQ(w.objects[1].turn_rate, 0x4000);
+    EXPECT_EQ(w.sight, 250);
+    // The pod and the probe.
+    const int pod = w.launch_pod();
+    ASSERT_GE(pod, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(pod)].speed, 200);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(pod)].timer, 8);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(pod)].radius, 1);
+    const int probe = w.launch_probe();
+    ASSERT_GE(probe, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(probe)].speed, 150);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(probe)].timer, 12);
+    // The main gun.
+    const int shot = w.fire_main_gun(30);
+    ASSERT_GE(shot, 0);
+    const auto& gun = w.objects[static_cast<std::size_t>(shot)];
+    EXPECT_EQ(gun.speed, 300);
+    EXPECT_EQ(gun.radius, 10);
+    EXPECT_EQ(gun.timer, 16);
+    EXPECT_NEAR(away(gun), 100, 2);
+    EXPECT_EQ(w.alarm_frames, 12);
+    // The cannon, the heavy barrel and the blasters.
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.fire_bolt(0, 0, 500, 7, 5))].speed, 400);
+    w.fire_cannon(0, 0, 500, false);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 0x14);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].timer, 5);
+    w.fire_cannon(0, 0, 500, true);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 0x50);
+    w.fire_blasters(0, 1, 500);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 10);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].radius, 4);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].turn_rate, 0x4000);
+    // A launched craft: a homing one close under the ship, the others further down.
+    const int homing = w.launch_missile(1, -1);
+    ASSERT_GE(homing, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(homing)].radius, 0x19);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(homing)].turn_rate, 0x3000);
+    EXPECT_NEAR(away(w.objects[static_cast<std::size_t>(homing)]), 0x32, 2);
+    const int straight = w.launch_missile(0, -1);
+    ASSERT_GE(straight, 0);
+    EXPECT_NEAR(away(w.objects[static_cast<std::size_t>(straight)]), 4 * 5 + 0x50, 2);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(straight)].hull, 1);
+    // A ship that flees is taken out beyond 4000.
+    EXPECT_EQ(w.phase, 2);
+    w.flee(straight, 4000);
+    EXPECT_NE(w.objects[static_cast<std::size_t>(straight)].state(), 0);
+    EXPECT_EQ(w.phase, 3);
+    w.flee(straight, 4001);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(straight)].state(), 0);
+}
+
+TEST(fight_numbers, a_games_numbers_change_what_the_craft_and_guns_are) {
+    fight_numbers n;
+    n.player_radius = 0x300, n.player_hull = 0x180, n.player_turn_rate = 0x900,
+    n.player_top_speed = 30;
+    n.cockpit_turn_rate = 0x2000, n.sight_range = 400;
+    n.pod_speed = 210, n.pod_ticks = 5, n.pod_radius = 2;
+    n.probe_speed = 160, n.probe_ticks = 6, n.probe_drop = 0x40, n.probe_radius = 3;
+    n.gun_speed = 350, n.gun_radius = 12, n.gun_life_ticks = 2, n.gun_ahead = 120,
+    n.gun_alarm_ticks = 1;
+    n.bolt_speed = 500, n.bolt_radius = 6, n.bolt_turn_rate = 0x2000, n.cannon_damage = 21;
+    n.heavy_cannon_damage = 90, n.cannon_life_extra = 3, n.blaster_damage = 11;
+    n.homing_drop = 0x20, n.launch_drop = 0x60, n.launch_drop_per_tick = 6, n.missile_radius = 0x20;
+    n.armed_missile_hull = 3, n.missile_turn_rate = 0x1000, n.flee_distance = 1000,
+    n.beat_length = 7;
+    fight f(n);
+    auto& w = f.w;
+    EXPECT_EQ(w.objects[0].radius, 0x300);
+    EXPECT_EQ(w.objects[0].hull, 0x180);
+    EXPECT_EQ(w.objects[0].turn_rate, 0x900);
+    EXPECT_EQ(w.objects[0].top_speed, 30);
+    EXPECT_EQ(w.objects[1].turn_rate, 0x2000);
+    EXPECT_EQ(w.sight, 400);
+    const auto pod = static_cast<std::size_t>(w.launch_pod());
+    EXPECT_EQ(w.objects[pod].speed, 210);
+    EXPECT_EQ(w.objects[pod].timer, 20);
+    EXPECT_EQ(w.objects[pod].radius, 2);
+    EXPECT_NEAR(away(w.objects[pod]), 4 * 6 + 0x60, 2);
+    const auto probe = static_cast<std::size_t>(w.launch_probe());
+    EXPECT_EQ(w.objects[probe].speed, 160);
+    EXPECT_EQ(w.objects[probe].timer, 24);
+    EXPECT_NEAR(away(w.objects[probe]), 0x40, 2);
+    EXPECT_EQ(w.objects[probe].hull, 3);
+    const auto shot = static_cast<std::size_t>(w.fire_main_gun(30));
+    EXPECT_EQ(w.objects[shot].speed, 350);
+    EXPECT_EQ(w.objects[shot].radius, 12);
+    EXPECT_EQ(w.objects[shot].timer, 8);
+    EXPECT_NEAR(away(w.objects[shot]), 120, 2);
+    EXPECT_EQ(w.alarm_frames, 4);
+    w.fire_cannon(0, 0, 500, false);
+    auto& bolt = w.objects[static_cast<std::size_t>(w.count - 1)];
+    EXPECT_EQ(bolt.damage_dealt, 21);
+    EXPECT_EQ(bolt.speed, 500);
+    EXPECT_EQ(bolt.radius, 6);
+    EXPECT_EQ(bolt.turn_rate, 0x2000);
+    EXPECT_EQ(bolt.timer, 7);
+    w.fire_cannon(0, 0, 500, true);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 90);
+    w.fire_blasters(0, 1, 500);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 11);
+    const auto homing = static_cast<std::size_t>(w.launch_missile(1, -1));
+    EXPECT_NEAR(away(w.objects[homing]), 0x20, 2);
+    EXPECT_EQ(w.objects[homing].radius, 0x20);
+    EXPECT_EQ(w.objects[homing].turn_rate, 0x1000);
+    const auto straight = static_cast<std::size_t>(w.launch_missile(0, -1));
+    EXPECT_EQ(w.objects[straight].hull, 3);
+    w.flee(static_cast<int>(straight), 1001);
+    EXPECT_EQ(w.objects[straight].state(), 0);
+    // The slow beat comes when more than 7 ticks are gathered.
+    int beats = 0;
+    for (int i = 0; i < 10; ++i) {
+        w.advance_beat();
+        beats += w.beat != 0xFFFF;
+    }
+    EXPECT_EQ(beats, 5); // (4 ticks a frame, a beat each time more than 7 are gathered)
+}
+
+TEST(fight_numbers, the_limits_on_craft_in_flight_are_the_games) {
+    fight_numbers n;
+    n.unguided_limit = 2;
+    n.launched_limit = 3;
+    fight f(n);
+    EXPECT_GE(f.w.launch_missile(0, -1), 0);
+    EXPECT_GE(f.w.launch_missile(0, -1), 0);
+    EXPECT_EQ(f.w.launch_missile(0, -1), -1); // (a third unguided one is not made)
+    EXPECT_EQ(f.w.unguided.size(), 2u);
+    EXPECT_GE(f.w.launch_missile(1, -1), 0);
+    EXPECT_GE(f.w.launch_missile(1, -1), 0);
+    EXPECT_EQ(f.w.launched.size(), 3u); // (the cockpit's list keeps three)
+    // With the originals' numbers four unguided ones fly and the list keeps twenty.
+    fight original;
+    for (int i = 0; i < 5; ++i)
+        original.w.launch_missile(0, -1);
+    EXPECT_EQ(original.w.unguided.size(), 4u);
+}
+
+TEST(fight_numbers, the_demand_and_the_warning_count_by_the_games_numbers) {
+    fight_numbers n;
+    n.demand_least = 10, n.demand_spread_mask = 0, n.demand_first_ticks = 3,
+    n.demand_next_ticks = 9;
+    n.warning_ticks = 2;
+    fight f(n);
+    f.w.begin_demand();
+    EXPECT_EQ(f.w.demand_count, 10);
+    EXPECT_EQ(f.w.demand_clock, 12);
+    f.w.level = 2;
+    for (int i = 0; i < 12; ++i)
+        f.w.tick_demand();
+    EXPECT_EQ(f.w.demand_count, 11);
+    EXPECT_EQ(f.w.demand_clock, 36);
+    // The warning before the enemy opens fire.
+    f.w.phase = 0;
+    f.w.approach.power = true;
+    f.w.approach_step();
+    EXPECT_EQ(f.w.phase, 1);
+    EXPECT_EQ(f.w.warning_clock, 8);
+    // The originals' demand: three to six components, a clock of 8 then 240.
+    fight original;
+    original.w.begin_demand();
+    EXPECT_GE(original.w.demand_count, 3);
+    EXPECT_LE(original.w.demand_count, 6);
+    EXPECT_EQ(original.w.demand_clock, 8);
+    original.w.level = 2;
+    for (int i = 0; i < 8; ++i)
+        original.w.tick_demand();
+    EXPECT_EQ(original.w.demand_clock, 240);
+}
+
+TEST(fight_numbers, a_pack_with_own_rules_gives_every_number_of_a_fight_or_none) {
+    const auto dir = fresh_dir("starspeed_fight_numbers_pack_test");
+    std::filesystem::create_directories(dir / "rules");
+    std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\nown_rules = true\n";
+    const auto file = dir / "rules" / "fight.json";
+    const auto read = [&]() {
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir.string());
+        EXPECT_TRUE(source);
+        files.mount("pack", std::move(*source));
+        hooks::game_data data;
+        data.program.own_rules = true;
+        // (The numbers file is its own matter: give it whole.)
+        const auto added = common::add_game_data(
+            data, common::numbers_file,
+            R"({"tank": 360, "craft_store": 6, "component_places": 6, "resource_places": 4, "starting_pods": 0})");
+        EXPECT_TRUE(added);
+        auto result = games::pack::read_pack_numbers(files, data);
+        return std::make_pair(std::move(result), data.fight_numbers);
+    };
+    // No file: read, and the game still has the originals' numbers.
+    auto none = read();
+    EXPECT_TRUE(none.first) << none.first.error().message;
+    EXPECT_FALSE(none.second.complete());
+    // Some of them: refused, naming the file.
+    std::ofstream(file) << R"({"gun_speed": 320})";
+    auto some = read();
+    ASSERT_FALSE(some.first);
+    EXPECT_NE(some.first.error().message.find("rules/fight.json"), std::string::npos);
+    // All of them: read.
+    nlohmann::json all = nlohmann::json::object();
+    for (const auto& f : combat::fight_number_fields())
+        all[std::string(f.key)] = f.least;
+    std::ofstream(file) << all.dump();
+    auto full = read();
+    EXPECT_TRUE(full.first) << full.first.error().message;
+    EXPECT_TRUE(full.second.complete());
+    EXPECT_EQ(full.second.gun_speed, 0);
+    // A game without the switch may give some.
+    std::ofstream(file) << R"({"gun_speed": 320})";
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    hooks::game_data data;
+    EXPECT_TRUE(games::pack::read_pack_numbers(files, data));
+    EXPECT_EQ(data.fight_numbers.gun_speed, 320);
+    EXPECT_EQ(data.fight_numbers.bolt_speed, 400);
+}
+
+TEST(fight_numbers,
+     a_game_with_own_rules_is_listed_as_having_the_originals_until_it_gives_them_all) {
+    vfs::vfs files;
+    auto source =
+        vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    auto loaded = games::pack::load_pack(files, fresh_dir("starspeed_fight_numbers_listed_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto listed = [&](const hooks::game_data& data) {
+        loaded->campaign->use_game_data(data);
+        const auto names = loaded->campaign->inherited_rules();
+        return std::find(names.begin(), names.end(), "fight_numbers") != names.end();
+    };
+    hooks::game_data own;
+    own.program.own_rules = true;
+    EXPECT_TRUE(listed(own));
+    // Some of them is not all.
+    own = data_with(R"({"gun_speed": 320})");
+    own.program.own_rules = true;
+    EXPECT_TRUE(listed(own));
+    // A game without its own rules has the originals' as ever, and is not told so.
+    EXPECT_FALSE(listed(data_with(R"({"gun_speed": 320})")));
+    // Every number: not listed.
+    nlohmann::json all = nlohmann::json::object();
+    for (const auto& f : combat::fight_number_fields())
+        all[std::string(f.key)] = f.least;
+    auto full = data_with(all.dump());
+    full.program.own_rules = true;
+    EXPECT_FALSE(listed(full));
+}

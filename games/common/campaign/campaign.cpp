@@ -376,7 +376,12 @@ void campaign::read_approach_lines() {
 }
 
 std::vector<std::string> campaign::inherited_rules() const {
-    return common::inherited_rules(*services_);
+    auto names = common::inherited_rules(*services_);
+    // (The numbers a fight is made of are data, not a service: a game with its own rules has the
+    // originals' until it gives them all.)
+    if (data().program.own_rules && !data().fight_numbers.complete())
+        names.emplace_back("fight_numbers");
+    return names;
 }
 
 void campaign::use_game_data(const hooks::game_data& data) {

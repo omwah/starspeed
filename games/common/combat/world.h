@@ -2,6 +2,7 @@
 
 #include "games/common/combat/approach.h"
 #include "games/common/combat/combat.h"
+#include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_traits.h"
 #include "games/common/world/species_ids.h"
@@ -72,6 +73,8 @@ struct environment {
     /// The species' rules are the revised ones, where there are two (the species' own trait).
     bool revised_ai = false;
     fight_options options; ///< the rules turned on or off
+    fight_numbers
+        numbers; ///< the numbers the fight is made of (the originals' unless the game gives others)
 };
 
 /// The thing the target key moves on to from `current` (-1: nothing chosen): the next one, wrapping
@@ -88,7 +91,7 @@ class world {
 public:
     static constexpr int capacity = 30;
 
-    explicit world(environment env) : env_(env) {}
+    explicit world(environment env) : sight(env.numbers.sight_range), env_(env) {}
 
     std::array<object, capacity> objects{};
     int count = 0;
@@ -231,7 +234,7 @@ public:
     int level = 2;
     /// How far the player's ship can see its fight-mates (the original's variable): 250 from the
     /// ship's seat.
-    int sight = 250;
+    int sight;
 
     /// What the player's ship has in its sights: the nearest object that is not the player's
     /// side, a shot or a fixed part, within about 22 degrees of where the ship points, in both
@@ -256,8 +259,8 @@ public:
     std::uint16_t beat_count = 0;
     void advance_beat() {
         beat_clock += env_.move_ticks;
-        if (beat_clock > 15) {
-            beat_clock -= 15;
+        if (beat_clock > env_.numbers.beat_length) {
+            beat_clock -= env_.numbers.beat_length;
             beat = beat_count++;
         } else {
             beat = 0xFFFF;
@@ -396,8 +399,8 @@ public:
     std::array<std::int16_t, 9> spin{};
     void advance_spin() {
         for (std::size_t i = 0; i < spin.size(); ++i)
-            spin[i] = static_cast<std::int16_t>(spin[i] +
-                                                env_.move_ticks * 0x80 * static_cast<int>(i + 1));
+            spin[i] = static_cast<std::int16_t>(spin[i] + env_.move_ticks * env_.numbers.spin_rate *
+                                                              static_cast<int>(i + 1));
     }
 
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }

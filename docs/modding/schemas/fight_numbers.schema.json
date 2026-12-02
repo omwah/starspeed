@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/fight.json",
+  "description": "A pack's fight numbers: how the player's craft and guns are made, and the ranges and timers of the fight's rules. Experimental. A number left out is the original games' (a game with own_rules that gives the file gives all of it). A key that is not here, or a value that is not a whole number in its range, is refused, naming the file and the key. Numbers counted in ticks are multiplied by the ticks of a frame (4).",
+  "type": "object",
+  "minProperties": 1,
+  "properties": {
+    "player_radius": {
+      "description": "Size of the player's ship (and what it is given back after a hit is checked) (original games: 512).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "player_hull": {
+      "description": "Hull of the player's ship (original games: 512).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "player_turn_rate": {
+      "description": "Most the player's ship turns in a frame (original games: 2048).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "player_top_speed": {
+      "description": "Top speed of the player's ship until the ship's power sets it (original games: 40).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "cockpit_turn_rate": {
+      "description": "The cockpit's (the view's) turn rate (original games: 16384).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "sight_range": {
+      "description": "How far the ship sees its fight-mates (original games: 250).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "launched_limit": {
+      "description": "Craft of the player's in flight that are kept in the cockpit's list (original games: 20).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "unguided_limit": {
+      "description": "Unguided ones in flight at most (original games: 4).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "homing_drop": {
+      "description": "How far under the ship a homing missile leaves from (original games: 50).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "launch_drop": {
+      "description": "How far under the ship the other launched craft leave from, before `launch_drop_per_tick` a tick of the frame is added (original games: 80).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "launch_drop_per_tick": {
+      "description": "Added to `launch_drop` for each tick of a frame (original games: 5).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "missile_radius": {
+      "description": "Size (and hull) of a launched craft (original games: 25).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "armed_missile_hull": {
+      "description": "Hull of one that does damage when it hits (original games: 1).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "missile_turn_rate": {
+      "description": "Most a launched craft turns in a frame (original games: 12288).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "pod_speed": {
+      "description": "Speed of the escape pod (original games: 200).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "pod_radius": {
+      "description": "Size of the escape pod (original games: 1).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "pod_ticks": {
+      "description": "The pod flies this many frames' ticks before it is ready (original games: 2).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "probe_drop": {
+      "description": "How far under the ship the probe leaves from (original games: 50).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "probe_speed": {
+      "description": "Speed of the probe (original games: 150).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "probe_radius": {
+      "description": "Size of the probe (original games: 1).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "probe_ticks": {
+      "description": "Frames' ticks the probe flies before it is gone (original games: 3).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "gun_ahead": {
+      "description": "How far ahead of the ship the main gun's bolt starts (original games: 100).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30000
+    },
+    "gun_speed": {
+      "description": "Speed of the main gun's bolt (original games: 300).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "gun_radius": {
+      "description": "Size of the main gun's bolt (original games: 10).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "gun_life_ticks": {
+      "description": "Frames' ticks the bolt lives (original games: 4).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "gun_alarm_ticks": {
+      "description": "Frames' ticks after a shot that the enemy ships may leave off (original games: 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "cannon_damage": {
+      "description": "Damage of a bolt of the cannon (original games: 20).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "heavy_cannon_damage": {
+      "description": "Damage of a bolt of a heavy barrel (original games: 80).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "cannon_life_extra": {
+      "description": "Ticks added to a frame's for the cannon's bolt to live (original games: 1).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "blaster_damage": {
+      "description": "Damage of a bolt of a blaster (original games: 10).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "bolt_speed": {
+      "description": "Speed of a bolt of the cannon or the blasters (original games: 400).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "bolt_turn_rate": {
+      "description": "Turn rate of such a bolt (original games: 16384).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "bolt_radius": {
+      "description": "Size of such a bolt (original games: 4).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "bolt_side": {
+      "description": "How far to the side of the craft a barrel is (original games: 30).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "bolt_range": {
+      "description": "The farthest a bolt is aimed to cross the line of fire (original games: 800).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "damage_per_hull": {
+      "description": "A ship is gone when what it has taken is its hull times this (original games: 2).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "craft_check_radius": {
+      "description": "What a craft's size is made while its collisions are checked (original games: 1).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "halt_hull": {
+      "description": "A thing with a hull above this stops the player's ship dead (original games: 90).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "halt_damage": {
+      "description": "What running into it does (original games: 64).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "bounce_ticks": {
+      "description": "Frames' ticks a craft is thrown back for (original games: 2).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "bump_damage_shift": {
+      "description": "A bump costs the craft its hull shifted right by this (original games: 1).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "player_struck_radius": {
+      "description": "Size of the player's ship while enemy shots are checked against it (original games: 128).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "heavy_hit": {
+      "description": "A shot that does more than this makes a ship flash (original games: 100).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "armour_hull": {
+      "description": "A ship with a hull this big or more shrugs off a light hit (original games: 201).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "spark_life": {
+      "description": "Frames a glancing bolt tumbles on as a spark (original games: 11).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "spark_speed": {
+      "description": "Speed of that spark (original games: 200).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "explosion_life": {
+      "description": "Frames an explosion lasts (original games: 8).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "come_home_distance": {
+      "description": "How far a craft may stray from the ship before it turns back (original games: 17001).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "sight_cone": {
+      "description": "How far off the ship's heading (in turns of 65536) a thing may be seen (original games: 4096).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "flee_distance": {
+      "description": "A ship running from the fight is gone when it is this far (original games: 4000).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "warning_ticks": {
+      "description": "Frames' ticks of warning before the enemy opens fire (original games: 5).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "demand_least": {
+      "description": "Components a demand asks for at first, at least (original games: 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "demand_spread_mask": {
+      "description": "A random number from 0 to this (one less than a power of two) is added to `demand_least` (original games: 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "demand_first_ticks": {
+      "description": "Frames' ticks before the first demand (original games: 2).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "demand_next_ticks": {
+      "description": "Frames' ticks before each demand after the first (original games: 60).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "score_per_hull": {
+      "description": "Score for each point of hull of a ship destroyed (original games: 2).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "salvage_divisor": {
+      "description": "Pieces of salvage: score over this, at random (original games: 100).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "salvage_absorbed_shift": {
+      "description": "The damage the ship's systems took, shifted right by this, is added to the pieces of salvage (original games: 1).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "beat_length": {
+      "description": "Ticks of the slow beat (original games: 15).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "spin_rate": {
+      "description": "The turn of the first of the nine spinning angles each tick (original games: 128).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
+    }
+  },
+  "additionalProperties": false
+}

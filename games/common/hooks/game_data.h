@@ -2,6 +2,7 @@
 #include "audio/cue_map.h"
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
+#include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/species_layout.h"
@@ -108,6 +109,7 @@ struct game_data {
     /// none. The price rows are one price long for each, and so are the holdings.
     std::shared_ptr<const trade::item_table> items = trade::item_table::original();
     bool gave_items = false; ///< whether the game gave a list of its own
+    combat::fight_numbers fight_numbers; ///< the numbers a fight is made of (`rules/fight.json`)
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

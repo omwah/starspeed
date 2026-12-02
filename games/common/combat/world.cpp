@@ -75,7 +75,7 @@ void world::remove(int index) {
     }
     const bool counts = old_category > 2 && !(env_.options.parts_score_nothing && old_category == 7);
     if (counts && old_owner == env_.species)
-        score += hull * 2;
+        score += hull * env_.numbers.score_per_hull;
     // Homing weapons of the player's that were after this ship are lost with it.
     if (counts && old_owner == env_.species) {
         for (int j = 0; j < count; ++j) {
@@ -118,11 +118,11 @@ void world::finish(message text) {
     over = true;
     emit(event::kind::message, static_cast<int>(text));
     emit(event::kind::sound, 0x18);
-    const int basis = (phase == 3 ? retreat_score : score) / 100;
+    const int basis = (phase == 3 ? retreat_score : score) / env_.numbers.salvage_divisor;
     int pieces = basis > 0 ? env_.rng->below(static_cast<std::int16_t>(basis)) : 0;
     if (basis == 0)
         (void)env_.rng->next15();
-    pieces += absorbed >> 1;
+    pieces += absorbed >> env_.numbers.salvage_absorbed_shift;
     pieces = std::min(pieces, basis);
     for (int i = 0; i < pieces; ++i)
         emit(event::kind::loot, salvage[env_.rng->next15() & 7]);
@@ -157,7 +157,7 @@ void world::explode(int victim) {
     auto& e = objects[static_cast<std::size_t>(n)];
     const auto& v = objects[static_cast<std::size_t>(victim)];
     e.set_state(0x8000);
-    e.timer = 8;
+    e.timer = w(env_.numbers.explosion_life);
     e.cooldown = 0;
     e.speed = 0;
     e.heading = static_cast<u16>(env_.rng->next15() << 1);
@@ -243,7 +243,7 @@ void world::collide(int index) {
     auto& self = objects[static_cast<std::size_t>(index)];
     // (A craft is made all but a point while it is checked, and given its size back after.)
     if (index > 1)
-        self.radius = 1;
+        self.radius = w(env_.numbers.craft_check_radius);
     for (int i = 0; i < count; ++i) {
         const auto& other = objects[static_cast<std::size_t>(i)];
         if (i == index || other.state() == 0 || (other.owner & 0x80) || other.category == 7 ||
@@ -256,9 +256,9 @@ void world::collide(int index) {
             continue;
         self.x = self.previous_x, self.y = self.previous_y, self.z = self.previous_z;
         const auto toward = aim_at(self, other);
-        if (index == 0 && other.hull > 0x5a) {
+        if (index == 0 && other.hull > env_.numbers.halt_hull) {
             if (self.speed != 0)
-                hit_player(0x40, toward.yaw_error);
+                hit_player(w(env_.numbers.halt_damage), toward.yaw_error);
             self.speed = 0;
             if (index == viewpoint) {
                 emit(event::kind::halted);
@@ -271,7 +271,8 @@ void world::collide(int index) {
             if (bounce.frames == 0) {
                 emit(event::kind::bumped);
                 emit(event::kind::sound, 10);
-                bounce.frames = static_cast<std::int8_t>(env_.frame_ticks << 1);
+                bounce.frames =
+                    static_cast<std::int8_t>(env_.frame_ticks * env_.numbers.bounce_ticks);
                 self.step = static_cast<u16>(static_cast<u16>(w(self.speed * env_.move_ticks)) >> 5);
                 // Straight back the way it came.
                 const auto heading = static_cast<u16>(self.heading + 0x8000);
@@ -283,8 +284,9 @@ void world::collide(int index) {
                     bounce.fall[k] = w(bounce.step[k] / bounce.frames);
                 self.speed = 0;
                 self.step = 0;
-                self.damage_taken = w(self.damage_taken + (self.hull >> 1));
-                const i16 limit = w(self.hull * 2);
+                self.damage_taken =
+                    w(self.damage_taken + (self.hull >> env_.numbers.bump_damage_shift));
+                const i16 limit = w(self.hull * env_.numbers.damage_per_hull);
                 if (w(limit - self.damage_taken) == 0 || limit < self.damage_taken) {
                     self.owner |= 0x80;
                     self.timer = w(env_.frame_ticks >> 1);
@@ -301,7 +303,7 @@ void world::collide(int index) {
 void world::come_home(int index) {
     auto& self = objects[static_cast<std::size_t>(index)];
     const auto& ship = objects[0];
-    constexpr int too_far = 0x4269;
+    const int too_far = env_.numbers.come_home_distance;
     auto size = [](i16 v) { return v < 0 ? w(-v) : v; };
     if (size(w(self.x - ship.x)) < too_far && size(w(self.y - ship.y)) < too_far &&
         size(w(self.z - ship.z)) < too_far)
@@ -345,7 +347,8 @@ void world::approach_step() {
             emit(event::kind::message, static_cast<int>(message::forbidden_second));
         } else {
             emit(event::kind::message, static_cast<int>(message::cease_approach));
-            warning_clock = static_cast<std::int16_t>(env_.frame_ticks * 5);
+            warning_clock =
+                static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.warning_ticks);
             phase = 1;
         }
     } else if (phase == 1) {
@@ -402,8 +405,9 @@ int world::surrender() {
 }
 
 void world::begin_demand() {
-    demand_count = (env_.rng->next15() & 3) + 3;
-    demand_clock = env_.frame_ticks << 1;
+    demand_count =
+        (env_.rng->next15() & env_.numbers.demand_spread_mask) + env_.numbers.demand_least;
+    demand_clock = env_.frame_ticks * env_.numbers.demand_first_ticks;
 }
 
 void world::tick_demand() {
@@ -413,7 +417,7 @@ void world::tick_demand() {
     if (demand_clock == 0) {
         ++demand_count;
         emit(event::kind::demand, demand_count);
-        demand_clock = w(env_.frame_ticks * 60);
+        demand_clock = w(env_.frame_ticks * env_.numbers.demand_next_ticks);
     }
 }
 
@@ -433,10 +437,11 @@ world::sighting world::in_sight(int eye) const {
         const auto reach = static_cast<std::uint16_t>(M::distance(dz, ground));
         if (!(reach < best.reach))
             continue;
-        if (abs16(w(M::heading_to(dx, dy) - static_cast<std::int16_t>(me.heading))) >= 0x1000)
+        if (abs16(w(M::heading_to(dx, dy) - static_cast<std::int16_t>(me.heading))) >=
+            env_.numbers.sight_cone)
             continue;
         if (abs16(w(M::heading_to(dz, static_cast<std::int16_t>(reach)) -
-                    static_cast<std::int16_t>(me.pitch))) >= 0x1000)
+                    static_cast<std::int16_t>(me.pitch))) >= env_.numbers.sight_cone)
             continue;
         best.reach = reach;
         best.gap = w(reach - o.radius);
@@ -446,7 +451,7 @@ world::sighting world::in_sight(int eye) const {
 }
 
 void world::flee(int index, std::int16_t gap) {
-    if (4000 < gap)
+    if (env_.numbers.flee_distance < gap)
         remove(index);
     if (phase != 3) {
         phase = 3;
@@ -464,14 +469,18 @@ int world::launch_missile(int type, int target) {
         return -1;
     // (The slot is taken before the cap is checked, as the original does: a refused launch leaves
     // the object count raised.)
-    if (ws.guidance[t] == 0 && unguided.size() > 3)
+    if (ws.guidance[t] == 0 &&
+        unguided.size() >= static_cast<std::size_t>(env_.numbers.unguided_limit))
         return -1;
     auto& m = objects[static_cast<std::size_t>(n)];
     const auto& p = objects[0];
     m.want_yaw = m.want_pitch = 0;
     m.heading = p.heading, m.pitch = p.pitch, m.roll = p.roll;
     // It leaves from below the ship: a homing one close under it, the others a little further down.
-    const i16 down = type == 1 ? w(-0x32) : w(-(env_.move_ticks * 5 + 0x50));
+    const i16 down =
+        type == 1
+            ? w(-env_.numbers.homing_drop)
+            : w(-(env_.move_ticks * env_.numbers.launch_drop_per_tick + env_.numbers.launch_drop));
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
     const auto off = rotate_offset(matrix, 0, 0, down);
@@ -482,21 +491,21 @@ int world::launch_missile(int type, int target) {
     m.weapons = ws.parts[t];
     m.damage_dealt = ws.damage[t];
     m.kind = ws.guidance[t];
-    m.radius = m.hull = 0x19;
+    m.radius = m.hull = w(env_.numbers.missile_radius);
     if (m.damage_dealt == 0) {
         m.set_state(0x103);
         m.model = 0;
     } else {
         m.set_state(0x102);
         m.model = 2;
-        m.hull = 1;
+        m.hull = w(env_.numbers.armed_missile_hull);
     }
     m.target = static_cast<std::int16_t>(target);
-    m.turn_rate = 0x3000;
+    m.turn_rate = static_cast<u16>(env_.numbers.missile_turn_rate);
     m.timer = -1;
     if (m.kind == 0)
         unguided.push_back(n);
-    if (launched.size() < 20)
+    if (launched.size() < static_cast<std::size_t>(env_.numbers.launched_limit))
         launched.push_back(n);
     emit(event::kind::sound, 5);
     return n;
@@ -512,15 +521,17 @@ int world::launch_pod() {
     m.heading = p.heading, m.pitch = p.pitch, m.roll = p.roll;
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
-    const auto off = rotate_offset(matrix, 0, 0, w(-(env_.move_ticks * 5 + 0x50)));
+    const auto off = rotate_offset(
+        matrix, 0, 0,
+        w(-(env_.move_ticks * env_.numbers.launch_drop_per_tick + env_.numbers.launch_drop)));
     m.x = m.previous_x = w(p.x + off.x);
     m.y = m.previous_y = w(p.y + off.y);
     m.z = m.previous_z = w(p.z + off.z);
-    m.speed = m.top_speed = 200;
-    m.radius = m.hull = 1;
+    m.speed = m.top_speed = w(env_.numbers.pod_speed);
+    m.radius = m.hull = w(env_.numbers.pod_radius);
     m.model = 0;
     m.set_state(0x104);
-    m.timer = static_cast<std::int16_t>(env_.frame_ticks << 1);
+    m.timer = static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.pod_ticks);
     emit(event::kind::sound, 5);
     return n;
 }
@@ -539,15 +550,15 @@ int world::launch_probe() {
     m.heading = p.heading, m.pitch = p.pitch, m.roll = p.roll;
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
-    const auto off = rotate_offset(matrix, 0, 0, w(-0x32));
+    const auto off = rotate_offset(matrix, 0, 0, w(-env_.numbers.probe_drop));
     m.x = m.previous_x = w(p.x + off.x);
     m.y = m.previous_y = w(p.y + off.y);
     m.z = m.previous_z = w(p.z + off.z);
-    m.speed = m.top_speed = 150;
-    m.radius = m.hull = 1;
+    m.speed = m.top_speed = w(env_.numbers.probe_speed);
+    m.radius = m.hull = w(env_.numbers.probe_radius);
     m.model = 13;
     m.set_state(0x104);
-    m.timer = static_cast<std::int16_t>(env_.frame_ticks * 3);
+    m.timer = static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.probe_ticks);
     emit(event::kind::sound, 5);
     return n;
 }
@@ -564,25 +575,28 @@ int world::fire_main_gun(int damage) {
     b.heading = p.heading, b.pitch = p.pitch, b.roll = p.roll;
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
-    const auto off = rotate_offset(matrix, 0, 100, 0);
+    const auto off = rotate_offset(matrix, 0, w(env_.numbers.gun_ahead), 0);
     b.x = b.previous_x = w(p.x + off.x);
     b.y = b.previous_y = w(p.y + off.y);
     b.z = b.previous_z = w(p.z + off.z);
     b.set_state(0x101);
     b.model = 4;
     b.kind = 0;
-    b.speed = 300;
+    b.speed = w(env_.numbers.gun_speed);
     b.damage_dealt = w(damage);
-    b.radius = 10;
-    b.timer = w(env_.frame_ticks << 2);
+    b.radius = w(env_.numbers.gun_radius);
+    b.timer = w(env_.frame_ticks * env_.numbers.gun_life_ticks);
     fired_now = true;
-    alarm_frames = env_.frame_ticks * 3;
+    alarm_frames = env_.frame_ticks * env_.numbers.gun_alarm_ticks;
     emit(event::kind::sound, 6);
     return n;
 }
 
 void world::fire_cannon(int index, int side, int range, bool heavy) {
-    const int n = fire_bolt(index, side, range, w(heavy ? 0x50 : 0x14), w(env_.frame_ticks + 1));
+    const int n =
+        fire_bolt(index, side, range,
+                  w(heavy ? env_.numbers.heavy_cannon_damage : env_.numbers.cannon_damage),
+                  w(env_.frame_ticks + env_.numbers.cannon_life_extra));
     if (n < 0 || !env_.options.turned_cannon_bolts)
         return;
     // The lower pair's bolts are turned a quarter over, and the heavy barrels make a bolt of their own, turned a
@@ -598,7 +612,7 @@ void world::fire_cannon(int index, int side, int range, bool heavy) {
 
 void world::fire_blasters(int index, int count, int range) {
     for (int side = 0; side < count; ++side)
-        fire_bolt(index, side, range, 10, w(env_.frame_ticks));
+        fire_bolt(index, side, range, w(env_.numbers.blaster_damage), w(env_.frame_ticks));
 }
 
 int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life) {
@@ -610,13 +624,13 @@ int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::i
     s.set_state(0x101);
     s.model = 3;
     s.heading = p.heading, s.pitch = p.pitch, s.roll = p.roll;
-    s.speed = 400;
-    s.turn_rate = 0x4000;
+    s.speed = w(env_.numbers.bolt_speed);
+    s.turn_rate = static_cast<u16>(env_.numbers.bolt_turn_rate);
     s.timer = life;
-    s.radius = 4;
+    s.radius = w(env_.numbers.bolt_radius);
     s.damage_dealt = damage;
     s.kind = 0;
-    const i16 lateral = (side & 1) == 0 ? 0x1e : w(0xffe2);
+    const i16 lateral = (side & 1) == 0 ? w(env_.numbers.bolt_side) : w(-env_.numbers.bolt_side);
     // The craft's own axes, from its angles.
     const auto m = flight::matrix_from_angles(*env_.math, p.heading, static_cast<u16>(0 - p.pitch),
                                               static_cast<u16>(0 - p.roll));
@@ -629,7 +643,7 @@ int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::i
     s.x = w(p.x + ox), s.y = w(p.y + oy), s.z = w(p.z + oz);
     s.previous_x = s.x, s.previous_y = s.y, s.previous_z = s.z;
     // Aim so the bolt crosses the line of fire `range` units ahead of the ship.
-    range = std::min(range, 800);
+    range = std::min(range, env_.numbers.bolt_range);
     const i16 ground = M::mul(w(range), env_.math->cos(p.pitch));
     const i16 tx = w(M::mul(ground, env_.math->sin(p.heading)) - ox);
     const i16 ty = w(M::mul(ground, env_.math->cos(p.heading)) - oy);
@@ -686,7 +700,7 @@ void world::shot_step(int index) {
     const bool enemy_shot = self.owner != 1 && self.category == 2;
     const auto player_radius = objects[0].radius;
     if (enemy_shot)
-        objects[0].radius = 0x80;
+        objects[0].radius = w(env_.numbers.player_struck_radius);
     if (self.kind != 0) {
         const auto a =
             aim_at(self, objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
@@ -721,7 +735,7 @@ void world::shot_step(int index) {
                     emit(event::kind::missile_struck);
                 }
                 other.damage_taken = w(other.damage_taken + self.damage_dealt);
-                const i16 limit = w(other.hull * 2);
+                const i16 limit = w(other.hull * env_.numbers.damage_per_hull);
                 const bool gone = w(limit - other.damage_taken) == 0 || limit < other.damage_taken;
                 if (gone && i == viewpoint) {
                     // What the player is flying blows up around the view before it goes.
@@ -738,14 +752,14 @@ void world::shot_step(int index) {
                         other.owner |= 0x80;
                     }
                 } else if (self.state() == 0x101) {
-                    if (100 < self.damage_dealt) {
+                    if (env_.numbers.heavy_hit < self.damage_dealt) {
                         other.flash = static_cast<std::uint8_t>(env_.frame_ticks >> 1);
-                    } else if (other.hull < 0xc9) {
+                    } else if (other.hull < env_.numbers.armour_hull) {
                         // A glancing hit turns the bolt into a spark that tumbles away.
                         self.set_state(0x8001);
                         self.model = 5;
-                        self.timer = 0xb;
-                        self.speed = 200;
+                        self.timer = w(env_.numbers.spark_life);
+                        self.speed = w(env_.numbers.spark_speed);
                         self.heading = static_cast<u16>(env_.rng->next15() << 1);
                         self.pitch = static_cast<u16>(env_.rng->next15() << 1);
                         self.roll = static_cast<u16>(env_.rng->next15() << 1);
@@ -768,7 +782,7 @@ void world::shot_step(int index) {
     if (self.timer == 0)
         remove(index);
     (void)player_radius;
-    objects[0].radius = 0x200; // the player's ship is full size again
+    objects[0].radius = w(env_.numbers.player_radius); // the player's ship is full size again
 }
 
 void world::think_all() {
@@ -819,13 +833,14 @@ void spawn_player(world& w) {
     auto& p = w.objects[static_cast<std::size_t>(n)];
     p.model = 1;
     p.set_state(0x105);
-    p.radius = 0x200;
-    p.hull = 0x200;
-    p.turn_rate = 0x800;
-    p.top_speed = 0x28;
+    const auto& numbers = w.env().numbers;
+    p.radius = static_cast<i16>(numbers.player_radius);
+    p.hull = static_cast<i16>(numbers.player_hull);
+    p.turn_rate = static_cast<u16>(numbers.player_turn_rate);
+    p.top_speed = static_cast<i16>(numbers.player_top_speed);
     n = w.allocate();
     auto& cockpit = w.objects[static_cast<std::size_t>(n)];
-    cockpit.turn_rate = 0x4000;
+    cockpit.turn_rate = static_cast<u16>(numbers.cockpit_turn_rate);
     cockpit.model = 0x80;
     cockpit.set_state(0x107);
 }

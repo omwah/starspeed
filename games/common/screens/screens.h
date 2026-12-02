@@ -518,6 +518,7 @@ public:
         std::shared_ptr<const combat::enemy_species> species; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
         combat::fight_options options; ///< the rules turned on or off
+        combat::fight_numbers numbers; ///< the numbers the fight is made of
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
         /// The number of the fight's system among its cluster's.
