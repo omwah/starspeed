@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "starting goods",
+  "description": "What a new game's ship carries, in content/starting_goods.json of a pack: a count for each item id of the game's list (not the tank's contents). Experimental.",
+  "type": "object",
+  "propertyNames": {"pattern": "^[a-z0-9_]{1,32}$"},
+  "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 100000}
+}

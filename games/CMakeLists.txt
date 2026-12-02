@@ -96,6 +96,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/supply/hit_boxes_json.cpp
     common/supply/cockpit_content_json.cpp
     common/supply/mesh_content.cpp
+    common/supply/starting_goods_json.cpp
     common/supply/system_view_layout_json.cpp
     common/supply/original_talk_layout.cpp
     common/supply/talk_layout_json.cpp

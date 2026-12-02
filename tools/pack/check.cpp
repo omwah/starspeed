@@ -253,9 +253,15 @@ private:
         // (When the numbers or the list cannot be read, how many items there are is not known: the
         // trading page's record is then not read, so that it is not judged by the originals' 23.)
         games::hooks::game_data data;
-        const std::size_t items = gp::read_pack_numbers(files_, data) ? data.items->size() : 0;
-        lazy_ = gp::open_pack_content(files_, items);
-        auto whole = gp::read_pack_content(files_, items);
+        const bool numbers_read = static_cast<bool>(gp::read_pack_numbers(files_, data));
+        // (A list of items that could not be read gives no item to check the trading page against.)
+        if (numbers_read) {
+            lazy_ = gp::open_pack_content(files_, data.items);
+        } else {
+            lazy_ = gp::open_pack_content(files_, std::size_t{0});
+        }
+        auto whole = numbers_read ? gp::read_pack_content(files_, data.items)
+                                  : gp::read_pack_content(files_, std::size_t{0});
         if (!whole)
             add_error("(pack)", whole.error());
         else

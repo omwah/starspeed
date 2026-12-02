@@ -82,6 +82,18 @@ out is empty, and the screens that need it are withheld (the cockpit needs `pict
 A key that is not named, a value of the wrong kind or out of range, or a list of the wrong length stops the launcher,
 which names the file and the place in it. The file does not check that the picture exists.
 
+## What a new game's ship carries: `content/starting_goods.json`
+
+```json
+{"keel_weld": 2, "ballast_ice": 5}
+```
+
+Each key is the id of a fitted or carried item of the game's [list of items](items.md), each value a whole number from 0
+to 100000; an item left out is none. The tank's contents are not goods. An id that is not on the list, the tank's item,
+or a value of the wrong kind or out of range stops the launcher, which names the file and the place in it. A game that
+gives no list of items has the original games' ids (`component_0` and so on). Schema:
+[`starting_goods.schema.json`](../schemas/starting_goods.schema.json).
+
 ## The angle tables
 
 A pack's game has the arithmetic of angles the fights, the flight and the models use worked out in code, the same on

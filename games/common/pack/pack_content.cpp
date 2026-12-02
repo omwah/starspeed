@@ -14,6 +14,7 @@
 #include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
+#include "games/common/supply/starting_goods_json.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/supply/words_json.h"
@@ -205,7 +206,15 @@ class pack_content final : public supply::content_source {
 public:
     explicit pack_content(const vfs::vfs& files,
                           std::size_t items = trade::item_table::original()->size())
-        : files_(files), items_(items) {}
+        : files_(files), items_(items) {
+        // (Given only how many items there are, the list is the original games' if that is how
+        // many it has; of no other list is anything known.)
+        if (items == trade::item_table::original()->size())
+            table_ = trade::item_table::original();
+    }
+    /// A pack whose game has the list of items `table`.
+    pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> table)
+        : files_(files), items_(table->size()), table_(std::move(table)) {}
 
     /// Reads the words of the game the pack changes.
     core::result<void> read_words() {
@@ -238,6 +247,20 @@ public:
             if (!read)
                 return std::unexpected(read.error());
             cockpit_ = std::move(*read);
+        }
+        // What a new game's ship carries, by the ids of the game's items.
+        const std::string goods_path = "content/starting_goods.json";
+        auto goods = text_at(goods_path);
+        if (!goods)
+            return std::unexpected(goods.error());
+        if (*goods) {
+            if (!table_)
+                return core::fail(core::errc::invalid,
+                                  goods_path + ": the game's list of items is not known here");
+            auto read = supply::read_starting_goods_json(**goods, goods_path, table_);
+            if (!read)
+                return std::unexpected(read.error());
+            trade_.starting_goods = std::move(*read);
         }
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);
@@ -593,19 +616,12 @@ private:
     screens::window_pages_layout window_pages_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
+    std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known
 };
 
-} // namespace
-
-std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files,
-                                                          std::size_t items) {
-    return std::make_unique<pack_content>(files, items);
-}
-
-core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files,
-                                                                        std::size_t items) {
-    auto content = std::make_unique<pack_content>(files, items);
-    // (The words, then each screen's layout record by its file's name.)
+/// Reads what `content` is made of: the words, then each screen's layout record by its file's name.
+core::result<std::unique_ptr<supply::content_source>>
+read_all(std::unique_ptr<pack_content> content) {
     for (const auto read :
          {&pack_content::read_words, &pack_content::read_ship_tables,
           &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
@@ -615,6 +631,28 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;
+}
+
+} // namespace
+
+std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files,
+                                                          std::size_t items) {
+    return std::make_unique<pack_content>(files, items);
+}
+
+std::unique_ptr<supply::content_source>
+open_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items) {
+    return std::make_unique<pack_content>(files, std::move(items));
+}
+
+core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files,
+                                                                        std::size_t items) {
+    return read_all(std::make_unique<pack_content>(files, items));
+}
+
+core::result<std::unique_ptr<supply::content_source>>
+read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items) {
+    return read_all(std::make_unique<pack_content>(files, std::move(items)));
 }
 
 } // namespace starspeed::games::pack

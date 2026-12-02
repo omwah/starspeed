@@ -332,7 +332,7 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(systems.error());
     if (auto descriptions = read_pack_descriptions(files, from.data); !descriptions)
         return std::unexpected(descriptions.error());
-    auto content = read_pack_content(files, from.data.items->size());
+    auto content = read_pack_content(files, from.data.items);
     if (!content)
         return std::unexpected(content.error());
     if (const auto& page = (*content)->trading().page)

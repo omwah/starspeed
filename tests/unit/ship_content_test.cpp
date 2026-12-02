@@ -7,6 +7,8 @@
 #include "games/common/supply/cockpit_content_json.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
+#include "games/common/supply/starting_goods_json.h"
+#include "games/common/trade/item_table.h"
 #include "unit/mesh_scenes.h"
 #include "vfs/vfs.h"
 
@@ -402,6 +404,81 @@ TEST(ship_tables, a_pack_has_the_angle_arithmetic_worked_out_in_code) {
     EXPECT_EQ(ships.angles->trig->sin(0x4000), 32767);
     EXPECT_LT(std::abs(ships.angles->trig->sin(0)), 64); // (the original's own table is not exact)
     EXPECT_EQ(ships.flight_math->sin(0x4000), ships.angles->trig->sin(0x4000));
+}
+
+// ---------------------------------------------------------------------------- starting goods
+
+namespace {
+
+/// A game's own list of three items: a fitted weld, a tank and a carried ice.
+std::shared_ptr<const games::trade::item_table> small_items() {
+    using games::trade::item_kind;
+    auto table =
+        games::trade::item_table::make({{"weld", "parts", "Weld", item_kind::fitted, false},
+                                        {"fuel", "parts", "Fuel", item_kind::tank, false},
+                                        {"ice", "goods", "Ice", item_kind::carried, false}});
+    return std::make_shared<const games::trade::item_table>(std::move(*table));
+}
+
+} // namespace
+
+TEST(starting_goods, are_counts_by_the_ids_of_the_games_items) {
+    const auto goods =
+        supply::read_starting_goods_json(R"({"weld": 2, "ice": 5})", "g.json", small_items());
+    ASSERT_TRUE(goods) << goods.error().message;
+    EXPECT_EQ(goods->count(0), 2);
+    EXPECT_EQ(goods->count(2), 5);
+    EXPECT_EQ(goods->items().size(), 3u);
+    // (An item left out is none.)
+    const auto some = supply::read_starting_goods_json(R"({"ice": 1})", "g.json", small_items());
+    ASSERT_TRUE(some);
+    EXPECT_EQ(some->count(0), 0);
+}
+
+TEST(starting_goods, refuse_what_is_not_the_form_and_name_the_place) {
+    const auto fails = [](const std::string& text, const std::string& expect) {
+        const auto goods =
+            supply::read_starting_goods_json(text, "content/starting_goods.json", small_items());
+        ASSERT_FALSE(goods) << text;
+        EXPECT_NE(goods.error().message.find("content/starting_goods.json: "), std::string::npos);
+        EXPECT_NE(goods.error().message.find(expect), std::string::npos) << goods.error().message;
+    };
+    fails("{", "is not JSON");
+    fails("[]", "must be an object of item ids and counts");
+    fails(R"({"gold": 1})", "'gold' is not an item of the game's list");
+    fails(R"({"fuel": 1})", "'fuel' is the tank's contents");
+    fails(R"({"weld": -1})", "'weld' must be a whole number from 0 to 100000");
+    fails(R"({"weld": 100001})", "'weld' must be a whole number from 0 to 100000");
+    fails(R"({"weld": 1.5})", "'weld' must be a whole number");
+    fails(R"({"weld": "2"})", "'weld' must be a whole number");
+}
+
+TEST(starting_goods, a_pack_gives_them_when_its_list_of_items_is_known) {
+    vfs::vfs files;
+    files.mount("pack", pack_source({{"content/starting_goods.json", R"({"weld": 3})"}}));
+    const auto content = games::pack::read_pack_content(files, small_items());
+    ASSERT_TRUE(content) << content.error().message;
+    const auto& goods = (*content)->trading().starting_goods;
+    EXPECT_EQ(goods.count(0), 3);
+    EXPECT_EQ(goods.items(), *small_items());
+    // Given only a count of items that is not the original games', the list is not known.
+    const auto unknown = games::pack::read_pack_content(files, std::size_t{3});
+    ASSERT_FALSE(unknown);
+    EXPECT_NE(unknown.error().message.find("the game's list of items is not known here"),
+              std::string::npos);
+    // The original games' count has the original games' list: ids `component_0`...
+    vfs::vfs originals;
+    originals.mount("pack",
+                    pack_source({{"content/starting_goods.json", R"({"component_2": 4})"}}));
+    const auto of_originals = games::pack::read_pack_content(originals);
+    ASSERT_TRUE(of_originals) << of_originals.error().message;
+    EXPECT_EQ((*of_originals)->trading().starting_goods.count(2), 4);
+    // No file, no goods of its own: the holdings are the original games' empty ones.
+    vfs::vfs none;
+    none.mount("pack", pack_source());
+    const auto empty = games::pack::read_pack_content(none, small_items());
+    ASSERT_TRUE(empty);
+    EXPECT_EQ((*empty)->trading().starting_goods.count(0), 0);
 }
 
 // ------------------------------------------------------------------------ the cockpit's content

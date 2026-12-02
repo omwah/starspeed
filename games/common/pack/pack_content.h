@@ -35,6 +35,8 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///  - `fonts/<name>.json`: a list of the measures of fonts, each with its `atlas`, the name of its
 ///  picture in `fonts`
 ///    (see `read_font_atlas`);
+///  - `content/starting_goods.json`: what a new game's ship carries, by the ids of the game's items
+///    (see `read_starting_goods_json`);
 ///  - `content/cockpit.json`: the cockpit's pictures' names and tables (see
 ///    `read_cockpit_content_json`);
 ///  - `content/hit_boxes.json`: the boxes shots are tested against, as lists (see
@@ -56,6 +58,11 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 /// What a pack does not give is left out, and so are the screens that need it.
 core::result<std::unique_ptr<supply::content_source>>
 read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
+/// The same for a game whose list of items is `items`: the files that name items (a ship's
+/// starting goods) are read by their ids. Given only how many items there are, the list is known
+/// only if it is the original games'.
+core::result<std::unique_ptr<supply::content_source>>
+read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items);
 
 /// The content of the pack in `files` with none of the words or layout records read yet: what is
 /// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is
@@ -63,5 +70,7 @@ read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::
 /// whose list of items could not be read: its trading page's record is left unread.
 std::unique_ptr<supply::content_source>
 open_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
+std::unique_ptr<supply::content_source>
+open_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items);
 
 } // namespace starspeed::games::pack
