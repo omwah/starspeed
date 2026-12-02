@@ -401,6 +401,23 @@ TEST(pack, a_cluster_with_something_a_deposit_does_not_have_is_refused) {
     EXPECT_FALSE(*cluster);
 }
 
+TEST(pack, a_cluster_with_a_number_too_large_for_64_bits_is_refused_not_wrapped) {
+    // 18446744073709551615 read as a signed 64-bit number is -1, a place the position allows.
+    test_pack pack;
+    auto mod = std::make_unique<vfs::memory_source>();
+    mod->add("clusters/1.json",
+             R"({"systems":[{"name":"A","position":[18446744073709551615,2,3]}]})");
+    pack.files.mount("mod:cluster", std::move(mod));
+    auto loaded = games::pack::load_pack(pack.files, fresh_dir("starspeed_pack_huge_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto cluster = loaded->campaign->content_of_game().cluster(1);
+    ASSERT_TRUE(cluster);
+    ASSERT_FALSE(*cluster);
+    EXPECT_NE(cluster->error().message.find("'position' must be three whole numbers"),
+              std::string::npos)
+        << cluster->error().message;
+}
+
 TEST(pack, plays_its_sounds_from_its_recordings_and_a_mod_can_replace_one) {
     vfs::vfs files;
     auto own = std::make_unique<vfs::memory_source>();

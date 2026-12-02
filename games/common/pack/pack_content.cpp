@@ -36,6 +36,15 @@ std::string text_of(const core::byte_vector& bytes) {
     return {bytes.begin(), bytes.end()};
 }
 
+/// Whether `v` is a whole number from `low` to `high` (one past what a signed 64-bit field holds
+/// is read unsigned, and is too large rather than wrapped round).
+bool whole(const json& v, long long low, long long high) {
+    if (v.is_number_unsigned())
+        return v.get<unsigned long long>() <= static_cast<unsigned long long>(std::max(high, 0LL)) &&
+               (low <= 0 || v.get<unsigned long long>() >= static_cast<unsigned long long>(low));
+    return v.is_number_integer() && v.get<long long>() >= low && v.get<long long>() <= high;
+}
+
 /// A system of a cluster from its JSON.
 core::result<content::star_system> read_system(const json& in, const std::string& where) {
     static const char* const known[] = {"name",     "position", "species", "kind",
@@ -56,14 +65,14 @@ core::result<content::star_system> read_system(const json& in, const std::string
     std::array<std::int16_t*, 3> into{&system.x, &system.y, &system.z};
     for (std::size_t i = 0; i < 3; ++i) {
         const auto& v = in.at("position")[i];
-        if (!v.is_number_integer() || v.get<long long>() < -32768 || v.get<long long>() > 32767)
+        if (!whole(v, -32768, 32767))
             return std::unexpected(
                 bad(where, "'position' must be three whole numbers a signed 16-bit field holds"));
         *into[i] = static_cast<std::int16_t>(v.get<int>());
     }
     if (in.contains("species")) {
         const auto& v = in.at("species");
-        if (!v.is_number_integer() || v.get<long long>() < 0 || v.get<long long>() > 255)
+        if (!whole(v, 0, 255))
             return std::unexpected(bad(where, "'species' must be a whole number from 0 to 255"));
         system.species = static_cast<std::uint8_t>(v.get<int>());
     }
@@ -100,8 +109,7 @@ core::result<content::star_system> read_system(const json& in, const std::string
                     if (key != "type" && !(key == "mined" && value.is_boolean()))
                         return std::unexpected(
                             bad(where, "a deposit has only 'type' and 'mined' (true or false)"));
-            if (!d.is_object() || !d.contains("type") || !d.at("type").is_number_integer() ||
-                d.at("type").get<long long>() < 0 || d.at("type").get<long long>() > 4)
+            if (!d.is_object() || !d.contains("type") || !whole(d.at("type"), 0, 4))
                 return std::unexpected(bad(where, "a deposit needs a 'type' from 0 to 4"));
             const bool mined =
                 d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
