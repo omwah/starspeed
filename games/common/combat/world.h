@@ -4,6 +4,7 @@
 #include "games/common/combat/combat.h"
 #include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
+#include "games/common/combat/fight_shape.h"
 #include "games/common/combat/fight_traits.h"
 #include "games/common/world/species_ids.h"
 
@@ -56,7 +57,10 @@ struct weapon_stats {
     std::array<std::uint8_t, types>
         guidance{}; ///< 0 flies straight, anything else homes on a target
     std::array<std::uint8_t, types> speed{};
+    int count = types; ///< how many of the three kinds the game has
     explicit weapon_stats(core::byte_view data);
+    /// The kinds a game gives (at most three).
+    explicit weapon_stats(std::span<const launch_type> given);
 };
 
 /// What the rules need from outside.
@@ -73,6 +77,7 @@ struct environment {
     /// The species' rules are the revised ones, where there are two (the species' own trait).
     bool revised_ai = false;
     fight_options options; ///< the rules turned on or off
+    fight_shape shape;     ///< the size of the table of objects
     fight_numbers
         numbers; ///< the numbers the fight is made of (the originals' unless the game gives others)
 };
@@ -86,14 +91,17 @@ int next_target(std::span<const object> objects, int count, int current, const f
 /// ship fading from sight.
 bool target_held(std::span<const object> objects, const fight_traits& traits, int species);
 
-/// The things in space: a fixed table of 30 objects, the first two the player's.
+/// The things in space: a table of objects (30 in the original games), the first two the player's.
 class world {
 public:
-    static constexpr int capacity = 30;
+    explicit world(environment env)
+        : objects(static_cast<std::size_t>(env.shape.objects)), sight(env.numbers.sight_range),
+          env_(env) {}
 
-    explicit world(environment env) : sight(env.numbers.sight_range), env_(env) {}
+    /// The places in the table of objects.
+    int capacity() const { return static_cast<int>(objects.size()); }
 
-    std::array<object, capacity> objects{};
+    std::vector<object> objects;
     int count = 0;
     std::vector<event> events;
     int score = 0;
@@ -125,7 +133,7 @@ public:
     /// end for the part to be there, a free object that belongs to nothing: what is written to it
     /// is lost.
     object& beside(int index) {
-        if (index >= 0 && index < capacity)
+        if (index >= 0 && index < capacity())
             return objects[static_cast<std::size_t>(index)];
         beyond_ = object{};
         return beyond_;

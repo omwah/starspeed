@@ -17,7 +17,6 @@ constexpr int shake_ticks = 0x1e;
 constexpr int bump_ticks = 0x14;
 // A craft's blasters: the wait between bursts, the least charge they fire with, what a burst costs
 // and the most they hold; and how long the flash over the view lasts when a missile flown hits.
-constexpr int blaster_delay = 12, blaster_least = 0x40, blaster_cost = 0x155, blaster_full = 0x800;
 constexpr int flash_ticks = 15;
 // The original times each frame against its 60 Hz clock and never lets one be shorter than 4 ticks;
 // that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
@@ -60,7 +59,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks,
-              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options, assets_.numbers}),
+              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options, assets_.shape,
+              assets_.numbers}),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
@@ -345,7 +345,8 @@ void combat_screen::apply_engines() {
 // every eighth beat of the game's clock (the beat of the frame before: the original steps this before the beat
 // moves on).
 void combat_screen::recharge_weapons(int ticks) {
-    blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks * 5);
+    blaster_charge_ = std::min(assets_.numbers.blaster_full,
+                               blaster_charge_ + ticks * assets_.numbers.blaster_rise);
     if (world_.beat != 0xFFFF && (world_.beat & 7) == 0)
         for (auto& heat : turret_heat_)
             heat = std::min(heat + 1, 3);
@@ -473,11 +474,12 @@ void combat_screen::frame() {
             cues_.push_back(e.value);
             break;
         case combat::event::kind::pod_ready:
-            // The pod's time is up: a rush at speed 170 with the sounds of the leaving.
+            // The pod's time is up: a rush with the sounds of the leaving.
             pod_phase_ = 0, pod_frames_ = 0;
             cues_.push_back(cues::pod_rush);
-            world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed = 0xaa;
-            missile_throttle_.target = 0xaa;
+            world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed =
+                static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
+            missile_throttle_.target = static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
             break;
         case combat::event::kind::probe_ready:
             probe_arrives();
@@ -957,16 +959,17 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
     if (firing && flown != 0 && world_.weapon_chosen(3) && blaster_clock_ == 0) {
-        blaster_clock_ = blaster_delay;
+        blaster_clock_ = assets_.numbers.blaster_delay;
         if (flown == 1) {
             fire_turret();
         } else {
             // A craft with blasters (a fighter) fires them in bursts the charge allows.
             const auto& craft = world_.objects[static_cast<std::size_t>(flown)];
-            if (craft.weapons != 0 && blaster_charge_ > blaster_least) {
-                blaster_charge_ -= blaster_cost;
-                world_.fire_blasters(flown, craft.weapons,
-                                     std::min<int>(world_.in_sight(flown).reach, 800));
+            if (craft.weapons != 0 && blaster_charge_ > assets_.numbers.blaster_least) {
+                blaster_charge_ -= assets_.numbers.blaster_cost;
+                world_.fire_blasters(
+                    flown, craft.weapons,
+                    std::min<int>(world_.in_sight(flown).reach, assets_.numbers.bolt_range));
             }
         }
     }
@@ -1418,7 +1421,8 @@ void combat_screen::fire_turret() {
             --turret_heat_[static_cast<std::size_t>(k)];
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
         const bool heavy = assets_.options.heavy_cannon_from_fitting && ship_.at(static_cast<std::uint16_t>(66 + k)) >= 2;
-        world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800), heavy);
+        world_.fire_cannon(
+            1, slot, std::min<int>(world_.in_sight(1).reach, assets_.numbers.bolt_range), heavy);
     };
     if (mode == 1) {
         shoot(gun_++ & 3);
@@ -1484,7 +1488,8 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
                          assets_.system_names[static_cast<std::size_t>(ship_.last_hit)], l.missile);
     if (flying) {
         if (!leaving)
-            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
+            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, world_.viewpoint,
+                               assets_.numbers.bolt_range);
         // (The target's brackets are drawn from the ship's own view only.)
         draw_radar(r, world_.viewpoint, l.missile.radar_x, l.missile.radar_y);
     } else {
@@ -1616,7 +1621,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
     } else if (assets_.cockpit && passing_ > 0) {
         draw_target_hull(r); // (no sight, bracket or radar)
     } else if (assets_.cockpit) {
-        draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0, 0x960);
+        draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0,
+                           assets_.numbers.hull_sight_range);
         render::view window;
         window.origin_x = w.x, window.origin_y = w.y;
         window.max_x = w.w - 1, window.max_y = w.h - 1;

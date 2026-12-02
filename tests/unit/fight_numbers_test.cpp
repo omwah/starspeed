@@ -64,7 +64,7 @@ struct fight {
     combat::world w;
     explicit fight(const fight_numbers& numbers = {})
         : w(combat::environment{
-              &math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, numbers}) {
+              &math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, {}, numbers}) {
         combat::spawn_player(w);
     }
 };
@@ -145,6 +145,13 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"salvage_divisor", 100},
                                                                  {"salvage_absorbed_shift", 1},
                                                                  {"beat_length", 15},
+                                                                 {"pod_rush_speed", 0xaa},
+                                                                 {"hull_sight_range", 0x960},
+                                                                 {"blaster_delay", 12},
+                                                                 {"blaster_least", 0x40},
+                                                                 {"blaster_cost", 0x155},
+                                                                 {"blaster_full", 0x800},
+                                                                 {"blaster_rise", 5},
                                                                  {"spin_rate", 0x80}};
     const fight_numbers numbers;
     const auto fields = combat::fight_number_fields();
@@ -169,7 +176,9 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
         for (std::size_t j = i + 1; j < fields.size(); ++j)
             EXPECT_TRUE(fields[i].member != fields[j].member)
                 << fields[i].key << " " << fields[j].key;
-    EXPECT_EQ(sizeof(fight_numbers) - sizeof(numbers.given), fields.size() * sizeof(int));
+    // (Nothing but the numbers and the record of which were given: only padding is left over.)
+    const auto spare = sizeof(fight_numbers) - sizeof(numbers.given) - fields.size() * sizeof(int);
+    EXPECT_LT(spare, alignof(fight_numbers));
 }
 
 TEST(fight_numbers, a_file_sets_the_numbers_it_gives_and_notes_which) {
@@ -507,4 +516,155 @@ TEST(fight_numbers,
     auto full = data_with(all.dump());
     full.program.own_rules = true;
     EXPECT_FALSE(listed(full));
+    // The shape is listed on its own until the game gives it whole.
+    const auto shape_listed = [&](const hooks::game_data& data) {
+        loaded->campaign->use_game_data(data);
+        const auto names = loaded->campaign->inherited_rules();
+        return std::find(names.begin(), names.end(), "fight_shape") != names.end();
+    };
+    EXPECT_TRUE(shape_listed(full));
+    ASSERT_TRUE(common::add_game_data(
+        full, common::fight_shape_file,
+        R"({"objects": 12, "launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 5}]})"));
+    EXPECT_FALSE(shape_listed(full));
+}
+
+TEST(fight_shape, is_the_original_games_unless_the_game_gives_another) {
+    const combat::fight_shape original;
+    EXPECT_EQ(original.objects, 30);
+    EXPECT_TRUE(original.launch_types.empty());
+    EXPECT_EQ(original.given, 0u);
+    EXPECT_FALSE(original.complete());
+    EXPECT_EQ(combat::world{combat::environment{}}.capacity(), 30);
+    for (const auto module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto data = common::shipped_game_data(module);
+        ASSERT_TRUE(data) << data.error().message;
+        EXPECT_EQ(data->fight_shape, original) << module;
+    }
+}
+
+TEST(fight_shape, a_file_gives_the_table_and_the_craft_and_notes_which) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(data, common::fight_shape_file, R"({"objects": 12})"));
+    EXPECT_EQ(data.fight_shape.objects, 12);
+    EXPECT_TRUE(data.fight_shape.launch_types.empty());
+    EXPECT_EQ(data.fight_shape.given, 1u);
+    ASSERT_TRUE(common::add_game_data(
+        data, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 300, "parts": 0, "guidance": 0, "speed": 90},
+                              {"damage": 0, "parts": 2, "guidance": 1, "speed": 120}]})"));
+    EXPECT_EQ(data.fight_shape.objects, 12);
+    ASSERT_EQ(data.fight_shape.launch_types.size(), 2u);
+    EXPECT_EQ(data.fight_shape.launch_types[1], (combat::launch_type{0, 2, 1, 120}));
+    EXPECT_TRUE(data.fight_shape.complete());
+}
+
+TEST(fight_shape, a_bad_file_is_refused_naming_the_file_and_the_place_and_changes_nothing) {
+    hooks::game_data data;
+    const std::vector<std::pair<std::string, std::string>> bad{
+        {R"({"object": 12})", "object"},
+        {R"({"objects": 1})", "objects"},
+        {R"({"objects": 65})", "objects"},
+        {R"({"objects": "12"})", "objects"},
+        {R"({"launch_types": []})", "launch_types"},
+        {R"({"launch_types": 3})", "launch_types"},
+        {R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1},
+            {"damage": 1, "parts": 0, "guidance": 0, "speed": 1}, {"damage": 1, "parts": 0, "guidance": 0, "speed": 1},
+            {"damage": 1, "parts": 0, "guidance": 0, "speed": 1}]})",
+         "launch_types"},
+        {R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0}]})", "speed"},
+        {R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 256}]})", "speed"},
+        {R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1, "range": 4}]})",
+         "range"},
+        {R"({})", "nothing"},
+        {R"([12])", "object"}};
+    for (const auto& [text, place] : bad) {
+        const auto before = data.fight_shape;
+        const auto added = common::add_game_data(data, common::fight_shape_file, text);
+        ASSERT_FALSE(added) << text;
+        EXPECT_NE(added.error().message.find("rules/fight_shape.json"), std::string::npos) << text;
+        EXPECT_NE(added.error().message.find(place), std::string::npos) << added.error().message;
+        EXPECT_EQ(data.fight_shape, before) << text;
+    }
+    // A mod cannot change it.
+    EXPECT_FALSE(common::add_mod_data(data, common::fight_shape_file, R"({"objects": 12})"));
+}
+
+TEST(fight_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/fight_shape.schema.json");
+    const auto schema = nlohmann::json::parse(in);
+    const auto& keys = schema.at("properties");
+    EXPECT_FALSE(schema.at("additionalProperties").get<bool>());
+    EXPECT_EQ(keys.size(), 2u);
+    EXPECT_EQ(keys.at("objects").at("minimum").get<int>(), combat::fight_shape::least_objects);
+    EXPECT_EQ(keys.at("objects").at("maximum").get<int>(), combat::fight_shape::most_objects);
+    EXPECT_EQ(keys.at("launch_types").at("maxItems").get<int>(),
+              combat::fight_shape::most_launch_types);
+    const auto accepts = [](int objects) {
+        hooks::game_data data;
+        return common::add_game_data(data, common::fight_shape_file,
+                                     "{\"objects\": " + std::to_string(objects) + "}")
+            .has_value();
+    };
+    EXPECT_TRUE(accepts(2));
+    EXPECT_TRUE(accepts(64));
+    EXPECT_FALSE(accepts(1));
+    EXPECT_FALSE(accepts(65));
+}
+
+TEST(fight_shape, the_games_kinds_of_craft_are_the_ones_that_launch) {
+    const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}};
+    const combat::weapon_stats weapons(kinds);
+    EXPECT_EQ(weapons.count, 2);
+    EXPECT_EQ(weapons.damage[0], 250);
+    EXPECT_EQ(weapons.parts[1], 3);
+    EXPECT_EQ(weapons.guidance[1], 1);
+    EXPECT_EQ(weapons.speed[1], 120);
+    flight::flight_math math{sine_table()};
+    core::msc_lcg rng{1};
+    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::spawn_player(w);
+    EXPECT_GE(w.launch_missile(1, -1), 0);
+    const int before = w.count;
+    EXPECT_EQ(w.launch_missile(2, -1), -1) << "the game has no third kind";
+    EXPECT_EQ(w.count, before);
+    const int n = w.launch_missile(0, -1);
+    ASSERT_GE(n, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].damage_dealt, 250);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].speed, 90);
+}
+
+TEST(fight_shape, a_pack_with_own_rules_gives_the_whole_shape_or_none) {
+    const auto dir = fresh_dir("starspeed_fight_shape_pack_test");
+    std::filesystem::create_directories(dir / "rules");
+    std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\nown_rules = true\n";
+    const auto file = dir / "rules" / "fight_shape.json";
+    const auto read = [&](bool own) {
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir.string());
+        EXPECT_TRUE(source);
+        files.mount("pack", std::move(*source));
+        hooks::game_data data;
+        data.program.own_rules = own;
+        const auto added = common::add_game_data(
+            data, common::numbers_file,
+            R"({"tank": 360, "craft_store": 6, "component_places": 6, "resource_places": 4, "starting_pods": 0})");
+        EXPECT_TRUE(added);
+        auto result = games::pack::read_pack_numbers(files, data);
+        return std::make_pair(std::move(result), data.fight_shape);
+    };
+    EXPECT_TRUE(read(true).first); // (none: it has the originals', and is listed so)
+    std::ofstream(file) << R"({"objects": 12})";
+    auto some = read(true);
+    ASSERT_FALSE(some.first);
+    EXPECT_NE(some.first.error().message.find("rules/fight_shape.json"), std::string::npos);
+    auto free = read(false);
+    EXPECT_TRUE(free.first);
+    EXPECT_EQ(free.second.objects, 12);
+    std::ofstream(file)
+        << R"({"objects": 12, "launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 5}]})";
+    auto all = read(true);
+    EXPECT_TRUE(all.first) << all.first.error().message;
+    EXPECT_TRUE(all.second.complete());
 }

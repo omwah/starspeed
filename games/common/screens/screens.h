@@ -519,6 +519,7 @@ public:
         std::shared_ptr<const combat::weapon_stats> weapons;
         combat::fight_options options; ///< the rules turned on or off
         combat::fight_numbers numbers; ///< the numbers the fight is made of
+        combat::fight_shape shape;     ///< the size of the table of objects
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
         /// The number of the fight's system among its cluster's.

@@ -81,7 +81,7 @@ void vorc::spawn_encounter(world& w, int level, int) const {
 
 void vorc::check_part(world& w, int index) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 1 < world::capacity &&
+    if (index + 1 < w.capacity() &&
         w.objects[static_cast<std::size_t>(index + 1)].state() == 0x1807)
         return;
     self.light &= 0xFE;

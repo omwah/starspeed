@@ -104,7 +104,7 @@ void fel::think_free(world& w, int index, const senses& s) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     if ((!w.env().revised_ai || self.category == 3) &&
-        (index + 1 >= world::capacity ||
+        (index + 1 >= w.capacity() ||
          w.objects[static_cast<std::size_t>(index + 1)].state() != 0x507)) {
         // Without its part the ship goes faster.
         self.light = 0;

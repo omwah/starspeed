@@ -381,6 +381,8 @@ std::vector<std::string> campaign::inherited_rules() const {
     // originals' until it gives them all.)
     if (data().program.own_rules && !data().fight_numbers.complete())
         names.emplace_back("fight_numbers");
+    if (data().program.own_rules && !data().fight_shape.complete())
+        names.emplace_back("fight_shape");
     return names;
 }
 

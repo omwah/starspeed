@@ -42,6 +42,11 @@ inline constexpr std::string_view systems_file = "rules/systems.json";
 /// original games' numbers. A pack's game gives it at this path.
 inline constexpr std::string_view fight_file = "rules/fight.json";
 
+/// The data file of a fight's shape (the places of the table of objects and the kinds of craft the
+/// player launches), which no module of the program ships: a game without one has the original
+/// games' shape. A pack's game gives it at this path.
+inline constexpr std::string_view fight_shape_file = "rules/fight_shape.json";
+
 /// The data files each game's module ships.
 inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
     "species.json", "clusters.json", "encounters.json", "game.json", "cues.json"};

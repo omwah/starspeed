@@ -121,6 +121,12 @@ struct fixture {
     environment env{&math, &trig, &boxes, &rng, 2, 4, 4, &weapons};
     world w{env};
     fixture() { spawn_player(w); }
+    /// A fight whose table of objects has `objects` places.
+    explicit fixture(int objects) {
+        env.shape.objects = objects;
+        w = world{env};
+        spawn_player(w);
+    }
 };
 } // namespace
 
@@ -661,7 +667,7 @@ TEST(combat, every_species_levels_set_up_ships_of_that_species) {
                 ships += o.category >= 3 && o.category != 7;
             }
             EXPECT_GE(ships, 1) << "species " << species->number() << " level " << level;
-            EXPECT_LT(fx.w.count, world::capacity);
+            EXPECT_LT(fx.w.count, fx.w.capacity());
         }
     }
 }
@@ -1067,14 +1073,14 @@ TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_ther
     all.push_back(std::make_shared<automata>(std::vector<std::uint8_t>(0x100, 0)));
     for (const auto& rules : all) {
         ASSERT_TRUE(rules);
-        for (const int index : {world::capacity - 2, world::capacity - 1})
+        for (const int index : {fixture{}.w.capacity() - 2, fixture{}.w.capacity() - 1})
             for (const int category : {3, 4, 5, 6, 7})
                 for (const int phase : {1, 2}) {
                     SCOPED_TRACE(std::to_string(rules->number()) + " at " + std::to_string(index) +
                                  ", category " + std::to_string(category));
                     fixture f;
                     f.w.env().species = rules->number();
-                    f.w.count = world::capacity;
+                    f.w.count = f.w.capacity();
                     f.w.phase = phase;
                     auto& ship = f.w.objects[static_cast<std::size_t>(index)];
                     ship.set_state(static_cast<std::uint16_t>(rules->number() << 8 | category));
@@ -1083,5 +1089,81 @@ TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_ther
                     rules->think(f.w, index, {true, true});
                     rules->before_remove(f.w, index);
                 }
+    }
+}
+
+TEST(combat_shape, a_table_of_twelve_holds_a_fight_to_its_end) {
+    fixture f(12);
+    EXPECT_EQ(f.w.capacity(), 12);
+    EXPECT_EQ(f.w.objects.size(), 12u);
+    // The player's two records are there and the rest is free.
+    EXPECT_NE(f.w.objects[0].state(), 0);
+    EXPECT_EQ(f.w.objects[11].state(), 0);
+    const int n = f.fighters.spawn(f.w, 0, 0, 1000, 0);
+    ASSERT_GE(n, 2);
+    f.w.phase = 2;
+    // A full table hands out its last place again, as the original's does.
+    for (int i = 0; i < 12; ++i) {
+        const int at = f.w.allocate();
+        f.w.objects[static_cast<std::size_t>(at)].set_state(0x101);
+    }
+    EXPECT_EQ(f.w.count, 12);
+    EXPECT_EQ(f.w.allocate(), 11);
+    // Past the table is the one place that belongs to nothing: what is written there is lost.
+    f.w.beside(12).timer = 5;
+    EXPECT_EQ(f.w.beside(12).timer, 0);
+    EXPECT_EQ(f.w.objects.size(), 12u);
+    for (int i = 2; i < 12; ++i)
+        if (i != n)
+            f.w.objects[static_cast<std::size_t>(i)] = object{};
+    // A shot that destroys the ship ends the fight.
+    auto& ship = f.w.objects[static_cast<std::size_t>(n)];
+    ship.heading = 0;
+    const int s = f.w.allocate();
+    ASSERT_LT(s, 12);
+    auto& shot = f.w.objects[static_cast<std::size_t>(s)];
+    shot.set_state(0x101);
+    shot.model = 3;
+    shot.x = shot.previous_x = 0, shot.y = shot.previous_y = 1000, shot.z = shot.previous_z = 0;
+    shot.radius = 4;
+    shot.damage_dealt = 400;
+    shot.timer = 5;
+    f.w.shot_step(s);
+    EXPECT_EQ(ship.state(), 0);
+    EXPECT_TRUE(f.w.over);
+}
+
+TEST(combat_shape, every_species_sets_up_and_flies_a_few_frames_in_a_small_table) {
+    const dacian da;
+    const dignee dg;
+    const halicot h;
+    const jot j;
+    const monad m;
+    const venge v;
+    const vort vo;
+    const fel fe;
+    const athdal at;
+    const balath b;
+    for (const enemy_species* species :
+         std::vector<const enemy_species*>{&da, &dg, &h, &j, &m, &v, &vo, &fe, &at, &b}) {
+        for (int level = 0; level < 4; ++level) {
+            SCOPED_TRACE("species " + std::to_string(species->number()) + " level " +
+                         std::to_string(level));
+            fixture f(12);
+            f.w.env().species = species->number();
+            f.w.level = level;
+            f.w.phase = 2;
+            f.w.enemy_ai = [&](world& w, int i) { species->think(w, i, {}); };
+            species->spawn_encounter(f.w, level);
+            EXPECT_LE(f.w.count, 12);
+            for (int frame = 0; frame < 20; ++frame) {
+                f.w.advance_beat();
+                f.w.move_all();
+                f.w.think_all();
+                f.w.end_frame();
+            }
+            EXPECT_LE(f.w.count, 12);
+            EXPECT_EQ(f.w.objects.size(), 12u);
+        }
     }
 }

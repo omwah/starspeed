@@ -62,7 +62,7 @@ void blephar::think(world& w, int index, const senses&) const {
     } else if (a.gap > 0x95F) {
         self.mode = 0;
     }
-    const bool fitted = index + 1 < world::capacity &&
+    const bool fitted = index + 1 < w.capacity() &&
                         w.objects[static_cast<std::size_t>(index + 1)].state() == 0x1307;
     if (!fitted && self.light != 2 && self.flag_36 < 4) {
         self.flag_36 = 4;

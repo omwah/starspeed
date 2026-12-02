@@ -41,7 +41,7 @@ void add_part(world& w, int parent, const part_spec& spec) {
 
 bool part_there(const world& w, int index, int distance) {
     const int at = index + distance;
-    return at < world::capacity && w.objects[static_cast<std::size_t>(at)].state() == 0xF07;
+    return at < w.capacity() && w.objects[static_cast<std::size_t>(at)].state() == 0xF07;
 }
 
 /// Plus or minus `amount`, by the toss of the game's random number.

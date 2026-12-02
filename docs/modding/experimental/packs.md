@@ -162,6 +162,18 @@ pack's own file counts: a mod cannot change the numbers. A game with `own_rules 
 number of it; a game that gives none is listed by `campaign::inherited_rules()` as still having the originals' (as
 `fight_numbers`).
 
+## Fight shape
+
+`rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (2 to 64; the original
+games' is 30, and the first two are always the player's; the Lua `fight.size` reports it), and `launch_types`, one to three
+kinds of launched craft, each with `damage`, `parts`, `guidance` and `speed`, in the order of the keys that choose them. A
+part the file leaves out is the original games'. A species' own set-ups still place their ships by index, so a table
+smaller than a species needs keeps what fits (a ship that would stand past the end is not made, as in the original games).
+
+The file is refused, naming it and the key, for an unknown key, a value that is not a whole number in its range, an empty
+file or more than three kinds. Only the pack's own file counts. A game with `own_rules = true` that gives it gives both parts;
+one that gives none is listed by `campaign::inherited_rules()` as still having the originals' (as `fight_shape`).
+
 ## What a pack's files hold
 
 | Path | What it is | Schema |
@@ -176,6 +188,7 @@ number of it; a game that gives none is listed by `campaign::inherited_rules()` 
 | `rules/systems.json` | the game's own systems: the places for deposits, the kinds of deposit and what each yields, the fields a system keeps; see [systems and their deposits](#systems-and-their-deposits) | [systems](../schemas/systems.schema.json) |
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
+| `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |

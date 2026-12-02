@@ -575,6 +575,36 @@ void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
         throw std::runtime_error("\"demand_spread_mask\" must be one less than a power of two");
 }
 
+/// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
+void read_fight_shape(const json& entry, combat::fight_shape& shape) {
+    fields_of(entry, "the file", {}, {"objects", "launch_types"});
+    if (entry.empty())
+        throw std::runtime_error("the file gives nothing");
+    if (entry.contains("objects")) {
+        shape.objects = whole(entry.at("objects"), "objects", combat::fight_shape::least_objects,
+                              combat::fight_shape::most_objects);
+        shape.given |= 1;
+    }
+    if (entry.contains("launch_types")) {
+        const auto& list = entry.at("launch_types");
+        if (!list.is_array() || list.empty() ||
+            list.size() > static_cast<std::size_t>(combat::fight_shape::most_launch_types))
+            throw std::runtime_error("\"launch_types\" must be a list of one to " +
+                                     std::to_string(combat::fight_shape::most_launch_types) +
+                                     " kinds of craft");
+        std::vector<combat::launch_type> kinds;
+        for (const auto& kind : list) {
+            fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"});
+            kinds.push_back({whole(kind.at("damage"), "damage", 0, 32767),
+                             whole(kind.at("parts"), "parts", 0, 255),
+                             whole(kind.at("guidance"), "guidance", 0, 255),
+                             whole(kind.at("speed"), "speed", 0, 255)});
+        }
+        shape.launch_types = std::move(kinds);
+        shape.given |= 2;
+    }
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -698,7 +728,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
-    if (file == numbers_file || file == fight_file)
+    if (file == numbers_file || file == fight_file || file == fight_shape_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -852,6 +882,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (!changed.species_list.empty())
                 throw std::runtime_error("it must be read before the species are");
             read_species_fields(parsed, changed.layout);
+        } else if (file == fight_shape_file) {
+            if (json_text.size() > 4096)
+                throw std::runtime_error("the file is too long to be a shape");
+            read_fight_shape(parsed, changed.fight_shape);
         } else if (file == fight_file) {
             if (json_text.size() > 8192)
                 throw std::runtime_error("the file is too long to be a list of numbers");

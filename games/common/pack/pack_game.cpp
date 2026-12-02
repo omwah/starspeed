@@ -174,6 +174,19 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 if (auto added = common::add_game_data(data, common::fight_file, text); !added)
                     return added;
             }
+    if (const auto layers = files.read_layers(common::fight_shape_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::fight_shape_file, text);
+                    !added)
+                    return added;
+            }
+    if (data.program.own_rules && data.fight_shape.given != 0 && !data.fight_shape.complete())
+        return core::fail(core::errc::invalid,
+                          std::string(common::fight_shape_file) +
+                              ": a game with its own rules must give the whole shape of a fight "
+                              "(objects and launch_types), or none of it");
     // (A game with its own rules that gives a fight file gives all of it: the numbers it leaves out
     // would be the originals', and it is listed as still inheriting them only while it has no
     // file.)

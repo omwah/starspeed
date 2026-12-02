@@ -119,7 +119,7 @@ void halicot::think_fighter(world& w, int index) const {
 void halicot::think_carrier(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 1 >= world::capacity ||
+    if (index + 1 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 1)].state() != 0xE07) {
         self.light &= 0xFE;
         self.weapons = 0;

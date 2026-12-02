@@ -119,8 +119,8 @@ int number_in(lua_State* l, int at, int low, int high, const char* what) {
         luaL_error(l, "%s is not %d to %d", what, low, high);
     return static_cast<int>(n);
 }
-int index_at(lua_State* l, int at, int lowest = 0) {
-    return number_in(l, at, lowest, combat::world::capacity - 1, "an object's number");
+int index_at(lua_State* l, const combat::world& w, int at, int lowest = 0) {
+    return number_in(l, at, lowest, w.capacity() - 1, "an object's number");
 }
 std::int16_t word_at(lua_State* l, int at, const char* what) {
     return static_cast<std::int16_t>(number_in(l, at, -0x8000, 0x7FFF, what));
@@ -144,7 +144,7 @@ void read_field(lua_State* l, const object& o, const named_field& field) {
 }
 
 /// Sets a field from the value at `at`.
-void write_field(lua_State* l, int at, object& o, const named_field& field) {
+void write_field(lua_State* l, int at, object& o, const named_field& field, int table_size) {
     std::visit(
         [&](auto member) {
             using value = std::remove_cvref_t<decltype(o.*member)>;
@@ -158,7 +158,7 @@ void write_field(lua_State* l, int at, object& o, const named_field& field) {
                 const bool is_target = std::string_view(field.name) == "target";
                 const int low =
                     is_target ? -1 : static_cast<int>(std::numeric_limits<value>::min());
-                const int high = is_target ? combat::world::capacity - 1
+                const int high = is_target ? table_size - 1
                                            : static_cast<int>(std::numeric_limits<value>::max());
                 o.*member = static_cast<value>(number_in(l, at, low, high, field.name));
             } else {
@@ -206,6 +206,7 @@ const fight_value fight_values[] = {
     {"count", [](const combat::world& w) -> int { return w.count; }},
     {"phase", [](const combat::world& w) -> int { return w.phase; }},
     {"level", [](const combat::world& w) -> int { return w.level; }},
+    {"size", [](const combat::world& w) -> int { return w.capacity(); }},
 };
 
 /// A function of `fight`'s. `objects` is where the table of the objects' proxies is.
@@ -217,8 +218,8 @@ const fight_function fight_functions[] = {
     {"object",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
-         world_of(s, weak);
-         const int i = index_at(s, 1);
+         const auto& w = world_of(s, weak);
+         const int i = index_at(s, w, 1);
          lua_rawgeti(s, LUA_REGISTRYINDEX, objects);
          lua_rawgeti(s, -1, i + 1);
          return 1;
@@ -227,8 +228,8 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          const auto& w = world_of(s, weak);
-         const auto a = combat::aim_at(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                       w.objects[static_cast<std::size_t>(index_at(s, 2))]);
+         const auto a = combat::aim_at(w.objects[static_cast<std::size_t>(index_at(s, w, 1))],
+                                       w.objects[static_cast<std::size_t>(index_at(s, w, 2))]);
          lua_createtable(s, 0, 6);
          const std::pair<const char*, int> values[] = {{"dx", a.dx},
                                                        {"dy", a.dy},
@@ -246,17 +247,18 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          const auto& w = world_of(s, weak);
-         lua_pushinteger(s, combat::gap_between(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                                w.objects[0]));
+         lua_pushinteger(s,
+                         combat::gap_between(w.objects[static_cast<std::size_t>(index_at(s, w, 1))],
+                                             w.objects[0]));
          return 1;
      }},
     {"paths_cross",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          const auto& w = world_of(s, weak);
-         lua_pushboolean(s,
-                         combat::paths_cross(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                             w.objects[static_cast<std::size_t>(index_at(s, 2))]));
+         lua_pushboolean(
+             s, combat::paths_cross(w.objects[static_cast<std::size_t>(index_at(s, w, 1))],
+                                    w.objects[static_cast<std::size_t>(index_at(s, w, 2))]));
          return 1;
      }},
     // (The player's two objects are not taken from the fight by a species.)
@@ -264,7 +266,7 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          auto& w = world_of(s, weak);
-         const int i = index_at(s, 1, 2);
+         const int i = index_at(s, w, 1, 2);
          w.flee(i, word_at(s, 2, "the gap"));
          return 0;
      }},
@@ -272,7 +274,7 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          auto& w = world_of(s, weak);
-         const int i = index_at(s, 1);
+         const int i = index_at(s, w, 1);
          w.retarget_nearest(i, word_at(s, 2, "the gap"));
          return 0;
      }},
@@ -282,7 +284,7 @@ const fight_function fight_functions[] = {
          auto& w = world_of(s, weak);
          if (!w.env().math)
              return luaL_error(s, "nothing can be fired here");
-         const int i = index_at(s, 1);
+         const int i = index_at(s, w, 1);
          const int side = number_in(s, 2, 0, 3, "the side");
          const int range = number_in(s, 3, 0, 0x7FFF, "the range");
          const auto damage = word_at(s, 4, "the damage");
@@ -300,7 +302,7 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          auto& w = world_of(s, weak);
-         w.remove(index_at(s, 1, 2));
+         w.remove(index_at(s, w, 1, 2));
          return 0;
      }},
     {"sound",
@@ -333,17 +335,22 @@ void binding::make(const std::shared_ptr<binding>& self) {
     });
 
     // The objects: one userdata each, kept in a table.
-    lua_createtable(l, combat::world::capacity, 0);
+    lua_createtable(l, combat::fight_shape::most_objects, 0);
     const int objects = lua_gettop(l);
-    for (int i = 0; i < combat::world::capacity; ++i) {
+    for (int i = 0; i < combat::fight_shape::most_objects; ++i) {
         const int read = mod.make_function([weak, i](lua_State* s) {
             const auto& w = world_of(s, weak);
+            if (i >= w.capacity())
+                return luaL_error(s, "the fight has no object %d", i);
             read_field(s, w.objects[static_cast<std::size_t>(i)], field_named(s, 2));
             return 1;
         });
         const int write = mod.make_function([weak, i](lua_State* s) {
             auto& w = world_of(s, weak);
-            write_field(s, 3, w.objects[static_cast<std::size_t>(i)], field_named(s, 2));
+            if (i >= w.capacity())
+                return luaL_error(s, "the fight has no object %d", i);
+            write_field(s, 3, w.objects[static_cast<std::size_t>(i)], field_named(s, 2),
+                        w.capacity());
             return 0;
         });
         push_proxy(l, read, write);
@@ -511,7 +518,7 @@ public:
             },
             // `base()`, `base(i)` or `base(i, senses)`.
             [&](lua_State* l) -> std::function<void()> {
-                const int at = lua_isnoneornil(l, 1) ? index : index_at(l, 1);
+                const int at = lua_isnoneornil(l, 1) ? index : index_at(l, w, 1);
                 combat::senses noticed = s;
                 if (!lua_isnoneornil(l, 2)) {
                     luaL_checktype(l, 2, LUA_TTABLE);

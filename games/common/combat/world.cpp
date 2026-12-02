@@ -28,8 +28,19 @@ weapon_stats::weapon_stats(core::byte_view data) {
     }
 }
 
+weapon_stats::weapon_stats(std::span<const launch_type> given) {
+    count = std::min<int>(static_cast<int>(given.size()), types);
+    for (int i = 0; i < count; ++i) {
+        const auto n = static_cast<std::size_t>(i);
+        damage[n] = static_cast<i16>(given[n].damage);
+        parts[n] = static_cast<std::uint8_t>(given[n].parts);
+        guidance[n] = static_cast<std::uint8_t>(given[n].guidance);
+        speed[n] = static_cast<std::uint8_t>(given[n].speed);
+    }
+}
+
 int world::allocate() {
-    for (int i = 0; i < capacity; ++i) {
+    for (int i = 0; i < capacity(); ++i) {
         if (objects[static_cast<std::size_t>(i)].state() == 0) {
             objects[static_cast<std::size_t>(i)] = object{};
             count = std::max(count, i + 1);
@@ -38,7 +49,7 @@ int world::allocate() {
     }
     // Full: the original hands out the last slot again, whatever is in it and without clearing it,
     // so a later object overwrites an earlier one field by field. Kept for exactness.
-    return capacity - 1;
+    return capacity() - 1;
 }
 
 bool world::side_alive(int owner) const {
@@ -108,7 +119,7 @@ void world::remove(int index) {
         return;
     }
     // Parts riding on the ship go with it.
-    if (index + 1 < capacity && objects[static_cast<std::size_t>(index + 1)].category == 7)
+    if (index + 1 < capacity() && objects[static_cast<std::size_t>(index + 1)].category == 7)
         remove(index + 1);
 }
 
@@ -460,7 +471,7 @@ void world::flee(int index, std::int16_t gap) {
 }
 
 int world::launch_missile(int type, int target) {
-    if (type < 0 || type >= weapon_stats::types || !env_.weapons)
+    if (type < 0 || !env_.weapons || type >= env_.weapons->count)
         return -1;
     const auto t = static_cast<std::size_t>(type);
     const auto& ws = *env_.weapons;
@@ -827,7 +838,7 @@ void world::think_all() {
 
 /// The player's own two records, as the flight set-up creates them.
 void spawn_player(world& w) {
-    w.objects = {};
+    w.objects.assign(w.objects.size(), object{});
     w.count = 0;
     int n = w.allocate();
     auto& p = w.objects[static_cast<std::size_t>(n)];

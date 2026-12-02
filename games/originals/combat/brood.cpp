@@ -211,7 +211,7 @@ void brood::think_carrier(world& w, int index) const {
         return;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     for (int i = 0; i < 6; ++i)
-        if (index + 1 + i >= world::capacity ||
+        if (index + 1 + i >= w.capacity() ||
             w.objects[static_cast<std::size_t>(index + 1 + i)].state() != 0x207)
             self.light &= static_cast<std::uint8_t>(~(1 << i));
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);

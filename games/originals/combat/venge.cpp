@@ -35,7 +35,7 @@ void add_part(world& w, int parent, const ship_stats& stats, std::array<i16, 3> 
 /// `bit` goes out when it is not.
 bool part_there(const world& w, int index, int distance) {
     const int at = index + distance;
-    return at < world::capacity && w.objects[static_cast<std::size_t>(at)].state() == 0x1107;
+    return at < w.capacity() && w.objects[static_cast<std::size_t>(at)].state() == 0x1107;
 }
 
 /// A missile leaving `index` from `at` (in the ship's frame) along the given angles.

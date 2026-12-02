@@ -87,6 +87,14 @@ struct fight_numbers {
     int salvage_absorbed_shift = 1; ///< the damage the ship's systems took, shifted right by this,
                                     ///< is added to the pieces of salvage
     int beat_length = 15;           ///< ticks of the slow beat
+    int pod_rush_speed = 0xaa;      ///< speed of the rush that follows the escape pod's flight
+    int hull_sight_range =
+        0x960;                ///< how far the sight reaches when the ship's own hull is the view
+    int blaster_delay = 12;   ///< ticks between the shots of a flown craft's blasters
+    int blaster_least = 0x40; ///< the blasters fire only with more charge than this
+    int blaster_cost = 0x155; ///< charge a volley takes
+    int blaster_full = 0x800; ///< the most charge there is
+    int blaster_rise = 5;     ///< charge gained each tick
     int spin_rate = 0x80;           ///< the turn of the first of the nine spinning angles each tick
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;

@@ -2141,3 +2141,35 @@ TEST(mod_data, names_the_experimental_parts_of_a_data_file) {
     for (const char* file : {"encounters.json", "prices.json", "game.json"})
         EXPECT_TRUE(experimental_parts(file, R"({"rules": {}})").empty()) << file;
 }
+
+TEST_F(lua_species, report_the_places_the_fights_table_has_and_stop_at_its_end) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {
+        think = function(base, i) fight.object(0).cooldown = fight.size fight.object(fight.size - 1).timer = 7 end,
+    }))"));
+    const auto made = species(2);
+    ASSERT_TRUE(made);
+    made->think(world_, 1, {});
+    EXPECT_EQ(world_.objects[0].cooldown, 30);
+    EXPECT_EQ(world_.objects[29].timer, 7);
+    EXPECT_FALSE(switched_off());
+    // A table of twelve: the same mod finds it and may not reach beyond.
+    combat::environment env;
+    env.shape.objects = 12;
+    world_ = combat::world{env};
+    made->think(world_, 1, {});
+    EXPECT_EQ(world_.capacity(), 12);
+    EXPECT_EQ(world_.objects[0].cooldown, 12);
+    EXPECT_EQ(world_.objects[11].timer, 7);
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_species, refuse_an_object_past_the_end_of_a_smaller_table) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {
+        think = function(base, i) fight.object(12).timer = 7 end,
+    }))"));
+    combat::environment env;
+    env.shape.objects = 12;
+    world_ = combat::world{env};
+    species(2)->think(world_, 1, {});
+    EXPECT_TRUE(switched_off());
+}

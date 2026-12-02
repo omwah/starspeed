@@ -85,7 +85,7 @@ void thoth::think_capital(world& w, int index) const {
         self.heading = static_cast<std::uint16_t>(self.heading - w.env().move_ticks * 0x40);
     if (w.phase <= 1)
         return;
-    if (index + 1 >= world::capacity ||
+    if (index + 1 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 1)].state() != 0x1607) {
         self.light &= 0xFE;
         self.weapons = 0;

@@ -69,6 +69,13 @@ constexpr std::array fields = std::to_array<fight_number_field>({
     {"salvage_divisor", &fight_numbers::salvage_divisor, 1, 32767},
     {"salvage_absorbed_shift", &fight_numbers::salvage_absorbed_shift, 0, 15},
     {"beat_length", &fight_numbers::beat_length, 1, 1000},
+    {"pod_rush_speed", &fight_numbers::pod_rush_speed, 0, 32767},
+    {"hull_sight_range", &fight_numbers::hull_sight_range, 0, 32767},
+    {"blaster_delay", &fight_numbers::blaster_delay, 1, 1000},
+    {"blaster_least", &fight_numbers::blaster_least, 0, 32767},
+    {"blaster_cost", &fight_numbers::blaster_cost, 0, 32767},
+    {"blaster_full", &fight_numbers::blaster_full, 1, 32767},
+    {"blaster_rise", &fight_numbers::blaster_rise, 0, 1000},
     {"spin_rate", &fight_numbers::spin_rate, 0, 4096},
 });
 

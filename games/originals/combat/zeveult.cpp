@@ -229,7 +229,7 @@ void zeveult::think_fader(world& w, int index) const {
         if (a.gap > 0xD47)
             self.mode = 0;
     }
-    const bool fitted = index + 1 < world::capacity &&
+    const bool fitted = index + 1 < w.capacity() &&
                         w.objects[static_cast<std::size_t>(index + 1)].state() == 0x1D07;
     if (!fitted && self.light != 2 && self.flag_36 < 4) {
         self.flag_36 = 4;
@@ -301,7 +301,7 @@ void zeveult::think_mother(world& w, int index) const {
     if (w.phase != 2)
         return;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 1 >= world::capacity ||
+    if (index + 1 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 1)].state() != 0x1D07) {
         self.light &= 0xFC;
         self.weapons = 0;

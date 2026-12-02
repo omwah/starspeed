@@ -273,8 +273,8 @@ Both run with `fight`, which stands for the fight and only for the call it is gi
 
 | Name | What it is |
 |---|---|
-| `fight.object(i)` | object `i`, 0 to 29; 0 and 1 are the player's |
-| `fight.count`, `fight.phase`, `fight.level` | the places in use, how far the approach has come (2: fighting, 3: the enemy runs), the fight's level |
+| `fight.object(i)` | object `i`, 0 to `fight.size` - 1 (29 in the original games); 0 and 1 are the player's |
+| `fight.size`, `fight.count`, `fight.phase`, `fight.level` | the places the table has, the places in use, how far the approach has come (2: fighting, 3: the enemy runs), the fight's level |
 | `fight.aim_at(i, j)` | how `i` sees `j`: `dx`, `dy`, `dz`, `yaw_error`, `pitch_error`, `gap` |
 | `fight.gap_to_player(i)` | the game's estimate of the room between `i` and the ship |
 | `fight.paths_cross(i, j)` | whether their paths in this frame come near each other |

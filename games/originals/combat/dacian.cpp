@@ -231,8 +231,8 @@ void dacian::think_carrier(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     self.heading = static_cast<u16>(self.heading + w.env().move_ticks * 0x14);
-    const bool part_there = index + 1 < world::capacity &&
-                            w.objects[static_cast<std::size_t>(index + 1)].state() == 0xC07;
+    const bool part_there =
+        index + 1 < w.capacity() && w.objects[static_cast<std::size_t>(index + 1)].state() == 0xC07;
     if (!part_there)
         self.light &= 0xFE;
     self.weapons = part_there;

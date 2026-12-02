@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/fight_shape.json",
+  "description": "A pack's fight shape: how many places the table of objects has and what kinds of craft the player launches. Experimental. A part left out is the original games' (a game with own_rules that gives the file gives both parts). A key that is not here, or a value that is not a whole number in its range, is refused, naming the file and the key.",
+  "type": "object",
+  "minProperties": 1,
+  "properties": {
+    "objects": {
+      "description": "Places in the table of objects, the first two the player's (original games: 30). The Lua `fight.size` reports it.",
+      "type": "integer", "minimum": 2, "maximum": 64
+    },
+    "launch_types": {
+      "description": "The kinds of craft the player launches, in the order of the keys that choose them (original games: a kamikaze, a guided missile and a fighter, from the program's table). One to three.",
+      "type": "array", "minItems": 1, "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["damage", "parts", "guidance", "speed"],
+        "properties": {
+          "damage": {"description": "What it does when it hits; 0 for a craft that fights with its blasters.", "type": "integer", "minimum": 0, "maximum": 32767},
+          "parts": {"description": "The weapon count the craft carries.", "type": "integer", "minimum": 0, "maximum": 255},
+          "guidance": {"description": "0 flies straight, anything else homes on a target.", "type": "integer", "minimum": 0, "maximum": 255},
+          "speed": {"description": "Its speed and top speed.", "type": "integer", "minimum": 0, "maximum": 255}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

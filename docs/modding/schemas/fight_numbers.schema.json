@@ -60,7 +60,7 @@
       "maximum": 2000
     },
     "launch_drop": {
-      "description": "How far under the ship the other launched craft leave from, before `launch_drop_per_tick` a tick of the frame is added (original games: 80).",
+      "description": "How far under the ship the other launched craft leave from, before (original games: 80).",
       "type": "integer",
       "minimum": 0,
       "maximum": 2000
@@ -318,7 +318,7 @@
       "maximum": 100
     },
     "demand_spread_mask": {
-      "description": "A random number from 0 to this (one less than a power of two) is added to `demand_least` (original games: 3).",
+      "description": "A random number from 0 to this (one less than a power of two) (original games: 3).",
       "type": "integer",
       "minimum": 0,
       "maximum": 255
@@ -348,7 +348,7 @@
       "maximum": 32767
     },
     "salvage_absorbed_shift": {
-      "description": "The damage the ship's systems took, shifted right by this, is added to the pieces of salvage (original games: 1).",
+      "description": "The damage the ship's systems took, shifted right by this, (original games: 1).",
       "type": "integer",
       "minimum": 0,
       "maximum": 15
@@ -357,6 +357,48 @@
       "description": "Ticks of the slow beat (original games: 15).",
       "type": "integer",
       "minimum": 1,
+      "maximum": 1000
+    },
+    "pod_rush_speed": {
+      "description": "Speed of the rush that follows the escape pod's flight (original games: 170).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "hull_sight_range": {
+      "description": "How far the sight reaches when the ship's own hull is the view (original games: 2400).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "blaster_delay": {
+      "description": "Ticks between the shots of a flown craft's blasters (original games: 12).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "blaster_least": {
+      "description": "The blasters fire only with more charge than this (original games: 64).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "blaster_cost": {
+      "description": "Charge a volley takes (original games: 341).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "blaster_full": {
+      "description": "The most charge there is (original games: 2048).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "blaster_rise": {
+      "description": "Charge gained each tick (original games: 5).",
+      "type": "integer",
+      "minimum": 0,
       "maximum": 1000
     },
     "spin_rate": {

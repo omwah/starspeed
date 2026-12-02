@@ -242,7 +242,7 @@ void automata::think_gunboat(world& w, int index) const {
 void automata::think_heavy(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 2 >= world::capacity ||
+    if (index + 2 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 2)].state() != 0xA07) {
         w.beside(index + 1).owner |= 0x80;
         self.light &= 0xFE;
@@ -266,7 +266,7 @@ void automata::think_heavy(world& w, int index) const {
 void automata::think_carrier(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 2 >= world::capacity ||
+    if (index + 2 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 2)].state() != 0xA07) {
         w.beside(index + 1).owner |= 0x80;
         self.light &= 0xFE;

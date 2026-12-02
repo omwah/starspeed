@@ -184,7 +184,7 @@ void acari::think_fighter(world& w, int index) const {
     auto& rng = *w.env().rng;
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 1 >= world::capacity ||
+    if (index + 1 >= w.capacity() ||
         w.objects[static_cast<std::size_t>(index + 1)].state() != 0x807)
         self.light &= 0xFE;
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
