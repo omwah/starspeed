@@ -1,6 +1,7 @@
 #include "games/common/supply/original_ending_layout.h"
 
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::supply {
 

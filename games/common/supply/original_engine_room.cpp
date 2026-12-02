@@ -1,9 +1,13 @@
 #include "games/common/supply/original_engine_room.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::supply {
 
@@ -162,7 +166,7 @@ constexpr int light_off = 0x1a, light_on = 0x1b, light_cycle = 9;
 constexpr int flash_lit = 0x13, flash_hit = 3;
 
 /// Where the words are written: the listing of a column and the name of a part of the board.
-constexpr layout::listing_text listing_text{{0x9f, 0xad}, 6, 2, 10, " ... "};
+const layout::listing_text listing_text{{0x9f, 0xad}, 6, 2, 10, " ... "};
 constexpr int zone_x = 0x9c, zone_width = 0x6e, zone_y = 0xb3, zone_colour = 2;
 
 /// The original's key step and where its pointer starts.

@@ -7,9 +7,11 @@
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/ui/ui.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <random>
+#include <vector>
 
 namespace starspeed::test {
 

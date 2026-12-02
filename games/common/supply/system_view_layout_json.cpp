@@ -111,7 +111,7 @@ public:
     bool fits(const layout& l) {
         const int w = l.space.width, h = l.space.height;
         const auto inside = [&](const layout::place& p, std::string_view key) {
-            return p.x < w && p.y < h ||
+            return (p.x < w && p.y < h) ||
                    in_.fail(quoted(key), "lies outside the space (" + std::to_string(w) + " by " +
                                              std::to_string(h) + ")");
         };

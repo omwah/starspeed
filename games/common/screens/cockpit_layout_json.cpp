@@ -1,11 +1,13 @@
 #include "games/common/screens/cockpit_layout_json.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace starspeed::games::screens {
 
