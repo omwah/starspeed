@@ -27,7 +27,8 @@ intro 0
   `pointer` takes the pixels of the picture, `stick` how far a stick is pushed, a signed byte each way (-128 to 127).
 - `mark NAME` takes a hash of the state at that point (after the ticks before it have run). A name is letters,
   digits, `_`, `.` and `-`, up to 64.
-- `N end` says the run lasts N ticks. Without it, it lasts until the last step.
+- `N end` says the run lasts N ticks. Without it, it lasts until the last step. A step below the `end` line must not
+  have a tick above N (a step at N is given, but not ticked); one that does is refused.
 - Blank lines and lines that start with `#` are left out. Steps are in the order of their ticks.
 
 The reader refuses what it does not know, a number out of range, a name that is not in the form and steps out of order,

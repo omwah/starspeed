@@ -639,6 +639,11 @@ TEST(system_view_layout, reads_the_places_of_the_pointer_and_refuses_what_is_wro
         EXPECT_EQ(*r->pointer, (layout::pointer_lines{{51, 156}, 131, 13}));
         EXPECT_EQ(*r->pointer, screens::pointer_places_of(r->menu));
     }
+    // (a menu at the edge gives places that are not negative)
+    const auto edge =
+        read(R"({"menu": {"x": 1, "y": 0, "width": 40, "step": 9}, "pointer": true})");
+    ASSERT_TRUE(edge) << edge.error().message;
+    EXPECT_EQ(*edge->pointer, (layout::pointer_lines{{0, 0}, 40, 9}));
     // (a key left out follows the menu, too)
     const auto part = read(std::string("{") + menu + R"(, "pointer": {"x": 7}})");
     ASSERT_TRUE(part) << part.error().message;

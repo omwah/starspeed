@@ -10,16 +10,16 @@
 
 namespace starspeed::settings {
 
+// clang-format off
 /// User preferences, stored as TOML. This replaces the original's hardware
 /// setup menu and command-line switches (/GM /AA /K ...). The file is
 /// `default_settings_file()` unless another is named (see `settings_file.h`).
 ///
 ///     [video]
 ///     scale = 3              # window size as a multiple of 320x200
-///     window_percent = 50    # a game that names its own picture size (not 320x200) is shown at
-///     this percent of it, 25 .. 400
-///                            # (left out: the window's size is `scale`; the original games always
-///                            use `scale`)
+///     window_percent = 50    # 25 .. 400: a game that names its own picture size (not 320x200)
+///                            # is shown at this percent of it (left out: the window's size is
+///                            # `scale`; the original games always use `scale`)
 ///     fullscreen = false
 ///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
 ///
@@ -36,15 +36,17 @@ namespace starspeed::settings {
 ///
 ///     [controls]
 ///     flight = "original"    # the control layer of the fights: "original" or "quick"
-///     (--flight-controls overrides it) mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns
-///     under the "quick" layer airplane = false       # up and down steering turned round
+///                            # (--flight-controls overrides it)
+///     mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns under the "quick" layer
+///     airplane = false       # up and down steering turned round
 ///
 ///     [mods]
-///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the
-///     manifests
+///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from
+///                            # the manifests
 ///
 ///     [bindings]             # overrides; unlisted actions keep the game's defaults
 ///     "flight.fire" = ["key:f", "pad:south"]   # action names: docs/controls.md
+// clang-format on
 struct settings {
     struct {
         int scale = 3;

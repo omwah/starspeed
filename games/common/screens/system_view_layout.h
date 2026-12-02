@@ -65,10 +65,13 @@ struct system_view_layout {
 };
 
 /// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it
-/// (two units left of the words and one up, `width` across, `step` high).
+/// (two units left of the words and one up, `width` across, `step` high; a menu at the space's
+/// left or top edge has its areas start at 0, so that no place is negative).
 constexpr system_view_layout::pointer_lines
 pointer_places_of(const system_view_layout::menu_lines& menu) {
-    return {{menu.at.x - 2, menu.at.y - 1}, menu.width, menu.step};
+    return {{menu.at.x < 2 ? 0 : menu.at.x - 2, menu.at.y < 1 ? 0 : menu.at.y - 1},
+            menu.width,
+            menu.step};
 }
 
 /// The original games' system view: 320 by 200 tall units, in the toolkit's colours.

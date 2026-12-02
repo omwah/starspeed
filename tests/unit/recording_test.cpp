@@ -136,7 +136,10 @@ TEST(recording, refuses_what_it_does_not_know_and_names_the_line) {
     EXPECT_NE(refused("seed -1\n").find("seed"), std::string::npos);
     EXPECT_NE(refused("seed 99999999999\n").find("seed"), std::string::npos);
     EXPECT_NE(refused("intro 2\n").find("intro"), std::string::npos);
-    EXPECT_NE(refused("5 end\n4 down key:a\n").find("end"), std::string::npos);
+    EXPECT_NE(refused("5 end\n4 down key:a\n").find("`end` line"), std::string::npos);
+    // (a step after the end line's tick is refused; one at that tick is given)
+    EXPECT_NE(refused("5 end\n6 down key:a\n").find("after the `end` line"), std::string::npos);
+    EXPECT_TRUE(input::parse_recording("starspeed-input 1\n5 end\n5 down key:a\n", "t"));
     EXPECT_NE(refused("5 end now\n").find("end"), std::string::npos);
 }
 

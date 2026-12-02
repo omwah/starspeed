@@ -61,6 +61,7 @@ core::result<recording> parse_recording(std::string_view text, const std::string
         return fail(errc::invalid, what + ": the recording is too large");
     recording out;
     bool headed = false;
+    bool ended = false; ///< an `end` line has been read
     int line_number = 0;
     std::size_t at = 0;
     const auto bad = [&](const std::string& why) {
@@ -112,13 +113,16 @@ core::result<recording> parse_recording(std::string_view text, const std::string
         const auto when = static_cast<std::uint64_t>(tick);
         if (!out.steps.empty() && when < out.steps.back().tick)
             return bad("steps must be in the order of their ticks");
-        if (when < out.end)
-            return bad("a step after the end of the run");
+        if (ended && when < out.end)
+            return bad("a line before the tick of the `end` line above it");
+        if (ended && when > out.end)
+            return bad("a step after the `end` line's tick, when the run is over");
         const std::string_view kind = w[1];
         if (kind == "end") {
             if (w.size() != 2)
                 return bad("`end` takes nothing after it");
             out.end = when;
+            ended = true;
             continue;
         }
         if (out.steps.size() >= max_recording_steps)
