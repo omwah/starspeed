@@ -3,6 +3,7 @@
 
 #include "core/error.h"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>

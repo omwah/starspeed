@@ -2,12 +2,14 @@
 // (`--replay`), the list of files a run may read (`--allow-files`) and the record of the files it
 // asked for (`--trace-files`). Needs a game's files; skipped without them.
 #include "game_data.h"
+#include "input/recording.h"
 #include "temp_root.h"
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <ios>
 #include <iterator>
 #include <set>
 #include <sstream>
@@ -109,6 +111,21 @@ void replayed_and_limited(const char* marker, const char* name) {
     write(rig.work / "bad.txt", "starspeed-input 1\n5 jump key:a\n");
     EXPECT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "bad.txt")), 1);
     EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find("bad.txt:2:"),
+              std::string::npos);
+
+    // A mark interval is digits only, and a recording over the size limit is refused unread.
+    for (const char* bad : {"5x", "-3", "0", "99999999999"})
+        EXPECT_EQ(launch(rig.common() + "--record " + quoted(rig.work / "r.txt") +
+                         " --mark-every " + bad),
+                  2)
+            << bad;
+    {
+        std::ofstream big(rig.work / "big.txt", std::ios::binary);
+        big.seekp(static_cast<std::streamoff>(starspeed::input::max_recording_bytes));
+        big.put('\n');
+    }
+    EXPECT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "big.txt")), 1);
+    EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find("larger than"),
               std::string::npos);
 
     // The files asked for are written down; a run limited to them passes, and one short of a file

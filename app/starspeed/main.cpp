@@ -38,14 +38,19 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -244,9 +249,15 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--hashes" && (v = value()))
             o.hashes = v;
         else if (a == "--mark-every" && (v = value())) {
-            o.mark_every = std::atoi(v);
-            if (o.mark_every < 1)
+            // Digits only, and no more than a recording's last tick.
+            const std::string_view digits(v);
+            if (digits.empty() || digits.size() > 9 ||
+                !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; }))
                 return false;
+            const long long n = std::atoll(v);
+            if (n < 1 || n > static_cast<long long>(input::max_recording_tick))
+                return false;
+            o.mark_every = static_cast<int>(n);
         } else if (a == "--seed" && (v = value())) {
             char* end = nullptr;
             const long long n = std::strtoll(v, &end, 10);
@@ -406,6 +417,13 @@ int launch(int argc, char** argv) {
     // A recording to replay is read before anything starts, so that a bad one stops the run early.
     std::optional<input::recording> replaying;
     if (!o.replay.empty()) {
+        std::error_code size_error;
+        const auto bytes = fs::file_size(o.replay, size_error);
+        if (!size_error && bytes > input::max_recording_bytes) {
+            std::fprintf(stderr, "%s is larger than the %zu bytes of a recording\n",
+                         o.replay.string().c_str(), input::max_recording_bytes);
+            return 1;
+        }
         std::ifstream in(o.replay, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());

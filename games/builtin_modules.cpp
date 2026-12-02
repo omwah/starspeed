@@ -18,9 +18,9 @@ std::span<const builtin_module> builtin_modules() {
 
 std::vector<std::string_view> pack_module_names(std::span<const builtin_module> table) {
     std::vector<std::string_view> names;
-    for (const auto& module : table)
-        if (module.for_packs)
-            names.push_back(module.id);
+    for (const auto& entry : table)
+        if (entry.for_packs)
+            names.push_back(entry.id);
     return names;
 }
 
