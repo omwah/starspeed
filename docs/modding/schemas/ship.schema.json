@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/ship.json",
+  "description": "A pack's ship: the bays it has, the sockets of each bay and which items each socket takes, what a new ship is fitted with and carries, and which bay a hit goes to. Experimental. A game that gives no file has the original games' ship. The ids name items of the game's own list (rules/items.json) of kind \"fitted\"; the file is read after the list. A key that is not here, a count out of range, an id that is no fitted item, or a part fitted where the socket does not take it is refused, naming the file and the place.",
+  "type": "object",
+  "required": ["bays"],
+  "properties": {
+    "bays": {
+      "description": "The bays, in order (the order the engine room and the gauges show them in). One to 16; no more than 256 sockets in all.",
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["name", "sockets"],
+        "properties": {
+          "name": {"description": "A plain name (small letters, digits, underscores; at most 32), unique among the bays.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+          "sockets": {
+            "description": "The places of the bay, in order. One to 64.",
+            "type": "array", "minItems": 1, "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": ["takes"],
+              "properties": {
+                "takes": {"description": "The ids of the items the socket takes: one to 16, each an item of kind fitted.", "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}},
+                "repeat": {"description": "How many sockets just like this one follow one another (default 1).", "type": "integer", "minimum": 1, "maximum": 64}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "new_ship": {
+      "description": "What a new ship is fitted with and carries. Anything left out is nothing.",
+      "type": "object",
+      "properties": {
+        "fitted": {"description": "By bay name, what is fitted in each socket in turn: an item id, or null for an empty socket. A list may be shorter than the bay; the rest are empty.", "type": "object", "additionalProperties": {"type": "array", "maxItems": 64, "items": {"type": ["string", "null"], "maxLength": 32}}},
+        "spares": {"description": "The spares carried, by item id (items of kind fitted).", "type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 32767}},
+        "plating": {"description": "The plating carried.", "type": "integer", "minimum": 0, "maximum": 32767}
+      },
+      "additionalProperties": false
+    },
+    "hit_table": {
+      "description": "Which bay each value of a draw takes a hit to, by name: a bay that occurs more often is hit more often. Left out, every bay is as likely as another.",
+      "type": "array", "minItems": 1, "maxItems": 64,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
+    }
+  },
+  "additionalProperties": false
+}

@@ -214,6 +214,16 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
         return core::fail(core::errc::invalid,
                           std::string(common::items_file) +
                               ": a game with its own rules must give its list of items");
+    // (The ship names items, so it is read after the list of them.)
+    if (const auto layers = files.read_layers(common::ship_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::ship_file, text); !added)
+                    return added;
+            }
+    // (A game with its own rules that gives no ship is listed by `inherited_rules` as having the
+    // originals'.)
     return {};
 }
 

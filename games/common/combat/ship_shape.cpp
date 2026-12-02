@@ -1,0 +1,429 @@
+#include "games/common/combat/ship_shape.h"
+
+#include <algorithm>
+#include <nlohmann/json.hpp>
+#include <numeric>
+#include <set>
+#include <utility>
+
+namespace starspeed::games::combat {
+
+namespace {
+
+using json = nlohmann::json;
+
+/// The number of the fitted item of this id, or why there is none.
+core::result<int> fitted_item(const trade::item_table& items, const std::string& id,
+                              const std::string& where) {
+    const int number = items.find(id);
+    if (number < 0)
+        return core::fail(core::errc::invalid,
+                          where + ": \"" + id + "\" is not an item of the game");
+    if (items.at(number).kind != trade::item_kind::fitted)
+        return core::fail(core::errc::invalid,
+                          where + ": \"" + id + "\" is not an item a ship fits");
+    return number;
+}
+
+} // namespace
+
+core::result<ship_layout> ship_layout::make(const ship_shape& shape,
+                                            const trade::item_table& items) {
+    ship_layout out;
+    if (shape.bays.empty())
+        return core::fail(core::errc::invalid, "a ship needs at least one bay");
+    for (const auto& item : items.items())
+        out.item_ids.push_back(item.id);
+    for (std::size_t i = 0; i < items.size(); ++i)
+        if (items.at(static_cast<int>(i)).kind == trade::item_kind::fitted)
+            out.parts.push_back(static_cast<int>(i));
+    for (std::size_t b = 0; b < shape.bays.size(); ++b) {
+        bay made;
+        made.name = shape.bays[b].name;
+        for (std::size_t s = 0; s < shape.bays[b].sockets.size(); ++s) {
+            socket sock;
+            for (const auto& id : shape.bays[b].sockets[s].takes) {
+                auto number =
+                    fitted_item(items, id, "bay \"" + made.name + "\" socket " + std::to_string(s));
+                if (!number)
+                    return core::fail(number.error().code, number.error().message);
+                sock.takes.push_back(*number);
+            }
+            made.sockets.push_back(std::move(sock));
+        }
+        out.bays.push_back(std::move(made));
+    }
+    if (shape.fitted.size() > shape.bays.size())
+        return core::fail(core::errc::invalid,
+                          "the new ship is fitted in more bays than the ship has");
+    out.new_fitted.resize(out.bays.size());
+    for (std::size_t b = 0; b < out.bays.size(); ++b) {
+        const auto& list = b < shape.fitted.size() ? shape.fitted[b] : std::vector<std::string>{};
+        if (list.size() > out.bays[b].sockets.size())
+            return core::fail(core::errc::invalid,
+                              "the new ship is fitted in more sockets of bay \"" +
+                                  out.bays[b].name + "\" than it has");
+        out.new_fitted[b].assign(out.bays[b].sockets.size(), -1);
+        for (std::size_t s = 0; s < list.size(); ++s) {
+            if (list[s].empty())
+                continue;
+            const std::string where =
+                "bay \"" + out.bays[b].name + "\" socket " + std::to_string(s);
+            auto number = fitted_item(items, list[s], where);
+            if (!number)
+                return core::fail(number.error().code, number.error().message);
+            const auto& takes = out.bays[b].sockets[s].takes;
+            if (std::find(takes.begin(), takes.end(), *number) == takes.end())
+                return core::fail(core::errc::invalid,
+                                  where + " does not take \"" + list[s] + "\"");
+            out.new_fitted[b][s] = *number;
+        }
+    }
+    out.new_spares.assign(items.size(), 0);
+    for (const auto& [id, count] : shape.spares) {
+        auto number = fitted_item(items, id, "the spares");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        out.new_spares[static_cast<std::size_t>(*number)] = count;
+    }
+    out.plating = shape.plating;
+    for (const int bay : shape.hit_table)
+        if (bay < 0 || bay >= static_cast<int>(out.bays.size()))
+            return core::fail(core::errc::invalid, "the table of hits names bay " +
+                                                       std::to_string(bay) +
+                                                       ", which the ship does not have");
+    out.hit_table = shape.hit_table;
+    return out;
+}
+
+int ship_layout::total_sockets() const {
+    int n = 0;
+    for (const auto& b : bays)
+        n += static_cast<int>(b.sockets.size());
+    return n;
+}
+
+declared_ship declared_ship::fresh(std::shared_ptr<const ship_layout> layout) {
+    declared_ship s;
+    s.bays.resize(layout->bays.size());
+    for (std::size_t b = 0; b < layout->bays.size(); ++b) {
+        s.bays[b].resize(layout->bays[b].sockets.size());
+        for (std::size_t i = 0; i < s.bays[b].size(); ++i)
+            s.bays[b][i].part = layout->new_fitted[b][i];
+    }
+    s.spares = layout->new_spares;
+    s.plating = layout->plating;
+    s.last_hit = static_cast<int>(layout->bays.size());
+    s.layout = std::move(layout);
+    s.refresh();
+    return s;
+}
+
+void declared_ship::refresh() {
+    for (auto& bay : bays)
+        for (auto& socket : bay)
+            socket.working = socket.part >= 0;
+}
+
+int declared_ship::working_in(int bay) const {
+    if (bay < 0 || bay >= bay_count())
+        return 0;
+    const auto& list = bays[static_cast<std::size_t>(bay)];
+    return static_cast<int>(
+        std::count_if(list.begin(), list.end(), [](const socket_state& s) { return s.working; }));
+}
+
+int declared_ship::fitted_count() const {
+    int n = 0;
+    for (const auto& bay : bays)
+        n += static_cast<int>(std::count_if(bay.begin(), bay.end(),
+                                            [](const socket_state& s) { return s.part >= 0; }));
+    return n;
+}
+
+int declared_ship::reserves() const {
+    return plating + std::accumulate(spares.begin(), spares.end(), 0);
+}
+
+namespace standard_ship {
+
+namespace {
+
+/// Takes the part out of a socket; `marked` says whether it counts as hit.
+void knock_out(declared_ship::socket_state& socket, bool marked) {
+    socket.part = -1;
+    socket.working = false;
+    socket.hit = marked;
+}
+
+/// Spends up to `budget` of the plating, then the spares, one point each, the spare picked at
+/// random among the kinds there are. Returns what is left of the budget.
+int spend_reserves(declared_ship& ship, int budget, core::rng& rng) {
+    while (budget > 0 && ship.plating > 0) {
+        --ship.plating;
+        --budget;
+    }
+    while (budget > 0) {
+        std::vector<std::size_t> kinds;
+        for (std::size_t i = 0; i < ship.spares.size(); ++i)
+            if (ship.spares[i] > 0)
+                kinds.push_back(i);
+        if (kinds.empty())
+            break;
+        --ship.spares[kinds[rng.below(static_cast<std::int16_t>(kinds.size()))]];
+        --budget;
+    }
+    return budget;
+}
+
+/// Knocks out up to `budget` working parts of a bay, in the order of its sockets.
+void break_parts(declared_ship& ship, int bay, int& budget, bool marked) {
+    for (auto& socket : ship.bays[static_cast<std::size_t>(bay)]) {
+        if (budget <= 0)
+            return;
+        if (socket.working) {
+            knock_out(socket, marked);
+            --budget;
+        }
+    }
+}
+
+/// The bay whose parts the drive, the gun and the shields are read from: the fourth, or the last
+/// one if the ship has fewer.
+int fourth_bay(const declared_ship& ship) {
+    return std::min(3, ship.bay_count() - 1);
+}
+
+} // namespace
+
+int pick_bay(const declared_ship& ship, core::rng& rng) {
+    const auto& table = ship.layout->hit_table;
+    if (table.empty())
+        return rng.below(static_cast<std::int16_t>(ship.bay_count()));
+    return table[rng.next15() % table.size()];
+}
+
+int hit(declared_ship& ship, hit_effect effect, int amount, core::rng& rng) {
+    const int bay = pick_bay(ship, rng);
+    ship.last_hit = bay;
+    auto& list = ship.bays[static_cast<std::size_t>(bay)];
+    if (effect == hit_effect::upsets) {
+        // (Parts are turned over one by one: the sockets are drawn without repeating one.)
+        std::vector<std::size_t> open(list.size());
+        std::iota(open.begin(), open.end(), std::size_t{0});
+        for (int i = 0; i < amount && !open.empty(); ++i) {
+            const auto at = rng.below(static_cast<std::int16_t>(open.size()));
+            auto& socket = list[open[at]];
+            open.erase(open.begin() + at);
+            if (!socket.hit) {
+                if (socket.part >= 0) {
+                    socket.part = -1;
+                    socket.hit = true;
+                }
+            } else {
+                // (A part marked hit is put back: the first one the socket takes.)
+                const auto& takes = ship.layout->bays[static_cast<std::size_t>(bay)]
+                                        .sockets[static_cast<std::size_t>(&socket - list.data())]
+                                        .takes;
+                if (!takes.empty())
+                    socket.part = takes.front();
+                socket.hit = false;
+            }
+        }
+        ship.refresh();
+        return amount;
+    }
+    int left = amount;
+    break_parts(ship, bay, left, true);
+    ship.refresh();
+    if (left > 0) {
+        const int before = left;
+        left = spend_reserves(ship, left, rng);
+        if (left != before)
+            ship.last_hit = ship.bay_count();
+    }
+    return left;
+}
+
+int demand(declared_ship& ship, int count, core::rng& rng) {
+    int left = spend_reserves(ship, count, rng);
+    if (left > 0) {
+        const int bay = rng.below(static_cast<std::int16_t>(ship.bay_count()));
+        break_parts(ship, bay, left, false);
+        ship.refresh();
+    }
+    return left;
+}
+
+void strip(declared_ship& ship, core::rng& rng) {
+    spend_reserves(ship, 200, rng);
+    int left = 200;
+    for (int round = 0; round < 4; ++round)
+        for (int bay = 0; bay < ship.bay_count(); ++bay)
+            break_parts(ship, bay, left, false);
+    ship.refresh();
+}
+
+void surrender(declared_ship& ship) {
+    const int bay = std::min(2, ship.bay_count() - 1);
+    int left = 4;
+    break_parts(ship, bay, left, true);
+    ship.refresh();
+}
+
+void restore(declared_ship& ship, int bay) {
+    if (bay < 0 || bay >= ship.bay_count())
+        return;
+    auto& list = ship.bays[static_cast<std::size_t>(bay)];
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const auto& takes = ship.layout->bays[static_cast<std::size_t>(bay)].sockets[i].takes;
+        list[i].part = takes.empty() ? -1 : takes.front();
+        list[i].hit = false;
+    }
+    ship.refresh();
+}
+
+int gun_delay(const declared_ship& ship) {
+    return 780 - 120 * std::min(5, ship.working_in(ship.bay_count() - 1));
+}
+
+int gun_damage(const declared_ship& ship) {
+    return 150 + 50 * ship.working_in(fourth_bay(ship));
+}
+
+int power(const declared_ship& ship) {
+    int total = 0;
+    for (int bay = 0; bay < ship.bay_count(); ++bay)
+        total += 5 * ship.working_in(bay);
+    return total;
+}
+
+int shield_front(const declared_ship& ship) {
+    if (ship.bay_count() < 2)
+        return 0;
+    int n = 0;
+    const auto& list = ship.bays[1];
+    for (std::size_t i = 0; i < list.size(); i += 2)
+        n += list[i].working ? 1 : 0;
+    return std::min(n, 8);
+}
+
+int shield_back(const declared_ship& ship) {
+    if (ship.bay_count() < 2)
+        return 0;
+    int n = 0;
+    const auto& list = ship.bays[1];
+    for (std::size_t i = 1; i < list.size(); i += 2)
+        n += list[i].working ? 1 : 0;
+    return std::min(n, 8);
+}
+
+int drive_working(const declared_ship& ship) {
+    return std::min(8, ship.working_in(fourth_bay(ship)));
+}
+
+} // namespace standard_ship
+
+std::string write_ship(const declared_ship& ship) {
+    json out;
+    json fitted = json::array(), hit = json::array();
+    for (const auto& bay : ship.bays) {
+        json ids = json::array(), marks = json::array();
+        for (const auto& socket : bay) {
+            ids.push_back(socket.part >= 0
+                              ? json(ship.layout->item_ids[static_cast<std::size_t>(socket.part)])
+                              : json(nullptr));
+            marks.push_back(socket.hit ? 1 : 0);
+        }
+        fitted.push_back(std::move(ids));
+        hit.push_back(std::move(marks));
+    }
+    out["fitted"] = std::move(fitted);
+    out["hit"] = std::move(hit);
+    json spares = json::object();
+    for (std::size_t i = 0; i < ship.spares.size(); ++i)
+        if (ship.spares[i] != 0)
+            spares[ship.layout->item_ids[i]] = ship.spares[i];
+    out["spares"] = std::move(spares);
+    out["plating"] = ship.plating;
+    out["last_hit"] = ship.last_hit;
+    return out.dump();
+}
+
+core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
+                                      std::string_view text) {
+    const auto bad = [](const std::string& why) {
+        return core::fail(core::errc::invalid, "the saved ship: " + why);
+    };
+    try {
+        const auto in = json::parse(text);
+        if (!in.is_object() || !in.contains("fitted") || !in.contains("hit") ||
+            !in.contains("spares") || !in.contains("plating") || !in.contains("last_hit") ||
+            in.size() != 5)
+            return bad("it must hold fitted, hit, spares, plating and last_hit");
+        declared_ship ship = declared_ship::fresh(layout);
+        const auto& fitted = in.at("fitted");
+        const auto& hit = in.at("hit");
+        if (!fitted.is_array() || fitted.size() != layout->bays.size() || !hit.is_array() ||
+            hit.size() != layout->bays.size())
+            return bad("it does not have the ship's bays");
+        for (std::size_t b = 0; b < layout->bays.size(); ++b) {
+            const auto& ids = fitted[b];
+            const auto& marks = hit[b];
+            if (!ids.is_array() || ids.size() != layout->bays[b].sockets.size() ||
+                !marks.is_array() || marks.size() != ids.size())
+                return bad("bay \"" + layout->bays[b].name + "\" does not have the ship's sockets");
+            for (std::size_t s = 0; s < ids.size(); ++s) {
+                auto& socket = ship.bays[b][s];
+                socket.part = -1;
+                if (!ids[s].is_null()) {
+                    if (!ids[s].is_string())
+                        return bad("a socket holds something that is not an id");
+                    const auto found = std::find(layout->item_ids.begin(), layout->item_ids.end(),
+                                                 ids[s].get<std::string>());
+                    const int number = static_cast<int>(found - layout->item_ids.begin());
+                    const auto& takes = layout->bays[b].sockets[s].takes;
+                    if (found == layout->item_ids.end() ||
+                        std::find(takes.begin(), takes.end(), number) == takes.end())
+                        return bad("a socket of bay \"" + layout->bays[b].name +
+                                   "\" holds a part it does not take");
+                    socket.part = number;
+                }
+                if (!marks[s].is_number_integer() || marks[s].get<int>() < 0 ||
+                    marks[s].get<int>() > 1)
+                    return bad("a mark of a hit is not 0 or 1");
+                socket.hit = marks[s].get<int>() == 1;
+            }
+        }
+        std::fill(ship.spares.begin(), ship.spares.end(), 0);
+        if (!in.at("spares").is_object())
+            return bad("the spares must be an object");
+        for (const auto& [id, count] : in.at("spares").items()) {
+            const auto found = std::find(layout->item_ids.begin(), layout->item_ids.end(), id);
+            const int number = static_cast<int>(found - layout->item_ids.begin());
+            if (found == layout->item_ids.end() ||
+                std::find(layout->parts.begin(), layout->parts.end(), number) ==
+                    layout->parts.end() ||
+                !count.is_number_integer() || count.get<long long>() < 0 ||
+                count.get<long long>() > ship_shape::most_count)
+                return bad("the spares of \"" + id + "\" are not a count of an item");
+            ship.spares[static_cast<std::size_t>(number)] = count.get<int>();
+        }
+        const auto& plating = in.at("plating");
+        if (!plating.is_number_integer() || plating.get<long long>() < 0 ||
+            plating.get<long long>() > ship_shape::most_count)
+            return bad("the plating is not a count");
+        ship.plating = plating.get<int>();
+        const auto& last = in.at("last_hit");
+        if (!last.is_number_integer() || last.get<long long>() < 0 ||
+            last.get<long long>() > static_cast<long long>(layout->bays.size()))
+            return bad("the last hit is not a bay");
+        ship.last_hit = last.get<int>();
+        ship.refresh();
+        return ship;
+    } catch (const std::exception& e) {
+        return bad(e.what());
+    }
+}
+
+} // namespace starspeed::games::combat

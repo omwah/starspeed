@@ -182,10 +182,10 @@ target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 
 add_library(starspeed_game_combat STATIC common/combat/ship_stats.cpp common/combat/combat.cpp common/combat/world.cpp common/combat/fight_numbers.cpp common/combat/turret.cpp
-                                          common/combat/ship_systems.cpp common/combat/approach.cpp)
+                                          common/combat/ship_systems.cpp common/combat/ship_shape.cpp common/combat/ship_model.cpp common/combat/approach.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d)
+target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d starspeed::game_trade)
 target_link_libraries(starspeed_game_combat PRIVATE nlohmann_json::nlohmann_json)
 
 # The opening movie.

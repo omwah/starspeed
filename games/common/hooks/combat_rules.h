@@ -1,6 +1,7 @@
 #pragma once
 #include "core/rng.h"
 #include "games/common/combat/fight_traits.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/ids.h"
 
@@ -32,6 +33,15 @@ public:
     virtual int systems_hit(combat::ship_systems& ship, species_number species, hit_effect effect,
                             int amount, core::rng& rng) const = 0;
 
+    /// The same for a ship held through the model: a ship of the original games' makes
+    /// `systems_hit` above answer, as it always has; another is hit by its own rules.
+    virtual int ship_hit(combat::ship_model& ship, species_number species, hit_effect effect,
+                         int amount, core::rng& rng) const {
+        if (auto* const original = ship.systems())
+            return systems_hit(*original, species, effect, amount, rng);
+        return ship.hit(effect, amount, rng);
+    }
+
     /// How a species answers being approached; a fight takes it as it begins. `standard` is what
     /// the game's data says of the species.
     virtual approach_rules approach(species_number species,
@@ -51,6 +61,10 @@ public:
     int systems_hit(combat::ship_systems& ship, species_number species, hit_effect effect,
                     int amount, core::rng& rng) const override {
         return next_->systems_hit(ship, species, effect, amount, rng);
+    }
+    int ship_hit(combat::ship_model& ship, species_number species, hit_effect effect, int amount,
+                 core::rng& rng) const override {
+        return next_->ship_hit(ship, species, effect, amount, rng);
     }
     approach_rules approach(species_number species, const approach_rules& standard) const override {
         return next_->approach(species, standard);

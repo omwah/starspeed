@@ -413,6 +413,20 @@ struct own_fights final : hooks::fight_rules {
         return nullptr;
     }
 };
+struct own_ship final : hooks::ship_rules {
+    int gun_delay(const hooks::declared_ship&) const override { return 1; }
+    int gun_damage(const hooks::declared_ship&) const override { return 1; }
+    int power_capacity(const hooks::declared_ship&) const override { return 1; }
+    int shield_front(const hooks::declared_ship&) const override { return 0; }
+    int shield_back(const hooks::declared_ship&) const override { return 0; }
+    int drive_working(const hooks::declared_ship&) const override { return 1; }
+    int fuel_for(const hooks::declared_ship&, int length) const override { return length; }
+    int hit(hooks::declared_ship&, hooks::hit_effect, int, core::rng&) const override { return 0; }
+    int demand(hooks::declared_ship&, int, core::rng&) const override { return 0; }
+    void strip(hooks::declared_ship&, core::rng&) const override {}
+    void surrender(hooks::declared_ship&) const override {}
+    void restore(hooks::declared_ship&, int) const override {}
+};
 struct own_mining final : hooks::mining_rules {
     survey::mine_result mine(survey::mining_hold&, survey::mining_site&,
                              trade::holdings*) const override {
@@ -497,6 +511,7 @@ void replace_every_rule(ext::context& context) {
     replace<hooks::trade_rules, own_trade>(context);
     replace<hooks::combat_rules, own_combat>(context);
     replace<hooks::fight_rules, own_fights>(context);
+    replace<hooks::ship_rules, own_ship>(context);
     replace<hooks::mining_rules, own_mining>(context);
     replace<hooks::ending_rules, own_ending>(context);
     replace<hooks::game_flow, own_flow>(context);
@@ -601,9 +616,9 @@ TEST(own_rules, a_game_without_the_switch_reaches_the_originals_as_ever) {
 TEST(own_rules, the_rules_a_game_still_has_as_the_originals_are_listed) {
     // The two original games have them all.
     const std::vector<std::string> all{
-        "travel_rules", "trade_rules", "combat_rules",  "fight_rules",  "mining_rules",
-        "ending_rules", "game_flow",   "species_rules", "talk_actions", "world_events",
-        "game_pages",   "menu_lines",  "page_keys",     "port_pages"};
+        "travel_rules", "trade_rules",  "combat_rules", "fight_rules",   "ship_rules",
+        "mining_rules", "ending_rules", "game_flow",    "species_rules", "talk_actions",
+        "world_events", "game_pages",   "menu_lines",   "page_keys",     "port_pages"};
     auto first = originals::default_rules();
     auto listed = common::inherited_rules(*first);
     EXPECT_FALSE(listed.empty());

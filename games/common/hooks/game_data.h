@@ -5,6 +5,7 @@
 #include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/species_layout.h"
 #include "games/common/hooks/traits.h"
@@ -113,6 +114,10 @@ struct game_data {
     combat::fight_shape
         fight_shape; ///< the table of objects and the launched craft (`rules/fight_shape.json`)
     combat::fight_numbers fight_numbers; ///< the numbers a fight is made of (`rules/fight.json`)
+    combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
+    /// The ship's shape resolved against the game's items (null: the game gave none, and its ship
+    /// is the original games').
+    std::shared_ptr<const combat::ship_layout> ship_layout;
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

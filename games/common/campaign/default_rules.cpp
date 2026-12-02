@@ -127,6 +127,62 @@ public:
     }
 };
 
+/// The program's own arithmetic for a ship of a game's own shape: simple rules that read how many
+/// parts work (`combat::standard_ship`), and the fuel of the original games' drive.
+class original_ship_rules final : public hooks::ship_rules, public original_rule {
+public:
+    explicit original_ship_rules(bool own_rules = false) : original_rule("ship_rules", own_rules) {}
+    int gun_delay(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::gun_delay(ship);
+    }
+    int gun_damage(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::gun_damage(ship);
+    }
+    int power_capacity(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::power(ship);
+    }
+    int shield_front(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::shield_front(ship);
+    }
+    int shield_back(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::shield_back(ship);
+    }
+    int drive_working(const combat::declared_ship& ship) const override {
+        reached();
+        return combat::standard_ship::drive_working(ship);
+    }
+    int fuel_for(const combat::declared_ship& ship, int length) const override {
+        reached();
+        return spindrive_fuel(length, combat::standard_ship::drive_working(ship));
+    }
+    int hit(combat::declared_ship& ship, hooks::hit_effect effect, int amount,
+            core::rng& rng) const override {
+        reached();
+        return combat::standard_ship::hit(ship, effect, amount, rng);
+    }
+    int demand(combat::declared_ship& ship, int count, core::rng& rng) const override {
+        reached();
+        return combat::standard_ship::demand(ship, count, rng);
+    }
+    void strip(combat::declared_ship& ship, core::rng& rng) const override {
+        reached();
+        combat::standard_ship::strip(ship, rng);
+    }
+    void surrender(combat::declared_ship& ship) const override {
+        reached();
+        combat::standard_ship::surrender(ship);
+    }
+    void restore(combat::declared_ship& ship, int bay) const override {
+        reached();
+        combat::standard_ship::restore(ship, bay);
+    }
+};
+
 class original_fight_rules final : public hooks::fight_rules, public original_rule {
 public:
     original_fight_rules(std::shared_ptr<const combat::species_makers> makers, bool own_rules)
@@ -429,6 +485,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::port_pages>(std::make_unique<original_port_pages>(own_rules));
     context.provide<hooks::menu_lines>(std::make_unique<original_menu_lines>(own_rules));
     context.provide<hooks::page_keys>(std::make_unique<original_page_keys>(own_rules));
+    context.provide<hooks::ship_rules>(std::make_unique<original_ship_rules>(own_rules));
     context.provide<hooks::fight_rules>(
         std::make_unique<original_fight_rules>(std::move(makers), own_rules));
     context.provide<hooks::species_rules>(
@@ -453,6 +510,7 @@ std::vector<std::string> inherited_rules(ext::registry& services) {
     look.operator()<hooks::trade_rules>();
     look.operator()<hooks::combat_rules>();
     look.operator()<hooks::fight_rules>();
+    look.operator()<hooks::ship_rules>();
     look.operator()<hooks::mining_rules>();
     look.operator()<hooks::ending_rules>();
     look.operator()<hooks::game_flow>();

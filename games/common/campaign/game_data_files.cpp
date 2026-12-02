@@ -646,6 +646,127 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
     }
 }
 
+/// The id of an item as a ship's file names it: a plain name of at most the longest an id may be.
+std::string item_id_of(const json& value, const std::string& field) {
+    if (!value.is_string())
+        throw std::runtime_error("\"" + field + "\" must be an item's id");
+    if (value.get<std::string>().size() > trade::item_table::longest_id)
+        throw std::runtime_error("\"" + field + "\" is longer than an id may be");
+    return name_of(value, field);
+}
+
+/// Sets the ship the object gives (`rules/ship.json`): its bays and sockets, what a new ship is
+/// fitted with and carries, and the table of hits; checks it against the game's items.
+void read_ship_shape(const json& entry, const trade::item_table& items, combat::ship_shape& shape,
+                     std::shared_ptr<const combat::ship_layout>& layout) {
+    using combat::ship_shape;
+    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table"});
+    const auto& bays = entry.at("bays");
+    if (!bays.is_array() || bays.empty() ||
+        bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
+        throw std::runtime_error("\"bays\" must list 1 to " +
+                                 std::to_string(ship_shape::most_bays) + " bays");
+    ship_shape made;
+    int total = 0;
+    for (const auto& one : bays) {
+        fields_of(one, "a bay", {"name", "sockets"});
+        ship_shape::bay bay;
+        bay.name = name_of(one.at("name"), "name");
+        if (bay.name.size() > trade::item_table::longest_id)
+            throw std::runtime_error("\"name\" of a bay is longer than a name may be");
+        for (const auto& other : made.bays)
+            if (other.name == bay.name)
+                throw std::runtime_error("the bay \"" + bay.name + "\" is given twice");
+        const auto& sockets = one.at("sockets");
+        if (!sockets.is_array() || sockets.empty() ||
+            sockets.size() > static_cast<std::size_t>(ship_shape::most_sockets_in_bay))
+            throw std::runtime_error("\"sockets\" of a bay must list 1 to " +
+                                     std::to_string(ship_shape::most_sockets_in_bay) + " sockets");
+        for (const auto& socket : sockets) {
+            fields_of(socket, "a socket", {"takes"}, {"repeat"});
+            const auto& takes = socket.at("takes");
+            if (!takes.is_array() || takes.empty() ||
+                takes.size() > static_cast<std::size_t>(ship_shape::most_takes))
+                throw std::runtime_error("\"takes\" of a socket must list 1 to " +
+                                         std::to_string(ship_shape::most_takes) + " items");
+            ship_shape::socket sock;
+            for (const auto& id : takes) {
+                sock.takes.push_back(item_id_of(id, "takes"));
+                if (std::count(sock.takes.begin(), sock.takes.end(), sock.takes.back()) > 1)
+                    throw std::runtime_error("a socket takes \"" + sock.takes.back() + "\" twice");
+            }
+            const int repeat = socket.contains("repeat") ? whole(socket.at("repeat"), "repeat", 1,
+                                                                 ship_shape::most_sockets_in_bay)
+                                                         : 1;
+            for (int i = 0; i < repeat; ++i) {
+                bay.sockets.push_back(sock);
+                if (bay.sockets.size() > static_cast<std::size_t>(ship_shape::most_sockets_in_bay))
+                    throw std::runtime_error("a bay has more than " +
+                                             std::to_string(ship_shape::most_sockets_in_bay) +
+                                             " sockets");
+            }
+        }
+        total += static_cast<int>(bay.sockets.size());
+        if (total > ship_shape::most_sockets)
+            throw std::runtime_error("the ship has more than " +
+                                     std::to_string(ship_shape::most_sockets) + " sockets");
+        made.bays.push_back(std::move(bay));
+    }
+    const auto bay_number = [&](const std::string& name) {
+        for (std::size_t i = 0; i < made.bays.size(); ++i)
+            if (made.bays[i].name == name)
+                return static_cast<int>(i);
+        throw std::runtime_error("\"" + name + "\" is not a bay");
+    };
+    made.fitted.resize(made.bays.size());
+    if (entry.contains("new_ship")) {
+        const auto& fresh = entry.at("new_ship");
+        fields_of(fresh, "\"new_ship\"", {}, {"fitted", "spares", "plating"});
+        if (fresh.contains("fitted")) {
+            if (!fresh.at("fitted").is_object())
+                throw std::runtime_error("\"fitted\" must be an object of bays");
+            for (const auto& [name, list] : fresh.at("fitted").items()) {
+                const auto at = static_cast<std::size_t>(bay_number(name));
+                if (!list.is_array() || list.size() > made.bays[at].sockets.size())
+                    throw std::runtime_error("the fitting of bay \"" + name +
+                                             "\" must be a list of at most its sockets");
+                for (const auto& id : list)
+                    made.fitted[at].push_back(id.is_null() ? std::string()
+                                                           : item_id_of(id, "fitted"));
+            }
+        }
+        if (fresh.contains("spares")) {
+            if (!fresh.at("spares").is_object())
+                throw std::runtime_error("\"spares\" must be an object of counts by item");
+            for (const auto& [id, count] : fresh.at("spares").items()) {
+                if (id.size() > trade::item_table::longest_id)
+                    throw std::runtime_error("\"spares\" names an id that is too long");
+                made.spares[id] = whole(count, id, 0, ship_shape::most_count);
+            }
+        }
+        if (fresh.contains("plating"))
+            made.plating = whole(fresh.at("plating"), "plating", 0, ship_shape::most_count);
+    }
+    if (entry.contains("hit_table")) {
+        const auto& table = entry.at("hit_table");
+        if (!table.is_array() || table.empty() ||
+            table.size() > static_cast<std::size_t>(ship_shape::most_hit_table))
+            throw std::runtime_error("\"hit_table\" must list 1 to " +
+                                     std::to_string(ship_shape::most_hit_table) + " bays");
+        for (const auto& name : table) {
+            if (!name.is_string())
+                throw std::runtime_error("\"hit_table\" must list the names of bays");
+            made.hit_table.push_back(bay_number(name.get<std::string>()));
+        }
+    }
+    made.declared = true;
+    auto resolved = combat::ship_layout::make(made, items);
+    if (!resolved)
+        throw std::runtime_error(resolved.error().message);
+    shape = std::move(made);
+    layout = std::make_shared<const combat::ship_layout>(std::move(*resolved));
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -769,7 +890,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
-    if (file == numbers_file || file == fight_file || file == fight_shape_file)
+    if (file == numbers_file || file == fight_file || file == fight_shape_file || file == ship_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -885,6 +1006,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             throw std::runtime_error("the file is too long to describe species");
         if (file == fight_shape_file && json_text.size() > 4096)
             throw std::runtime_error("the file is too long to be a shape");
+        if (file == ship_file && json_text.size() > 65536)
+            throw std::runtime_error("the file is too long to be a ship");
         if (file == fight_file && json_text.size() > 8192)
             throw std::runtime_error("the file is too long to be a list of numbers");
         const json parsed = json::parse(json_text);
@@ -930,6 +1053,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             read_species_fields(parsed, changed.layout);
         } else if (file == fight_shape_file) {
             read_fight_shape(parsed, changed.fight_shape);
+        } else if (file == ship_file) {
+            read_ship_shape(parsed, *changed.items, changed.ship, changed.ship_layout);
         } else if (file == fight_file) {
             read_fight_numbers(parsed, changed.fight_numbers);
         } else if (file == "cues.json") {

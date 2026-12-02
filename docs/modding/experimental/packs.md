@@ -181,6 +181,30 @@ The file is refused, naming it and the key, for an unknown key, a value that is 
 file or more than three kinds. Only the pack's own file counts. A game with `own_rules = true` that gives it gives both parts;
 one that gives none is listed by `campaign::inherited_rules()` as still having the originals' (as `fight_shape`).
 
+## The ship
+
+*Experimental.* `rules/ship.json` describes the player's ship: its `bays` (one to 16, each with a plain `name` and one to 64
+`sockets`, 256 sockets in all), which items each socket `takes` (ids of items of kind `fitted` in the game's
+[list of items](items.md); `repeat` writes a run of sockets alike), what a `new_ship` is fitted with (`fitted`, by bay name,
+an item id or null for each socket in turn), carries (`spares`, counts by item id) and its `plating`, and a `hit_table`, the
+names of the bays a hit goes to (a bay named more often is hit more often; without a table every bay is as likely as another).
+The file is read after the list of items, whose ids it uses. A game that gives none has the original games' ship, with their
+routines.
+
+What the ship's parts give (the gun's delay and damage, the power gauge, the shields, the fuel a leg takes), what a hit and a
+demand take away, what a talk takes and restores, are the arithmetic of the game's *ship rules* (`hooks::ship_rules`); a game
+that gives a ship and no rules has a simple stand-in: a hit knocks out one part of a bay for each point, then the plating, then
+the spares; a demand takes the plating and spares first, then the parts of a bay picked evenly; the gun's delay is 780 less 120
+for each working part of the last bay (five at most), its damage 150 and 50 for each working part of the fourth bay (or the last
+if there are fewer), the power gauge 5 for each working part, the shields one for each working part of the second bay (even
+sockets the front, odd ones the back, eight at most), and the drive the working parts of the fourth bay (eight at most).
+
+The file is refused, naming it and the place, for an unknown key, a count out of range, a bay named twice, an id that is no
+item or no fitted item, a part fitted in a socket that does not take it, or a table that names no bay. Only the pack's own file
+counts. A game with `own_rules = true` that gives none is listed by `campaign::inherited_rules()` as still having the
+originals' (as `ship_shape`), and one that gives a ship must also replace the `ship_rules` service. The saved game of a ship of
+the game's own shape is written by item id, not by position (the schema of the save comes with the saved games' own).
+
 ## What a pack's files hold
 
 | Path | What it is | Schema |
@@ -196,6 +220,7 @@ one that gives none is listed by `campaign::inherited_rules()` as still having t
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
+| `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
