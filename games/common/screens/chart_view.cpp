@@ -62,19 +62,6 @@ point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre
 }
 
 namespace {
-struct kind_colours {
-    std::array<std::uint8_t, 3> a, b, c;
-    int count;
-};
-constexpr kind_colours kinds[7] = {
-    {{0x44, 0x00, 0x44}, {0x9c, 0x00, 0x44}, {0xfc, 0xfc, 0xfc}, 0x20},
-    {{0x00, 0x00, 0x50}, {0x58, 0x58, 0xa8}, {0xff, 0xff, 0xff}, 0x20},
-    {{0x20, 0x20, 0x20}, {0x90, 0x90, 0x90}, {0xff, 0xff, 0xff}, 0x10},
-    {{0x00, 0x48, 0x00}, {0x54, 0xa4, 0x54}, {0xfa, 0xff, 0xff}, 0x20},
-    {{0x50, 0x00, 0x00}, {0xd0, 0xa0, 0x38}, {0xfc, 0xfc, 0x50}, 0x10},
-    {{0x50, 0x1f, 0x00}, {0xa8, 0x70, 0x38}, {0xfc, 0xfc, 0xfc}, 0x10},
-    {{0x40, 0x00, 0x00}, {0xa0, 0x54, 0x54}, {0xfc, 0xfc, 0xfc}, 0x10},
-};
 
 // A run of `count` palette entries from one colour towards another, a whole step each (and for a
 // channel whose step is nothing, a step now and then): the game's own sums, quirks and all (the
@@ -131,20 +118,6 @@ std::array<std::array<std::uint8_t, 3>, 32> star_colours(const chart_layout::sta
     return out;
 }
 
-std::array<std::array<std::uint8_t, 3>, 32> old_star_colours(int kind) {
-    std::array<std::array<std::uint8_t, 3>, 32> out{};
-    if (kind < 0 || kind > 6)
-        kind = 0;
-    const auto& k = kinds[kind];
-    if (k.count == 0x10) {
-        gradient(out, 0, 0x10, k.a, k.b);
-        gradient(out, 0x10, 0x10, k.b, k.c);
-    } else {
-        gradient(out, 0, 0x20, k.a, k.c);
-    }
-    return out;
-}
-
 sphere_shader::sphere_shader(const flight::flight_math& math, std::uint16_t angle, int radius,
                              int base, std::optional<int> upper)
     : radius_(radius), base_(base), lower_(base), upper_(upper), sin_(math.sin(angle)),
@@ -176,40 +149,6 @@ int sphere_shader::colour(int px, int py) {
     return base_ + shade;
 }
 
-namespace {
-// The shader as it was, for the old drawing.
-class old_sphere_shader {
-public:
-    old_sphere_shader(const flight::flight_math& math, std::uint16_t angle, int radius, int base)
-        : radius_(radius), base_(base), sin_(math.sin(angle)), cos_(math.cos(angle)) {}
-    int colour(int px, int py) {
-        const auto s16 = static_cast<std::int16_t>(radius_ * radius_ - px * px - py * py);
-        std::int32_t s = s16;
-        if (s < 0)
-            s = 0;
-        const auto rr = static_cast<std::int16_t>(radius_ * radius_);
-        s = rr == 0 ? 0 : mul32(sin_, s) / rr;
-        s = add32(s, radius_ == 0 ? 0 : mul32(px, cos_) / radius_);
-        int shade =
-            static_cast<std::int16_t>((static_cast<std::uint32_t>(shl32(s, 5)) >> 15) & 0xFFFF);
-        if (shade < 0)
-            shade = 0;
-        if (shade > 0x1f)
-            shade = 0x1f;
-        if (base_ == 0x50 && shade > 0xf)
-            base_ = 0x80;
-        else if (base_ == 0x80 && shade < 0x10)
-            base_ = 0x50;
-        return base_ + shade;
-    }
-
-private:
-    int radius_;
-    int base_;
-    std::int32_t sin_, cos_;
-};
-} // namespace
-
 void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
                  const flight::flight_math& math, std::uint16_t angle, int base,
                  std::function<int()> dither, std::optional<int> upper) {
@@ -226,69 +165,6 @@ void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, 
             r.plot(view,
                    {static_cast<render::color_index>(shader.colour(k, y - cy)),
                     render::color_op::replace},
-                   cx + k, y);
-        }
-    };
-    const std::int32_t a = radius, b = radius;
-    const std::int32_t a2 = mul32(a, a), b2 = mul32(b, b);
-    const std::int32_t four_a2 = shl32(a2, 2), four_b2 = shl32(b2, 2);
-    const std::int32_t six_a2 = mul32(a2, 6), six_b2 = mul32(b2, 6);
-    {
-        std::int32_t x = 0, y = b;
-        const std::int32_t limit = a2 / isqrt(static_cast<std::uint32_t>(add32(a2, b2)));
-        std::int32_t d = b2 - mul32(b, a2);
-        d = add32(a2, shl32(d, 1));
-        while (x <= limit) {
-            if (d < 0) {
-                d = add32(add32(mul32(x, four_b2), six_b2), d);
-                ++x;
-            } else {
-                row(cy + y, x);
-                row(cy - y, x);
-                d = add32(add32(add32(mul32(x, four_b2) - mul32(y, four_a2), six_b2), four_a2), d);
-                ++x;
-                --y;
-            }
-        }
-    }
-    {
-        std::int32_t x = a, y = 0, run = 0;
-        const std::int32_t limit = b2 / isqrt(static_cast<std::uint32_t>(add32(a2, b2)));
-        std::int32_t d = a2 - mul32(a, b2);
-        d = add32(b2, shl32(d, 1));
-        while (y <= limit) {
-            ++run;
-            if (d < 0) {
-                d = add32(add32(mul32(y, four_a2), six_a2), d);
-                ++y;
-            } else {
-                // The rows between the last stop and here, the middle one only once.
-                std::int32_t n = run, yy = y - (run - 1);
-                while (n > 0) {
-                    row(cy + yy, x);
-                    if (yy != 0)
-                        row(cy - yy, x);
-                    ++yy;
-                    --n;
-                }
-                d = add32(add32(add32(mul32(y, four_a2) - mul32(x, four_b2), six_a2), four_b2), d);
-                ++y;
-                --x;
-                run = 0;
-            }
-        }
-    }
-}
-
-void old_draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
-                     const flight::flight_math& math, std::uint16_t angle, int base) {
-    old_sphere_shader shader(math, angle, radius, base);
-    auto row = [&](int y, int half) {
-        // A row of the sphere: from the middle out to `half` each way.
-        for (int k = 0; k <= half; ++k) {
-            r.plot(view, {static_cast<render::color_index>(shader.colour(-k, y - cy)), render::color_op::replace},
-                   cx - k, y);
-            r.plot(view, {static_cast<render::color_index>(shader.colour(k, y - cy)), render::color_op::replace},
                    cx + k, y);
         }
     };

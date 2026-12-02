@@ -29,10 +29,6 @@ struct camera {
 /// `zoom` back, onto a view whose middle is (centre_x, centre_y).
 point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y);
 
-/// The 32 colours a star of the given kind (0..6) shades its sphere with, as the six-bit values
-/// the palette takes: gradients from one colour to the next.
-std::array<std::array<std::uint8_t, 3>, 32> old_star_colours(int kind);
-
 /// The 32 colours a star of the look shades its sphere with, as the six-bit values the palette
 /// takes: a gradient from one colour to the other, or two of 16 by way of the middle one.
 std::array<std::array<std::uint8_t, 3>, 32> star_colours(const chart_layout::star_look& look);
@@ -72,9 +68,5 @@ private:
 void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
                  const flight::flight_math& math, std::uint16_t angle, int base,
                  std::function<int()> dither = nullptr, std::optional<int> upper = std::nullopt);
-
-/// The sphere as drawn before its shades' second range was given (a range at 0x50 turns to 0x80).
-void old_draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
-                     const flight::flight_math& math, std::uint16_t angle, int base);
 
 } // namespace starspeed::games::screens::chart

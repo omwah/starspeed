@@ -33,11 +33,6 @@ public:
     core::layout_space layout() const override { return layout_.space; }
     /// Where the chart puts what it shows.
     const chart_layout& places() const { return layout_; }
-    /// (Temporary: draws and steps by the code from before the layout record.)
-    void use_old_code(bool old) { old_ = old; }
-    bool waiting() const { return wait_ > 0; }
-    bool flashing() const { return flash_; }
-    const std::string& status() const { return status_; }
 
     /// What the chart shows of the ship, asked on every frame of the chart's loop.
     struct state {
@@ -131,12 +126,6 @@ private:
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
     void draw_information(screen_context& ctx);
-    void old_loop();
-    void old_draw(screen_context& ctx);
-    void old_draw_view(screen_context& ctx);
-    void old_draw_below(screen_context& ctx);
-    void old_draw_plain(screen_context& ctx);
-    void old_draw_information(screen_context& ctx);
     bool visited_selected() const;
     void move_body(int direction);
     /// The chart's view turned by a movement of the pointer.
@@ -148,7 +137,6 @@ private:
 
     environment env_;
     chart_layout layout_;
-    bool old_ = false;
     std::vector<entt::entity> systems_;
     open_system open_;
     travel_fn travel_, emergency_;
