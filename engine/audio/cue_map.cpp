@@ -245,7 +245,7 @@ void settle(cue& c) {
 }
 
 /// How many single-letter changes make `a` into `b`.
-std::size_t distance(std::string_view a, std::string_view b) {
+std::size_t name_distance(std::string_view a, std::string_view b) {
     std::vector<std::size_t> row(b.size() + 1);
     for (std::size_t j = 0; j <= b.size(); ++j)
         row[j] = j;
@@ -315,7 +315,7 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
             if (lower == out.cues_.end() && !read.is_new) {
                 std::vector<std::pair<std::size_t, std::string>> near;
                 for (const auto& [known, c] : out.cues_)
-                    near.emplace_back(distance(name, known), known);
+                    near.emplace_back(name_distance(name, known), known);
                 std::sort(near.begin(), near.end());
                 std::string nearest;
                 for (std::size_t i = 0; i < near.size() && i < 3; ++i)
