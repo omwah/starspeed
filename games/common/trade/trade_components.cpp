@@ -44,8 +44,10 @@ std::vector<std::int32_t> counts_from_ids(const json& j, const item_table& table
             throw std::runtime_error("the game has no " +
                                      std::string(fitted ? "fitted" : "carried") + " item '" + id +
                                      "'");
-        if (!value.is_number_integer())
-            throw std::runtime_error("the count of '" + id + "' is not a whole number");
+        if (!value.is_number_integer() || value.get<long long>() < 0 ||
+            value.get<long long>() > 2147483647)
+            throw std::runtime_error("the count of '" + id +
+                                     "' is not a whole number from 0 to 2147483647");
         out[static_cast<std::size_t>(slot)] = value.get<std::int32_t>();
         seen[static_cast<std::size_t>(slot)] = true;
     }

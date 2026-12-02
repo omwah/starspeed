@@ -188,6 +188,11 @@ TEST(save_description, a_count_or_a_price_of_an_item_the_game_has_not_is_refused
               std::string::npos);
     EXPECT_NE(refused([&](json& d) { cargo(d)["resources"]["ice"] = "much"; }).find("ice"),
               std::string::npos);
+    // (A count is a whole number from 0 up: it is not cut to fit.)
+    EXPECT_NE(refused([&](json& d) { cargo(d)["resources"]["ice"] = -1; }).find("ice"),
+              std::string::npos);
+    EXPECT_NE(refused([&](json& d) { cargo(d)["components"]["coil"] = 4294967296ull; }).find("coil"),
+              std::string::npos);
     EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["sells"]["gem"] = 1; }).find("gem"),
               std::string::npos);
     EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["buys"]["coil"] = 256; }).find("coil"),
@@ -346,6 +351,15 @@ TEST(save_description, systems_of_a_described_layout_keep_no_unnamed_bytes) {
     const auto refused = save::read_save(bad, serializers, broken);
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("gold"), std::string::npos);
+    // A deposit of a kind the game does not declare cannot be written by name: it is refused.
+    world.get<games::system_deposits>(made).slots = {0x05};
+    try {
+        (void)save::write_save(world, serializers, {});
+        ADD_FAILURE() << "a deposit of an undeclared kind was written";
+    } catch (const std::exception& e) {
+        EXPECT_NE(std::string(e.what()).find("kind 5"), std::string::npos) << e.what();
+    }
+    world.get<games::system_deposits>(made).slots = {0, 0x11, 0xFF};
     // The originals' layout still writes its bytes, as before.
     const games::system_layout original = games::system_layout::original();
     const auto original_serializers =
@@ -371,7 +385,8 @@ TEST(save_description, the_mining_stock_of_a_described_game_is_by_the_names_of_i
     EXPECT_EQ(back.view<games::survey::mining_hold>().size(), 1u);
     for (auto [e, hold] : back.view<games::survey::mining_hold>().each())
         EXPECT_EQ(hold.stock, (std::vector<int>{5, 6}));
-    for (const char* bad : {R"({"ice": 1})", R"({"ice": 1, "dust": 2, "gold": 3})"}) {
+    for (const char* bad : {R"({"ice": 1})", R"({"ice": 1, "dust": 2, "gold": 3})",
+                            R"({"ice": -1, "dust": 2})", R"({"ice": 1, "dust": 3000000000})"}) {
         auto changed = doc;
         changed["entities"][0]["mining_hold"]["stock"] = json::parse(bad);
         entt::registry broken;

@@ -65,9 +65,11 @@ json deposits_by_name(const system_deposits& v, const system_layout& layout) {
             continue;
         }
         const auto kind = static_cast<std::size_t>(b & 0xF);
-        arr.push_back(
-            {{"kind", kind < layout.kinds.size() ? layout.kinds[kind].name : std::string()},
-             {"mined", b >= 0x10}});
+        if (kind >= layout.kinds.size())
+            throw std::runtime_error("a system has a deposit of kind " + std::to_string(kind) +
+                                     ", and the game declares only " +
+                                     std::to_string(layout.kinds.size()) + " kinds of deposit");
+        arr.push_back({{"kind", layout.kinds[kind].name}, {"mined", b >= 0x10}});
     }
     return arr;
 }

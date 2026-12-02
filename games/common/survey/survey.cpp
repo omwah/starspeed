@@ -71,9 +71,10 @@ void add_mining_serializer(save::component_serializers& serializers,
                     const auto at = std::find(names.begin(), names.end(), name);
                     if (at == names.end())
                         throw std::runtime_error("the game has no kind of deposit '" + name + "'");
-                    if (!count.is_number_integer())
+                    if (!count.is_number_integer() || count.get<long long>() < 0 ||
+                        count.get<long long>() > 2147483647)
                         throw std::runtime_error("the stock of '" + name +
-                                                 "' is not a whole number");
+                                                 "' is not a whole number from 0 to 2147483647");
                     by_name[static_cast<std::size_t>(at - names.begin())] = count.get<int>();
                     seen[static_cast<std::size_t>(at - names.begin())] = true;
                 }

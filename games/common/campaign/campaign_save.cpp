@@ -93,7 +93,12 @@ nlohmann::json campaign::mod_state_now() {
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     publish(hooks::before_save{});
-    const auto doc = save_document();
+    nlohmann::json doc;
+    try {
+        doc = save_document();
+    } catch (const std::exception& e) { // (a part of the game that cannot be written as it is)
+        return fail(errc::invalid, std::string("the game cannot be saved: ") + e.what());
+    }
     if (doc.contains("sections"))
         for (const auto& [name, held] : doc.at("sections").items())
             if (held.dump().size() > hooks::save_section::largest_text)
