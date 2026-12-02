@@ -338,8 +338,11 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
         auto& socket =
             ship.bays[static_cast<std::size_t>(hit.group)][static_cast<std::size_t>(hit.slot)];
         if (socket.part >= 0) {
-            // The part goes back to the spares.
+            // The part goes back to the spares (unless there are as many as a count holds, when it
+            // would be lost).
             auto& count = ship.spares[static_cast<std::size_t>(socket.part)];
+            if (count >= combat::ship_shape::most_count)
+                return cues::refused;
             count = std::min(count + 1, combat::ship_shape::most_count);
             socket.part = -1;
             socket.hit = false;

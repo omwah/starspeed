@@ -440,10 +440,7 @@ std::string engine_room_layout::fits(const combat::ship_layout& ship) const {
             const auto& sockets = ship.bays[g].sockets;
             if (p.slot >= static_cast<int>(sockets.size()))
                 return "a pick of group " + std::to_string(g) + " is of slot " +
-                       std::to_string(p.slot) +
-                       ", and bay "
-                       " + ship.bays[g].name + "
-                       " has " +
+                       std::to_string(p.slot) + ", and bay \"" + ship.bays[g].name + "\" has " +
                        std::to_string(sockets.size()) + " sockets";
         }
     for (const auto& place : board) {

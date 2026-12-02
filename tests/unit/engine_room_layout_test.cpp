@@ -1321,6 +1321,8 @@ TEST(engine_room_layout,
     auto far_slot = l;
     far_slot.picks[2][0].slot = 2;
     EXPECT_NE(far_slot.fits(*data.ship_layout).find("slot 2"), std::string::npos);
+    EXPECT_EQ(far_slot.fits(*data.ship_layout),
+              "a pick of group 2 is of slot 2, and bay \"power\" has 2 sockets");
     auto far_place = l;
     far_place.board[1].slot = 4;
     EXPECT_NE(far_place.fits(*data.ship_layout).find("slot 4"), std::string::npos);
@@ -1435,6 +1437,13 @@ TEST(engine_room_layout, a_room_of_another_shape_moves_a_part_between_hold_and_s
     const auto column = centre(*l.columns[0].area);
     EXPECT_TRUE(room.click(ship, an, column.x, column.y).empty());
     EXPECT_EQ(an.row[0], 0);
+    // A part is not given back where the hold already has as many of its kind as it can count: it
+    // would be lost, so the click is refused and the part stays fitted.
+    ship.bays[0][1].part = 1;
+    ship.spares[1] = games::combat::ship_shape::most_count;
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 1), games::cues::refused);
+    EXPECT_EQ(ship.bays[0][1].part, 1);
+    EXPECT_EQ(ship.spares[1], games::combat::ship_shape::most_count);
 }
 
 TEST(engine_room_layout, a_room_of_another_shape_is_drawn_from_its_ship) {

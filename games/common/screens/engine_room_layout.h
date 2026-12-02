@@ -165,10 +165,12 @@ struct engine_room_layout {
     int key_step = 8;    ///< how far a key moves the pointer
     point pointer_start; ///< where the pointer is when the room opens
 
-    /// Why this record cannot be the room of a ship of this layout (empty: it can): a group the
-    /// ship has no bay for, a slot its bay has no socket for, more columns than the ship has
-    /// parts, or more than one row. (A pick from a column whose part its socket does not take is
-    /// allowed: the click is refused.)
+    /// Why this record cannot be the room of a ship of this layout (empty: it can). It checks
+    /// that `rows` is 1, that there are no more columns than the ship has parts (the fitted items
+    /// less the currency), that there are picks for exactly as many groups as the ship has bays and
+    /// no pick's slot is beyond its bay's sockets, and that no place of the board is of a group or
+    /// slot the ship lacks. It does not check which part a pick's column is: a pick from a column
+    /// whose part its socket does not take is allowed, and the click is refused.
     std::string fits(const combat::ship_layout& ship) const;
 
     friend bool operator==(const engine_room_layout&, const engine_room_layout&) = default;
