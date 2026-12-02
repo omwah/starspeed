@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "provenance ledger",
+  "description": "A pack's provenance ledger, written here as the JSON of the same TOML tables (the file is TOML). Experimental. Every file the pack ships is listed once.",
+  "type": "object",
+  "required": ["ledger", "file"],
+  "additionalProperties": false,
+  "properties": {
+    "ledger": {
+      "type": "object",
+      "required": ["version", "allowed"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"const": 1},
+        "allowed": {
+          "description": "The licences (SPDX names) the pack may ship; a file under another one is refused.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "file": {
+      "type": "array",
+      "maxItems": 200000,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "licence", "generator"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"description": "A path inside the pack, written with '/', not listed twice.", "type": "string", "minLength": 1},
+          "sha256": {"description": "The SHA-256 of the file.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "licence": {"description": "One of the ledger's allowed licences.", "type": "string", "minLength": 1},
+          "generator": {"description": "What made the file: a script, a program, or 'by hand'. Not empty.", "type": "string", "minLength": 1},
+          "command": {"description": "How to make the file again.", "type": "string"},
+          "inputs": {"description": "The files the generator reads.", "type": "array", "items": {"type": "string"}},
+          "seed": {"description": "The generator's seed, if it has one.", "type": "integer"}
+        }
+      }
+    }
+  }
+}

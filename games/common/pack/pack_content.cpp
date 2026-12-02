@@ -408,6 +408,10 @@ private:
 
 } // namespace
 
+std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files) {
+    return std::make_unique<pack_content>(files);
+}
+
 core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files) {
     auto content = std::make_unique<pack_content>(files);
     // (The words, then each screen's layout record by its file's name.)

@@ -1,0 +1,82 @@
+# The pack tool: `starspeed-pack`
+
+*Experimental.* A command line program that checks a [pack](packs.md), checks where its files came from, and writes the
+smallest pack that starts. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
+game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
+reason the game would give.
+
+    starspeed-pack check <dir> [--provenance <ledger.toml>]
+    starspeed-pack new <dir>
+
+| Exit status | Meaning |
+|---|---|
+| 0 | nothing is wrong (`new`: the pack was written) |
+| 1 | problems were found (printed, one to a line), or `new` could not write the pack |
+| 2 | the command line is not understood (the usage is printed) |
+
+## `check`
+
+Prints one line for each problem, in the form `file: place: what`: the file as a path in the pack, the place in it (a
+key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong. It reads and judges:
+
+- **`game.toml`**: the keys, their kinds and ranges, the `module` named, the `script` and the bundled `mods` (each with a
+  readable `mod.toml`, ids not repeated).
+- **Every data file the pack readers know** ([the table of a pack's files](packs.md#what-a-packs-files-hold)): the
+  clusters, the words in `content/`, the fonts and the pictures they name, `cues.json`, `menus.json`, the sequences and the
+  layouts, each by the reader the game uses (so its schema and its bounds apply). A reader stops at the first fault in the
+  file it reads, so a pack with several faults in one file shows them one run after another. The files of the words and
+  the layouts are read together as the game reads them: the first fault in any of them is shown, naming its file.
+- **Names that lead nowhere**: a picture a menu page, a sequence or a layout names must be in `pictures/`; a font a
+  layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
+  sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the
+  pack; where `content/world_names.json` lists the species' `symbols`, a species a cluster's system names must be one
+  of them; a sequence a line plays and a page a line opens must exist.
+- **Pictures and fonts that decode**: every `pictures/*.png` is decoded and every `fonts/*.json` is read with its
+  picture. The `body` font is needed, and lists two fonts (the first for messages, the second for the game's words),
+  as the game requires.
+- **Conversations** in `dialog/*.json`, in either form (a graph of `nodes` and a `start`, or a conversation of `states`):
+  each file reads, every node or state can be reached from the start, a link to a node that does not exist is
+  refused, and in a graph a choice must have a `target` (a node with no choices is how a talk ends).
+- **Strings that fit**: the text of a menu line must be no wider than the page's `lines.width` in the `body` font,
+  and any words put on a menu page or in a sequence must lie inside the page's space, by the place they are put
+  against (left, centre or right).
+- **The game starts**: when nothing above is wrong, the pack is loaded as the launcher loads it (its saved games go to
+  a folder made for the purpose and removed), which finds what no check looks for.
+- **Git LFS pointers**: a file whose first line is `version https://git-lfs.github.com/spec/v1` is a pointer left where
+  the large file should be, and is told as `LFS pointer, not the file` (and nothing else is said of that file).
+
+### `--provenance`
+
+Also checks the pack's files against a ledger: a TOML file that lists **every file the pack ships** (every file under
+the directory, the ledger itself excepted) with its hash, its licence and what made it. A problem is printed for:
+
+- a file of the pack that is not listed;
+- a listed file that is not there;
+- a hash that is not the file's SHA-256 (the line shows both);
+- a licence that is not in the ledger's own `allowed` list;
+- a `generator` that is empty.
+
+The ledger's form ([schema](../schemas/provenance_ledger.schema.json)):
+
+    [ledger]
+    version = 1                     # must be 1
+    allowed = ["CC0-1.0", "OFL-1.1"]   # the licences (SPDX names) the pack may ship; a file under another one is refused
+
+    [[file]]
+    path = "audio/lance.wav"        # inside the pack, written with '/'
+    sha256 = "bd3420633dbeb1c11a7a866960af5dbd90df62fa45d93d4253056887d0903c2c"   # 64 lower-case hex digits
+    licence = "CC0-1.0"
+    generator = "tools/sfx.py"      # what made the file: a script, a program, or "by hand"
+    command = "python3 tools/sfx.py lance"   # optional: how to make it again
+    inputs = []                     # optional: the files the generator reads
+    seed = 11                       # optional
+
+Any other key, a `version` that is not 1, a path that leaves the pack or is listed twice, and a ledger larger than 8 MiB
+or with more than 200000 files are refused, each naming the ledger and the place in it.
+
+## `new`
+
+`starspeed-pack new <dir>` writes the smallest game that starts into an empty (or not yet made) directory, and refuses
+a directory that has anything in it. It writes a `game.toml` (its `id` made from the directory's name), the first
+cluster, a `body` font whose letters are placeholder boxes (`fonts/body.json` and `fonts/body.png`) and a `README.md`
+that says what to fill in. The new pack passes `starspeed-pack check`, and `starspeed --data <dir>` shows its chart.

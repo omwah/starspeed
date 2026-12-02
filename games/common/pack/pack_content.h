@@ -38,4 +38,9 @@ namespace starspeed::games::pack {
 /// What a pack does not give is left out, and so are the screens that need it.
 core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files);
 
+/// The content of the pack in `files` with none of the words or layout records read yet: what is
+/// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is
+/// how a tool judges the files a failed `read_pack_content` never reached.
+std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files);
+
 } // namespace starspeed::games::pack

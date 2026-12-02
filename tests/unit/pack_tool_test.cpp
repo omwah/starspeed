@@ -1,0 +1,410 @@
+// The pack tool: a good pack and a new one pass, and a pack broken one way at a time fails with the
+// right file and place; the provenance ledger's rules; the exit codes; and a new pack starts.
+#include "core/sha256.h"
+#include "pack/pack_tool.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
+
+namespace {
+
+namespace fs = std::filesystem;
+using namespace starspeed::tools::pack;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void write(const fs::path& file, const std::string& text) {
+    fs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+/// A copy of the fixture pack in a folder of this test's, to break.
+fs::path copy_of_pack(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / name;
+    fs::remove_all(to);
+    fs::copy(source / "tests/fixtures/pack", to, fs::copy_options::recursive);
+    return to;
+}
+
+/// Puts a file of `tests/fixtures/pack_check` in `pack` at `path`.
+void put_fixture(const fs::path& pack, const std::string& fixture, const std::string& path) {
+    write(pack / path, text_of(source / "tests/fixtures/pack_check" / fixture));
+}
+
+/// Whether some problem names `file` and a place that has `place` in it, and says `what`.
+bool has_problem(const std::vector<problem>& found, std::string_view file, std::string_view place,
+                 std::string_view what) {
+    return std::ranges::any_of(found, [&](const problem& p) {
+        return p.file == file && p.place.find(place) != std::string::npos &&
+               p.what.find(what) != std::string::npos;
+    });
+}
+
+std::string all_of(const std::vector<problem>& found) {
+    std::string out;
+    for (const auto& p : found)
+        out += format(p) + "\n";
+    return out;
+}
+
+/// Replaces the first `from` in the file with `to`.
+void edit(const fs::path& file, const std::string& from, const std::string& to) {
+    auto text = text_of(file);
+    const auto at = text.find(from);
+    ASSERT_NE(at, std::string::npos) << from;
+    text.replace(at, from.size(), to);
+    write(file, text);
+}
+
+} // namespace
+
+TEST(pack_tool, the_fixture_pack_passes) {
+    const auto found = check_pack(source / "tests/fixtures/pack");
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_problem_is_told_as_file_place_what) {
+    EXPECT_EQ(format({"menus.json", "page 'a'", "is wrong"}), "menus.json: page 'a': is wrong");
+}
+
+TEST(pack_tool, a_pack_the_tool_writes_passes_and_is_not_written_over) {
+    const fs::path dir = starspeed::test_files::temp_root() / "scaffold" / "new-pack";
+    fs::remove_all(dir.parent_path());
+    ASSERT_TRUE(scaffold_pack(dir));
+    for (const char* file :
+         {"game.toml", "README.md", "clusters/1.json", "fonts/body.json", "fonts/body.png"})
+        EXPECT_TRUE(fs::exists(dir / file)) << file;
+    EXPECT_NE(text_of(dir / "game.toml").find("id = \"new-pack\""), std::string::npos);
+    const auto found = check_pack(dir);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    // (A place with something in it is left as it is.)
+    const auto again = scaffold_pack(dir);
+    ASSERT_FALSE(again);
+    EXPECT_NE(again.error().message.find("not empty"), std::string::npos);
+    EXPECT_NE(text_of(dir / "game.toml").find("api = 1"), std::string::npos);
+}
+
+TEST(pack_tool, a_key_the_manifest_does_not_know_fails_naming_game_toml) {
+    const auto pack = copy_of_pack("bad_key");
+    edit(pack / "game.toml", "api = 1", "api = 1\ncolour = \"red\"");
+    const auto found = check_pack(pack);
+    ASSERT_FALSE(found.empty());
+    EXPECT_EQ(found.front().file, "game.toml") << all_of(found);
+    EXPECT_NE(all_of(found).find("colour"), std::string::npos);
+}
+
+TEST(pack_tool, a_cluster_the_reader_refuses_fails_naming_its_file_and_system) {
+    const auto pack = copy_of_pack("bad_cluster");
+    edit(pack / "clusters/1.json", "\"kind\": \"home\"", "\"kind\": \"city\"");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "system 0", "kind")) << all_of(found);
+}
+
+TEST(pack_tool, a_picture_a_sequence_shows_that_is_not_there_fails) {
+    const auto pack = copy_of_pack("missing_picture");
+    fs::remove(pack / "pictures/title.png");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "sequences/title.json", "step 2", "no picture 'title'"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "menus.json", "main_menu", "no picture 'title'"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_picture_that_does_not_decode_fails) {
+    const auto pack = copy_of_pack("bad_picture");
+    write(pack / "pictures/title.png", "not a picture");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "pictures/title.png", "(file)", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_font_whose_picture_is_missing_fails) {
+    const auto pack = copy_of_pack("bad_font");
+    fs::remove(pack / "fonts/body.png");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_body_font_of_one_font_fails_as_the_game_would_refuse_it) {
+    const auto pack = copy_of_pack("one_font");
+    write(
+        pack / "fonts/body.json",
+        R"([{"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, "cell_height": 12, "height": 9, "descender": 3, "spacing": 1, "fixed_width": 7}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "(file)", "must list two fonts"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_pack_without_the_body_font_or_a_cluster_fails) {
+    const auto pack = copy_of_pack("bare");
+    fs::remove(pack / "fonts/body.json");
+    fs::remove(pack / "clusters/1.json");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "(file)", "no 'body' font")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "(file)", "no cluster")) << all_of(found);
+}
+
+TEST(pack_tool, a_line_that_starts_a_game_in_a_cluster_the_pack_lacks_fails) {
+    const auto pack = copy_of_pack("no_cluster");
+    edit(pack / "menus.json", "\"cluster\": 1", "\"cluster\": 7");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "menus.json", "page 'main_menu', choice 1", "cluster 7"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_species_the_pack_does_not_list_fails) {
+    const auto pack = copy_of_pack("no_species");
+    write(pack / "content/world_names.json", R"({"symbols": [0, 1]})");
+    edit(pack / "clusters/1.json", "\"kind\": \"home\"", "\"kind\": \"home\", \"species\": 5");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "system 0", "species 5")) << all_of(found);
+    // (Alpha, Beta and Gamma name species 1, and the list has it.)
+    EXPECT_FALSE(has_problem(found, "clusters/1.json", "system 2", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_sound_the_pack_does_not_have_fails) {
+    const auto pack = copy_of_pack("no_sound");
+    write(pack / "cues.json",
+          R"({"cues": {"effect.menu.move": {"sources": [{"recording": "audio/move.wav"}]}}})");
+    edit(pack / "sequences/title.json", "{\"clear\": 0},",
+         "{\"clear\": 0}, {\"sound\": \"music.title\"},");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "cues.json", "effect.menu.move", "audio/move.wav"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "sequences/title.json", "step 2", "'music.title' is not a cue"))
+        << all_of(found);
+}
+
+TEST(pack_tool, text_wider_than_its_place_fails) {
+    const auto pack = copy_of_pack("too_wide");
+    // (The body font is 7 units to a letter and the menu's lines are 80 across.)
+    edit(pack / "menus.json", "\"label\": \"New game\"", "\"label\": \"A new game to play now\"");
+    edit(pack / "sequences/credits.json", "\"MADE FOR THE TESTS\", \"x\": 320",
+         "\"MADE FOR THE TESTS\", \"x\": 20");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(
+        has_problem(found, "menus.json", "page 'main_menu', choice 1", "A new game to play now"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "sequences/credits.json", "step 2", "stand out of the page"))
+        << all_of(found);
+    // (The labels that fit are not told of.)
+    EXPECT_FALSE(has_problem(found, "menus.json", "choice 4", "")) << all_of(found);
+}
+
+TEST(pack_tool, conversation_graphs_are_followed_from_their_start) {
+    const auto pack = copy_of_pack("graphs");
+    put_fixture(pack, "graph_ok.json", "dialog/ok.json");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+
+    put_fixture(pack, "graph_orphan.json", "dialog/orphan.json");
+    put_fixture(pack, "graph_no_target.json", "dialog/no_target.json");
+    put_fixture(pack, "graph_missing_node.json", "dialog/missing.json");
+    put_fixture(pack, "conversation_orphan.json", "dialog/states.json");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/orphan.json", "node 'forgotten'", "cannot be reached"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/no_target.json", "node 'greet', choice 1", "no target"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/missing.json", "", "missing node 'gone'"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/states.json", "state 'lost'", "cannot be reached"))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "dialog/ok.json", "", "")) << all_of(found);
+    EXPECT_FALSE(has_problem(found, "dialog/states.json", "state 'greet'", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_file_that_is_a_git_lfs_pointer_fails_as_one) {
+    const auto pack = copy_of_pack("lfs");
+    {
+        // (The pointer is written here: a pointer-shaped file in the tree would make the host of
+        // the repository look for the file it stands for.)
+        std::ofstream out(pack / "pictures/title.png", std::ios::binary | std::ios::trunc);
+        out << "version https://git-lfs.github.com/spec/v1\n"
+            << "oid sha256:" << std::string(64, 'a') << "\nsize 12345\n";
+    }
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "pictures/title.png", "(file)", "LFS pointer, not the file"))
+        << all_of(found);
+    // (Only that is told of the file, not what the pointer's text is as a picture.)
+    EXPECT_EQ(std::ranges::count_if(
+                  found, [](const problem& p) { return p.file == "pictures/title.png"; }),
+              1)
+        << all_of(found);
+}
+
+namespace {
+
+/// The ledger of `pack`: every file with its real hash, in the licence and from the generator
+/// given.
+std::string ledger_for(const fs::path& pack, const std::string& licence,
+                       const std::string& generator,
+                       const std::string& allowed = "\"CC0-1.0\", \"OFL-1.1\"") {
+    std::string out = "[ledger]\nversion = 1\nallowed = [" + allowed + "]\n";
+    std::vector<fs::path> files;
+    for (const auto& e : fs::recursive_directory_iterator(pack))
+        if (e.is_regular_file())
+            files.push_back(fs::relative(e.path(), pack));
+    std::ranges::sort(files);
+    for (const auto& f : files) {
+        const std::string data = text_of(pack / f);
+        const std::vector<std::uint8_t> bytes(data.begin(), data.end());
+        out += "\n[[file]]\npath = \"" + f.generic_string() + "\"\nsha256 = \"" +
+               starspeed::core::sha256_hex(bytes) + "\"\nlicence = \"" + licence +
+               "\"\ngenerator = \"" + generator + "\"\n";
+    }
+    return out;
+}
+
+} // namespace
+
+TEST(pack_tool, a_ledger_that_lists_every_file_with_its_hash_passes) {
+    const auto pack = copy_of_pack("ledger_ok");
+    const auto ledger = starspeed::test_files::temp_root() / "ledger_ok.toml";
+    write(ledger, ledger_for(pack, "CC0-1.0", "by hand"));
+    const auto found = check_provenance(pack, ledger);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    // (The ledger may lie in the pack and is not a file it must list.)
+    write(pack / "ledger.toml", text_of(ledger));
+    EXPECT_TRUE(check_provenance(pack, pack / "ledger.toml").empty());
+}
+
+TEST(pack_tool, a_ledger_fails_a_wrong_hash_an_unlisted_file_and_a_listed_file_that_is_missing) {
+    const auto pack = copy_of_pack("ledger_files");
+    const auto ledger = starspeed::test_files::temp_root() / "ledger_files.toml";
+    write(ledger, ledger_for(pack, "CC0-1.0", "by hand"));
+    write(pack / "menus.json", "{}"); // changed after the ledger was made
+    write(pack / "extra.txt", "not listed");
+    fs::remove(pack / "pictures/title.png");
+    const auto found = check_provenance(pack, ledger);
+    EXPECT_TRUE(has_problem(found, "menus.json", "sha256", "the ledger says")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "extra.txt", "(file)", "not listed")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "pictures/title.png", "(file)", "not there")) << all_of(found);
+    EXPECT_FALSE(has_problem(found, "game.toml", "", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_ledger_fails_a_licence_it_does_not_allow_and_an_empty_generator) {
+    const auto pack = copy_of_pack("ledger_licence");
+    const auto ledger = starspeed::test_files::temp_root() / "ledger_licence.toml";
+    write(ledger, ledger_for(pack, "CC0-1.0", "by hand", "\"CC0-1.0\""));
+    edit(ledger, "licence = \"CC0-1.0\"\ngenerator = \"by hand\"",
+         "licence = \"GPL-3.0-only\"\ngenerator = \"\"");
+    const auto found = check_provenance(pack, ledger);
+    // (The first file of the sorted list, by its name.)
+    EXPECT_TRUE(
+        has_problem(found, "README", "licence", "'GPL-3.0-only' is not one of the licences"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "README", "generator", "says nothing")) << all_of(found);
+    EXPECT_EQ(found.size(), 2u) << all_of(found);
+}
+
+TEST(pack_tool, a_ledger_of_the_wrong_form_is_refused_naming_the_place) {
+    const auto pack = copy_of_pack("ledger_form");
+    const auto ledger = starspeed::test_files::temp_root() / "ledger_form.toml";
+    write(ledger,
+          "[ledger]\nversion = 2\nallowed = []\nextra = 1\n\n[[file]]\npath = "
+          "\"../x\"\n\n[[file]]\npath = "
+          "\"game.toml\"\nsha256 = \"abc\"\nlicence = \"CC0-1.0\"\ngenerator = \"x\"\nfrom = 1\n");
+    const auto found = check_provenance(pack, ledger);
+    const std::string name = ledger.generic_string();
+    EXPECT_TRUE(has_problem(found, name, "[ledger] version", "must be 1")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, name, "[ledger]", "'extra'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, name, "[[file]] 1 path", "inside the pack")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, name, "[[file]] 2", "'from'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "sha256", "64 lower-case")) << all_of(found);
+    // (An unreadable ledger, and text that is not TOML.)
+    EXPECT_TRUE(has_problem(check_provenance(pack, ledger.parent_path() / "none.toml"),
+                            (ledger.parent_path() / "none.toml").generic_string(), "(file)",
+                            "cannot be read"));
+    write(ledger, "[ledger\n");
+    EXPECT_EQ(check_provenance(pack, ledger).size(), 1u);
+}
+
+TEST(pack_tool, the_exit_status_is_0_clean_1_for_problems_and_2_for_a_wrong_command_line) {
+    const auto run_with = [](std::vector<std::string> args, std::string* out = nullptr) {
+        std::ostringstream o, e;
+        const int status = run(args, o, e);
+        if (out)
+            *out = o.str();
+        return status;
+    };
+    const std::string good = (source / "tests/fixtures/pack").string();
+    std::string out;
+    EXPECT_EQ(run_with({"check", good}, &out), 0);
+    EXPECT_TRUE(out.empty());
+
+    const auto bad = copy_of_pack("exit_status");
+    edit(bad / "game.toml", "api = 1", "api = 7");
+    EXPECT_EQ(run_with({"check", bad.string()}, &out), 1);
+    EXPECT_EQ(out.rfind("game.toml: ", 0), 0u) << out;
+    EXPECT_EQ(run_with({"check", (bad / "nowhere").string()}), 1);
+
+    const auto ledger = starspeed::test_files::temp_root() / "exit_ledger.toml";
+    write(ledger, ledger_for(copy_of_pack("exit_ledger"), "CC0-1.0", "x"));
+    EXPECT_EQ(run_with({"check", (starspeed::test_files::temp_root() / "exit_ledger").string(),
+                        "--provenance", ledger.string()}),
+              0);
+    EXPECT_EQ(run_with({"check", good, "--provenance", ledger.string()}), 0); // (the same files)
+
+    EXPECT_EQ(run_with({}), 2);
+    EXPECT_EQ(run_with({"frobnicate"}), 2);
+    EXPECT_EQ(run_with({"check"}), 2);
+    EXPECT_EQ(run_with({"check", good, "--provenance"}), 2);
+    EXPECT_EQ(run_with({"check", good, "--other"}), 2);
+    EXPECT_EQ(run_with({"new"}), 2);
+
+    const auto made = starspeed::test_files::temp_root() / "exit_new";
+    fs::remove_all(made);
+    EXPECT_EQ(run_with({"new", made.string()}), 0);
+    EXPECT_EQ(run_with({"new", made.string()}), 1); // (it is not empty now)
+}
+
+#ifdef STARSPEED_LAUNCHER
+namespace {
+
+std::string quoted(const fs::path& p) {
+    return "\"" + p.string() + "\"";
+}
+
+} // namespace
+
+TEST(pack_tool, a_new_pack_starts_in_the_launcher_and_draws_its_chart) {
+    const fs::path work = starspeed::test_files::temp_root() / "launch";
+    fs::remove_all(work);
+    fs::create_directories(work);
+    ASSERT_TRUE(scaffold_pack(work / "game"));
+    const auto launch = [&](const char* picture) {
+        const std::string command =
+            quoted(STARSPEED_LAUNCHER) + " --data " + quoted(work / "game") + " --save-dir " +
+            quoted(work / "saves") + " --settings " + quoted(work / "no_settings.toml") +
+            " --seed 3 --keys key:return --shot " + quoted(work / picture) + " > " +
+            quoted(work / "out.txt") + " 2>&1";
+        const int status = std::system(command.c_str());
+#ifdef _WIN32
+        return status;
+#else
+        return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+    };
+    ASSERT_EQ(launch("a.png"), 0) << text_of(work / "out.txt");
+    ASSERT_EQ(launch("b.png"), 0);
+    EXPECT_GT(fs::file_size(work / "a.png"), 100u);
+    EXPECT_EQ(text_of(work / "a.png"), text_of(work / "b.png"));
+}
+#endif

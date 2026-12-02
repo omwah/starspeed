@@ -1,0 +1,4 @@
+{"start": "greet", "nodes": {
+  "greet": {"text": "talk.greet", "choices": [{"text": "talk.ask", "target": "answer"}, {"text": "talk.leave", "target": "bye"}]},
+  "answer": {"text": "talk.answer", "next": "bye"},
+  "bye": {"text": "talk.bye"}}}

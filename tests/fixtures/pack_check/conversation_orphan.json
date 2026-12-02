@@ -1,0 +1,3 @@
+{"bin": "none.bin", "start": [{"state": "greet"}], "states": {
+  "greet": {"node": 0, "choices": [{"target": "$end"}]},
+  "lost": {"node": 1, "choices": [{"target": "$end"}]}}}
