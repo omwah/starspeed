@@ -964,3 +964,14 @@ TEST(talk_layout, the_dialogue_reader_takes_its_choices_from_the_layouts_places)
     EXPECT_TRUE(formats::parse_dialog_bin(file, {6, 3}));
     EXPECT_FALSE(formats::parse_dialog_bin(file, {5, 3}));
 }
+
+TEST(talk_layout, a_node_with_more_buttons_than_places_is_arranged_as_one_with_all_the_places) {
+    games::screens::talk_layout l;
+    l.button_count = 2;
+    // (A node of one choice and three buttons is not the node of two choices and no buttons.)
+    EXPECT_EQ(l.arrangement_index(1, 2), 1u * 3 + 2);
+    EXPECT_EQ(l.arrangement_index(1, 3), l.arrangement_index(1, 2));
+    EXPECT_NE(l.arrangement_index(1, 3), l.arrangement_index(2, 0));
+    EXPECT_EQ(l.arrangement_index(2, 0), 6u);
+    EXPECT_EQ(l.arrangement_index(0, 1), 1u);
+}

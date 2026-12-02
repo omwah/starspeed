@@ -6,6 +6,7 @@
 #include "core/layout.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -124,8 +125,10 @@ struct talk_layout {
     int first_choice() const { return scroll_count + 1; }
     int first_button() const { return scroll_count + choice_count + 1; }
     /// The arrangement's index in `arrangements` for a node of `left` choices and `right` buttons.
+    /// A node with more buttons than the panel has places for (the originals' files have some) is
+    /// arranged as one with all of them, so that it never takes another node's arrangement.
     std::size_t arrangement_index(int left, int right) const {
-        return static_cast<std::size_t>(right + left * (button_count + 1));
+        return static_cast<std::size_t>(std::min(right, button_count) + left * (button_count + 1));
     }
 
     friend bool operator==(const talk_layout&, const talk_layout&) = default;
