@@ -447,6 +447,23 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_EQ(bad.error().message, "layouts/trade.json: is not JSON");
 }
 
+TEST(trade_page_record, refuses_a_number_past_what_64_bits_hold_rather_than_wrapping_it) {
+    // 18446744073709551615 read as a signed 64-bit number is -1, which the place allows.
+    auto text = record_json(test_assets(test_layout())).dump();
+    auto j = record_json(test_assets(test_layout()));
+    j["page"]["left_rows"][2][0] = -1;
+    ASSERT_TRUE(games::screens::read_trade_page_record(j.dump(), "layouts/trade.json"));
+    j["page"]["left_rows"][2][0] = 12345;
+    text = j.dump();
+    const auto at = text.find("12345");
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, 5, "18446744073709551615");
+    const auto read = games::screens::read_trade_page_record(text, "layouts/trade.json");
+    ASSERT_FALSE(read);
+    EXPECT_EQ(read.error().message, "layouts/trade.json: page.left_rows[2][0]: must be a whole "
+                                    "number from -4096 to 4096");
+}
+
 TEST(trade_page_record, refuses_a_number_padded_past_32_places_naming_the_place) {
     const auto good = record_json(test_assets(test_layout()));
     for (const char* key : {"count", "price", "resource_count"}) {

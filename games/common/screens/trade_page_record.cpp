@@ -74,7 +74,13 @@ public:
     int number(const json& in, const std::string& at, int low, int high) {
         if (failed())
             return 0;
-        if (!in.is_number_integer() || in.get<long long>() < low || in.get<long long>() > high) {
+        // (A number past what a signed 64-bit field holds is read unsigned: it would wrap round.)
+        const bool whole =
+            in.is_number_unsigned()
+                ? in.get<unsigned long long>() <= static_cast<unsigned long long>(std::max(high, 0)) &&
+                      (low <= 0 || in.get<unsigned long long>() >= static_cast<unsigned long long>(low))
+                : in.is_number_integer() && in.get<long long>() >= low && in.get<long long>() <= high;
+        if (!whole) {
             refuse(at, "must be a whole number from " + std::to_string(low) + " to " +
                            std::to_string(high));
             return 0;
