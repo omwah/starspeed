@@ -226,6 +226,17 @@ TEST(fight_numbers, a_bad_file_is_refused_naming_the_file_and_the_place_and_chan
         data, common::fight_file, "{\"gun_speed\": 3, \"x\": \"" + std::string(9000, 'a') + "\"}"));
 }
 
+TEST(fight_numbers, a_throw_back_is_no_longer_than_the_frames_it_is_counted_in_can_hold) {
+    // (A throw lasts `frame_ticks * bounce_ticks` frames, held in a byte: the largest frame is 20
+    // ticks.)
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(data, common::fight_file, R"({"bounce_ticks": 6})"));
+    EXPECT_LE(20 * data.fight_numbers.bounce_ticks, 127);
+    const auto refused = common::add_game_data(data, common::fight_file, R"({"bounce_ticks": 7})");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("bounce_ticks"), std::string::npos);
+}
+
 TEST(fight_numbers, a_mod_cannot_change_the_numbers) {
     hooks::game_data data;
     const auto refused = common::add_mod_data(data, common::fight_file, R"({"gun_speed": 320})");

@@ -240,10 +240,10 @@
       "maximum": 32767
     },
     "bounce_ticks": {
-      "description": "Frames' ticks a craft is thrown back for (original games: 2).",
+      "description": "Frames' ticks a craft is thrown back for (original games: 2). At most 6, so that it times the largest frame of ticks (20) and still fits the 127 frames a throw may last.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 16
+      "maximum": 6
     },
     "bump_damage_shift": {
       "description": "A bump costs the craft its hull shifted right by this (original games: 1).",

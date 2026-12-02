@@ -49,7 +49,7 @@ constexpr std::array fields = std::to_array<fight_number_field>({
     {"craft_check_radius", &fight_numbers::craft_check_radius, 1, 32767},
     {"halt_hull", &fight_numbers::halt_hull, 0, 32767},
     {"halt_damage", &fight_numbers::halt_damage, 0, 32767},
-    {"bounce_ticks", &fight_numbers::bounce_ticks, 1, 16},
+    {"bounce_ticks", &fight_numbers::bounce_ticks, 1, 6},
     {"bump_damage_shift", &fight_numbers::bump_damage_shift, 0, 15},
     {"player_struck_radius", &fight_numbers::player_struck_radius, 1, 32767},
     {"heavy_hit", &fight_numbers::heavy_hit, 0, 32767},
