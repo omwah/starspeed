@@ -4,6 +4,7 @@
 #include "platform/codes.h"
 #ifdef STARSPEED_HAVE_GPU
 #include "platform/sdl_gpu.h"
+#include "platform/window_size.h"
 #endif
 
 #include <SDL3/SDL.h>
@@ -150,8 +151,8 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
 #endif
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
-    i.window = SDL_CreateWindow(c.title.c_str(), c.logical_width * c.scale,
-                                c.logical_height * c.scale, flags);
+    const auto extent = window_size(c.logical_width, c.logical_height, c.scale, c.percent);
+    i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
     if (!i.make_renderer())
@@ -345,11 +346,21 @@ void sdl_platform::set_volume(double volume) {
     impl_->volume.store(static_cast<float>(volume < 0 ? 0 : volume > 1 ? 1 : volume));
 }
 
-void sdl_platform::set_window(int scale, bool fullscreen) {
+void sdl_platform::set_window(int scale, bool fullscreen, int percent) {
     auto& i = *impl_;
     SDL_SetWindowFullscreen(i.window, fullscreen);
-    if (!fullscreen)
-        SDL_SetWindowSize(i.window, i.logical_w * scale, i.logical_h * scale);
+    if (!fullscreen) {
+        const auto extent = window_size(i.logical_w, i.logical_h, scale, percent);
+        SDL_SetWindowSize(i.window, extent.width, extent.height);
+    }
+}
+
+int sdl_platform::largest_percent() const {
+    const auto& i = *impl_;
+    SDL_Rect room{};
+    if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(i.window), &room))
+        return 100;
+    return platform::largest_percent(i.logical_w, i.logical_h, room.w, room.h);
 }
 
 int sdl_platform::largest_scale() const {

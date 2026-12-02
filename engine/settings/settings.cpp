@@ -62,6 +62,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     core::result<void> r;
     if (!(r = read(t, "video", "scale", s.video.scale)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "window_percent", s.video.window_percent)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "video", "fullscreen", s.video.fullscreen)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "detail", s.video.detail)))
@@ -91,6 +93,10 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
     if (s.video.scale < 1 || s.video.scale > 16) {
         return fail(errc::invalid, "settings: [video] scale must be 1..16");
+    }
+    if (s.video.window_percent != 0 &&
+        (s.video.window_percent < 25 || s.video.window_percent > 400)) {
+        return fail(errc::invalid, "settings: [video] window_percent must be 25..400");
     }
     if (s.video.detail < 1 || s.video.detail > 3) {
         return fail(errc::invalid, "settings: [video] detail must be 1..3");
@@ -153,9 +159,13 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
 std::string to_toml(const settings& s) {
     toml::table t;
-    t.insert("video", toml::table{{"scale", s.video.scale},
-                                  {"fullscreen", s.video.fullscreen},
-                                  {"detail", s.video.detail}});
+    toml::table video{
+        {"scale", s.video.scale}, {"fullscreen", s.video.fullscreen}, {"detail", s.video.detail}};
+    // (Only a game that names its own size has a percent: the file of the original games is as it
+    // was.)
+    if (s.video.window_percent != 0)
+        video.insert("window_percent", s.video.window_percent);
+    t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},
                                   {"effects", s.audio.effects},

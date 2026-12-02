@@ -93,3 +93,25 @@ TEST_F(platform_headless, plays_in_silence_without_an_audio_device) {
     (*none)->set_audio_source(&src);
     (*none)->set_audio_source(nullptr);
 }
+
+TEST_F(platform_headless, shows_pictures_of_a_games_own_size_whole_whatever_the_window) {
+    platform::platform_config config;
+    config.logical_width = 1920;
+    config.logical_height = 1080;
+    config.percent = 50;
+    config.sound = false;
+    auto p = platform::sdl_platform::create(config);
+    ASSERT_TRUE(p) << p.error().message;
+    EXPECT_GE((*p)->largest_percent(), 1);
+    EXPECT_LE((*p)->largest_percent(), 400);
+    for (const int width : {960, 1920}) {
+        content::image frame;
+        frame.width = width;
+        frame.height = width * 9 / 16;
+        frame.pixels.assign(static_cast<std::size_t>(frame.width) * frame.height * 4, 200);
+        frame.format = content::pixel_format::rgba8;
+        EXPECT_TRUE((*p)->present(frame)) << width;
+    }
+    (*p)->set_window(1, false, 75);
+    (*p)->set_window(1, false, 0);
+}

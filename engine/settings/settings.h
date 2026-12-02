@@ -16,6 +16,10 @@ namespace starspeed::settings {
 ///
 ///     [video]
 ///     scale = 3              # window size as a multiple of 320x200
+///     window_percent = 50    # a game that names its own picture size (not 320x200) is shown at
+///     this percent of it, 25 .. 400
+///                            # (left out: the window's size is `scale`; the original games always
+///                            use `scale`)
 ///     fullscreen = false
 ///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
 ///
@@ -31,18 +35,21 @@ namespace starspeed::settings {
 ///     tick_rate = 70         # ticks per second; 70 matches the original
 ///
 ///     [controls]
-///     flight = "original"    # the control layer of the fights: "original" or "quick" (--flight-controls overrides it)
-///     mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns under the "quick" layer
-///     airplane = false       # up and down steering turned round
+///     flight = "original"    # the control layer of the fights: "original" or "quick"
+///     (--flight-controls overrides it) mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns
+///     under the "quick" layer airplane = false       # up and down steering turned round
 ///
 ///     [mods]
-///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the manifests
+///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the
+///     manifests
 ///
 ///     [bindings]             # overrides; unlisted actions keep the game's defaults
 ///     "flight.fire" = ["key:f", "pad:south"]   # action names: docs/controls.md
 struct settings {
     struct {
         int scale = 3;
+        int window_percent =
+            0; ///< 0: the window is `scale` times the picture's size; else that percent of it
         bool fullscreen = false;
         int detail = 3;
     } video;

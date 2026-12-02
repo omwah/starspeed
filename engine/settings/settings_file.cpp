@@ -179,6 +179,8 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     };
     const auto wide = [](int v) { return static_cast<std::int64_t>(v); };
     compare("video", "scale", wide(before.video.scale), wide(after.video.scale));
+    compare("video", "window_percent", wide(before.video.window_percent),
+            wide(after.video.window_percent));
     compare("video", "fullscreen", before.video.fullscreen, after.video.fullscreen);
     compare("video", "detail", wide(before.video.detail), wide(after.video.detail));
     compare("audio", "volume", before.audio.volume, after.audio.volume);

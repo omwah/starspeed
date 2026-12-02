@@ -1,6 +1,7 @@
 #include "content/convert.h"
 #include "games/common/ui/ui.h"
 #include "platform/codes.h"
+#include "platform/window_size.h"
 
 #include <gtest/gtest.h>
 #include <set>
@@ -101,4 +102,28 @@ TEST(to_rgba, passes_rgba_through_and_rejects_bad_sizes) {
     EXPECT_EQ(content::to_rgba(i)->pixels, i.pixels);
     i.pixels.pop_back();
     EXPECT_FALSE(content::to_rgba(i));
+}
+
+TEST(window_size,
+     the_originals_windows_are_whole_multiples_of_320_by_200_whatever_percent_is_unused) {
+    for (int scale = 1; scale <= 8; ++scale)
+        EXPECT_EQ(platform::window_size(320, 200, scale, 0),
+                  (platform::window_extent{320 * scale, 200 * scale}));
+}
+
+TEST(window_size, a_percent_takes_the_place_of_the_scale_and_rounds_to_a_pixel) {
+    EXPECT_EQ(platform::window_size(1920, 1080, 3, 50), (platform::window_extent{960, 540}));
+    EXPECT_EQ(platform::window_size(1920, 1080, 1, 100), (platform::window_extent{1920, 1080}));
+    EXPECT_EQ(platform::window_size(1920, 1080, 3, 75), (platform::window_extent{1440, 810}));
+    EXPECT_EQ(platform::window_size(1000, 563, 1, 25), (platform::window_extent{250, 141}));
+    EXPECT_EQ(platform::window_size(1, 1, 1, 25), (platform::window_extent{1, 1}));
+}
+
+TEST(window_size, the_largest_percent_is_what_the_room_holds_in_the_shape_of_the_picture) {
+    EXPECT_EQ(platform::largest_percent(1920, 1080, 1920, 1080), 100);
+    EXPECT_EQ(platform::largest_percent(1920, 1080, 1280, 1000), 66); // (width limits)
+    EXPECT_EQ(platform::largest_percent(1920, 1080, 3840, 540), 50);  // (height limits)
+    EXPECT_EQ(platform::largest_percent(1920, 1080, 10, 10), 1);
+    EXPECT_EQ(platform::largest_percent(320, 200, 9999, 9999), 400);
+    EXPECT_EQ(platform::largest_percent(0, 0, 100, 100), 1);
 }

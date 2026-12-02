@@ -130,6 +130,8 @@ written by hand:
 
     [video]
     scale = 3              # window size as a multiple of 320x200 (1 to 16)
+    window_percent = 50    # only for a game made of files that names its own picture size: the window as a percent
+                           # of that size (25 to 400), in place of `scale`
     fullscreen = false
     detail = 3             # graphics detail in a fight (Alt-D): 3 Full; 2 Still Target (the chosen
                            # target is shown still); 1 Simple Ships (and ships in simpler shapes)

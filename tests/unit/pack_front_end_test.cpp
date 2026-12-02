@@ -489,3 +489,40 @@ TEST(pack_front_end, a_bad_layout_of_the_window_pages_stops_the_game_naming_the_
             << started.message();
     }
 }
+
+TEST(pack_front_end, the_settings_offer_a_window_in_percent_to_a_game_that_names_its_own_size) {
+    for (const int largest : {0, 130}) {
+        const auto dir = fresh_dir("starspeed_pack_front_window_size_test");
+        pack_run run(dir, laid_out_pages());
+        const auto kept = std::make_shared<games::preferences>(settings::settings{});
+        kept->set_largest_percent(largest); // (0: the game does not name a size)
+        run.before_front = [&] { run.game->set_preferences(kept); };
+        ASSERT_TRUE(run.start());
+        run.press("key:space");
+        ASSERT_EQ(run.on_display(), "main_menu");
+        run.press("key:down"); // (past New game: Load game cannot be chosen while there are no
+                               // saved games)
+        run.press("key:return");
+        ASSERT_EQ(run.on_display(), "settings");
+        for (int i = 0; i < 3; ++i)
+            run.press("key:down"); // (Controls, Keys, Sound, then Display)
+        run.press("key:return");
+        ASSERT_EQ(run.on_display(), "settings");
+        if (largest == 0) {
+            run.press("key:right");
+            EXPECT_EQ(kept->values().video.scale, 4)
+                << "a multiple of 320 x 200, as the original games'";
+            EXPECT_EQ(kept->values().video.window_percent, 0);
+            continue;
+        }
+        // (Half is the size in force until one is chosen; the steps go up to what the screen holds,
+        // then round.)
+        for (const int want : {75, 100, 125, 25, 50}) {
+            run.press("key:right");
+            EXPECT_EQ(kept->values().video.window_percent, want);
+        }
+        run.press("key:left");
+        EXPECT_EQ(kept->values().video.window_percent, 25);
+        EXPECT_EQ(kept->values().video.scale, 3) << "the multiple of 320 x 200 is left alone";
+    }
+}

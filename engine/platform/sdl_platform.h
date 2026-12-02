@@ -20,6 +20,8 @@ struct platform_config {
         core::layout_space::default_width; ///< the game's own size, which windows are multiples of
     int logical_height = core::layout_space::default_height;
     int scale = 3; ///< initial window size as a multiple of the game's size
+    int percent =
+        0; ///< above 0: the window is this percent of the game's size instead (see `window_size.h`)
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
@@ -67,12 +69,16 @@ public:
     void set_audio_source(audio::audio_source* source);
     void set_volume(double volume);
 
-    /// Sizes the window to `scale` times the logical size (kept for when it leaves full screen), and enters or
-    /// leaves full screen.
-    void set_window(int scale, bool fullscreen);
+    /// Sizes the window to `scale` times the logical size, or to `percent` of it if that is above 0
+    /// (kept for when it leaves full screen), and enters or leaves full screen. The picture is
+    /// shown whole in the window with bars where the shapes differ, whatever the size.
+    void set_window(int scale, bool fullscreen, int percent = 0);
 
     /// The largest such scale whose window fits on the window's display (at least 1).
     int largest_scale() const;
+    /// The largest percent of the logical size whose window fits on the window's display (1 to
+    /// 400).
+    int largest_percent() const;
 
     /// The GPU, if one was asked for and could be had (null otherwise). Once the device is lost
     /// it says so (`lost()`), and the window is presented without it. It may be held past the

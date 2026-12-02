@@ -193,3 +193,33 @@ TEST(settings_file, it_is_made_when_first_changed_and_never_overwritten_when_it_
     EXPECT_EQ(contents(), "not toml =");
     fs::remove_all(folder);
 }
+
+TEST(settings, a_window_size_in_percent_is_read_checked_and_written_only_when_there_is_one) {
+    EXPECT_EQ(parse_settings("")->video.window_percent, 0);
+    EXPECT_EQ(parse_settings("[video]\nwindow_percent = 75")->video.window_percent, 75);
+    for (const char* bad : {"[video]\nwindow_percent = 24", "[video]\nwindow_percent = 401",
+                            "[video]\nwindow_percent = -50", "[video]\nwindow_percent = 'half'"})
+        EXPECT_FALSE(parse_settings(bad)) << bad;
+    // (The file of the original games is as it was: no key unless a game that names its own size
+    // set it.)
+    settings s;
+    EXPECT_EQ(to_toml(s).find("window_percent"), std::string::npos);
+    s.video.window_percent = 150;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.window_percent, 150);
+}
+
+TEST(settings_file, a_window_size_in_percent_is_written_into_the_file_when_it_changes) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto after = *before;
+    after.video.window_percent = 125;
+    const auto made = edit_settings(text, *before, after);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto back = parse_settings(*made);
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.window_percent, 125);
+    EXPECT_EQ(back->video.scale, 4);
+}

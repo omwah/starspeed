@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <utility>
+#include <vector>
 
 /// The Settings pages: the port's own, in the look of the original's menus. Every choice takes effect, and is
 /// written to the settings file, as it is made.
@@ -53,6 +56,16 @@ void bind(const ui::action_registry& known, settings::settings& s, const std::st
         s.binding_overrides.erase(action);
     else
         s.binding_overrides.set(action, std::move(codes));
+}
+
+/// The window sizes a game that names its own picture size offers, in percent of it, up to what the
+/// screen holds (the smallest always).
+std::vector<int> window_percents(int largest) {
+    std::vector<int> out;
+    for (const int step : {25, 50, 75, 100, 125, 150, 200, 300, 400})
+        if (out.empty() || step <= largest)
+            out.push_back(step);
+    return out;
 }
 
 /// The next of `count` values from `at`, going round.
@@ -224,17 +237,48 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         };
     }));
     top.push_back(page("Display", [this] {
+        // (A game that names its own picture size has a window that is a percent of it; the
+        // originals' is a multiple of 320 x 200.)
+        settings_line size = {
+            [](const settings::settings& s) {
+                return "Window size: x" + std::to_string(s.video.scale);
+            },
+            [kept = preferences_](settings::settings& s, int way) {
+                const int largest = std::max(1, kept->largest_scale());
+                s.video.scale = round_about(std::min(s.video.scale, largest) - 1, way, largest) + 1;
+            }};
+        if (preferences_->largest_percent() > 0)
+            size = {[](const settings::settings& s) {
+                        return "Window size: " +
+                               std::to_string(s.video.window_percent > 0 ? s.video.window_percent
+                                                                         : 50) +
+                               "%";
+                    },
+                    [kept = preferences_](settings::settings& s, int way) {
+                        const auto sizes = window_percents(kept->largest_percent());
+                        const int now = s.video.window_percent > 0 ? s.video.window_percent : 50;
+                        // (The step the size is at, or the largest one below it.)
+                        int at = 0;
+                        for (std::size_t i = 0; i < sizes.size(); ++i)
+                            if (sizes[i] <= now)
+                                at = static_cast<int>(i);
+                        s.video.window_percent = sizes[static_cast<std::size_t>(
+                            round_about(at, way, static_cast<int>(sizes.size())))];
+                    }};
         return std::vector<settings_line>{
-            {[](const settings::settings& s) { return "Window size: x" + std::to_string(s.video.scale); },
-             [kept = preferences_](settings::settings& s, int way) {
-                 const int largest = std::max(1, kept->largest_scale());
-                 s.video.scale = round_about(std::min(s.video.scale, largest) - 1, way, largest) + 1;
-             }},
-            {[](const settings::settings& s) { return "Full screen: " + on_off(s.video.fullscreen); },
+            std::move(size),
+            {[](const settings::settings& s) {
+                 return "Full screen: " + on_off(s.video.fullscreen);
+             },
              [](settings::settings& s, int) { s.video.fullscreen = !s.video.fullscreen; }},
-            {[](const settings::settings& s) { return "Detail: " + std::string(screens::detail_name(s.video.detail)); },
-             [](settings::settings& s, int way) { s.video.detail = round_about(s.video.detail - 1, way, 3) + 1; },
-             {}, -1},
+            {[](const settings::settings& s) {
+                 return "Detail: " + std::string(screens::detail_name(s.video.detail));
+             },
+             [](settings::settings& s, int way) {
+                 s.video.detail = round_about(s.video.detail - 1, way, 3) + 1;
+             },
+             {},
+             -1},
         };
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)
