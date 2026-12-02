@@ -151,8 +151,10 @@ def make_face(face):
         x0, y0 = (g % COLUMNS) * cell_w, (g // COLUMNS) * cell_h
         cell = ink[y0:y0 + cell_h, x0:x0 + cell_w]
         assert not cell[:, -1].any() and not cell[0].any() and not cell[-1].any(), "glyph %r touches its cell's edge" % chr(32 + g)
+    # The screens draw a font's `height` rows and add its `descender` rows only when asked, which they
+    # do not, so the tails of g, p and y would be lost: the record gives every row as `height`.
     record = {"atlas": face["atlas"], "first_char": 32, "glyphs": 95, "cell_width": cell_w, "cell_height": cell_h,
-              "height": height, "descender": descender, "spacing": 0, "fixed_width": 0, "detail": face["detail"],
+              "height": height + descender, "descender": 0, "spacing": 0, "fixed_width": 0, "detail": face["detail"],
               "widths": widths}
     return ink, record
 

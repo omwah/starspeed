@@ -30,13 +30,10 @@ def main():
         written = json.load(f)
     with open(os.path.join(HERE, "ships_colours.json"), encoding="utf-8") as f:
         colours = json.load(f)["colours"]
-    palette = os.path.join(HERE, "palette.json")
-    if os.path.exists(palette):
-        with open(palette, encoding="utf-8") as f:
-            named = json.load(f)
-        named = named.get("colours", named)
-        colours = {k: named[k] if isinstance(named.get(k), str) else v for k, v in colours.items()}
     failures = []
+    # (Every colour is an entry of the shared palette: tools/colours.py --check.)
+    if subprocess.run([sys.executable, os.path.join(HERE, "colours.py"), "--check"], capture_output=True).returncode:
+        failures.append("the colours of ships_colours.json are not the palette's: run tools/colours.py")
     if list(written["ships"]) != NAMES:
         failures.append("ships.json does not list exactly the nine models in order")
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")))

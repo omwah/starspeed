@@ -34,9 +34,11 @@ afresh (`settle`), and it always builds all nine in the same order, keeping only
 ## Colours
 
 `tools/ships_colours.json` holds the twenty base colours, one flat material each (no metal, full roughness), named
-by its key (`orrow_iron`, `sesh_sail`, ...). When `tools/palette.json` exists and has a colour of the same key
-(at the top level or under `colours`, as `"#rrggbb"`), that value is used instead. It did not exist when these were
-built, so the colours here are this area's own choice and are to be reconciled with the palette.
+by its key (`orrow_iron`, `sesh_sail`, ...). Each is an entry of the shared palette (`tools/palette.json`, entries 1
+to 224), named in the file's `entries`: `python3 tools/colours.py` sets every colour to the nearest entry (in Oklab)
+among the ramps its fleet may use, and `python3 tools/colours.py --check` (which `check_models.py` runs) fails if one
+is not the entry it names. The models were rebuilt with these colours; the shapes, `content/ships.json` and the
+boxes did not change.
 
 The colour written as a material's base colour is the display value (the hex value over 255), with no conversion
 to linear light, because the game's flat painter uses the base colour as it stands. A viewer that follows the

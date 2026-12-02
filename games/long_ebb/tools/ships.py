@@ -5,8 +5,8 @@ Run inside Blender:
     blender --background --factory-startup --python tools/ships.py -- [name ...]
 
 With no names every model is built. Writes models/<name>.glb and content/ships.json beside this
-script's directory. Colours come from tools/palette.json when it has every colour asked for, and
-from tools/ships_colours.json otherwise.
+script's directory. Colours come from tools/ships_colours.json, each of them an entry of
+tools/palette.json (tools/colours.py makes it so and checks it).
 
 Conventions, the same for every model (see tools/models.md):
   1 unit is 1 metre; +Y is up; +Z is forward (the nose); +X is the left; the origin is the
@@ -382,14 +382,6 @@ def volume_and_centre(points, faces):
 def load_colours():
     with open(os.path.join(HERE, "ships_colours.json"), encoding="utf-8") as f:
         colours = dict(json.load(f)["colours"])
-    palette = os.path.join(HERE, "palette.json")
-    if os.path.exists(palette):
-        with open(palette, encoding="utf-8") as f:
-            named = json.load(f)
-        named = named.get("colours", named) if isinstance(named, dict) else {}
-        for key in colours:
-            if isinstance(named.get(key), str):
-                colours[key] = named[key]
     return {k: tuple(int(v[i:i + 2], 16) / 255.0 for i in (1, 3, 5)) for k, v in colours.items()}
 
 

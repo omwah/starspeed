@@ -1,5 +1,5 @@
 # The pictures, scenes and fonts of the game: what makes each, and its hash.
-# Written by tools/pictures_ledger.py; checked by tools/check_ledger.py pictures.
+# Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.
 area = "pictures"
 directories = ["pictures", "scenes", "fonts"]
 
@@ -303,7 +303,7 @@ path = "fonts/body.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "efbd37018f4ac909d828e40b188e8c56b7056ebf51ece844087c7b6d7a4197d1"
+sha256 = "c1bed8659b375bbba7b671131e9d44e04abf5abffa0d7dc0c05899d7025de16c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -311,7 +311,7 @@ path = "fonts/talk.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "c2c7cf11555998efaf8c22418964183c251622ebe4f7bc7cd9c1a0036667d382"
+sha256 = "126e5783986aaba120810657265ab0442476f9b7b9eeebc92b20be94535883bb"
 licence = "CC0-1.0"
 
 [[file]]
