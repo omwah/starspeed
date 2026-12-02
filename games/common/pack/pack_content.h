@@ -35,6 +35,8 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///  - `fonts/<name>.json`: a list of the measures of fonts, each with its `atlas`, the name of its
 ///  picture in `fonts`
 ///    (see `read_font_atlas`);
+///  - `words/<speaker>.json`: what a speaker says, asked for by a conversation graph's `bin` (see
+///    `read_dialogue_json`);
 ///  - `pictures/<name>.png`: a picture, with its own palette if it is a palette picture;
 ///  - `layouts/<screen>.json`: the layout records of its screens, each read by its own reader:
 ///    `layouts/chart.json` (the star chart, see `read_chart_layout`), `layouts/cockpit.json` (the

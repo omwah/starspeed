@@ -78,5 +78,5 @@ clear.
 ## What a pack cannot do yet
 
 A pack's catalogue offers `talk` only when it gives this layout, a `talk` font and the picture `talk.buttons`. A
-conversation also needs a species' dialogue and scene, which a pack cannot give yet, so a pack's game does not reach
+conversation also needs a species' scene, which a pack cannot give yet (its words it can: see [the words](dialogue.md)), so a pack's game does not reach
 one.

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dialogue words",
+  "description": "What a speaker says and what the player can answer, in a pack's words/<speaker>.json. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["labels", "nodes"],
+  "properties": {
+    "speaker": {"description": "The speaker's name (for the reader of the file; not used).", "type": "string"},
+    "species": {"description": "The speaker's number (not used).", "type": "integer", "minimum": 0, "maximum": 1000},
+    "face": {"description": "The speaker's talk face (not used).", "type": "integer", "minimum": 0, "maximum": 1000},
+    "labels": {
+      "description": "What the player can say, one text each, in printable ASCII. A node's choices name these by their place or their text.",
+      "type": "array", "maxItems": 1024,
+      "items": {"type": "string", "pattern": "^[ -~]*$"}
+    },
+    "nodes": {
+      "type": "array", "minItems": 1, "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prose"],
+        "properties": {
+          "name": {"description": "The node's name (not used).", "type": "string"},
+          "prose": {
+            "description": "What is said: a text, or its lines (joined by carriage returns).",
+            "oneOf": [
+              {"type": "string", "pattern": "^[ -~\\r]*$"},
+              {"type": "array", "items": {"type": "string", "pattern": "^[ -~]*$"}}
+            ]
+          },
+          "left": {
+            "description": "The left-hand choices (at most the translator's places for them, never more than 6): each a label's place or text. May be left out where the conversation's graph gives them.",
+            "type": "array", "maxItems": 6,
+            "items": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "string"}]}
+          },
+          "right": {
+            "description": "The right-hand buttons (at most 2), each a label's place or text.",
+            "type": "array", "maxItems": 2,
+            "items": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "string"}]}
+          }
+        }
+      }
+    }
+  }
+}

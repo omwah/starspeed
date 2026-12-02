@@ -8,6 +8,7 @@
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/chart_layout_json.h"
+#include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/supply/words_json.h"
@@ -438,8 +439,19 @@ public:
     bool has_cluster(int number) const override {
         return files_.exists("clusters/" + std::to_string(number) + ".json");
     }
-    std::optional<core::result<formats::dialog_bin>> dialogue(std::string_view) const override {
-        return std::nullopt;
+    /// What a speaker says, from the pack's JSON file of that name (`words/<speaker>.json`, see
+    /// `read_dialogue_json`): nothing if the pack has no such file.
+    std::optional<core::result<formats::dialog_bin>>
+    dialogue(std::string_view name) const override {
+        const std::string path(name);
+        if (!safe_path(path) || !path.starts_with("words/") || !path.ends_with(".json") ||
+            !files_.exists(path))
+            return std::nullopt;
+        const auto file = files_.read(path);
+        if (!file)
+            return core::result<formats::dialog_bin>(
+                core::fail(file.error().code, path + ": " + file.error().message));
+        return supply::read_dialogue_json(text_of(*file), path);
     }
     std::optional<std::vector<std::string>> text_pages(std::string_view) const override {
         return std::nullopt;
@@ -464,6 +476,23 @@ private:
                    return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
                           c == '_';
                });
+    }
+
+    /// A path of plain parts under the pack: parts of letters, digits, '.', '-' and '_', none
+    /// beginning with '.', joined by '/'.
+    static bool safe_path(std::string_view path) {
+        if (path.empty() || path.size() > 128)
+            return false;
+        std::size_t from = 0;
+        while (true) {
+            const auto to = path.find('/', from);
+            const auto part = path.substr(from, to == std::string_view::npos ? to : to - from);
+            if (!safe(part))
+                return false;
+            if (to == std::string_view::npos)
+                return true;
+            from = to + 1;
+        }
     }
 
     const vfs::vfs& files_;
