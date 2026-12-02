@@ -78,6 +78,13 @@ core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
 /// `rules/items.json`, which a game with `own_rules` must give too.
 core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& data);
 
+/// Gives `data` the layout of the pack's own `rules/species_fields.json` (the copy in the pack
+/// itself, not a mod's over it): the aliens its game has room for and the fields each keeps, by
+/// name. A pack without one has the original games' records, unless it has `own_rules` (set in
+/// `data` by `apply_pack_options`): then it must give one, and is refused naming the file if it
+/// does not.
+core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_data& data);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

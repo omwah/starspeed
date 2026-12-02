@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/species_fields.json",
+  "description": "A pack's own species and their fields. Experimental. A game without this file has the original games' records (29 bytes each, aliens from 2, the player's people 1). With it a game has no record or row positions: each field is a variable named species.<number>.<field>, kept to the range given. The file is read before the game's species.json, only from the pack itself (a mod cannot change it), and a game with own_rules must give it.",
+  "type": "object",
+  "required": ["aliens", "fields"],
+  "properties": {
+    "aliens": {
+      "description": "How many aliens the game has room for. They are numbered from 2 (the player's people are 1), so the highest number a species may have is aliens + 1.",
+      "type": "integer", "minimum": 1, "maximum": 64
+    },
+    "fields": {
+      "description": "What each alien keeps about itself, by name (small letters, digits and underscores, starting with a letter), each with the whole numbers it may hold.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["min", "max"],
+        "properties": {
+          "min": { "type": "integer", "minimum": -32768, "maximum": 32767 },
+          "max": { "type": "integer", "minimum": -32768, "maximum": 32767 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "saved_variables": {
+      "description": "The variables the conversations keep that a saved game of the original games holds in a field of its own, by that field; one left out is kept under a name of the program's.",
+      "type": "object",
+      "propertyNames": { "enum": ["byte_b", "byte_e", "byte_f", "long_h", "long_a"] },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    }
+  },
+  "additionalProperties": false
+}

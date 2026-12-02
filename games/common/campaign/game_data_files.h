@@ -27,6 +27,10 @@ inline constexpr std::string_view numbers_file = "rules/numbers.json";
 /// module of the program ships: a game without one has the original games' 23 items. A pack's game
 /// gives it at this path.
 inline constexpr std::string_view items_file = "rules/items.json";
+/// The data file that describes a game's own species and their fields (the aliens it has room for,
+/// each field's name and range), which no module of the program ships: a game without one has the
+/// original games' records. A pack's game gives it at this path.
+inline constexpr std::string_view species_fields_file = "rules/species_fields.json";
 
 /// The data files each game's module ships.
 inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
@@ -35,6 +39,7 @@ inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
 /// Adds a data file of this name to `data`. A species or cluster entry changes the fields it gives
 /// of the one with its number; a cluster's encounters and a species' prices are replaced whole;
 /// `game.json` changes the rules it names; `rules/numbers.json` sets the numbers it gives;
+/// `rules/species_fields.json` replaces the species' layout (and must come before the species);
 /// `rules/items.json` gives the list of items (before any prices); `cues.json` is the whole list of
 /// the game's sounds. Fails, changing nothing, on a name that is no data file, text that is not of
 /// the file's form, or a field that is not read.

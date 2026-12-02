@@ -15,7 +15,6 @@ constexpr int trap_harm = 10;           // what a tampered drive does to the shi
 constexpr std::size_t trap_words = 9;   // and which of a journey's lines says so
 constexpr std::size_t entering_words = 5, entering_unknown_words = 6; // the lines of an arrival
 constexpr std::size_t attacking_words = 3, unknown_attacking_words = 4; // and of an attack
-constexpr int met_field = 10;           // the byte of a species' record that says it has been met
 } // namespace
 
 ending_state campaign::ending_state_of_world() const {
@@ -37,8 +36,9 @@ ending_state campaign::ending_state_of_world() const {
         const auto& vars = world_.get<variables>(e);
         state.score = static_cast<std::int32_t>(vars.get("score.total"));
         for (std::size_t r = 0; r < 17; ++r)
-            treaty[r] = vars.get("treaty." + std::to_string(r + 2)) != 0 ||
-                        vars.get(treaty_variable(r)) != 0;
+            treaty[r] =
+                vars.get("treaty." + std::to_string(r + 2)) != 0 ||
+                vars.get(hooks::species_layout::named(static_cast<int>(r) + 2, "treaty")) != 0;
     }
     for (const auto e : world_.view<trade::ship_cargo>())
         for (std::size_t r = 0; r < 4; ++r)
@@ -605,8 +605,8 @@ std::unique_ptr<ui::screen> campaign::make_page_here() {
 bool campaign::treaty_with(int species) const {
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
-        const auto index = static_cast<std::size_t>(species - 2);
-        if (vars.get("treaty." + std::to_string(species)) != 0 || vars.get(treaty_variable(index)) != 0)
+        if (vars.get("treaty." + std::to_string(species)) != 0 ||
+            vars.get(hooks::species_layout::named(species, "treaty")) != 0)
             return true;
     }
     return false;
@@ -695,14 +695,15 @@ std::string campaign::arrival_words(entt::entity system) const {
     bool known = species == player_species ||
                  (species == no_species && info.trailer[2] != 0); // (an empty system once surveyed)
     for (const auto p : world_.view<variables>())
-        known = known || (is_alien(species) &&
-                          world_.get<variables>(p).get(species_field(species, met_field)) != 0);
+        known = known ||
+                (is_alien(species) &&
+                 world_.get<variables>(p).get(hooks::species_layout::named(species, "met")) != 0);
     return known ? travel_words(entering_words) + info.name : travel_words(entering_unknown_words);
 }
 
 std::string campaign::attack_words(int species) const {
     for (const auto p : world_.view<variables>())
-        if (world_.get<variables>(p).get(species_field(species, met_field)) != 0)
+        if (world_.get<variables>(p).get(hooks::species_layout::named(species, "met")) != 0)
             return screens::species_name(strings_, species) + travel_words(attacking_words);
     return travel_words(unknown_attacking_words);
 }
@@ -902,7 +903,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const bool attacks = travel_service().attacks(
             current_cluster_, met.species, data().attack_rule_of(current_cluster_, met.species),
             [&](int of, unsigned offset) {
-                const auto name = species_field(of, offset);
+                const auto name = data().layout.variable(of, offset);
                 return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
             },
             [this] { return static_cast<int>(rng_.next15()); });

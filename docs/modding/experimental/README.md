@@ -107,7 +107,8 @@ A fight asks these of a species:
 | `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |
 
 `starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
-the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
+the standing) or by the field's name: `{"starting_record": {"1": 12, "treaty": 1}}`. It is replaced as a whole. A game
+with [its own species' fields](packs.md#species-and-their-fields) names the fields and gives each a value within its range.
 
 `stock` names a rule the species take stock by, run in the order of their numbers: `brood`, `cicisbeo` and `fel` in
 Lightspeed, `event_brood`, `event_cicisbeo` and `event_fel` in Hyperspeed. A rule works on the species it is named
@@ -148,7 +149,7 @@ replaced as a whole. `what` is one of:
 | `always` | always | none |
 | `never` | never | none |
 | `chance` | when `chance` passes | `chance` |
-| `standing` | when a byte of the species' record, read from -128 to 127, passes the test, and then `chance` passes | `value`; `test` (`at_least`, the default, `above`, `equals`, `not_equals`); `offset` (the byte, 1 by default: the standing); `chance` |
+| `standing` | when a byte of the species' record, read from -128 to 127, passes the test, and then `chance` passes | `value`; `test` (`at_least`, the default, `above`, `equals`, `not_equals`); `field` (the field's name, or `offset`, the byte, 1 by default: the standing; a game with [its own species' fields](packs.md#species-and-their-fields) gives only `field`, and the field is read as the whole number it holds, with `value` within its range); `chance` |
 
 `chance` is `{"mask": 3, "accept": [0]}`: a random number is drawn, and passes when its bits under `mask` make one of
 the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes.

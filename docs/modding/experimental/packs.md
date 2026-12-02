@@ -95,6 +95,32 @@ rule and saying the game has not replaced it, as soon as the game reaches it. A 
 service and never calling what it wraps; one that calls it reaches the original. `campaign::inherited_rules()` lists, by
 name, the rules a started game still has as the originals', which is empty once a game has replaced them all.
 
+## Species and their fields
+
+*Experimental.* The original games keep each alien species in a record of 29 bytes with a row of 23 counters, the
+aliens numbered from 2, the player's people 1; a pack without `rules/species_fields.json` has those, and its
+`species.json` may name a record's bytes by position (`offset`, the keys of `starting_record`) or by the name the
+original games give them (`standing` at 1, `treaty` at 8, `met` at 10 and so on) with `field`.
+
+`rules/species_fields.json` ([schema](../schemas/species_fields.schema.json)) describes a game's own instead:
+
+    {"aliens": 3,
+     "fields": {"grievance": {"min": 0, "max": 24}, "treaty": {"min": 0, "max": 1}}}
+
+| Key | What it sets | Range |
+|---|---|---|
+| `aliens` | how many aliens the game has room for; they are numbered from 2, so no species may have a number past `aliens + 1` (the original games' room is 29) | 1 to 64 |
+| `fields` | what each alien keeps about itself, by name (small letters, digits and underscores), each with the `min` and `max` of the whole numbers it may hold | 1 to 64 fields, each bound from -32768 to 32767 |
+| `saved_variables` | optional: the variables the conversations keep that an original saved game holds in a field of its own (`byte_b`, `byte_e`, `byte_f`, `long_h`, `long_a`), by field | |
+
+A game with this file has no records, rows or positions: a field is the variable `species.<number>.<name>`.
+`species.json` then names the fields (`"field": "grievance"` in an attack rule of `what` `standing`, and the keys of
+`starting_record`) and may not use offsets; an attack rule compares the field as the whole number it holds, and every
+value it gives is refused if it lies outside the field's range. The file is read before the species and only from
+the pack itself, so a mod cannot change it. A file that is not an object, has a key that is not in the table, a
+value that is not a whole number in its range, a `min` above a `max`, a bad name or no field is refused, naming
+the file and the place. With `own_rules = true` the launcher also refuses a game that gives no such file.
+
 ## What a pack's files hold
 
 | Path | What it is | Schema |
@@ -106,6 +132,7 @@ name, the rules a started game still has as the originals', which is empty once 
 | `pictures/<name>.png` | a picture | |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
 | `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
+| `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |

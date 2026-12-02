@@ -4,6 +4,7 @@
 #include "games/common/campaign/encounters.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/hooks/species_layout.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/trade/rule_numbers.h"
 #include "games/common/trade/trade.h"
@@ -77,10 +78,6 @@ struct program_data {
     /// rule number, and no rule of the original games is used unless the game's modules replace it;
     /// reaching one stops the program.
     bool own_rules = false;
-    /// The variables the species' conversations keep that a saved game of the original holds in a
-    /// field of its own, by the field (`byte_b`, `byte_e`, `byte_f`, `long_h`, `long_a`). A field
-    /// left out is kept under a name of the program's.
-    std::map<std::string, std::string> saved_variables;
 };
 
 /// A game's data, as its module gives it. Not settled; it will hold more.
@@ -97,6 +94,10 @@ struct game_data {
     audio::cue_map cues; ///< what each of the game's sounds is (`cues.json`)
     front_options front;
     program_data program;
+    species_layout layout =
+        species_layout::original(); ///< how the speakers are numbered and what each keeps
+                                    ///< (`rules/species_fields.json`; the original games' without
+                                    ///< it)
     trade::rule_numbers numbers; ///< the tank, the craft store, the table's places and the starting
                                  ///< pods (`rules/numbers.json`)
     /// The items the game trades in (`rules/items.json`); the original games' list where it gives

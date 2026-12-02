@@ -48,7 +48,7 @@ T one_of(const json& value, const std::string& field, const std::pair<const char
     throw std::runtime_error("\"" + field + "\" must be one of " + all);
 }
 
-attack_rule read_attack_rule(const json& entry) {
+attack_rule read_attack_rule(const json& entry, const hooks::species_layout& layout) {
     using kind = attack_rule::kind;
     using compare = attack_rule::compare;
     if (!entry.is_object() || !entry.contains("what"))
@@ -62,17 +62,44 @@ attack_rule read_attack_rule(const json& entry) {
     attack_rule rule;
     rule.what = one_of(entry.at("what"), "what", kinds);
     if (rule.what == kind::standing)
-        fields_of(entry, "a rule of standing", {"what", "value"}, {"offset", "test", "chance"});
+        fields_of(entry, "a rule of standing", {"what", "value"},
+                  {"offset", "field", "test", "chance"});
     else if (rule.what == kind::chance)
         fields_of(entry, "a rule of chance", {"what", "chance"});
     else
         fields_of(entry, "a rule that is always or never", {"what"});
-    if (entry.contains("offset"))
-        rule.offset = static_cast<unsigned>(whole(entry.at("offset"), "offset", 0, static_cast<int>(record_size) - 1));
+    int least = -128, most = 127; // (what the byte of a record holds, read as a signed one)
+    if (entry.contains("offset") && entry.contains("field"))
+        throw std::runtime_error("a rule of standing gives \"offset\" or \"field\", not both");
+    if (entry.contains("offset")) {
+        if (!layout.positional)
+            throw std::runtime_error(
+                "the game's species have no positions: name \"field\" instead of \"offset\"");
+        rule.offset = static_cast<unsigned>(
+            whole(entry.at("offset"), "offset", 0, static_cast<int>(layout.record_size) - 1));
+    }
+    if (entry.contains("field")) {
+        const auto* f = entry.at("field").is_string()
+                            ? layout.field(entry.at("field").get<std::string>())
+                            : nullptr;
+        if (!f)
+            throw std::runtime_error("\"field\" must name a field of the game's species");
+        rule.offset = f->offset;
+        least = f->least, most = f->most;
+    }
+    if (!layout.positional) {
+        if (rule.what == kind::standing && !entry.contains("field"))
+            throw std::runtime_error("a rule of standing needs \"field\"");
+        rule.whole_values = true; // (a declared field is a whole number, not a byte)
+        if (rule.what == kind::standing)
+            least = layout.field_at(rule.offset)->least, most = layout.field_at(rule.offset)->most;
+        else
+            least = -32768, most = 32767;
+    }
     if (entry.contains("test"))
         rule.test = one_of(entry.at("test"), "test", tests);
     if (entry.contains("value"))
-        rule.value = whole(entry.at("value"), "value", -128, 127);
+        rule.value = whole(entry.at("value"), "value", least, most);
     if (entry.contains("chance")) {
         const auto& chance = entry.at("chance");
         fields_of(chance, "\"chance\"", {"mask", "accept"});
@@ -146,7 +173,8 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
 }
 
 /// Reads the fields an entry gives into `s`; the others stay as they are.
-void read_species(const json& entry, hooks::species_traits& s) {
+void read_species(const json& entry, hooks::species_traits& s,
+                  const hooks::species_layout& layout) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
             s.number = whole(value, key, 0, 1000000);
@@ -187,7 +215,7 @@ void read_species(const json& entry, hooks::species_traits& s) {
                 throw std::runtime_error("\"attacks\" must be an object");
             s.attacks.clear();
             for (const auto& [cluster, rule] : value.items())
-                s.attacks[cluster_key(cluster)] = read_attack_rule(rule);
+                s.attacks[cluster_key(cluster)] = read_attack_rule(rule, layout);
         } else if (key == "spared_base")
             s.spared_base = name_or_none(value, key);
         else if (key == "aftermath")
@@ -202,12 +230,24 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.starting_record.clear();
             for (const auto& [offset, byte] : value.items()) {
                 int at = -1;
-                const auto end = offset.data() + offset.size();
-                const auto read = std::from_chars(offset.data(), end, at);
-                if (read.ec != std::errc() || read.ptr != end || at < 0 ||
-                    at >= static_cast<int>(record_size))
-                    throw std::runtime_error("\"starting_record\" has no byte '" + offset + "'");
-                s.starting_record[at] = whole(byte, offset, 0, 255);
+                int least = 0, most = 255;
+                if (!layout.positional ||
+                    (!offset.empty() && (offset.front() < '0' || offset.front() > '9'))) {
+                    // (A field by its name; a game with no positions has no other way.)
+                    const auto* f = layout.field(offset);
+                    if (!f)
+                        throw std::runtime_error("\"starting_record\" has no field '" + offset +
+                                                 "'");
+                    at = static_cast<int>(f->offset), least = f->least, most = f->most;
+                } else {
+                    const auto end = offset.data() + offset.size();
+                    const auto read = std::from_chars(offset.data(), end, at);
+                    if (read.ec != std::errc() || read.ptr != end || at < 0 ||
+                        at >= static_cast<int>(layout.record_size))
+                        throw std::runtime_error("\"starting_record\" has no byte '" + offset +
+                                                 "'");
+                }
+                s.starting_record[at] = whole(byte, offset, least, most);
             }
         } else if (key == "rating") {
             if (!value.is_object())
@@ -232,11 +272,12 @@ void read_species(const json& entry, hooks::species_traits& s) {
     }
     if (!hooks::is_alien(s.number) || s.name.empty())
         throw std::runtime_error("a species needs a \"number\" from 2 and a \"name\"");
-    if (s.number > last_record_species) // (the world's variables hold no record for it)
-        throw std::runtime_error("no species can have a number past " + std::to_string(last_record_species));
+    if (s.number > layout.last_species()) // (the world's variables hold no record for it)
+        throw std::runtime_error("no species can have a number past " +
+                                 std::to_string(layout.last_species()));
 }
 
-void read_cluster(const json& entry, hooks::cluster_data& c) {
+void read_cluster(const json& entry, hooks::cluster_data& c, const hooks::species_layout& layout) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
             c.number = whole(value, key, 0, 1000000);
@@ -247,7 +288,7 @@ void read_cluster(const json& entry, hooks::cluster_data& c) {
             for (const auto& event : value)
                 c.events.push_back(name_of(event, key));
         } else if (key == "unlisted_attacks")
-            c.unlisted_attacks = read_attack_rule(value);
+            c.unlisted_attacks = read_attack_rule(value, layout);
         else
             throw std::runtime_error("the field \"" + key + "\" of a cluster is not read");
     }
@@ -407,8 +448,23 @@ void read_front(const json& entry, hooks::front_options& front) {
             *into = true_or_false(entry.at(key), key);
 }
 
+/// Names the variables the species' conversations keep that a saved game of the originals holds in
+/// a field of its own.
+void read_saved_variables(const json& names, std::map<std::string, std::string>& into) {
+    if (!names.is_object())
+        throw std::runtime_error("\"saved_variables\" must be an object of variable names");
+    for (const auto& [field, name] : names.items()) {
+        if (field != "byte_b" && field != "byte_e" && field != "byte_f" && field != "long_h" &&
+            field != "long_a")
+            throw std::runtime_error("\"saved_variables\" has no field \"" + field + "\"");
+        if (!name.is_string() || name.get<std::string>().empty())
+            throw std::runtime_error("\"saved_variables\" must name each variable");
+        into[field] = name.get<std::string>();
+    }
+}
+
 /// Sets what the object names of the program's own files.
-void read_program(const json& entry, hooks::program_data& program) {
+void read_program(const json& entry, hooks::program_data& program, hooks::species_layout& layout) {
     fields_of(entry, "\"program\"", {},
               {"conversations", "hit_box_table", "save_layout", "talks_carry_ship_stores",
                "stock_taken_everywhere", "fight_counts_in_rows", "saved_variables"});
@@ -418,19 +474,8 @@ void read_program(const json& entry, hooks::program_data& program) {
           std::pair{"fight_counts_in_rows", &program.fight_counts_in_rows}})
         if (entry.contains(key))
             *into = true_or_false(entry.at(key), key);
-    if (entry.contains("saved_variables")) {
-        const auto& names = entry.at("saved_variables");
-        if (!names.is_object())
-            throw std::runtime_error("\"saved_variables\" must be an object of variable names");
-        for (const auto& [field, name] : names.items()) {
-            if (field != "byte_b" && field != "byte_e" && field != "byte_f" && field != "long_h" &&
-                field != "long_a")
-                throw std::runtime_error("\"saved_variables\" has no field \"" + field + "\"");
-            if (!name.is_string() || name.get<std::string>().empty())
-                throw std::runtime_error("\"saved_variables\" must name each variable");
-            program.saved_variables[field] = name.get<std::string>();
-        }
-    }
+    if (entry.contains("saved_variables"))
+        read_saved_variables(entry.at("saved_variables"), layout.saved_variables);
     if (entry.contains("conversations"))
         program.conversations = name_of(entry.at("conversations"), "conversations");
     if (entry.contains("hit_box_table"))
@@ -473,6 +518,40 @@ void read_numbers(const json& entry, trade::rule_numbers& numbers) {
     }
 }
 
+/// Reads a game's own species and their fields (`rules/species_fields.json`) in place of the
+/// original games' layout: the aliens it has room for, and each field's name with its range. A
+/// game that gives this has no records, rows or positions.
+void read_species_fields(const json& entry, hooks::species_layout& layout) {
+    fields_of(entry, "the file", {"aliens", "fields"}, {"saved_variables"});
+    hooks::species_layout out;
+    out.positional = false;
+    out.record_size = out.row_size = 0;
+    out.saved_variables = layout.saved_variables;
+    out.aliens =
+        whole(entry.at("aliens"), "aliens", 1, hooks::species_layout::most_declared_aliens);
+    const auto& fields = entry.at("fields");
+    if (!fields.is_object() || fields.empty() ||
+        fields.size() > hooks::species_layout::most_declared_fields)
+        throw std::runtime_error("\"fields\" must be an object of 1 to " +
+                                 std::to_string(hooks::species_layout::most_declared_fields) +
+                                 " fields");
+    for (const auto& [name, range] : fields.items()) {
+        (void)name_of(name, "fields");
+        fields_of(range, ("the field \"" + name + "\"").c_str(), {"min", "max"});
+        hooks::species_field f;
+        f.name = name;
+        f.least = whole(range.at("min"), name + ".min", -32768, 32767);
+        f.most = whole(range.at("max"), name + ".max", -32768, 32767);
+        if (f.least > f.most)
+            throw std::runtime_error("the field \"" + name + "\" has a \"min\" above its \"max\"");
+        f.offset = static_cast<unsigned>(out.fields.size());
+        out.fields.push_back(std::move(f));
+    }
+    if (entry.contains("saved_variables"))
+        read_saved_variables(entry.at("saved_variables"), out.saved_variables);
+    layout = std::move(out);
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -482,7 +561,8 @@ int cluster_key(const std::string& key) {
 
 /// A cluster's table: `entry`'s fields over those of `beneath`. A cluster with no table must be
 /// given every one.
-encounter_table read_encounters(const json& entry, const encounter_table* beneath) {
+encounter_table read_encounters(const json& entry, const encounter_table* beneath,
+                                const hooks::species_layout& layout) {
     constexpr int most = 0x7fff; // (the numbers drawn are of 15 bits)
     if (beneath)
         fields_of(entry, "a cluster's encounters", {},
@@ -511,16 +591,18 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
         t.ranges.clear();
     for (const auto& r : ranges) {
         fields_of(r, "a range", {"low", "high", "species"});
-        t.ranges.push_back({whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
-                            whole(r.at("species"), "species", hooks::player_species + 1, last_record_species)});
+        t.ranges.push_back(
+            {whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
+             whole(r.at("species"), "species", hooks::player_species + 1, layout.last_species())});
         if (t.ranges.back().low >= t.ranges.back().high)
             throw std::runtime_error("a range's \"high\" must be more than its \"low\"");
     }
     if (entry.contains("default_species")) {
         const auto& d = entry.at("default_species");
         fields_of(d, "\"default_species\"", {"from", "species"});
-        t.default_species = {whole(d.at("from"), "from", 0, most),
-                             whole(d.at("species"), "species", hooks::player_species + 1, last_record_species)};
+        t.default_species = {
+            whole(d.at("from"), "from", 0, most),
+            whole(d.at("species"), "species", hooks::player_species + 1, layout.last_species())};
     }
     return t;
 }
@@ -594,6 +676,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
+    if (file == species_fields_file)
+        throw std::runtime_error("a mod cannot change the game's species' fields");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -616,7 +700,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             return;
         for (const auto& [key, value] : parsed.at(list).items()) {
             must_have_cluster(key);
-            const auto table = read_encounters(value, data.encounters_of(cluster_key(key)));
+            const auto table =
+                read_encounters(value, data.encounters_of(cluster_key(key)), data.layout);
             std::vector<int> met;
             for (const auto& r : table.ranges)
                 met.push_back(r.species);
@@ -694,17 +779,22 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
         hooks::game_data changed = data;
         const json parsed = json::parse(json_text);
         if (file == "species.json") {
-            merge(changed.species_list, parsed, "species", read_species);
+            merge(changed.species_list, parsed, "species",
+                  [&](const json& e, hooks::species_traits& t) {
+                      read_species(e, t, changed.layout);
+                  });
             keep_entries(changed, parsed.at("species"));
         } else if (file == "clusters.json")
-            merge(changed.clusters, parsed, "clusters", read_cluster);
+            merge(changed.clusters, parsed, "clusters", [&](const json& e, hooks::cluster_data& c) {
+                read_cluster(e, c, changed.layout);
+            });
         else if (file == "encounters.json") {
             fields_of(parsed, "the file", {"clusters"});
             if (!parsed.at("clusters").is_object())
                 throw std::runtime_error("\"clusters\" must be an object");
             for (const auto& [key, value] : parsed.at("clusters").items()) {
                 const int cluster = cluster_key(key);
-                auto table = read_encounters(value, changed.encounters_of(cluster));
+                auto table = read_encounters(value, changed.encounters_of(cluster), changed.layout);
                 changed.encounters[cluster] = std::move(table);
             }
         } else if (file == "prices.json") {
@@ -724,6 +814,12 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (json_text.size() > 4096)
                 throw std::runtime_error("the file is too long to be a list of numbers");
             read_numbers(parsed, changed.numbers);
+        } else if (file == species_fields_file) {
+            if (json_text.size() > 65536)
+                throw std::runtime_error("the file is too long to describe species");
+            if (!changed.species_list.empty())
+                throw std::runtime_error("it must be read before the species are");
+            read_species_fields(parsed, changed.layout);
         } else if (file == "cues.json") {
             auto cues = audio::cue_map::parse(json_text);
             if (!cues)
@@ -741,7 +837,7 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (parsed.contains("front"))
                 read_front(parsed.at("front"), changed.front);
             if (parsed.contains("program"))
-                read_program(parsed.at("program"), changed.program);
+                read_program(parsed.at("program"), changed.program, changed.layout);
             if (parsed.contains("talk")) {
                 fields_of(parsed.at("talk"), "\"talk\"", {}, {"panels_mended_var"});
                 if (parsed.at("talk").contains("panels_mended_var")) {

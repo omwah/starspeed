@@ -70,6 +70,18 @@ void forget_registered_world_fields() {
     l.renamed_tally.clear();
 }
 
+std::vector<std::pair<unsigned, std::string>> record_field_names() {
+    std::vector<std::pair<unsigned, std::string>> out;
+    const auto doc = nlohmann::json::parse(embedded_world_fields("layout"), nullptr, false);
+    if (!doc.is_object())
+        return out;
+    layout own;
+    read_into(own, doc);
+    for (const auto& [offset, name] : own.fields)
+        out.emplace_back(offset, name);
+    return out;
+}
+
 std::string state_field(unsigned position) {
     const auto& l = the_layout();
     if (const auto it = l.renamed.find(position); it != l.renamed.end())

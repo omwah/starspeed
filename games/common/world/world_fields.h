@@ -7,6 +7,8 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::common {
 
@@ -25,6 +27,10 @@ bool register_world_fields(std::string_view json_text);
 /// Takes back every name `register_world_fields` gave, leaving the build's own layout of the
 /// records and the rows.
 void forget_registered_world_fields();
+
+/// The names the build's own layout gives the bytes of a record, by byte, in the order of the
+/// bytes.
+std::vector<std::pair<unsigned, std::string>> record_field_names();
 
 /// The position of byte `offset` of species `species`'s record, counted from the first record's start.
 inline constexpr unsigned record_position(int species, unsigned offset) {

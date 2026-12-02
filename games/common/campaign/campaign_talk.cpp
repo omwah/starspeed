@@ -284,7 +284,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         auto& values = world_.get<variables>(player).values;
         species_bytes after(values);
         clamp_standings(after, data().last_species());
-        values[species_field(species, 10)] = 1;
+        values[hooks::species_layout::named(species, "met")] = 1;
         publish(hooks::talk_closed{species});
     });
     if (flow_after)
@@ -317,7 +317,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // (Some conversations never set the flag the original reads, and the port gives them none:
         // they always offer FIGHT.)
         if (!traits || !traits->flagless_in_clusters.contains(current_cluster_))
-            translator->fight_flag = treaty_variable(static_cast<std::size_t>(species - 2));
+            translator->fight_flag = hooks::species_layout::named(species, "treaty");
         translator->centred = shown.centred_translator;
         if (shown.translator_shows_standing) { // as the standing is when the talk opens
             auto seen = view();

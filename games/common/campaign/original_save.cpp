@@ -51,7 +51,7 @@ struct loose_field {
 };
 
 /// What a game names for a field of the saved game, else the program's own name for it.
-std::string saved_name(const hooks::program_data& program, const char* field) {
+std::string saved_name(const hooks::species_layout& program, const char* field) {
     const auto it = program.saved_variables.find(field);
     return it == program.saved_variables.end() ? std::string("saved.") + field : it->second;
 }
@@ -59,7 +59,7 @@ std::string saved_name(const hooks::program_data& program, const char* field) {
 /// The scores a saved game keeps from the last talk with a species that goes by how far the score
 /// has moved since (the game says which species').
 std::vector<std::pair<formats::original_save::field, std::string>>
-score_marks_of(const hooks::program_data& program) {
+score_marks_of(const hooks::species_layout& program) {
     return {
         {formats::original_save::long_h, saved_name(program, "long_h")},
         {formats::original_save::long_a, saved_name(program, "long_a")},
@@ -67,7 +67,7 @@ score_marks_of(const hooks::program_data& program) {
     };
 }
 
-std::vector<loose_field> loose_fields_of(const hooks::program_data& program) {
+std::vector<loose_field> loose_fields_of(const hooks::species_layout& program) {
     return {
         {formats::original_save::byte_a, {"saved.byte_a"}},
         {formats::original_save::byte_b, {saved_name(program, "byte_b")}},
@@ -205,8 +205,8 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         put(F::first_unknown, {static_cast<std::uint16_t>(travelling().space_position()[0])});
         put(F::second_unknown, {static_cast<std::uint16_t>(travelling().space_position()[1])});
         put(F::third_unknown, {static_cast<std::uint16_t>(travelling().space_position()[2])});
-        for (const auto& l : loose_fields_of(data().program)) // (what the species' conversations
-                                                              // have kept replaces the new game's)
+        for (const auto& l : loose_fields_of(data().layout)) // (what the species' conversations
+                                                             // have kept replaces the new game's)
             if (record_bytes.has(l.names[0]))
                 for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
                     saved.blocks[l.field].bytes[i] =
@@ -243,7 +243,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             }
         }
     }
-    for (const auto& [field, name] : score_marks_of(data().program))
+    for (const auto& [field, name] : score_marks_of(data().layout))
         formats::set_sav_dword(saved, field, static_cast<std::uint32_t>(vars[name]));
     for (const auto b : kept_blocks(saved.version))
         for (std::size_t i = 0; i < saved.blocks[b].bytes.size(); ++i)
@@ -318,7 +318,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     // (What the ship has scored since it last added up is added now: here the score is one number.)
     vars["score.total"] = static_cast<std::int64_t>(saved->dword(F::score)) +
                           static_cast<std::int16_t>(saved->word(F::score_pending));
-    for (const auto& [field, name] : score_marks_of(data().program))
+    for (const auto& [field, name] : score_marks_of(data().layout))
         vars[name] = static_cast<std::int32_t>(saved->dword(field));
     for (const auto b : kept_blocks(saved->version))
         for (std::size_t i = 0; i < saved->blocks[b].bytes.size(); ++i)
@@ -346,7 +346,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
         for (unsigned i = 0; i < 23; ++i)
             record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i),
                              saved->byte(F::species_records_b, r * 23 + i));
-    for (const auto& l : loose_fields_of(data().program))
+    for (const auto& l : loose_fields_of(data().layout))
         for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
             record_bytes.set(l.names[i], saved->byte(l.field, i));
     if (saved->version == 3) // (what the saved games of the first cluster have been given: every

@@ -114,7 +114,8 @@ bool species_attacks(const attack_rule& rule, int species, const std::function<i
     case attack_rule::kind::never:
         return false;
     case attack_rule::kind::standing: {
-        const int byte = static_cast<std::int8_t>(standing(species, rule.offset));
+        const int raw = standing(species, rule.offset);
+        const int byte = rule.whole_values ? raw : static_cast<std::int8_t>(raw);
         bool passes = false;
         switch (rule.test) {
         case attack_rule::compare::at_least: passes = byte >= rule.value; break;

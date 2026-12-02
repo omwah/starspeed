@@ -139,7 +139,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         const auto& vars = world_.get<variables>(e);
         if (data().traits(species))
             a.treaty = vars.get("treaty." + std::to_string(species)) != 0 ||
-                       vars.get(treaty_variable(static_cast<std::size_t>(species - 2))) != 0;
+                       vars.get(hooks::species_layout::named(species, "treaty")) != 0;
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;

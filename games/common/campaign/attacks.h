@@ -23,7 +23,10 @@ struct attack_rule {
     enum class compare { at_least, above, equals, not_equals };
 
     kind what = kind::always;
-    unsigned offset = 1; ///< the record's byte (1 is the standing)
+    unsigned offset =
+        1; ///< the record's byte (1 is the standing), or a declared field's place in its layout
+    bool whole_values =
+        false; ///< the field is read as the whole number it holds, not as a signed byte
     compare test = compare::at_least;
     int value = 0;
     draw_test chance; ///< drawn only after a test that passes
