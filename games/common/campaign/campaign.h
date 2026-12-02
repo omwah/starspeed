@@ -507,7 +507,7 @@ private:
     std::optional<screens::ship_view_screen::assets> ship_assets_;
     std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
     std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
-    std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, when the game's content has it
+    std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, if there is one
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
