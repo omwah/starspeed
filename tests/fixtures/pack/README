@@ -1,3 +1,4 @@
 A pack for the tests: the smallest game that reaches its chart, made of files, with a title sequence and menus.
-`fonts/body.png` is a font of patterns that depend on the character's code (nobody's lettering), made by
-`make_font.py` for the sizes in `body.json`; `pictures/title.png` is a frame and a cross, made by `make_title.py`.
+`fonts/body.png` is the printable ASCII of DejaVu Sans Mono drawn at 10 pixels in 8x12 cells by `make_font.py` for the
+sizes in `body.json`, so the pack's text can be read (the typeface's licence is in
+`fonts/LICENSE-DejaVu.txt`); `pictures/title.png` is a frame and a cross, made by `make_title.py`.

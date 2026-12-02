@@ -1,26 +1,18 @@
-# Makes fonts/body.png: 95 glyphs of 8x8 in 16 columns, each a pattern that depends on the character's code.
-import struct
+# Makes fonts/body.png: the 95 printable ASCII glyphs in 8x12 cells, 16 columns, drawn from a TrueType font at 10 pixels
+# with no smoothing, so each glyph is a hard-edged 1-bit shape. Usage: make_font.py <font.ttf> <out.png> (needs Pillow).
+# The font in the repository is DejaVu Sans Mono (see fonts/LICENSE-DejaVu.txt).
 import sys
-import zlib
 
-cell, cols, count = 8, 16, 95
+from PIL import Image, ImageDraw, ImageFont
+
+cell_w, cell_h, cols, count, size = 8, 12, 16, 95, 10
 rows = (count + cols - 1) // cols
-width, height = cell * cols, cell * rows
-pixels = [[0] * width for _ in range(height)]
+font = ImageFont.truetype(sys.argv[1], size)
+sheet = Image.new("P", (cell_w * cols, cell_h * rows), 0)
+sheet.putpalette([0, 0, 0, 255, 255, 255] + [0] * 762)
+pen = ImageDraw.Draw(sheet)
+pen.fontmode = "1"
 for g in range(count):
-    gx, gy = (g % cols) * cell, (g // cols) * cell
-    for y in range(7):
-        for x in range(6):
-            if (x in (0, 5) or y in (0, 6)) and g > 0 or ((x * 3 + y * 5 + g) % 4 == 0 and g > 0):
-                pixels[gy + y][gx + x] = 1
-
-
-def chunk(kind, data):
-    body = struct.pack(">I", len(data)) + kind + data
-    return body + struct.pack(">I", zlib.crc32(kind + data))
-
-
-raw = b"".join(b"\x00" + bytes(row) for row in pixels)
-png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)) +
-       chunk(b"PLTE", bytes([0, 0, 0, 255, 255, 255])) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
-open(sys.argv[1], "wb").write(png)
+    # The baseline sits 9 pixels down the cell, leaving three rows for the tails of g, j, p, q and y.
+    pen.text(((g % cols) * cell_w + 1, (g // cols) * cell_h + 9), chr(32 + g), font=font, fill=1, anchor="ls")
+sheet.save(sys.argv[2], optimize=True)
