@@ -15,10 +15,9 @@
 
 namespace starspeed::games::supply {
 
-/// The trading page: its two pictures' files, and what is placed and said on it (the pictures,
-/// colours and fonts of `page` are for whoever loads the files to fill).
+/// The trading page: its layout record (which names its pictures and fonts) and what is said on
+/// it (the pictures, colours and fonts of `page` are for whoever loads them to fill).
 struct trade_page_content {
-    std::string sheet, backdrop;
     screens::trade_page::assets page;
 };
 

@@ -1,0 +1,142 @@
+#pragma once
+// Where everything on the trading page goes: the page's layout record. A game's content gives it
+// (the original games' is their own values); a pack gives its own in `layouts/trade.json`.
+
+#include "core/layout.h"
+#include "render/renderer.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// A rectangle by its corners, as the page's tables give it.
+struct trade_page_cut {
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    friend constexpr bool operator==(const trade_page_cut&, const trade_page_cut&) = default;
+};
+/// A point.
+struct trade_page_place {
+    int x = 0, y = 0;
+    friend constexpr bool operator==(const trade_page_place&, const trade_page_place&) = default;
+};
+/// A click area and the number the tables give it.
+struct trade_page_button {
+    trade_page_cut area;
+    int number = 0;
+};
+
+/// The trading page's layout record: every place, size, piece of the sheet and colour the page is
+/// drawn and hit-tested with, in the units of its space.
+struct trade_page_layout {
+    /// A line from one end to the other.
+    struct segment {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    };
+    /// Words centred across `width` from `x`, their top at `y`.
+    struct centred {
+        int x = 0, y = 0, width = 0;
+    };
+    /// One of a game's fonts: the `index`th of those kept under `name`.
+    struct font_ref {
+        std::string name;
+        int index = 0;
+    };
+    /// Palette entries.
+    struct colour_set {
+        int background = 0;  ///< what the page is cleared to, and what a part of it is cleared to
+        int text = 0;        ///< words, lines and the frame of the value bar
+        int scroll_bar = 0;  ///< the filled part of a list's scroll bar
+        int shadow = 0;      ///< the shadow of a button's words
+        int button_text = 0; ///< a button's words
+        int mark = 0;        ///< the mark on the resting row (and what the blink swaps in a button)
+        int mark_alternate = 0; ///< the colour the mark blinks to
+        int panel = 0;          ///< the panel under the buttons, cleared over the page
+        int value_even = 0;     ///< the value marker's light when the two sides are worth the same
+        int value_short = 0;    ///< its light when what is offered is worth less than what is asked
+        int value_over = 0;     ///< its light when it is worth more
+    };
+    /// The pieces cut from the sheet (rectangles: x, y, width, height).
+    struct sheet_pieces {
+        render::rect button, marked_button, marker, bar;
+        /// The marked button in its other colour. Without it, it is the marked button with the two
+        /// mark colours swapped inside `blink_area` (a picture of palette entries); a sheet of RGBA
+        /// art draws it and names it here.
+        std::optional<render::rect> blinked_button;
+        render::rect blink_area; ///< inside the marked button
+    };
+    /// One of the lists' columns.
+    struct list_column {
+        render::rect clear;      ///< cleared before the rows are drawn
+        trade_page_place bar_at; ///< where the scroll bar's picture goes
+        render::rect
+            scroll; ///< the scroll bar's inside: filled from the top as far as the list is seen
+    };
+    /// A button's picture, words and their shadow, from the corner of its click area.
+    struct button_face {
+        trade_page_place picture, words, shadow;
+    };
+
+    core::layout_space space;
+    std::string sheet, backdrop; ///< the pictures, by name
+    font_ref label_font, button_font;
+    colour_set colours;
+    sheet_pieces pieces;
+
+    // The pictures of the 23 items.
+    std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet
+    std::vector<int> item_picture;       ///< which picture each item has
+
+    // The components page.
+    trade_page_place backdrop_at, title, species;
+    std::vector<segment> heading_lines;
+    int list_rows = 0;                                   ///< the rows each list shows
+    std::vector<trade_page_cut> left_slots, right_slots; ///< the lists' rows
+    list_column left_list, right_list;
+    trade_page_place list_text; ///< from a row's corner
+    std::vector<trade_page_place> offer_slots, request_slots;
+    segment table_line;
+    std::vector<trade_page_button> buttons; ///< the page's six, then the lists' four scroll arrows
+    std::vector<std::uint8_t>
+        button_moves; ///< where the arrows move the mark (see trade_page::button_toward)
+    button_face face;
+    trade_page_cut mark; ///< the box round the resting row, from its corner
+    centred caption;
+
+    // The value bar under the table.
+    struct value_bar_layout {
+        render::rect clear;
+        trade_page_cut frame; ///< its four sides
+        int marker_y = 0;
+        std::vector<int> marker_places; ///< across: 13, from more offered to more asked
+        render::rect light;             ///< the marker's light: x from the marker's place, y, size
+    } value_bar;
+
+    // The resources page, over the components page.
+    struct resources_layout {
+        render::rect clear, panel;
+        trade_page_place title, species;
+        std::vector<segment> lines;
+        render::rect left_clear, right_clear;
+        trade_page_place text; ///< a row's number, from its corner
+        int rows = 0;
+        trade_page_place hit; ///< a row's area (width, height) where there are no click areas
+        std::vector<trade_page_place> left_slots, right_slots, offer_slots, request_slots;
+        /// The page's fourteen click areas: its buttons (6), then the rows of each list.
+        std::vector<trade_page_button> hits;
+    } resources;
+
+    // The values view, over either page.
+    struct values_layout {
+        render::rect name_clear, clear, panel, inner_clear;
+        std::vector<segment> lines, inner_lines;
+        centred heading, other, valued, offered;
+        trade_page_place picture, number; ///< an entry's, from its place
+        std::vector<trade_page_place> component_valued, component_offered;
+        std::vector<trade_page_place> resource_valued, resource_offered;
+    } values;
+};
+
+} // namespace starspeed::games::screens

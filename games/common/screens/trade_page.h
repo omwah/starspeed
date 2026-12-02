@@ -1,14 +1,15 @@
 #pragma once
 
 #include "content/content.h"
+#include "games/common/screens/trade_page_layout.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
 #include "render/renderer.h"
 
 #include <array>
-#include <functional>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,16 +22,9 @@ namespace starspeed::games::screens {
 /// from the trade model; where each piece goes is the original's own (read from its tables).
 class trade_page {
 public:
-    struct cut {
-        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    };
-    struct place {
-        int x = 0, y = 0;
-    };
-    struct button {
-        cut area;
-        int number = 0;
-    };
+    using cut = trade_page_cut;
+    using place = trade_page_place;
+    using button = trade_page_button;
     /// The button the point is inside (not on the edge), looking at the first `shown` of them in order; -1 for none.
     static int button_hit(const std::vector<button>& buttons, std::size_t shown, int x, int y) {
         for (std::size_t i = 0; i < buttons.size() && i < shown; ++i)
@@ -72,19 +66,9 @@ public:
         std::shared_ptr<const content::image> backdrop; ///< the page's picture
         content::palette palette;
         content::font label_font, button_font;
-        std::vector<cut> item_cuts;    ///< where each picture is cut from the sheet
-        std::vector<int> item_picture; ///< which picture each item has
-        std::vector<button> buttons;
-        std::vector<std::uint8_t> button_moves; ///< where the arrows move the mark (see button_toward)
-        std::vector<button> resource_hits;   ///< the resources page's 14 click areas: six for its buttons, then the four rows of each list
-        std::vector<cut> left_slots, right_slots; ///< the lists' rows (corners)
-        std::vector<place> offer_slots, request_slots;
-        std::vector<place> left_resource_slots, right_resource_slots, offer_resource_slots,
-            request_resource_slots;
-        std::vector<int> marker_places; ///< where the value marker rests (13 places)
+        trade_page_layout layout;        ///< where everything goes, and what it is cut from
         std::vector<std::string> labels; ///< the buttons' words: two sets of six
-        std::vector<std::string> value_labels;    ///< the values view's buttons (four words)
-        std::vector<place> value_resource_slots;  ///< the values view of the resources: valued (4), then offered (4)
+        std::vector<std::string> value_labels; ///< the values view's buttons (four words)
         std::string value_trade_words, value_other, value_resource_words, value_valued, value_offered;
         std::vector<std::string> resource_labels; ///< the resources page's four buttons
         std::string title, resource_title, count_format, price_format, resource_count_format;
@@ -114,6 +98,8 @@ public:
     /// The page's palette (the picture's own colours over the game's).
     const content::palette& palette() const { return assets_.palette; }
     void draw(render::renderer& r, const state& s) const;
+    /// TEMPORARY: the page as drawn before its layout record, for the comparison test.
+    void old_draw(render::renderer& r, const state& s) const;
 
     /// The items the lists show, in order.
     static std::vector<int> left_items(const trade::session& s);
@@ -131,6 +117,21 @@ private:
     void draw_table(render::renderer& r, const state& s) const;
     void draw_mark(render::renderer& r, const cut& at, bool alternate) const;
     void draw_caption(render::renderer& r, const std::string& caption) const;
+    /// A button's picture and its words (in their shadow, then over it).
+    void draw_button(render::renderer& r, const button& b, const content::image& picture,
+                     const std::string& words) const;
+    // TEMPORARY: the drawing before the layout record.
+    content::image old_button_, old_marked_button_, old_blinked_button_, old_marker_, old_bar_;
+    const content::image& old_marked(const state& s) const {
+        return s.box_alternate ? old_blinked_button_ : old_marked_button_;
+    }
+    void old_draw_lists(render::renderer& r, const state& s) const;
+    void old_draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
+    void old_draw_resources(render::renderer& r, const state& s) const;
+    void old_draw_values(render::renderer& r, const state& s) const;
+    void old_draw_table(render::renderer& r, const state& s) const;
+    void old_draw_mark(render::renderer& r, const cut& at, bool alternate) const;
+    void old_draw_caption(render::renderer& r, const std::string& caption) const;
 };
 
 /// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
@@ -140,6 +141,19 @@ private:
 class original_trade_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "trade"; }
+    /// The page's space, as its layout says.
+    core::layout_space layout() const override { return page_->data().layout.space; }
+    /// TEMPORARY: draw the page as it was drawn before its layout record.
+    static inline bool old_drawing = false;
+    /// TEMPORARY: the hit tests as they were before the layout record, and the new ones.
+    int old_row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
+    int old_resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
+    int row_at_for_test(const std::vector<trade_page::cut>& slots, int x, int y) const {
+        return row_at(slots, x, y);
+    }
+    int resource_row_at_for_test(const std::vector<trade_page::place>& slots, int x, int y) const {
+        return resource_row_at(slots, x, y);
+    }
     /// A species the ship has traded with, for the values view's "next" and "previous".
     struct known_species {
         int row = 0;

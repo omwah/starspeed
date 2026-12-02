@@ -9,6 +9,7 @@
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/supply/original_engine_room.h"
+#include "games/common/supply/original_trade_layout.h"
 #include "games/common/supply/words_json.h"
 #include "games/common/world/species_ids.h"
 #include "import/manifest.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -447,7 +449,7 @@ trade_content read_trade(const blocks& from, const content::game_content& progra
             }
         return out;
     };
-    auto cuts = [&](const char* id) {
+    auto corners = [&](const char* id) {
         std::vector<screens::trade_page::cut> out;
         const auto w = words(id);
         for (std::size_t i = 0; i + 3 < w.size(); i += 4)
@@ -462,32 +464,46 @@ trade_content read_trade(const blocks& from, const content::game_content& progra
         return out;
     };
     auto& page = t.page.emplace();
-    page.sheet = text("trade.ui.sheet");
-    page.backdrop = text("trade.ui.backdrop");
     auto& a = page.page;
-    a.item_cuts = cuts("trade.ui.sprites");
+    // The page's layout: the values fixed in the program's code, with the places its tables hold.
+    auto& l = a.layout;
+    l = original_trade_layout();
+    l.sheet = text("trade.ui.sheet");
+    l.backdrop = text("trade.ui.backdrop");
+    // (an item's picture is cut from inside the corners its table gives, a row below the top)
+    for (const auto& c : corners("trade.ui.sprites"))
+        l.item_cuts.push_back({c.x0, c.y0 + 1, c.x1 - c.x0 - 1, c.y1 - c.y0 - 1});
     if (const auto* b = blob("trade.ui.item_picture"))
         for (const auto c : *b)
-            a.item_picture.push_back(c);
+            l.item_picture.push_back(c);
     const auto buttons = words("trade.ui.buttons");
     for (std::size_t i = 0; i + 4 < buttons.size(); i += 5)
-        a.buttons.push_back(
+        l.buttons.push_back(
             {{buttons[i], buttons[i + 1], buttons[i + 2], buttons[i + 3]}, buttons[i + 4]});
     if (const auto* b = blob("trade.ui.button_moves"))
         for (const auto c : *b)
-            a.button_moves.push_back(static_cast<std::uint8_t>(c));
+            l.button_moves.push_back(static_cast<std::uint8_t>(c));
     const auto hits = words("trade.ui.resource_hits");
     for (std::size_t i = 0; i + 4 < hits.size(); i += 5)
-        a.resource_hits.push_back({{hits[i], hits[i + 1], hits[i + 2], hits[i + 3]}, hits[i + 4]});
-    a.left_slots = cuts("trade.ui.left_slots");
-    a.right_slots = cuts("trade.ui.right_slots");
-    a.offer_slots = places("trade.ui.offer_slots");
-    a.request_slots = places("trade.ui.request_slots");
-    a.left_resource_slots = places("trade.ui.left_resource_slots");
-    a.right_resource_slots = places("trade.ui.right_resource_slots");
-    a.offer_resource_slots = places("trade.ui.offer_resource_slots");
-    a.request_resource_slots = places("trade.ui.request_resource_slots");
-    a.marker_places = words("trade.ui.marker_places");
+        l.resources.hits.push_back({{hits[i], hits[i + 1], hits[i + 2], hits[i + 3]}, hits[i + 4]});
+    l.left_slots = corners("trade.ui.left_slots");
+    l.right_slots = corners("trade.ui.right_slots");
+    l.offer_slots = places("trade.ui.offer_slots");
+    l.request_slots = places("trade.ui.request_slots");
+    l.resources.left_slots = places("trade.ui.left_resource_slots");
+    l.resources.right_slots = places("trade.ui.right_resource_slots");
+    l.resources.offer_slots = places("trade.ui.offer_resource_slots");
+    l.resources.request_slots = places("trade.ui.request_resource_slots");
+    l.value_bar.marker_places = words("trade.ui.marker_places");
+    // (the values view of the components puts its entries where the resources page's table has
+    // them; that of the resources has its own eight places, four valued then four offered)
+    l.values.component_valued = l.resources.offer_slots;
+    l.values.component_offered = l.resources.request_slots;
+    const auto value_places = places("trade.ui.value_resource_slots");
+    const auto split = value_places.begin() +
+                       static_cast<std::ptrdiff_t>(std::min<std::size_t>(4, value_places.size()));
+    l.values.resource_valued.assign(value_places.begin(), split);
+    l.values.resource_offered.assign(split, value_places.end());
     for (int i = 0; i < 12; ++i)
         if (const auto* label = program.strings.find("trade.ui.label." + std::to_string(i)))
             a.labels.push_back(*label);
@@ -498,7 +514,6 @@ trade_content read_trade(const blocks& from, const content::game_content& progra
     for (int i = 0; i < 4; ++i)
         if (const auto* label = program.strings.find("trade.ui.value_label." + std::to_string(i)))
             a.value_labels.push_back(*label);
-    a.value_resource_slots = places("trade.ui.value_resource_slots");
     a.value_trade_words = text("trade.ui.value_trade_words");
     a.value_other = text("trade.ui.value_other");
     a.value_resource_words = text("trade.ui.value_resource_words");

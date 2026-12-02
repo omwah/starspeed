@@ -122,22 +122,45 @@ void campaign::load_trade_page() {
         return name.empty() ? nullptr : content_->picture(name);
     };
     auto a = from->page;
-    const auto &sheet_name = from->sheet, &backdrop_name = from->backdrop;
+    const auto &sheet_name = a.layout.sheet, &backdrop_name = a.layout.backdrop;
     a.sheet = load_picture(sheet_name);
     a.backdrop = load_picture(backdrop_name);
-    if (!a.sheet || !a.backdrop || !a.backdrop->pal) {
+    // (the page's colours are its backdrop's, or else its sheet's, over the game's)
+    const content::image* coloured = a.backdrop && a.backdrop->pal ? a.backdrop.get()
+                                     : a.sheet && a.sheet->pal     ? a.sheet.get()
+                                                                   : nullptr;
+    if (!a.sheet || !a.backdrop || !coloured) {
         if (std::getenv("STARSPEED_DEBUG"))
             std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(), backdrop_name.c_str());
         return;
     }
-    a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
-    for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
-        a.palette.colors[static_cast<std::size_t>(i)] = a.backdrop->pal->colors[static_cast<std::size_t>(i)];
-    a.label_font = message_font_;
-    a.button_font = font_;
-    if (a.labels.size() < 12 || a.marker_places.size() < 13 || a.value_labels.size() < 4) {
+    a.palette = ship_assets_ ? ship_assets_->palette : *coloured->pal;
+    for (int i = coloured->pal_first; i <= coloured->pal_last && i < 256; ++i)
+        a.palette.colors[static_cast<std::size_t>(i)] =
+            coloured->pal->colors[static_cast<std::size_t>(i)];
+    // The page's two fonts, as its layout names them.
+    const auto font_of =
+        [&](const screens::trade_page_layout::font_ref& ref) -> std::optional<content::font> {
+        auto fonts = content_->fonts(ref.name);
+        if (!fonts || ref.index < 0 || static_cast<std::size_t>(ref.index) >= fonts->size())
+            return std::nullopt;
+        return (*fonts)[static_cast<std::size_t>(ref.index)];
+    };
+    const auto label_font = font_of(a.layout.label_font),
+               button_font = font_of(a.layout.button_font);
+    if (!label_font || !button_font) {
         if (std::getenv("STARSPEED_DEBUG"))
-            std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(), a.marker_places.size());
+            std::fprintf(stderr, "trade page: fonts '%s' and '%s' not loaded\n",
+                         a.layout.label_font.name.c_str(), a.layout.button_font.name.c_str());
+        return;
+    }
+    a.label_font = *label_font;
+    a.button_font = *button_font;
+    if (a.labels.size() < 12 || a.layout.value_bar.marker_places.size() < 13 ||
+        a.value_labels.size() < 4) {
+        if (std::getenv("STARSPEED_DEBUG"))
+            std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(),
+                         a.layout.value_bar.marker_places.size());
         return;
     }
     trade_ui_ = std::move(a);
