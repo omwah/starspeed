@@ -246,7 +246,7 @@ void campaign::load_ship_assets() {
     status_goals_ = screen_words.status.goals;
     status_divisors_ = screen_words.status.divisors;
     status_picture_name_ = screen_words.status.icons_picture;
-    mine_words_ = screen_words.chart.mine_refusals;
+    mining_part().mine_words = screen_words.chart.mine_refusals;
     species_symbols_ = names.symbols;
     chart_text_ = screen_words.chart.labels;
     teleported_words_ = screen_words.journey.teleported;

@@ -531,7 +531,9 @@ void campaign::congratulate_if_met(screens::status_screen::data& page) {
 
 std::string campaign::mine_from_chart(entt::entity system, int body) {
     // The original's mine key on a planet's information page, refusals in its order.
-    auto word = [this](std::size_t i) { return i < mine_words_.size() ? mine_words_[i] : std::string(); };
+    auto word = [this](std::size_t i) {
+        return i < mining_part().mine_words.size() ? mining_part().mine_words[i] : std::string();
+    };
     const auto player = ensure_player(world_);
     auto& info = world_.get<star_system_info>(system);
     auto* deposits = world_.try_get<system_deposits>(system);
