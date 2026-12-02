@@ -54,6 +54,39 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// What `screen_order` gives for each game (recorded before the campaign asked a flow where to go
+// next).
+const std::string kept_order_first =
+    "main_menu quit_prompt main_menu quit_prompt main_menu quit_prompt main_menu quit_prompt "
+    "main_menu settings main_menu quit_prompt main_menu settings main_menu quit_prompt main_menu "
+    "quit_prompt main_menu settings main_menu quit_prompt main_menu view_clusters main_menu "
+    "view_clusters main_menu view_clusters ship_view view_clusters main_menu cockpit chart cockpit "
+    "chart\n"
+    "main_menu quit_prompt main_menu view_clusters main_menu quit_prompt main_menu view_clusters "
+    "main_menu view_clusters ship_view view_clusters ship_view view_clusters main_menu "
+    "view_clusters ship_view view_clusters ship_view view_clusters ship_view view_clusters "
+    "ship_view view_clusters ship_view view_clusters ship_view view_clusters main_menu quit_prompt "
+    "main_menu quit_prompt main_menu quit_prompt main_menu quit_prompt main_menu settings "
+    "main_menu settings main_menu quit_prompt main_menu quit_prompt main_menu quit_prompt "
+    "main_menu file_dialog main_menu quit_prompt main_menu file_dialog main_menu quit_prompt "
+    "main_menu cockpit chart cockpit pause_menu cockpit\n"
+    "main_menu cockpit pause_menu cockpit engine_room cockpit chart handoff chart cockpit docking "
+    "cockpit engine_room cockpit status_page cockpit file_dialog cockpit pause_menu cockpit "
+    "pause_menu cockpit chart system_page chart cockpit\n";
+const std::string kept_order_second =
+    "main_menu cluster_menu cockpit chart cockpit chart cockpit pause_menu cockpit chart cockpit "
+    "chart system_page chart system_page chart cockpit chart cockpit pause_menu cockpit\n"
+    "main_menu settings main_menu settings main_menu settings settings_keys settings main_menu "
+    "settings main_menu quit_prompt main_menu quit_prompt main_menu quit_prompt main_menu settings "
+    "main_menu settings main_menu cluster_menu main_menu file_dialog main_menu quit_prompt "
+    "main_menu quit_prompt main_menu settings main_menu quit_prompt main_menu practice_clusters "
+    "alien_menu practice_clusters main_menu practice_clusters\n"
+    "main_menu file_dialog main_menu file_dialog main_menu file_dialog main_menu file_dialog "
+    "main_menu file_dialog main_menu cluster_menu cockpit pause_menu cockpit chart cockpit chart "
+    "handoff chart cockpit pause_menu cockpit chart handoff chart cockpit\n";
+constexpr std::uint64_t kept_ticks_first = 0x414bdbfc8377fc1cull,
+                        kept_ticks_second = 0xdbd754da559c5e3full;
+
 constexpr int walk_ticks = 5000, held_too_long = 3000;
 
 int from_env(const char* name, int otherwise) {
@@ -1170,6 +1203,70 @@ TEST(walks, a_recorded_walk_of_the_first_game_played_again_gives_the_same_hashes
 }
 TEST(walks, a_recorded_walk_of_the_second_game_played_again_gives_the_same_hashes) {
     replayed_walk("HYPER.EXE", true);
+}
+/// The order of screens the walks of seeds 1 to 3 pass through from the first menu: each screen's
+/// name once as it comes up, one line to a walk, and a fingerprint of the ticks they came at. With
+/// no flow of a game's own it is what the campaign has always done.
+std::string screen_order(const char* marker, bool hyperspeed, std::uint64_t& ticks_fingerprint) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        return {};
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    if (!source)
+        return {};
+    files.mount("game", std::move(*source));
+    const auto saves =
+        starspeed::test_files::temp_root() / (std::string("starspeed_order_") + marker);
+    std::string out;
+    ticks_fingerprint = 0xcbf29ce484222325ull;
+    const auto add = [&](const std::string& text) {
+        for (const unsigned char c : text)
+            ticks_fingerprint = (ticks_fingerprint ^ c) * 0x100000001b3ull;
+    };
+    for (std::uint32_t seed = 1; seed <= 3; ++seed) {
+        fs::remove_all(saves);
+        started game;
+        start(game, files, hyperspeed, saves, seed);
+        if (!game.session)
+            return {};
+        std::vector<transition> transitions;
+        std::vector<std::string> pictures;
+        int ticks = 0;
+        walk(*game.session, seed, false, transitions, pictures, ticks);
+        std::string previous;
+        for (const auto& t : transitions) {
+            add(std::to_string(t.tick) + " " + t.name + "\n");
+            if (t.name != previous)
+                out += (previous.empty() ? "" : " ") + t.name;
+            previous = t.name;
+        }
+        out += '\n';
+    }
+    return out;
+}
+
+TEST(walks, the_first_games_screens_come_in_the_order_they_always_did) {
+    std::uint64_t ticks = 0;
+    const auto order = screen_order("lightspd.exe", false, ticks);
+    if (order.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    if (std::getenv("STARSPEED_RECORD_ORDER"))
+        std::printf("ORDER1\n%sTICKS1 %llx\n", order.c_str(),
+                    static_cast<unsigned long long>(ticks));
+    EXPECT_EQ(order, kept_order_first);
+    EXPECT_EQ(ticks, kept_ticks_first);
+}
+TEST(walks, the_second_games_screens_come_in_the_order_they_always_did) {
+    std::uint64_t ticks = 0;
+    const auto order = screen_order("HYPER.EXE", true, ticks);
+    if (order.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    if (std::getenv("STARSPEED_RECORD_ORDER"))
+        std::printf("ORDER2\n%sTICKS2 %llx\n", order.c_str(),
+                    static_cast<unsigned long long>(ticks));
+    EXPECT_EQ(order, kept_order_second);
+    EXPECT_EQ(ticks, kept_ticks_second);
 }
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }
