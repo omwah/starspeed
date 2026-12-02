@@ -26,7 +26,14 @@ namespace starspeed::games::pack {
 ///  picture in `fonts`
 ///    (see `read_font_atlas`);
 ///  - `pictures/<name>.png`: a picture, with its own palette if it is a palette picture;
-///  - `layouts/engine_room.json`: the engine room's layout record (see `read_engine_room_layout`).
+///  - `layouts/<screen>.json`: the layout records of its screens, each read by its own reader:
+///    `layouts/chart.json` (the star chart, see `read_chart_layout`), `layouts/cockpit.json` (the
+///    cockpit, see `read_cockpit_layout`), `layouts/engine_room.json` (the engine room, see
+///    `read_engine_room_layout`), `layouts/ending.json` (the ending, see `read_ending_layout`),
+///    `layouts/system_view.json` (the system view, see `read_system_view_layout`),
+///    `layouts/talk.json` (the translator, see `read_talk_layout`), `layouts/trade.json` (the
+///    trading page, see `read_trade_page_record`) and `layouts/window_pages.json` (the pages drawn
+///    in the cockpit's window, see `read_window_pages_layout`).
 ///
 /// What a pack does not give is left out, and so are the screens that need it.
 core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files);

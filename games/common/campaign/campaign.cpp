@@ -52,7 +52,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->starting_goods_ = trading.starting_goods;
     g->spare_cell_ = trading.spare_cells;
 
-    // The body font: the second font of SPACE.FNT.
+    // The body font: the second of the game's fonts.
     auto fonts = g->content_->fonts("body");
     if (!fonts)
         return std::unexpected(fonts.error());
@@ -114,7 +114,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     return g;
 }
 
-/// The original's trading page: its picture and sheet, the places it puts things at and its words.
+/// The trading page: its picture and sheet, and its layout record's places and words.
 void campaign::load_trade_page() {
     const auto& from = content_->trading().page;
     if (!from)

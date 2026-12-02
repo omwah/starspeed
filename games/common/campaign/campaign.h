@@ -130,7 +130,7 @@ public:
     const combat::hit_boxes* hit_boxes() const { return hit_boxes_.get(); }
     /// A conversation's world change (the action `event:<spec>` of its graph).
     void apply_event(const std::string& spec);
-    /// What the original's trading page is drawn from (null when the program has none of it).
+    /// What the trading page is drawn from, by its layout record (null when the game has none).
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
 
@@ -482,7 +482,7 @@ private:
     std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block
     std::string build_id_;
     content::font font_;
-    content::font message_font_; ///< the first font of SPACE.FNT: the small one the fight's lines use
+    content::font message_font_; ///< the first of the game's fonts: the small one the fight's lines use
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
@@ -492,10 +492,10 @@ private:
         opening_graph_; // of the talk now opening, while it asks its words
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
     std::vector<content::font>
-        talk_fonts_; ///< ALIENS.FNT: each species' words are set in the font of its number less two
+        talk_fonts_; ///< the species' fonts: each species' words are set in the font of its number less two
     std::optional<screens::talk_layout>
         talk_layout_;              ///< where the translator display puts its parts
-    std::map<int, int> talk_font_; ///< which font of ALIENS.FNT sets the species' words (the original names it per conversation)
+    std::map<int, int> talk_font_; ///< which of the species' fonts sets their words (named per conversation)
     std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files_; // the species' dialogue file
@@ -508,7 +508,7 @@ private:
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
     std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
-    std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
+    std::optional<screens::trade_page::assets> trade_ui_; ///< the trading page, when the game lays one out
     std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, if there is one
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.

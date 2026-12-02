@@ -58,7 +58,7 @@ struct menu_layout {
 /// The save and load dialog. Places are from the window's top left corner.
 struct dialog_layout {
     int title_y = 2, title_w = 0x100; ///< the title's top, and the width it is centred in
-    layout_point prompt{10, 8};       ///< "Enter File Name:"
+    layout_point prompt{10, 8};       ///< the line asking for the file's name
     int typed_x = 0x4A;               ///< the name typed, on the prompt's row
     layout_point list{10, 0x18};      ///< the first file
     int rows = 10, columns = 4;       ///< files down a column, and columns

@@ -78,7 +78,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     // The pages' words.
     g->pages_ = source.screens().menus.pages;
 
-    // The body font: the second font of SPACE.FNT.
+    // The body font: the second of the game's fonts.
     auto fonts = source.fonts("body");
     if (!fonts)
         return std::unexpected(fonts.error());
