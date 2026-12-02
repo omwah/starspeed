@@ -179,6 +179,20 @@ TEST(pack_tool, a_species_the_pack_does_not_list_fails) {
     EXPECT_FALSE(has_problem(found, "clusters/1.json", "system 2", "")) << all_of(found);
 }
 
+TEST(pack_tool,
+     a_pack_whose_list_of_items_cannot_be_read_has_no_trading_page_judged_by_the_originals) {
+    const auto pack = copy_of_pack("no_items");
+    write(pack / "rules/items.json",
+          R"({"items": [{"id": "a"}]})");     // (a list of one item, and no more)
+    write(pack / "layouts/trade.json", "{}"); // (wrong for a page of any list)
+    const auto found = check_pack(pack);
+    // The list that cannot be read is told, and the page is not judged by the originals' 23 items.
+    EXPECT_TRUE(has_problem(found, "(pack)", "", "items.json") ||
+                has_problem(found, "rules/items.json", "", ""))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "layouts/trade.json", "", "")) << all_of(found);
+}
+
 TEST(pack_tool, a_sound_the_pack_does_not_have_fails) {
     const auto pack = copy_of_pack("no_sound");
     write(pack / "cues.json",

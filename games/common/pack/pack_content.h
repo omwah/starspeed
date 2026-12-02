@@ -51,7 +51,8 @@ read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::
 
 /// The content of the pack in `files` with none of the words or layout records read yet: what is
 /// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is
-/// how a tool judges the files a failed `read_pack_content` never reached.
+/// how a tool judges the files a failed `read_pack_content` never reached. `items` 0 is a game
+/// whose list of items could not be read: its trading page's record is left unread.
 std::unique_ptr<supply::content_source>
 open_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
 

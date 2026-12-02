@@ -294,8 +294,10 @@ public:
         return {};
     }
     /// Reads the trading page's record, `layouts/trade.json` (its layout and its words), if the
-    /// pack lays the page out.
+    /// pack lays the page out. (Not read when the game's number of items is not known: 0.)
     core::result<void> read_trade_layout() {
+        if (items_ == 0)
+            return {};
         const std::string path = screens::trade_page_record_file;
         auto text = text_at(path);
         if (!text || !*text)
