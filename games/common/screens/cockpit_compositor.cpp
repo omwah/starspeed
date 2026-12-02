@@ -176,7 +176,7 @@ void cockpit_compositor::missile_gauges(const content::image& picture,
     for (const auto& bar : dark)
         for (const auto& colours : m.dark_bar)
             for (int j = 0; j < bar.h && bar.y + j < down; ++j)
-                for (int i = 0; i < bar.w; ++i) {
+                for (int i = 0; i < bar.w && bar.x + i < width(); ++i) {
                     auto& pixel = at(bar.x + i, bar.y + j);
                     if (pixel == colours.from)
                         pixel = colours.to;

@@ -19,6 +19,11 @@ constexpr int bump_ticks = 0x14;
 // and the most they hold; and how long the flash over the view lasts when a missile flown hits.
 constexpr int blaster_delay = 12, blaster_least = 0x40, blaster_cost = 0x155, blaster_full = 0x800;
 constexpr int flash_ticks = 15;
+// The stars keep their places in 64ths of a unit in 16 bits: they are scattered over at most this
+// many units.
+int star_span(int units) {
+    return std::min(units, 1023);
+}
 // The original times each frame against its 60 Hz clock and never lets one be shorter than 4 ticks;
 // that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
 // tick in seven, as the original's does on a 70 Hz display).
@@ -124,7 +129,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
     if (!assets_.stars)
-        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
+        stars_.scatter(rng_, assets_.star_tables, star_span(assets_.layout.window.w),
+                       star_span(assets_.layout.window.h));
     combat::spawn_player(world_);
     world_.system_number = assets_.system_number;
     world_.level = assets_.level;
@@ -649,7 +655,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (back_from_room_) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
-        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
+        stars_.scatter(rng_, assets_.star_tables, star_span(assets_.layout.window.w),
+                       star_span(assets_.layout.window.h));
         ctx.play(cues::stop);
         view_sound();
     }
@@ -1314,7 +1321,8 @@ void combat_screen::fly_missile(int index) {
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
     fire_ready_ = false; // the fire key has to be let go and pressed again
-    missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
+    missile_stars_.scatter(rng_, assets_.star_tables, star_span(assets_.layout.space.width),
+                           star_span(view_height()));
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     view_sound();
 }
