@@ -1,0 +1,110 @@
+# The engine room's layout
+
+*Experimental.* The engine room is the ship's circuit board: every fitted item is drawn at its place, the items that
+work move, the spare parts in the hold are shown down one side, and the player takes items off and fits spares with
+the pointer or the keys. Where all of that is, and what it is drawn with, is the room's **layout record**. Lightspeed
+and Hyperspeed have theirs built in (the originals' own places); a [pack](packs.md) gives its own in
+`layouts/engine_room.json`, and then its catalogue of screens offers `engine_room`.
+
+The file is checked as the game starts: a key that is not known, a value of the wrong kind or out of range, a
+picture or list that is not there, or a picture or font the pack does not have stops the launcher, which names the
+file and the place in it (`layouts/engine_room.json: board 3: 'slot' must be a whole number from 0 to 12`). The
+[schema](../schemas/engine_room_layout.schema.json) describes every key.
+
+## The space
+
+`"space": [across, down]` and `"shape": "tall"` or `"square"`, as for [menus](packs.md#the-front-end-a-title-menus-and-sequences)
+(320 by 200 and tall unless it says otherwise). Every place in the file is in the room's units, and so is the pointer:
+a room laid out in 1280 by 720 is clicked and stepped through in those units, whatever size it is shown at.
+
+## Pictures, font and colours
+
+| Key | What it is |
+|---|---|
+| `pictures` | `backdrop`, `sheet_a` and `sheet_b`: names of pictures in `pictures/`. The backdrop must be a palette picture: its colours are the room's. |
+| `font` | `name` (fonts in `fonts/<name>.json`) and `index`, which of them (default 0) |
+| `clear` | the palette entry under everything (default 0) |
+| `backdrop_at` | where the backdrop's corner goes (default `[0, 0]`) |
+| `cuts_a`, `cuts_b` | the pictures cut from each sheet, each `[x, y, width, height]`; they are numbered from 0 in this order. Index 0 of a sheet is clear. |
+| `offset_a`, `offset_b` | where a sheet's picture goes from the place it is drawn at (default `[0, 0]`) |
+
+The first sheet holds the pieces, their frames, the lights and the spares; the second the marks a piece leaves when it
+is knocked out and the places lit up. Colours are palette entries.
+
+## The board
+
+`lists` are the frame lists pieces move through, one frame each time the room is drawn:
+`{"still": 4, "start": 0, "frames": [5, 6, 7]}`, where `still` is the picture a piece stands at while it is not
+working.
+
+`board` is the list of places, drawn in its order. Each is a fitting of the ship, `group` (0 to 4) and `slot` (below
+the group's size: 10, 12, 13, 13 and 7), drawn at `at`:
+
+| Key | What it is |
+|---|---|
+| `style` | `animated`: moves through its list; `kinds`: through the list of the kind fitted (one list each for kinds 1 to 3); `fixed`: shows `picture` |
+| `lists` | the list numbers: one, or one for each kind |
+| `checked` | stands at its list's still picture while it is not working |
+| `only_one` | shown only while the fitting is of kind 1 |
+| `ghost` | the picture (second sheet) left where the fitting was knocked out |
+| `flash` | the place, 0 to 7, that can be lit up there: then `flash_pictures.lit` shows while it is lit, `flash_pictures.hit` when it is knocked out, and it cannot be filled while lit |
+| `line` | a line drawn after the place: `{"from": 100, "to": 110, "y": 77, "colour": 19}` |
+
+`lights` are drawn after the board: each of `places` shows `off`, and one of `lit` at a time shows `on`, a step each
+frame, in a turn of `cycle` frames (the steps past the end of `lit` show none).
+
+## The spares
+
+`columns` are the eleven columns of spare parts, in the order of the game's parts (the rules' model: eleven kinds of
+part with three rows each). Each may have:
+
+| Key | What it is |
+|---|---|
+| `area` | the box (`[x0, y0, x1, y1]`, both corners in) clicked to turn the column to its next row that has something |
+| `cells` | three entries, one for each row: `{"at": [x, y], "picture": 12}` where the row is shown while it is turned to and has something, or `null` |
+| `tiers` | what the part is called, `{"one": "Laser ", "many": "Lasers"}`: one line each is listed while the pointer is on the column |
+| `follows_row` | with one tier: the line counts the row the column is turned to |
+
+The words for one and for many are the pack's own, so any language's plurals can be written.
+
+## Picks, names and words
+
+`picks` has a list for each of the five groups: where its fittings are picked, `{"area": [x0, y0, x1, y1], "slot":
+3, "column": 4}`, with the column of spares the fitting is taken from. A click on a pick that is filled takes the item
+off into the spares it came from; on an empty one, fits a spare of the row its column is turned to. `pick_order` is
+the order the groups are tried in when boxes overlap (default `[0, 1, 2, 3, 4]`).
+
+`zones` are parts of the board named while the pointer is on them (and not on a column): `{"area": [...], "name":
+"WEAPONS"}`. The name is written centred across `zone_name.width` from `zone_name.x`, its top at `zone_name.y`, in
+`zone_name.colour`.
+
+`listing` says where a column's lines go: the first at `at`, each next `step` down, in `colour`, or `shown_colour` for
+the tier of the row the column is turned to. A line is the count, the `separator` and the name.
+
+## The pointer
+
+`key_step` is how far a key moves the pointer (default 8); `pointer_start` is where it is when the room opens
+(default the middle of the space).
+
+## An example
+
+    {
+      "space": [320, 200],
+      "pictures": {"backdrop": "room", "sheet_a": "parts", "sheet_b": "marks"},
+      "font": {"name": "body"},
+      "cuts_a": [[0, 0, 12, 8], [12, 0, 12, 8], [24, 0, 6, 6], [30, 0, 6, 6], [36, 0, 10, 4]],
+      "cuts_b": [[0, 0, 12, 8], [12, 0, 12, 8]],
+      "offset_a": [1, 1], "offset_b": [1, 1],
+      "lists": [{"still": 0, "frames": [0, 1]}],
+      "board": [{"group": 1, "slot": 0, "at": [40, 20], "style": "animated", "lists": [0],
+                 "checked": true, "ghost": 0, "flash": 0}],
+      "flash_pictures": {"lit": 1, "hit": 0},
+      "lights": {"places": [[100, 10], [100, 20]], "lit": [[100, 20], [100, 10]], "off": 2, "on": 3, "cycle": 4},
+      "columns": [{"area": [250, 20, 270, 30], "cells": [{"at": [252, 22], "picture": 4}, null, null],
+                   "tiers": [{"one": "Shield ", "many": "Shields"}]},
+                  {}, {}, {}, {}, {}, {}, {}, {}, {}, {}],
+      "picks": [[], [{"area": [40, 20, 52, 28], "slot": 0, "column": 0}], [], [], []],
+      "zones": [{"area": [0, 0, 90, 60], "name": "SHIELDS"}],
+      "zone_name": {"x": 160, "width": 110, "y": 180, "colour": 2},
+      "listing": {"at": [160, 170], "step": 6, "colour": 2, "shown_colour": 10, "separator": " ... "}
+    }

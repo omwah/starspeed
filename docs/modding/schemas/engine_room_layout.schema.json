@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "engine_room_layout",
+  "description": "The engine room's layout, in layouts/engine_room.json of a pack: where every part of the board, the lights, the spares, the picks and the words are, in the room's own space, and the pictures and font they are drawn with. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pictures", "font", "cuts_a", "cuts_b", "lists", "board", "flash_pictures", "lights", "columns", "picks", "zone_name", "listing"],
+  "properties": {
+    "space": {"description": "Units across and down (default 320 by 200).", "type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 4096}, "minItems": 2, "maxItems": 2},
+    "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
+    "pictures": {
+      "description": "The pictures by name (pictures/<name>.png): the backdrop, whose palette is the room's, and the two sheets the others are cut from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backdrop", "sheet_a", "sheet_b"],
+      "properties": {
+        "backdrop": {"$ref": "#/$defs/name"},
+        "sheet_a": {"$ref": "#/$defs/name"},
+        "sheet_b": {"$ref": "#/$defs/name"}
+      }
+    },
+    "font": {
+      "description": "The font the words are set in: its name (fonts/<name>.json) and which of the fonts kept there (default 0).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "index": {"type": "integer", "minimum": 0, "maximum": 15}
+      }
+    },
+    "clear": {"description": "The palette entry the page is cleared to (default 0).", "$ref": "#/$defs/colour"},
+    "backdrop_at": {"description": "Where the backdrop's corner goes (default [0, 0]).", "$ref": "#/$defs/point"},
+    "cuts_a": {"description": "The pictures of the first sheet (pieces, frames, lights, spares).", "$ref": "#/$defs/cuts"},
+    "cuts_b": {"description": "The pictures of the second sheet (marks of pieces knocked out, places lit up).", "$ref": "#/$defs/cuts"},
+    "offset_a": {"description": "Where a picture of the first sheet goes from the place it is drawn at (default [0, 0]).", "$ref": "#/$defs/point"},
+    "offset_b": {"description": "The same for the second sheet (default [0, 0]).", "$ref": "#/$defs/point"},
+    "lists": {
+      "description": "The lists of frames pieces move through, a frame each time the room is drawn.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["still", "frames"],
+        "properties": {
+          "still": {"description": "The picture (first sheet) a piece stands at while it is not working.", "$ref": "#/$defs/picture"},
+          "start": {"description": "The frame the list starts at (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
+          "frames": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/picture"}}
+        }
+      }
+    },
+    "board": {
+      "description": "The places on the board, drawn in this order: which fitting is drawn there and how.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "slot", "at", "style"],
+        "properties": {
+          "group": {"type": "integer", "minimum": 0, "maximum": 4},
+          "slot": {"description": "Below the group's size (10, 12, 13, 13 and 7 slots).", "type": "integer", "minimum": 0, "maximum": 12},
+          "at": {"$ref": "#/$defs/point"},
+          "ghost": {"description": "The picture (second sheet) left where the fitting was knocked out (-1 or none: nothing).", "type": "integer", "minimum": -1, "maximum": 1023},
+          "style": {"description": "animated: moves through its list; kinds: through the list of the kind fitted (1 to 3); fixed: one picture.", "enum": ["animated", "kinds", "fixed"]},
+          "checked": {"description": "Stands at its list's still picture while it is not working (default false).", "type": "boolean"},
+          "only_one": {"description": "Shown only while the fitting is of kind 1 (default false).", "type": "boolean"},
+          "flash": {"description": "The place that can be lit up there, 0 to 7 (default -1: none).", "type": "integer", "minimum": -1, "maximum": 7},
+          "lists": {"description": "The frame lists: one, or one for each kind.", "type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": -1, "maximum": 63}},
+          "picture": {"description": "The picture (first sheet) of a fixed place.", "type": "integer", "minimum": -1, "maximum": 1023},
+          "line": {
+            "description": "A line drawn after the place, across from 'from' to 'to' at 'y'.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "y", "colour"],
+            "properties": {
+              "from": {"$ref": "#/$defs/place"},
+              "to": {"$ref": "#/$defs/place"},
+              "y": {"$ref": "#/$defs/place"},
+              "colour": {"$ref": "#/$defs/colour"}
+            }
+          }
+        }
+      }
+    },
+    "flash_pictures": {
+      "description": "The pictures (second sheet) of a place that can be lit up: lit up, and knocked out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lit", "hit"],
+      "properties": {
+        "lit": {"$ref": "#/$defs/picture"},
+        "hit": {"$ref": "#/$defs/picture"}
+      }
+    },
+    "lights": {
+      "description": "Lights: each of 'places' shows 'off'; one of 'lit' at a time shows 'on', a step each frame, in a turn 'cycle' frames long.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["places", "lit", "off", "on", "cycle"],
+      "properties": {
+        "places": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/point"}},
+        "lit": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/point"}},
+        "off": {"$ref": "#/$defs/picture"},
+        "on": {"$ref": "#/$defs/picture"},
+        "cycle": {"type": "integer", "minimum": 1, "maximum": 1000}
+      }
+    },
+    "columns": {
+      "description": "The eleven columns of spares, in the order of the game's spare parts.",
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "area": {"description": "Where the column is clicked to turn it to its next row (none: it is not).", "$ref": "#/$defs/box"},
+          "cells": {
+            "description": "Where each of the three rows is shown, and with which picture (first sheet); null for a row not shown.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["at", "picture"],
+                  "properties": {"at": {"$ref": "#/$defs/point"}, "picture": {"$ref": "#/$defs/picture"}}
+                }
+              ]
+            }
+          },
+          "tiers": {
+            "description": "What its kinds are called, one of them and more: a line each is listed while the pointer is on the column.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["one", "many"],
+              "properties": {"one": {"type": "string", "maxLength": 1000}, "many": {"type": "string", "maxLength": 1000}}
+            }
+          },
+          "follows_row": {"description": "With one tier: list the count of the row the column is turned to (default false).", "type": "boolean"}
+        }
+      }
+    },
+    "picks": {
+      "description": "For each of the five groups, where its fittings are picked: a box, the slot and the column of spares it takes from.",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "array",
+        "maxItems": 13,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["area", "slot", "column"],
+          "properties": {
+            "area": {"$ref": "#/$defs/box"},
+            "slot": {"type": "integer", "minimum": 0, "maximum": 12},
+            "column": {"type": "integer", "minimum": 0, "maximum": 10}
+          }
+        }
+      }
+    },
+    "pick_order": {"description": "The order the groups' picks are tried in (default 0 to 4).", "type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "integer", "minimum": 0, "maximum": 4}},
+    "zones": {
+      "description": "Parts of the board named while the pointer is on them.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["area", "name"],
+        "properties": {"area": {"$ref": "#/$defs/box"}, "name": {"type": "string", "maxLength": 1000}}
+      }
+    },
+    "zone_name": {
+      "description": "Where a part's name is written: centred across 'width' from 'x', its top at 'y'.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "width", "y", "colour"],
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "width": {"type": "integer", "minimum": 0, "maximum": 8191},
+        "y": {"$ref": "#/$defs/place"},
+        "colour": {"$ref": "#/$defs/colour"}
+      }
+    },
+    "listing": {
+      "description": "Where a column's lines are written: the first at 'at', each next 'step' down, in 'colour' or 'shown_colour' (the row the column is turned to); a line is the count, the separator and the name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "step", "colour", "shown_colour"],
+      "properties": {
+        "at": {"$ref": "#/$defs/point"},
+        "step": {"type": "integer", "minimum": 0, "maximum": 8191},
+        "colour": {"$ref": "#/$defs/colour"},
+        "shown_colour": {"$ref": "#/$defs/colour"},
+        "separator": {"type": "string", "maxLength": 1000}
+      }
+    },
+    "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},
+    "pointer_start": {"description": "Where the pointer is when the room opens, inside the space (default its middle).", "$ref": "#/$defs/point"}
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+    "place": {"type": "integer", "minimum": -4096, "maximum": 8191},
+    "point": {"type": "array", "items": {"$ref": "#/$defs/place"}, "minItems": 2, "maxItems": 2},
+    "box": {"description": "x0, y0, x1, y1: both corners inside.", "type": "array", "items": {"$ref": "#/$defs/place"}, "minItems": 4, "maxItems": 4},
+    "colour": {"type": "integer", "minimum": 0, "maximum": 255},
+    "picture": {"type": "integer", "minimum": 0, "maximum": 1023},
+    "cuts": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {"description": "x, y, width, height on the sheet.", "type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 8191}, "minItems": 4, "maxItems": 4}
+    }
+  }
+}

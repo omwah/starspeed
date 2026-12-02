@@ -142,6 +142,30 @@ private:
     std::optional<screens::system_view_layout> system_view_;
 
 public:
+    /// The engine room's layout record, `layouts/engine_room.json`, when the pack has one: the
+    /// pictures and the font it names must be the pack's.
+    core::result<void> read_engine_room() {
+        const std::string path = "layouts/engine_room.json";
+        if (!files_.exists(path))
+            return {};
+        const auto file = files_.read(path);
+        if (!file)
+            return std::unexpected(file.error());
+        auto layout = screens::read_engine_room_layout(text_of(*file), path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        const auto& names = layout->pictures;
+        for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b})
+            if (!files_.exists("pictures/" + *name + ".png"))
+                return std::unexpected(
+                    bad(path, "there is no picture '" + *name + "' (pictures/" + *name + ".png)"));
+        if (!files_.exists("fonts/" + layout->text_font.name + ".json"))
+            return std::unexpected(bad(path, "there is no font '" + layout->text_font.name +
+                                                 "' (fonts/" + layout->text_font.name + ".json)"));
+        room_ = supply::engine_room_content{std::move(*layout)};
+        return {};
+    }
+
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
     const supply::fight_words& fight() const override { return fight_; }
@@ -283,6 +307,8 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_words(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_system_view(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_engine_room(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

@@ -1,0 +1,1069 @@
+// The engine room laid out by its record: every element is drawn and hit where the record puts
+// it, in a space of any size; the record's reader refuses what it does not know; a pack gives a
+// record and is offered the room.
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/pack/pack_content.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/present/mesh_painter.h"
+#include "games/common/present/presentation.h"
+#include "games/common/screens/engine_room.h"
+#include "games/common/session.h"
+#include "games/common/supply/original_engine_room.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <gtest/gtest.h>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+namespace sc = starspeed::games::screens;
+using layout = sc::engine_room_layout;
+
+namespace {
+
+/// A font of 4-pixel-wide glyphs, every pixel set.
+content::font small_font() {
+    content::font f;
+    f.first_char = 32;
+    f.glyph_count = 95;
+    f.height = 5;
+    f.descender = 1;
+    f.spacing = 1;
+    f.fixed_width = 4;
+    f.row_bytes = 1;
+    for (int c = 0; c < 95; ++c)
+        f.glyphs.push_back(std::vector<std::uint8_t>(6, 0xF0));
+    return f;
+}
+
+constexpr int a_pictures = 16, b_pictures = 8;
+
+/// Picture `i` of a sheet is `3 + i` wide and `h` high, side by side from the left, so a drawn
+/// picture's size says which it is.
+std::vector<layout::cut> cuts(int count, int h) {
+    std::vector<layout::cut> out;
+    int x = 0;
+    for (int i = 0; i < count; ++i) {
+        out.push_back({x, 0, 3 + i, h});
+        x += 3 + i;
+    }
+    return out;
+}
+
+/// A sheet whose every pixel is drawn (no index 0).
+std::shared_ptr<const content::image> sheet(int w, int h, int colour) {
+    content::image i;
+    i.width = w, i.height = h;
+    i.pixels.assign(static_cast<std::size_t>(w * h), static_cast<std::uint8_t>(colour));
+    return std::make_shared<const content::image>(std::move(i));
+}
+
+/// A room laid out in 320x200 with every kind of element: places of each style (one with a line),
+/// places that can be lit up, lights, the eleven columns, picks of three groups and two named
+/// parts. Each element is at a place of its own, at least 40 units from the right and bottom.
+layout plain_layout() {
+    layout l;
+    l.pictures = {"room", "parts", "marks"};
+    l.text_font = {"body", 0};
+    l.clear = 0;
+    l.backdrop_at = {0, 0};
+    l.cuts_a = cuts(a_pictures, 2);
+    l.cuts_b = cuts(b_pictures, 3);
+    l.offset_a = {1, 1};
+    l.offset_b = {1, 1};
+    // Lists of one frame each: list n stands at picture 2n and moves through 2n + 1.
+    for (int n = 0; n < 4; ++n)
+        l.lists.push_back({2 * n, 0, {2 * n + 1}});
+    const auto place = [](int group, int slot, int x, int y, layout::style how, int ghost) {
+        layout::place p;
+        p.group = group, p.slot = slot, p.at = {x, y}, p.how = how, p.ghost = ghost;
+        return p;
+    };
+    auto p0 = place(1, 0, 10, 10, layout::style::animated, 0);
+    p0.checked = true, p0.flash = 0, p0.lists = {0, -1, -1};
+    auto p1 = place(1, 1, 50, 10, layout::style::animated, 1);
+    p1.lists = {0, -1, -1};
+    p1.rule = layout::line{50, 60, 30, 7};
+    auto p2 = place(2, 0, 90, 10, layout::style::kinds, 2);
+    p2.checked = true, p2.lists = {1, 2, 3};
+    auto p3 = place(2, 1, 130, 10, layout::style::fixed, 3);
+    p3.fixed = 8;
+    auto p4 = place(4, 6, 170, 10, layout::style::animated, 4);
+    p4.only_one = true, p4.flash = 1, p4.lists = {0, -1, -1};
+    l.board = {p0, p1, p2, p3, p4};
+    l.flash_lit = 5, l.flash_hit = 6;
+    l.lights.places = {{10, 60}, {30, 60}, {50, 60}};
+    l.lights.lit = {{10, 60}, {50, 60}};
+    l.lights.off = 9, l.lights.on = 10, l.lights.cycle = 4;
+    for (int c = 0; c < layout::spare_columns; ++c) {
+        auto& column = l.columns[static_cast<std::size_t>(c)];
+        // (Next columns are 30 apart down, so that none moved lies over another.)
+        const int x = 10 + 26 * c, y = 70 + (c % 2) * 30;
+        column.area = layout::box{x, y, x + 9, y + 9};
+        for (int r = 0; r < layout::spare_rows; ++r)
+            column.cells[static_cast<std::size_t>(r)] = layout::cell{{x, 130 + 12 * r}, 11 + r};
+        column.tiers = {{"bolt ", "bolts"}};
+    }
+    l.columns[1].tiers = {{"nut ", "nuts"}, {"cog ", "cogs"}};
+    l.columns[5].follows_row = true;
+    l.picks[1] = {{{10, 150, 19, 159}, 0, 0}, {{30, 150, 39, 159}, 1, 1}};
+    l.picks[2] = {{{50, 150, 59, 159}, 0, 2}};
+    l.picks[4] = {{{70, 150, 79, 159}, 6, 3}};
+    l.pick_order = {1, 2, 3, 4, 0};
+    l.zones = {{{250, 10, 259, 19}, "HULL"}, {{250, 40, 259, 49}, "CORE"}};
+    l.zone_name = {100, 60, 150, 3};
+    l.listing = {{100, 140}, 6, 2, 10, " ... "};
+    l.key_step = 7;
+    l.pointer_start = {5, 5};
+    return l;
+}
+
+/// The offset of the `n`th element: each different, none a multiple of the others or of the
+/// key step, and larger than a pick's box (so a box moved is clear of where it was).
+layout::point offset(int n) {
+    return {11 + (n * 7) % 23, 11 + (n * 5) % 17};
+}
+
+layout::point moved(layout::point p, int n) {
+    return {p.x + offset(n).x, p.y + offset(n).y};
+}
+layout::box moved(layout::box b, int n) {
+    return {b.x0 + offset(n).x, b.y0 + offset(n).y, b.x1 + offset(n).x, b.y1 + offset(n).y};
+}
+
+/// The same room with every element moved by an offset of its own, and the sheets' offsets and
+/// the key step changed.
+layout moved_layout() {
+    auto l = plain_layout();
+    int n = 0;
+    l.backdrop_at = moved(l.backdrop_at, n++);
+    l.offset_a = {2, 3};
+    l.offset_b = {3, 2};
+    for (auto& p : l.board) {
+        p.at = moved(p.at, n++);
+        if (p.rule) {
+            const auto o = offset(n++);
+            p.rule =
+                layout::line{p.rule->x0 + o.x, p.rule->x1 + o.x, p.rule->y + o.y, p.rule->colour};
+        }
+    }
+    for (auto& p : l.lights.places)
+        p = moved(p, n++);
+    for (auto& p : l.lights.lit)
+        p = moved(p, n++);
+    // (A lit light stays on one of the lights.)
+    l.lights.lit = {l.lights.places[0], l.lights.places[2]};
+    for (auto& c : l.columns) {
+        c.area = moved(*c.area, n++);
+        for (auto& cell : c.cells)
+            cell->at = moved(cell->at, n++);
+    }
+    for (auto& group : l.picks)
+        for (auto& p : group)
+            p.area = moved(p.area, n++);
+    for (auto& z : l.zones)
+        z.area = moved(z.area, n++);
+    const auto z = offset(n++);
+    l.zone_name.x += z.x, l.zone_name.y += z.y;
+    l.listing.at = moved(l.listing.at, n++);
+    l.listing.step = 9;
+    l.key_step = 5;
+    l.pointer_start = moved(l.pointer_start, n++);
+    return l;
+}
+
+sc::engine_room::assets loaded(const layout& l) {
+    sc::engine_room::assets a;
+    static_cast<layout&>(a) = l;
+    a.backdrop = sheet(8, 8, 1);
+    a.sheet_a = sheet(400, 4, 20);
+    a.sheet_b = sheet(400, 4, 30);
+    for (int i = 0; i < 256; ++i)
+        a.palette.colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i),
+                                                         static_cast<std::uint8_t>(255 - i),
+                                                         static_cast<std::uint8_t>(i / 2)};
+    a.font = small_font();
+    return a;
+}
+
+/// One thing drawn: a picture (its corner and size), a line or words.
+struct drawn {
+    char what;
+    int x, y, w, h;
+    std::string text;
+    friend bool operator<(const drawn& a, const drawn& b) {
+        return std::tie(a.what, a.x, a.y, a.w, a.h, a.text) <
+               std::tie(b.what, b.x, b.y, b.w, b.h, b.text);
+    }
+    friend bool operator==(const drawn&, const drawn&) = default;
+};
+
+/// The indexed renderer, noting each picture, line and piece of words drawn.
+class recording_renderer final : public render::renderer {
+public:
+    std::vector<drawn> seen;
+
+    void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
+    render::page_id create_page() override { return below_.create_page(); }
+    void destroy_page(render::page_id page) override { below_.destroy_page(page); }
+    void clear(render::page_id page, render::color_index color) override {
+        below_.clear(page, color);
+    }
+    void show(render::page_id page) override { below_.show(page); }
+    void swap_with_screen(render::page_id page) override { below_.swap_with_screen(page); }
+    void set_palette(int first, std::span<const content::rgb> colors) override {
+        below_.set_palette(first, colors);
+    }
+    const content::palette& palette() const override { return below_.palette(); }
+    render::color_index get_pixel(render::page_id page, int x, int y) const override {
+        return below_.get_pixel(page, x, y);
+    }
+    void plot(const render::view& v, const render::pen& p, int x, int y) override {
+        below_.plot(v, p, x, y);
+    }
+    void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
+              int y1) override {
+        seen.push_back({'l', x0, y0, x1, y1, std::to_string(p.color)});
+        below_.line(v, p, x0, y0, x1, y1);
+    }
+    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+                    std::span<const std::uint16_t> left,
+                    std::span<const std::uint16_t> right) override {
+        below_.fill_spans(v, color, y0, y1, left, right);
+    }
+    void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
+        below_.fill_rect(v, p, r);
+    }
+    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
+                       render::color_index to) override {
+        below_.replace_color(v, r, from, to);
+    }
+    void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,
+                   int dx, int dy) override {
+        below_.copy_rect(src, sx, sy, w, h, dst, dx, dy);
+    }
+    std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
+                                            const content::image& sprite) override {
+        seen.push_back({'p', x, y, sprite.width, sprite.height, {}});
+        return below_.draw_sprite(v, x, y, sprite);
+    }
+    std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
+                                                   int h, const content::image& sprite) override {
+        return below_.draw_sprite_scaled(v, x, y, w, h, sprite);
+    }
+    int draw_text(const render::view& v, const content::font& font, render::text_style& style,
+                  int x, int y, std::string_view text, unsigned clipping) override {
+        seen.push_back({'t', x, y, style.fg, 0, std::string(text)});
+        return below_.draw_text(v, font, style, x, y, text, clipping);
+    }
+    int text_width(const content::font& font, std::string_view text) const override {
+        return below_.text_width(font, text);
+    }
+    const content::image& screen_image() override { return below_.screen_image(); }
+    content::image snapshot() override { return below_.snapshot(); }
+
+private:
+    render::indexed_renderer below_;
+};
+
+/// Sets every slot of the ship's groups.
+void every_slot(games::combat::ship_systems& ship, int fitted, int working, int stamp) {
+    for (int g = 0; g < games::combat::ship_systems::group_count; ++g)
+        for (int s = 0; s < games::combat::ship_systems::group_size[static_cast<std::size_t>(g)];
+             ++s) {
+            ship.fitted_at(g, s) = static_cast<std::uint8_t>(fitted);
+            ship.working_at(g, s) = static_cast<std::uint8_t>(working);
+            ship.stamp_at(g, s) = static_cast<std::uint8_t>(stamp);
+        }
+}
+
+/// A picture of the first or second sheet drawn at a place.
+drawn picture_a(const layout& l, layout::point at, int picture) {
+    return {'p', at.x + l.offset_a.x, at.y + l.offset_a.y, 3 + picture, 2, {}};
+}
+drawn picture_b(const layout& l, layout::point at, int picture) {
+    return {'p', at.x + l.offset_b.x, at.y + l.offset_b.y, 3 + picture, 3, {}};
+}
+
+/// What the room of `l` must draw, for each of three ships, in its first three frames: the
+/// backdrop, the board's places, the line, the lights and the spares.
+std::vector<drawn> expected(const layout& l, int state, int frame_no) {
+    std::vector<drawn> out{{'p', l.backdrop_at.x, l.backdrop_at.y, 8, 8, {}}};
+    const auto& b = l.board;
+    if (state == 0) { // every slot fitted with kind 1 and working
+        out.push_back(picture_a(l, b[0].at, 1));
+        out.push_back(picture_a(l, b[1].at, 1));
+        out.push_back(picture_a(l, b[2].at, 3));
+        out.push_back(picture_a(l, b[3].at, 8));
+        out.push_back(picture_a(l, b[4].at, 1));
+    } else if (state == 1) {                     // every slot fitted with kind 2 and not working
+        out.push_back(picture_a(l, b[0].at, 0)); // (checked: stands still)
+        out.push_back(picture_a(l, b[1].at, 1));
+        out.push_back(picture_a(l, b[2].at, 4)); // (the second kind's list, standing)
+        out.push_back(picture_a(l, b[3].at, 8));
+        out.push_back(picture_b(l, b[4].at, l.flash_hit)); // (only kind 1 is shown: knocked out)
+    } else { // nothing fitted, every slot hit, the first place lit up
+        out.push_back(picture_b(l, b[0].at, l.flash_lit));
+        out.push_back(picture_b(l, b[1].at, b[1].ghost));
+        out.push_back(picture_b(l, b[2].at, b[2].ghost));
+        out.push_back(picture_b(l, b[3].at, b[3].ghost));
+        out.push_back(picture_b(l, b[4].at, l.flash_hit));
+    }
+    out.push_back({'l', b[1].rule->x0, b[1].rule->y, b[1].rule->x1, b[1].rule->y,
+                   std::to_string(b[1].rule->colour)});
+    for (const auto& p : l.lights.places)
+        out.push_back(picture_a(l, p, l.lights.off));
+    if (frame_no < static_cast<int>(l.lights.lit.size()))
+        out.push_back(picture_a(l, l.lights.lit[static_cast<std::size_t>(frame_no)], l.lights.on));
+    for (const auto& c : l.columns) // (row 0 of each column holds one)
+        out.push_back(picture_a(l, c.cells[0]->at, c.cells[0]->picture));
+    return out;
+}
+
+games::combat::ship_systems ship_in(int state) {
+    games::combat::ship_systems ship;
+    if (state == 0)
+        every_slot(ship, 1, 1, 0);
+    else if (state == 1)
+        every_slot(ship, 2, 0, 1);
+    else
+        every_slot(ship, 0, 0, 1);
+    for (int c = 0; c < layout::spare_columns; ++c)
+        ship.spares[static_cast<std::size_t>(c)] = 1;
+    ship.spares[1 + layout::spare_columns] = 4; // (the second tier of the second column: four)
+    return ship;
+}
+
+std::vector<drawn> sorted(std::vector<drawn> v) {
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+layout::point centre(const layout::box& b) {
+    return {(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
+}
+
+/// Draws the room's first frames for each ship and checks what is drawn, and checks the words
+/// under the pointer and what each pick and column is hit at.
+void check_drawn_and_hit(const layout& l) {
+    const sc::engine_room room(loaded(l));
+    for (int state = 0; state < 3; ++state) {
+        auto ship = ship_in(state);
+        auto an = room.start();
+        an.flash[0] = state == 2 ? 1 : 0;
+        for (int f = 0; f < 3; ++f) {
+            recording_renderer r;
+            room.draw(r, ship, an, -100, -100);
+            EXPECT_EQ(sorted(r.seen), sorted(expected(l, state, f)))
+                << "ship " << state << " frame " << f;
+        }
+    }
+    // The words: a column of one tier, one of two, one that follows its row, and a named part.
+    auto ship = ship_in(0);
+    const auto words_at = [&](layout::point p) {
+        auto an = room.start();
+        recording_renderer r;
+        room.draw(r, ship, an, p.x, p.y);
+        std::vector<drawn> words;
+        for (const auto& d : r.seen)
+            if (d.what == 't')
+                words.push_back(d);
+        return words;
+    };
+    const auto& li = l.listing;
+    EXPECT_EQ(words_at(centre(*l.columns[0].area)),
+              (std::vector<drawn>{
+                  {'t', li.at.x, li.at.y, li.shown_colour, 0, "1" + li.separator + "bolt "}}));
+    EXPECT_EQ(words_at(centre(*l.columns[1].area)),
+              (std::vector<drawn>{
+                  {'t', li.at.x, li.at.y, li.shown_colour, 0, "1" + li.separator + "nut "},
+                  {'t', li.at.x, li.at.y + li.step, li.colour, 0, "4" + li.separator + "cogs"}}));
+    EXPECT_EQ(words_at(centre(*l.columns[5].area)),
+              (std::vector<drawn>{
+                  {'t', li.at.x, li.at.y, li.shown_colour, 0, "1" + li.separator + "bolt "}}));
+    const int width = render::indexed_renderer{}.text_width(small_font(), "CORE");
+    EXPECT_EQ(words_at(centre(l.zones[1].area)),
+              (std::vector<drawn>{{'t', l.zone_name.x + (l.zone_name.width - width) / 2,
+                                   l.zone_name.y, l.zone_name.colour, 0, "CORE"}}));
+    EXPECT_TRUE(words_at({l.space.width - 1, l.space.height - 1}).empty());
+    // The hits.
+    for (int g = 0; g < layout::groups; ++g)
+        for (const auto& p : l.picks[static_cast<std::size_t>(g)]) {
+            const auto hit = room.at(centre(p.area).x, centre(p.area).y);
+            EXPECT_EQ(hit.what, sc::engine_room::target::kind::slot);
+            EXPECT_EQ(hit.group, g);
+            EXPECT_EQ(hit.slot, p.slot);
+            EXPECT_EQ(hit.column, p.column);
+            // (Both corners are in.)
+            EXPECT_EQ(room.at(p.area.x0, p.area.y0).slot, p.slot);
+            EXPECT_EQ(room.at(p.area.x1, p.area.y1).slot, p.slot);
+            EXPECT_EQ(room.at(p.area.x1 + 1, p.area.y1).what, sc::engine_room::target::kind::none);
+        }
+    for (int c = 0; c < layout::spare_columns; ++c) {
+        const auto at = centre(*l.columns[static_cast<std::size_t>(c)].area);
+        const auto hit = room.at(at.x, at.y);
+        EXPECT_EQ(hit.what, sc::engine_room::target::kind::spares);
+        EXPECT_EQ(hit.column, c);
+    }
+}
+
+} // namespace
+
+TEST(engine_room_layout, each_element_is_drawn_and_hit_where_the_record_puts_it) {
+    check_drawn_and_hit(plain_layout());
+}
+
+TEST(engine_room_layout,
+     each_element_moved_by_an_offset_of_its_own_is_drawn_and_hit_at_its_new_place) {
+    const auto plain = plain_layout(), moved = moved_layout();
+    check_drawn_and_hit(moved);
+    // Nothing is where it was: a pick, a column or a part named is not found at its old place.
+    const sc::engine_room room(loaded(moved));
+    for (int g = 0; g < layout::groups; ++g)
+        for (const auto& p : plain.picks[static_cast<std::size_t>(g)]) {
+            const auto hit = room.at(centre(p.area).x, centre(p.area).y);
+            EXPECT_FALSE(hit.what == sc::engine_room::target::kind::slot && hit.group == g &&
+                         hit.slot == p.slot);
+        }
+    for (int c = 0; c < layout::spare_columns; ++c) {
+        const auto at = centre(*plain.columns[static_cast<std::size_t>(c)].area);
+        const auto hit = room.at(at.x, at.y);
+        EXPECT_FALSE(hit.what == sc::engine_room::target::kind::spares && hit.column == c);
+    }
+    // And every element's place differs from the plain one's.
+    for (std::size_t i = 0; i < plain.board.size(); ++i)
+        EXPECT_NE(plain.board[i].at, moved.board[i].at);
+    EXPECT_NE(plain.listing.at, moved.listing.at);
+    EXPECT_NE(plain.zone_name.x, moved.zone_name.x);
+}
+
+namespace {
+
+/// A session of `per_unit` pixels to a unit showing the room of `l` for `ship`.
+struct room_run {
+    std::unique_ptr<games::present::presentation> drawing;
+    std::unique_ptr<games::session> session;
+    int per_unit;
+
+    room_run(const layout& l, games::combat::ship_systems& ship,
+             std::unique_ptr<games::present::presentation> with, int k)
+        : drawing(std::move(with)), per_unit(k) {
+        session = std::make_unique<games::session>(small_font(), games::ui::default_bindings(),
+                                                   content::font{}, drawing.get());
+        session->screens().push(std::make_unique<sc::engine_room_screen>(
+            std::make_shared<const sc::engine_room>(loaded(l)), ship));
+    }
+    void point(int x, int y) {
+        // (The first position seen is not a move: one is seen first.)
+        session->feed({input::input_event::kind::pointer, {}, false, 0, 0});
+        session->tick();
+        session->feed({input::input_event::kind::pointer, {}, false, x * per_unit, y * per_unit});
+        session->tick();
+    }
+    void click() {
+        session->feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+        session->tick();
+        session->feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+        session->tick();
+    }
+    void key(const char* code, int times) {
+        for (int i = 0; i < times; ++i)
+            session->tap(code);
+    }
+};
+
+/// Picks a fitting with the pointer and with the keys: the first pick of the second group is
+/// filled from its column of spares by a click at its place, taken off again, then filled by the
+/// keys walking the pointer there from where it starts.
+void pick_with_pointer_and_keys(const layout& l,
+                                std::unique_ptr<games::present::presentation> (*make)(int),
+                                int per_unit) {
+    games::combat::ship_systems ship;
+    ship.spares[0] = 2;
+    room_run run(l, ship, make(per_unit), per_unit);
+    const auto& pick = l.picks[1][0];
+    const auto at = centre(pick.area);
+    run.point(at.x, at.y);
+    run.click();
+    EXPECT_EQ(ship.fitted_at(1, pick.slot), 1) << "a click at the pick's place fits it";
+    EXPECT_EQ(ship.spares[0], 1);
+    run.click();
+    EXPECT_EQ(ship.fitted_at(1, pick.slot), 0) << "a second click takes it off";
+    EXPECT_EQ(ship.spares[0], 2);
+    // The keys, from the start (a fresh room), a step at a time.
+    games::combat::ship_systems ship2;
+    ship2.spares[0] = 2;
+    room_run keys(l, ship2, make(per_unit), per_unit);
+    int x = l.pointer_start.x, y = l.pointer_start.y, across = 0, down = 0;
+    while (x < pick.area.x0)
+        x += l.key_step, ++across;
+    while (x > pick.area.x1)
+        x -= l.key_step, --across;
+    while (y < pick.area.y0)
+        y += l.key_step, ++down;
+    ASSERT_GE(x, pick.area.x0) << "the test's pick must be reachable in steps";
+    ASSERT_LE(y, pick.area.y1);
+    ASSERT_GT(down, 0);
+    const char* sideways = across < 0 ? "key:left" : "key:right";
+    keys.key(sideways, std::abs(across));
+    keys.key("key:down", down);
+    keys.key("key:return", 1);
+    EXPECT_EQ(ship2.fitted_at(1, pick.slot), 1) << "the keys walk the pointer to the pick";
+    // A step short is not on it.
+    games::combat::ship_systems ship3;
+    ship3.spares[0] = 2;
+    room_run short_of(l, ship3, make(per_unit), per_unit);
+    short_of.key(sideways, std::abs(across));
+    short_of.key("key:down", down - 1);
+    short_of.key("key:return", 1);
+    EXPECT_EQ(ship3.fitted_at(1, pick.slot), 0);
+}
+
+std::unique_ptr<games::present::presentation> original(int) {
+    return games::present::make_original_presentation();
+}
+std::unique_ptr<games::present::presentation> truecolour(int k) {
+    return games::present::make_truecolour_presentation(k, {});
+}
+
+/// The plain room laid out in 1280x720: everything four times as far, the lights and a column in
+/// the far corner.
+layout wide_layout() {
+    auto l = plain_layout();
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    const auto far = [](layout::point p) { return layout::point{p.x * 4, p.y * 4}; };
+    const auto far_box = [](layout::box b) {
+        return layout::box{b.x0 * 4, b.y0 * 4, b.x0 * 4 + 9, b.y0 * 4 + 9};
+    };
+    for (auto& p : l.board) {
+        p.at = far(p.at);
+        if (p.rule)
+            p.rule = layout::line{p.rule->x0 * 4, p.rule->x1 * 4, p.rule->y * 4, p.rule->colour};
+    }
+    for (auto& p : l.lights.places)
+        p = far(p);
+    for (auto& p : l.lights.lit)
+        p = far(p);
+    for (auto& c : l.columns) {
+        c.area = far_box(*c.area);
+        for (auto& cell : c.cells)
+            cell->at = far(cell->at);
+    }
+    l.columns[10].area = layout::box{1260, 700, 1279, 719};
+    for (auto& group : l.picks)
+        for (auto& p : group)
+            p.area = far_box(p.area);
+    for (auto& z : l.zones)
+        z.area = far_box(z.area);
+    l.zone_name = {800, 300, 650, 3};
+    l.listing.at = {800, 660};
+    l.key_step = 16;
+    l.pointer_start = {640, 360};
+    return l;
+}
+
+} // namespace
+
+TEST(engine_room_layout, a_pick_is_made_with_the_pointer_and_the_keys_at_its_moved_place) {
+    pick_with_pointer_and_keys(moved_layout(), original, 1);
+}
+
+TEST(engine_room_layout, a_room_of_1280_by_720_is_drawn_alike_at_one_and_two_pixels_to_a_unit) {
+    const auto l = wide_layout();
+    const sc::engine_room room(loaded(l));
+    auto ship = ship_in(0);
+    auto an1 = room.start(), an2 = room.start();
+    render::indexed_renderer one(l.space);
+    one.set_palette(0, room.palette().colors);
+    const auto pointer = centre(*l.columns[10].area);
+    room.draw(one, ship, an1, pointer.x, pointer.y);
+    render::two_plane_renderer two(2, l.space);
+    two.set_palette(0, room.palette().colors);
+    room.draw(two, ship, an2, pointer.x, pointer.y);
+    const auto units = one.pixels(0);
+    ASSERT_EQ(units.size(), std::size_t{1280} * 720);
+    const auto fine = two.indices(0);
+    ASSERT_EQ(fine.size(), std::size_t{2560} * 1440);
+    std::size_t differ = 0;
+    for (int y = 0; y < 720; ++y)
+        for (int x = 0; x < 1280; ++x)
+            for (const auto [dx, dy] : {std::pair{0, 0}, std::pair{1, 1}})
+                differ += fine[static_cast<std::size_t>((2 * y + dy) * 2560 + 2 * x + dx)] !=
+                          units[static_cast<std::size_t>(y * 1280 + x)];
+    EXPECT_EQ(differ, 0u);
+    // The far corner's column is drawn there, and its listing is up under the pointer.
+    const auto cell = l.columns[9].cells[0]->at;
+    EXPECT_EQ(units[static_cast<std::size_t>((cell.y + 1) * 1280 + cell.x + 1)], 20);
+    EXPECT_EQ(units[static_cast<std::size_t>(l.listing.at.y * 1280 + l.listing.at.x)],
+              l.listing.shown_colour);
+    // The far corner is hit there.
+    EXPECT_EQ(room.at(1279, 719).column, 10);
+}
+
+TEST(engine_room_layout, a_room_of_1280_by_720_takes_the_pointer_and_the_keys_in_its_units) {
+    pick_with_pointer_and_keys(wide_layout(), original, 1);
+    for (const int k : {1, 2})
+        pick_with_pointer_and_keys(wide_layout(), truecolour, k);
+    // The screen says its space, and the pointer's edge is the space's: past the picture's corner
+    // it is on the far column, whose listing is up.
+    const auto l = wide_layout();
+    games::combat::ship_systems ship;
+    ship.spares[10] = 1;
+    room_run run(l, ship, truecolour(2), 2);
+    EXPECT_EQ(run.session->screens().top()->layout(), l.space);
+    run.point(5000, 5000);
+    const auto& frame = run.session->draw();
+    ASSERT_EQ(frame.width, 2560);
+    ASSERT_EQ(frame.height, 1440);
+    ASSERT_EQ(frame.format, content::pixel_format::rgba8);
+    const auto at = (static_cast<std::size_t>(l.listing.at.y * 2) * 2560 +
+                     static_cast<std::size_t>(l.listing.at.x * 2)) *
+                    4;
+    EXPECT_EQ(frame.pixels[at], l.listing.shown_colour);
+    EXPECT_EQ(frame.pixels[at + 1], 255 - l.listing.shown_colour);
+}
+
+// --- The record's reader ---
+
+namespace {
+
+nlohmann::json point_json(layout::point p) {
+    return {p.x, p.y};
+}
+nlohmann::json box_json(layout::box b) {
+    return {b.x0, b.y0, b.x1, b.y1};
+}
+
+/// The record as a pack's file says it.
+nlohmann::json to_json(const layout& l) {
+    using nlohmann::json;
+    json out;
+    out["space"] = {l.space.width, l.space.height};
+    out["shape"] = l.space.shape == core::layout_space::pixel_shape::square ? "square" : "tall";
+    out["pictures"] = {{"backdrop", l.pictures.backdrop},
+                       {"sheet_a", l.pictures.sheet_a},
+                       {"sheet_b", l.pictures.sheet_b}};
+    out["font"] = {{"name", l.text_font.name}, {"index", l.text_font.index}};
+    out["clear"] = l.clear;
+    out["backdrop_at"] = point_json(l.backdrop_at);
+    for (const auto* key : {"cuts_a", "cuts_b"}) {
+        out[key] = json::array();
+        for (const auto& c : std::string(key) == "cuts_a" ? l.cuts_a : l.cuts_b)
+            out[key].push_back({c.x, c.y, c.w, c.h});
+    }
+    out["offset_a"] = point_json(l.offset_a);
+    out["offset_b"] = point_json(l.offset_b);
+    out["lists"] = json::array();
+    for (const auto& li : l.lists)
+        out["lists"].push_back({{"still", li.still}, {"start", li.start}, {"frames", li.frames}});
+    out["board"] = json::array();
+    for (const auto& p : l.board) {
+        json place{{"group", p.group},
+                   {"slot", p.slot},
+                   {"at", point_json(p.at)},
+                   {"ghost", p.ghost},
+                   {"style", p.how == layout::style::animated ? "animated"
+                             : p.how == layout::style::kinds  ? "kinds"
+                                                              : "fixed"},
+                   {"checked", p.checked},
+                   {"only_one", p.only_one},
+                   {"flash", p.flash},
+                   {"picture", p.fixed}};
+        json lists = json::array();
+        for (const int n : p.lists)
+            if (n >= 0)
+                lists.push_back(n);
+        place["lists"] = lists;
+        if (p.rule)
+            place["line"] = {{"from", p.rule->x0},
+                             {"to", p.rule->x1},
+                             {"y", p.rule->y},
+                             {"colour", p.rule->colour}};
+        out["board"].push_back(place);
+    }
+    out["flash_pictures"] = {{"lit", l.flash_lit}, {"hit", l.flash_hit}};
+    json places = json::array(), lit = json::array();
+    for (const auto& p : l.lights.places)
+        places.push_back(point_json(p));
+    for (const auto& p : l.lights.lit)
+        lit.push_back(point_json(p));
+    out["lights"] = {{"places", places},
+                     {"lit", lit},
+                     {"off", l.lights.off},
+                     {"on", l.lights.on},
+                     {"cycle", l.lights.cycle}};
+    out["columns"] = json::array();
+    for (const auto& c : l.columns) {
+        json column{{"follows_row", c.follows_row}};
+        if (c.area)
+            column["area"] = box_json(*c.area);
+        json cells = json::array();
+        for (const auto& cell : c.cells)
+            cells.push_back(cell ? json{{"at", point_json(cell->at)}, {"picture", cell->picture}}
+                                 : json(nullptr));
+        column["cells"] = cells;
+        json tiers = json::array();
+        for (const auto& t : c.tiers)
+            tiers.push_back({{"one", t.one}, {"many", t.many}});
+        column["tiers"] = tiers;
+        out["columns"].push_back(column);
+    }
+    out["picks"] = json::array();
+    for (const auto& group : l.picks) {
+        json g = json::array();
+        for (const auto& p : group)
+            g.push_back({{"area", box_json(p.area)}, {"slot", p.slot}, {"column", p.column}});
+        out["picks"].push_back(g);
+    }
+    out["pick_order"] = l.pick_order;
+    out["zones"] = json::array();
+    for (const auto& z : l.zones)
+        out["zones"].push_back({{"area", box_json(z.area)}, {"name", z.name}});
+    out["zone_name"] = {{"x", l.zone_name.x},
+                        {"width", l.zone_name.width},
+                        {"y", l.zone_name.y},
+                        {"colour", l.zone_name.colour}};
+    out["listing"] = {{"at", point_json(l.listing.at)},
+                      {"step", l.listing.step},
+                      {"colour", l.listing.colour},
+                      {"shown_colour", l.listing.shown_colour},
+                      {"separator", l.listing.separator}};
+    out["key_step"] = l.key_step;
+    out["pointer_start"] = point_json(l.pointer_start);
+    return out;
+}
+
+} // namespace
+
+TEST(engine_room_layout, the_reader_reads_back_every_part_of_a_record) {
+    for (const auto& l : {plain_layout(), moved_layout(), wide_layout()}) {
+        const auto read =
+            sc::read_engine_room_layout(to_json(l).dump(), "layouts/engine_room.json");
+        ASSERT_TRUE(read) << read.error().message;
+        EXPECT_TRUE(*read == l);
+    }
+}
+
+TEST(engine_room_layout, the_reader_refuses_what_it_does_not_know_naming_the_file_and_the_place) {
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["colours"] = 1; },
+         "layouts/engine_room.json: there is nothing called 'colours'"},
+        {[](nlohmann::json& j) { j["board"][2]["sprite"] = 1; },
+         "board 2: there is nothing called 'sprite'"},
+        {[](nlohmann::json& j) { j["board"][0]["at"] = "here"; },
+         "board 0: 'at' must be 2 whole numbers"},
+        {[](nlohmann::json& j) { j["board"][0]["slot"] = 12; },
+         "board 0: 'slot' must be a whole number from 0 to 11"},
+        {[](nlohmann::json& j) { j["board"][0]["style"] = "spinning"; },
+         "board 0: 'style' must be"},
+        {[](nlohmann::json& j) { j["board"][0]["flash"] = 8; },
+         "'flash' must be a whole number from -1 to 7"},
+        {[](nlohmann::json& j) { j["board"][3]["picture"] = 99; },
+         "board 3: 'picture' must be one of the pictures"},
+        {[](nlohmann::json& j) { j["board"][0]["lists"] = {7}; },
+         "board 0: 'lists' names a list there is not"},
+        {[](nlohmann::json& j) { j["lists"][0]["start"] = 1; },
+         "lists 0: 'start' must be a whole number from 0 to 0"},
+        {[](nlohmann::json& j) { j["lists"][0]["frames"] = nlohmann::json::array(); },
+         "lists 0: 'frames' must have"},
+        {[](nlohmann::json& j) { j["cuts_a"][0] = {0, 0, -1, 2}; },
+         "cuts_a 0: a picture is four whole numbers"},
+        {[](nlohmann::json& j) { j["columns"].erase(0); }, "'columns' must be a list of 11"},
+        {[](nlohmann::json& j) { j["columns"][3]["cells"][0]["picture"] = 200; },
+         "columns 3 cell 0: 'picture'"},
+        {[](nlohmann::json& j) { j["columns"][1]["follows_row"] = true; },
+         "columns 1: a column that follows its row has one tier"},
+        {[](nlohmann::json& j) { j["columns"][0]["area"] = {5, 5, 4, 4}; },
+         "columns 0: 'area' must not end before it starts"},
+        {[](nlohmann::json& j) { j["picks"][4][0]["slot"] = 7; },
+         "picks 4 0: 'slot' must be a whole number from 0 to 6"},
+        {[](nlohmann::json& j) { j["picks"][1][0]["column"] = 11; },
+         "'column' must be a whole number from 0 to 10"},
+        {[](nlohmann::json& j) { j["pick_order"] = {1, 1, 2, 3, 4}; },
+         "'pick_order' must name each group once"},
+        {[](nlohmann::json& j) { j["space"] = {8, 8}; },
+         "'space' must be two whole numbers from 16 to 4096"},
+        {[](nlohmann::json& j) { j["pointer_start"] = {320, 0}; },
+         "'pointer_start' must be inside the space"},
+        {[](nlohmann::json& j) { j["key_step"] = 0; }, "'key_step' must be a whole number from 1"},
+        {[](nlohmann::json& j) { j["lights"]["cycle"] = 0; },
+         "lights: 'cycle' must be a whole number from 1"},
+        {[](nlohmann::json& j) { j["listing"]["colour"] = 256; },
+         "listing: 'colour' must be a whole number from 0 to 255"},
+        {[](nlohmann::json& j) { j.erase("pictures"); }, "'pictures' is needed"},
+        {[](nlohmann::json& j) { j["pictures"]["backdrop"] = "../room"; },
+         "'backdrop' must be a plain name"},
+        {[](nlohmann::json& j) { j["zones"][0]["name"] = 3; }, "zones 0: 'name' must be words"},
+    };
+    for (const auto& c : cases) {
+        auto j = to_json(plain_layout());
+        c.change(j);
+        const auto read = sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json");
+        ASSERT_FALSE(read) << c.said;
+        EXPECT_NE(read.error().message.find(c.said), std::string::npos) << read.error().message;
+        EXPECT_EQ(read.error().message.rfind("layouts/engine_room.json: ", 0), 0u)
+            << read.error().message;
+    }
+    EXPECT_FALSE(sc::read_engine_room_layout("{", "x.json"));
+}
+
+// --- A pack's room ---
+
+namespace {
+
+std::filesystem::path fresh_dir(const char* name) {
+    const auto dir = std::filesystem::temp_directory_path() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+core::byte_vector png(int w, int h, bool with_palette) {
+    content::image i;
+    i.width = w, i.height = h;
+    i.pixels.assign(static_cast<std::size_t>(w * h), 20);
+    if (with_palette) {
+        content::palette p;
+        p.colors[20] = {40, 80, 120};
+        i.pal = p;
+    }
+    auto bytes = formats::encode_png(i);
+    return bytes ? *bytes : core::byte_vector{};
+}
+
+/// The test pack, with what `more` adds over it.
+struct pack_files {
+    vfs::vfs files;
+    explicit pack_files(std::unique_ptr<vfs::memory_source> more) {
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        if (source)
+            files.mount("pack", std::move(*source));
+        if (more)
+            files.mount("more", std::move(more));
+    }
+};
+
+std::unique_ptr<vfs::memory_source> room_files(const std::string& json_text) {
+    auto more = std::make_unique<vfs::memory_source>();
+    more->add("layouts/engine_room.json", core::byte_vector(json_text.begin(), json_text.end()));
+    more->add("pictures/room.png", png(320, 200, true));
+    more->add("pictures/parts.png", png(400, 4, false));
+    more->add("pictures/marks.png", png(400, 4, false));
+    return more;
+}
+
+} // namespace
+
+TEST(engine_room_layout, a_pack_that_gives_a_record_is_offered_its_room) {
+    {
+        pack_files without(nullptr);
+        const auto content = games::pack::read_pack_content(without.files);
+        ASSERT_TRUE(content) << content.error().message;
+        EXPECT_FALSE(games::pack::content_makes(**content, "engine_room"));
+    }
+    pack_files with(room_files(to_json(moved_layout()).dump()));
+    const auto content = games::pack::read_pack_content(with.files);
+    ASSERT_TRUE(content) << content.error().message;
+    EXPECT_TRUE(games::pack::content_makes(**content, "engine_room"));
+    ASSERT_TRUE((*content)->engine_room());
+    EXPECT_TRUE((*content)->engine_room()->layout == moved_layout());
+    // The game loads the room with its pictures and font, and it is shown in its space.
+    auto loaded_pack =
+        games::pack::load_pack(with.files, fresh_dir("starspeed_engine_room_pack_test"));
+    ASSERT_TRUE(loaded_pack) << loaded_pack.error().message;
+    const auto* assets = loaded_pack->campaign->engine_room_assets();
+    ASSERT_NE(assets, nullptr);
+    EXPECT_EQ(assets->backdrop->width, 320);
+    EXPECT_FALSE(assets->font.glyphs.empty());
+    EXPECT_EQ(assets->palette.colors[20].g, 80);
+    games::combat::ship_systems ship;
+    sc::engine_room_screen screen(std::make_shared<const sc::engine_room>(*assets), ship);
+    EXPECT_EQ(screen.layout(), moved_layout().space);
+}
+
+TEST(engine_room_layout, a_pack_whose_record_is_wrong_or_names_what_it_lacks_stops) {
+    auto bad = to_json(plain_layout());
+    bad["board"][0]["group"] = 5;
+    pack_files wrong(room_files(bad.dump()));
+    const auto refused = games::pack::read_pack_content(wrong.files);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("layouts/engine_room.json: board 0: 'group'"),
+              std::string::npos)
+        << refused.error().message;
+    auto lacking = to_json(plain_layout());
+    lacking["pictures"]["sheet_b"] = "nowhere";
+    pack_files missing(room_files(lacking.dump()));
+    const auto refused_too = games::pack::read_pack_content(missing.files);
+    ASSERT_FALSE(refused_too);
+    EXPECT_NE(refused_too.error().message.find("there is no picture 'nowhere'"), std::string::npos)
+        << refused_too.error().message;
+    auto no_font = to_json(plain_layout());
+    no_font["font"]["name"] = "small";
+    pack_files fontless(room_files(no_font.dump()));
+    EXPECT_FALSE(games::pack::read_pack_content(fontless.files));
+}
+
+TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/engine_room_layout.schema.json");
+    ASSERT_TRUE(in);
+    const auto schema = nlohmann::json::parse(in);
+    // Every key of a record the reader takes is named where the schema says it goes.
+    const auto record = to_json(plain_layout());
+    const auto& top = schema.at("properties");
+    for (const auto& [key, value] : record.items())
+        EXPECT_TRUE(top.contains(key)) << key;
+    EXPECT_EQ(top.size(), record.size());
+    const auto has_all = [](const nlohmann::json& properties, const nlohmann::json& of,
+                            const std::string& where) {
+        for (const auto& [key, value] : of.items())
+            EXPECT_TRUE(properties.contains(key)) << where << " " << key;
+    };
+    const auto& board = top.at("board").at("items").at("properties");
+    has_all(board, record.at("board")[1], "board");
+    has_all(board.at("line").at("properties"), record.at("board")[1].at("line"), "line");
+    has_all(top.at("lists").at("items").at("properties"), record.at("lists")[0], "lists");
+    has_all(top.at("columns").at("items").at("properties"), record.at("columns")[0], "columns");
+    has_all(top.at("picks").at("items").at("items").at("properties"), record.at("picks")[1][0],
+            "picks");
+    has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
+    for (const char* key : {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing"})
+        has_all(top.at(key).at("properties"), record.at(key), key);
+}
+
+TEST(engine_room_layout, the_pages_example_is_a_record_the_reader_takes) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/experimental/layouts-engine_room.md");
+    ASSERT_TRUE(in);
+    std::string line, example;
+    bool in_example = false;
+    while (std::getline(in, line)) {
+        if (line == "## An example")
+            in_example = true;
+        else if (in_example && line.rfind("    ", 0) == 0)
+            example += line.substr(4) + "\n";
+    }
+    ASSERT_FALSE(example.empty());
+    const auto read = sc::read_engine_room_layout(example, "example");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->columns[0].tiers[0].many, "Shields");
+    EXPECT_EQ(read->pointer_start, (layout::point{160, 100}));
+}
+
+// --- The original games' record, from their tables ---
+
+namespace {
+
+void put_word(core::byte_vector& v, std::size_t at, int value) {
+    if (v.size() < at + 2)
+        v.resize(at + 2);
+    v[at] = static_cast<std::uint8_t>(value & 0xFF);
+    v[at + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
+}
+
+/// Tables in the original's form: one picture on each sheet, eighteen lists of two frames, eleven
+/// places, a pick of the second group, a named part and forty words.
+games::supply::original_engine_room_tables tables() {
+    games::supply::original_engine_room_tables t;
+    t.backdrop = "room", t.sheet_a = "parts", t.sheet_b = "marks";
+    for (auto* rects : {&t.rects_a, &t.rects_b})
+        for (const auto& [at, v] :
+             {std::pair{0, 10}, std::pair{2, 20}, std::pair{4, 15}, std::pair{6, 24}})
+            put_word(*rects, static_cast<std::size_t>(at), v);
+    for (const int at : {0x00, 0x0C, 0x1E, 0x30, 0x42, 0x52, 0x62, 0x94, 0xC6, 0xD4, 0xE0, 0xF2,
+                         0xFE, 0x108, 0x15A, 0x1AC, 0x1C4, 0x1DC}) {
+        const auto from = static_cast<std::size_t>(at);
+        put_word(t.frames, from, 2);     // (two frames)
+        put_word(t.frames, from + 2, 4); // (at the second)
+        put_word(t.frames, from + 4, 5); // (standing at 5)
+        put_word(t.frames, from + 6, at);
+        put_word(t.frames, from + 8, at + 1);
+    }
+    for (int c = 0; c < 11; ++c) {
+        const auto rec = static_cast<std::size_t>(c) * 16;
+        put_word(t.places, rec, c);
+        put_word(t.places, rec + 2, 2 * c);
+        put_word(t.places, rec + 4, c + 5);
+        put_word(t.places, rec + 6, 2 * c + 5);
+        put_word(t.places, rec + 14, 0);
+        t.places[rec + 8] = static_cast<std::uint8_t>(40 + c);
+    }
+    for (int i = 0; i < 33; ++i)
+        t.cells.push_back(static_cast<std::uint8_t>(i % 11));
+    for (const auto& [at, v] :
+         {std::pair{0, 1}, std::pair{2, 2}, std::pair{4, 3}, std::pair{6, 4}, std::pair{14, 7}})
+        put_word(t.hits[1], static_cast<std::size_t>(at), v);
+    t.hits[1].resize(16);
+    for (int i = 0; i < 40; ++i)
+        t.words.push_back("w" + std::to_string(i));
+    for (const auto& [at, v] :
+         {std::pair{0, 50}, std::pair{2, 60}, std::pair{4, 70}, std::pair{6, 80}})
+        put_word(t.zones, static_cast<std::size_t>(at), v);
+    t.zones.resize(10);
+    t.zone_names = {"HULL", "unused"};
+    return t;
+}
+
+} // namespace
+
+TEST(engine_room_layout, the_originals_record_is_made_from_their_tables) {
+    const auto l = games::supply::original_engine_room_layout(tables());
+    ASSERT_TRUE(l);
+    EXPECT_EQ(l->space, core::layout_space{});
+    EXPECT_EQ(l->pictures, (layout::picture_names{"room", "parts", "marks"}));
+    EXPECT_EQ(l->text_font, (layout::font_ref{"body", 0}));
+    // The first sheet's pictures start a row in, the second's a row and a column; both are drawn a
+    // pixel right of and below their place.
+    EXPECT_EQ(l->cuts_a, (std::vector<layout::cut>{{10, 21, 4, 3}}));
+    EXPECT_EQ(l->cuts_b, (std::vector<layout::cut>{{11, 21, 4, 3}}));
+    EXPECT_EQ(l->offset_a, (layout::point{1, 1}));
+    EXPECT_EQ(l->offset_b, (layout::point{1, 1}));
+    // A list's place counts its words: the fourth word is its first frame.
+    ASSERT_EQ(l->lists.size(), 18u);
+    EXPECT_EQ(l->lists[1], (layout::frame_list{5, 1, {0x0C, 0x0D}}));
+    EXPECT_EQ(l->board.size(), 55u);
+    EXPECT_EQ(
+        std::ranges::count_if(l->board, [](const layout::place& p) { return p.rule.has_value(); }),
+        2);
+    // The places: the first eleven are also where the columns are clicked; a cell names its place.
+    EXPECT_EQ(l->columns[3].area, (layout::box{3, 6, 8, 11}));
+    EXPECT_EQ(l->columns[3].cells[2], (layout::cell{{3, 6}, 43}));
+    // The names of the spares, one of them and more, from the words.
+    EXPECT_EQ(l->columns[0].tiers, (std::vector<layout::tier>{{"w0 ", "w0s"}}));
+    EXPECT_EQ(l->columns[1].tiers.size(), 3u);
+    EXPECT_EQ(l->columns[4].tiers[0], (layout::tier{"w16w14", "w16w15"}));
+    for (int c = 0; c < 11; ++c)
+        EXPECT_EQ(l->columns[static_cast<std::size_t>(c)].follows_row, c >= 5 && c <= 7) << c;
+    // A pick's slot is the original's for its place in the list.
+    EXPECT_EQ(l->picks[1], (std::vector<layout::pick>{{{1, 2, 3, 4}, 2, 7}}));
+    EXPECT_EQ(l->pick_order, (std::array<int, 5>{1, 2, 3, 4, 0}));
+    EXPECT_EQ(l->zones, (std::vector<layout::zone>{{{50, 60, 70, 80}, "HULL"}}));
+    EXPECT_EQ(l->key_step, 8);
+    EXPECT_EQ(l->pointer_start, (layout::point{300, 100}));
+    // A list whose place is past its frames does not hold together.
+    auto broken = tables();
+    put_word(broken.frames, 0x0C + 2, 9);
+    EXPECT_FALSE(games::supply::original_engine_room_layout(broken));
+}

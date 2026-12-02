@@ -192,7 +192,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | A fight | the cockpit's content; the collision boxes; the player's weapons; the species' numbers; the ship's fittings; the fleet's models and colours | no fight |
 | A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
-| The engine room | its pictures, places and words | no engine room |
+| The engine room | its [layout record](layouts-engine_room.md) (a pack's `layouts/engine_room.json`), and the pictures and font it names | no engine room |
 | The status page | the cockpit's picture and the ship models (it is drawn in the cockpit); the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
 | The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
 | The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
