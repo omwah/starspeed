@@ -290,10 +290,10 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     });
     if (!cockpit_)
         cockpit_ = load_cockpit();
-    if (!chart_palette_)
+    if (!chart_part().chart_palette)
         load_chart_palette();
-    if (chart_palette_ && ship_assets_ && flight_math_) {
-        if (cockpit_ && chart_text_.size() >= 4) {
+    if (chart_part().chart_palette && ship_assets_ && flight_math_) {
+        if (cockpit_ && chart_part().chart_text.size() >= 4) {
             screens::starmap_screen::assets a;
             a.cockpit.picture = cockpit_;
             a.cockpit.layout = cockpit_layout_in_use();
@@ -301,13 +301,13 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
                 a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
             a.cockpit.blink_tables = blink_tables_;
-            a.palette = *chart_palette_;
+            a.palette = *chart_part().chart_palette;
             a.math = flight_math_;
             a.font = message_font_;
-            a.fuel_required = chart_text_[0];
-            a.fuel_onboard = chart_text_[1];
-            a.unknown_system = chart_text_[2];
-            a.gathering = chart_text_[3];
+            a.fuel_required = chart_part().chart_text[0];
+            a.fuel_onboard = chart_part().chart_text[1];
+            a.unknown_system = chart_part().chart_text[2];
+            a.gathering = chart_part().chart_text[3];
             a.info = load_chart_information();
             chart->set_assets(std::move(a));
         }
@@ -347,7 +347,7 @@ screens::starmap_screen::assets::information campaign::load_chart_information() 
 }
 
 void campaign::load_chart_palette() {
-    chart_palette_ = load_named_palette("chart");
+    chart_part().chart_palette = load_named_palette("chart");
 }
 
 std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
