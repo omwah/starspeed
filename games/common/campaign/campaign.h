@@ -325,6 +325,17 @@ public:
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
+    /// Whether the game may be saved on the screen or page named (see `hooks::save_points`): a game
+    /// that declares where it may be saved allows it at its checkpoints and the pages inside them;
+    /// the original games' rule is decided by the cockpit.
+    bool may_save_on(std::string_view screen) const { return data().saving.allows(screen); }
+    /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
+    /// it is refused, naming the screen. The saved game resumes at the checkpoint the screen is, or
+    /// is inside (made with `args`, which are those the checkpoint is made with: the system it
+    /// shows and the like); what is only on a page, such as an offer on a table, is not in it. A
+    /// game that declares no places saves as `save_to` does.
+    core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
+                                 const std::filesystem::path& file);
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -620,6 +631,12 @@ private:
     /// What the saved game being played holds for mods that are not loaded, to be saved with it
     /// again.
     nlohmann::json absent_mod_states_ = nlohmann::json::object();
+    /// Where the saved game being written resumes (see `save_from`).
+    struct resume_point {
+        std::string screen;
+        hooks::screen_args args;
+    };
+    std::optional<resume_point> pending_resume_;
     /// The `mod_state` of the game as it is now.
     nlohmann::json mod_state_now();
     /// What a save writes, as a document (the world, the ship, the prices and the mods' state).

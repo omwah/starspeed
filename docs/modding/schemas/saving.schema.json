@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "saving",
+  "description": "rules/saving.json: where a game may be saved. Experimental.",
+  "type": "object",
+  "required": ["checkpoints"],
+  "properties": {
+    "checkpoints": {
+      "description": "The screens of the catalogue the game may be saved on.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9_]{1,32}$"}
+    },
+    "inside": {
+      "description": "Pages that sit inside a checkpoint: a save made on one resumes at that checkpoint.",
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {"pattern": "^[a-z0-9_]{1,32}$"},
+      "additionalProperties": {"type": "string", "pattern": "^[a-z0-9_]{1,32}$", "description": "One of the checkpoints."}
+    },
+    "resume": {
+      "description": "The checkpoint a save made on any other screen resumes at (default: the first).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,32}$"
+    }
+  },
+  "additionalProperties": false
+}

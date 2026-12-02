@@ -31,12 +31,15 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
         add("Leave practice", close_with(choice::leave));
     else
         for (const auto& [label, what] : {std::pair{"Save game", choice::save}, std::pair{"Load game", choice::load}}) {
-            if (!no_save) {
+            if (!no_save && may_save_on("cockpit")) {
                 add(label, close_with(what));
                 continue;
             }
-            // (Not while there is a battle: the original's line says so.)
-            const std::string refusal = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
+            // (Not while there is a battle: the original's line says so. Nor where the game
+            // declares that it may not be saved.)
+            const std::string refusal =
+                !no_save ? std::string("THE GAME CANNOT BE SAVED HERE")
+                         : (dialog_words_.size() > 3 ? dialog_words_[3] : std::string());
             add(label, [refusal](screens::cockpit_menu_screen& menu) {
                 menu.set_note(refusal);
                 return ui::screen_action::none();

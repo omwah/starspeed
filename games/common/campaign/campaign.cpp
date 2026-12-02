@@ -141,6 +141,27 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         }
     }
     g->own_data_ = std::move(from.data);
+    // Where the game may be saved: every screen it names is one of the game's.
+    {
+        const auto& saving = g->own_data_.saving;
+        const auto screens = screen_names();
+        const auto check = [&](const std::string& name) -> core::result<void> {
+            if (std::ranges::find(screens, name) == screens.end())
+                return fail(errc::invalid, std::string(saving_file) + ": '" + name +
+                                               "' is not a screen of the game");
+            if (const auto owner = g->screen_left_out_by(name); !owner.empty())
+                return fail(errc::invalid, std::string(saving_file) + ": the screen '" + name +
+                                               "' belongs to the part '" + std::string(owner) +
+                                               "', which the game leaves out");
+            return {};
+        };
+        for (const auto& name : saving.checkpoints)
+            if (auto ok = check(name); !ok)
+                return std::unexpected(ok.error());
+        for (const auto& [page, checkpoint] : saving.inside)
+            if (auto ok = check(page); !ok)
+                return std::unexpected(ok.error());
+    }
     g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;
     g->content_ = std::move(from.content);

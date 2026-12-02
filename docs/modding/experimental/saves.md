@@ -62,3 +62,37 @@ Nothing is truncated or padded to make a saved game fit.
 A game of the original layout keeps the original's blocks of bytes (the `.SAV` form and the lists above). A game with
 a description of its own has none of them in its saved game; the lists that remain are lists by place that are
 genuinely places (the sockets of a bay, the places of a system's deposits), bounded by the description.
+
+## Where a game may be saved: `rules/saving.json`
+
+The original games are saved from the cockpit, outside a battle. A game that gives `rules/saving.json`
+([schema](../schemas/saving.schema.json)) says where it may be saved instead:
+
+```json
+{
+  "checkpoints": ["chart", "system_page", "cockpit"],
+  "inside": {"trade": "system_page", "talk": "system_page"},
+  "resume": "chart"
+}
+```
+
+| Key | What it is |
+|---|---|
+| `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on |
+| `inside` | optional: pages that sit inside a checkpoint, by name. A save made on one resumes at that checkpoint |
+| `resume` | optional, default the first checkpoint: where a save made on any other screen resumes |
+
+Every name must be a screen of the game's catalogue whose subsystem the game has; a pack that names another is
+refused when it starts, naming the file and the screen. Only the pack's own file counts; a mod cannot change it.
+
+* The Pause menu over the cockpit offers *Save game* only where `cockpit` is a checkpoint (the key that saves does
+  nothing elsewhere). A game without the file keeps the original rule.
+* A screen or a module saves with `campaign::save_from(screen, args, file)`. It refuses a screen that is neither a
+  checkpoint nor inside one, naming it, and writes nothing. Otherwise the saved game holds a `resume` object (the
+  checkpoint's name, and the `numbers`, `texts` and `system` the checkpoint is made with, a system by its place in
+  the cluster file). What is only on the page, such as an offer on a table, is not part of the game and is not saved.
+* Loading such a saved game opens the checkpoint it names. If the checkpoint cannot be made as asked (a missing
+  system, a screen without its content) the game says so on the error stream and opens as any loaded game does.
+  A `resume` that names a screen that is not a checkpoint of this game, or whose entries are not whole numbers,
+  short words and a place in the cluster, refuses the load, naming the place. A saved game of a game that gave no file
+  is never given a `resume`.

@@ -37,6 +37,11 @@ inline constexpr std::string_view species_fields_file = "rules/species_fields.js
 /// program ships: a game without one has the original games' systems. A pack's game gives it at
 /// this path.
 inline constexpr std::string_view systems_file = "rules/systems.json";
+
+/// The data file that says where a game may be saved (the screens it may be saved at, the pages
+/// inside them, and where a save made elsewhere resumes), which no module of the program ships: a
+/// game without one saves as the original games do. A pack's game gives it at this path.
+inline constexpr std::string_view saving_file = "rules/saving.json";
 /// The data file of the fight's numbers (how the player's craft and guns are made, the ranges and
 /// timers of the fight's rules), which no module of the program ships: a game without one has the
 /// original games' numbers. A pack's game gives it at this path.

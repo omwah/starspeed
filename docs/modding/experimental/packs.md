@@ -234,6 +234,7 @@ two to a cell, with no cell for the plating.
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
+| `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |

@@ -260,6 +260,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         });
     };
     a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+        // (A game that does not let the cockpit be saved at has no dialog for saving; loading is
+        // not refused.)
+        if (saving && !may_save_on("cockpit"))
+            return std::unique_ptr<ui::screen>();
         return file_dialog_page(saving, std::move(sink));
     };
     a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();

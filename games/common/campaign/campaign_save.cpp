@@ -61,6 +61,26 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
 
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
+core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
+                                       const std::filesystem::path& file) {
+    if (!may_save_on(screen))
+        return fail(errc::unsupported, "the game cannot be saved on the screen '" +
+                                           std::string(screen) +
+                                           "' (it is not a checkpoint, nor inside one)");
+    if (const auto resume = data().saving.resume_for(screen); !resume.empty()) {
+        if (const auto names = screen_names(); std::ranges::find(names, resume) == names.end())
+            return fail(errc::invalid,
+                        "the checkpoint '" + resume + "' is not a screen of the game");
+        if (!screen_left_out_by(resume).empty())
+            return fail(errc::invalid,
+                        "the checkpoint '" + resume + "' is of a part the game leaves out");
+        pending_resume_ = resume_point{resume, args};
+    }
+    auto saved = save_to(file);
+    pending_resume_.reset();
+    return saved;
+}
+
 nlohmann::json campaign::mod_state_now() {
     nlohmann::json out = absent_mod_states_;
     if (mod_states_) {
@@ -101,6 +121,22 @@ nlohmann::json campaign::save_document() {
     // it was saved for, so that another game's saved game is refused by name and not misread.
     if (const auto parts = subsystems_.names(); has_own_description(data(), parts.size()))
         doc[description_key] = describe_game(data(), parts);
+    if (pending_resume_) {
+        // Where the game resumes: the screen, and what it is made with (the system by its place in
+        // the file).
+        nlohmann::json at{{"screen", pending_resume_->screen}};
+        for (const auto& [name, value] : pending_resume_->args.numbers)
+            at["numbers"][name] = value;
+        for (const auto& [name, value] : pending_resume_->args.texts)
+            at["texts"][name] = value;
+        if (pending_resume_->args.system != entt::null) {
+            const auto in_file_order = systems_in_file_order(world_);
+            for (std::size_t i = 0; i < in_file_order.size(); ++i)
+                if (in_file_order[i] == pending_resume_->args.system)
+                    at["system"] = i;
+        }
+        doc["resume"] = std::move(at);
+    }
     if (auto kept = mod_state_now();
         !kept.empty()) // (without mods a saved game is as it always was)
         doc["mod_state"] = std::move(kept);
@@ -234,6 +270,45 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             return fail(errc::invalid, message);
         }
     }
+    // Where the game resumes, if it says (a game that declared no places has no checkpoints to
+    // name).
+    std::optional<resume_point> resume;
+    if (doc->is_object() && doc->contains("resume")) {
+        const auto& at = doc->at("resume");
+        const auto bad = [](const std::string& why) {
+            return fail(errc::invalid, "the saved game's \"resume\": " + why);
+        };
+        if (!at.is_object() || !at.contains("screen") || !at.at("screen").is_string())
+            return bad("it must be an object with a \"screen\"");
+        resume = resume_point{at.at("screen").get<std::string>(), {}};
+        if (!data().saving.declared || !data().saving.is_checkpoint(resume->screen))
+            return bad("\"" + resume->screen + "\" is not a checkpoint of this game");
+        if (!screen_left_out_by(resume->screen).empty())
+            return bad("\"" + resume->screen + "\" is of a part this game leaves out");
+        constexpr std::size_t most_entries = 16;
+        if (at.contains("numbers")) {
+            if (!at.at("numbers").is_object() || at.at("numbers").size() > most_entries)
+                return bad("\"numbers\" must be an object of whole numbers");
+            for (const auto& [name, value] : at.at("numbers").items()) {
+                if (!value.is_number_integer() || value.get<long long>() < -2147483647 ||
+                    value.get<long long>() > 2147483647)
+                    return bad("\"numbers\"." + name + " must be a whole number");
+                resume->args.numbers[name] = value.get<int>();
+            }
+        }
+        if (at.contains("texts")) {
+            if (!at.at("texts").is_object() || at.at("texts").size() > most_entries)
+                return bad("\"texts\" must be an object of words");
+            for (const auto& [name, value] : at.at("texts").items()) {
+                if (!value.is_string() || value.get<std::string>().size() > 64)
+                    return bad("\"texts\"." + name + " must be words of at most 64 letters");
+                resume->args.texts[name] = value.get<std::string>();
+            }
+        }
+        if (at.contains("system") && (!at.at("system").is_number_unsigned() ||
+                                      at.at("system").get<unsigned long long>() > 100000))
+            return bad("\"system\" must be a place in the cluster");
+    }
     entt::registry loaded;
     auto header = save::read_save(*doc, serializers_, loaded);
     if (!header)
@@ -310,6 +385,19 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     if (const auto it = doc->find("mod_state"); it != doc->end() && it->is_object())
         absent_mod_states_ = mod_states_ ? mod_states_->restore(*it) : *it;
     publish(hooks::game_loaded{});
+    if (resume) { // (the checkpoint the game was saved at, or inside)
+        if (const auto at = doc->at("resume").find("system"); at != doc->at("resume").end()) {
+            const auto in_file_order = systems_in_file_order(world_);
+            const auto place = at->get<std::size_t>();
+            if (place < in_file_order.size())
+                resume->args.system = in_file_order[place];
+        }
+        std::string why;
+        if (auto screen = screen_of_step({resume->screen, resume->args}, why))
+            return screen;
+        std::fprintf(stderr, "warning: the saved game resumes at '%s', which cannot be made: %s\n",
+                     resume->screen.c_str(), why.c_str());
+    }
     return make_loaded_cockpit();
 }
 

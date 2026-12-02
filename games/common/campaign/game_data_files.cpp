@@ -1016,6 +1016,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot change the game's species' fields");
     if (file == systems_file)
         throw std::runtime_error("a mod cannot change the game's systems");
+    if (file == saving_file)
+        throw std::runtime_error("a mod cannot change where the game may be saved");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -1126,6 +1128,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             throw std::runtime_error("the file is too long to be a shape");
         if (file == ship_file && json_text.size() > 65536)
             throw std::runtime_error("the file is too long to be a ship");
+        if (file == saving_file && json_text.size() > 8192)
+            throw std::runtime_error("the file is too long to say where a game may be saved");
         if (file == fight_file && json_text.size() > 8192)
             throw std::runtime_error("the file is too long to be a list of numbers");
         const json parsed = json::parse(json_text);
@@ -1165,6 +1169,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             std::string why;
             if (!read_system_layout(json_text, changed.systems, why))
                 throw std::runtime_error(why);
+        } else if (file == saving_file) {
+            hooks::read_save_points(parsed, changed.saving);
         } else if (file == species_fields_file) {
             if (!changed.species_list.empty())
                 throw std::runtime_error("it must be read before the species are");

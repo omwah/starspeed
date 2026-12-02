@@ -222,6 +222,14 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 if (auto added = common::add_game_data(data, common::ship_file, text); !added)
                     return added;
             }
+    // (Where the game may be saved: the pack's own file only.)
+    if (const auto layers = files.read_layers(common::saving_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::saving_file, text); !added)
+                    return added;
+            }
     // (A game with its own rules that gives no ship is listed by `inherited_rules` as having the
     // originals'.)
     return {};

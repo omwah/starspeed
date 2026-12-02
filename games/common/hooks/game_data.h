@@ -7,6 +7,7 @@
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/hooks/save_points.h"
 #include "games/common/hooks/species_layout.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/trade/rule_numbers.h"
@@ -115,6 +116,8 @@ struct game_data {
         fight_shape; ///< the table of objects and the launched craft (`rules/fight_shape.json`)
     combat::fight_numbers fight_numbers; ///< the numbers a fight is made of (`rules/fight.json`)
     combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
+    /// Where the game may be saved (`rules/saving.json`); the originals' rule where it gives none.
+    save_points saving;
     /// The ship's shape resolved against the game's items (null: the game gave none, and its ship
     /// is the original games').
     std::shared_ptr<const combat::ship_layout> ship_layout;
