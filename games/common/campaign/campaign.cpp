@@ -168,11 +168,14 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->strings_ = g->content_->strings();
 
     // Trade: each species' price row, and the ship's starting cargo.
-    const auto& trading = g->content_->trading();
-    g->trading().prices() = trading.prices;
-    g->trading().starting_goods() = trading.starting_goods;
-    g->ship_part().spare_cell = trading.spare_cells;
-    fit_trade_to_items(g->trading(), g->own_data_);
+    // (A game without trade has none of it: its record stays empty.)
+    if (g->has_subsystem(subsystem_names::trade)) {
+        const auto& trading = g->content_->trading();
+        g->trading().prices() = trading.prices;
+        g->trading().starting_goods() = trading.starting_goods;
+        g->ship_part().spare_cell = trading.spare_cells;
+        fit_trade_to_items(g->trading(), g->own_data_);
+    }
 
     // The body font: the second of the game's fonts.
     auto fonts = g->content_->fonts("body");

@@ -360,6 +360,20 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
 
 std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
                                                        const hooks::talk_result& result) {
+    // The screens a name stands for must be of a part the game has.
+    {
+        const std::string screen = result.follow_up.starts_with("trade_special:")
+                                       ? std::string("trade")
+                                       : result.follow_up;
+        if (const auto owner = screen_left_out_by(screen); !owner.empty()) {
+            if (refused_screens_.insert(result.follow_up).second)
+                std::fprintf(stderr,
+                             "a conversation hands over to a screen that cannot be made: the game "
+                             "has no %s, which the screen \"%s\" belongs to\n",
+                             std::string(owner).c_str(), screen.c_str());
+            return nullptr;
+        }
+    }
     if (result.follow_up == "ending") {
         const auto named = result.follow_args.texts.find("outcome");
         return make_ending(named == result.follow_args.texts.end() ? std::string() : named->second);

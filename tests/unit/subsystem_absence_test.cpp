@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -37,7 +38,8 @@ struct shape_game {
     vfs::vfs files;
     std::filesystem::path dir;
     core::result<games::pack::loaded_pack> loaded = core::fail(core::errc::not_found, "not loaded");
-    shape_game(const char* name, const std::string& manifest) {
+    shape_game(const char* name, const std::string& manifest,
+               const std::map<std::string, std::string>& more = {}) {
         namespace fs = std::filesystem;
         dir = starspeed::test_files::temp_root() / name;
         fs::remove_all(dir);
@@ -45,6 +47,10 @@ struct shape_game {
         fs::copy(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack", dir / "pack",
                  fs::copy_options::recursive);
         std::ofstream(dir / "pack" / "game.toml", std::ios::trunc) << manifest;
+        for (const auto& [path, text] : more) {
+            fs::create_directories((dir / "pack" / path).parent_path());
+            std::ofstream(dir / "pack" / path, std::ios::trunc) << text;
+        }
         auto source = vfs::directory_source::open((dir / "pack").string());
         EXPECT_TRUE(source);
         if (source)
@@ -320,4 +326,43 @@ TEST(subsystem_absence, a_saved_game_of_another_set_of_subsystems_drops_or_begin
     const auto into = other.dir / "saves" / "all.json";
     std::filesystem::copy_file(all, into);
     EXPECT_TRUE(other.game()->load_from(into));
+}
+
+/// How much a hold carries in all.
+int carried(const games::trade::holdings& goods) {
+    int sum = 0;
+    for (const auto n : goods.components)
+        sum += n;
+    for (const auto n : goods.resources)
+        sum += n;
+    return sum;
+}
+
+TEST(subsystem_absence, a_game_without_trade_has_no_starting_goods_though_its_files_give_some) {
+    const std::map<std::string, std::string> files{
+        {"rules/items.json",
+         R"({"items": [{"id": "coil", "family": "parts", "kind": "fitted"},
+                       {"id": "fuel", "family": "parts", "kind": "tank"},
+                       {"id": "ice", "family": "goods", "kind": "carried"}]})"},
+        {"content/starting_goods.json", R"({"ice": 3})"}};
+    shape_game with("starspeed_absence_goods_with", manifest_with({"chart", "trade", "talks"}), files);
+    ASSERT_NE(with.game(), nullptr) << with.loaded.error().message;
+    EXPECT_GT(carried(with.game()->subsystems().get<games::common::trade_subsystem>().starting_goods()),
+              0);
+    shape_game without("starspeed_absence_goods_without", manifest_with({"chart", "talks"}), files);
+    ASSERT_NE(without.game(), nullptr) << without.loaded.error().message;
+    auto& trade = without.game()->subsystems().get<games::common::trade_subsystem>();
+    EXPECT_EQ(carried(trade.starting_goods()), 0);
+    EXPECT_TRUE(trade.prices().empty());
+    // A conversation that hands over to the trade page of a game with no trade is refused, as a
+    // flow that names the screen is, and says so once.
+    games::hooks::talk_result hand;
+    hand.handled = true;
+    for (const char* name : {"trade", "trade_special:cheap", "ending"}) {
+        hand.follow_up = name;
+        testing::internal::CaptureStderr();
+        EXPECT_EQ(without.game()->follow_up_screen(2, hand), nullptr) << name;
+        const auto told = testing::internal::GetCapturedStderr();
+        EXPECT_NE(told.find("the game has no "), std::string::npos) << name << ": " << told;
+    }
 }
