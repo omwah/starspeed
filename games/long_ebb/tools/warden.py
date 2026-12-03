@@ -120,12 +120,12 @@ def _relief(u, v):
     return d
 
 
-def face_point(u, v, lift=0.0):
+def face_point(u, v, rise=0.0):
     """A place of the mask in the head's own space (the head's pivot is the top of the neck; it
     looks along -y)."""
     phi, psi = u * 1.5, v * 1.25
     wide = 0.265 * (1 - 0.3 * max(0.0, -v) ** 1.6 - 0.06 * max(0.0, v) ** 2)
-    d = _relief(u, v) + lift
+    d = _relief(u, v) + rise
     cp = math.cos(psi)
     return (wide * math.sin(phi) * cp * (1 + d / 0.265), 0.03 - (0.3 + d) * math.cos(phi) * cp,
             0.37 + (0.4 + 0.3 * d) * math.sin(psi))
@@ -294,8 +294,8 @@ def build(frame):
         """A place on the coat: theta round it (-90 degrees is the front), z up, `off` out of it."""
         a, b, c = girth(z)
         swell = 1.0 + 0.035 * breath * _g(z - 1.85, 0.4)
-        lift = 0.018 * breath * _step(1.5, 2.2, z)
-        return body(((a + off) * math.cos(theta), c + (b * swell + off) * math.sin(theta), z + lift))
+        rise = 0.018 * breath * _step(1.5, 2.2, z)
+        return body(((a + off) * math.cos(theta), c + (b * swell + off) * math.sin(theta), z + rise))
 
     front = -math.pi / 2
 
@@ -389,14 +389,14 @@ def build(frame):
     nu, nv = 132, 150
     grid = [[(-1 + 2 * i / nu, -1 + 2 * j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
 
-    def sheet(keep, lift, m, solid, name):
+    def sheet(keep, rise, m, solid, name):
         """The part of the face's surface whose places pass `keep`."""
         pts, index, faces = [], {}, []
 
         def corner(j, i):
             if (j, i) not in index:
                 index[(j, i)] = len(pts)
-                pts.append(face_point(grid[j][i][0], grid[j][i][1], lift))
+                pts.append(face_point(grid[j][i][0], grid[j][i][1], rise))
             return index[(j, i)]
         for j in range(nv):
             for i in range(nu):
@@ -544,9 +544,9 @@ def build(frame):
     bx, by_ = Vector((1, 0, 0)), Vector((0, -math.cos(slope), -math.sin(slope)))
     bz_ = Vector((0, -math.sin(slope), math.cos(slope)))
 
-    def on_board(x, d, lift=0.0):
-        """A place on the desk's board: x across, d down its slope from the top edge, `lift` out of it."""
-        return Vector((x, -0.42, 0.98)) + by_ * d + bz_ * lift
+    def on_board(x, d, rise=0.0):
+        """A place on the desk's board: x across, d down its slope from the top edge, `rise` out of it."""
+        return Vector((x, -0.42, 0.98)) + by_ * d + bz_ * rise
 
     ARMS = {
         "desk": (own(on_board(0.84, 0.16, 0.1)), -0.8 * bx + 0.6 * by_, -bz_, (0.2, 0.26, 0.32, 0.42), 0.5, 0.1),

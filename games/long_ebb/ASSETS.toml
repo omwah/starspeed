@@ -1397,7 +1397,7 @@ licence = "MIT"
 [[file]]
 path = "tools/warden.py"
 generator = "hand-written"
-sha256 = "25708a322454d65efff2aeedc5d676a3981bc1899ccd6c1e634ca42f34018afa"
+sha256 = "e94da15528cde180c093cf70b6e704407f3a06f2dd54ee5676ebb833f7686432"
 licence = "MIT"
 
 [[file]]
