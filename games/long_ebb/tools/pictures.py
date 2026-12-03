@@ -219,10 +219,42 @@ def terrain(src, game, name):
         f.write("\n")
 
 
+SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+SYSTEM_SIZE = (864, 552)
+SYSTEM_STIR = 0.09
+# The ramps each place is drawn in: its sun's own, the dust's, and those of what is built there.
+SYSTEM_RAMPS = {
+    "harbour": ("glow", "paint", "dust", "steel", "grey", "warden", "signal", "stop", "go"),
+    "margin": ("vellid", "dust", "glow", "warden"),
+    "lectern": ("vellid", "dust", "glow", "warden"),
+    "anvil": ("orrow", "glow", "dust", "grey", "paint", "warden", "steel"),
+    "slag": ("orrow", "glow", "ice", "dust", "warden"),
+    "shepherd": ("sesh", "ice", "signal", "steel", "glow", "warden"),
+    "lowwater": ("ice", "warden", "steel"),
+}
+
+
+def system(src, game, name):
+    """A place of the system page: the render reduced to the page's rectangle, its lights spilt a
+    little, on the palette's steady colours (no clear entry and none of the cycled runs)."""
+    rgba = load(src, "system_" + name, SYSTEM_SIZE)
+    rgb = bloom(rgba[..., :3], 0.8, 0.5)
+    # (the palette has no colours between its ramps, so where two meet in a soft edge each of red,
+    # green and blue is stirred by its own pattern and the edge comes out as a weave of both)
+    h, w = rgb.shape[:2]
+    t = (np.tile(Q.BAYER8, (h // 8 + 2, w // 8 + 2)) + 0.5) / 64.0 - 0.5
+    for ch, (dx, dy) in enumerate(((0, 0), (3, 5), (6, 2))):
+        rgb[..., ch] += t[dy:dy + h, dx:dx + w] * SYSTEM_STIR
+    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, SYSTEM_RAMPS[name]), dither=0.03, p=P)
+    Q.write_indexed(os.path.join(game, "pictures", "systems", name + ".png"), idx, P, clear=False)
+
+
 MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
           "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending}
 for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
+for _s in SYSTEMS:
+    MAKERS["system_" + _s] = (lambda src, game, s=_s: system(src, game, s))
 
 
 def main():

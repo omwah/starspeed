@@ -3,7 +3,7 @@
     preview_pictures.py <game dir> <out dir>
 
 Writes into <out dir>: a copy of every picture and scene as it ships; contact_pictures.png,
-contact_scenes.png and contact_sheets.png; mock-ups of the screens with placeholder words
+contact_scenes.png, contact_sheets.png and contact_systems.png (the system page's seven places); mock-ups of the screens with placeholder words
 (screen_*.png, 1920 x 1080, and contact_screens.png); and a specimen of each font at 2x.
 Needs numpy and Pillow.
 """
@@ -248,6 +248,8 @@ def main():
                 shutil.copy(os.path.join(game, folder, name), os.path.join(out, name))
     eight = ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "title", "ending", "ending_scene")
     tile([rgb(read(game, "pictures/%s.png" % n)) for n in eight], 2, (960, 540)).save(os.path.join(out, "contact_pictures.png"))
+    seven = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+    tile([rgb(read(game, "pictures/systems/%s.png" % n)) for n in seven], 4, (864, 552)).save(os.path.join(out, "contact_systems.png"))
     pieces = []
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         t = read(game, "scenes/%s.png" % terrain)

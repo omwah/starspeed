@@ -2,7 +2,8 @@
 
 Everything here is made by the scripts beside this file, from nothing but their own code, the stroke lists in
 `strokes/` and the palette. It is all dedicated to the public domain (CC0 1.0). Paths below are from the game's
-directory. Renders go to `tools/build/`, which is not kept.
+directory. Renders go to `tools/build/`, which is not kept: delete it before `tools/assets_ledger.py` and the
+provenance check, which list every file in the game's directory.
 
 ## Rebuilding
 
@@ -10,15 +11,17 @@ directory. Renders go to `tools/build/`, which is not kept.
     python3 tools/font.py fonts                                # fonts/*.png, fonts/body.json, fonts/talk.json
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- all "$PWD/tools/build"
     blender --background --factory-startup --python "$PWD/tools/icons.py" -- "$PWD/tools/build"
-    python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), scenes/*
+    python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
-    python3 tools/check_ledger_pictures.py pictures
+    python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
     python3 tools/preview_pictures.py . <some directory>                # contact sheets and mock-ups, to look at
 
-Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room) takes one name, several with commas, or
-`all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
+Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, `views.py`
+and `systems.py`) takes one name, several with commas, or `all`, and `--quick 2` for a fast look at half size; `icons.py`
+takes `--only name,name` (`stars`, `planets`). `pictures.py` takes the same names after its two directories, so one place
+of the system page is remade with `rooms.py -- system_slag tools/build` and `pictures.py tools/build . system_slag`.
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
@@ -60,8 +63,33 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
 | `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
+| `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `orrow`, `sesh`, `warden` |
+
+## The system page's places (`tools/systems.py`, `pictures/systems/<place>.png`)
+
+Seven pictures, one for each system of the Shoal, drawn beside the place's name and deposits when the tug arrives:
+`harbour`, `margin`, `lectern`, `anvil`, `slag`, `shepherd`, `lowwater`. Each is exactly 864 x 552 pixels, opaque (no
+clear entry), with no words in it, and names only the palette's steady colours (never 176 to 191, so nothing in it
+moves when a terrain's colours are turned). The scenes are `system_<place>` in `rooms.py`, rendered at 1728 x 1104
+and halved; `check_ledger_pictures.py --systems` reads the seven files and fails if one is missing, of another size,
+on another palette or names another entry.
+
+Each has one sun, of the colour the chart's star has, in the Shoal's dust; the haze round the sun runs through that
+sun's own ramp, and `pictures.py` keeps each picture to a few ramps (`SYSTEM_RAMPS`) so that a place is of one light.
+The Ebb is in every sky as a cold, starless front, small where it is far off and tall where the place drowns soon.
+The three peoples are told apart by what they build:
+
+| Place | What is seen |
+|---|---|
+| `harbour` | the *Patient Hand* across the frame before her gold sun: hull open amidships with the frames bare, most windows dark, the sail furled on its mast under lashings; the *Marrow* coming in below, burning, her lamp on the hull |
+| `margin` | a Vellid copy house on the limb of a small pale moon: lantern towers (lit paper bulbs one on another, ribbed and capped) joined by covered walks, couriers overhead, and the Ebb tall in the sky behind |
+| `lectern` | the library-world, its night side ruled with the lamps of the stacks; a necklace of archive lanterns in orbit and one great lantern close by |
+| `anvil` | the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom, forge-faces round the gantries, fire in the cracks of the crust; a forge-face (a wedge of iron with slit eyes, a grated mouth and stacks for horns) smoking in front |
+| `slag` | the ore ground from low over it: heaps of slag still running, forge-faces on their shoulders with smoke leaning one way, the dull red sun between them, and the old ice in a sheet and in shards in front |
+| `shepherd` | no world: a comet held in a Sesh riding-ring (three hoops, tents and lamps round the outer), its tail going off in one long loop round the green sun, and the herd's other comets, rings and looped tails behind |
+| `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the

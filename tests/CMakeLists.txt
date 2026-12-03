@@ -72,11 +72,15 @@ if(UNIX)
 endif()
 
 # The Long Ebb's economy, solved by search from its own rule files: every ending is reachable in time
-# (needs python3), and its layouts are what the script that lays them out writes.
+# (needs python3), its layouts are what the script that lays them out writes, and the seven pictures of
+# its system page are there, of the page's size and on the game's palette (skipped while they are
+# Git LFS pointers).
 if(UNIX)
   add_test(NAME long_ebb.economy_solver COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/solve_economy.py --strict --game ${PROJECT_SOURCE_DIR}/games/long_ebb)
   add_test(NAME long_ebb.layouts_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/layouts.py --check)
   add_test(NAME long_ebb.log_words_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/log_words.py --check)
+  add_test(NAME long_ebb.system_pictures COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_ledger_pictures.py --systems)
+  set_tests_properties(long_ebb.system_pictures PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).

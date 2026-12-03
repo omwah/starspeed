@@ -2,19 +2,121 @@
 
     check_ledger_pictures.py [area ...]      (default: every ledger/*.toml)
 
+    check_ledger_pictures.py --systems       (only the system page's seven pictures)
+
 For each ledger: every file it lists must be there with the SHA-256 it gives, and every file in
-the directories the ledger names (`dirs`) must be listed. Fails, naming each fault. Standard
-library only (tomllib: Python 3.11 or later).
+the directories the ledger names (`directories`) must be listed. With the pictures' ledger, and
+alone with --systems, the seven pictures of the system page (pictures/systems/<place>.png) are
+also read: each must be there, 864 x 552, 8 bits to a pixel on the shared palette, and name only
+the palette's steady colours (not the clear entry, the cycled runs, the unused entries or the
+toolkit's). Fails, naming each fault; with --systems, ends with status 77 when the pictures are
+Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
 import glob
 import hashlib
+import json
 import os
+import struct
 import sys
+import zlib
 
 sys.dont_write_bytecode = True
 import tomllib
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+SYSTEM_SIZE = (864, 552)
+POINTER = b"version https://git-lfs"
+
+
+def read_indexed(data):
+    """An 8-bit palette PNG as (width, height, palette bytes, the entries row by row), or a string
+    saying why it is not one."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return "not a PNG"
+    at, head, plte, packed = 8, None, b"", b""
+    while at + 8 <= len(data):
+        size, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + size]
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", body)
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"IDAT":
+            packed += body
+        at += 12 + size
+    if head is None:
+        return "no header"
+    width, height, depth, colour, _, _, interlace = head
+    if (depth, colour, interlace) != (8, 3, 0):
+        return "not 8 bits to a pixel on a palette (depth %d, colour type %d)" % (depth, colour)
+    raw = zlib.decompress(packed)
+    if len(raw) != height * (width + 1):
+        return "its rows are not its size"
+    rows, before = [], bytes(width)
+    for y in range(height):
+        kind = raw[y * (width + 1)]
+        row = bytearray(raw[y * (width + 1) + 1:(y + 1) * (width + 1)])
+        if kind == 1:
+            for x in range(1, width):
+                row[x] = (row[x] + row[x - 1]) & 255
+        elif kind == 2:
+            for x in range(width):
+                row[x] = (row[x] + before[x]) & 255
+        elif kind == 3:
+            for x in range(width):
+                row[x] = (row[x] + (((row[x - 1] if x else 0) + before[x]) >> 1)) & 255
+        elif kind == 4:
+            for x in range(width):
+                a, b, c = (row[x - 1] if x else 0), before[x], (before[x - 1] if x else 0)
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                row[x] = (row[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        elif kind != 0:
+            return "a row with an unknown filter"
+        before = bytes(row)
+        rows.append(before)
+    return width, height, plte, rows
+
+
+def check_systems():
+    """The system page's pictures: (how many were read, the faults, whether any is an unfetched pointer)."""
+    with open(os.path.join(GAME, "tools", "palette.json")) as f:
+        pal = json.load(f)
+    steady = set()
+    for name, (first, count) in pal["ramps"].items():
+        if name not in pal["cycled"]:
+            steady.update(range(first, first + count))
+    shared = bytes(v for c in pal["colours"] for v in c)
+    faults, pointers = [], False
+    for place in SYSTEMS:
+        path = "pictures/systems/%s.png" % place
+        full = os.path.join(GAME, path)
+        if not os.path.isfile(full):
+            faults.append("%s: missing" % path)
+            continue
+        with open(full, "rb") as f:
+            data = f.read()
+        if data.startswith(POINTER):
+            pointers = True
+            faults.append("%s: a Git LFS pointer (run `git lfs pull`)" % path)
+            continue
+        got = read_indexed(data)
+        if isinstance(got, str):
+            faults.append("%s: %s" % (path, got))
+            continue
+        width, height, plte, rows = got
+        if (width, height) != SYSTEM_SIZE:
+            faults.append("%s: %d x %d, not %d x %d" % ((path, width, height) + SYSTEM_SIZE))
+        if plte != shared:
+            faults.append("%s: its palette is not the shared palette" % path)
+        used = set()
+        for row in rows:
+            used.update(row)
+        stray = sorted(used - steady)
+        if stray:
+            faults.append("%s: names entries that are not the palette's steady colours: %s" % (path, stray[:12]))
+    return len(SYSTEMS), faults, pointers
 
 
 def check(area):
@@ -40,16 +142,24 @@ def check(area):
         for needed in entry.get("inputs", []):
             if not os.path.isfile(os.path.join(GAME, needed)):
                 faults.append("%s: input %s is missing" % (path, needed))
-    for d in doc.get("dirs", []):
+    for d in doc.get("directories", doc.get("dirs", [])):
         for root, _, files in os.walk(os.path.join(GAME, d)):
             for name in files:
                 rel = os.path.relpath(os.path.join(root, name), GAME).replace(os.sep, "/")
                 if rel not in listed:
                     faults.append("%s: in a ledger directory but not listed" % rel)
+    if area == "pictures":
+        faults += check_systems()[1]
     return len(listed), faults
 
 
 def main():
+    if sys.argv[1:] == ["--systems"]:
+        count, faults, pointers = check_systems()
+        for fault in faults:
+            print("systems: %s" % fault)
+        print("systems: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 864 x 552 on the palette"))
+        sys.exit(77 if pointers else 1 if faults else 0)
     areas = sys.argv[1:] or sorted(os.path.splitext(os.path.basename(p))[0]
                                    for p in glob.glob(os.path.join(GAME, "ledger", "*.toml")))
     failed = False

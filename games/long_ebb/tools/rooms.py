@@ -272,6 +272,11 @@ try:
     SCENES.update(views.SCENES)
 except ImportError:
     pass
+try:
+    import systems  # the seven places of the system page
+    SCENES.update(systems.SCENES)
+except ImportError:
+    pass
 
 
 def main():
