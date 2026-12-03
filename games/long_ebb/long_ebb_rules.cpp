@@ -78,7 +78,7 @@ template <class Deal> int with_plating_first(declared_ship& ship, Deal&& deal) {
         *chits = 0;
     ship.plating += armour;
     const int result = deal();
-    // (The ship's own plating, if it has any, is spent before the item's.)
+    // (The item's plating is spent first: the ship's own, if it has any, is kept until it is gone.)
     const int left = ship.plating;
     ship.plating = std::min(own, left);
     if (plating)
@@ -233,6 +233,15 @@ public:
     }
 };
 
+/// The system the tug is at (`otherwise` when it is at none, as in a world with no tug).
+entt::entity tug_system(hooks::campaign_view& view, entt::entity otherwise) {
+    for (const auto player : view.world().view<player_tag>())
+        if (const auto* const at = view.world().try_get<location>(player);
+            at && at->system != entt::null && view.world().valid(at->system))
+            return at->system;
+    return otherwise;
+}
+
 /// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
 /// the tug lies) and, when that talk is over, the chart; each arrival shows the page of the system.
 /// Everything else goes where the campaign takes it.
@@ -262,10 +271,12 @@ public:
             return hooks::flow_step{over ? "ending" : "chart", {}};
         if (event.what == kind::arrived && event.system != entt::null)
             return hooks::flow_step{over ? "ending" : "system_view", {{}, {}, event.system}};
-        // (Leaving the chart, and flying from the page of a system, go to the cockpit.)
+        // (Leaving the chart, and flying from the page of a system, go to the cockpit, which is
+        // where the tug is: the page of a place not yet reached may be open, and flying from it
+        // does not take the cockpit there.)
         if (event.what == kind::named && (event.name == "chart_left" || event.name == "fly") &&
             !over)
-            return hooks::flow_step{"cockpit", {{}, {}, event.system}};
+            return hooks::flow_step{"cockpit", {{}, {}, tug_system(view, event.system)}};
         return std::nullopt;
     }
 

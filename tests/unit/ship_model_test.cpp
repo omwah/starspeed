@@ -798,6 +798,63 @@ TEST(ship_shape, a_pack_gives_its_ship_after_its_items) {
     EXPECT_NE(refused.error().message.find("gone"), std::string::npos);
 }
 
+/// Reads a pack directory that has the given files (name under `rules/` to text) and tells what
+/// reading it said ("" if it was read).
+std::string pack_read_says(const char* name,
+                           const std::vector<std::pair<std::string, std::string>>& rules) {
+    const auto dir = starspeed::test_files::temp_root() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "rules");
+    std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\n";
+    for (const auto& [file, text] : rules)
+        std::ofstream(dir / "rules" / file) << text;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    EXPECT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    hooks::game_data data;
+    const auto read = games::pack::read_pack_numbers(files, data);
+    return read ? std::string() : read.error().message;
+}
+
+TEST(ship_shape, a_pack_that_names_an_item_for_a_craft_or_probe_needs_its_items_and_ship) {
+    const std::string craft =
+        R"({"launch_types": [{"damage": 5, "parts": 1, "guidance": 0, "speed": 3, "item": "coil"}]})";
+    const std::string probe = R"({"probe_item": "coil"})";
+    const std::string ice = R"({"probe_item": "ice"})";
+    const std::string gone = R"({"probe_item": "gone"})";
+    // With the items and the ship given, an item the ship fits is accepted.
+    EXPECT_EQ(pack_read_says("starspeed_ship_craft_ok", {{"items.json", items_text},
+                                                         {"ship.json", ship_text},
+                                                         {"fight_shape.json", craft}}),
+              "");
+    EXPECT_EQ(pack_read_says("starspeed_ship_probe_ok", {{"items.json", items_text},
+                                                         {"ship.json", ship_text},
+                                                         {"fight_shape.json", probe}}),
+              "");
+    // No list of items: refused, naming the file and the missing list.
+    for (const auto& text : {craft, probe}) {
+        const auto said =
+            pack_read_says("starspeed_ship_craft_no_items", {{"fight_shape.json", text}});
+        EXPECT_NE(said.find("rules/fight_shape.json"), std::string::npos) << said;
+        EXPECT_NE(said.find("list of items"), std::string::npos) << said;
+    }
+    // Items but no ship: refused, naming the ship's file.
+    for (const auto& text : {craft, probe}) {
+        const auto said = pack_read_says("starspeed_ship_craft_no_ship",
+                                         {{"items.json", items_text}, {"fight_shape.json", text}});
+        EXPECT_NE(said.find("rules/fight_shape.json"), std::string::npos) << said;
+        EXPECT_NE(said.find("rules/ship.json"), std::string::npos) << said;
+    }
+    // An id the list does not have, or one that is not an item the ship fits, is refused.
+    for (const auto& text : {gone, ice}) {
+        const auto said = pack_read_says(
+            "starspeed_ship_craft_bad_id",
+            {{"items.json", items_text}, {"ship.json", ship_text}, {"fight_shape.json", text}});
+        EXPECT_NE(said.find("is not an item the ship fits"), std::string::npos) << said;
+    }
+}
+
 /// The fixture game, started, with a ship of its own shape given by its data.
 struct own_ship_game {
     vfs::vfs files;

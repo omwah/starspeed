@@ -240,3 +240,17 @@ TEST(long_ebb_playtest, escape_on_the_chart_goes_to_the_cockpit_and_the_pause_me
         seen += line.item.label + "|";
     EXPECT_NE(seen.find("Log|"), std::string::npos) << seen;
 }
+
+TEST(long_ebb_playtest,
+     flying_from_the_page_of_a_place_not_reached_opens_the_cockpit_where_the_tug_is) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_playtest_fly_remote");
+    ASSERT_TRUE(game.begin());
+    // (Harbour, where the tug lies, is system 0; the page of system 1 is open, as a saved page is.)
+    ASSERT_EQ(game.run.game->world().get<games::location>(game.player()).system, game.system(0));
+    const auto cockpit = game.run.game->raise_flow_event("fly", game.system(1));
+    const auto* const flight = dynamic_cast<games::screens::combat_screen*>(cockpit.get());
+    ASSERT_NE(flight, nullptr) << "flying opens the cockpit";
+    EXPECT_EQ(flight->world().system_number, game.info(0).index)
+        << "the cockpit is at the tug's system, not at the page's";
+}

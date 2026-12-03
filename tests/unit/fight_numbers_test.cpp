@@ -572,6 +572,21 @@ TEST(fight_shape, is_the_original_games_unless_the_game_gives_another) {
     }
 }
 
+TEST(fight_shape, the_craft_aboard_are_the_items_spares_and_the_store_for_the_kinds_it_serves) {
+    const std::array<int, 4> spares{7, 4, 2, 9};
+    // No kind is an item: the one store serves them all.
+    EXPECT_EQ(combat::craft_aboard(spares, std::array<int, 3>{-1, -1, -1}, 3, 10), 10);
+    // Only some are: the items' spares and the store for the others.
+    EXPECT_EQ(combat::craft_aboard(spares, std::array<int, 3>{1, 3, -1}, 3, 10), 4 + 9 + 10);
+    // All are: the store is not counted.
+    EXPECT_EQ(combat::craft_aboard(spares, std::array<int, 3>{1, 3, 0}, 3, 10), 4 + 9 + 7);
+    // A game of two kinds, both items, has no third to be served by the store.
+    EXPECT_EQ(combat::craft_aboard(spares, std::array<int, 3>{1, 3, -1}, 2, 10), 4 + 9);
+    // An item the spares do not have is the store's kind; no ship's spares leaves the store.
+    EXPECT_EQ(combat::craft_aboard(spares, std::array<int, 3>{1, 8, 0}, 3, 10), 4 + 7 + 10);
+    EXPECT_EQ(combat::craft_aboard({}, std::array<int, 3>{1, 3, 0}, 3, 10), 10);
+}
+
 TEST(fight_shape, a_file_gives_the_table_and_the_craft_and_notes_which) {
     hooks::game_data data;
     ASSERT_TRUE(common::add_game_data(data, common::fight_shape_file, R"({"objects": 12})"));

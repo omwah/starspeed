@@ -284,7 +284,23 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 if (auto added = common::add_game_data(data, common::ship_file, text); !added)
                     return added;
             }
-    // (The craft the fight launches, and the probe, name items of the ship's spares.)
+    // (The craft the fight launches, and the probe, name items of the ship's spares: the game must
+    // give a list of items and a ship, or the names would count nothing.)
+    const bool names_items =
+        std::ranges::any_of(data.fight_shape.launch_types,
+                            [](const auto& kind) { return !kind.item.empty(); }) ||
+        !data.fight_shape.probe_item.empty();
+    if (names_items && !data.gave_items)
+        return core::fail(core::errc::invalid,
+                          std::string(common::fight_shape_file) +
+                              ": a craft or probe that names an item needs the game's own list of "
+                              "items (" +
+                              std::string(common::items_file) + ")");
+    if (names_items && !data.ship.declared)
+        return core::fail(core::errc::invalid,
+                          std::string(common::fight_shape_file) +
+                              ": a craft or probe that names an item needs the game's own ship (" +
+                              std::string(common::ship_file) + "), whose spares hold it");
     if (data.items) {
         const auto named = [&](const std::string& id) -> core::result<void> {
             if (id.empty())

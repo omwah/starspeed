@@ -1,12 +1,14 @@
-#include "games/common/screens/bay_doors.h"
+#include "games/common/combat/fight_shape.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
+#include "games/common/screens/bay_doors.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
+#include <span>
 
 namespace starspeed::games::screens {
 
@@ -648,16 +650,11 @@ int* combat_screen::spares_of(int item) {
 }
 
 int combat_screen::carried_craft() const {
-    int linked = 0;
-    bool any = false;
-    for (const int item : assets_.launch_items) {
-        const auto* const ship = ship_.declared();
-        if (item < 0 || !ship || static_cast<std::size_t>(item) >= ship->spares.size())
-            continue;
-        any = true;
-        linked += ship->spares[static_cast<std::size_t>(item)];
-    }
-    return any ? linked : missiles_;
+    // (The items' spares and, for any kind that is served by the one store, that store.)
+    const auto* const ship = ship_.declared();
+    return combat::craft_aboard(
+        ship ? std::span<const int>(ship->spares) : std::span<const int>(), assets_.launch_items,
+        assets_.weapons ? assets_.weapons->count : combat::weapon_stats::types, missiles_);
 }
 
 void combat_screen::take_aboard(int type, int count) {
@@ -858,7 +855,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
     }
     if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0) {
-        // (A game that counts its hail buoys launches one only while the ship holds one, and spends
+        // (A game that counts its probes launches one only while the ship holds one, and spends
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
         if ((!buoys || *buoys > 0) && world_.launch_probe() >= 0) {

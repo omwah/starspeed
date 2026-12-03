@@ -1,9 +1,11 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
+#include "games/common/combat/fight_shape.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
@@ -356,6 +358,19 @@ screens::instrument_readings campaign::instruments() const {
     now.model = &*ships().player_model();
     for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
         now.fuel = gauge_fuel(cargo.fuel), now.missiles = cargo.missiles;
+    // (A game that makes its craft items of the ship counts them, as the cockpit does: the items'
+    // spares, and the store for any kind that is not an item.)
+    if (const auto* const declared = ships().player_model().declared(); declared && data().items) {
+        const auto& kinds = data().fight_shape.launch_types;
+        std::array<int, combat::weapon_stats::types> linked{-1, -1, -1};
+        for (std::size_t i = 0; i < kinds.size() && i < linked.size(); ++i)
+            if (!kinds[i].item.empty())
+                linked[i] = data().items->find(kinds[i].item);
+        now.missiles = combat::craft_aboard(declared->spares, linked,
+                                            kinds.empty() ? combat::weapon_stats::types
+                                                          : static_cast<int>(kinds.size()),
+                                            now.missiles);
+    }
     if (const auto shown = cockpits().cockpit_shown().lock()) {
         const int fuel = now.fuel;
         now = (*shown)->instruments();

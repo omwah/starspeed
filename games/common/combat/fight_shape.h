@@ -3,7 +3,9 @@
 /// what the craft the player launches are. A game gives it in `rules/fight_shape.json`; a game that
 /// gives none has the original games' shape, which is what the members hold until a file changes
 /// them.
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -37,7 +39,7 @@ struct fight_shape {
     /// The kinds of craft the player launches, as the game gives them; empty means the table of the
     /// original games, which the program reads from the game's files.
     std::vector<launch_type> launch_types;
-    /// The id of the item a hail buoy is: each launch of the probe spends one of it from the ship's
+    /// The id of the item a probe is: each launch of the probe spends one of it from the ship's
     /// spares, and with none no probe is launched (empty: the probe is not counted).
     std::string probe_item;
     /// Which parts of the shape the game gave in a file: bit 0 the table's size, bit 1 the craft.
@@ -46,5 +48,25 @@ struct fight_shape {
 
     friend bool operator==(const fight_shape&, const fight_shape&) = default;
 };
+
+/// The craft a ship holds in all: the ship's spares of each item a kind of craft is (`launch_items`
+/// holds the number of that item for each kind, or -1 for a kind the one store serves), and the
+/// one `store` as well when any of the first `kinds` kinds is served by it. An item that the
+/// spares do not have is the store's kind.
+inline int craft_aboard(std::span<const int> spares, std::span<const int> launch_items, int kinds,
+                        int store) {
+    int total = 0;
+    bool from_store = false;
+    for (int kind = 0; kind < kinds; ++kind) {
+        const int item = static_cast<std::size_t>(kind) < launch_items.size()
+                             ? launch_items[static_cast<std::size_t>(kind)]
+                             : -1;
+        if (item >= 0 && static_cast<std::size_t>(item) < spares.size())
+            total += spares[static_cast<std::size_t>(item)];
+        else
+            from_store = true;
+    }
+    return from_store ? total + store : total;
+}
 
 } // namespace starspeed::games::combat
