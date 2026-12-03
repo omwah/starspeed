@@ -29,6 +29,16 @@
     "thrust_bell": 3
    },
    "one_table": true
+  },
+  "vellid_second": {
+   "sells": {
+    "tide_chart": 6
+   },
+   "buys": {
+    "star_compass": 6,
+    "range_eye": 6
+   },
+   "one_table": true
   }
  }
 }

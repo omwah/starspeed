@@ -71,7 +71,7 @@ endif()
 # The Long Ebb's economy, solved by search from its own rule files: every ending is reachable in time
 # (needs python3), and its layouts are what the script that lays them out writes.
 if(UNIX)
-  add_test(NAME long_ebb.economy_solver COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/solve_economy.py --game ${PROJECT_SOURCE_DIR}/games/long_ebb)
+  add_test(NAME long_ebb.economy_solver COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/solve_economy.py --strict --game ${PROJECT_SOURCE_DIR}/games/long_ebb)
   add_test(NAME long_ebb.layouts_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/layouts.py --check)
 endif()
 

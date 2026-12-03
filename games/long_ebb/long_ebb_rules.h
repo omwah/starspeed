@@ -11,8 +11,8 @@
 
 namespace starspeed::games::long_ebb {
 
-/// The numbers of the ship's arithmetic (3.4 of the game's description): fuel for a leg by the
-/// working pairs of coil and bell, the gun, the screens and the power.
+/// The numbers of the ship's arithmetic (the same as `numbers.lua` gives the scripts): fuel for a
+/// leg by the working pairs of coil and bell, the gun, the screens and the power.
 namespace ship_numbers {
 inline constexpr int fuel_three_pairs = 40, fuel_two_pairs = 55, fuel_one_pair = 80;
 /// A fuel no tank holds: with no working pair the tug cannot leave.
@@ -36,9 +36,11 @@ std::unique_ptr<hooks::ship_rules> make_ship_rules();
 /// Replaces every rule of the original games the game has an answer for, so that none of them is
 /// reached: the ship's arithmetic, the species' records, mining, damage, the world's events (no
 /// home visit refills anything, the escape pod ends the game rather than giving a new ship), the
-/// flow between screens and the ending's test. The rules the game has not written yet (the fights,
-/// the conversations' actions, the status and ending pages) stay the program's, and a game with its
-/// own rules stops the program if one is reached.
+/// flow between screens, the ending's test, the program's pages and the conversations' actions that
+/// open the trade page or say where the tug is. What the game has not written yet (the fights, the
+/// status and ending pages and the conversations' other actions) stays the program's: a game with
+/// its own rules refuses a fight or a page of those (nothing opens, once told on the error
+/// output), and a rule that only the originals answer stops the program.
 void replace_rules(hooks::mod_host& host);
 
 } // namespace starspeed::games::long_ebb

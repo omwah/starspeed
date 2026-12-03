@@ -81,7 +81,11 @@ end)
 
 -- Whether a species that is met attacks, by the rule its entry in `species.json` gives for the
 -- cluster: always, never, by chance, or by a field of its record (its standing) against a value.
-ss.override("travel.attacks", function(_, a)
+-- The game's fights are not written yet, so until `fights_written` is true nobody attacks: a fleet
+-- that attacked would open a fight the game cannot play.
+local fights_written = false
+
+local function would_attack(a)
   local traits = ss.species_traits(a.species)
   local rule = traits and traits.attacks and traits.attacks[tostring(a.cluster)] or { what = "never" }
   if rule.what == "never" then return { attacks = false } end
@@ -100,6 +104,11 @@ ss.override("travel.attacks", function(_, a)
     return { attacks = false }
   end
   return { attacks = true }
+end
+
+ss.override("travel.attacks", function(_, a)
+  if not fights_written then return { attacks = false } end
+  return would_attack(a)
 end)
 
 -- Prices are the species' rows as the game gives them.

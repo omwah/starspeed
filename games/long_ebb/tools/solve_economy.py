@@ -27,9 +27,12 @@ the player could make; the least parts it reports are the least for such routes.
 
 Usage: solve_economy.py [--game DIR] [--no-offers] [--routes] [--strict]
 
-The design's checks are printed: Fair wind costs at least five parts, no winning route keeps every
-fitted part, the cheapest route ends by day 30, every journey is one to three legs. With `--strict`
-a failed check fails the run. Exit status 0 when every ending is reachable (and, with `--strict`, the
+Its scope: the economy only (journeys, mining, fuel, deals), not fights or conversations, and an
+offer is used once in a route. An offer whose name ends in `_second` is a species' second copy of a
+loan its first offer already sells (a friend's price after the first deal): a route may not buy its
+first copy there, so such an offer is not searched. The checks are printed: Fair wind costs at
+least five parts, no winning route keeps every fitted part, the cheapest route ends by day 30,
+every journey is one to three legs. With `--strict` a failed check fails the run. Exit status 0 when every ending is reachable (and, with `--strict`, the
 checks hold), 1 otherwise.
 """
 import argparse
@@ -90,11 +93,18 @@ class game:
                            bool(r.get("one_table"))) for n, r in offers.items()}
         # (Which species an offer is the row of: the name before its first underscore.)
         self.offer_of = {n: n.split("_")[0] for n in offers}
+        self.offers = {n: o for n, o in self.offers.items() if not n.endswith("_second")}
         self.systems = read_json(root, "clusters/1.json")["systems"]
         self.loans = ["tide_chart", "keel_weld", "wake_line"]
 
     def _row(self, row):
-        return ({k: v for k, v in row["sells"].items()}, {k: v for k, v in row["buys"].items()})
+        """A row of prices.json as (sells, buys) by item id: each is an object keyed by id or a
+        list of one price for each item in the order of rules/items.json (a zero is not traded)."""
+        def named(prices):
+            if isinstance(prices, list):
+                return {self.ids[n]: p for n, p in enumerate(prices) if p}
+            return dict(prices)
+        return (named(row["sells"]), named(row["buys"]))
 
     def distance(self, a, b):
         """The distance between two systems, a whole number of units."""
@@ -315,7 +325,7 @@ def main():
     parser.add_argument("--game", default=str(Path(__file__).resolve().parent.parent))
     parser.add_argument("--no-offers", action="store_true", help="leave a talk's offers out")
     parser.add_argument("--routes", action="store_true", help="print each route")
-    parser.add_argument("--strict", action="store_true", help="fail when a check of the design fails")
+    parser.add_argument("--strict", action="store_true", help="fail when a check fails")
     args = parser.parse_args()
     g = game(Path(args.game))
     deadline = g.numbers["deadline"]

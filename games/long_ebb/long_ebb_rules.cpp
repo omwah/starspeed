@@ -13,6 +13,7 @@
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/survey/survey.h"
+#include "games/common/world/components.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -26,6 +27,9 @@ namespace starspeed::games::long_ebb {
 namespace {
 
 using combat::declared_ship;
+
+/// The variable that holds the day: the scripts add to it as legs are flown (`scripts/main.lua`).
+constexpr const char* day_variable = "mod.long-ebb.day";
 
 /// How many sockets of the ship hold a working part of the item with this id.
 int working_of(const declared_ship& ship, std::string_view id) {
@@ -41,7 +45,7 @@ int working_of(const declared_ship& ship, std::string_view id) {
     return found;
 }
 
-/// The ship's arithmetic: what its working parts give (the table of the game's description), and
+/// The ship's arithmetic: what its working parts give (`ship_numbers`), and
 /// the program's plain stand-in for what a hit, a demand or a talk takes.
 class ebb_ship_rules final : public hooks::ship_rules {
 public:
@@ -84,10 +88,14 @@ public:
             core::rng& rng) const override {
         // (A hit is worth one part for each `points_per_part` points of it; the bay is drawn
         // evenly, and what a bay has no part left to give passes to the plating, then the spares.)
+        // (What is returned is the points that broke nothing, which the fight counts as taken by
+        // the ship's plating: all of a hit that is under a part, and what the parts asked for did
+        // not find, with the points that were less than a part.)
         const int parts = amount / ship_numbers::points_per_part;
         if (parts <= 0)
-            return 0;
-        return combat::standard_ship::hit(ship, effect, parts, rng);
+            return amount;
+        const int missed = combat::standard_ship::hit(ship, effect, parts, rng);
+        return missed * ship_numbers::points_per_part + amount % ship_numbers::points_per_part;
     }
     int demand(declared_ship& ship, int count, core::rng& rng) const override {
         return combat::standard_ship::demand(ship, count, rng);
@@ -167,7 +175,8 @@ public:
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
     void ship_lost(hooks::campaign_view& view) override {
         // (The pod reaches Harbour with the ship it has, and the day is the deadline's.)
-        view.vars()["mod.long-ebb.day"] = ship_numbers::deadline;
+        view.vars()[day_variable] = ship_numbers::deadline;
+        view.vars()["ebb.day"] = ship_numbers::deadline;
     }
     hooks::home_refit_state home_visit(hooks::campaign_view&,
                                        hooks::home_refit_state arriving) override {
@@ -183,14 +192,51 @@ public:
     }
 };
 
-/// The conversations' actions that open the trade page: `trade` and `trade_special:<table>` (the
-/// table is one of `talk_prices.json`). The game's other actions are written with its
-/// conversations.
+/// Where the tug is, for the conversations' variables: the day (the game's own `mod.long-ebb.day`
+/// is the one source, kept by the scripts as legs are flown and by the pod rule; `ebb.day` is a
+/// copy of it for the graphs), `ebb.place` (0 away from every system, else the system's number plus
+/// one), `ebb.drowned` (1 when the system has drowned: its field `drowns_on` is not past), and for
+/// each item `have.<id>` (the hold's and the working fitted parts').
+void tell_where(hooks::campaign_view& view, hooks::variable_map& vars) {
+    const auto day_at = vars.find(day_variable);
+    const std::int64_t day = day_at == vars.end() ? 0 : day_at->second;
+    vars["ebb.day"] = day;
+    std::int64_t place = 0, drowned = 0;
+    auto& world = view.world();
+    for (const auto player : world.view<player_tag, location>()) {
+        const auto at = world.get<location>(player).system;
+        const auto* const info = world.valid(at) ? world.try_get<star_system_info>(at) : nullptr;
+        if (!info)
+            continue;
+        place = info->index + 1;
+        if (const auto* const fields = world.try_get<system_fields>(at))
+            if (const auto found = fields->values.find("drowns_on");
+                found != fields->values.end() && found->second > 0 && day >= found->second)
+                drowned = 1;
+    }
+    vars["ebb.place"] = place;
+    vars["ebb.drowned"] = drowned;
+    const auto& items = *view.data().items;
+    const auto* const ship = view.player_model().declared();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& id = items.at(static_cast<int>(i)).id;
+        vars["have." + id] =
+            view.cargo().count(static_cast<int>(i)) + (ship ? working_of(*ship, id) : 0);
+    }
+}
+
+/// The conversations' actions that open the trade page (`trade` and `trade_special:<table>`, the
+/// table one of `talk_prices.json`) and that say where the tug is (`ebb:where`; it is also done as
+/// each conversation opens, before its first words are read). The game's other actions are
+/// written with its conversations.
 class ebb_talk_actions final : public hooks::talk_actions {
 public:
-    hooks::talk_result run(hooks::campaign_view&, const hooks::talk_call& call) override {
+    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
         hooks::talk_result result;
-        if (call.name == "trade") {
+        if (call.name == "ebb" && call.arg == "where") {
+            result.handled = true;
+            tell_where(view, *call.vars);
+        } else if (call.name == "trade") {
             result.handled = true;
             result.follow_up = "trade";
         } else if (call.name == "trade_special" && !call.arg.empty()) {
@@ -199,7 +245,9 @@ public:
         }
         return result;
     }
-    void opened(hooks::campaign_view&, hooks::species_number) override {}
+    void opened(hooks::campaign_view& view, hooks::species_number) override {
+        tell_where(view, view.vars());
+    }
     std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
         return {};
     }

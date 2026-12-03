@@ -74,7 +74,7 @@ Set by the game's code (the graphs only read them):
 |---|---|
 | `ebb.place` | set by `ebb:where`: 0 for a fleet met on a journey, else the system's number plus one (1 Harbour, 2 Margin, 3 Lectern, 4 Anvil, 5 Slag, 6 Shepherd, 7 Lowwater) |
 | `ebb.drowned` | set by `ebb:where`: 1 when the system the talk is at has drowned |
-| `ebb.day` | the day, 0 to 40 (the Warden's figures are taken from it by `derived` tables) |
+| `ebb.day` | the day, 0 to 40, a copy of the game's own variable `mod.long-ebb.day` (the one source, which the scripts add to as legs are flown and the pod rule sets to 40), made as a talk opens and by `ebb:where` (the Warden's figures are taken from it by `derived` tables) |
 | `ebb.skiffs_beaten` | 1 once the gauntlet's two skiffs are beaten |
 
 Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.respect` it may also set):

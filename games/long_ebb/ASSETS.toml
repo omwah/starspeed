@@ -307,13 +307,13 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "af6bb60021e6f2489d4df5ed368c5fe17acaf834417ce9196a7a3a93701d1fb9"
+sha256 = "e33267b3187f779b2f1cf3167b6a06debf129c9ead01d44e20746c3926fad1a2"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_rules.h"
 generator = "hand-written"
-sha256 = "fcdf77d79ef683af278cf4797b44091fb1771aaf26172b1240a12c0b7689f756"
+sha256 = "7ac746aef85cea1c45e5b3ba3f34a074e0899b28479041ed797458361d77e095"
 licence = "MIT"
 
 [[file]]
@@ -756,7 +756,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/main.lua"
 generator = "hand-written"
-sha256 = "0341090b8364f272db212874afa2d8b7b4f1081f268956d04fdbcd56a08c831c"
+sha256 = "b0788ded686c493cb53aef42eb9534d413f710cc0c8aa55ef967bfc9d3567375"
 licence = "CC0-1.0"
 
 [[file]]
@@ -774,7 +774,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "talk_prices.json"
 generator = "hand-written"
-sha256 = "c9f5f6de1cac0f202741653b414241495f7a4f4738414062a011ce2ffb18e8ec"
+sha256 = "bad448d0b255d5a7a655a0837514a9dddd150f09c79e895497d7823da37f71da"
 licence = "CC0-1.0"
 
 [[file]]
@@ -786,7 +786,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "87c5df153fc28ac2c5e4de5a336372971bedd375f1259da9aeba2ae393980280"
+sha256 = "d95f14e0dbf8997e93e0232adaa107cfefb7b0335de3a0ff272b14b38dd9df1f"
 licence = "MIT"
 
 [[file]]
@@ -1023,7 +1023,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "f1d92db7d55650744536d5e2ddddbdf42ceb1c24cc7ee05f45a6c221f27387f8"
+sha256 = "762fa77d641404ebf11a41f4a408148db83efc4bee2a8c35b771e5c4f6702297"
 licence = "MIT"
 
 [[file]]
@@ -1053,7 +1053,7 @@ licence = "MIT"
 [[file]]
 path = "tools/words.md"
 generator = "hand-written"
-sha256 = "f60b778e12b06e0f7a96530f8a56a0673ba4a5a5985e6499571f6ff438cbbe5d"
+sha256 = "f0a08b63cec2b0707c5f26a45108a47c92b240930b7a687feec4a07ddb3a6d35"
 licence = "CC0-1.0"
 
 [[file]]

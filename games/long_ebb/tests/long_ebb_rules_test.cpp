@@ -150,7 +150,7 @@ TEST(long_ebb_rules,
     EXPECT_EQ(ship.shield_front(), 4);
     EXPECT_EQ(ship.shield_back(), 4);
     EXPECT_EQ(ship.fuel_for(60), std::optional<int>(40));
-    // The hold: a full tank of 360, and the stores the design starts with.
+    // The hold: a full tank of 360, and the stores of `content/starting_goods.json`.
     const auto& cargo = view.cargo();
     (void)cargo;
     const std::map<std::string, long long> holds{
@@ -231,7 +231,7 @@ TEST(long_ebb_rules,
         for (const int leg : legs)
             EXPECT_LE(leg, 60) << length;
     }
-    // The journeys of the design's table (legs of 60, rounded up) between its systems.
+    // The journeys between the systems of `clusters/1.json` (legs of 60, rounded up).
     const std::map<std::string, std::array<int, 3>> place{
         {"Harbour", {120, 110, 20}}, {"Margin", {95, 70, 10}}, {"Lectern", {80, 30, 35}},
         {"Anvil", {210, 60, 25}},    {"Slag", {235, 105, 5}},  {"Shepherd", {170, 170, 30}},
@@ -279,7 +279,7 @@ TEST(long_ebb_rules, nobody_gives_anything_away_and_prices_are_the_species_rows)
     EXPECT_EQ(row.buys, data.prices.at("orrow").buys);
 }
 
-TEST(long_ebb_rules, who_attacks_follows_each_peoples_rule_and_their_standing) {
+TEST(long_ebb_rules, nobody_attacks_while_the_games_fights_are_not_written_and_none_aborts) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_attacks");
     ASSERT_TRUE(game.begin());
@@ -289,29 +289,19 @@ TEST(long_ebb_rules, who_attacks_follows_each_peoples_rule_and_their_standing) {
     const games::common::attack_rule unused;
     const games::hooks::standing_fn none = [](int, unsigned) { return 0; };
     const games::hooks::random15_fn zero = [] { return 0; };
-    const auto attacks = [&](int species) {
-        return travel.attacks(1, species, unused, none, zero);
-    };
-    // The Vellid and the Warden never attack, whatever their standing.
+    // Whatever the standing (the Orrow at 16 would attack by their rule, the Sesh at 6 too), the
+    // fleet met does not: the fights are not written, so a fight is never opened.
     vars["species.2.standing"] = 24;
+    vars["species.3.standing"] = 16;
+    vars["species.4.standing"] = 24;
     vars["species.5.standing"] = 24;
-    EXPECT_FALSE(attacks(2));
-    EXPECT_FALSE(attacks(5));
-    // The Orrow attack from a grievance of 14.
-    vars["species.3.standing"] = 13;
-    EXPECT_FALSE(attacks(3));
-    vars["species.3.standing"] = 14;
-    EXPECT_TRUE(attacks(3));
-    // The Sesh attack from 6, and then one time in two.
-    vars["species.4.standing"] = 5;
-    for (int i = 0; i < 20; ++i)
-        EXPECT_FALSE(attacks(4));
-    vars["species.4.standing"] = 6;
-    int attacked = 0;
-    for (int i = 0; i < 100; ++i)
-        attacked += attacks(4) ? 1 : 0;
-    EXPECT_GT(attacked, 20);
-    EXPECT_LT(attacked, 80);
+    for (const int species : {2, 3, 4, 5})
+        EXPECT_FALSE(travel.attacks(1, species, unused, none, zero)) << species;
+    // A fight asked for anyway is refused (no rules, so no screen), not a stop of the program.
+    const games::combat::stats_book book;
+    const std::map<std::string, core::byte_vector> files;
+    const games::hooks::fight_data data{book, files, [](int) { return nullptr; }};
+    EXPECT_EQ(game.service<games::hooks::fight_rules>().species(3, data), nullptr);
 }
 
 TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_names) {
@@ -562,8 +552,8 @@ TEST(long_ebb_rules, a_conversations_offer_trades_at_its_own_row_of_the_species)
     started_game game("starspeed_long_ebb_rules_offer");
     ASSERT_TRUE(game.begin());
     const auto& data = game.run.host->data();
-    ASSERT_EQ(data.talk_prices.size(), 3u);
-    EXPECT_EQ(data.one_table_offers.size(), 3u);
+    ASSERT_EQ(data.talk_prices.size(), 4u);
+    EXPECT_EQ(data.one_table_offers.size(), 4u);
     const auto chart = data.items->find("tide_chart"), compass = data.items->find("star_compass"),
                chit = data.items->find("berth_chit");
     // The offer is a whole row: the Vellid's chart at nine, and nothing else of theirs.
@@ -575,6 +565,63 @@ TEST(long_ebb_rules, a_conversations_offer_trades_at_its_own_row_of_the_species)
     game.run.session->screens().pop();
     // An offer that does not exist opens no page.
     EXPECT_EQ(open_trade(game, 2, "no_such_offer"), nullptr);
+}
+
+TEST(long_ebb_rules, the_conversations_see_the_day_the_place_and_what_the_tug_holds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_where");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& vars = view.vars();
+    auto& actions = game.service<games::hooks::talk_actions>();
+    // The day is the game's own variable; as a conversation opens, the graphs' copy follows it.
+    vars["mod.long-ebb.day"] = 14;
+    actions.opened(view, 5);
+    EXPECT_EQ(vars["ebb.day"], 14);
+    EXPECT_EQ(vars["ebb.place"], 1) << "a new game starts at Harbour, the system numbered 0";
+    EXPECT_EQ(vars["ebb.drowned"], 0);
+    EXPECT_EQ(vars["have.berth_chit"], 6);
+    EXPECT_EQ(vars["have.tide_chart"], 0);
+    // And the action the graphs start with answers the same, from the day it is then.
+    vars["mod.long-ebb.day"] = 16;
+    std::map<std::string, std::int64_t> talk_vars = vars;
+    games::hooks::talk_call call{5, "ebb", "where", &talk_vars, [](bool) {}};
+    const auto result = actions.run(view, call);
+    EXPECT_TRUE(result.handled);
+    EXPECT_EQ(talk_vars["ebb.day"], 16);
+    // The pod's trip ends the game on the deadline, for the graphs too.
+    game.service<games::hooks::world_events>().ship_lost(view);
+    EXPECT_EQ(vars["ebb.day"], 40);
+    EXPECT_EQ(vars["mod.long-ebb.day"], 40);
+}
+
+TEST(long_ebb_rules, a_talk_table_the_dialogs_name_must_be_one_the_game_gives) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // Every table the game's own dialogs name is there (the game starts); a dialog that names
+    // another stops the load, naming the file and the table.
+    const auto dir = fresh_dir("starspeed_long_ebb_rules_tables");
+    long_ebb_run run(dir);
+    auto extra = std::make_unique<vfs::memory_source>();
+    extra->add("dialog/more.json", R"({"actions": ["trade_special:no_such_table"]})");
+    run.files.mount("extra", std::move(extra));
+    const auto started = run.start();
+    ASSERT_FALSE(started);
+    EXPECT_NE(std::string(started.message()).find("dialog/more.json"), std::string::npos)
+        << started.message();
+    EXPECT_NE(std::string(started.message()).find("no_such_table"), std::string::npos);
+}
+
+TEST(long_ebb_rules, a_page_that_a_talk_opens_at_a_table_without_prices_does_not_open) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_empty_table");
+    ASSERT_TRUE(game.begin());
+    // A table of the game that trades nothing opens no page (and a name it does not have none).
+    auto data = game.run.host->data();
+    data.talk_prices["empty_table"] = games::trade::price_row(data.items->size());
+    game.run.game->use_game_data(data);
+    EXPECT_EQ(open_trade(game, 2, "empty_table"), nullptr);
+    EXPECT_EQ(open_trade(game, 2, "no_such_table"), nullptr);
+    EXPECT_NE(open_trade(game, 2, "vellid_second"), nullptr);
 }
 
 TEST(long_ebb_rules, the_engine_room_opens_with_the_new_ship_and_draws) {
@@ -604,18 +651,23 @@ TEST(long_ebb_rules,
     auto& rng = view.random();
     ASSERT_EQ(ship.fitted_count(), 22);
     const auto effect = games::hooks::hit_effect::breaks;
-    // Under forty points nothing breaks.
-    EXPECT_EQ(ship.hit(effect, 39, rng), 0);
+    // Under forty points nothing breaks, and all of it is left over (the fight counts a hit's
+    // points less what is left over as what the ship took).
+    EXPECT_EQ(ship.hit(effect, 39, rng), 39);
+    EXPECT_EQ(ship.hit(effect, 0, rng), 0);
     EXPECT_EQ(ship.fitted_count(), 22);
-    // Forty breaks one, and a hit of 119 breaks two more.
+    // Forty breaks one, and a hit of 119 breaks two more and leaves its 39 over.
     EXPECT_EQ(ship.hit(effect, 40, rng), 0);
     EXPECT_EQ(ship.fitted_count(), 21);
-    EXPECT_EQ(ship.hit(effect, 119, rng), 0);
+    EXPECT_EQ(ship.hit(effect, 119, rng), 39);
     EXPECT_EQ(ship.fitted_count(), 19);
     // A hit of thirty parts takes every part of the bay it fell on, finds no plating or spare to
-    // pass on to (those are in the hold until the engine room opens), and says how many it could
-    // not find.
-    EXPECT_GT(ship.hit(effect, 40 * 30, rng), 0);
+    // pass on to (those are in the hold until the engine room opens), and says in points how
+    // much it could not find: a multiple of forty, since the hit is.
+    const int left = ship.hit(effect, 40 * 30, rng);
+    EXPECT_GT(left, 0);
+    EXPECT_EQ(left % 40, 0);
+    EXPECT_LE(left, 40 * 30);
     EXPECT_LT(ship.fitted_count(), 19);
 }
 
