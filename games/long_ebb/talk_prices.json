@@ -1,0 +1,31 @@
+{
+ "tables": {
+  "vellid_chart": {
+   "sells": {
+    "tide_chart": 9
+   },
+   "buys": {
+    "star_compass": 10,
+    "range_eye": 8
+   }
+  },
+  "orrow_weld": {
+   "sells": {
+    "keel_weld": 9
+   },
+   "buys": {
+    "lance_emitter": 8,
+    "lance_lens": 6
+   }
+  },
+  "sesh_wake": {
+   "sells": {
+    "wake_line": 7
+   },
+   "buys": {
+    "spin_coil": 6,
+    "thrust_bell": 6
+   }
+  }
+ }
+}

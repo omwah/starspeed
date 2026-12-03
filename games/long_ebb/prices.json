@@ -1,0 +1,73 @@
+{
+ "species": {
+  "vellid": {
+   "sells": {
+    "fore_screen": 6,
+    "aft_screen": 6,
+    "scoop_pod": 3,
+    "hail_buoy": 2,
+    "fuel": 1,
+    "tide_chart": 14
+   },
+   "buys": {
+    "lance_lens": 2,
+    "fore_screen": 3,
+    "aft_screen": 3,
+    "cell_stack": 3,
+    "star_compass": 8,
+    "range_eye": 6,
+    "hornet": 2,
+    "berth_chit": 5,
+    "ballast_ice": 2
+   }
+  },
+  "orrow": {
+   "sells": {
+    "lance_lens": 7,
+    "cell_stack": 4,
+    "maul": 5,
+    "plating": 2,
+    "fuel": 1,
+    "keel_weld": 16
+   },
+   "buys": {
+    "spin_coil": 2,
+    "thrust_bell": 2,
+    "lance_emitter": 8,
+    "lance_lens": 6,
+    "cell_stack": 2,
+    "range_eye": 1,
+    "gnat": 3,
+    "hornet": 4,
+    "maul": 4,
+    "plating": 2,
+    "ballast_ice": 3
+   }
+  },
+  "sesh": {
+   "sells": {
+    "lance_emitter": 9,
+    "gnat": 2,
+    "fuel": 2,
+    "keel_weld": 30,
+    "wake_line": 12
+   },
+   "buys": {
+    "spin_coil": 6,
+    "thrust_bell": 6,
+    "lance_lens": 3,
+    "fore_screen": 5,
+    "aft_screen": 5,
+    "cell_stack": 3,
+    "star_compass": 2,
+    "range_eye": 2,
+    "hornet": 4,
+    "scoop_pod": 1,
+    "plating": 1,
+    "berth_chit": 2,
+    "tide_chart": 20,
+    "ballast_ice": 4
+   }
+  }
+ }
+}

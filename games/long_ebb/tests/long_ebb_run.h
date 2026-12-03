@@ -1,0 +1,170 @@
+#pragma once
+// The Long Ebb run as the launcher runs a pack, for the game's tests: its files mounted, its host
+// and modules, its campaign kept in the host and a session on the front end's first screens.
+
+#include "audio/cue_map.h"
+#include "audio/mixer.h"
+#include "ext/mod_discovery.h"
+#include "games/builtin_modules.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/hooks/front_end.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/host/game_host.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/preferences.h"
+#include "games/common/present/presentation.h"
+#include "games/common/replay.h"
+#include "games/common/session.h"
+#include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_module.h"
+#include "temp_root.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <gtest/gtest.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+namespace long_ebb_tests {
+
+using namespace starspeed;
+
+inline const std::string game_dir = std::string(STARSPEED_SOURCE_DIR) + "/games/long_ebb";
+
+/// Whether the game's large files are the files and not Git LFS pointers (a checkout that has not
+/// fetched them cannot be run).
+inline bool has_its_large_files() {
+    const auto title = vfs::directory_source::open(game_dir);
+    if (!title)
+        return false;
+    const auto bytes = (*title)->read("pictures/title.png");
+    return bytes && bytes->size() > 200 && (*bytes)[0] == 0x89;
+}
+
+/// Where large files are required (a build server sets CI or STARSPEED_REQUIRE_LFS), their absence
+/// fails the test instead of skipping it.
+inline bool large_files_are_required() {
+    return std::getenv("CI") != nullptr || std::getenv("STARSPEED_REQUIRE_LFS") != nullptr;
+}
+
+#define SKIP_WITHOUT_LARGE_FILES()                                                                 \
+    if (!::long_ebb_tests::has_its_large_files()) {                                                \
+        if (::long_ebb_tests::large_files_are_required())                                          \
+            FAIL() << "games/long_ebb holds Git LFS pointers: fetch them (git lfs pull)";          \
+        GTEST_SKIP() << "games/long_ebb holds Git LFS pointers: fetch them (git lfs pull)";        \
+    }
+
+/// A key's press or release, as the session is given it.
+inline input::input_event key(const char* code, bool down) {
+    return {input::input_event::kind::button, code, down, 0, 0};
+}
+
+/// The game, run as the launcher runs a pack: its host and modules (the program's own list), its
+/// game kept in the host, and a session on the front end's first screens.
+struct long_ebb_run {
+    vfs::vfs files;
+    std::unique_ptr<games::host::game_host> host;
+    std::unique_ptr<games::session> session;
+    std::optional<games::pack::pack_manifest> manifest;
+    ext::player_mods mods;
+    games::common::campaign* game = nullptr;
+
+    explicit long_ebb_run(std::filesystem::path saves) : saves_(std::move(saves)) {
+        auto source = vfs::directory_source::open(game_dir);
+        if (source)
+            files.mount("pack", std::move(*source));
+    }
+
+    /// Starts it; false, with what stopped it, if it does not.
+    ::testing::AssertionResult start() {
+        auto read = games::pack::read_manifest(files, games::pack_module_names());
+        if (!read)
+            return ::testing::AssertionFailure() << read.error().message;
+        manifest = std::move(*read);
+        // (The game's own script is a mod that is always on, as the launcher makes it.)
+        auto script = games::pack::own_script_mod(game_dir, *manifest);
+        if (!script)
+            return ::testing::AssertionFailure() << script.error().message;
+        ext::builtin_names builtins;
+        for (const auto& module : games::builtin_modules())
+            builtins.known.emplace_back(module.id);
+        builtins.running = {std::string(games::common_module_id),
+                            games::pack::module_of(*manifest)};
+        auto found = ext::find_player_mods(std::filesystem::path(game_dir) / "nowhere",
+                                           std::nullopt, {}, builtins, {});
+        if (!found)
+            return ::testing::AssertionFailure() << found.error().message;
+        mods = std::move(*found);
+        if (auto added = games::pack::add_own_script(mods, std::move(*script)); !added)
+            return ::testing::AssertionFailure() << added.error().message;
+        if (auto mounted = ext::mount_player_mods(files, mods); !mounted)
+            return ::testing::AssertionFailure() << mounted.error().message;
+        host = games::host::game_host::open_pack(files, games::pack::module_of(*manifest));
+        if (auto applied = games::pack::apply_pack_options(host->data_to_set(), *manifest);
+            !applied)
+            return ::testing::AssertionFailure() << applied.error().message;
+        // (What the launcher reads into the game's data before the modules load.)
+        if (auto numbers = games::pack::read_pack_numbers(files, host->data_to_set()); !numbers)
+            return ::testing::AssertionFailure() << numbers.error().message;
+        if (auto fields = games::pack::read_pack_species_fields(files, host->data_to_set());
+            !fields)
+            return ::testing::AssertionFailure() << fields.error().message;
+        if (auto systems = games::pack::read_pack_systems(files, host->data_to_set()); !systems)
+            return ::testing::AssertionFailure() << systems.error().message;
+        if (auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded)
+            return ::testing::AssertionFailure() << loaded.error().message;
+        games::pack::apply_display(host->services(), *manifest);
+        auto loaded = games::pack::load_pack(files, *manifest, saves_, host->random());
+        if (!loaded)
+            return ::testing::AssertionFailure() << loaded.error().message;
+        game = host->keep(std::move(loaded->campaign));
+        game->use_services(host->services());
+        game->use_events(host->events());
+        game->use_game_data(host->data());
+        game->set_preferences(std::make_shared<games::preferences>(settings::settings{}));
+        auto& front = *ext::service_ref<games::hooks::front_end>(host->services());
+        if (std::string why; !front.ready(*host, why))
+            return ::testing::AssertionFailure() << why;
+        const ext::service_ref<games::present::presentation> drawing(host->services());
+        session = std::make_unique<games::session>(front.font(*host), host->actions()->defaults(),
+                                                   front.cockpit_font(*host), &*drawing);
+        auto screens = front.start(*host, {});
+        if (!screens)
+            return ::testing::AssertionFailure() << screens.error().message;
+        for (auto& screen : *screens)
+            session->screens().push(std::move(screen));
+        return ::testing::AssertionSuccess();
+    }
+
+    std::filesystem::path saves_;
+};
+
+/// Presses a key for a tick and lets it go, then runs one more tick.
+inline bool press(games::headless_run& walk, const char* code) {
+    walk.feed(key(code, true));
+    walk.feed(key(code, false));
+    return walk.run_ticks(2);
+}
+
+/// Presses a key at the title until its four frames are done and the menu is up.
+inline bool through_the_title(games::headless_run& walk) {
+    for (int frame = 0; frame < 8 && walk.screen_name() != "main_menu"; ++frame)
+        if (!press(walk, "key:space"))
+            return false;
+    return walk.screen_name() == "main_menu";
+}
+
+/// A fresh folder for a test's saved games.
+inline std::filesystem::path fresh_dir(const char* name) {
+    const auto dir = test_files::temp_root() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+} // namespace long_ebb_tests

@@ -1,0 +1,114 @@
+{
+  "bays": [
+    {
+      "name": "drive",
+      "sockets": [
+        {
+          "takes": [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          "repeat": 8
+        }
+      ]
+    },
+    {
+      "name": "lance",
+      "sockets": [
+        {
+          "takes": [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          "repeat": 6
+        }
+      ]
+    },
+    {
+      "name": "screens",
+      "sockets": [
+        {
+          "takes": [
+            "fore_screen",
+            "aft_screen"
+          ],
+          "repeat": 6
+        }
+      ]
+    },
+    {
+      "name": "power",
+      "sockets": [
+        {
+          "takes": [
+            "cell_stack"
+          ],
+          "repeat": 4
+        }
+      ]
+    },
+    {
+      "name": "eyes",
+      "sockets": [
+        {
+          "takes": [
+            "star_compass",
+            "range_eye"
+          ],
+          "repeat": 4
+        }
+      ]
+    }
+  ],
+  "new_ship": {
+    "fitted": {
+      "drive": [
+        "spin_coil",
+        "thrust_bell",
+        "spin_coil",
+        "thrust_bell",
+        "spin_coil",
+        "thrust_bell",
+        null,
+        null
+      ],
+      "lance": [
+        "lance_emitter",
+        "lance_emitter",
+        "lance_emitter",
+        "lance_lens",
+        "lance_lens",
+        null
+      ],
+      "screens": [
+        "fore_screen",
+        "aft_screen",
+        "fore_screen",
+        "aft_screen",
+        null,
+        null
+      ],
+      "power": [
+        "cell_stack",
+        "cell_stack",
+        "cell_stack",
+        null
+      ],
+      "eyes": [
+        "star_compass",
+        "range_eye",
+        "star_compass",
+        "range_eye"
+      ]
+    }
+  },
+  "roles": {
+    "gauges": [
+      "drive",
+      "lance",
+      "screens",
+      "power",
+      "eyes"
+    ]
+  }
+}

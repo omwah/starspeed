@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "id": "spin_coil",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Spin coil"
+    },
+    {
+      "id": "thrust_bell",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Thrust bell"
+    },
+    {
+      "id": "lance_emitter",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Lance emitter"
+    },
+    {
+      "id": "lance_lens",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Lance lens"
+    },
+    {
+      "id": "fore_screen",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Fore screen"
+    },
+    {
+      "id": "aft_screen",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Aft screen"
+    },
+    {
+      "id": "cell_stack",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Cell stack"
+    },
+    {
+      "id": "star_compass",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Star compass"
+    },
+    {
+      "id": "range_eye",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Range eye"
+    },
+    {
+      "id": "gnat",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Gnat"
+    },
+    {
+      "id": "hornet",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Hornet"
+    },
+    {
+      "id": "maul",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Maul"
+    },
+    {
+      "id": "scoop_pod",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Scoop pod"
+    },
+    {
+      "id": "hail_buoy",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Hail buoy"
+    },
+    {
+      "id": "plating",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Plating"
+    },
+    {
+      "id": "berth_chit",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Berth chit"
+    },
+    {
+      "id": "fuel",
+      "family": "ship",
+      "kind": "tank",
+      "name": "Fuel"
+    },
+    {
+      "id": "tide_chart",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Tide chart"
+    },
+    {
+      "id": "keel_weld",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Keel weld"
+    },
+    {
+      "id": "wake_line",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Wake line"
+    },
+    {
+      "id": "ballast_ice",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Ballast ice"
+    }
+  ]
+}

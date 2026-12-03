@@ -1,0 +1,19 @@
+{
+  "places": 5,
+  "kinds": [
+    {
+      "name": "ice",
+      "yields": "ballast_ice"
+    }
+  ],
+  "fields": {
+    "drowns_on": {
+      "min": 0,
+      "max": 60
+    },
+    "drowned": {
+      "min": 0,
+      "max": 1
+    }
+  }
+}

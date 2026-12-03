@@ -1,0 +1,117 @@
+-- The Long Ebb's own rules that need only numbers and the game's variables: how long a journey is
+-- and what it costs in days and fuel, what is met and who attacks, and which deals are made. Each
+-- answers without asking the rule underneath, which is the program's own and is never reached.
+local ss = starspeed
+local numbers = require("numbers")
+
+-- Days are kept in the game's own variable (`mod.long-ebb.day`); a new game starts at 0.
+local function day() return ss.vars.get("mod.long-ebb.day") end
+
+-- The days a leg takes are added as the leg is flown.
+ss.on("leg_flown", function(_)
+  ss.vars.add("day", numbers.days_a_leg)
+end)
+
+-- A journey is one leg for each started `leg_length` units, each as long as the others.
+ss.override("travel.legs", function(_, a)
+  local count = math.max(1, (a.distance + numbers.leg_length - 1) // numbers.leg_length)
+  local legs, left = {}, a.distance
+  for i = 1, count do
+    local length = left // (count - i + 1)
+    legs[i] = length
+    left = left - length
+  end
+  return { legs = legs }
+end)
+
+-- A leg burns what the working pairs of coil and bell allow; with none the tug cannot leave, which
+-- the program is told by a fuel no tank holds.
+ss.override("travel.fuel_for", function(_, a)
+  local pairs_working = a.working_pairs
+  if pairs_working >= 3 then return { fuel = numbers.fuel_three_pairs } end
+  if pairs_working == 2 then return { fuel = numbers.fuel_two_pairs } end
+  if pairs_working == 1 then return { fuel = numbers.fuel_one_pair } end
+  return { fuel = 65535 }
+end)
+
+-- The nearest species' home to a place, within `radius`, or -1.
+local function nearest_home(a, radius)
+  local best, found = nil, -1
+  for _, s in ipairs(a.systems) do
+    if s.species ~= 0 and s.species ~= -1 then
+      local dx, dy, dz = s.x - a.position[1], s.y - a.position[2], s.z - a.position[3]
+      local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+      if best == nil or d <= best then best, found = d, s.species end
+    end
+  end
+  if best ~= nil and best <= radius then return found end
+  return -1
+end
+
+-- Who is met at the end of a leg: one leg in three; the species by the cluster's table of
+-- encounters (`encounters.json`), or the nearest home within the table's radius; never one that has
+-- a treaty or does not travel. The fleet is small until `small_fleets_until`, then full.
+ss.override("travel.roll_encounter", function(_, a)
+  local ranges = {
+    { low = 0, high = numbers.sesh_to, species = 4 },
+    { low = numbers.sesh_to, high = numbers.orrow_to, species = 3 },
+    { low = numbers.orrow_to, high = numbers.vellid_to, species = 2 },
+  }
+  local out = { species = -1, level = 0, forced = a.forced }
+  if ss.random(numbers.meet_one_in) ~= 0 then return out end
+  if a.forced ~= 0 then
+    out.species, out.forced = a.forced, 0
+    return out
+  end
+  local pick = ss.random(numbers.pick_modulus)
+  local species = -1
+  for _, r in ipairs(ranges) do
+    if pick >= r.low and pick < r.high then species = r.species end
+  end
+  if pick >= numbers.near_from then species = nearest_home(a, numbers.near_radius) end
+  for _, treaty in ipairs(a.treaties) do
+    if treaty == species then species = -1 end
+  end
+  local traits = species ~= -1 and ss.species_traits(species) or nil
+  if traits and traits.never_met_on_journeys then species = -1 end
+  out.species = species
+  out.level = day() < numbers.small_fleets_until and 0 or 1
+  return out
+end)
+
+-- Whether a species that is met attacks, by the rule its entry in `species.json` gives for the
+-- cluster: always, never, by chance, or by a field of its record (its standing) against a value.
+ss.override("travel.attacks", function(_, a)
+  local traits = ss.species_traits(a.species)
+  local rule = traits and traits.attacks and traits.attacks[tostring(a.cluster)] or { what = "never" }
+  if rule.what == "never" then return { attacks = false } end
+  if rule.what == "standing" then
+    local value = ss.vars.get("species." .. a.species .. "." .. (rule.field or "standing"))
+    local test = rule.test or "at_least"
+    local passes = (test == "at_least" and value >= rule.value) or (test == "above" and value > rule.value)
+      or (test == "equals" and value == rule.value) or (test == "not_equals" and value ~= rule.value)
+    if not passes then return { attacks = false } end
+  end
+  if rule.chance and rule.chance.mask ~= 0 then
+    local drawn = ss.random15() & rule.chance.mask
+    for _, accepted in ipairs(rule.chance.accept) do
+      if accepted == drawn then return { attacks = true } end
+    end
+    return { attacks = false }
+  end
+  return { attacks = true }
+end)
+
+-- Prices are the species' rows as the game gives them.
+ss.override("trade.prices", function(_, a)
+  return { sells = a.sells, buys = a.buys }
+end)
+
+-- Nobody in the Shoal gives anything away: a deal is made when the offer is worth at least what
+-- is asked and at most `deal_margin` more.
+ss.override("trade.acceptable", function(_, a)
+  return {
+    acceptable = a.offered ~= 0 and a.requested ~= 0 and a.offered >= a.requested
+      and a.offered <= a.requested + numbers.deal_margin,
+  }
+end)

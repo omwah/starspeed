@@ -19,6 +19,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a sc
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
@@ -65,6 +66,13 @@ gtest_discover_tests(starspeed_slice_tests DISCOVERY_MODE PRE_TEST)
 # The lint that keeps the original games' species out of the shared code.
 if(UNIX)
   add_test(NAME lint.species_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/species_names_test.sh ${PROJECT_SOURCE_DIR})
+endif()
+
+# The Long Ebb's economy, solved by search from its own rule files: every ending is reachable in time
+# (needs python3), and its layouts are what the script that lays them out writes.
+if(UNIX)
+  add_test(NAME long_ebb.economy_solver COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/solve_economy.py --game ${PROJECT_SOURCE_DIR}/games/long_ebb)
+  add_test(NAME long_ebb.layouts_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/layouts.py --check)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).

@@ -1,0 +1,17 @@
+{
+  "species": [
+    {"number": 2, "name": "vellid", "refuses_combat": "forbids",
+     "attacks": {"1": {"what": "never"}},
+     "starting_record": {"standing": 4}},
+    {"number": 3, "name": "orrow", "hits": "breaks",
+     "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 14}},
+     "starting_record": {"standing": 16}},
+    {"number": 4, "name": "sesh", "hits": "upsets",
+     "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 6,
+                       "chance": {"mask": 1, "accept": [0]}}},
+     "starting_record": {"standing": 10}},
+    {"number": 5, "name": "warden", "never_met_on_journeys": true, "refuses_combat": "forbids",
+     "attacks": {"1": {"what": "never"}},
+     "starting_record": {"standing": 0}}
+  ]
+}

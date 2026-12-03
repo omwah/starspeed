@@ -1,0 +1,17 @@
+{
+  "aliens": 4,
+  "fields": {
+    "standing": {
+      "min": 0,
+      "max": 24
+    },
+    "treaty": {
+      "min": 0,
+      "max": 1
+    },
+    "met": {
+      "min": 0,
+      "max": 1
+    }
+  }
+}

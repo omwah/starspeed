@@ -1,0 +1,265 @@
+"""Writes layouts/trade.json and layouts/engine_room.json from the places the pictures were made for
+(places.py) and the cuts of the sheets (pictures/sheets.cuts.json). Both screens are laid out in
+1920 x 1080 units, one pixel to a unit, so every place of places.py (units of 960 x 540) is doubled and
+every cut is already in pixels.
+
+    python3 tools/layouts.py            # writes layouts/trade.json and layouts/engine_room.json
+    python3 tools/layouts.py --check    # exits 1 if the files differ from what this would write
+
+The items and bays come from rules/items.json and rules/ship.json, so a change to either is followed
+here by running the script again.
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import places  # noqa: E402
+
+PALETTE = json.load(open(os.path.join(HERE, "palette.json"))) if os.path.exists(
+    os.path.join(HERE, "palette.json")) else None
+CUTS = json.load(open(os.path.join(ROOT, "pictures", "sheets.cuts.json")))
+ITEMS = json.load(open(os.path.join(ROOT, "rules", "items.json")))["items"]
+SHIP = json.load(open(os.path.join(ROOT, "rules", "ship.json")))
+NUMBERS = json.load(open(os.path.join(ROOT, "rules", "numbers.json")))
+
+# Colours: entries of the shared palette (see palette.json's ramps).
+TEXT, DIM, MARK, MARK_ALT, BLACK = 14, 9, 224, 171, 1
+STEEL = 24
+SIGNAL = 168
+GO, STOP = 212, 220
+
+
+def d(n):
+    """A place of the 960 x 540 sheet of places, in the 1920 x 1080 units of these screens."""
+    return 2 * n
+
+
+def rect(r):
+    return [d(v) for v in r]
+
+
+def corners(r):
+    x, y, w, h = r
+    return [d(x), d(y), d(x + w) - 1, d(y + h) - 1]
+
+
+def trade():
+    t = places.TRADE
+    sheet = CUTS["sheets"]["trade_sheet"]
+    cut = sheet["cuts"]
+    ids = [i["id"] for i in ITEMS]
+    assert ids == sheet["items"], "the sheet's icons are in the order of rules/items.json"
+    component_places = NUMBERS["component_places"]
+    resource_places = NUMBERS["resource_places"]
+    rows, step = 6, 102
+    left_x, left_y, left_w, left_h = rect(t["left_list"])
+    right_x, right_y, right_w, right_h = rect(t["right_list"])
+    mid = d(t["table_line_x"])
+
+    def row_corners(x, w):
+        return [[x, left_y + step * i, x + w - 1, left_y + step * i + step - 2] for i in range(rows)]
+
+    def table(x0, y0, count):
+        # two icons across (96 wide, a gap of 8), then one row of 112 for each pair
+        return [[x0 + 8 + 104 * (i % 2), y0 + 12 + 112 * (i // 2)] for i in range(count)]
+
+    offer_x, offer_y = d(t["offer"][0]), d(t["offer"][1])
+    request_x, request_y = d(t["request"][0]), d(t["request"][1])
+    buttons = []
+    for i, b in enumerate(t["buttons"]):
+        x0, y0, x1, y1 = corners(b)
+        buttons.append({"area": [x0, y0, x1, y1], "number": i})
+    for i, a in enumerate(t["arrows"]):
+        buttons.append({"area": corners(a), "number": 5 + i})
+    # (where the arrow keys move the mark between 2 to 6 buttons)
+    moves = []
+    for shown in range(2, 7):
+        for frm in range(6):
+            for way in range(4):
+                moves.append(0 if frm >= shown else
+                             ((frm + 1) % shown if way in (1, 2) else (frm + shown - 1) % shown) + 1)
+    vb = rect(t["value_bar"])
+    frame = [vb[0], vb[1], vb[0] + vb[2] - 1, vb[1] + vb[3] - 1]
+    resource_hits = [dict(b) for b in buttons[:5]]
+    for i in range(resource_places):
+        resource_hits.append({"area": [left_x, left_y + 100 * i, left_x + 200, left_y + 100 * i + 96],
+                              "number": 5 + i})
+    for i in range(resource_places):
+        resource_hits.append({"area": [right_x, right_y + 100 * i, right_x + 200, right_y + 100 * i + 96],
+                              "number": 5 + resource_places + i})
+    title = t["title"]
+    caption = t["caption"]
+    record = {
+        "space": [1920, 1080],
+        "shape": "square",
+        "tables": ["ship"],
+        "values_view": False,
+        "pictures": {"sheet": "trade_sheet", "backdrop": "trade_back"},
+        "fonts": {"labels": {"name": "body", "index": 1}, "buttons": {"name": "body", "index": 1}},
+        "colours": {"background": BLACK, "text": TEXT, "scroll_bar": SIGNAL, "shadow": BLACK,
+                    "button_text": TEXT, "mark": MARK, "mark_alternate": MARK_ALT, "panel": STEEL,
+                    "value_even": GO, "value_short": STOP, "value_over": SIGNAL},
+        "pieces": {"button": cut["button"], "marked_button": cut["marked_button"],
+                   "blinked_button": cut["blinked_button"], "blink_area": sheet["blink_area"],
+                   "marker": cut["marker"], "bar": cut["bar"]},
+        "items": {"cuts": [cut[i] for i in ids], "pictures": list(range(len(ids)))},
+        "page": {
+            "backdrop": [0, 0],
+            "title": [d(title[0]) + 40, d(title[1]) + 38],
+            "species": [d(title[0]) + 340, d(title[1]) + 38],
+            "heading_lines": [],
+            "rows": rows,
+            "left_list": {"clear": [left_x, left_y, left_w, left_h],
+                          "bar": [left_x + left_w + 12, left_y],
+                          "scroll": [left_x + left_w + 12 + sheet["bar_inside"][0], left_y + sheet["bar_inside"][1],
+                                     sheet["bar_inside"][2], sheet["bar_inside"][3]]},
+            "right_list": {"clear": [right_x, right_y, right_w, right_h],
+                           "bar": [right_x - 12 - 16, right_y],
+                           "scroll": [right_x - 12 - 16 + sheet["bar_inside"][0], right_y + sheet["bar_inside"][1],
+                                      sheet["bar_inside"][2], sheet["bar_inside"][3]]},
+            "left_rows": row_corners(left_x, left_w),
+            "right_rows": row_corners(right_x, right_w),
+            "list_text": [108, 32],
+            "offer": table(offer_x, offer_y, component_places),
+            "request": table(request_x, request_y, component_places),
+            "table_line": [mid, d(t["offer"][1]), mid, d(t["offer"][1] + t["offer"][3]) - 1],
+            "buttons": buttons,
+            "button_moves": moves,
+            "button_face": {"picture": [0, 0], "words": [40, 18], "shadow": [2, 2]},
+            "mark": [-4, -4, left_w + 3, step + 1],
+            "caption": {"x": d(caption[0]), "y": d(caption[1]) + 2, "width": d(caption[2])},
+        },
+        "value_bar": {"clear": [vb[0] + 2, vb[1] + 2, vb[2] - 4, vb[3] - 4], "frame": frame,
+                      "marker_y": d(t["marker_y"]),
+                      "marker_places": [d(t["marker_first_x"]) + d(t["marker_step"]) * i
+                                        for i in range(t["marker_places"])],
+                      "light": [6, 12, 12, 20]},
+        "resources": {
+            "clear": [left_x, left_y, right_x + right_w - left_x, left_h],
+            "panel": [d(t["button_shelf"][0]), d(t["button_shelf"][1]), d(t["button_shelf"][2]), d(t["button_shelf"][3])],
+            "title": [d(title[0]) + 40, d(title[1]) + 38],
+            "species": [d(title[0]) + 340, d(title[1]) + 38],
+            "lines": [],
+            "left_clear": [left_x, left_y, left_w, left_h],
+            "right_clear": [right_x, right_y, right_w, right_h],
+            "text": [108, 32],
+            "rows": resource_places,
+            "hit": [200, 96],
+            "left": [[left_x + 4, left_y + 100 * i] for i in range(resource_places)],
+            "right": [[right_x + 4, right_y + 100 * i] for i in range(resource_places)],
+            "offer": table(offer_x, offer_y, resource_places),
+            "request": table(request_x, request_y, resource_places),
+            "hits": resource_hits,
+        },
+        "words": {
+            "title": "Trade with",
+            "resource_title": "Goods with",
+            "buttons": ["Deal", "Clear", "", "Engine", "Leave", "Deal", "Clear", "Other", "Engine", "Leave"],
+            "resource_buttons": ["Deal", "Clear", "Back"],
+            "count": "%2d held  %2d",
+            "price": "asks %2d",
+            "resource_count": "%2d held  %2d",
+            "items": [i["name"] for i in ITEMS],
+        },
+    }
+    return record
+
+
+def engine_room():
+    r = places.ROOM
+    sa, sb = CUTS["sheets"]["room_parts"], CUTS["sheets"]["room_marks"]
+    order_a, order_b = sa["order"], sb["order"]
+    index_a = {name: i for i, name in enumerate(order_a)}
+    index_b = {name: i for i, name in enumerate(order_b)}
+    cuts_a = [sa["cuts"][n] for n in order_a]
+    cuts_b = [sb["cuts"][n] for n in order_b]
+    # the lists of frames: one for each part of a bay's sockets (a part with no frames stands still)
+    lists, list_of = [], {}
+    for part, spec in sa["lists"].items():
+        list_of[part] = len(lists)
+        lists.append({"still": index_a[spec["still"]], "frames": [index_a[f] for f in spec["frames"]]})
+    for part, pic in sa["fixed"].items():
+        list_of[part] = len(lists)
+        lists.append({"still": index_a[pic], "frames": [index_a[pic]]})
+    bays = SHIP["bays"]
+    board, picks, zones = [], [], []
+    columns_of = [i["id"] for i in ITEMS if i["kind"] == "fitted"]
+    for b, bay in enumerate(bays):
+        sockets = []
+        for s in bay["sockets"]:
+            sockets += [s["takes"]] * s.get("repeat", 1)
+        assert len(sockets) == r["bay_sockets"][b]
+        bay_picks = []
+        for k, takes in enumerate(sockets):
+            x, y = (d(v) for v in r["sockets"][b][k])
+            board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
+                          "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]]})
+            bay_picks.append({"area": [x, y, x + 79, y + 79], "slot": k, "column": -1})
+        picks.append(bay_picks)
+        zx, zy, zw, zh = (d(v) for v in r["zones"][b])
+        zones.append({"area": [zx, zy, zx + zw - 1, zy + zh - 1], "name": r["zone_names"][b]})
+    singular = {}
+    for item in ITEMS:
+        if item["kind"] == "fitted":
+            singular[item["id"]] = item["name"]
+    plural = json.load(open(os.path.join(ROOT, "words", "screens.json")))["names"]["items"]
+    columns = []
+    spare_names = [n for n in order_a if n.startswith("spare.")]
+    for item in columns_of:
+        cell = "spare." + item
+        if cell in index_a:
+            at = [d(v) for v in r["spare_cells"][spare_names.index(cell)]]
+            one, many = plural[item]
+            width = max(len(one), len(many))
+            columns.append({"area": [at[0], at[1], at[0] + 79, at[1] + 63],
+                            "cells": [{"at": at, "picture": index_a[cell]}],
+                            "tiers": [{"one": one.ljust(width), "many": many.ljust(width)}]})
+        else:
+            columns.append({})
+    lights = [[d(x), d(y)] for x, y in r["lights"]]
+    zx, zw, zy = r["zone_name"]
+    lx, ly, lstep = r["listing"]
+    return {
+        "space": [1920, 1080],
+        "shape": "square",
+        "pictures": {"backdrop": "room_back", "sheet_a": "room_parts", "sheet_b": "room_marks"},
+        "font": {"name": "body", "index": 1},
+        "rows": 1,
+        "cuts_a": cuts_a,
+        "cuts_b": cuts_b,
+        "lists": lists,
+        "board": board,
+        "flash_pictures": {"lit": index_b["lit"], "hit": index_b["hit"]},
+        "lights": {"places": lights, "lit": lights, "off": index_a["light_off"], "on": index_a["light_on"],
+                   "cycle": 16},
+        "columns": columns,
+        "picks": picks,
+        "zones": zones,
+        "zone_name": {"x": d(zx), "width": d(zw), "y": d(zy), "colour": TEXT},
+        "listing": {"at": [d(lx), d(ly)], "step": d(lstep), "colour": TEXT, "shown_colour": MARK,
+                    "separator": "  "},
+        "key_step": 32,
+        "pointer_start": [960, 540],
+    }
+
+
+def main():
+    check = "--check" in sys.argv
+    bad = False
+    for name, record in (("trade", trade()), ("engine_room", engine_room())):
+        text = json.dumps(record, indent=1) + "\n"
+        path = os.path.join(ROOT, "layouts", name + ".json")
+        if check:
+            if not os.path.exists(path) or open(path).read() != text:
+                print("layouts/%s.json differs from what layouts.py writes" % name)
+                bad = True
+        else:
+            open(path, "w").write(text)
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,535 @@
+// The Long Ebb's own rules and files, read as the game reads them: the items, numbers, ship,
+// species and prices of its files, the rules of its script and module that replace the original
+// games', the trade page and the engine room opened with the new ship, and what the game still
+// inherits.
+#include "games/builtin_modules.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/combat/ship_model.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/screen_catalog.h"
+#include "games/common/hooks/trade_rules.h"
+#include "games/common/hooks/travel_rules.h"
+#include "games/common/host/game_host.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/screens/trade_page.h"
+#include "games/common/session.h"
+#include "games/common/trade/trade.h"
+#include "games/long_ebb/long_ebb_rules.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <regex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// A file of the game, as text.
+std::string text_of(const std::string& path) {
+    std::ifstream in(game_dir + "/" + path, std::ios::binary);
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
+
+/// The numbers of `numbers.lua`: each line `name = whole number`.
+std::map<std::string, int> script_numbers() {
+    std::map<std::string, int> out;
+    const std::string text = text_of("numbers.lua");
+    static const std::regex line(R"(^\s*([a-z_]+)\s*=\s*(-?[0-9]+),?\s*$)");
+    std::istringstream in(text);
+    for (std::string l; std::getline(in, l);)
+        if (std::smatch found; std::regex_match(l, found, line))
+            out[found[1]] = std::stoi(found[2]);
+    return out;
+}
+
+/// The game started to a new game on its chart, with what the rules' tests ask of it.
+struct started_game {
+    explicit started_game(const char* saves) : run(fresh_dir(saves)) {}
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        if (!press(*walk, "key:return") || walk->screen_name() != "chart")
+            return ::testing::AssertionFailure() << "a new game does not open the chart";
+        return ::testing::AssertionSuccess();
+    }
+    /// The campaign as a rule sees it.
+    games::common::campaign_view_adapter view() {
+        return games::common::campaign_view_adapter(*run.game);
+    }
+    template <class Service> Service& service() const {
+        return *ext::service_ref<Service>(run.host->services());
+    }
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+/// The distance between two systems of the cluster, as a whole number of units.
+int distance(const std::array<int, 3>& a, const std::array<int, 3>& b) {
+    int sum = 0;
+    for (int i = 0; i < 3; ++i)
+        sum += (a[i] - b[i]) * (a[i] - b[i]);
+    return static_cast<int>(std::sqrt(static_cast<double>(sum)));
+}
+
+} // namespace
+
+TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_items");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    EXPECT_TRUE(data.program.own_rules);
+    // Twenty-one items: nine parts, seven stores, the fuel and four goods, in the order of the
+    // pictures' sheet; one table, one family, no money.
+    ASSERT_EQ(data.items->size(), 21u);
+    const std::vector<std::string> ids{
+        "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
+        "cell_stack", "star_compass", "range_eye",     "gnat",       "hornet",      "maul",
+        "scoop_pod",  "hail_buoy",    "plating",       "berth_chit", "fuel",        "tide_chart",
+        "keel_weld",  "wake_line",    "ballast_ice"};
+    for (std::size_t i = 0; i < ids.size(); ++i)
+        EXPECT_EQ(data.items->at(static_cast<int>(i)).id, ids[i]) << i;
+    EXPECT_TRUE(data.items->is_tank(data.items->find("fuel")));
+    for (int i = 0; i < data.items->size(); ++i)
+        EXPECT_FALSE(data.items->at(i).currency) << data.items->at(i).id;
+    // Its numbers: a tank of 360, a store of six craft, six places a side, no pods to start.
+    EXPECT_EQ(data.numbers.tank, 360);
+    EXPECT_EQ(data.numbers.craft_store, 6);
+    EXPECT_EQ(data.numbers.component_places, 6);
+    EXPECT_EQ(data.numbers.starting_pods, 0);
+    // Its ship: five bays of 8, 6, 6, 4 and 4 sockets, twenty-two of them fitted.
+    ASSERT_NE(data.ship_layout, nullptr);
+    ASSERT_EQ(data.ship_layout->bays.size(), 5u);
+    const std::array<int, 5> sockets{8, 6, 6, 4, 4};
+    for (std::size_t b = 0; b < sockets.size(); ++b)
+        EXPECT_EQ(data.ship_layout->socket_count(static_cast<int>(b)), sockets[b]) << b;
+    EXPECT_EQ(data.ship_layout->total_sockets(), 28);
+    auto view = game.view();
+    auto& ship = view.player_model();
+    EXPECT_EQ(ship.fitted_count(), 22);
+    EXPECT_EQ(ship.bay_count(), 5);
+}
+
+TEST(long_ebb_rules,
+     a_new_game_starts_with_the_new_ship_its_hold_its_fuel_and_the_speakers_standings) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_new_game");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    // The tug: three coil and bell pairs, three emitters and two lenses, two screens a side, three
+    // cell stacks, two compasses and two range eyes; nothing it can cut in a spare.
+    auto& ship = view.player_model();
+    EXPECT_EQ(ship.drive_working(), 3);
+    EXPECT_EQ(ship.main_gun_delay(), 60 - 3 * 12);
+    EXPECT_EQ(ship.main_gun_damage(), 90 + 2 * 30);
+    EXPECT_EQ(ship.power_capacity(), 3 * 20);
+    EXPECT_EQ(ship.shield_front(), 4);
+    EXPECT_EQ(ship.shield_back(), 4);
+    EXPECT_EQ(ship.fuel_for(60), std::optional<int>(40));
+    // The hold: a full tank of 360, and the stores the design starts with.
+    const auto& cargo = view.cargo();
+    (void)cargo;
+    const std::map<std::string, long long> holds{
+        {"gnat", 4},      {"hornet", 1},     {"maul", 1},       {"hail_buoy", 3},
+        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 0},  {"tide_chart", 0},
+        {"keel_weld", 0}, {"wake_line", 0},  {"ballast_ice", 0}};
+    for (const auto& [item, count] : holds)
+        EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
+    // The speakers: the three peoples and the ark, each with its standing from its entry.
+    auto& vars = view.vars();
+    EXPECT_EQ(vars["species.2.standing"], 4);
+    EXPECT_EQ(vars["species.3.standing"], 16);
+    EXPECT_EQ(vars["species.4.standing"], 10);
+    EXPECT_EQ(vars["species.5.standing"], 0);
+    const auto& data = game.run.host->data();
+    for (const auto& [number, name] :
+         std::map<int, std::string>{{2, "vellid"}, {3, "orrow"}, {4, "sesh"}, {5, "warden"}})
+        EXPECT_EQ(data.species_of(name), number) << name;
+    EXPECT_FALSE(data.layout.positional);
+    EXPECT_EQ(data.layout.aliens, 4);
+    // The days are counted from nothing.
+    EXPECT_EQ(vars["mod.long-ebb.day"], 0);
+}
+
+TEST(long_ebb_rules, its_prices_are_the_games_table) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_prices");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    const auto at = [&](const char* id) { return static_cast<std::size_t>(data.items->find(id)); };
+    ASSERT_EQ(data.prices.size(), 3u);
+    const auto& vellid = data.prices.at("vellid");
+    const auto& orrow = data.prices.at("orrow");
+    const auto& sesh = data.prices.at("sesh");
+    EXPECT_EQ(vellid.sells[at("tide_chart")], 14);
+    EXPECT_EQ(sesh.buys[at("tide_chart")], 20);
+    EXPECT_EQ(orrow.sells[at("keel_weld")], 16);
+    EXPECT_EQ(sesh.sells[at("keel_weld")], 30);
+    EXPECT_EQ(sesh.sells[at("wake_line")], 12);
+    EXPECT_EQ(vellid.buys[at("star_compass")], 8);
+    EXPECT_EQ(orrow.buys[at("lance_emitter")], 8);
+    EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
+    EXPECT_EQ(sesh.sells[at("fuel")], 2);
+    // Selling everything the Vellid buy raises 85, thirty of it the six berth chits, and the chart
+    // costs fourteen: no way is free.
+    int total = 0;
+    const std::map<std::string, int> have{{"lance_lens", 2}, {"fore_screen", 2},  {"aft_screen", 2},
+                                          {"cell_stack", 3}, {"star_compass", 2}, {"range_eye", 2},
+                                          {"hornet", 1},     {"berth_chit", 6}};
+    for (const auto& [item, count] : have)
+        total += count * vellid.buys[at(item.c_str())];
+    EXPECT_EQ(total, 4 + 6 + 6 + 9 + 16 + 12 + 2 + 30);
+    // Nothing is sold that the page has no picture for, and no row is longer than the list.
+    for (const auto* row : {&vellid, &orrow, &sesh}) {
+        EXPECT_EQ(row->sells.size(), 21u);
+        EXPECT_EQ(row->buys.size(), 21u);
+        for (const auto price : row->sells)
+            EXPECT_LE(price, 127);
+    }
+}
+
+TEST(long_ebb_rules,
+     a_journey_is_a_leg_for_each_sixty_units_and_the_fuel_follows_the_working_pairs) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_legs");
+    ASSERT_TRUE(game.begin());
+    auto& travel = game.service<games::hooks::travel_rules>();
+    const auto sum = [](const std::vector<int>& legs) {
+        int total = 0;
+        for (const int leg : legs)
+            total += leg;
+        return total;
+    };
+    for (const int length : {1, 59, 60, 61, 119, 120, 121, 200}) {
+        const auto legs = travel.legs(length);
+        EXPECT_EQ(static_cast<int>(legs.size()), std::max(1, (length + 59) / 60)) << length;
+        EXPECT_EQ(sum(legs), length) << length;
+        for (const int leg : legs)
+            EXPECT_LE(leg, 60) << length;
+    }
+    // The journeys of the design's table (legs of 60, rounded up) between its systems.
+    const std::map<std::string, std::array<int, 3>> place{
+        {"Harbour", {120, 110, 20}}, {"Margin", {95, 70, 10}}, {"Lectern", {60, 40, 35}},
+        {"Anvil", {210, 60, 25}},    {"Slag", {235, 105, 5}},  {"Shepherd", {170, 170, 30}},
+        {"Lowwater", {40, 165, 15}}};
+    const std::vector<std::tuple<std::string, std::string, int>> journeys{
+        {"Harbour", "Margin", 1},   {"Margin", "Lectern", 1},   {"Margin", "Lowwater", 2},
+        {"Lowwater", "Lectern", 3}, {"Harbour", "Lowwater", 2}, {"Harbour", "Anvil", 2},
+        {"Anvil", "Slag", 1},       {"Anvil", "Shepherd", 2},   {"Harbour", "Shepherd", 2},
+        {"Shepherd", "Slag", 2},    {"Lectern", "Harbour", 2}};
+    for (const auto& [from, to, legs] : journeys)
+        EXPECT_EQ(static_cast<int>(travel.legs(distance(place.at(from), place.at(to))).size()),
+                  legs)
+            << from << " to " << to;
+    // Forty with three pairs, fifty-five with two, eighty with one, and none: the tug cannot go.
+    EXPECT_EQ(travel.fuel_for(60, 3), 40);
+    EXPECT_EQ(travel.fuel_for(60, 8), 40);
+    EXPECT_EQ(travel.fuel_for(60, 2), 55);
+    EXPECT_EQ(travel.fuel_for(60, 1), 80);
+    EXPECT_GT(travel.fuel_for(60, 0), 360);
+}
+
+TEST(long_ebb_rules, nobody_gives_anything_away_and_prices_are_the_species_rows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_deals");
+    ASSERT_TRUE(game.begin());
+    auto& trade = game.service<games::hooks::trade_rules>();
+    EXPECT_TRUE(trade.acceptable(14, 14));
+    EXPECT_TRUE(trade.acceptable(17, 14));
+    EXPECT_FALSE(trade.acceptable(18, 14)) << "a gift of more than three is refused";
+    EXPECT_FALSE(trade.acceptable(13, 14));
+    EXPECT_FALSE(trade.acceptable(0, 0));
+    EXPECT_FALSE(trade.acceptable(5, 0));
+    // A species' prices come back as the game has them.
+    const auto& data = game.run.host->data();
+    const auto row = trade.prices(3, data.prices.at("orrow"));
+    EXPECT_EQ(row.sells, data.prices.at("orrow").sells);
+    EXPECT_EQ(row.buys, data.prices.at("orrow").buys);
+}
+
+TEST(long_ebb_rules, who_attacks_follows_each_peoples_rule_and_their_standing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_attacks");
+    ASSERT_TRUE(game.begin());
+    auto& travel = game.service<games::hooks::travel_rules>();
+    auto view = game.view();
+    auto& vars = view.vars();
+    const games::common::attack_rule unused;
+    const games::hooks::standing_fn none = [](int, unsigned) { return 0; };
+    const games::hooks::random15_fn zero = [] { return 0; };
+    const auto attacks = [&](int species) {
+        return travel.attacks(1, species, unused, none, zero);
+    };
+    // The Vellid and the Warden never attack, whatever their standing.
+    vars["species.2.standing"] = 24;
+    vars["species.5.standing"] = 24;
+    EXPECT_FALSE(attacks(2));
+    EXPECT_FALSE(attacks(5));
+    // The Orrow attack from a grievance of 14.
+    vars["species.3.standing"] = 13;
+    EXPECT_FALSE(attacks(3));
+    vars["species.3.standing"] = 14;
+    EXPECT_TRUE(attacks(3));
+    // The Sesh attack from 6, and then one time in two.
+    vars["species.4.standing"] = 5;
+    for (int i = 0; i < 20; ++i)
+        EXPECT_FALSE(attacks(4));
+    vars["species.4.standing"] = 6;
+    int attacked = 0;
+    for (int i = 0; i < 100; ++i)
+        attacked += attacks(4) ? 1 : 0;
+    EXPECT_GT(attacked, 20);
+    EXPECT_LT(attacked, 80);
+}
+
+TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_names) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_meetings");
+    ASSERT_TRUE(game.begin());
+    auto& travel = game.service<games::hooks::travel_rules>();
+    auto view = game.view();
+    games::common::encounter_world world;
+    world.cluster = 1;
+    world.random = [] { return 0; };
+    world.lives = [](int) { return true; };
+    world.signed_treaty = [](int) { return false; };
+    int forced = 0;
+    world.forced = &forced;
+    using site = games::common::encounter_site;
+    const std::vector<std::pair<std::array<int, 3>, int>> systems{
+        {{120, 110, 20}, 5}, {{95, 70, 10}, 2},   {{60, 40, 35}, 2}, {{210, 60, 25}, 3},
+        {{235, 105, 5}, 3},  {{170, 170, 30}, 4}, {{40, 165, 15}, 0}};
+    for (const auto& [at, species] : systems) {
+        site s;
+        s.x = static_cast<std::int16_t>(at[0]);
+        s.y = static_cast<std::int16_t>(at[1]);
+        s.z = static_cast<std::int16_t>(at[2]);
+        s.species = species;
+        world.systems.push_back(s);
+    }
+    // Out in the open, far from any home: about one leg in three meets someone, and only the Sesh,
+    // the Orrow or the Vellid, in the proportions of the table (four, two and one in eight).
+    world.position = {200, 200, 100};
+    std::map<int, int> met;
+    int first_level = -1;
+    for (int i = 0; i < 600; ++i) {
+        const auto found = travel.roll_encounter(world);
+        ++met[found.species];
+        if (found.species > 0 && first_level < 0)
+            first_level = found.level;
+    }
+    for (const auto& [species, count] : met)
+        EXPECT_TRUE(species == -1 || species == 2 || species == 3 || species == 4) << species;
+    const int meetings = 600 - met[-1];
+    EXPECT_GT(meetings, 100);
+    EXPECT_LT(meetings, 300);
+    EXPECT_GT(met[4], met[3]);
+    EXPECT_GT(met[3], met[2]);
+    EXPECT_EQ(first_level, 0) << "before day 20 the fleets are small";
+    // Near Margin the nearest home is the Vellid's; near the ark it is the Warden's, who is never
+    // met on a journey.
+    world.position = {95, 70, 10};
+    int near_vellid = 0;
+    for (int i = 0; i < 600; ++i)
+        near_vellid += travel.roll_encounter(world).species == 2 ? 1 : 0;
+    EXPECT_GT(near_vellid, 40);
+    world.position = {120, 110, 20};
+    for (int i = 0; i < 300; ++i)
+        EXPECT_NE(travel.roll_encounter(world).species, 5);
+    // A species that has set out to find the ship is the next one met, once.
+    world.position = {200, 200, 100};
+    forced = 3;
+    bool seen = false;
+    for (int i = 0; i < 100 && !seen; ++i)
+        seen = travel.roll_encounter(world).species == 3 && forced == 0;
+    EXPECT_TRUE(seen);
+    // A species with a treaty is not met.
+    world.signed_treaty = [](int species) { return species == 4; };
+    for (int i = 0; i < 300; ++i)
+        EXPECT_NE(travel.roll_encounter(world).species, 4);
+}
+
+TEST(long_ebb_rules, each_leg_flown_takes_two_days) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_days");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& vars = view.vars();
+    EXPECT_EQ(vars["mod.long-ebb.day"], 0);
+    game.run.host->events().publish(games::hooks::leg_flown{60});
+    EXPECT_EQ(vars["mod.long-ebb.day"], 2);
+    game.run.host->events().publish(games::hooks::leg_flown{60});
+    game.run.host->events().publish(games::hooks::leg_flown{60});
+    EXPECT_EQ(vars["mod.long-ebb.day"], 6);
+}
+
+TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_module) {
+    const auto numbers = script_numbers();
+    namespace ship = games::long_ebb::ship_numbers;
+    EXPECT_EQ(numbers.at("fuel_three_pairs"), ship::fuel_three_pairs);
+    EXPECT_EQ(numbers.at("fuel_two_pairs"), ship::fuel_two_pairs);
+    EXPECT_EQ(numbers.at("fuel_one_pair"), ship::fuel_one_pair);
+    EXPECT_EQ(numbers.at("leg_length"), 60);
+    EXPECT_EQ(numbers.at("days_a_leg"), 2);
+    EXPECT_EQ(numbers.at("deadline"), 40);
+    // The meeting roll is the one `encounters.json` gives the program.
+    const auto encounters = nlohmann::json::parse(text_of("encounters.json"));
+    const auto& one = encounters.at("clusters").at("1");
+    EXPECT_EQ(one.at("meet_one_in").get<int>(), numbers.at("meet_one_in"));
+    EXPECT_EQ(one.at("pick_modulus").get<int>(), numbers.at("pick_modulus"));
+    EXPECT_EQ(one.at("near_from").get<int>(), numbers.at("near_from"));
+    EXPECT_EQ(one.at("near_radius").get<int>(), numbers.at("near_radius"));
+    const auto& ranges = one.at("ranges");
+    ASSERT_EQ(ranges.size(), 3u);
+    EXPECT_EQ(ranges[0].at("high").get<int>(), numbers.at("sesh_to"));
+    EXPECT_EQ(ranges[1].at("high").get<int>(), numbers.at("orrow_to"));
+    EXPECT_EQ(ranges[2].at("high").get<int>(), numbers.at("vellid_to"));
+}
+
+TEST(long_ebb_rules,
+     what_the_game_still_inherits_is_the_fights_conversations_and_pages_it_has_not_written) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_inherited");
+    ASSERT_TRUE(game.begin());
+    auto listed = game.run.game->inherited_rules();
+    std::ranges::sort(listed);
+    // Every rule of the original games that the game has an answer for is replaced: the ship's
+    // arithmetic, travel, trade, mining, damage, the species' records, the world's events, the
+    // ending's test, the flow and the program's pages. These are the fights' and the conversations'
+    // and the status and ending pages, still the program's own: reaching one stops the program.
+    const std::vector<std::string> expected{"fight_numbers", "fight_rules", "fight_shape",
+                                            "game_pages", "talk_actions"};
+    EXPECT_EQ(listed, expected);
+}
+
+namespace {
+
+/// Where a pointer goes to press the middle of a box of the page's layout (x0, y0, x1, y1).
+std::pair<int, int> middle_of(const nlohmann::json& box) {
+    return {(box[0].get<int>() + box[2].get<int>()) / 2,
+            (box[1].get<int>() + box[3].get<int>()) / 2};
+}
+
+/// A press of the left button at a place of the 1920 by 1080 picture (one pixel to a unit).
+void click(games::headless_run& walk, std::pair<int, int> at) {
+    walk.feed({input::input_event::kind::pointer, {}, false, at.first, at.second});
+    walk.run_ticks(1);
+    walk.feed(key("mouse:left", true));
+    walk.run_ticks(1);
+    walk.feed(key("mouse:left", false));
+    walk.run_ticks(2);
+}
+
+/// The trade page of a species with the new ship, put on top of the session (null: it does not
+/// open).
+games::screens::original_trade_screen* open_trade(started_game& game, int species,
+                                                  const std::string& table = {}) {
+    games::hooks::screen_args args;
+    args.numbers["species"] = species;
+    if (!table.empty())
+        args.texts["table"] = table;
+    auto screen = game.run.game->make_named("trade", args);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+    if (page)
+        game.run.session->screens().push(std::move(screen));
+    return page;
+}
+
+} // namespace
+
+TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_the_hold) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_trade");
+    ASSERT_TRUE(game.begin());
+    auto* const page = open_trade(game, 2);
+    ASSERT_NE(page, nullptr) << "the trade page does not open";
+    game.walk->run_ticks(2);
+    EXPECT_EQ(game.walk->screen_name(), "trade");
+    EXPECT_EQ(game.run.session->screens().top()->layout().width, 1920);
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    EXPECT_EQ(layout.at("words").at("title"), "Trade with");
+    // The Vellid sell the chart and buy the berth chits, the eyes and the compasses; the page lists
+    // what each side has, a row to each item.
+    const auto& data = game.run.host->data();
+    const int chit = data.items->find("berth_chit"), chart = data.items->find("tide_chart");
+    EXPECT_TRUE(page->session().species_sells(chart));
+    EXPECT_TRUE(page->session().species_buys(chit));
+    const auto left = games::screens::trade_page::left_items(page->session());
+    const auto right = games::screens::trade_page::right_items(page->session());
+    const auto row_of = [](const std::vector<int>& list, int item) {
+        const auto at = std::ranges::find(list, item);
+        return at == list.end() ? -1 : static_cast<int>(at - list.begin());
+    };
+    const int chit_row = row_of(left, chit), chart_row = row_of(right, chart);
+    ASSERT_GE(chit_row, 0);
+    ASSERT_GE(chart_row, 0);
+    ASSERT_LT(chit_row, 6);
+    ASSERT_LT(chart_row, 6);
+    ASSERT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(6));
+    ASSERT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(0));
+    // Three chits (fifteen) for the chart (fourteen): within the three the game gives away.
+    for (int i = 0; i < 3; ++i)
+        click(*game.walk, middle_of(layout.at("page").at("left_rows")[chit_row]));
+    click(*game.walk, middle_of(layout.at("page").at("right_rows")[chart_row]));
+    click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
+    EXPECT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(3));
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
+}
+
+TEST(long_ebb_rules, a_conversations_offer_trades_at_its_own_row_of_the_species) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_offer");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    ASSERT_EQ(data.talk_prices.size(), 3u);
+    const auto chart = data.items->find("tide_chart"), compass = data.items->find("star_compass"),
+               chit = data.items->find("berth_chit");
+    // The offer is a whole row: the Vellid's chart at nine, and nothing else of theirs.
+    auto* const page = open_trade(game, 2, "vellid_chart");
+    ASSERT_NE(page, nullptr) << "the offer's trade page does not open";
+    EXPECT_TRUE(page->session().species_sells(chart));
+    EXPECT_TRUE(page->session().species_buys(compass));
+    EXPECT_FALSE(page->session().species_buys(chit)) << "the offer replaces the whole row";
+    game.run.session->screens().pop();
+    // An offer that does not exist opens no page.
+    EXPECT_EQ(open_trade(game, 2, "no_such_offer"), nullptr);
+}
+
+TEST(long_ebb_rules, the_engine_room_opens_with_the_new_ship_and_draws) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_engine_room");
+    ASSERT_TRUE(game.begin());
+    auto room = game.run.game->make_named("engine_room", {});
+    ASSERT_NE(room, nullptr) << "the engine room does not open";
+    game.run.session->screens().push(std::move(room));
+    game.walk->run_ticks(2);
+    EXPECT_EQ(game.walk->screen_name(), "engine_room");
+    EXPECT_EQ(game.run.session->screens().top()->layout().width, 1920);
+    // The room shows the parts of the ship: it is not the same picture as the chart's.
+    const auto room_picture = game.walk->picture_hash();
+    game.run.session->screens().pop();
+    game.walk->run_ticks(2);
+    EXPECT_NE(game.walk->picture_hash(), room_picture);
+}

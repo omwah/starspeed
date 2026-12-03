@@ -1,0 +1,40 @@
+#pragma once
+// The rules of The Long Ebb that only code can say: what the ship's parts give and what a hit does
+// to them, how the species' records start, what mining, the home visit and the escape pod do. Each
+// takes the place of the rule of the original games, which is never reached; the numbers they use
+// are the game's own (`numbers.lua` holds the ones the scripts share).
+#include "games/common/combat/ship_shape.h"
+#include "games/common/hooks/mod_host.h"
+#include "games/common/hooks/ship_rules.h"
+
+#include <memory>
+
+namespace starspeed::games::long_ebb {
+
+/// The numbers of the ship's arithmetic (3.4 of the game's description): fuel for a leg by the
+/// working pairs of coil and bell, the gun, the screens and the power.
+namespace ship_numbers {
+inline constexpr int fuel_three_pairs = 40, fuel_two_pairs = 55, fuel_one_pair = 80;
+/// A fuel no tank holds: with no working pair the tug cannot leave.
+inline constexpr int fuel_no_pairs = 65535;
+inline constexpr int gun_delay = 60, delay_per_emitter = 12, most_emitters = 3;
+inline constexpr int gun_damage = 90, damage_per_lens = 30;
+inline constexpr int screen_per_working = 2, most_screen = 4;
+inline constexpr int power_per_cell = 20;
+} // namespace ship_numbers
+
+/// The arithmetic of the tug's parts. It reads which parts work by the ids of the items in the
+/// ship's layout (`spin_coil`, `thrust_bell`, `lance_emitter`, `lance_lens`, `fore_screen`,
+/// `aft_screen`, `cell_stack`); what a hit, a demand or a talk takes is the program's plain
+/// stand-in until the game's fights are written.
+std::unique_ptr<hooks::ship_rules> make_ship_rules();
+
+/// Replaces every rule of the original games the game has an answer for, so that none of them is
+/// reached: the ship's arithmetic, the species' records, mining, damage, the world's events (no
+/// home visit refills anything, the escape pod ends the game rather than giving a new ship), the
+/// flow between screens and the ending's test. The rules the game has not written yet (the fights,
+/// the conversations' actions, the status and ending pages) stay the program's, and a game with its
+/// own rules stops the program if one is reached.
+void replace_rules(hooks::mod_host& host);
+
+} // namespace starspeed::games::long_ebb

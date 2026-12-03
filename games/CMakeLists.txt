@@ -78,6 +78,11 @@ foreach(game IN ITEMS lightspeed hyperspeed)
     list(APPEND shipped_game_data_specs "starspeed.${game}/${file}=${CMAKE_CURRENT_SOURCE_DIR}/${game}/${file}")
   endforeach()
 endforeach()
+# The Long Ebb ships the data files its module hands the program (what a species is, who is met,
+# what is charged); they sit in its directory with the rest of the game.
+foreach(file IN ITEMS species.json clusters.json encounters.json prices.json talk_prices.json)
+  list(APPEND shipped_game_data_specs "starspeed.long_ebb/${file}=${CMAKE_CURRENT_SOURCE_DIR}/long_ebb/${file}")
+endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"
   starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp "games/common/supply/embedded_ship_stats.h"
@@ -215,7 +220,7 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/comm
   common/module/campaign_catalog.cpp
   common/pack/pack_module.cpp common/pack/pack_front_end.cpp common/pack/withheld_screens.cpp
   lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp
-  long_ebb/long_ebb_module.cpp)
+  long_ebb/long_ebb_module.cpp long_ebb/long_ebb_rules.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)
