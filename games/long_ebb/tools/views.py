@@ -1,5 +1,6 @@
 """The rooms seen in perspective: the title, the ending's scene and sail, the four terrains of the
-conversations and the four speakers (four frames each). rooms.py runs these; see its usage.
+conversations and the four speakers (four frames each; the Orrow, whose hall and smith are built in
+orrow.py, as many as that file names). rooms.py runs these; see its usage.
 A terrain is 1920 x 680; a speaker's frame is the 640 x 640 part of it that places.TALK names,
 rendered alone with the terrain's own light."""
 import math
@@ -8,6 +9,7 @@ import bpy
 
 import blend as B
 from blend import pal
+import orrow
 import places
 
 R = math.radians
@@ -107,80 +109,6 @@ def moth(frame):
 
 def lectern(frame=None):
     return split(lectern_terrain, moth, frame)
-
-
-# ---------------------------------------------------------------------------------------------
-# Anvil: an Orrow forge hall, and a furnace mask
-
-
-def anvil_terrain():
-    rock = B.mat("rock", pal("orrow", 4), 0.85, bump=0.6, bscale=3, grain=0.5)
-    iron = B.mat("iron", pal("grey", 4), 0.45, 0.8, bump=0.2, bscale=20, grain=0.3)
-    lava = B.glow("lava", pal("shimmer_warm", 1), 7.0)
-    B.box((0, 6, -0.05), (30, 40, 0.1), rock)
-    B.box((0, 18, 6), (30, 0.4, 14), rock)
-    B.box((0, 6, 11), (30, 40, 0.4), rock)
-    for side in (-1, 1):
-        for k in range(5):
-            y = -3 + k * 4.2
-            B.box((side * 5.2, y, 5.5), (1.8, 1.8, 11), rock, 0.12)
-            B.box((side * 5.2, y, 0.5), (2.4, 2.4, 1.0), iron, 0.1)
-            B.box((side * 5.2, y, 7.2), (2.2, 2.2, 0.5), iron, 0.08)
-        o = B.box((side * 2.7, 6, 0.01), (0.5, 30, 0.04), lava)
-        B.shimmer(o, "warm", 1, 0.5, 0.5)
-        B.lamp((side * 2.7, 2, 0.5), 300, pal("glow", 14), radius=0.5)
-        B.lamp((side * 2.7, 9, 0.5), 300, pal("glow", 14), radius=0.5)
-        for k in range(3):
-            y = 0.5 + k * 4.2
-            B.cyl((side * 4.1, y, 2.4), 0.07, 0.5, iron)
-            o = B.cyl((side * 4.1, y, 2.95), 0.1, 0.6, B.glow("jet", pal("shimmer_cool", 3), 6.0), r2=0.0)
-            B.shimmer(o, "cool", 2, 2.5)
-    # the furnace mouth and the great anvil before it
-    o = B.cyl((0, 17.7, 2.6), 2.6, 0.3, lava, rot=(R(90), 0, 0), verts=48)
-    B.shimmer(o, "warm", 2, 0.4, 0.8)
-    B.box((0, 17.6, 0.6), (6.4, 0.5, 1.6), iron, 0.1)
-    B.lamp((0, 15.5, 3), 4000, pal("glow", 14), radius=1.5)
-    B.box((0, 9, 0.6), (2.2, 1.4, 1.2), iron, 0.1)
-    B.box((0, 9, 1.55), (3.4, 1.3, 0.7), iron, 0.12)
-    B.cyl((-2.1, 9, 1.6), 0.36, 1.2, iron, rot=(0, R(90), 0), r2=0.05)
-    B.cyl((0, 0, 0.08), 1.7, 0.16, iron, verts=8, bevel=0.03, smooth=False)
-    for cx in (-0.9, 0.9):
-        for j in range(26):
-            B.torus((cx, 0, 3.75 + j * 0.28), 0.1, 0.03, iron, rot=(R(90), 0, R(90) if j % 2 else 0))
-    B.world(pal("orrow", 1), 0.5)
-    B.lamp((0, -5, 5), 700, pal("orrow", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
-    stage()
-
-
-def mask(frame):
-    iron = B.mat("mask", pal("orrow", 6), 0.4, 0.85, bump=0.35, bscale=14, grain=0.4)
-    dark = B.mat("soot", pal("grey", 2), 0.7, 0.5)
-    heat = (2.0, 4.0, 7.0, 4.0)[frame]
-    fire = B.glow("fire", pal("glow", 17), heat)
-    jaw = (0.0, 0.03, 0.07, 0.03)[frame]
-    y = 0.0
-    face = B.box((0, y, 2.2), (1.9, 0.7, 2.5), iron, 0.16)
-    # the face narrows to the chin: cut two wedges away
-    for side in (-1, 1):
-        B.cut(face, (side * 1.25, y, 1.25), (1.0, 2.0, 2.6), rot=(0, side * R(-24), 0))
-        B.cut(face, (side * 0.45, y - 0.3, 2.65), (0.52, 0.5, 0.2), rot=(0, side * R(14), 0))
-        B.box((side * 0.45, y + 0.02, 2.65), (0.5, 0.3, 0.18), fire, rot=(0, side * R(14), 0))
-        B.box((side * 0.5, y - 0.36, 2.86), (0.75, 0.12, 0.14), dark, 0.03, rot=(0, side * R(14), 0))
-        B.cyl((side * 0.8, y, 3.3), 0.17, 0.4, iron, r2=0.11)
-        B.cyl((side * 0.8, y, 3.5), 0.2, 0.06, dark)
-        B.cyl((side * 1.02, y, 2.3), 0.16, 0.3, dark, rot=(0, R(90), 0))
-    B.cut(face, (0, y - 0.3, 1.7 - jaw), (0.8, 0.5, 0.62))
-    B.box((0, y + 0.05, 1.7 - jaw), (0.8, 0.3, 0.62), fire)
-    for i in range(5):
-        B.box((-0.3 + i * 0.15, y - 0.33, 1.7 - jaw), (0.05, 0.1, 0.66), dark)
-    B.box((0, y - 0.08, 1.18 - jaw), (0.7, 0.6, 0.3), iron, 0.06)
-    B.box((0, y - 0.38, 2.3), (0.2, 0.2, 0.6), iron, 0.05, rot=(R(-12), 0, 0))
-    B.box((0, y - 0.3, 3.3), (1.5, 0.2, 0.22), dark, 0.05)
-    B.lamp((0, y - 0.9, 1.7), 30 * heat, pal("glow", 16), radius=0.2)
-
-
-def anvil(frame=None):
-    return split(anvil_terrain, mask, frame)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -456,8 +384,8 @@ def ending():
 
 
 SCENES = {"title": title, "ending_scene": ending_scene, "ending": ending}
-for _terrain, _speaker, _fn in (("lectern", "vellid", lectern), ("anvil", "orrow", anvil), ("shepherd", "sesh", shepherd),
-                                ("bridge", "warden", bridge)):
+for _terrain, _speaker, _fn, _frames in (("lectern", "vellid", lectern, 4), ("anvil", "orrow", orrow.anvil, len(orrow.FRAMES)),
+                                         ("shepherd", "sesh", shepherd, 4), ("bridge", "warden", bridge, 4)):
     SCENES[_terrain] = (lambda fn=_fn: fn(None))
-    for _k in range(4):
+    for _k in range(_frames):
         SCENES["%s.%d" % (_speaker, _k)] = (lambda fn=_fn, k=_k: fn(k))

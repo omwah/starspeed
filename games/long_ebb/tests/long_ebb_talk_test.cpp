@@ -2,7 +2,10 @@
 // graphs read by the engine's own reader and walked from their starts to every end, the actions
 // that take parts and fuel out of the tug, and the talks run in the game: opened by a new game,
 // handing over to the trade page, and saved in the middle.
+#include "content/content.h"
+#include "core/error.h"
 #include "formats/modern/png.h"
+#include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
@@ -13,6 +16,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/supply/dialogue_json.h"
+#include "games/common/supply/flipbook_scene.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
@@ -291,6 +295,63 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
         EXPECT_TRUE(numbers.insert(entry.at("terrain_number").get<int>()).second)
             << "each terrain has a number of its own";
     }
+}
+
+TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto load = [](const std::string& file) -> core::result<content::image> {
+        const auto bytes = text_of("scenes/" + file);
+        return formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    };
+    const auto scene = json_of("scenes/orrow.json");
+    const auto read =
+        games::supply::read_flipbook_scene(text_of("scenes/orrow.json"), "scenes/orrow.json", load);
+    ASSERT_TRUE(read) << read.error().message;
+    // The body at rest, breathing, speaking twice, scornful, nodding, counting and wronged.
+    ASSERT_EQ(read->sprites.size(), 8u);
+    const auto terrain =
+        games::supply::read_terrain_scene(text_of("scenes/anvil.json"), "scenes/anvil.json", load);
+    ASSERT_TRUE(terrain) << terrain.error().message;
+    const int left = scene.at("at")[0], top = scene.at("at")[1];
+    EXPECT_GE(left, 0);
+    EXPECT_GE(top, 0);
+    std::set<std::vector<std::uint8_t>> different;
+    for (std::size_t i = 0; i < read->sprites.size(); ++i) {
+        const auto& frame = read->sprites[i];
+        EXPECT_EQ(scene.at("frame_size"), (json::array({frame.width, frame.height}))) << i;
+        EXPECT_LE(left + frame.width, terrain->width) << i;
+        EXPECT_LE(top + frame.height, terrain->height) << i;
+        // A whole figure and not a mark: it fills a good part of its place, leaves the hall to
+        // be seen round it, and does not run off the place's top or sides.
+        const auto drawn =
+            std::ranges::count_if(frame.pixels, [](std::uint8_t p) { return p != 0; });
+        EXPECT_GT(drawn * 4, static_cast<std::ptrdiff_t>(frame.pixels.size())) << i;
+        EXPECT_LT(drawn * 4, static_cast<std::ptrdiff_t>(frame.pixels.size()) * 3) << i;
+        const auto at = [&](int x, int y) {
+            return frame
+                .pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.width) +
+                        static_cast<std::size_t>(x)];
+        };
+        for (int x = 0; x < frame.width; ++x)
+            EXPECT_EQ(at(x, 0), 0) << "frame " << i << " touches the top at " << x;
+        for (int y = 0; y < frame.height; ++y) {
+            EXPECT_EQ(at(0, y), 0) << "frame " << i << " touches the left at " << y;
+            EXPECT_EQ(at(frame.width - 1, y), 0) << "frame " << i << " touches the right at " << y;
+        }
+        // No colour of the runs the terrain turns: the figure must not flicker with the fire.
+        EXPECT_TRUE(std::ranges::none_of(frame.pixels, [](std::uint8_t p) {
+            return p >= 176 && p <= 191;
+        })) << i;
+        different.insert(frame.pixels);
+    }
+    EXPECT_EQ(different.size(), read->sprites.size()) << "two frames are the same picture";
+    // The loop shows most of them; a frame it leaves out is kept for a state the talk may name.
+    std::set<int> shown;
+    for (const auto& frame : scene.at("loop"))
+        shown.insert(frame.get<int>());
+    EXPECT_GE(shown.size(), 6u);
+    EXPECT_EQ(scene.at("loop")[0], 0);
 }
 
 TEST(long_ebb_talk, the_talk_faces_draw_the_mark_of_a_figure_as_nothing) {

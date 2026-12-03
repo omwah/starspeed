@@ -26,6 +26,8 @@ of the system page is remade with `rooms.py -- system_slag tools/build` and `pic
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `chart_table.py`, the star chart's table) takes one name, several with commas, or
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine
 room, and `cockpit_art.py`, which builds the cockpit, the hornet's panel and the frame) takes one name, several with commas, or
+Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `orrow.py`, which builds the Orrow's hall and its
+smith) takes one name, several with commas, or
 `all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
@@ -73,7 +75,8 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
-| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `orrow`, `sesh`, `warden` |
+| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `sesh`, `warden` |
+| `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
 
 ## The system page's places (`tools/systems.py`, `pictures/systems/<place>.png`)
 
@@ -103,6 +106,34 @@ The three peoples are told apart by what they build:
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the
 picture's size and the two runs of colours to turn. These two forms are this game's own: the engine has no reader
 for them yet.
+
+## The Orrow's scene (`tools/orrow.py`)
+
+The Orrow's speaker is a person standing in its hall, not an emblem. `orrow.py` builds both: the terrain `anvil` (a
+smithy hewn out of a moon: the furnace and its sparks at the left, a crucible on its chain, the heap of guns brought to
+be melted, a runnel of slag to the moulds, the cold tunnel to the moon's face at the right, and the anvil in front)
+and the smith who stands at the anvil, seen from the hips up, the body turned a little and the head looking back.
+
+- **The body.** Not a human's: the head hangs low and forward under a hump of lapped plates; the brow is rows of
+  scutes over hooded eyes with bar pupils; the lower face is two mandible shields of three lames that part as it
+  speaks, with a short ringed tusk at the foot of each (one broken and capped) and tallies scored into one shield; the
+  forearms are heavier than the upper arms and carry a row of scutes; the hands have three fingers and a thumb. The
+  hide is slag-grey scales, sooty in the seams, with the body's heat showing in patches of them.
+- **What it wears and holds.** A singed, patched leather apron with straps and a belt; three riveted iron lames on each
+  shoulder; two strands of debt tokens across the chest (coins, bars, squares and rings of four metals, a knot at
+  each); a beard of tally cords; a bracer; a hammer under one hand on the anvil, and a knotted tally cord wound on
+  the other wrist, the hand that talks.
+- **Light.** The hall's own: the furnace from behind at the left, the tunnel's cold lamp from the right, a glow from
+  over the hump and a low fill from the front so that the face is read. The terrain is rendered with the smith
+  standing in it and unseen, so its shadow lies on the anvil and the floor; each frame is rendered with the hall
+  unseen and is clear wherever the hall shows or stands in front (the anvil hides the legs).
+- **Frames** (`FRAMES` in `orrow.py`, in the sheet's order): 0 `idle`, 1 `breath`, 2 `speak`, 3 `speak_wide` (the
+  shields apart, the hand open), 4 `scorn` (the head turned away, the hand waved off), 5 `nod` (the head bowed, the
+  fist on the chest: an oath, or grudging respect), 6 `count` (a finger raised over the tally cord: bargaining),
+  7 `wronged` (leaning over the anvil with a fist on it, the brow down, the seams hot). The scene's form shows one
+  loop whatever is said, so `LOOP` goes through 0 to 6 and leaves 7 in the sheet unused. `pictures.py` reads the
+  frames, the loop and the pace from `orrow.py`; the other speakers keep four frames in a row.
+- No colour of the two cycled runs is in a frame, so the smith does not flicker when the fire's colours turn.
 
 ## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)
 

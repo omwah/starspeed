@@ -256,8 +256,8 @@ def main():
         s = read(game, "scenes/%s.png" % speaker)
         both = np.zeros((680 + 640, 2560), dtype=np.uint8)
         both[:680, 320:2240] = t
-        over(both, s[:, :640], 320 + 640, 20)
-        both[680:, :] = s
+        over(both, s[:640, :640], 320 + 640, 20)
+        both[680:, :] = s[:640]  # (the first row of a sheet that has more)
         pieces.append(rgb(both))
     tile(pieces, 2, (1280, 660)).save(os.path.join(out, "contact_scenes.png"))
     sheets = ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet")

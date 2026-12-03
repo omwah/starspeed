@@ -37,7 +37,8 @@ def entries():
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         for n in (terrain, speaker):
             for ext in ("png", "json"):
-                out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(terrain.encode())))
+                inputs = ROOM_INPUTS + (["tools/orrow.py"] if terrain == "anvil" else [])
+                out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
     for n in ("body.json", "talk.json", "body_small.png", "body_large.png", "talk_vellid.png", "talk_orrow.png",
               "talk_sesh.png", "talk_warden.png"):
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))

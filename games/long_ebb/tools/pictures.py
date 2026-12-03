@@ -21,6 +21,7 @@ from scipy.ndimage import gaussian_filter
 
 import chart_table
 import font
+import orrow
 import places
 import quantise as Q
 
@@ -201,12 +202,18 @@ def ending(src, game):
 
 TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "Orrow", 3, "Anvil"),
             "shepherd": ("sesh", "Sesh", 4, "Shepherd"), "bridge": ("warden", "Warden", 5, "Harbour")}
+# A speaker's frames: how many, the order they are shown in and for how many ticks each, and the light
+# that spills from the bright parts of its terrain (None for none). Four in a row of the sheet.
+PLAIN = dict(frames=4, loop=[0, 1, 2, 3], ticks=18, bloom=None)
+SPEAKERS = {"orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3))}
+ACROSS = 4
 
 
 def terrain(src, game, name):
     speaker, spoken, species, system = TERRAINS[name]
+    how = SPEAKERS.get(speaker, PLAIN)
     rgba = load(src, name)
-    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    idx = Q.quantise(bloom(rgba[..., :3], *how["bloom"]) if how["bloom"] else rgba[..., :3], dither=0.03, p=P)
     sh = load(src, name + ".shimmer")
     covered = sh[..., 2] > 0.5
     step = np.minimum((sh[..., 0] * 8).astype(np.int32), 7)
@@ -221,20 +228,22 @@ def terrain(src, game, name):
                    "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]},
                   f, indent=1)
         f.write("\n")
-    # the speaker: four frames side by side
+    # the speaker: its frames, four to a row
     fx, fy, fw, fh = (v * 2 for v in places.TALK["figure"])
-    strip = np.zeros((fh, fw * 4), dtype=np.uint8)
-    for k in range(4):
+    count = how["frames"]
+    cells = [[(k % ACROSS) * fw, (k // ACROSS) * fh, fw, fh] for k in range(count)]
+    strip = np.zeros((fh * ((count + ACROSS - 1) // ACROSS), fw * ACROSS), dtype=np.uint8)
+    for k, (x, y, _, _) in enumerate(cells):
         fr = load(src, "%s.%d" % (speaker, k))
         assert fr.shape[:2] == (fh, fw), fr.shape
         part = Q.quantise(fr[..., :3], dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
-        strip[:, k * fw:(k + 1) * fw] = part
+        strip[y:y + fh, x:x + fw] = part
     Q.write_indexed(os.path.join(game, "scenes", speaker + ".png"), strip, P)
     with open(os.path.join(game, "scenes", speaker + ".json"), "w") as f:
         json.dump({"kind": "speaker", "speaker": spoken, "species": species, "picture": speaker + ".png",
                    "terrain": name, "space": [1920, 1080], "at": [fx, fy], "frame_size": [fw, fh],
-                   "frames": [[k * fw, 0, fw, fh] for k in range(4)], "loop": [0, 1, 2, 3], "ticks_a_frame": 18},
+                   "frames": cells, "loop": how["loop"], "ticks_a_frame": how["ticks"]},
                   f, indent=1)
         f.write("\n")
 

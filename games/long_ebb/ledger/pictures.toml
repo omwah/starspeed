@@ -266,16 +266,16 @@ licence = "CC0-1.0"
 path = "scenes/anvil.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
 seed = 538
-sha256 = "93fb378046313166bdb97244d18b5fc27c200feb5a87b5c17363883a1406b1bd"
+sha256 = "95a1c5e958f19382c2faa0a9a5319f5488b7b8cd14ec2f97bffdf3d303bf2d40"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/anvil.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
 seed = 538
 sha256 = "4628aeb87a9a1041fcd1a5a486ba634d074bc405f701879f3e7d2af01424cbe8"
 licence = "CC0-1.0"
@@ -284,18 +284,18 @@ licence = "CC0-1.0"
 path = "scenes/orrow.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
 seed = 538
-sha256 = "3cf5c86f5428c3407076671bdd3110416ebb42c004ae51f226b2ea9839b6eb15"
+sha256 = "a2e9da142e96813657510381f99da751f8f3e212e5d730812339aa77f878eaa0"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/orrow.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
 seed = 538
-sha256 = "debf40d659d8e757af53e246a4b5500d81749c9007bb9d1195ee56cb4f2c8ee0"
+sha256 = "d7682b499389a45e7198e8fd2f31e308254f663afe7ebac649cfdd79ff873aca"
 licence = "CC0-1.0"
 
 [[file]]
