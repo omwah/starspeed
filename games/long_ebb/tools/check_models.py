@@ -23,7 +23,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
 
-NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt"]
+NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 NEAR = 2e-4
 
 
@@ -37,7 +37,7 @@ def main():
     if subprocess.run([sys.executable, os.path.join(HERE, "colours.py"), "--check"], capture_output=True).returncode:
         failures.append("the colours of ships_colours.json are not the palette's: run tools/colours.py")
     if list(written["ships"]) != NAMES:
-        failures.append("ships.json does not list exactly the nine models in order")
+        failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
     if found != sorted(n + ".glb" for n in NAMES):

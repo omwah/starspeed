@@ -85,12 +85,21 @@ sha256 = "8991e19d1957c104792e78662e1e2c356bd542f9735fa7000cff345b82d64cba"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/tug.glb"
+generator = "tools/ships.py"
+command = "blender --background --factory-startup --python tools/ships.py -- tug"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "de86e04bdc9fc37f3927f541feaaac3fe5592febd6ccdb64a78a429de0a73de3"
+licence = "CC0-1.0"
+
+[[file]]
 path = "content/ships.json"
 generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "cfd4f1cf8debb52d507a5c89d8fb6b268689fa7e4d4a2a732c1f7cb88be71299"
+sha256 = "04396a276d1e0dc0b9b2faa8f2283844155fbff9b35673b693d98d54d73c432a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -99,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "2d87353407e7edd0670129365aea5b0ad0ec676e3e0a4204314b065093099bcd"
+sha256 = "8fd522870e611d0150cccaebde496b16b67991e6611978a3e1a6cb718d46f46b"
 licence = "CC0-1.0"
 
 [[file]]

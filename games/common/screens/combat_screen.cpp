@@ -1503,6 +1503,10 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (!turret)
         draw_missile_gauges();
     compositor_.show(r);
+    // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
+    // craft that looks back at its ship sees the ship's own mesh among them.
+    if (std::exchange(mesh_layer_ready_, false))
+        r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     if (!turret && !leaving && system_name_clock_ > 0 && ship_->last_hit() >= 0 &&
         ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
         draw_system_name(

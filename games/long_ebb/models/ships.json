@@ -8,9 +8,9 @@
   },
   {
    "name": "tug",
-   "file": "hornet.glb",
+   "file": "tug.glb",
    "scale": 24.0,
-   "radius": 91
+   "radius": 566
   },
   {
    "name": "missile",

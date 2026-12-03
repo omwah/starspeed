@@ -7,30 +7,6 @@
   },
   "origin": "centre of mass",
   "boxes": "each box is the two opposite corners, min and max, in the model's own frame",
-  "tug": {
-    "about": "the player's tug, which has no model: its size and box",
-    "size": [
-      12.0,
-      9.0,
-      22.0
-    ],
-    "radius": 13.3135,
-    "boxes": [
-      {
-        "name": "hull",
-        "min": [
-          -6.0,
-          -4.5,
-          -11.0
-        ],
-        "max": [
-          6.0,
-          4.5,
-          11.0
-        ]
-      }
-    ]
-  },
   "ships": {
     "hammer": {
       "model": "models/hammer.glb",
@@ -529,6 +505,123 @@
           ]
         }
       ]
+    },
+    "tug": {
+      "model": "models/tug.glb",
+      "about": "The player's salvage tug: a rust-painted hull over two keels with a launch tunnel between them, the engine room's five bays set out along its back as the room's panel shows them, four bell mounts astern, a glazed cabin at the bow, and a bay for each craft it launches",
+      "triangles": 1882,
+      "size": [
+        17.9051,
+        15.4969,
+        43.3
+      ],
+      "radius": 23.5795,
+      "bounds": {
+        "min": [
+          -8.9525,
+          -6.6158,
+          -21.0653
+        ],
+        "max": [
+          8.9525,
+          8.8812,
+          22.2347
+        ]
+      },
+      "boxes": [
+        {
+          "name": "hull",
+          "min": [
+            -8.9525,
+            -2.8132,
+            -18.2653
+          ],
+          "max": [
+            8.9525,
+            6.2862,
+            22.2347
+          ]
+        },
+        {
+          "name": "keel_left",
+          "min": [
+            4.34,
+            -6.6158,
+            -16.2653
+          ],
+          "max": [
+            8.56,
+            -1.9088,
+            14.4847
+          ]
+        },
+        {
+          "name": "keel_right",
+          "min": [
+            -8.56,
+            -6.6158,
+            -16.2653
+          ],
+          "max": [
+            -4.34,
+            -1.9138,
+            15.6847
+          ]
+        },
+        {
+          "name": "stern",
+          "min": [
+            -7.8243,
+            -6.1738,
+            -21.0653
+          ],
+          "max": [
+            8.1,
+            3.8104,
+            -8.7653
+          ]
+        },
+        {
+          "name": "cabin",
+          "min": [
+            -4.8,
+            3.7862,
+            17.2847
+          ],
+          "max": [
+            4.8,
+            8.8812,
+            21.6983
+          ]
+        }
+      ],
+      "marks": {
+        "cradle": [
+          0.0,
+          -4.1632,
+          -0.0057
+        ],
+        "homing_drop": [
+          0.0,
+          -2.0799,
+          -0.0057
+        ],
+        "gnat_magazine": [
+          6.5,
+          -4.2638,
+          14.4847
+        ],
+        "maul_bay": [
+          -6.5,
+          -4.2638,
+          15.4347
+        ],
+        "pod_hatch": [
+          -8.82,
+          0.9862,
+          13.4347
+        ]
+      }
     }
   }
 }

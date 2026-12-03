@@ -25,7 +25,15 @@
     "human_signal": "#e05a51",
     "human_lamp": "#a3c5dc",
     "bolt_core": "#ffefb4",
-    "bolt_edge": "#f3a337"
+    "bolt_edge": "#f3a337",
+    "tug_paint": "#a96832",
+    "tug_rust": "#6b3716",
+    "tug_steel": "#374d6a",
+    "tug_cabin": "#269daa",
+    "tug_burn": "#8bdedf",
+    "tug_tank": "#6a9dc2",
+    "tug_core": "#ffd261",
+    "tug_go": "#68ce6b"
   },
   "entries": {
     "orrow_iron": 7,
@@ -52,6 +60,14 @@
     "human_signal": 221,
     "human_lamp": 203,
     "bolt_core": 93,
-    "bolt_edge": 84
+    "bolt_edge": 84,
+    "tug_paint": 42,
+    "tug_rust": 38,
+    "tug_steel": 24,
+    "tug_cabin": 169,
+    "tug_burn": 173,
+    "tug_tank": 200,
+    "tug_core": 88,
+    "tug_go": 213
   }
 }

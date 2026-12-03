@@ -29,6 +29,7 @@ RAMPS = {
     "vellid_": ["vellid", "dust", "stop"],
     "human_": ["grey", "steel", "paint", "signal", "stop", "ice", "glow"],
     "bolt_": ["glow", "paint"],
+    "tug_": ["paint", "steel", "signal", "ice", "glow", "go"],
 }
 
 

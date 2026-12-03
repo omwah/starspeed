@@ -4,11 +4,15 @@ contact sheets.
     python3 tools/preview.py OUT_DIR [name ...]
 
 Writes OUT_DIR/<name>.png (three-quarter, side and top views and two larger close views, each model filling its cells),
-OUT_DIR/sheet.png (all of them) and OUT_DIR/lineup.png (all from above at one scale).
+OUT_DIR/sheet.png (all of them) and OUT_DIR/lineup.png (all from above at one scale). With the tug and the hornet
+among them it also writes OUT_DIR/tug_cradle.png (the tug from three angles with the hornet seated in its cradle,
+at the place content/ships.json marks) and OUT_DIR/tug_panel.png (the tug from above beside the engine room's
+panel, pictures/room_back.png, both with the stern to the left and the port side up).
 Needs numpy and Pillow. The base colours are used as display values, as the game's own flat
 painter uses them.
 """
 
+import json
 import math
 import os
 import sys
@@ -22,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import glb_read  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt"]
+NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 BACK = (54, 56, 60)
 CELL = (420, 320)
 
@@ -154,6 +158,49 @@ def lineup(models, width, height):
     return sheet
 
 
+def seated(models):
+    """The tug's parts with the hornet's added where the tug's cradle is marked."""
+    with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
+        at = json.load(f)["ships"]["tug"]["marks"]["cradle"]
+    craft = [dict(part, points=[(p[0] + at[0], p[1] + at[1], p[2] + at[2]) for p in part["points"]])
+             for part in models["hornet"]]
+    return list(models["tug"]) + craft
+
+
+def cradle_sheet(models):
+    """The tug with the hornet in its cradle: from ahead and below, from the side and below, and from below."""
+    parts = seated(models)
+    views = [("from ahead and below, the hornet in its cradle", rotation(-28, -24)),
+             ("from the port side and below", rotation(-80, -16)),
+             ("from below, the bow to the right", np.array([[0, 0, 1.0], [-1.0, 0, 0], [0, -1.0, 0]]))]
+    cell = (840, 560)
+    sheet = Image.new("RGB", (cell[0] * len(views), cell[1]), BACK)
+    pen = ImageDraw.Draw(sheet)
+    for i, (label, turn) in enumerate(views):
+        sheet.paste(draw(parts, turn, cell), (cell[0] * i, 0))
+        pen.text((cell[0] * i + 6, cell[1] - 16), label, fill=(200, 200, 210))
+    return sheet
+
+
+def panel_sheet(models):
+    """The tug from above, the stern to the left and the port side up, over the engine room's panel laid the
+    same way: each bay of the panel is the fitting above it."""
+    above = np.array([[0, 0, 1.0], [1.0, 0, 0], [0, 1.0, 0]])
+    width = 1400
+    top = draw(models["tug"], above, (width, 620))
+    panel = Image.open(os.path.join(ROOT, "pictures", "room_back.png")).convert("RGB")
+    # (The room is the upper 437 of the panel's 540 units: the rest is the console under it.)
+    panel = panel.crop((0, 0, panel.width, panel.height * 437 // 540))
+    panel = panel.resize((width, panel.height * width // panel.width))
+    sheet = Image.new("RGB", (width, top.height + panel.height), BACK)
+    sheet.paste(top, (0, 0))
+    sheet.paste(panel, (0, top.height))
+    pen = ImageDraw.Draw(sheet)
+    pen.text((6, 4), "the tug from above: stern left, port side up", fill=(235, 235, 235))
+    pen.text((6, top.height + 4), "the engine room's panel: DRIVE, POWER, LANCE (top), SCREENS, EYES", fill=(235, 235, 235))
+    return sheet
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -172,7 +219,12 @@ def main():
     whole.save(os.path.join(out, "sheet.png"))
 
     lineup(models, 2400, 760).save(os.path.join(out, "lineup.png"))
-    print("wrote", len(sheets) + 2, "pictures to", out)
+    extra = 0
+    if "tug" in models and "hornet" in models:
+        cradle_sheet(models).save(os.path.join(out, "tug_cradle.png"))
+        panel_sheet(models).save(os.path.join(out, "tug_panel.png"))
+        extra = 2
+    print("wrote", len(sheets) + 2 + extra, "pictures to", out)
 
 
 main()

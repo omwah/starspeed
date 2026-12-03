@@ -1,4 +1,4 @@
-"""Writes the tables the game's fights are made from, from the nine models' own numbers (content/ships.json):
+"""Writes the tables the game's fights are made from, from the ten models' own numbers (content/ships.json):
 
     models/ships.json            the player's side's meshes, in the places the fight code asks for them by number
     models/fleet.<name>.json     one fleet's meshes: kites, hammers, skiffs
@@ -7,8 +7,8 @@
     python3 tools/fight_tables.py            # writes the files
     python3 tools/fight_tables.py --check    # exits 1 if the files differ from what this would write
 
-A metre of a model is `SCALE` units of the fight, so the tug (22 m) is about as long as the ship the fight code
-gives the player (a radius of 512). The meshes keep the glTF's axes of the models (+Y up, +Z the nose); the boxes
+A metre of a model is `SCALE` units of the fight, so the tug (43 m, 1,040 units) is as long as the ship the fight
+code gives the player (a radius of 512). The meshes keep the glTF's axes of the models (+Y up, +Z the nose); the boxes
 are given in the fight's own axes (x across, y ahead, z up), so a box is a box of the model with its y and z
 exchanged.
 """
@@ -30,13 +30,13 @@ with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
     SHIPS = json.load(f)["ships"]
 
 # The player's side's models by the number the fight code gives a thing: 0 the craft that is flown and the pod, 1
-# the tug (never drawn: it is the eye), 2 a missile that does damage, 3 and 4 the bolts of the cannon and the lance,
+# the tug (seen from a craft it has launched), 2 a missile that does damage, 3 and 4 the bolts of the cannon and the lance,
 # 5 a spark that a glancing bolt becomes, 6 to 12 the frames of an explosion, 13 the hail buoy, 14 to 16 the three
 # craft that are launched (left for a game that has them drawn by kind), 17 the heavy bolt. Each is (name, model,
 # scale as a fraction of SCALE).
 PLAYER_SIDE = [
     ("hornet", "hornet", 1.0),
-    ("tug", "hornet", 1.0),
+    ("tug", "tug", 1.0),
     ("missile", "gnat", 1.0),
     ("cannon_bolt", "bolt", 0.5),
     ("lance_bolt", "bolt", 0.4),
@@ -84,10 +84,11 @@ def files():
     out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE]}
     for fleet, models in FLEETS.items():
         out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models]}
-    # The player's side's boxes: a box of the craft that are flown or launched, none for the rest.
+    # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the
+    # rest. A shot or a ship touches the tug where its model is: its hull, its two keels, its stern and its cabin.
     player = [[] for _ in PLAYER_SIDE]
     for number, (_, model, fraction) in enumerate(PLAYER_SIDE):
-        if model in ("hornet", "gnat", "maul"):
+        if model in ("tug", "hornet", "gnat", "maul"):
             player[number] = [{"from": [round(v * fraction) for v in b["from"]],
                                "size": [round(v * fraction) for v in b["size"]]} for b in boxes_of(model)]
     species = [[] for _ in range(max(SPECIES) + 1)]

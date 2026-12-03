@@ -237,3 +237,60 @@ TEST(long_ebb_fights, every_ship_and_bolt_flies_with_its_bow_along_its_way) {
     }
     EXPECT_GT(judged, 20) << "ships moved to be judged";
 }
+
+namespace {
+
+/// How many pixels of the view the launched craft looks out of are the rust paint of the tug's hull
+/// (red over green over blue, blue under half the red): no star and no kite is that colour.
+int rust_in_view(const content::image& picture) {
+    int found = 0;
+    if (picture.format != content::pixel_format::rgba8)
+        return 0;
+    for (int y = 60; y < 600; ++y)
+        for (int x = 200; x < 1720; ++x) {
+            const auto* const at = &picture.pixels[(static_cast<std::size_t>(y) *
+                                                        static_cast<std::size_t>(picture.width) +
+                                                    static_cast<std::size_t>(x)) *
+                                                   4];
+            found += at[0] > 60 && at[1] * 20 > at[0] * 9 && at[1] * 5 < at[0] * 4 &&
+                     at[2] * 20 < at[0] * 9;
+        }
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_fights, a_launched_craft_that_looks_back_sees_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_tug_seen");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    ASSERT_EQ(world.objects[0].model, 1) << "the tug is the second of the player's side's models";
+    ASSERT_EQ(world.objects[0].heading, 0) << "a fight opens with the tug heading up the field";
+    ASSERT_EQ(world.objects[0].pitch, 0);
+    // The flown craft is launched: the view goes to it.
+    ASSERT_TRUE(press(*game.walk, "key:f"));
+    game.walk->run_ticks(8);
+    const int craft = world.viewpoint;
+    ASSERT_GE(craft, 2) << "the launched craft is flown";
+    /// Puts the tug `ahead` units up the field of the craft and counts its paint in the view.
+    const auto place_tug = [&](int ahead) {
+        const auto& me = world.objects[static_cast<std::size_t>(craft)];
+        auto& tug = world.objects[0];
+        tug.x = tug.previous_x = me.x;
+        tug.y = tug.previous_y = static_cast<std::int16_t>(me.y + ahead);
+        tug.z = tug.previous_z = me.z;
+        tug.speed = 0;
+        game.walk->run_ticks(
+            12); // (a frame of the fight has to run for the view to be taken again)
+        return rust_in_view(game.walk->picture());
+    };
+    // (The craft keeps the tug's heading, so the tug put up the field of it is ahead of it.)
+    const int ahead = place_tug(900);
+    preview(*game.walk, "EBB_TUG_PREVIEW");
+    const int astern = place_tug(-2600);
+    EXPECT_GT(ahead, astern + 3000) << "the tug's hull fills part of the view when it is ahead";
+    EXPECT_LT(astern, 200) << "and none of it when it is astern";
+}

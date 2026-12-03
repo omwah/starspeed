@@ -28,8 +28,11 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-# The player's tug is never drawn from outside, so it has no model: only its size and box.
-TUG_SIZE = (12.0, 9.0, 22.0)  # across, up, along
+# How far below the tug's centre of mass the fight's rules put a craft as it is launched, in metres (the flown
+# craft and the ram, and the homing craft): the tug's cradle is built about the first, so the craft is drawn
+# leaving from it.
+LAUNCH_DROP = 100 / 24
+HOMING_DROP = 50 / 24
 
 
 # ---------------------------------------------------------------- shapes
@@ -229,6 +232,7 @@ class Model:
         self.name = name
         self.about = about
         self.parts = []  # (shape, colour, box name, bevel width)
+        self.marks = {}  # places worth naming (where craft leave from), written beside the boxes
 
     def add(self, shape, colour, box_name, bevel=0.0):
         self.parts.append((shape, colour, box_name, bevel))
@@ -743,7 +747,185 @@ def bolt():
     return m
 
 
-MODELS = [hammer, spark, skiff, kite, gnat, hornet, maul, hail_buoy, bolt]
+def tug():
+    m = Model("tug", "The player's salvage tug: a rust-painted hull over two keels with a launch tunnel between "
+                     "them, the engine room's five bays set out along its back as the room's panel shows them, "
+                     "four bell mounts astern, a glazed cabin at the bow, and a bay for each craft it launches")
+    paint, rust, steel, glass, burn, tank, core = ("tug_paint", "tug_rust", "tug_steel", "tug_cabin", "tug_burn",
+                                                   "tug_tank", "tug_core")
+    white, hazard, grey, dark, red, lamp = ("human_white", "human_hazard", "human_grey", "human_dark",
+                                            "human_signal", "human_lamp")
+    deck = 4.7  # the height of the hull's back, which the bays stand on
+
+    def stood(rings, x, z, sides=6, start=None):
+        """A turned piece standing on the deck at (x, z): a ring is (height above the deck, radius)."""
+        return move(along_y(lathe(sides, [(h, r, r) for h, r in rings], start=start)), (x, deck, z))
+
+    def about(centre, radius, count, first):
+        """Places evenly about `centre` (x, z), the first `first` degrees round from the port side towards the
+        bow: the room's panel has the stern at its left and the port side at its top."""
+        return [(centre[0] + radius * math.cos(math.radians(first + 360.0 * k / count)),
+                 centre[1] + radius * math.sin(math.radians(first + 360.0 * k / count))) for k in range(count)]
+
+    # The hull: two decks from the stern bulkhead to a tapered bow, hooped by three frames, over a keel each side
+    # that leaves a tunnel 9 m wide and 4.7 m high beneath it; an engine block closes the tunnel astern.
+    m.add(lathe(4, [(-18.5, 7.6, 2.5, 0, 1.7), (-17.5, 8.5, 3.0, 0, 1.7), (17.0, 8.5, 3.0, 0, 1.7),
+                    (21.5, 5.0, 2.2, 0, 2.3)]), paint, "hull", bevel=0.5)
+    for z in (-4.2, 0.4, 16.6):
+        m.add(lathe(4, [(z - 0.12, 8.56, 3.06, 0, 1.7), (z + 0.12, 8.56, 3.06, 0, 1.7)]), dark, "hull")
+    keel = lathe(4, [(-16.5, 1.6, 1.9, 6.5, -3.2), (-14.5, 2.0, 2.35, 6.5, -3.65), (12.4, 2.0, 2.35, 6.5, -3.65),
+                     (13.0, 1.8, 2.15, 6.5, -3.65)])
+    m.pair(keel, paint, "keel_left", "keel_right", bevel=0.35)
+    m.add(box((0, -3.4, -13.25), (9.2, 4.2, 8.5)), steel, "stern", bevel=0.4)
+
+    # Astern: four mounts for thrust bells in a row. Three bells are fitted, each open with its lit throat; the
+    # starboard outer mount is blanked off and crossed out.
+    for x in (6.3, 2.1, -2.1):
+        m.add(tube(6, -21.3, -18.3, 1.8, 1.15, 1.5, 0.85, (x, 1.7)), steel, "stern")
+        m.add(lathe(6, [(-20.0, 1.15, 1.15, x, 1.7), (-18.6, 0, 0, x, 1.7)]), burn, "stern")
+    m.add(lathe(6, [(-19.0, 1.25, 1.25, -6.3, 1.7), (-18.3, 1.4, 1.4, -6.3, 1.7)]), dark, "stern")
+    m.add(beam((-7.2, 0.8, -19.05), (-5.4, 2.6, -19.05), 0.3, 0.12), hazard, "stern")
+
+    # THE DRIVE (eight sockets): the coil ring's drum on the after deck, a hazard band round its foot, the
+    # reactor's hub alight in the middle, and a cap for each socket: coils and bells by turns, two blanked.
+    drive = (0.0, -10.6)
+    m.add(stood([(0, 6.15), (0.3, 6.15)], *drive, sides=8, start=22.5), hazard, "hull")
+    m.add(stood([(0.3, 6.0), (1.0, 6.0), (1.3, 5.3)], *drive, sides=8, start=22.5), dark, "hull")
+    m.add(stood([(1.3, 2.7), (1.6, 2.5)], *drive, sides=8, start=22.5), hazard, "hull")
+    m.add(stood([(1.6, 1.6), (2.2, 0)], *drive), core, "hull")
+    for k, (x, z) in enumerate(about(drive, 4.3, 8, 22.5)):
+        if k >= 6:
+            m.add(box((x, deck + 1.36, z), (1.4, 0.12, 1.4)), hazard, "hull")
+        else:
+            m.add(stood([(1.3, 0.85), (1.95, 0)], x, z), steel if k % 2 else hazard, "hull")
+    # The fans in the after corners and the two accumulators by the drum.
+    m.pair(stood([(0, 1.3), (0.5, 0)], 6.7, -15.6), dark, "hull")
+    for z in (-6.6, -4.8):
+        m.add(stood([(0, 0.9), (1.5, 0)], 7.2, z), tank, "hull")
+
+    # POWER (four sockets): the cell bank across the deck forward of the drum, three stacks in it and one blank.
+    m.add(box((-0.1, deck + 0.35, -1.75), (8.8, 0.7, 2.5)), dark, "hull")
+    for k, x in enumerate((2.83, 0.88, -1.07, -3.02)):
+        if k < 3:
+            m.add(box((x, deck + 0.95, -1.75), (1.5, 0.6, 1.9)), tank, "hull")
+        else:
+            m.add(box((x, deck + 0.76, -1.75), (1.5, 0.12, 1.9)), hazard, "hull")
+
+    # THE LANCE (six sockets): its bench along the port shoulder towards the bow, three emitters and two lenses
+    # in it and one blank, the barrel run out past the bow, and the hazard line the panel paints beside it.
+    m.add(box((6.64, deck + 0.4, 8.2), (2.0, 0.8, 15.0)), grey, "hull")
+    for k, z in enumerate((1.9, 4.42, 6.94, 9.46, 11.97, 14.5)):
+        if k < 5:
+            m.add(box((6.64, deck + 1.05, z), (1.5, 0.5, 1.7)), red if k < 3 else lamp, "hull")
+        else:
+            m.add(box((6.64, deck + 0.86, z), (1.5, 0.12, 1.7)), hazard, "hull")
+    m.add(lathe(6, [(15.7, 0.7, 0.7, 6.64, deck + 0.6), (21.3, 0.42, 0.42, 6.64, deck + 0.6)]), steel, "hull")
+    m.add(gem((6.64, deck + 0.6, 21.4), 0.34, 0.5), red, "hull")
+    m.add(box((5.25, deck + 0.05, 8.2), (0.4, 0.1, 14.0)), hazard, "hull")
+
+    # THE SCREENS (six sockets): the six-sided frame amidships about its projector, four screens in it, two blank.
+    screens = (-1.72, 5.96)
+    m.add(stood([(0, 4.5), (0.35, 4.3)], *screens, start=0.0), steel, "hull")
+    m.add(stood([(0.35, 1.3), (1.25, 0)], *screens), burn, "hull")
+    for k, (x, z) in enumerate(about(screens, 3.25, 6, 30.0)):
+        if k < 4:
+            m.add(stood([(0.35, 0.85), (1.0, 0)], x, z), lamp, "hull")
+        else:
+            m.add(box((x, deck + 0.41, z), (1.4, 0.12, 1.4)), hazard, "hull")
+
+    # THE EYES (four sockets): the cross of their mount forward, a star compass or a range eye at each end.
+    eyes = (-1.72, 14.28)
+    m.add(box((eyes[0], deck + 0.15, eyes[1]), (5.6, 0.3, 0.6)), hazard, "hull")
+    m.add(box((eyes[0], deck + 0.15, eyes[1]), (0.6, 0.3, 5.6)), hazard, "hull")
+    m.add(gem((eyes[0], deck + 0.45, eyes[1]), 0.45), lamp, "hull")
+    for k, (x, z) in enumerate(about(eyes, 2.03, 4, 0.0)):
+        m.add(stood([(0.3, 0.85), (1.2, 0)], x, z), white if k % 2 else grey, "hull")
+
+    # The three tanks of ballast ice, slung along the starboard shoulder as they lie along the room's lower wall.
+    for z in (2.8, 5.85, 8.9):
+        m.add(lathe(6, [(z - 1.4, 0, 0, -7.3, deck + 0.35), (z - 0.9, 1.15, 1.15, -7.3, deck + 0.35),
+                        (z + 0.9, 1.15, 1.15, -7.3, deck + 0.35), (z + 1.4, 0, 0, -7.3, deck + 0.35)]),
+              tank, "hull")
+    m.add(box((-7.3, deck + 0.35, 5.85), (0.5, 0.5, 8.6)), steel, "hull")
+
+    # The cabin at the bow: glass under a painted roof on two posts, a mast with its lamp, the lamp on the nose,
+    # and the red and green lamps of the two sides.
+    m.add(lathe(4, [(17.5, 4.6, 1.25, 0, deck + 1.15), (19.8, 4.4, 1.25, 0, deck + 1.15),
+                    (21.4, 3.4, 0.6, 0, deck + 0.3)]), glass, "cabin")
+    m.add(box((0, deck + 2.5, 18.5), (9.6, 0.3, 2.9)), paint, "cabin")
+    m.pair(beam((1.5, deck + 2.4, 19.8), (1.5, deck + 0.6, 21.35), 0.3), dark, "cabin")
+    m.add(beam((0, deck + 2.6, 18.3), (0, deck + 4.1, 17.9), 0.28), steel, "cabin")
+    m.add(gem((0, deck + 4.3, 17.86), 0.35), core, "cabin")
+    m.add(stood([(2.65, 0), (3.3, 1.0)], -3.0, 18.4), white, "cabin")
+    m.add(lathe(6, [(21.3, 0.75, 0.75, 0, 1.2), (21.9, 0.6, 0.6, 0, 1.2), (22.0, 0, 0, 0, 1.2)]), lamp, "hull")
+    m.add(gem((8.5, 3.6, 15.4), 0.32), red, "hull")
+    m.add(gem((-8.5, 3.6, 15.4), 0.32), "tug_go", "hull")
+
+    # Doors: the crew's lock in the port side under a hazard lintel, and the pod's round hatch to starboard.
+    m.add(box((8.5, 1.3, 13.2), (0.16, 2.1, 1.3)), dark, "hull")
+    m.add(box((8.5, 2.5, 13.2), (0.2, 0.3, 1.9)), hazard, "hull")
+    m.add(move(along_x(lathe(6, [(-0.12, 1.25, 1.25), (0.12, 1.25, 1.25)])), (-8.5, 1.6, 13.2)), hazard, "hull")
+    m.add(move(along_x(lathe(6, [(-0.1, 0.9, 0.9), (-0.32, 0, 0)])), (-8.5, 1.6, 13.2)), white, "hull")
+    # A line of lit ports along the crew's deck each side, a seam down each flank, and the blocks of the
+    # steering jets at the four corners.
+    m.pair(box((8.5, 2.9, 8.0), (0.12, 0.6, 6.0)), lamp, "hull")
+    m.pair(box((8.5, 0.2, -1.0), (0.1, 0.16, 30.0)), dark, "hull")
+    for z in (-16.0, 15.2):
+        m.pair(box((8.4, 4.3, z), (0.6, 0.8, 1.4)), dark, "hull")
+    m.pair(gem((7.4, 4.0, -18.55), 0.3), red, "stern")
+
+    # What has rusted through and what was patched: darker paint on the flanks and the keels, grey plate on the deck.
+    m.add(box((8.5, 2.9, -9.0), (0.12, 2.2, 4.4)), rust, "hull")
+    m.add(box((-8.5, 0.5, 7.0), (0.12, 1.8, 3.6)), rust, "hull")
+    m.add(box((-8.5, 2.6, -13.0), (0.12, 2.6, 2.4)), grey, "hull")
+    m.add(box((3.4, deck, 13.6), (2.6, 0.12, 2.2)), grey, "hull")
+    m.add(box((-5.2, deck, -3.4), (2.2, 0.12, 1.8)), rust, "hull")
+    m.add(box((8.5, -3.2, 2.0), (0.12, 2.4, 6.0)), rust, "keel_left")
+    m.add(box((-8.5, -4.2, -8.0), (0.12, 1.6, 4.0)), grey, "keel_right")
+    m.add(box((0, -5.5, -13.0), (5.0, 0.12, 3.0)), rust, "stern")
+
+    # THE GNATS' MAGAZINE, on the nose of the port keel: six tubes, four with a seeker showing and two empty.
+    m.add(box((6.5, -3.65, 13.3), (3.7, 4.2, 0.9)), white, "keel_left")
+    for row, y in enumerate((-2.4, -3.65, -4.9)):
+        for x in (5.65, 7.35):
+            if row == 2:
+                m.add(box((x, y, 13.72), (1.05, 1.05, 0.12)), dark, "keel_left")
+            else:
+                m.add(lathe(6, [(13.7, 0.5, 0.5, x, y), (14.25, 0, 0, x, y)]), red, "keel_left")
+    m.add(box((6.5, -1.42, 13.5), (3.7, 0.25, 1.0)), hazard, "keel_left")
+    # THE MAUL'S BAY, on the nose of the starboard keel: a short heavy tube, its hatch shut, between two jaws.
+    m.add(box((-6.5, -3.65, 13.3), (3.7, 4.2, 0.9)), white, "keel_right")
+    m.add(tube(6, 13.6, 15.2, 1.95, 1.95, 1.6, 1.6, (-6.5, -3.65)), dark, "keel_right")
+    m.add(lathe(6, [(14.3, 1.6, 1.6, -6.5, -3.65), (14.7, 0, 0, -6.5, -3.65)]), grey, "keel_right")
+    for y in (-1.75, -5.55):
+        m.add(box((-6.5, y, 14.7), (1.7, 0.5, 1.5)), hazard, "keel_right")
+
+    # THE HORNET'S CRADLE, in the tunnel, open below and ahead: it is built about the place the fight drops a
+    # launched craft, straight under the centre of mass, so the craft is seen to leave from it. Two rails
+    # under the tunnel's roof, an arm each side that holds the craft by its back, the launch rail running
+    # forward to a hazard stop, hazard lips along the keels and a lamp at each corner.
+    centre = centre_of(m)
+    y0, z0 = centre[1] - LAUNCH_DROP, centre[2]
+    top = y0 + 1.2 + 0.25  # the craft's back, with a hand of room
+    if not (-8.0 < z0 - 3.5 and z0 + 4.0 < 12.0 and -1.6 > top and y0 - 0.9 > -6.0):
+        raise ValueError("the cradle does not lie in the tunnel: %s" % ([y0, z0],))
+    m.pair(beam((1.6, -1.45, z0 - 4.0), (1.6, -1.45, z0 + 4.6), 0.3), grey, "hull")
+    m.pair(beam((1.6, -1.3, z0 - 0.3), (1.0, top, z0 - 0.3), 0.3), hazard, "hull")
+    m.add(beam((-1.0, top, z0 - 0.3), (1.0, top, z0 - 0.3), 0.3, 0.2), grey, "hull")
+    m.add(beam((0, -1.5, z0 + 3.0), (0, -1.5, 16.2), 0.5, 0.4), dark, "hull")
+    m.add(box((0, -1.55, 16.5), (1.2, 0.5, 0.6)), hazard, "hull")
+    m.pair(box((4.42, -5.7, z0 + 0.3), (0.16, 0.5, 9.0)), hazard, "keel_left", "keel_right")
+    m.pair(gem((4.3, -1.6, z0 + 4.4), 0.3), lamp, "hull")
+    m.pair(gem((4.3, -1.6, z0 - 3.8), 0.3), red, "hull")
+    m.marks = {"cradle": (0.0, y0, z0), "homing_drop": (0.0, centre[1] - HOMING_DROP, z0),
+               "gnat_magazine": (6.5, -3.65, 14.25), "maul_bay": (-6.5, -3.65, 15.2),
+               "pod_hatch": (-8.82, 1.6, 13.2)}
+    return m
+
+
+# (The tug is last: the exporter's output for a model depends on what it exported before it, and the nine that
+# were made before the tug keep their bytes.)
+MODELS = [hammer, spark, skiff, kite, gnat, hornet, maul, hail_buoy, bolt, tug]
 
 
 # ---------------------------------------------------------------- building
@@ -784,6 +966,17 @@ def volume_and_centre(points, faces):
     if abs(volume) < 1e-12:
         return 0.0, [0.0, 0.0, 0.0]
     return abs(volume), [c / volume for c in centre]
+
+
+def centre_of(model):
+    """The centre of mass of what a model holds so far: the centre of volume of its pieces, on the centre line."""
+    mass, centre = 0.0, [0.0, 0.0, 0.0]
+    for shape, _, _, bevel in model.parts:
+        volume, c = volume_and_centre(*solid(shape, bevel))
+        mass += volume
+        for i in range(3):
+            centre[i] += volume * c[i]
+    return [0.0, centre[1] / mass, centre[2] / mass]
 
 
 def load_colours():
@@ -938,6 +1131,7 @@ def build(model, colours, folder):
     lo = [min(b[0][i] for b in boxes.values()) for i in range(3)]
     hi = [max(b[1][i] for b in boxes.values()) for i in range(3)]
     radius = max(math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) for p in all_points)
+    marks = {name: r4([p[i] - centre[i] for i in range(3)]) for name, p in model.marks.items()}
     return {
         "model": "models/" + model.name + ".glb",
         "about": model.about,
@@ -946,6 +1140,7 @@ def build(model, colours, folder):
         "radius": round(radius, 4),
         "bounds": {"min": r4(lo), "max": r4(hi)},
         "boxes": [{"name": name, "min": r4(b[0]), "max": r4(b[1])} for name, b in boxes.items()],
+        **({"marks": marks} if marks else {}),
     }
 
 
@@ -972,18 +1167,11 @@ def main():
             if name in wanted:
                 ships[name] = entry
                 print("built", name, entry["triangles"], "triangles", "size", entry["size"])
-    half = [c / 2 for c in TUG_SIZE]
     out = {
         "units": "metres",
         "axes": {"left": "+x", "up": "+y", "forward": "+z"},
         "origin": "centre of mass",
         "boxes": "each box is the two opposite corners, min and max, in the model's own frame",
-        "tug": {
-            "about": "the player's tug, which has no model: its size and box",
-            "size": r4(TUG_SIZE),
-            "radius": round(math.sqrt(sum(c * c for c in half)), 4),
-            "boxes": [{"name": "hull", "min": r4([-c for c in half]), "max": r4(half)}],
-        },
         "ships": {f.__name__: ships[f.__name__] for f in MODELS if f.__name__ in ships},
     }
     os.makedirs(os.path.dirname(path), exist_ok=True)

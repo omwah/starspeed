@@ -58,6 +58,12 @@ to stand in for:
   boxes shots are tested against are the [boxes](#collision-boxes-contenthit_boxesjson) above; the original renderer's
   levels of detail and its plain version are the original models' own and a mesh has neither.
 
+**The player's own ship.** A fight gives the player's ship the model numbered 1 of the `ships` set. It is not drawn
+from its own cockpit, but the view from a craft the ship has launched draws the meshes of the fight as the cockpit
+does (on the layer over the picture, under the sight), the ship among them, where the ship is; so the second mesh of
+`ships` is the player's ship as its craft see it. A shot or a craft touches the ship where the boxes listed for that
+number are.
+
 A set that is listed is read as the game starts for `ships` and `title` (a bad list stops the launcher naming the
 file); its files are read when the set is asked for, and a file that is missing or is not a glTF model is refused,
 naming it.
