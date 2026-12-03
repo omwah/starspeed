@@ -16,6 +16,11 @@ The game is being built a screen at a time. Today it starts to its title, with t
 game opens the chart of the Shoal as a list of the seven systems. The picture is 1920 by 1080 in true colour; the
 window shows it whole at any size.
 
+A journey ends on the page of the system it reaches (`layouts/system_view.json`, words in
+`content/screen_words.json`): who holds it, what kind of place it is, where, its deposits, and a menu to talk, trade,
+mine, fly, look at the ship or leave. Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
+with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
+
 The conversations, the engine room, the trading page, the cockpit and fights, and the ending are made (the words,
 pictures, models, sounds and scenes are here) but not yet shown: each is laid out and wired in as the engine's own
 screens for it are given the game's files.

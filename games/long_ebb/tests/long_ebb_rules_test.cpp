@@ -14,9 +14,13 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/pack_game.h"
+#include "games/common/screens/screens.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/session.h"
+#include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
+#include "games/common/trade/trade_components.h"
+#include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_rules.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "vfs/vfs.h"
@@ -25,6 +29,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -784,3 +789,316 @@ TEST(long_ebb_rules, the_engine_rooms_places_lie_in_the_wells_of_its_backdrop) {
         }
     }
 }
+
+namespace {
+
+/// A file, as text.
+std::string file_text(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
+
+/// The system of the cluster at a place of its file.
+entt::entity system_at(started_game& game, int index) {
+    for (const auto e : game.run.game->world().view<games::star_system_info>())
+        if (game.run.game->world().get<games::star_system_info>(e).index == index)
+            return e;
+    return entt::null;
+}
+
+/// The player's ship.
+entt::entity player_of(started_game& game) {
+    for (const auto e : game.run.game->world().view<games::player_tag, games::location>())
+        return e;
+    return entt::null;
+}
+
+/// The ship brought to a system of the cluster, and its page put on top of the session: the page
+/// (null if the game shows none).
+games::screens::system_screen* page_at(started_game& game, int index) {
+    auto& world = game.run.game->world();
+    world.get<games::location>(player_of(game)).system = system_at(game, index);
+    auto screen = game.run.game->make_page_here();
+    auto* const page = dynamic_cast<games::screens::system_screen*>(screen.get());
+    if (page) {
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(2);
+    }
+    return page;
+}
+
+/// The page's cursor brought to mining, and mining pressed once. The page says what came of it.
+void mine_once(started_game& game, games::screens::system_screen& page) {
+    for (int i = 0; i < 6 && page.chosen_line() != 2; ++i)
+        press(*game.walk, "key:down");
+    ASSERT_EQ(page.chosen_line(), 2);
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+}
+
+/// How many pods the ship has, as the page keeps them (the hold is made at the first mining).
+games::survey::mining_hold& hold_of(started_game& game) {
+    auto& world = game.run.game->world();
+    const auto player = player_of(game);
+    return world.get_or_emplace<games::survey::mining_hold>(
+        player, games::survey::mining_hold{0, std::vector<int>(1)});
+}
+
+/// How many ballast ice the ship carries.
+int ice_aboard(started_game& game) {
+    const auto item = game.run.host->data().items->find("ballast_ice");
+    return game.run.game->world().get<games::trade::ship_cargo>(player_of(game)).goods.count(item);
+}
+
+/// How many deposits of a system are still to be mined.
+int deposits_left(started_game& game, int index) {
+    int left = 0;
+    for (const auto slot :
+         game.run.game->world().get<games::system_deposits>(system_at(game, index)).slots)
+        left += slot != games::survey::no_deposit && !games::survey::is_mined(slot);
+    return left;
+}
+
+} // namespace
+
+TEST(long_ebb_rules, a_journeys_end_shows_the_system_page_laid_out_in_the_games_own_frame) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_arrival");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(press(*game.walk, "key:."));      // (the next system out: Margin)
+    ASSERT_TRUE(press(*game.walk, "key:return")); // (the drive)
+    for (int tick = 0; tick < 4000 && game.walk->screen_name() != "system_view"; tick += 10)
+        ASSERT_TRUE(game.walk->run_ticks(10));
+    ASSERT_EQ(game.walk->screen_name(), "system_view")
+        << "the journey ends on the page of the system it reaches";
+    const auto* const page =
+        dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
+    ASSERT_NE(page, nullptr);
+    EXPECT_EQ(page->layout().width, 1920);
+    EXPECT_EQ(page->layout().height, 1080);
+    // The page is the game's file, not the original games' layout.
+    const auto file = nlohmann::json::parse(text_of("layouts/system_view.json"));
+    EXPECT_EQ(page->layout_record().frame.x, file.at("frame").at("x").get<int>());
+    EXPECT_EQ(page->layout_record().menu.at.y, file.at("menu").at("y").get<int>());
+    const auto& picture = game.run.session->draw();
+    EXPECT_EQ(picture.width, 1920);
+    EXPECT_EQ(picture.height, 1080);
+    // The page names the species by the game's own words, not by their numbers.
+    const auto& strings = game.run.game->content_of_game().strings();
+    ASSERT_NE(strings.find("species.name.0"), nullptr);
+    EXPECT_EQ(*strings.find("species.name.0"), "Vellid");
+    EXPECT_EQ(*strings.find("species.name.3"), "Warden");
+}
+
+TEST(long_ebb_rules, the_system_page_keeps_its_words_inside_its_frame_and_clear_of_one_another) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto file = nlohmann::json::parse(text_of("layouts/system_view.json"));
+    ASSERT_EQ(file.at("space"), (nlohmann::json{1920, 1080}));
+    const auto& frame = file.at("frame");
+    const int frame_left = frame.at("x").get<int>(), frame_top = frame.at("y").get<int>(),
+              frame_right = frame_left + frame.at("width").get<int>(),
+              frame_bottom = frame_top + frame.at("height").get<int>();
+    const auto& menu = file.at("menu");
+    const int menu_left = menu.at("x").get<int>(), menu_top = menu.at("y").get<int>(),
+              menu_step = menu.at("step").get<int>(), menu_width = menu.at("width").get<int>();
+    for (const int index : {0, 3, 6}) {
+        started_game game(("starspeed_long_ebb_rules_page_fit_" + std::to_string(index)).c_str());
+        ASSERT_TRUE(game.begin());
+        auto* const page = page_at(game, index);
+        ASSERT_NE(page, nullptr);
+        // The rows of words are further apart than the font is high, so no line lies on another.
+        const int line = game.run.game->font().height;
+        std::vector<int> rows;
+        for (const char* name :
+             {"owner", "status", "position", "deposits_heading", "deposits", "message"})
+            rows.push_back(file.at(name).at("y").get<int>());
+        for (std::size_t i = 1; i < rows.size(); ++i)
+            EXPECT_GE(rows[i] - rows[i - 1], line) << "row " << i;
+        EXPECT_GE(file.at("deposits").at("down").get<int>(), line);
+        EXPECT_GE(menu_step, line);
+        // (One deposit mined, so that the page says what mining did and marks the deposit.)
+        hold_of(game).pods = 1;
+        mine_once(game, *page);
+        game.walk->run_ticks(1);
+        const auto& picture = game.run.session->draw();
+        ASSERT_EQ(picture.width, 1920);
+        ASSERT_EQ(picture.format, content::pixel_format::rgba8);
+        const auto ink = [&](int x, int y) {
+            const auto* at =
+                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
+                                4];
+            const auto* corner = picture.pixels.data();
+            return at[0] != corner[0] || at[1] != corner[1] || at[2] != corner[2];
+        };
+        const std::string where = " on the system at " + std::to_string(index);
+        int in_frame_left = 1920, in_frame_right = 0;
+        for (int y = 0; y < 1080; ++y)
+            for (int x = 0; x < 1920; ++x) {
+                if (!ink(x, y))
+                    continue;
+                if (y < frame_top - 1)
+                    continue;            // (the name above the frame)
+                if (y <= frame_bottom) { // (the frame, and the words inside it)
+                    if (x > frame_left + 1 && x < frame_right - 1 && y > frame_top + 1 &&
+                        y < frame_bottom - 1) {
+                        in_frame_left = std::min(in_frame_left, x);
+                        in_frame_right = std::max(in_frame_right, x);
+                    } else {
+                        EXPECT_TRUE(x >= frame_left - 1 && x <= frame_right + 1) << where;
+                    }
+                } else { // (below the frame: the menu's lines, in the menu's bar and rows)
+                    EXPECT_GE(x, menu_left - 2) << where;
+                    EXPECT_LT(x, menu_left + menu_width) << where;
+                    EXPECT_GE(y, menu_top - 1) << where;
+                    EXPECT_LT(y, menu_top + 5 * menu_step + line + 4) << where;
+                }
+            }
+        // The words inside the frame start inside it, and end before its right edge.
+        EXPECT_GT(in_frame_left, frame_left + 20) << where;
+        EXPECT_LT(in_frame_right, frame_right - 20) << where;
+    }
+}
+
+TEST(long_ebb_rules, mining_at_lowwater_gives_one_ballast_ice_for_a_pod_and_a_deposit) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_mining");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(deposits_left(game, 6), 5) << "Lowwater has five deposits";
+    auto* const page = page_at(game, 6);
+    ASSERT_NE(page, nullptr);
+    // The ship starts with no pod: nothing is mined, and the page says why.
+    EXPECT_EQ(ice_aboard(game), 0);
+    mine_once(game, *page);
+    EXPECT_EQ(page->message(), "No scoop pod to mine with.");
+    EXPECT_EQ(deposits_left(game, 6), 5);
+    // Three pods mine three deposits, one ice each, and are used up.
+    auto& hold = hold_of(game);
+    hold.pods = 3;
+    for (int mined = 1; mined <= 3; ++mined) {
+        mine_once(game, *page);
+        EXPECT_EQ(page->message(), "One ballast ice aboard.");
+        EXPECT_EQ(ice_aboard(game), mined);
+        EXPECT_EQ(hold.pods, 3 - mined);
+        EXPECT_EQ(deposits_left(game, 6), 5 - mined);
+    }
+    mine_once(game, *page);
+    EXPECT_EQ(page->message(), "No scoop pod to mine with.");
+    EXPECT_EQ(ice_aboard(game), 3);
+    // Two more pods mine the last two, and then there is nothing left to mine, pod or none.
+    hold.pods = 3;
+    mine_once(game, *page);
+    mine_once(game, *page);
+    EXPECT_EQ(ice_aboard(game), 5);
+    EXPECT_EQ(hold.pods, 1);
+    mine_once(game, *page);
+    EXPECT_EQ(page->message(), "Nothing here to mine.");
+    EXPECT_EQ(ice_aboard(game), 5);
+    EXPECT_EQ(hold.pods, 1);
+    // The page shows the deposits as mined.
+    game.walk->run_ticks(1);
+    EXPECT_EQ(deposits_left(game, 6), 0);
+}
+
+TEST(long_ebb_rules, what_was_mined_is_kept_by_a_saved_game_and_a_loaded_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_mining_save");
+    ASSERT_TRUE(game.begin());
+    auto* const page = page_at(game, 6);
+    ASSERT_NE(page, nullptr);
+    hold_of(game).pods = 4;
+    mine_once(game, *page);
+    mine_once(game, *page);
+    ASSERT_EQ(ice_aboard(game), 2);
+    ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("mined")));
+    // More is mined after the save; the loaded game has what the save held.
+    mine_once(game, *page);
+    ASSERT_EQ(ice_aboard(game), 3);
+    auto loaded = game.run.game->load_from(game.run.game->save_file_named("mined"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(ice_aboard(game), 2);
+    EXPECT_EQ(hold_of(game).pods, 2);
+    EXPECT_EQ(hold_of(game).stock, (std::vector<int>{2}));
+    EXPECT_EQ(deposits_left(game, 6), 3);
+    // (And it saves again as it was saved.)
+    ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("mined_again")));
+    EXPECT_EQ(file_text(game.run.game->save_file_named("mined")),
+              file_text(game.run.game->save_file_named("mined_again")));
+}
+
+TEST(long_ebb_rules, each_deposit_mined_at_the_guarded_system_is_counted_and_none_elsewhere) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_guarded");
+    ASSERT_TRUE(game.begin());
+    const auto numbers = script_numbers();
+    const auto cluster = nlohmann::json::parse(text_of("clusters/1.json"));
+    const int guarded = numbers.at("guarded_system");
+    EXPECT_EQ(cluster.at("systems").at(static_cast<std::size_t>(guarded)).at("name"), "Slag");
+    auto view = game.view();
+    hold_of(game).pods = 20;
+    auto* const lowwater = page_at(game, 6);
+    ASSERT_NE(lowwater, nullptr);
+    mine_once(game, *lowwater);
+    mine_once(game, *lowwater);
+    EXPECT_EQ(view.vars()["mod.long-ebb.slag_mined"], 0) << "ice from a free system is nobody's";
+    game.run.session->screens().pop();
+    auto* const slag = page_at(game, guarded);
+    ASSERT_NE(slag, nullptr);
+    for (int mined = 1; mined <= 4; ++mined) {
+        mine_once(game, *slag);
+        EXPECT_EQ(view.vars()["mod.long-ebb.slag_mined"], mined);
+    }
+    mine_once(game, *slag);
+    EXPECT_EQ(view.vars()["mod.long-ebb.slag_mined"], 4) << "a fifth mining finds nothing";
+    EXPECT_EQ(ice_aboard(game), 6);
+}
+
+#ifndef _WIN32
+TEST(long_ebb_rules, the_economy_solvers_mining_is_what_the_game_really_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The solver (tools/solve_economy.py) is asked what its search assumes mining does, at each
+    // system and for each number of pods the ship may have: the pods and the ice left after
+    // mining until nothing more can be mined.
+    const auto out = test_files::temp_root() / "starspeed_long_ebb_mining_model.json";
+    const std::string command = "python3 -I \"" + game_dir + "/tools/solve_economy.py\" --game \"" +
+                                game_dir + "\" --mining-model > \"" + out.string() + "\"";
+    if (std::system(command.c_str()) != 0)
+        GTEST_SKIP() << "python3 is not available to ask the solver";
+    const auto model = nlohmann::json::parse(file_text(out));
+    started_game game("starspeed_long_ebb_rules_mining_model");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(model.size(), 7u);
+    for (const auto& system : model) {
+        const int index = system.at("index").get<int>();
+        auto* const page = page_at(game, index);
+        ASSERT_NE(page, nullptr);
+        auto& world = game.run.game->world();
+        const auto here = system_at(game, index);
+        const auto item = game.run.host->data().items->find("ballast_ice");
+        // (What the page offers: the cursor is on mining only where there is somebody else to
+        // talk to, so it is put there.)
+        for (const auto& row : system.at("results")) {
+            // The system as it was found: every deposit unmined, no ice, the pods the row gives.
+            for (auto& slot : world.get<games::system_deposits>(here).slots)
+                if (slot != games::survey::no_deposit)
+                    slot = static_cast<std::uint8_t>(slot & 0x0F);
+            auto& goods = world.get<games::trade::ship_cargo>(player_of(game)).goods;
+            goods.add(item, -goods.count(item));
+            hold_of(game).pods = row.at("pods").get<int>();
+            for (int tries = 0; tries < 12; ++tries)
+                mine_once(game, *page);
+            const std::string where = system.at("name").get<std::string>() + " with " +
+                                      std::to_string(row.at("pods").get<int>()) + " pods";
+            EXPECT_EQ(hold_of(game).pods, row.at("pods_left").get<int>()) << where;
+            EXPECT_EQ(ice_aboard(game), row.at("ice").get<int>()) << where;
+            EXPECT_EQ(deposits_left(game, index), row.at("deposits_left").get<int>()) << where;
+        }
+        // The solver's count of deposits is the system's own.
+        EXPECT_EQ(system.at("deposits").get<int>(),
+                  static_cast<int>(std::ranges::count_if(
+                      world.get<games::system_deposits>(here).slots,
+                      [](std::uint8_t slot) { return slot != games::survey::no_deposit; })));
+        game.run.session->screens().pop();
+    }
+}
+#endif

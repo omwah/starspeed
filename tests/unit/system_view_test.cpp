@@ -699,3 +699,80 @@ TEST(system_view_mining,
     EXPECT_EQ(goods.resources, (std::vector<std::int32_t>{0, 1}));
     EXPECT_EQ(hold.stock, (std::vector<int>{1, 1, 0}));
 }
+
+TEST(system_view_words, a_game_that_gives_its_own_words_has_them_on_the_page_and_in_the_menu) {
+    for (const bool with_deposits : {true, false}) {
+        world_of_one w(with_deposits ? std::vector<std::pair<int, int>>{{0, 1}, {2, 0x12}}
+                                     : std::vector<std::pair<int, int>>{});
+        w.world.get<star_system_info>(w.systems[0]).kind = 2;
+        supply::system_page_words words;
+        words.owner = "Held by: ";
+        words.status = "Place: ";
+        words.position = "At: ";
+        words.deposits = "Seams:";
+        words.nothing = "Bare";
+        words.kinds = {"Seat", "Outpost", "Empty"};
+        words.deposit_kinds = {"", "Cold ore", "Dust"};
+        words.mined_mark = " (gone)";
+        words.menu = {"Speak to ", "", "Dig", "", "Look", "Go"};
+        words.messages = {"Dug.", "No pod.", "Dry.", "No."};
+        auto made = w.page();
+        made->set_words(words);
+        auto* page = made.get();
+        session s{test_font(), ui::default_bindings()};
+        s.screens().push(std::move(made));
+        // (The cursor starts on mining: a deposit is mined, and said.)
+        if (with_deposits)
+            s.tap("key:return");
+        recording_renderer r;
+        input::bindings b = ui::default_bindings();
+        input::input_state in(b);
+        ui::theme theme;
+        const auto font = test_font();
+        ui::screen_context ctx{r, in, font, theme, 9};
+        page->draw(ctx);
+        EXPECT_NE(r.text("Held by: FEL"), nullptr);
+        EXPECT_NE(r.text("Place: Seat"), nullptr) << "the owner's kind is home";
+        EXPECT_NE(r.text("At: 1, 2, 3"), nullptr);
+        EXPECT_NE(r.text("Seams:"), nullptr);
+        // (A line left empty, and a kind with no word, are the original's.)
+        EXPECT_NE(r.text("TRADE WITH FEL"), nullptr);
+        EXPECT_NE(r.text("FLY"), nullptr);
+        EXPECT_NE(r.text("Speak to FEL"), nullptr);
+        EXPECT_NE(r.text("Dig"), nullptr);
+        EXPECT_NE(r.text("Look"), nullptr);
+        EXPECT_NE(r.text("Go"), nullptr);
+        EXPECT_EQ(r.text("TALK TO"), nullptr);
+        EXPECT_EQ(r.text("MINE A DEPOSIT"), nullptr);
+        if (with_deposits) {
+            EXPECT_NE(r.text("Cold ore (gone)"), nullptr) << "kind 1, which was mined";
+            EXPECT_NE(r.text("Dust (gone)"), nullptr);
+            EXPECT_NE(r.text("Dug."), nullptr);
+            EXPECT_EQ(r.text("Bare"), nullptr);
+        } else {
+            EXPECT_NE(r.text("Bare"), nullptr);
+            EXPECT_EQ(r.text("NOTHING"), nullptr);
+        }
+    }
+}
+
+TEST(system_view_words, a_place_with_no_owner_is_named_by_the_games_word_for_nobody) {
+    world_of_one w({});
+    w.world.get<star_system_info>(w.systems[0]).species = 0;
+    for (const bool own : {false, true}) {
+        supply::system_page_words words;
+        if (own)
+            words.nobody = "Nobody";
+        auto made = w.page();
+        made->set_words(words);
+        auto* page = made.get();
+        recording_renderer r;
+        input::bindings b = ui::default_bindings();
+        input::input_state in(b);
+        ui::theme theme;
+        const auto font = test_font();
+        ui::screen_context ctx{r, in, font, theme, 9};
+        page->draw(ctx);
+        EXPECT_NE(r.text(own ? "OWNER: Nobody" : "OWNER: NONE"), nullptr) << own;
+    }
+}

@@ -157,3 +157,59 @@ TEST(game_words, a_wrong_item_in_a_list_or_under_an_absent_line_is_refused_namin
     ASSERT_FALSE(result);
     EXPECT_NE(result.error().message.find("mod:words"), std::string::npos);
 }
+
+namespace {
+
+/// A mod that changes the screens' words with `text`.
+vfs::vfs with_screen_words(const char* text) {
+    vfs::vfs files;
+    auto source = std::make_unique<vfs::memory_source>();
+    source->add("content/screen_words.json", text);
+    files.mount("mod:screens", std::move(source));
+    return files;
+}
+
+} // namespace
+
+TEST(game_words, the_system_pages_words_are_changed_by_name_and_the_rest_keep_the_originals) {
+    auto files = with_screen_words(R"({"system_page": {"owner": "Held by: ",
+        "menu": ["Speak to ", "", "Dig"], "messages": ["Dug."], "deposit_kinds": ["Ice"]}})");
+    games::supply::screen_words words;
+    ASSERT_TRUE(games::supply::apply_word_changes(files, words));
+    EXPECT_EQ(words.system_page.owner, "Held by: ");
+    EXPECT_EQ(words.system_page.menu, (std::vector<std::string>{"Speak to ", "", "Dig"}));
+    EXPECT_EQ(words.system_page.messages, (std::vector<std::string>{"Dug."}));
+    EXPECT_EQ(words.system_page.deposit_kinds, (std::vector<std::string>{"Ice"}));
+    EXPECT_TRUE(words.system_page.status.empty()) << "left out: the original's";
+}
+
+TEST(game_words, a_pack_names_the_species_for_every_screen_and_no_more_than_it_has_places_for) {
+    auto files = with_screen_words(R"({"species_names": ["Vellid", "Orrow"]})");
+    games::supply::screen_words words;
+    ASSERT_TRUE(games::supply::apply_word_changes(files, words));
+    EXPECT_EQ(words.species_names, (std::vector<std::string>{"Vellid", "Orrow"}));
+    std::string many = R"({"species_names": [)";
+    for (int i = 0; i < 65; ++i)
+        many += (i ? ", \"a\"" : "\"a\"");
+    many += "]}";
+    auto too_many = with_screen_words(many.c_str());
+    games::supply::screen_words other;
+    const auto result = games::supply::apply_word_changes(too_many, other);
+    ASSERT_FALSE(result);
+    EXPECT_NE(result.error().message.find("species_names"), std::string::npos);
+}
+
+TEST(game_words, the_system_page_has_places_for_so_many_words_and_no_more) {
+    for (const char* text :
+         {R"({"system_page": {"kinds": ["a", "b", "c", "d"]}})",
+          R"({"system_page": {"menu": ["a", "b", "c", "d", "e", "f", "g"]}})",
+          R"({"system_page": {"messages": ["a", "b", "c", "d", "e"]}})",
+          R"({"system_page": {"colour": "red"}})", R"({"system_page": {"owner": 3}})"}) {
+        auto files = with_screen_words(text);
+        games::supply::screen_words words;
+        const auto result = games::supply::apply_word_changes(files, words);
+        ASSERT_FALSE(result) << text;
+        EXPECT_NE(result.error().message.find("system_page"), std::string::npos)
+            << result.error().message;
+    }
+}

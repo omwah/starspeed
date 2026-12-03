@@ -25,6 +25,7 @@
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
+#include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -140,6 +141,13 @@ public:
     /// Lays the page out by `layout` (the original games' by default).
     void set_layout(const system_view_layout& layout) { layout_ = layout; }
     const system_view_layout& layout_record() const { return layout_; }
+    /// The page's words; each one left empty (or beyond its list) is the original games' own. Set
+    /// before the page is first drawn (the menu's lines are made from them).
+    void set_words(const supply::system_page_words& words);
+    /// What mining last said (empty before any mining).
+    const std::string& message() const { return status_; }
+    /// The menu's line the cursor is on, from 0.
+    int chosen_line() const { return menu_.selected(); }
 
     /// The space of its layout record.
     core::layout_space layout() const override { return layout_.space; }
@@ -164,6 +172,14 @@ private:
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
     int owner_ = 0;
     std::string status_;
+    supply::system_page_words words_;
+    /// The word at `index` of `list`, or `fallback` where the list has none or it is empty.
+    static std::string word(const std::vector<std::string>& list, std::size_t index,
+                            std::string_view fallback);
+    /// What a species is called as the owner of this page's system.
+    std::string owner_name(int species) const;
+    /// The menu's lines, from the words and what can be done here.
+    void make_menu();
     entt::entity player() const;
     void mine_next_deposit();
     /// The line of the menu the pointer's places hold (`x`, `y` in units) of the page, if any.

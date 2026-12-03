@@ -224,7 +224,12 @@ public:
             return ok;
         if (auto ok = supply::apply_word_changes(files_, names_); !ok)
             return ok;
-        return supply::apply_word_changes(files_, screens_);
+        if (auto ok = supply::apply_word_changes(files_, screens_); !ok)
+            return ok;
+        // (The screens ask for a species' name as `species.name.<number - 2>`.)
+        for (std::size_t i = 0; i < screens_.species_names.size(); ++i)
+            strings_.set("species.name." + std::to_string(i), screens_.species_names[i]);
+        return {};
     }
     /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
     /// `content/hit_boxes.json`, as lists.

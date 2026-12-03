@@ -44,7 +44,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(chart_information, words, names, planet_pictu
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(chart_words, mine_refusals, labels, information)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(journey_words, lines, teleported)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(refit_words, done, doors_picture)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_page_words, owner, status, position, deposits, nothing,
+                                   nobody, kinds, deposit_kinds, mined_mark, menu, messages)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit,
+                                   system_page, species_names)
 
 using nlohmann::json;
 
@@ -188,7 +191,28 @@ core::result<void> apply_word_changes(const vfs::vfs& files, world_names& words)
     return apply(files, "world_names", words);
 }
 core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words) {
-    return apply(files, "screen_words", words);
+    if (auto ok = apply(files, "screen_words", words); !ok)
+        return ok;
+    // (The system page has places for so many words, and no more.)
+    const auto& page = words.system_page;
+    const auto fits = [](const std::vector<std::string>& list, std::size_t most,
+                         const char* name) -> core::result<void> {
+        if (list.size() <= most)
+            return {};
+        return core::fail(core::errc::invalid, std::string("content/screen_words.json: '") + name +
+                                                   "' has " + std::to_string(list.size()) +
+                                                   " items, at most " + std::to_string(most) +
+                                                   " have a place");
+    };
+    if (auto ok = fits(page.kinds, 3, "system_page.kinds"); !ok)
+        return ok;
+    if (auto ok = fits(page.deposit_kinds, 32, "system_page.deposit_kinds"); !ok)
+        return ok;
+    if (auto ok = fits(page.menu, 6, "system_page.menu"); !ok)
+        return ok;
+    if (auto ok = fits(page.messages, 4, "system_page.messages"); !ok)
+        return ok;
+    return fits(words.species_names, 64, "species_names");
 }
 
 } // namespace starspeed::games::supply

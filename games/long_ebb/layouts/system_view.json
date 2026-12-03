@@ -1,0 +1,61 @@
+{
+ "space": [
+  1920,
+  1080
+ ],
+ "shape": "square",
+ "title": {
+  "x": 0,
+  "width": 1920,
+  "y": 48
+ },
+ "frame": {
+  "x": 72,
+  "y": 120,
+  "width": 1776,
+  "height": 600
+ },
+ "owner": {
+  "x": 120,
+  "y": 168
+ },
+ "status": {
+  "x": 120,
+  "y": 228
+ },
+ "position": {
+  "x": 120,
+  "y": 288
+ },
+ "deposits_heading": {
+  "x": 120,
+  "y": 372
+ },
+ "deposits": {
+  "x": 156,
+  "y": 432,
+  "columns": 2,
+  "across": 840,
+  "down": 54
+ },
+ "nothing": {
+  "x": 156,
+  "y": 432
+ },
+ "message": {
+  "x": 120,
+  "y": 648
+ },
+ "menu": {
+  "x": 768,
+  "y": 768,
+  "width": 384,
+  "step": 44
+ },
+ "pointer": true,
+ "colours": {
+  "text": 250,
+  "highlight": 252,
+  "frame": 247
+ }
+}

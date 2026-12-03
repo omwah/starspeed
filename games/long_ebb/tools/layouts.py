@@ -1,9 +1,10 @@
-"""Writes layouts/trade.json and layouts/engine_room.json from the places the pictures were made for
-(places.py) and the cuts of the sheets (pictures/sheets.cuts.json). Both screens are laid out in
-1920 x 1080 units, one pixel to a unit, so every place of places.py (units of 960 x 540) is doubled and
-every cut is already in pixels.
+"""Writes layouts/trade.json, layouts/engine_room.json and layouts/system_view.json from the places the
+pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page
+and the engine room are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py
+(units of 960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080
+units too, and drawn by the program's toolkit with no picture, in the body font's second size.
 
-    python3 tools/layouts.py            # writes layouts/trade.json and layouts/engine_room.json
+    python3 tools/layouts.py            # writes the three layouts
     python3 tools/layouts.py --check    # exits 1 if the files differ from what this would write
 
 The items and bays come from rules/items.json and rules/ship.json, so a change to either is followed
@@ -248,10 +249,37 @@ def engine_room():
     }
 
 
+def system_view():
+    """The system page, in 1920 x 1080 units (places.py gives them in 960 x 540): the name across the
+    top, the frame of what is known of the place (owner, kind, position, the deposits in two columns,
+    what mining said) and the menu under it. The page is drawn by the program's toolkit in the
+    toolkit's palette entries (the chart's)."""
+    s = places.SYSTEM
+    x, y, w, h = s["frame"]
+    mx, my, mw, mstep = s["menu"]
+    return {
+        "space": [1920, 1080],
+        "shape": "square",
+        "title": {"x": 0, "width": 1920, "y": d(s["title_y"])},
+        "frame": {"x": d(x), "y": d(y), "width": d(w), "height": d(h)},
+        "owner": {"x": d(s["words_x"]), "y": d(s["owner_y"])},
+        "status": {"x": d(s["words_x"]), "y": d(s["status_y"])},
+        "position": {"x": d(s["words_x"]), "y": d(s["position_y"])},
+        "deposits_heading": {"x": d(s["words_x"]), "y": d(s["heading_y"])},
+        "deposits": {"x": d(s["deposit_x"]), "y": d(s["deposit_y"]), "columns": 2,
+                     "across": d(s["deposit_across"]), "down": d(s["deposit_down"])},
+        "nothing": {"x": d(s["deposit_x"]), "y": d(s["deposit_y"])},
+        "message": {"x": d(s["words_x"]), "y": d(s["message_y"])},
+        "menu": {"x": d(mx), "y": d(my), "width": d(mw), "step": d(mstep)},
+        "pointer": True,
+        "colours": {"text": 250, "highlight": 252, "frame": 247},
+    }
+
+
 def main():
     check = "--check" in sys.argv
     bad = False
-    for name, record in (("trade", trade()), ("engine_room", engine_room())):
+    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view())):
         text = json.dumps(record, indent=1) + "\n"
         path = os.path.join(ROOT, "layouts", name + ".json")
         if check:

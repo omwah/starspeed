@@ -146,6 +146,30 @@
         }
       },
       "additionalProperties": false
+    },
+    "species_names": {
+      "description": "What the screens call the species, from the first alien (species 2) on; a species left out is \"SPECIES n\".",
+      "type": "array",
+      "items": {"type": "string"},
+      "maxItems": 64
+    },
+    "system_page": {
+      "type": "object",
+      "description": "The words of the system page; a word left empty, or a list shorter than its places, is the original games' own.",
+      "properties": {
+        "owner": {"type": "string"},
+        "status": {"type": "string"},
+        "position": {"type": "string"},
+        "deposits": {"type": "string"},
+        "nothing": {"type": "string"},
+        "nobody": {"type": "string"},
+        "kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 3},
+        "deposit_kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
+        "mined_mark": {"type": "string"},
+        "menu": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
+        "messages": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

@@ -703,8 +703,10 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         return mining_service().mine(hold, site, cargo);
     });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
-    if (content_)
+    if (content_) {
         page->set_layout(content_->system_view());
+        page->set_words(content_->screens().system_page);
+    }
     return page;
 }
 

@@ -25,7 +25,7 @@ here is one whose fleets are paid off or never met. The search is over the payme
 bought with (found from the rows, so it follows the files) and over the route, not over every deal
 the player could make; the least parts it reports are the least for such routes.
 
-Usage: solve_economy.py [--game DIR] [--no-offers] [--routes] [--strict]
+Usage: solve_economy.py [--game DIR] [--no-offers] [--routes] [--strict] [--mining-model]
 
 Its scope: the economy only (journeys, mining, fuel, deals), not fights or conversations, and an
 offer is used once in a route. An offer whose name ends in `_second` is a species' second copy of a
@@ -176,6 +176,31 @@ def single_unit(buys, price, margin, have):
     return [i for i in sorted(have) if have[i] > 0 and price <= buys.get(i, 0) <= price + margin]
 
 
+def mine_once(pods, ice, left):
+    """What one mining does: a deposit still there and a pod to spend give one ballast ice for one pod.
+    Returns the new (pods, ice, left) or None when nothing is mined. The search and `--mining-model`
+    both go through this, so that the game's own rule can be compared with the model's."""
+    if left < 1 or pods < 1:
+        return None
+    return pods - 1, ice + 1, left - 1
+
+
+def mining_model(g):
+    """For each system and each number of pods the ship has, what mining there until nothing more
+    can be mined leaves: the pods and the ice (what the search assumes), as a JSON-able list."""
+    out = []
+    for n, s in enumerate(g.systems):
+        deposits = len(s.get("deposits", []))
+        rows = []
+        for pods in range(0, deposits + 3):
+            state = (pods, 0, deposits)
+            while (step := mine_once(*state)) is not None:
+                state = step
+            rows.append({"pods": pods, "pods_left": state[0], "ice": state[1], "deposits_left": state[2]})
+        out.append({"index": n, "name": s["name"], "deposits": deposits, "results": rows})
+    return out
+
+
 def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
     """Best-first search from the start; the state is the place, the day, the fuel, the loans held,
     the pods, ice, deposits, stores and parts. `goal` is 'win' (the three loans handed over at Harbour
@@ -267,11 +292,12 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
                           stores, parts, flags),
                          f"fly {names[at]} -> {names[to]} ({legs} legs, day {day + days_a_leg * legs})")
         # Mining.
-        if left[at] > 0 and pods > 0 and not (drowns[at] and day >= drowns[at]):
+        mined = mine_once(pods, ice, left[at])
+        if mined is not None and not (drowns[at] and day >= drowns[at]):
             is_slag = names[at] == "Slag"
             if slag_ok or not is_slag:
-                new_left = left[:at] + (left[at] - 1,) + left[at + 1:]
-                push((at, day, fuel, loans, pods - 1, ice + 1, new_left, stores, parts,
+                new_left = left[:at] + (mined[2],) + left[at + 1:]
+                push((at, day, fuel, loans, mined[0], mined[1], new_left, stores, parts,
                       flags | (2 if is_slag else 0)), f"mine {names[at]}")
         number = g.systems[at].get("species", 0)
         sp = g.name_of.get(number)
@@ -326,8 +352,13 @@ def main():
     parser.add_argument("--no-offers", action="store_true", help="leave a talk's offers out")
     parser.add_argument("--routes", action="store_true", help="print each route")
     parser.add_argument("--strict", action="store_true", help="fail when a check fails")
+    parser.add_argument("--mining-model", action="store_true",
+                        help="print what the search assumes mining does, as JSON, and stop")
     args = parser.parse_args()
     g = game(Path(args.game))
+    if args.mining_model:
+        print(json.dumps(mining_model(g), indent=1))
+        return 0
     deadline = g.numbers["deadline"]
     out = {}
     for label, target, goal, stolen, slag in [

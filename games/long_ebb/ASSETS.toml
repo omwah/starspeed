@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "f65635d556a2988e4273f4bb23bb4e05fd6b16e76a8268589d77e205882a74a5"
+sha256 = "873909b23562bf7431a07a5d49eb2a3642cef3fc451900d6224360a1e70bc0d7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -109,7 +109,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "3f45ee3a183088a7c8be33cca218bc2a6b716dc7992a028d6071b032fc0137ea"
+sha256 = "97a515c7e31e1d10dc5e1ea498e5bb915a776281263af4046fda2efb6cfcbd41"
 licence = "CC0-1.0"
 
 [[file]]
@@ -250,6 +250,13 @@ path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
 sha256 = "b078a5ad7280d3effeea31427823ab61548e63c9a87705683aade5f80b7ce253"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/system_view.json"
+generator = "tools/layouts.py"
+command = "python3 tools/layouts.py"
+sha256 = "79b59790ce6b21a4bda7fee0691a04dab5e8f762d62b8c2f6604c5f645c30525"
 licence = "CC0-1.0"
 
 [[file]]
@@ -421,7 +428,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "numbers.lua"
 generator = "hand-written"
-sha256 = "3fc2b22f81fe3bc8d676a3672a6d4d901f98c1b4d30084b2821b915a5fa17556"
+sha256 = "74d0f2d063a2c016b31943362002e0b758b4a027729030804a7dbabd7cd81d9f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -756,7 +763,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/main.lua"
 generator = "hand-written"
-sha256 = "b0788ded686c493cb53aef42eb9534d413f710cc0c8aa55ef967bfc9d3567375"
+sha256 = "8cdf89089063d410dc2e4399c33b403fb030b10caabc28e18fe81406c3bfcf51"
 licence = "CC0-1.0"
 
 [[file]]
@@ -786,7 +793,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "d95f14e0dbf8997e93e0232adaa107cfefb7b0335de3a0ff272b14b38dd9df1f"
+sha256 = "0978ec29e0226ed1fd2a674efab8512680b581aeeda2b034e4bbf11d97f59835"
 licence = "MIT"
 
 [[file]]
@@ -810,7 +817,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/assets_ledger.py"
 generator = "hand-written"
-sha256 = "1abe5ec1b28a6731496abf6bb2f17dadab5aebb81f5d78468ed30c08d5ac9889"
+sha256 = "5a6d94df57b4eada94f7287053751b2b86d5cc58f824673c139398aed9218088"
 licence = "MIT"
 
 [[file]]
@@ -834,7 +841,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_fit.py"
 generator = "hand-written"
-sha256 = "35e2d25d808335d4c3f2e4941ea157c62e2a7ef3a9e4ea276c035fd50c94c0ae"
+sha256 = "422a0c0b97d9a2536b660c77565f6204d1f9f4c014d362eef24914aed150e2d4"
 licence = "MIT"
 
 [[file]]
@@ -912,7 +919,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "0d30e91410b11127e782e8ad8f108c76a5498237add69de6e7dacf29ee92cbb1"
+sha256 = "3aaacbc101e64e0a92438a750bab6eb1247ff05fa07c5b8e0e01ac5344c46378"
 licence = "MIT"
 
 [[file]]
@@ -967,7 +974,7 @@ licence = "MIT"
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "4bc546a4acd0a8463a46bfa98c162e465ced3b15616f1a5cc67d4705e43a7ff1"
+sha256 = "243b2b575bc555bc4707138dc9485478dff0682599595025a3959adf95e1fd8a"
 licence = "MIT"
 
 [[file]]
@@ -1023,7 +1030,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "762fa77d641404ebf11a41f4a408148db83efc4bee2a8c35b771e5c4f6702297"
+sha256 = "1b8b8f3242f6ced330b131c4511110400fb861e2f9f9cadfcd676bb8e57b9d60"
 licence = "MIT"
 
 [[file]]

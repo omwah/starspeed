@@ -143,13 +143,35 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
     can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
     can_mine_ = player() != entt::null && env_.world.get<location>(player()).system == system_;
-    menu_.set_items({{"TALK TO " + species_name(env_.strings, owner_), can_talk_},
-                     {"TRADE WITH " + species_name(env_.strings, owner_), can_trade_},
-                     {"MINE A DEPOSIT", can_mine_},
-                     {"FLY", flight_ != nullptr},
-                     {"VIEW SHIP", ships_ != nullptr},
-                     {"LEAVE", true}});
+    make_menu();
     menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 5);
+}
+
+std::string system_screen::word(const std::vector<std::string>& list, std::size_t index,
+                                std::string_view fallback) {
+    return index < list.size() && !list[index].empty() ? list[index] : std::string(fallback);
+}
+
+std::string system_screen::owner_name(int species) const {
+    return species == no_species && !words_.nobody.empty() ? words_.nobody
+                                                           : species_name(env_.strings, species);
+}
+
+void system_screen::make_menu() {
+    const auto name = owner_name(owner_);
+    menu_.set_items({{word(words_.menu, 0, "TALK TO ") + name, can_talk_},
+                     {word(words_.menu, 1, "TRADE WITH ") + name, can_trade_},
+                     {word(words_.menu, 2, "MINE A DEPOSIT"), can_mine_},
+                     {word(words_.menu, 3, "FLY"), flight_ != nullptr},
+                     {word(words_.menu, 4, "VIEW SHIP"), ships_ != nullptr},
+                     {word(words_.menu, 5, "LEAVE"), true}});
+}
+
+void system_screen::set_words(const supply::system_page_words& words) {
+    words_ = words;
+    const auto selected = menu_.selected();
+    make_menu();
+    menu_.select(selected);
 }
 
 entt::entity system_screen::player() const {
@@ -196,18 +218,19 @@ void system_screen::mine_next_deposit() {
         mined_(survey::deposit_type(site.deposit));
     switch (result) {
     case survey::mine_result::mined:
-        status_ = "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
-                  std::to_string(hold.pods) + " PODS LEFT";
+        status_ = word(words_.messages, 0,
+                       "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
+                           std::to_string(hold.pods) + " PODS LEFT");
         break;
     case survey::mine_result::no_pods:
-        status_ = "NO PODS LEFT";
+        status_ = word(words_.messages, 1, "NO PODS LEFT");
         break;
     case survey::mine_result::no_deposit:
     case survey::mine_result::already_mined:
-        status_ = "NOTHING LEFT TO MINE";
+        status_ = word(words_.messages, 2, "NOTHING LEFT TO MINE");
         break;
     default:
-        status_ = "CANNOT MINE HERE";
+        status_ = word(words_.messages, 3, "CANNOT MINE HERE");
         break;
     }
 }
@@ -318,12 +341,18 @@ void system_screen::draw(screen_context& ctx) {
     draw_text(ctx, std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
               c.highlight);
     ui::draw_frame(r, {}, L.frame, c.frame);
-    at(L.owner, "OWNER: " + species_name(env_.strings, s.species), c.text);
-    at(L.status, std::string("STATUS: ") + kind_label(s.kind), c.text);
+    at(L.owner, (words_.owner.empty() ? "OWNER: " : words_.owner) + owner_name(s.species), c.text);
+    // (The kinds of place are listed home, colony, uninhabited.)
+    const std::size_t kind_at = s.kind == 2 ? 0 : s.kind == 1 ? 1 : 2;
+    at(L.status,
+       (words_.status.empty() ? "STATUS: " : words_.status) +
+           word(words_.kinds, kind_at, kind_label(s.kind)),
+       c.text);
     at(L.position,
-       "POSITION: " + std::to_string(s.x) + ", " + std::to_string(s.y) + ", " + std::to_string(s.z),
+       (words_.position.empty() ? "POSITION: " : words_.position) + std::to_string(s.x) + ", " +
+           std::to_string(s.y) + ", " + std::to_string(s.z),
        c.dim);
-    at(L.deposits_heading, "DEPOSITS:", c.text);
+    at(L.deposits_heading, words_.deposits.empty() ? "DEPOSITS:" : words_.deposits, c.text);
     const auto& grid = L.deposits;
     const int columns = std::max(1, grid.columns);
     int row = 0;
@@ -332,13 +361,16 @@ void system_screen::draw(screen_context& ctx) {
             continue;
         draw_text(ctx, grid.first.x + (row % columns) * grid.across,
                   grid.first.y + (row / columns) * grid.down,
-                  "TYPE " + std::to_string(occ.slots[i] & 0xF) +
-                      ((occ.slots[i] & 0x10) ? " (MINED)" : ""),
+                  word(words_.deposit_kinds, static_cast<std::size_t>(occ.slots[i] & 0xF),
+                       "TYPE " + std::to_string(occ.slots[i] & 0xF)) +
+                      ((occ.slots[i] & 0x10)
+                           ? (words_.mined_mark.empty() ? " (MINED)" : words_.mined_mark)
+                           : ""),
                   c.text);
         ++row;
     }
     if (row == 0)
-        at(L.nothing, "NOTHING", c.dim);
+        at(L.nothing, words_.nothing.empty() ? "NOTHING" : words_.nothing, c.dim);
     if (!status_.empty())
         at(L.message, status_, c.highlight);
     menu_.draw(r, {}, ctx.font, c, L.menu.at.x, L.menu.at.y, L.menu.width,

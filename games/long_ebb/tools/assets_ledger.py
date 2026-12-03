@@ -37,6 +37,7 @@ RULES = [
     ("tools/ships_colours.json", "tools/colours.py", "python3 tools/colours.py", ["tools/palette.json"], "CC0-1.0"),
     ("layouts/trade.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
+    ("layouts/system_view.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
     ("*.py", "hand-written", None, [], "MIT"),
     ("*.cpp", "hand-written", None, [], "MIT"),
     ("*.h", "hand-written", None, [], "MIT"),

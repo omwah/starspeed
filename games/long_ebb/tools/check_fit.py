@@ -6,11 +6,14 @@ Widths are measured as the game measures them: a font's own pixels divided by it
 units of the screen. Screens laid out in 960 x 540 take the body font's first size; those laid out
 in 1920 x 1080 its second and the four talk faces. Fails if a label is wider than its place.
 """
+import json
+import os
 import sys
 
 sys.dont_write_bytecode = True
 
 import font
+import places
 
 CHOICES = ["What do we need?", "What can I pay with?", "How long?", "Fuel", "Cast off.", "Not yet.",
            "Ask the Vellid to take us in.", "Ask the Orrow to take us in.", "Ask the Sesh to take us in.",
@@ -58,7 +61,33 @@ def main():
     # screens in 960 x 540 (first size of body, a unit is two of its pixels)
     check("cockpit message bar", small, MESSAGES, 600, 1)
     check("file dialog and menu lines", small, PROMPTS, 560, 1)
-    check("system page lines", small, NAMES + ["Deposits: Ballast ice (mined)"], 420, 1)
+    # the system page's lines, from the game's own words (content/screen_words.json) and places
+    # (tools/places.py SYSTEM): each line from its left edge to the frame's, a deposit within its column,
+    # a menu line within its bar
+    root = os.path.dirname(os.path.abspath(d))
+    page = json.load(open(os.path.join(root, "content", "screen_words.json")))["system_page"]
+    names = json.load(open(os.path.join(root, "words", "screens.json")))["names"]
+    owners = list(names["species"].values()) + [page["nobody"]]
+    frame_x, _, frame_w, _ = places.SYSTEM["frame"]
+    line_room = frame_x + frame_w - places.SYSTEM["words_x"] - 24
+    check("system page owner, kind and position", large,
+          [page["owner"] + o for o in owners] + [page["status"] + k for k in page["kinds"]] +
+          [page["position"] + "999, 999, 999", page["deposits"], page["nothing"]], line_room, 2)
+    check("system page message", large, page["messages"], line_room, 2)
+    check("system page deposit", large, [k + page["mined_mark"] for k in page["deposit_kinds"]],
+          places.SYSTEM["deposit_across"] - 24, 2)
+    check("system page menu line", large,
+          [page["menu"][0] + o for o in owners] + [page["menu"][1] + o for o in owners] + page["menu"][2:],
+          places.SYSTEM["menu"][2] - 4, 2)
+    check("system page name", large, names["systems"], 900, 2)
+    sp = places.SYSTEM
+    rows = sorted([sp["owner_y"], sp["status_y"], sp["position_y"], sp["heading_y"], sp["deposit_y"],
+                   sp["message_y"]])
+    gaps = [b - a for a, b in zip(rows, rows[1:])] + [sp["deposit_down"], sp["menu"][3]]
+    print("%-34s lines %d pixels high, the closest rows %d apart  %s" % (
+        "system page line steps", large.line, 2 * min(gaps), "ok " if large.line <= 2 * min(gaps) else "BAD"))
+    if large.line > 2 * min(gaps):
+        bad.append("system page line steps")
     check("chart bar", small, NAMES, 600, 1)
     # screens in 1920 x 1080 (second size of body: a unit is one pixel, and a 960-unit is two)
     check("talk choice (300 less 8 a side)", large, CHOICES, 284, 2)

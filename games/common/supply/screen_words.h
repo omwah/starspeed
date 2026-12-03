@@ -48,6 +48,25 @@ struct refit_words {
     std::string doors_picture; ///< the picture of the bay's doors
 };
 
+/// The words of the system page. A word left empty (or a list shorter than its places) is the
+/// original games' own.
+struct system_page_words {
+    /// Before the owner's name, the kind of place, the position and the heading of the deposits
+    /// ("OWNER: ", "STATUS: ", "POSITION: ", "DEPOSITS:").
+    std::string owner, status, position, deposits;
+    std::string nothing;            ///< what is written when there are no deposits
+    std::string nobody;             ///< the owner of a place that has none ("NONE")
+    std::vector<std::string> kinds; ///< home, colony and uninhabited places
+    /// What each kind of deposit is called, by its number (the original games' "TYPE n").
+    std::vector<std::string> deposit_kinds;
+    std::string mined_mark; ///< after a deposit that is mined (" (MINED)")
+    /// The six lines of the menu: what comes before the owner's name on talking and trading, then
+    /// mining, flying, viewing the ship and leaving.
+    std::vector<std::string> menu;
+    /// What mining says: a deposit mined, no pods, nothing left to mine, mining not possible here.
+    std::vector<std::string> messages;
+};
+
 struct screen_words {
     menu_words menus;
     std::vector<std::string> file_dialog;
@@ -55,6 +74,10 @@ struct screen_words {
     chart_words chart;
     journey_words journey;
     refit_words refit;
+    system_page_words system_page;
+    /// What the screens call the species, from the first alien (species 2) on; a species left out
+    /// is "SPECIES n".
+    std::vector<std::string> species_names;
 };
 
 } // namespace starspeed::games::supply

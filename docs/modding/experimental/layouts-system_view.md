@@ -46,3 +46,21 @@ work as before in either case. The areas must lie inside the space, as the menu 
 the page's units, whatever size the picture is shown at.
 
 Its words are the game's own and are not part of the layout.
+
+## The page's words
+
+A pack gives the page's words in the `system_page` object of `content/screen_words.json` (a mod changes them the
+same way, by name). Every word may be left out, and a word left empty, or a list shorter than its places, keeps the
+original games' word. The [schema](../schemas/screen_words.schema.json) lists every key.
+
+| Key | What it says | The original games' |
+|---|---|---|
+| `owner`, `status`, `position`, `deposits` | what stands before the owner's name, the kind of place, the position, and the deposits' heading | `OWNER: `, `STATUS: `, `POSITION: `, `DEPOSITS:` |
+| `nobody` | the owner of a place that has none | `NONE` |
+| `kinds` | up to three words for a home, a colony and an uninhabited place | `HOME`, `COLONY`, `UNINHABITED` |
+| `deposit_kinds` | up to 32: what each kind of deposit is called, by its number | `TYPE n` |
+| `mined_mark` | what follows a deposit that is mined | ` (MINED)` |
+| `nothing` | what is written when the place has no deposit | `NOTHING` |
+| `menu` | up to six: what stands before the owner's name on the talking and trading lines, then the mining, flying, ship and leaving lines | `TALK TO `, `TRADE WITH `, `MINE A DEPOSIT`, `FLY`, `VIEW SHIP`, `LEAVE` |
+| `species_names` (beside `system_page`, in the same file) | up to 64: what every screen of a pack calls the species, from the first alien (species 2) on | `SPECIES n` |
+| `messages` | up to four: what mining says when it mines, has no pod, has nothing left, and cannot mine here | `MINED TYPE n, n PODS LEFT`, `NO PODS LEFT`, `NOTHING LEFT TO MINE`, `CANNOT MINE HERE` |
