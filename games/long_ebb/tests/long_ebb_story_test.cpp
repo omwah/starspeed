@@ -117,6 +117,23 @@ struct play {
     /// it and the drive pressed; whatever a leg meets is let go by, and the page of the system it
     /// reaches is waited for. False, with the screens it saw, if it never comes.
     ::testing::AssertionResult fly_to(int index) {
+        // (Nobody attacks on the way: the Orrow's and the Sesh's grievances are put out of reach of
+        // their attack rules for the flight, and given back as it ends. A fleet that is met is let
+        // go by; the hail and the fights have tests of their own.)
+        struct calm {
+            play& game;
+            std::int64_t orrow, sesh;
+            explicit calm(play& g)
+                : game(g), orrow(g.var("species.3.standing")), sesh(g.var("species.4.standing")) {
+                g.vars()["species.3.standing"] = 0;
+                g.vars()["species.4.standing"] = 0;
+            }
+            ~calm() {
+                // (What the flight changed, such as the answer to ice taken at Slag, is kept.)
+                game.vars()["species.3.standing"] += orrow;
+                game.vars()["species.4.standing"] += sesh;
+            }
+        } keep_calm(*this);
         auto chart = run.game->make_named("chart", {});
         auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
         if (!map)
@@ -135,8 +152,7 @@ struct play {
             const auto here = run.game->world().get<games::location>(player()).system;
             if (here == system(index) && (name == "system_view" || name == "chart"))
                 break;
-            // (A fleet met on the way is let go by: the alert that tells of it times out, and
-            // the journey goes on; a key would answer it with an attack.)
+            // (A fleet met on the way is let go by: its cockpit times out, and the journey goes on.)
             if (seen.find(name) == std::string::npos)
                 seen += name + " ";
         }
