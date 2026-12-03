@@ -3,13 +3,37 @@
 #include "games/common/campaign/ship_mirror.h"
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/species_layout.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::common {
+
+namespace {
+
+/// Holds every species' standing within bounds: the original's own (1 to 24) in a game laid out
+/// as the originals are, and the range the game's own field gives in a game that declares its
+/// species' fields (a standing of 0 is then a standing of 0).
+void hold_standings(std::map<std::string, std::int64_t>& vars, const hooks::game_data& data) {
+    if (data.layout.positional) {
+        species_bytes bytes(vars);
+        clamp_standings(bytes, data.last_species());
+        return;
+    }
+    for (int species = data.layout.first_alien; species <= data.layout.last_species(); ++species)
+        if (const auto found = vars.find(hooks::species_layout::named(species, "standing"));
+            found != vars.end())
+            found->second = data.layout.clamped("standing", static_cast<int>(found->second));
+}
+
+} // namespace
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
 /// systems owned by species A or B whose contact flag is still clear.
@@ -187,9 +211,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         auto seen = view();
         talk_service().opened(seen, species);
     }
-    species_bytes standings(world_.get<variables>(player).values);
     // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's are 29.)
-    clamp_standings(standings, data().last_species());
+    hold_standings(world_.get<variables>(player).values, data());
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] =
@@ -291,8 +314,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // only those), and the standings are held within their bounds again.
     talk->set_ended([this, species, player] {
         auto& values = world_.get<variables>(player).values;
-        species_bytes after(values);
-        clamp_standings(after, data().last_species());
+        hold_standings(values, data());
         values[hooks::species_layout::named(species, "met")] = 1;
         publish(hooks::talk_closed{species});
     });
@@ -508,8 +530,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     }
     if (action == "clamp_standings") { // (a talk that has just moved a standing holds them
                                        // all within bounds)
-        species_bytes bytes(vars);
-        clamp_standings(bytes, data().last_species());
+        hold_standings(vars, data());
         return {true, {}};
     }
     if (action.starts_with("mark_system:")) {

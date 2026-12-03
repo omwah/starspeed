@@ -131,6 +131,10 @@ the pack itself, so a mod cannot change it. A file that is not an object, has a 
 value that is not a whole number in its range, a `min` above a `max`, a bad name or no field is refused, naming
 the file and the place. With `own_rules = true` the launcher also refuses a game that gives no such file.
 
+A conversation holds each species' field called `standing` to the range the game gives it, as a talk opens and as it
+ends (the original games' records are held to 1 to 24, which a game of its own fields no longer is: a standing with
+`"min": 0` may be 0).
+
 ## Systems and their deposits
 
 *Experimental.* The original games' systems have eleven places for deposits, written out in the cluster file whether

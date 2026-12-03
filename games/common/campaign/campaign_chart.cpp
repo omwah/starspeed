@@ -303,8 +303,13 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
         hooks::flow_event event;
         event.what = hooks::flow_event::kind::game_started;
         event.cluster = cluster_index;
-        if (auto first = follow_flow(event))
+        if (auto first = follow_flow(event)) {
+            // (A game that says where its new game starts has no opening fight to leave the ship
+            // adrift off the home base: the ship is at the system it starts in, as that game's
+            // first journey measures it.)
+            travelling().ship_adrift() = false;
             return first;
+        }
     }
     // A new game starts in the cockpit with the game's opening fight, already fighting. Won, the
     // ship flies on in that cockpit, adrift ten units from the home base, and the chart is one key
