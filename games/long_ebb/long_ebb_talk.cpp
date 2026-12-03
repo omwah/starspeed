@@ -7,6 +7,7 @@
 #include "games/common/trade/item_table.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_story.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -141,6 +142,7 @@ int value_of(hooks::campaign_view& view, int item) {
 /// the tug holds. A system is where the talk is when the tug is at it and its people are the ones
 /// spoken to.
 void where(hooks::campaign_view& view, variable_map& vars, int species) {
+    story::reconcile(view);
     int place = 0, drowned = 0;
     const auto meeting = vars.find(meeting_variable);
     const auto player = player_of(view.world());
@@ -198,6 +200,8 @@ public:
             result.handled = true;
             result.follow_up = "trade_special:" + call.arg;
         } else if (call.name == "ending") {
+            // (The run ends: the loans go to the Warden, or a people is asked to take the ark in.)
+            story::end_by_talk(view);
             result.handled = true;
             result.follow_up = "ending";
         } else if (call.name == "ebb" && call.vars) {
@@ -209,7 +213,10 @@ public:
     std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
         return {};
     }
-    void refresh(hooks::campaign_view& view, variable_map& vars) override { fill_have(view, vars); }
+    void refresh(hooks::campaign_view& view, variable_map& vars) override {
+        story::reconcile(view);
+        fill_have(view, vars);
+    }
 
 private:
     /// One of the game's own actions; false if it is none of them (or is asked for wrongly).
@@ -234,6 +241,8 @@ private:
                 return false;
             view.cargo().add(asked->item, asked->count);
             keep_spares(view, asked->item);
+            if (asked->count > 0)
+                story::note_loan(view, view.data().items->at(asked->item).id);
             fill_have(view, vars);
         } else if (what == "treaty" && parts.size() == 3) {
             const auto who = number_of(parts[1]), made = number_of(parts[2]);

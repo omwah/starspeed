@@ -16,10 +16,11 @@ inline constexpr const char* meeting_variable = "mod.long-ebb.meeting";
 inline constexpr const char* day_variable = "mod.long-ebb.day";
 
 /// The conversations' actions: `trade`, `trade_special:<table>` and `ending` hand over to those
-/// screens, and `ebb:<what>` is one of `where`, `settle`, `give:<item>:<count>`,
-/// `gift:<item>:<count>`, `treaty:<species>:<0 or 1>`, `toll_part`, `refuel`, `attack` and `peace`.
-/// It also makes afresh, as a talk opens and before each choice, the variables `have.<item>` and
-/// `have.spares` (what the tug holds, fitted and spare together) and `ebb.day`.
+/// screens (`ending` first ends the run: see `long_ebb_story.h`), and `ebb:<what>` is one of
+/// `where`, `settle`, `give:<item>:<count>`, `gift:<item>:<count>`, `treaty:<species>:<0 or 1>`,
+/// `toll_part`, `refuel`, `attack` and `peace`. It also makes afresh, as a talk opens and before
+/// each choice, the variables `have.<item>` and `have.spares` (what the tug holds, fitted and spare
+/// together) and `ebb.day`.
 std::unique_ptr<hooks::talk_actions> make_talk_actions();
 
 } // namespace starspeed::games::long_ebb

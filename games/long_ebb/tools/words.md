@@ -94,6 +94,14 @@ Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.res
 | `ebb.sheltered_by` | the species asked to take the ark in (2, 3 or 4), set just before `ending` |
 | `ebb.parley` | how a meeting stands: 0 nothing said, 1 peace, 2 they attack (cleared as an Orrow or Sesh talk opens) |
 
+Kept by the game's code and script (the ending reads them; the graphs do not): `ebb.ended` (1 once the run has ended),
+`ebb.ended_by` (1 the loans were handed to the Warden, 2 the day came, 3 a people was asked to take the ark in, 4 the
+tug was lost), `ebb.handed_over`, `ebb.wronged` (1 when the run ended with a wrong against a people: a chart read to the
+Sesh, a broken oath, a fight won against a people whose loan is held, a weld bought from the Sesh), `ebb.slag_answered`
+(the deposits of Slag already added to the Orrow's grievance), and under `mod.long-ebb.`: `day`, `slag_mined`,
+`oath_breaches`, `loan_vellid`, `loan_orrow`, `loan_sesh` (the loan has come aboard), `stolen_weld`, `fought_orrow`,
+`fought_sesh`, `wagers_won` and `wagers_lost`.
+
 Derived in the Warden's graph from `ebb.day`: `ebb.day_tens`, `ebb.day_ones`, `ebb.left_tens`, `ebb.left_ones`.
 
 ## Actions
@@ -115,6 +123,7 @@ the name `ebb` with the rest as the argument (`give:plating:2`); the Lua action 
 | `ebb:toll_part` | none | take one spare of the lowest-priced kind. Offered only when `have.spares` is 1 or more |
 | `ebb:refuel` | none | fill the tank |
 | `ebb:attack`, `ebb:peace` | none | run as a talk in space ends: the fleet attacks, or stands down. Added here: the design names the results and no action for them |
+| `ending` | none | the engine's action. With a people named in `ebb.sheltered_by` it ends the run so; else it takes one of each loan from the tug and ends the run (`ebb.handed_over`); the page that follows is the ending's |
 | `mod.long-ebb.wager:<won or lost>` | `won`, `lost` | the Lua action. The graph has already decided the wager (won with respect of 1 or more, or a wake line aboard) and changed the values; the action is told the result |
 
 Breaking the oath by a toll is done in the Sesh graph's `on_end`: `ebb.oath_broken` 1, Orrow grievance 20,

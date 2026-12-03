@@ -15,6 +15,7 @@
 #include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_fights.h"
+#include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/long_ebb_talk.h"
 
 #include <algorithm>
@@ -149,11 +150,21 @@ public:
     }
 };
 
-/// The game ends by the ending rules, not by an arrival that nothing here says is the end yet.
+/// The game ends at the day of the Ebb, on the next arrival; how it went is what the story has
+/// kept (`long_ebb_story.h`), which the ending's page is cut from.
 class ebb_ending_rules final : public hooks::ending_rules {
 public:
-    bool ends_at(const entt::registry&, entt::entity) const override { return false; }
-    hooks::ending_outcome outcome(hooks::campaign_view&) override { return {}; }
+    bool ends_at(const entt::registry& world, entt::entity) const override {
+        return story::deadline_reached(world);
+    }
+    hooks::ending_outcome outcome(hooks::campaign_view& view) override {
+        // (A run that has not ended by a talk ends here, by the days: the first end stands.)
+        if (story::deadline_reached(view.world()))
+            story::finish(view, story::ended_by::deadline);
+        hooks::ending_outcome out;
+        out.variant = story::ending_variant(view.vars());
+        return out;
+    }
 };
 
 /// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
@@ -173,11 +184,15 @@ public:
             step.args.numbers.emplace("species", warden);
             return step;
         }
+        // (A run that has ended shows the chart, where the ending's page will be given: a system
+        // page would offer more to do.)
+        const auto ended = view.vars().find(story::ended_variable);
+        const bool over = ended != view.vars().end() && ended->second != 0;
         // (The first talk is over: the chart, not the menu the new game was started from.)
-        if (event.what == kind::talk_ended && std::exchange(opening_, false))
+        if (event.what == kind::talk_ended && (std::exchange(opening_, false) || over))
             return hooks::flow_step{"chart", {}};
         if (event.what == kind::arrived && event.system != entt::null)
-            return hooks::flow_step{"system_page", {{}, {}, event.system}};
+            return hooks::flow_step{over ? "chart" : "system_page", {{}, {}, event.system}};
         return std::nullopt;
     }
 
@@ -190,7 +205,12 @@ private:
 class ebb_world_events final : public hooks::world_events {
 public:
     void leg_flown(hooks::campaign_view&, int) override {}
-    void arrived(hooks::campaign_view&, entt::entity) override {}
+    void arrived(hooks::campaign_view& view, entt::entity) override {
+        // (The days of the journey have been added: a system whose day has come is under the Ebb
+        // before its page is shown, and what the script counted is answered.)
+        story::apply_tide(view);
+        story::reconcile(view);
+    }
     bool fight_won(hooks::campaign_view&, hooks::species_number, int) override { return false; }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
         return false;
@@ -200,6 +220,8 @@ public:
         // (The pod reaches Harbour with the ship it has, and the day is the deadline's.)
         view.vars()[day_variable] = ship_numbers::deadline;
         view.vars()["ebb.day"] = ship_numbers::deadline;
+        story::apply_tide(view);
+        story::finish(view, story::ended_by::lost);
     }
     hooks::home_refit_state home_visit(hooks::campaign_view&,
                                        hooks::home_refit_state arriving) override {

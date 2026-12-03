@@ -35,6 +35,7 @@ RULES = [
     ("ledger/audio.toml", "tools/check_ledger_audio.py", "python3 tools/check_ledger_audio.py --update", [], "CC0-1.0"),
     ("cues.json", "tools/cues_merge.py", "python3 tools/cues_merge.py", ["tools/cues.fragment.json"], "CC0-1.0"),
     ("tools/ships_colours.json", "tools/colours.py", "python3 tools/colours.py", ["tools/palette.json"], "CC0-1.0"),
+    ("log_words.lua", "tools/log_words.py", "python3 tools/log_words.py", ["words/screens.json", "clusters/1.json"], "CC0-1.0"),
     ("layouts/trade.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
     ("layouts/system_view.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),

@@ -22,6 +22,13 @@ A journey ends on the page of the system it reaches (`layouts/system_view.json`,
 mine, fly, look at the ship or leave. Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
 
+The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied
+and called "Under the Ebb"); each deposit mined at Slag adds three to the Orrow's grievance; a deal that gives the Sesh a
+lance part breaks a sworn oath; the loans are noted as they come aboard; the Warden takes the three loans, and day 40
+(or a people asked to take the ark in, or the pod) ends the run, with flags that say how (`ebb.ended`,
+`ebb.ended_by`, `ebb.handed_over`, `ebb.wronged`). The ending's page is not shown yet: a run that has ended shows the
+chart. The pause menu has a Log page (the day, what drowns when, the loans, how each people stands).
+
 The engine room, the cockpit and fights, and the ending are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
 

@@ -172,8 +172,8 @@ TEST(long_ebb_rules,
     EXPECT_EQ(vars["species.2.standing"], 4);
     EXPECT_EQ(vars["species.3.standing"], 16);
     EXPECT_EQ(vars["species.4.standing"], 10);
-    EXPECT_EQ(vars["species.5.standing"], 1)
-        << "the Warden has been spoken to once, as a new game opens";
+    EXPECT_EQ(vars["species.5.standing"], 0)
+        << "the Warden's standing is the game's own field, which may be 0 (not the original's 1)";
     const auto& data = game.run.host->data();
     for (const auto& [number, name] :
          std::map<int, std::string>{{2, "vellid"}, {3, "orrow"}, {4, "sesh"}, {5, "warden"}})

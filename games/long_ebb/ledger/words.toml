@@ -5,6 +5,15 @@ area = "words"
 directories = ["dialog", "words"]
 
 [[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "f6693050536859f35b5fbfaae562a305cc9a53714573caa510ed7d447d97ff02"
+licence = "CC0-1.0"
+
+[[file]]
 path = "dialog/warden.json"
 generator = "hand-written"
 author = "the Long Ebb writers"

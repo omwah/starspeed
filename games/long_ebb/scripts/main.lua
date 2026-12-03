@@ -22,6 +22,45 @@ ss.on("deposit_mined", function(e)
   end
 end)
 
+-- The peoples' numbers by name (the game's own list), and the items by number (`items.lua`).
+local people = {}
+for _, s in ipairs(ss.game.species_list) do people[s.name] = s.number end
+local items = require("items")
+local lender_of = { tide_chart = "vellid", keel_weld = "orrow", wake_line = "sesh" }
+
+-- What a deal does to the story. A loan that comes aboard is noted (`loan_<people>`), a keel weld
+-- bought from the Sesh is a stolen one (`stolen_weld`), and a deal that gives the Sesh a lance part
+-- breaks the Oath of Cold Barrels, if it was sworn (`oath_breaches`: the program ends the treaty and
+-- raises the grievance, which a script cannot write).
+ss.on("trade_completed", function(e)
+  for _, item in ipairs(e.received) do
+    local id = items[item + 1]
+    if lender_of[id] then ss.vars.set("loan_" .. lender_of[id], 1) end
+    if id == "keel_weld" and e.species == people.sesh then ss.vars.set("stolen_weld", 1) end
+  end
+  if e.species == people.sesh and ss.vars.get("ebb.oath") == 1 and ss.vars.get("ebb.oath_broken") == 0 then
+    for _, item in ipairs(e.given) do
+      local id = items[item + 1]
+      if id == "lance_emitter" or id == "lance_lens" then
+        ss.vars.add("oath_breaches", 1)
+        break
+      end
+    end
+  end
+end)
+
+-- A fight won against a people whose loan is held wrongs that people (the ending reads it).
+ss.on("fight_ended", function(e)
+  if not e.won then return end
+  if e.species == people.orrow and ss.hold.count("keel_weld") > 0 then ss.vars.add("fought_orrow", 1) end
+  if e.species == people.sesh and ss.hold.count("wake_line") > 0 then ss.vars.add("fought_sesh", 1) end
+end)
+
+-- The Log, under the pause menu.
+local log = require("log")
+ss.page("log", log.page)
+ss.menu_line("pause_menu", { label = "Log", opens = "log" })
+
 -- A journey is one leg for each started `leg_length` units, each as long as the others.
 ss.override("travel.legs", function(_, a)
   local count = math.max(1, (a.distance + numbers.leg_length - 1) // numbers.leg_length)
