@@ -10,25 +10,13 @@
 namespace starspeed::games::common {
 
 std::vector<std::string> campaign::screen_names() {
-    return {"intro",
-            "opening",
-            "credits",
-            "main_menu",
-            "alien_menu",
-            "practice_clusters",
-            "view_clusters",
-            "ship_view",
-            "cockpit",
-            "practice_fight",
-            "docking",
-            "chart",
-            "system_page",
-            "talk",
-            "trade",
-            "engine_room",
-            "ending",
-            "status_page",
-            "development_title"};
+    return {"intro",          "opening",          "credits",
+            "main_menu",      "alien_menu",       "practice_clusters",
+            "view_clusters",  "ship_view",        "cockpit",
+            "practice_fight", "docking",          "chart",
+            "system_page",    "system_view",      "talk",
+            "trade",          "engine_room",      "ending",
+            "status_page",    "development_title"};
 }
 
 /// The owner of the screen, if the game leaves it out.
@@ -87,6 +75,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         chart->show_information(args.system);
         return chart->informing() ? std::move(page) : nullptr;
     }
+    if (name == "system_view") // (the page of a system by itself: talk, trade, mine, fly, leave)
+        return args.system == entt::null ? nullptr : make_system_screen(args.system);
     if (name == "talk")
         return meet(species, args.number("kind", 1));
     if (name == "trade") {

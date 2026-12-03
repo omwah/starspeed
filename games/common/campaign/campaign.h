@@ -555,6 +555,8 @@ private:
     std::unique_ptr<ui::screen> screen_of_step(const hooks::flow_step& step, std::string& why);
     std::set<std::string>
         refused_screens_; ///< names a flow gave that no screen answers to, each told of once
+    std::set<std::string>
+        missing_pictures_; ///< system pictures the layout asks for that are not there, told of once
     hooks::talk_actions& talk_service() const {
         return *ext::service_ref<hooks::talk_actions>(*services_);
     }

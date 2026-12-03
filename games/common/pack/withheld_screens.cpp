@@ -21,8 +21,8 @@ constexpr std::array<std::string_view, 10> cockpit_screens{
 constexpr std::array<std::string_view, 3> opening_screens{"intro", "opening", "credits"};
 
 /// The other screens with a rule of their own.
-constexpr std::array<std::string_view, 6> other_screens{"chart", "system_page", "talk",
-                                                        "trade", "engine_room", "ending"};
+constexpr std::array<std::string_view, 7> other_screens{
+    "chart", "system_page", "system_view", "talk", "trade", "engine_room", "ending"};
 
 /// The screens a line of a menu, outside a game and with nothing to say which system or species,
 /// may open: those that need neither.
@@ -75,7 +75,7 @@ bool content_draws_window_pages(const supply::content_source& content) {
 }
 
 bool content_makes(const supply::content_source& content, std::string_view name) {
-    if (name == "chart" || name == "system_page")
+    if (name == "chart" || name == "system_page" || name == "system_view")
         return content.has_cluster(1);
     // (A fight's cockpit is laid out by its record: the game must give one.)
     if (name == "cockpit" || name == "practice_fight")

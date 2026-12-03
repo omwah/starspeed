@@ -6,6 +6,7 @@
 #include "render/renderer.h"
 
 #include <optional>
+#include <string>
 
 namespace starspeed::games::screens {
 
@@ -50,6 +51,26 @@ struct system_view_layout {
         friend constexpr bool operator==(const colour_roles&, const colour_roles&) = default;
     };
 
+    /// The picture of the system: a rectangle of the page in which the pack's picture
+    /// `<folder>/<the system's name in lower case>` is drawn (as it is, a unit to a pixel of the
+    /// picture's size; a picture that is not there is not drawn).
+    struct picture_area {
+        render::rect area{};
+        std::string folder;
+        friend bool operator==(const picture_area&, const picture_area&) = default;
+    };
+    /// The system's description: the game's line for the system, word-wrapped to `width` units from
+    /// `at`, at most `lines` lines, `step` apart (0: the font's line height).
+    struct description_lines {
+        place at;
+        int width = 0, lines = 1, step = 0;
+        friend constexpr bool operator==(const description_lines&,
+                                         const description_lines&) = default;
+    };
+    /// Which of the game's body fonts the page is set in: the large one (the original games') or
+    /// the small one the cockpit's messages use.
+    enum class body_font { large, small };
+
     core::layout_space space{};
     centred_line title;
     render::rect frame{};
@@ -62,6 +83,9 @@ struct system_view_layout {
     /// moved through with keys alone.
     std::optional<pointer_lines> pointer;
     colour_roles colours;
+    std::optional<picture_area> picture;          ///< none (the original games'): no picture
+    std::optional<description_lines> description; ///< none (the original games'): no description
+    body_font font = body_font::large;
 };
 
 /// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it

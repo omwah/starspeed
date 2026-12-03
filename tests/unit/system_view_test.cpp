@@ -1,6 +1,8 @@
 // The system view laid out by its layout record: the record's reader, a pack's record reaching the
 // page, every element moved, and the page in a space of 1280 by 720.
+#include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/present/mesh_painter.h"
@@ -28,6 +30,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -54,10 +57,11 @@ content::font test_font() {
 
 /// What a drawing call was asked for.
 struct call {
-    enum class what { clear, line, rect, text } kind;
+    enum class what { clear, line, rect, text, sprite } kind;
     int x = 0, y = 0, x1 = 0, y1 = 0;
     render::color_index colour = 0;
     std::string text;
+    int font_height = 0; ///< the height of the font a text was drawn in
 };
 
 /// A renderer that notes the calls it is asked for, and draws them on an indexed renderer.
@@ -108,6 +112,7 @@ public:
     }
     std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
                                             const content::image& sprite) override {
+        calls.push_back({call::what::sprite, x, y, sprite.width, sprite.height, 0, {}});
         return below_.draw_sprite(v, x, y, sprite);
     }
     std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
@@ -116,7 +121,7 @@ public:
     }
     int draw_text(const render::view& v, const content::font& font, render::text_style& style,
                   int x, int y, std::string_view text, unsigned clipping) override {
-        calls.push_back({call::what::text, x, y, 0, 0, style.fg, std::string(text)});
+        calls.push_back({call::what::text, x, y, 0, 0, style.fg, std::string(text), font.height});
         return below_.draw_text(v, font, style, x, y, text, clipping);
     }
     int text_width(const content::font& font, std::string_view text) const override {
@@ -447,13 +452,268 @@ TEST(system_view_layout, a_packs_record_reaches_the_page_and_a_bad_one_stops_the
     EXPECT_EQ((*content)->system_view().space, core::layout_space{});
 }
 
+TEST(system_view_layout, reads_a_picture_a_description_and_a_font_and_refuses_what_is_wrong) {
+    const auto none = read("{}");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->picture);
+    EXPECT_FALSE(none->description);
+    EXPECT_EQ(none->font, layout::body_font::large);
+
+    const auto full = read(R"({"space": [640, 400], "picture": {"x": 300, "y": 20, "width": 320,
+        "height": 200, "folder": "systems"},
+        "description": {"x": 10, "y": 300, "width": 200, "lines": 3, "step": 12},
+        "font": {"size": "small"}})");
+    ASSERT_TRUE(full) << full.error().message;
+    ASSERT_TRUE(full->picture);
+    EXPECT_EQ(full->picture->area, (render::rect{300, 20, 320, 200}));
+    EXPECT_EQ(full->picture->folder, "systems");
+    ASSERT_TRUE(full->description);
+    EXPECT_EQ(*full->description, (layout::description_lines{{10, 300}, 200, 3, 12}));
+    EXPECT_EQ(full->font, layout::body_font::small);
+    // (The lines of a description are one and the step the font's own unless given.)
+    const auto bare = read(R"({"description": {"x": 1, "y": 2, "width": 3}})");
+    ASSERT_TRUE(bare);
+    EXPECT_EQ(*bare->description, (layout::description_lines{{1, 2}, 3, 1, 0}));
+    EXPECT_EQ(read(R"({"font": {"size": "large"}})")->font, layout::body_font::large);
+
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"({"picture": {"x": 0, "y": 0, "width": 8, "height": 8}})",
+         "'picture': 'folder' is needed"},
+        {R"({"picture": {"x": 0, "y": 0, "width": 8, "height": 8, "folder": "a/b"}})",
+         "'picture': 'folder' must be a plain name"},
+        {R"({"picture": {"x": 0, "y": 0, "width": 8, "height": 8, "folder": ".."}})",
+         "'picture': 'folder' must be a plain name"},
+        {R"({"picture": {"x": 0, "y": 0, "width": 0, "height": 8, "folder": "s"}})",
+         "'picture': 'width' must be a whole number from 1"},
+        {R"({"picture": {"x": 0, "y": 0, "width": 8, "height": 8, "folder": "s", "z": 1}})",
+         "'picture': there is nothing called 'z'"},
+        {R"({"picture": {"x": 300, "y": 0, "width": 40, "height": 8, "folder": "s"}})",
+         "'picture': goes beyond the space (320 by 200)"},
+        {R"({"picture": {"x": 0, "y": 195, "width": 4, "height": 8, "folder": "s"}})",
+         "'picture': goes beyond the space"},
+        {R"({"description": {"x": 1, "y": 2}})", "'description': 'width' is needed"},
+        {R"({"description": {"x": 1, "y": 2, "width": 3, "lines": 17}})",
+         "'description': 'lines' must be a whole number from 1 to 16"},
+        {R"({"description": {"x": 1, "y": 2, "width": 3, "lines": 0}})",
+         "'description': 'lines' must be a whole number from 1 to 16"},
+        {R"({"description": {"x": 400, "y": 2, "width": 3}})",
+         "'description': lies outside the space"},
+        {R"({"description": {"x": 300, "y": 2, "width": 40}})",
+         "'description': goes beyond the space"},
+        {R"({"font": {"size": "huge"}})", "'font': 'size' must be \"large\" or \"small\""},
+        {R"({"font": {}})", "'font': 'size' is needed"},
+        {R"({"font": "small"})", "'font': must be an object"},
+    };
+    for (const auto& [text, said] : cases) {
+        const auto r = read(text);
+        ASSERT_FALSE(r) << text;
+        EXPECT_NE(r.error().message.find("layouts/system_view.json"), std::string::npos)
+            << r.error().message;
+        EXPECT_NE(r.error().message.find(said), std::string::npos)
+            << text << " said: " << r.error().message;
+    }
+}
+
+namespace {
+
+/// A picture of `w` by `h` pixels, every pixel `index` (a palette picture).
+std::shared_ptr<const content::image> flat_picture(int w, int h, std::uint8_t index) {
+    auto image = std::make_shared<content::image>();
+    image->width = w, image->height = h;
+    image->pixels.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), index);
+    return image;
+}
+
+/// What a page draws when drawn once with `font` (and `small` as the cockpit's lettering, if any).
+recording_renderer drawn(screens::system_screen& page, const content::font& font,
+                         const content::font* small = nullptr) {
+    recording_renderer r;
+    input::bindings b = ui::default_bindings();
+    input::input_state in(b);
+    ui::theme theme;
+    ui::screen_context ctx{r, in, font, theme, 9};
+    ctx.cockpit_font = small;
+    page.draw(ctx);
+    return r;
+}
+
+} // namespace
+
+TEST(system_view_layout, draws_the_picture_first_where_the_record_puts_it_and_the_rest_over_it) {
+    world_of_one w({{0, 1}});
+    layout l = screens::original_system_view_layout();
+    l.picture = layout::picture_area{{200, 30, 4, 3}, "systems"};
+    const auto font = test_font();
+    for (const bool given : {true, false}) {
+        auto made = w.page();
+        made->set_layout(l);
+        if (given)
+            made->set_picture(flat_picture(4, 3, 7));
+        auto r = drawn(*made, font);
+        const auto sprite = std::ranges::find_if(
+            r.calls, [](const call& c) { return c.kind == call::what::sprite; });
+        if (!given) {
+            EXPECT_EQ(sprite, r.calls.end()) << "no picture, nothing drawn";
+            continue;
+        }
+        ASSERT_NE(sprite, r.calls.end());
+        EXPECT_EQ(sprite->x, 200);
+        EXPECT_EQ(sprite->y, 30);
+        EXPECT_EQ(sprite->x1, 4);
+        EXPECT_EQ(sprite->y1, 3);
+        // (It comes after the clearing, before the page's words.)
+        EXPECT_EQ(r.calls.front().kind, call::what::clear);
+        EXPECT_LT(sprite - r.calls.begin(), std::ranges::find_if(r.calls, [](const call& c) {
+                                                return c.kind == call::what::text;
+                                            }) - r.calls.begin());
+        // The pixels are the picture's.
+        const auto& shown = r.screen_image();
+        EXPECT_EQ(shown.pixels[static_cast<std::size_t>(31) * 320 + 201], 7);
+    }
+    // A picture given to a page whose layout has no place for one is not drawn.
+    auto plain = w.page();
+    plain->set_picture(flat_picture(4, 3, 7));
+    const auto r = drawn(*plain, font);
+    EXPECT_TRUE(
+        std::ranges::none_of(r.calls, [](const call& c) { return c.kind == call::what::sprite; }));
+}
+
+TEST(system_view_layout, writes_the_description_wrapped_and_cut_to_its_lines) {
+    world_of_one w({});
+    layout l = screens::original_system_view_layout();
+    const std::string text = "aaa bbb ccc ddd eee fff";
+    const auto font = test_font();
+    // (The test font is 4 wide with 1 more between letters: 'aaa bbb' is as wide as 7 glyphs.)
+    for (const auto& [lines, width, want] :
+         std::vector<std::tuple<int, int, std::vector<std::string>>>{
+             {3, 40, {"aaa bbb", "ccc ddd", "eee fff"}},
+             {2, 40, {"aaa bbb", "ccc ddd"}},
+             {1, 400, {"aaa bbb ccc ddd eee fff"}}}) {
+        l.description = layout::description_lines{{20, 100}, width, lines, 11};
+        auto made = w.page();
+        made->set_layout(l);
+        made->set_description(text);
+        const auto r = drawn(*made, font);
+        for (std::size_t i = 0; i < want.size(); ++i)
+            expect_text(r, want[i], 20, 100 + 11 * static_cast<int>(i), ui::theme{}.text);
+        EXPECT_EQ(r.text("eee fff") != nullptr, lines == 3) << "cut after its lines";
+    }
+    // Without a description place, or without the game's line, nothing is written.
+    for (const bool place : {false, true}) {
+        layout k = screens::original_system_view_layout();
+        if (place)
+            k.description = layout::description_lines{{20, 100}, 80, 3, 0};
+        auto made = w.page();
+        made->set_layout(k);
+        if (!place)
+            made->set_description(text);
+        EXPECT_EQ(drawn(*made, font).text("aaa"), nullptr) << place;
+    }
+    // A step of 0 is the context's line height.
+    l.description = layout::description_lines{{20, 100}, 40, 2, 0};
+    auto made = w.page();
+    made->set_layout(l);
+    made->set_description(text);
+    expect_text(drawn(*made, font), "ccc ddd", 20, 109, ui::theme{}.text);
+}
+
+TEST(system_view_layout, the_small_font_sets_the_whole_page_in_the_cockpits_lettering) {
+    world_of_one w({{0, 1}});
+    auto small = test_font();
+    small.height = 3;
+    const auto large = test_font();
+    for (const bool use_small : {false, true}) {
+        layout l = screens::original_system_view_layout();
+        l.description = layout::description_lines{{20, 100}, 200, 1, 0};
+        if (use_small)
+            l.font = layout::body_font::small;
+        auto made = w.page();
+        made->set_layout(l);
+        made->set_description("A word");
+        const auto r = drawn(*made, large, &small);
+        int texts = 0;
+        for (const auto& c : r.calls)
+            if (c.kind == call::what::text) {
+                ++texts;
+                EXPECT_EQ(c.font_height, use_small ? 3 : 5) << c.text;
+            }
+        EXPECT_GT(texts, 8) << "the title, the facts, the description and the menu";
+        // (Without a cockpit font the large one is used.)
+        for (const auto& c : drawn(*made, large).calls)
+            if (c.kind == call::what::text)
+                EXPECT_EQ(c.font_height, 5);
+    }
+}
+
+TEST(system_view_layout,
+     a_packs_pictures_by_system_name_reach_the_page_and_a_missing_one_is_told_once) {
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_system_view_picture";
+    std::filesystem::remove_all(saves);
+    vfs::vfs files;
+    auto source =
+        vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    auto more = std::make_unique<vfs::memory_source>();
+    more->add("layouts/system_view.json",
+              R"({"space": [1280, 720], "picture": {"x": 640, "y": 100, "width": 6, "height": 4,
+                  "folder": "systems"},
+                  "description": {"x": 40, "y": 400, "width": 500, "lines": 2}})");
+    // (A synthetic picture of 6 by 4 pixels for the first system only, in a palette.)
+    content::image tiny;
+    tiny.width = 6, tiny.height = 4;
+    tiny.pixels.assign(24, 9);
+    tiny.pal = content::palette{};
+    auto png = formats::encode_png(tiny);
+    ASSERT_TRUE(png);
+    more->add("pictures/systems/alpha.png", std::move(*png));
+    more->add("content/screen_words.json",
+              R"({"system_page": {"descriptions": ["First light.", "", "Third."]}})");
+    files.mount("mod:pictures", std::move(more));
+    auto loaded = pack::load_pack(files, saves);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& game = *loaded->campaign;
+    ASSERT_TRUE(game.begin_new_game(1));
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(game.make_named("system_view", {})) << "it needs a system";
+    int with = 0, without = 0;
+    for (const auto e : game.world().view<star_system_info>()) {
+        const auto& info = game.world().get<star_system_info>(e);
+        hooks::screen_args args;
+        args.system = e;
+        auto page = game.make_named("system_view", args);
+        auto* view = dynamic_cast<screens::system_screen*>(page.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_EQ(view->description(), info.index == 0   ? "First light."
+                                       : info.index == 1 ? ""
+                                                         : "Third.");
+        if (info.name == "Alpha") {
+            ASSERT_NE(view->picture(), nullptr);
+            EXPECT_EQ(view->picture()->width, 6);
+            EXPECT_EQ(view->picture()->height, 4);
+            ++with;
+        } else {
+            EXPECT_EQ(view->picture(), nullptr) << info.name;
+            ++without;
+        }
+        (void)game.make_named("system_view", args); // (asked again: not told again)
+    }
+    const auto told = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(with, 1);
+    EXPECT_EQ(without, 2);
+    EXPECT_NE(told.find("pictures/systems/beta.png"), std::string::npos) << told;
+    EXPECT_NE(told.find("pictures/systems/gamma.png"), std::string::npos) << told;
+    EXPECT_EQ(told.find("alpha.png"), std::string::npos) << told;
+    EXPECT_EQ(told.find("beta.png"), told.rfind("beta.png")) << "told once";
+}
+
 TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
                      "/docs/modding/schemas/system_view_layout.schema.json");
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 14u);
+    EXPECT_EQ(top.size(), 17u);
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())
@@ -465,12 +725,16 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     EXPECT_EQ(keys("deposits"), (std::vector<std::string>{"across", "columns", "down", "x", "y"}));
     EXPECT_EQ(keys("menu"), (std::vector<std::string>{"step", "width", "x", "y"}));
     EXPECT_EQ(keys("pointer"), (std::vector<std::string>{"step", "width", "x", "y"}));
+    EXPECT_EQ(keys("picture"), (std::vector<std::string>{"folder", "height", "width", "x", "y"}));
+    EXPECT_EQ(keys("description"), (std::vector<std::string>{"lines", "step", "width", "x", "y"}));
+    EXPECT_EQ(keys("font"), (std::vector<std::string>{"size"}));
     EXPECT_EQ(keys("colours"), (std::vector<std::string>{"background", "dim", "frame", "highlight",
                                                          "highlight_text", "text"}));
     // Each key the schema names is one the reader takes (and the reader refuses any other).
     for (const auto& [key, value] : top.items()) {
-        if (key == "space" || key == "shape")
-            continue;
+        if (key == "space" || key == "shape" || key == "picture" || key == "description" ||
+            key == "font")
+            continue; // (the last three have their own test: their keys are needed)
         const auto& props = value.contains("properties")
                                 ? value.at("properties")
                                 : schema.at("$defs").at("place").at("properties");

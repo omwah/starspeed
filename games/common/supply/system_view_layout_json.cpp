@@ -132,6 +132,57 @@ public:
                entry("highlight_text", out.highlight_text) && entry("frame", out.frame);
     }
 
+    /// Reads `{"x", "y", "width", "height", "folder"}` at `picture`.
+    bool picture(const json& from, layout& l) {
+        const auto at = from.find("picture");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'picture'";
+        layout::picture_area out;
+        if (!in_.keys(*at, {"x", "y", "width", "height", "folder"}, w) ||
+            !in_.number(*at, "x", 0, most, out.area.x, w, true) ||
+            !in_.number(*at, "y", 0, most, out.area.y, w, true) ||
+            !in_.number(*at, "width", 1, most, out.area.w, w, true) ||
+            !in_.number(*at, "height", 1, most, out.area.h, w, true) ||
+            !in_.words(*at, "folder", out.folder, w, true, true))
+            return false;
+        l.picture = std::move(out);
+        return true;
+    }
+
+    /// Reads `{"x", "y", "width", "lines", "step"}` at `description`.
+    bool description(const json& from, layout& l) {
+        const auto at = from.find("description");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'description'";
+        layout::description_lines out;
+        if (!in_.keys(*at, {"x", "y", "width", "lines", "step"}, w) ||
+            !in_.number(*at, "x", 0, most, out.at.x, w, true) ||
+            !in_.number(*at, "y", 0, most, out.at.y, w, true) ||
+            !in_.number(*at, "width", 1, most, out.width, w, true) ||
+            !in_.number(*at, "lines", 1, 16, out.lines, w) ||
+            !in_.number(*at, "step", 0, most, out.step, w))
+            return false;
+        l.description = out;
+        return true;
+    }
+
+    /// Reads `{"size": "large" | "small"}` at `font`.
+    bool font(const json& from, layout& l) {
+        const auto at = from.find("font");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'font'";
+        std::string size;
+        if (!in_.keys(*at, {"size"}, w) || !in_.words(*at, "size", size, w, true))
+            return false;
+        if (size != "large" && size != "small")
+            return in_.fail(w, "'size' must be \"large\" or \"small\"");
+        l.font = size == "small" ? layout::body_font::small : layout::body_font::large;
+        return true;
+    }
+
     /// Whether everything placed lies inside the space.
     bool fits(const layout& l) {
         const int w = l.space.width, h = l.space.height;
@@ -144,6 +195,17 @@ public:
             return ok || in_.fail(quoted(key), "goes beyond the space (" + std::to_string(w) +
                                                    " by " + std::to_string(h) + ")");
         };
+        if (l.picture) {
+            const auto& a = l.picture->area;
+            if (!within(a.x + a.w <= w && a.y + a.h <= h, "picture"))
+                return false;
+        }
+        if (l.description) {
+            if (!inside(l.description->at, "description") ||
+                !within(l.description->at.x + l.description->width <= w && l.description->step < h,
+                        "description"))
+                return false;
+        }
         return within(l.title.x + l.title.width <= w && l.title.y < h, "title") &&
                within(l.frame.x + l.frame.w <= w && l.frame.y + l.frame.h <= h, "frame") &&
                inside(l.owner, "owner") && inside(l.status, "status") &&
@@ -178,7 +240,7 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
     const bool ok = in.keys(doc,
                             {"space", "shape", "title", "frame", "owner", "status", "position",
                              "deposits_heading", "deposits", "nothing", "message", "menu",
-                             "pointer", "colours"},
+                             "pointer", "colours", "picture", "description", "font"},
                             "") &&
                     in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
                     r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
@@ -186,7 +248,8 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
                     r.place(doc, "deposits_heading", l.deposits_heading) &&
                     r.deposits(doc, l.deposits) && r.place(doc, "nothing", l.nothing) &&
                     r.place(doc, "message", l.message) && r.menu(doc, l.menu) &&
-                    r.pointer(doc, l) && r.colours(doc, l.colours) && r.fits(l);
+                    r.pointer(doc, l) && r.colours(doc, l.colours) && r.picture(doc, l) &&
+                    r.description(doc, l) && r.font(doc, l) && r.fits(l);
     if (!ok)
         return std::unexpected(in.error());
     return l;

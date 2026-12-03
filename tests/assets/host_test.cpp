@@ -402,6 +402,7 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     }
     EXPECT_FALSE(catalog.make(**host, "no_such_screen", {}));
     EXPECT_FALSE(catalog.make(**host, "system_page", {})) << "it needs a system";
+    EXPECT_FALSE(catalog.make(**host, "system_view", {})) << "it needs a system";
     games::hooks::screen_args args;
     args.texts["table"] = "no_such_table";
     args.numbers["species"] = 2;
@@ -412,7 +413,7 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     game->world().destroy(gone);
     args = {};
     args.system = gone;
-    for (const char* name : {"system_page", "cockpit", "docking"})
+    for (const char* name : {"system_page", "system_view", "cockpit", "docking"})
         EXPECT_FALSE(catalog.make(**host, name, args)) << name;
 
     // The engine room by name opens on what the hold has.

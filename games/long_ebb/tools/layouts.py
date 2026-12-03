@@ -251,12 +251,14 @@ def engine_room():
 
 def system_view():
     """The system page, in 1920 x 1080 units (places.py gives them in 960 x 540): the name across the
-    top, the frame of what is known of the place (owner, kind, position, the deposits in two columns,
-    what mining said) and the menu under it. The page is drawn by the program's toolkit in the
+    top, at the left the frame of what is known of the place (owner, kind, position, the deposits in one
+    column, what mining said, the game's description of the system), at the right the system's picture
+    and the menu under it. The page is drawn by the program's toolkit in the
     toolkit's palette entries (the chart's)."""
     s = places.SYSTEM
     x, y, w, h = s["frame"]
     mx, my, mw, mstep = s["menu"]
+    dx, dy, dw, dl, dstep = s["description"]
     return {
         "space": [1920, 1080],
         "shape": "square",
@@ -266,13 +268,16 @@ def system_view():
         "status": {"x": d(s["words_x"]), "y": d(s["status_y"])},
         "position": {"x": d(s["words_x"]), "y": d(s["position_y"])},
         "deposits_heading": {"x": d(s["words_x"]), "y": d(s["heading_y"])},
-        "deposits": {"x": d(s["deposit_x"]), "y": d(s["deposit_y"]), "columns": 2,
-                     "across": d(s["deposit_across"]), "down": d(s["deposit_down"])},
+        "deposits": {"x": d(s["deposit_x"]), "y": d(s["deposit_y"]), "columns": 1,
+                     "across": 0, "down": d(s["deposit_down"])},
         "nothing": {"x": d(s["deposit_x"]), "y": d(s["deposit_y"])},
         "message": {"x": d(s["words_x"]), "y": d(s["message_y"])},
         "menu": {"x": d(mx), "y": d(my), "width": d(mw), "step": d(mstep)},
         "pointer": True,
         "colours": {"text": 250, "highlight": 252, "frame": 247},
+        "picture": {"x": s["picture"][0], "y": s["picture"][1], "width": s["picture"][2],
+                    "height": s["picture"][3], "folder": s["picture_folder"]},
+        "description": {"x": d(dx), "y": d(dy), "width": d(dw), "lines": dl, "step": d(dstep)},
     }
 
 

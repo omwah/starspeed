@@ -65,6 +65,9 @@ struct system_page_words {
     std::vector<std::string> menu;
     /// What mining says: a deposit mined, no pods, nothing left to mine, mining not possible here.
     std::vector<std::string> messages;
+    /// What the game says of each system under its facts, by the system's index (a system without
+    /// one, or with an empty one, has no description). At most 256.
+    std::vector<std::string> descriptions;
 };
 
 struct screen_words {

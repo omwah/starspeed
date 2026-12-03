@@ -68,6 +68,39 @@
         "step": {"$ref": "#/$defs/coordinate"}
       }
     },
+    "picture": {
+      "description": "A picture of the system: the rectangle x, y, width, height of the page in which the pack's picture `pictures/<folder>/<the system's name in lower case>.png` is drawn. A picture that is not there is not drawn. Left out (the original games'): no picture.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height", "folder"],
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "height": {"$ref": "#/$defs/size"},
+        "folder": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"}
+      }
+    },
+    "description": {
+      "description": "The game's line for the system (`descriptions` in the `system_page` words), word-wrapped to `width` units from x, y, at most `lines` lines (default 1) of `step` units (0: the font's line height). Left out (the original games'): none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width"],
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 16},
+        "step": {"$ref": "#/$defs/coordinate"}
+      }
+    },
+    "font": {
+      "description": "Which of the game's body fonts the page is set in: `large` (the original games') or `small` (the lettering of the cockpit's messages).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size"],
+      "properties": {"size": {"enum": ["large", "small"]}}
+    },
     "colours": {
       "description": "Palette entries by what they colour; one left out is the toolkit's own.",
       "type": "object",

@@ -141,6 +141,15 @@ public:
     /// Lays the page out by `layout` (the original games' by default).
     void set_layout(const system_view_layout& layout) { layout_ = layout; }
     const system_view_layout& layout_record() const { return layout_; }
+    /// The picture of this system, drawn where the layout's `picture` puts it (null: none).
+    void set_picture(std::shared_ptr<const content::image> picture) {
+        picture_ = std::move(picture);
+    }
+    const content::image* picture() const { return picture_.get(); }
+    /// What the game says of this system, drawn where the layout's `description` puts it,
+    /// word-wrapped (empty: nothing).
+    void set_description(std::string text) { description_ = std::move(text); }
+    const std::string& description() const { return description_; }
     /// The page's words; each one left empty (or beyond its list) is the original games' own. Set
     /// before the page is first drawn (the menu's lines are made from them).
     void set_words(const supply::system_page_words& words);
@@ -173,6 +182,8 @@ private:
     int owner_ = 0;
     std::string status_;
     supply::system_page_words words_;
+    std::shared_ptr<const content::image> picture_;
+    std::string description_;
     /// The word at `index` of `list`, or `fallback` where the list has none or it is empty.
     static std::string word(const std::vector<std::string>& list, std::size_t index,
                             std::string_view fallback);

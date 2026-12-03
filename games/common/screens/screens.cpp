@@ -333,13 +333,25 @@ void system_screen::draw(screen_context& ctx) {
     take(c.highlight, L.colours.highlight);
     take(c.highlight_text, L.colours.highlight_text);
     take(c.frame, L.colours.frame);
+    // The page's body font: the large one, or the small one of the cockpit's messages.
+    const content::font& font = L.font == system_view_layout::body_font::small && ctx.cockpit_font
+                                    ? *ctx.cockpit_font
+                                    : ctx.font;
+    const auto draw_in = [&](int x, int y, std::string_view text, render::color_index colour) {
+        render::text_style st;
+        st.fg = colour;
+        r.draw_text({}, font, st, x, y, text);
+    };
     const auto at = [&](const system_view_layout::place& p, std::string_view text,
-                        render::color_index colour) { draw_text(ctx, p.x, p.y, text, colour); };
+                        render::color_index colour) { draw_in(p.x, p.y, text, colour); };
 
     r.clear(0, c.background);
-    const int name_w = r.text_width(ctx.font, s.name);
-    draw_text(ctx, std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
-              c.highlight);
+    // (A picture is drawn first, so that nothing the layout puts over it is hidden.)
+    if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
+        r.draw_sprite({}, L.picture->area.x, L.picture->area.y, *picture_);
+    const int name_w = r.text_width(font, s.name);
+    draw_in(std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
+            c.highlight);
     ui::draw_frame(r, {}, L.frame, c.frame);
     at(L.owner, (words_.owner.empty() ? "OWNER: " : words_.owner) + owner_name(s.species), c.text);
     // (The kinds of place are listed home, colony, uninhabited.)
@@ -359,21 +371,32 @@ void system_screen::draw(screen_context& ctx) {
     for (std::size_t i = 0; i < occ.slots.size(); ++i) {
         if (occ.slots[i] == 0xFF)
             continue;
-        draw_text(ctx, grid.first.x + (row % columns) * grid.across,
-                  grid.first.y + (row / columns) * grid.down,
-                  word(words_.deposit_kinds, static_cast<std::size_t>(occ.slots[i] & 0xF),
-                       "TYPE " + std::to_string(occ.slots[i] & 0xF)) +
-                      ((occ.slots[i] & 0x10)
-                           ? (words_.mined_mark.empty() ? " (MINED)" : words_.mined_mark)
-                           : ""),
-                  c.text);
+        draw_in(grid.first.x + (row % columns) * grid.across,
+                grid.first.y + (row / columns) * grid.down,
+                word(words_.deposit_kinds, static_cast<std::size_t>(occ.slots[i] & 0xF),
+                     "TYPE " + std::to_string(occ.slots[i] & 0xF)) +
+                    ((occ.slots[i] & 0x10)
+                         ? (words_.mined_mark.empty() ? " (MINED)" : words_.mined_mark)
+                         : ""),
+                c.text);
         ++row;
     }
     if (row == 0)
         at(L.nothing, words_.nothing.empty() ? "NOTHING" : words_.nothing, c.dim);
     if (!status_.empty())
         at(L.message, status_, c.highlight);
-    menu_.draw(r, {}, ctx.font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
+    if (L.description && !description_.empty()) {
+        const auto& d = *L.description;
+        const int step = d.step > 0 ? d.step : ctx.line_height;
+        int line = 0;
+        for (const auto& text : ui::wrap_text(r, font, description_, d.width)) {
+            if (line >= d.lines)
+                break;
+            draw_in(d.at.x, d.at.y + line * step, text, c.text);
+            ++line;
+        }
+    }
+    menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
                L.menu.step > 0 ? L.menu.step : ctx.line_height);
 }
 

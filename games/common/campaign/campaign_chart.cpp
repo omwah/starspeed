@@ -4,7 +4,10 @@
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
+#include <cstdio>
+#include <string>
 
 namespace starspeed::games::common {
 
@@ -706,6 +709,23 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     if (content_) {
         page->set_layout(content_->system_view());
         page->set_words(content_->screens().system_page);
+        const auto& info = world_.get<star_system_info>(system);
+        const auto& descriptions = content_->screens().system_page.descriptions;
+        if (static_cast<std::size_t>(info.index) < descriptions.size())
+            page->set_description(descriptions[static_cast<std::size_t>(info.index)]);
+        if (const auto& area = content_->system_view().picture) {
+            std::string name = info.name;
+            std::ranges::transform(name, name.begin(), [](unsigned char ch) {
+                return static_cast<char>(std::tolower(ch));
+            });
+            name = area->folder + "/" + name;
+            auto picture = content_->picture(name);
+            if (picture)
+                page->set_picture(std::move(picture));
+            else if (missing_pictures_.insert(name).second)
+                std::fprintf(stderr, "the system page has no picture pictures/%s.png\n",
+                             name.c_str());
+        }
     }
     return page;
 }

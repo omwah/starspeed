@@ -212,4 +212,22 @@ TEST(game_words, the_system_page_has_places_for_so_many_words_and_no_more) {
         EXPECT_NE(result.error().message.find("system_page"), std::string::npos)
             << result.error().message;
     }
+    // The descriptions are by system, so many are allowed, up to a bound.
+    std::string list = R"({"system_page": {"descriptions": [)";
+    for (int i = 0; i < 257; ++i)
+        list += std::string(i ? ", " : "") + "\"d\"";
+    for (const bool over : {false, true}) {
+        auto text = list + "]}}";
+        if (!over)
+            text.erase(text.rfind(", \"d\""), 5);
+        auto files = with_screen_words(text.c_str());
+        games::supply::screen_words words;
+        const auto result = games::supply::apply_word_changes(files, words);
+        EXPECT_EQ(static_cast<bool>(result), !over) << over;
+        if (over)
+            EXPECT_NE(result.error().message.find("system_page.descriptions"), std::string::npos)
+                << result.error().message;
+        else
+            EXPECT_EQ(words.system_page.descriptions.size(), 256u);
+    }
 }

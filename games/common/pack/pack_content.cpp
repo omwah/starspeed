@@ -434,7 +434,7 @@ public:
     screens::window_pages_layout window_pages() const override { return window_pages_; }
 
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
-        if (!safe(name))
+        if (!safe_path(name))
             return nullptr;
         const auto file = files_.read("pictures/" + std::string(name) + ".png");
         if (!file)

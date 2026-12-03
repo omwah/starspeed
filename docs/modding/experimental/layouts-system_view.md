@@ -34,6 +34,9 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `message` | what mining said | 20, 132 |
 | `menu` | the first line's words at `x`, `y`; each line `width` across, its bar two units left of the words and one up; the lines `step` apart (0: the font's line height) | 30, 150, 120, 0 |
 | `pointer` | where the pointer is at home on the menu's lines: `true` for the lines' bars, or `x`, `y` (the first line's area), `width` and `step` (0: the font's line height), a key left out following the menu; see below | none |
+| `picture` | a picture of the system: the rectangle `x`, `y`, `width`, `height` of the page, and the `folder` of the pack's pictures; see below | none |
+| `description` | the game's line for the system, word-wrapped across `width` units from `x`, `y`, at most `lines` lines (1 to 16, default 1), `step` apart (0: the font's line height); see below | none |
+| `font` | `{"size": "large"}` or `{"size": "small"}`: which of the game's two body fonts the whole page is set in (the large one, or the small lettering of the cockpit's messages) | large |
 | `colours` | palette entries for `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
 
 **The pointer.** Unless the record has `pointer`, the page has no places for it: its menu is moved through with the keys,
@@ -45,7 +48,23 @@ chosen by the pointer either. `{"x": 960, "y": 590, "width": 240, "step": 20}` p
 work as before in either case. The areas must lie inside the space, as the menu must. Places and the pointer are in
 the page's units, whatever size the picture is shown at.
 
-Its words are the game's own and are not part of the layout.
+**The picture.** With `picture` the page draws, in the rectangle, the picture `pictures/<folder>/<the system's name in
+lower case>.png` of the pack: an indexed PNG on the game's palette (index 0 shows what is behind it), drawn first so that
+the page's words and frame lie over it, at the size of its own pixels (so a picture meant to fill the rectangle is made
+`width` by `height` units' worth of pixels). `folder` is one plain name (letters, digits, `.`, `-`, `_`). A system whose
+file is not there (or whose name is not a plain file name) is drawn without a picture, and the game says so once on its
+error output. The rectangle must lie inside the space; the layout does not keep the words off the picture, so a game
+places the two apart.
+
+**The description.** With `description` the page writes, under the places above, the line the game's words give for the
+system: `descriptions` in `system_page`, by the system's number in its cluster; a system with no such line, or an empty
+one, has nothing written. The line is broken at spaces to `width` units and cut after `lines` lines.
+
+Its other words are the game's own and are not part of the layout.
+
+Open this page by itself from a game's flow with the screen name `system_view` and a system (`.system`); see
+[game flow](game-flow.md). The name is in the catalogue beside `system_page` (the chart with the system's
+information up), belongs to the `chart` subsystem and needs cluster 1.
 
 ## The page's words
 
@@ -63,4 +82,5 @@ original games' word. The [schema](../schemas/screen_words.schema.json) lists ev
 | `nothing` | what is written when the place has no deposit | `NOTHING` |
 | `menu` | up to six: what stands before the owner's name on the talking and trading lines, then the mining, flying, ship and leaving lines | `TALK TO `, `TRADE WITH `, `MINE A DEPOSIT`, `FLY`, `VIEW SHIP`, `LEAVE` |
 | `species_names` (beside `system_page`, in the same file) | up to 64: what every screen of a pack calls the species, from the first alien (species 2) on | `SPECIES n` |
+| `descriptions` | up to 256: what the page says of each system under its facts (when the layout has a `description`), by the system's number in its cluster | none |
 | `messages` | up to four: what mining says when it mines, has no pod, has nothing left, and cannot mine here | `MINED TYPE n, n PODS LEFT`, `NO PODS LEFT`, `NOTHING LEFT TO MINE`, `CANNOT MINE HERE` |

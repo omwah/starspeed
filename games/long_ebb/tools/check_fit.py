@@ -70,12 +70,15 @@ def main():
     owners = list(names["species"].values()) + [page["nobody"]]
     frame_x, _, frame_w, _ = places.SYSTEM["frame"]
     line_room = frame_x + frame_w - places.SYSTEM["words_x"] - 24
+    _, _, desc_w, desc_lines, _ = places.SYSTEM["description"]
     check("system page owner, kind and position", large,
           [page["owner"] + o for o in owners] + [page["status"] + k for k in page["kinds"]] +
           [page["position"] + "999, 999, 999", page["deposits"], page["nothing"]], line_room, 2)
     check("system page message", large, page["messages"], line_room, 2)
     check("system page deposit", large, [k + page["mined_mark"] for k in page["deposit_kinds"]],
-          places.SYSTEM["deposit_across"] - 24, 2)
+          line_room - 18, 2)
+    descriptions = json.load(open(os.path.join(root, "words", "screens.json")))["systems"]
+    check("system page description (a line of three)", large, descriptions, desc_w * desc_lines, 2)
     check("system page menu line", large,
           [page["menu"][0] + o for o in owners] + [page["menu"][1] + o for o in owners] + page["menu"][2:],
           places.SYSTEM["menu"][2] - 4, 2)

@@ -2,6 +2,7 @@
 // species and prices of its files, the rules of its script and module that replace the original
 // games', the trade page and the engine room opened with the new ship, and what the game still
 // inherits.
+#include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
@@ -27,6 +28,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -893,73 +895,169 @@ TEST(long_ebb_rules, a_journeys_end_shows_the_system_page_laid_out_in_the_games_
     EXPECT_EQ(*strings.find("species.name.3"), "Warden");
 }
 
-TEST(long_ebb_rules, the_system_page_keeps_its_words_inside_its_frame_and_clear_of_one_another) {
+TEST(long_ebb_rules,
+     the_system_page_keeps_its_words_its_picture_and_its_menu_clear_of_one_another) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto file = nlohmann::json::parse(text_of("layouts/system_view.json"));
     ASSERT_EQ(file.at("space"), (nlohmann::json{1920, 1080}));
-    const auto& frame = file.at("frame");
-    const int frame_left = frame.at("x").get<int>(), frame_top = frame.at("y").get<int>(),
-              frame_right = frame_left + frame.at("width").get<int>(),
-              frame_bottom = frame_top + frame.at("height").get<int>();
+    struct box {
+        int left, top, right, bottom; ///< right and bottom are one past the last pixel
+        bool meets(const box& o) const {
+            return left < o.right && o.left < right && top < o.bottom && o.top < bottom;
+        }
+        bool holds(int x, int y) const { return x >= left && x < right && y >= top && y < bottom; }
+    };
+    const auto box_of = [](const nlohmann::json& r) {
+        const int x = r.at("x").get<int>(), y = r.at("y").get<int>();
+        return box{x, y, x + r.at("width").get<int>(), y + r.at("height").get<int>()};
+    };
+    const auto& picture_record = file.at("picture");
+    const box frame = box_of(file.at("frame")), picture = box_of(picture_record);
+    EXPECT_EQ(picture.left, 960);
+    EXPECT_EQ(picture.top, 144);
+    EXPECT_EQ(picture.right - picture.left, 864) << "the pictures are made 864 by 552";
+    EXPECT_EQ(picture.bottom - picture.top, 552);
+    EXPECT_LE(picture.right, 1920);
+    EXPECT_LE(picture.bottom, 1080);
+    EXPECT_EQ(picture_record.at("folder"), "systems");
+    // The text is at the left (the frame ends by 900), the picture at the right of it.
+    EXPECT_LE(frame.right, 900);
+    EXPECT_FALSE(frame.meets(picture)) << "the frame lies clear of the picture";
     const auto& menu = file.at("menu");
     const int menu_left = menu.at("x").get<int>(), menu_top = menu.at("y").get<int>(),
               menu_step = menu.at("step").get<int>(), menu_width = menu.at("width").get<int>();
+    const int line = [&] {
+        started_game game("starspeed_long_ebb_rules_page_line");
+        EXPECT_TRUE(game.begin());
+        return game.run.game->font().height;
+    }();
+    // (The menu's bars: two units left of the words and one up, six lines of the step.)
+    const box menu_box{menu_left - 2, menu_top - 1, menu_left + menu_width,
+                       menu_top + 5 * menu_step + line + 4};
+    EXPECT_FALSE(menu_box.meets(picture)) << "the menu lies clear of the picture";
+    EXPECT_FALSE(menu_box.meets(frame)) << "and of the frame";
+    EXPECT_LE(menu_box.right, 1920);
+    EXPECT_LE(menu_box.bottom, 1080);
+    // The rows of words are further apart than the font is high, so no line lies on another, and
+    // the description's lines come under the message, inside the frame.
+    std::vector<int> rows;
+    for (const char* name :
+         {"owner", "status", "position", "deposits_heading", "deposits", "message", "description"})
+        rows.push_back(file.at(name).at("y").get<int>());
+    for (std::size_t i = 1; i < rows.size(); ++i)
+        EXPECT_GE(rows[i] - rows[i - 1], line) << "row " << i;
+    const auto& deposits = file.at("deposits");
+    EXPECT_EQ(deposits.at("columns"), 1) << "the deposits are in one column";
+    EXPECT_GE(deposits.at("down").get<int>(), line);
+    // (The five rows of Lowwater's deposits end before the message.)
+    EXPECT_LE(deposits.at("y").get<int>() + 4 * deposits.at("down").get<int>() + line,
+              file.at("message").at("y").get<int>());
+    const auto& description = file.at("description");
+    const int description_step = description.at("step").get<int>();
+    EXPECT_GE(description_step, line);
+    EXPECT_LE(description.at("y").get<int>() +
+                  (description.at("lines").get<int>() - 1) * description_step + line,
+              frame.bottom);
+    EXPECT_LE(description.at("x").get<int>() + description.at("width").get<int>(), frame.right);
+    EXPECT_GE(menu_step, line);
+
     for (const int index : {0, 3, 6}) {
         started_game game(("starspeed_long_ebb_rules_page_fit_" + std::to_string(index)).c_str());
         ASSERT_TRUE(game.begin());
         auto* const page = page_at(game, index);
         ASSERT_NE(page, nullptr);
-        // The rows of words are further apart than the font is high, so no line lies on another.
-        const int line = game.run.game->font().height;
-        std::vector<int> rows;
-        for (const char* name :
-             {"owner", "status", "position", "deposits_heading", "deposits", "message"})
-            rows.push_back(file.at(name).at("y").get<int>());
-        for (std::size_t i = 1; i < rows.size(); ++i)
-            EXPECT_GE(rows[i] - rows[i - 1], line) << "row " << i;
-        EXPECT_GE(file.at("deposits").at("down").get<int>(), line);
-        EXPECT_GE(menu_step, line);
+        EXPECT_FALSE(page->description().empty()) << "the game says something of every system";
         // (One deposit mined, so that the page says what mining did and marks the deposit.)
         hold_of(game).pods = 1;
         mine_once(game, *page);
         game.walk->run_ticks(1);
-        const auto& picture = game.run.session->draw();
-        ASSERT_EQ(picture.width, 1920);
-        ASSERT_EQ(picture.format, content::pixel_format::rgba8);
-        const auto ink = [&](int x, int y) {
+        // The words and the menu are drawn without a picture: nothing of them is in its place.
+        page->set_picture(nullptr);
+        const auto& picture_less = game.run.session->draw();
+        ASSERT_EQ(picture_less.width, 1920);
+        ASSERT_EQ(picture_less.format, content::pixel_format::rgba8);
+        const auto ink_in = [](const content::image& shown, int x, int y) {
             const auto* at =
-                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
-                                4];
-            const auto* corner = picture.pixels.data();
+                &shown.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
+                              4];
+            const auto* corner = shown.pixels.data();
             return at[0] != corner[0] || at[1] != corner[1] || at[2] != corner[2];
         };
         const std::string where = " on the system at " + std::to_string(index);
-        int in_frame_left = 1920, in_frame_right = 0;
+        int in_frame_left = 1920, in_frame_right = 0, description_ink = 0;
         for (int y = 0; y < 1080; ++y)
             for (int x = 0; x < 1920; ++x) {
-                if (!ink(x, y))
+                if (!ink_in(picture_less, x, y))
                     continue;
-                if (y < frame_top - 1)
-                    continue;            // (the name above the frame)
-                if (y <= frame_bottom) { // (the frame, and the words inside it)
-                    if (x > frame_left + 1 && x < frame_right - 1 && y > frame_top + 1 &&
-                        y < frame_bottom - 1) {
-                        in_frame_left = std::min(in_frame_left, x);
-                        in_frame_right = std::max(in_frame_right, x);
-                    } else {
-                        EXPECT_TRUE(x >= frame_left - 1 && x <= frame_right + 1) << where;
-                    }
-                } else { // (below the frame: the menu's lines, in the menu's bar and rows)
-                    EXPECT_GE(x, menu_left - 2) << where;
-                    EXPECT_LT(x, menu_left + menu_width) << where;
-                    EXPECT_GE(y, menu_top - 1) << where;
-                    EXPECT_LT(y, menu_top + 5 * menu_step + line + 4) << where;
+                if (y < frame.top - 1)
+                    continue; // (the name above the frame)
+                if (picture.holds(x, y)) {
+                    ADD_FAILURE() << "words over the picture at " << x << ", " << y << where;
+                    return;
+                }
+                if (menu_box.holds(x, y))
+                    continue;
+                // (The frame's own lines are one unit wide, on its edge.)
+                const box inner{frame.left + 2, frame.top + 2, frame.right - 2, frame.bottom - 2};
+                const box outer{frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1};
+                if (!outer.holds(x, y)) {
+                    ADD_FAILURE() << "ink outside the frame, picture and menu at " << x << ", " << y
+                                  << where;
+                    return;
+                }
+                if (inner.holds(x, y)) {
+                    in_frame_left = std::min(in_frame_left, x);
+                    in_frame_right = std::max(in_frame_right, x);
+                    if (y >= description.at("y").get<int>())
+                        ++description_ink;
                 }
             }
         // The words inside the frame start inside it, and end before its right edge.
-        EXPECT_GT(in_frame_left, frame_left + 20) << where;
-        EXPECT_LT(in_frame_right, frame_right - 20) << where;
+        EXPECT_GT(in_frame_left, frame.left + 20) << where;
+        EXPECT_LT(in_frame_right, frame.right - 20) << where;
+        EXPECT_GT(description_ink, 100) << "the description is drawn" << where;
+
+        // A picture of the size the game's pictures are shows in its rectangle and no further.
+        auto grey = std::make_shared<content::image>();
+        grey->width = 864, grey->height = 552;
+        grey->pixels.assign(864u * 552u, 250);
+        page->set_picture(grey);
+        const auto& pictured = game.run.session->draw();
+        EXPECT_TRUE(ink_in(pictured, picture.left, picture.top)) << where;
+        EXPECT_TRUE(ink_in(pictured, picture.right - 1, picture.bottom - 1)) << where;
+        EXPECT_FALSE(ink_in(pictured, picture.left - 1, picture.top)) << where;
+        EXPECT_FALSE(ink_in(pictured, picture.right, picture.bottom - 1)) << where;
+        EXPECT_FALSE(ink_in(pictured, picture.left, picture.bottom)) << where;
+        EXPECT_FALSE(ink_in(pictured, picture.left, picture.top - 1)) << where;
     }
+}
+
+TEST(long_ebb_rules,
+     the_pictures_of_the_systems_are_the_size_the_page_has_for_them_where_they_exist) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto file = nlohmann::json::parse(text_of("layouts/system_view.json"));
+    const auto& area = file.at("picture");
+    const auto screens = nlohmann::json::parse(text_of("words/screens.json"));
+    int found = 0;
+    for (const auto& name : screens.at("names").at("systems")) {
+        std::string lower = name.get<std::string>();
+        std::ranges::transform(lower, lower.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        const auto path = std::filesystem::path(game_dir) / "pictures" /
+                          area.at("folder").get<std::string>() / (lower + ".png");
+        if (!std::filesystem::exists(path))
+            continue; // (the artist's pictures are not all in yet)
+        ++found;
+        const auto bytes = file_text(path);
+        const auto image = formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        ASSERT_TRUE(image) << path;
+        EXPECT_EQ(image->format, content::pixel_format::indexed8) << path;
+        EXPECT_EQ(image->width, area.at("width").get<int>()) << path;
+        EXPECT_EQ(image->height, area.at("height").get<int>()) << path;
+    }
+    if (found == 0)
+        GTEST_SKIP() << "no picture of a system is made yet";
 }
 
 TEST(long_ebb_rules, mining_at_lowwater_gives_one_ballast_ice_for_a_pod_and_a_deposit) {

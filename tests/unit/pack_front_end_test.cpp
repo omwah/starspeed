@@ -241,7 +241,7 @@ TEST(pack_front_end, its_catalogue_withholds_the_screens_its_content_cannot_make
     pack_run run(fresh_dir("starspeed_pack_front_catalog_test"));
     ASSERT_TRUE(run.start());
     auto& catalog = *ext::service_ref<games::hooks::screen_catalog>(run.host->services());
-    EXPECT_EQ(catalog.names(), (std::vector<std::string>{"chart", "system_page"}));
+    EXPECT_EQ(catalog.names(), (std::vector<std::string>{"chart", "system_page", "system_view"}));
     ASSERT_TRUE(run.game->begin_new_game(1));
     const auto before = run.reads.size();
     for (const char* name : {"cockpit", "practice_fight", "talk", "trade", "engine_room", "ending",
@@ -264,7 +264,7 @@ TEST(pack_front_end, its_catalogue_withholds_even_when_asked_before_the_front_en
     };
     ASSERT_TRUE(run.start());
     EXPECT_FALSE(made);
-    EXPECT_EQ(names, (std::vector<std::string>{"chart", "system_page"}));
+    EXPECT_EQ(names, (std::vector<std::string>{"chart", "system_page", "system_view"}));
 }
 
 TEST(pack_front_end, the_list_of_saved_games_shows_the_newest_thirty_two) {
@@ -331,8 +331,8 @@ TEST(pack_front_end, a_menu_line_opens_only_a_screen_it_can_and_the_settings_onl
 TEST(pack_front_end, the_screens_a_menu_may_open_need_no_system_or_species) {
     EXPECT_TRUE(games::pack::opens_from_a_menu("credits"));
     EXPECT_TRUE(games::pack::opens_from_a_menu("practice_fight"));
-    for (const char* name : {"chart", "system_page", "cockpit", "docking", "talk", "trade",
-                             "engine_room", "ending", "status_page", "no_such_screen"})
+    for (const char* name : {"chart", "system_page", "system_view", "cockpit", "docking", "talk",
+                             "trade", "engine_room", "ending", "status_page", "no_such_screen"})
         EXPECT_FALSE(games::pack::opens_from_a_menu(name)) << name;
 }
 

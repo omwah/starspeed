@@ -113,22 +113,26 @@ TALK = {
     "figure": (320, 10, 320, 320),
 }
 
-# The system page, which the program draws with no picture: where its words start, the frame round them
-# (x, y, width, height), the deposits in two columns and the menu (x, y, width, step) under the frame.
+# The system page: the words in a frame at the left (x up to 900 in 1920 units), the deposits in one column, and
+# at the right the system's picture (x, y, width, height in 1920 units: the artist's pictures/systems/<name>.png are
+# made exactly this size) with the menu (x, y, width, step) under it. The description comes under the frame's
+# facts (x, y, width, lines, step), inside the frame.
 SYSTEM = {
     "title_y": 24,
-    "frame": (36, 60, 888, 300),
+    "frame": (36, 60, 414, 344),
     "words_x": 60,
     "owner_y": 84,
-    "status_y": 114,
-    "position_y": 144,
-    "heading_y": 186,
+    "status_y": 106,
+    "position_y": 128,
+    "heading_y": 156,
     "deposit_x": 78,
-    "deposit_y": 216,
-    "deposit_across": 420,
-    "deposit_down": 27,
-    "message_y": 324,
-    "menu": (384, 384, 192, 22),
+    "deposit_y": 180,
+    "deposit_down": 22,
+    "message_y": 300,
+    "description": (60, 332, 366, 3, 20),
+    "menu": (484, 372, 192, 22),
+    "picture": (960, 144, 864, 552),  # (in 1920 units already)
+    "picture_folder": "systems",
 }
 
 ENDING = {"sail_cut": (0, 0, 600, 540), "page": (160, 110, 640), "narration": (160, 400, 640)}

@@ -167,7 +167,8 @@
         "deposit_kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
         "mined_mark": {"type": "string"},
         "menu": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
-        "messages": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
+        "messages": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+        "descriptions": {"type": "array", "items": {"type": "string"}, "maxItems": 256}
       },
       "additionalProperties": false
     }

@@ -12,8 +12,8 @@
  "frame": {
   "x": 72,
   "y": 120,
-  "width": 1776,
-  "height": 600
+  "width": 828,
+  "height": 688
  },
  "owner": {
   "x": 120,
@@ -21,34 +21,34 @@
  },
  "status": {
   "x": 120,
-  "y": 228
+  "y": 212
  },
  "position": {
   "x": 120,
-  "y": 288
+  "y": 256
  },
  "deposits_heading": {
   "x": 120,
-  "y": 372
+  "y": 312
  },
  "deposits": {
   "x": 156,
-  "y": 432,
-  "columns": 2,
-  "across": 840,
-  "down": 54
+  "y": 360,
+  "columns": 1,
+  "across": 0,
+  "down": 44
  },
  "nothing": {
   "x": 156,
-  "y": 432
+  "y": 360
  },
  "message": {
   "x": 120,
-  "y": 648
+  "y": 600
  },
  "menu": {
-  "x": 768,
-  "y": 768,
+  "x": 968,
+  "y": 744,
   "width": 384,
   "step": 44
  },
@@ -57,5 +57,19 @@
   "text": 250,
   "highlight": 252,
   "frame": 247
+ },
+ "picture": {
+  "x": 960,
+  "y": 144,
+  "width": 864,
+  "height": 552,
+  "folder": "systems"
+ },
+ "description": {
+  "x": 120,
+  "y": 664,
+  "width": 732,
+  "lines": 3,
+  "step": 40
  }
 }
