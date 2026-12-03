@@ -912,7 +912,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "ccdac3e129f4cd2f6bcdd45530c8bcff0779ed2c5aba4f1c8745822d824f5439"
+sha256 = "2c0f19989849fca8e91361aaf316a030b5bfca9d87e2c358deb0bb1a8d511430"
 licence = "MIT"
 
 [[file]]
