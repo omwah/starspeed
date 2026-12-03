@@ -8,7 +8,7 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BLENDER = "blender --background --factory-startup --python "
 ROOMS = BLENDER + "tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 ICONS = BLENDER + "tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py",
+ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py",
                "tools/quantise.py", "tools/palette.json"]
 SHEET_INPUTS = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]

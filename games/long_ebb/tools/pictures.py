@@ -5,7 +5,8 @@
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
 ending_scene,chart_table}.png and <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
-the hornet's moving pieces are drawn where places.py says they are cut from, and a terrain's
+the hornet's views are checked to be clear of the room and then made clear, their moving pieces
+are drawn where places.py says they are cut from, and a terrain's
 glowing parts are written in the two cycled runs so that turning them makes the light move.
 Needs numpy, scipy and Pillow.
 """
@@ -50,10 +51,14 @@ def load(src, name, size=None):
 
 
 def bar_piece(w, h, name, lo, hi, cap=None):
-    """A gauge's piece: a column of the ramp, brightest at its top, with a cap."""
+    """A gauge's piece: a column of the ramp, brightest at its top, with a cap. It is shaded as a lit
+    tube: darker towards its sides, a line of light left of its middle (the same entries as a flat one)."""
     out = np.zeros((h, w), dtype=np.uint8)
+    at = (np.arange(w) + 0.5) / w
+    shade = np.where((at > 0.3) & (at < 0.42), 1, np.where((at < 0.16) | (at > 0.8), -1, 0))
     for y in range(h):
-        out[y, :] = ramp(name, int(round(hi - (hi - lo) * y / max(1, h - 1))))
+        level = int(round(hi - (hi - lo) * y / max(1, h - 1)))
+        out[y, :] = [ramp(name, max(lo, min(hi, level + int(d)))) for d in shade]
     out[:, 0] = ramp(name, lo)
     out[:, -1] = ramp(name, lo)
     out[np.arange(h) % 6 == 5, :] = ramp(name, max(0, lo - 2))
@@ -76,10 +81,23 @@ def lever_piece(w, h):
     return out
 
 
+def clear_view(rgba, rect, name):
+    """Checks a room against its view: the render is clear all through the rectangle, so nothing of the
+    room stands in the view, and solid everywhere else, so nothing of the view is lost behind the room."""
+    x, y, w, h = rect
+    inside = rgba[max(0, y + 1):y + h - 1, max(0, x + 1):x + w - 1, 3]
+    assert inside.max() < 0.02, "%s: something stands in the view" % name
+    solid = rgba[..., 3] > 0.5
+    solid[max(0, y):y + h, max(0, x):x + w] = True
+    assert solid.all(), "%s: the room is open outside its view" % name
+
+
 def cockpit(src, game):
     L = places.COCKPIT
     rgba = load(src, "cockpit", (960, 540))
-    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    clear_view(rgba, L["window"], "cockpit")
+    # (a little light spills from the lamps)
+    idx = Q.quantise(bloom(rgba[..., :3], 0.8, 0.3), dither=0.03, p=P)
     fill(idx, L["window"], 0)
     for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "pieces"):
         fill(idx, L[key], BLACK)
@@ -96,7 +114,8 @@ def cockpit(src, game):
 def hornet_panel(src, game):
     L = places.HORNET
     rgba = load(src, "hornet_panel", (960, 540))
-    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    clear_view(rgba, (0, -1, 960, L["view_h"] + 1), "hornet_panel")
+    idx = Q.quantise(bloom(rgba[..., :3], 0.8, 0.3), dither=0.03, p=P)
     idx[:L["view_h"], :] = 0
     for key in ("radar", "gauges", "system_name"):
         fill(idx, L[key], BLACK)
@@ -137,7 +156,7 @@ def room_back(src, game):
 
 def frame(src, game):
     rgba = load(src, "frame", (960, 540))
-    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    idx = Q.quantise(bloom(rgba[..., :3], 0.8, 0.3), dither=0.03, p=P)
     fill(idx, places.FRAME["window"], BLACK)
     Q.write_indexed(os.path.join(game, "pictures", "frame.png"), idx, P)
 

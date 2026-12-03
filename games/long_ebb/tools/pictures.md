@@ -24,12 +24,16 @@ and `systems.py`) takes one name, several with commas, or `all`, and `--quick 2`
 takes `--only name,name` (`stars`, `planets`). `pictures.py` takes the same names after its two directories, so one place
 of the system page is remade with `rooms.py -- system_slag tools/build` and `pictures.py tools/build . system_slag`.
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `chart_table.py`, the star chart's table) takes one name, several with commas, or
+Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine
+room, and `cockpit_art.py`, which builds the cockpit, the hornet's panel and the frame) takes one name, several with commas, or
 `all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
 build's renders. (One icon rendered twice here differed by one step in two colour values of the render, and its
-packed sheet came out byte for byte the same; the tools after Blender repeat exactly from the same renders.)
+packed sheet came out byte for byte the same; the cockpit rendered twice differed by one step in 510 of its eight
+million colour values, and in four pixels of the indexed picture; the tools after Blender repeat exactly from the same
+renders.)
 
 ## The palette (`tools/palette.json`)
 
@@ -60,9 +64,9 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 
 | File | Pixels | Screen and space |
 |---|---|---|
-| `pictures/cockpit.png` | 960 x 540 | cockpit and chart, 960 x 540 units |
-| `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel |
-| `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop |
+| `pictures/cockpit.png` | 960 x 540 | cockpit and chart, 960 x 540 units: the tug's cockpit from the seat |
+| `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel, from its seat |
+| `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
 | `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
@@ -106,13 +110,30 @@ The panels are reliefs whose wells are sunk exactly where the layouts put things
 each well plain black (entry 1) so that what is drawn there is read against one colour. Layout records should take
 these rectangles from `places`. Choices made where the design left room:
 
-- **Cockpit.** The view's window is clear (entry 0). The hull bar's well is `[300, 385, 360, 7]`. The throttle's
-  well is at x 28 and the tank's beside it at x 60 (28 wide, with room for its line at x 86). Their pieces are cut
-  from the right pillar, drawn there as a twin lever and bar: the throttle's from `[936, 384]` (24 x 120), the
-  tank's from x 922 (12 wide), same row. The lance light's well holds a dim red lens.
-- **Hornet panel.** View 330 rows; radar `[430, 424]`; the gauges' room `[720, 420, 100, 80]`; the three pieces
-  (charge, speed, hull: 30 x 72) lie under the radar's field at x 432, 464 and 496, y 426; `piece_base` 496; the
-  system's name at `[130, 452, 200, 16]`.
+- **Seen from the seat** (`tools/cockpit_art.py`). The cockpit, the hornet's panel and the frame are not flat reliefs
+  but rooms seen through a camera whose vanishing point is the middle of the view (of the window, for the frame), 600
+  pixels from the eye: pillars, coaming, pods and the embrasure's walls recede towards it, and the throttle, the stick
+  and the grips stand nearer the eye than the dash. A place keeps its rectangle all the same: its well is sunk along
+  the lines of sight through the rectangle, so its floor is seen exactly there at whatever depth, and its walls show
+  only outside it, on the sides away from the vanishing point. The game clears the whole view each frame and draws
+  space into it, so nothing of the room may stand in the view and nothing can be painted on its glass: these two are
+  rendered with a clear background, `pictures.py` refuses a render in which anything shows inside the view or the
+  room is open outside it, and the glass is shown by its dark edge and seal, just outside the view. The rooms are lit
+  by a cabin lamp over the seat, the star's light through the glass (which catches the tops of things) and the
+  instruments' own glow from below.
+
+- **Cockpit.** The view's window is clear (entry 0), between two pillars and under a brow; the dash under it
+  curves towards the seat at its ends and is humped in the middle, where the lines' bar lies under the padded roll.
+  The hull bar's well is `[300, 385, 360, 7]`; the two screens stand in hooded pods either side of a keypad. The
+  throttle's well is at x 28 and the tank's beside it at x 60 (28 wide, with room for its line at x 86), in a
+  column at the dash's left end. Their pieces are cut from the column at its right end, drawn there as a twin
+  lever and bar: the throttle's from `[936, 384]` (24 x 120), the tank's from x 922 (12 wide), same row. The lance
+  light's well holds a dim red lens. In the foreground the throttle's quadrant (left) and the stick (right) stand
+  before the dash; they are scenery, and no place lies behind them.
+- **Hornet panel.** View 330 rows, with a ribbed coaming falling away under it; radar `[430, 424]`, hooded in the
+  dash's hump; the gauges' room `[720, 420, 100, 80]`; the three pieces (charge, speed, hull: 30 x 72) lie under
+  the radar's field at x 432, 464 and 496, y 426; `piece_base` 496; the system's name at `[130, 452, 200, 16]`;
+  a grip in each lower corner.
 - **Trade.** Lists `[40, 96, 260, 306]` and `[660, 96, 260, 306]`, nine rows of 34; the pans `[330, 110, 140,
   270]` and `[490, 110, 140, 270]`; the value bar `[330, 400, 300, 16]`; five buttons from x 150, 130 apart, at
   y 456; arrows 28 x 20 over and under each list at x 156 and x 776, y 70 and y 408; caption `[280, 506, 400,
@@ -144,6 +165,8 @@ these rectangles from `places`. Choices made where the design left room:
   game's own words (`species_names`, and `nobody` and `kinds` of `system_page`, in `content/screen_words.json`): run
   the 2D half again when those words change. A game's layout test checks that the stars are under the view's places
   and that nothing is written outside the wells.
+- **Window pages.** The window `[180, 80, 600, 380]` is plain black: the floor of an embrasure whose four walls
+  recede to it from a painted rim on the bulkhead.
 - **Conversation.** A speaker's frame is 320 x 320 units at `[320, 10]` of the scene.
 
 ## The sheets (`pictures/sheets.cuts.json`)
@@ -164,7 +187,8 @@ planets are in 960 x 540 units.
   `lit` and `hit` (80 x 80).
 - `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),
   `scroll_up`, `scroll_down` and their `_lit` (56 x 64); `colours` names the entries a lit place may flash.
-- `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60), four lamps, `cross`.
+- `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60: a lens behind its
+  bars, shaded to its rim), four lamps, `cross`. The gauges' pieces in the two panels are shaded as lit tubes.
 - `stars_sheet` (1120 x 160): the seven suns in the cluster's order, 160 x 160 each. `planets_sheet` (960 x 320):
   twelve planets, 160 x 160 each.
 

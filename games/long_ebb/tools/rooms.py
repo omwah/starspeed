@@ -5,8 +5,10 @@
 Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
 <name>.<frame>.png. tools/pictures.py turns these into the game's indexed pictures.
-The panels (cockpit, hornet_panel, trade_back, room_back, frame) are reliefs seen square on, laid
-out in the units of the screens they lie under, so the wells are where the layouts put things.
+The panels trade_back and room_back are reliefs seen square on, laid out in the units of the screens
+they lie under, so the wells are where the layouts put things. The cockpit, the hornet_panel and the
+frame are seen from the seat, with a vanishing point (cockpit_art.py), and keep their wells' places
+by sinking each along the lines of sight through its rectangle.
 """
 import math
 import os
@@ -18,6 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blend as B  # noqa: E402
 from blend import pal  # noqa: E402
+import cockpit_art  # noqa: E402
 import machines  # noqa: E402
 import places  # noqa: E402
 
@@ -60,102 +63,13 @@ def stripes(P, x, y, w, h, z, m_a, m_b, step=8):
 
 
 def cockpit():
-    L = places.COCKPIT
-    P = B.Panel(960, 540)
-    M = common_mats()
-    slab = P.box(0, 0, 960, 540, 10, 20, M["paint"], 2.0, name="frame")
-    x, y, w, h = L["window"]
-    P.well(slab, x, y, w, h, 10, 40)
-    for key in ("message", "hull_bar", "display", "radar", "meter", "crosses", "slider", "fuel", "pieces"):
-        wx, wy, ww, wh = L[key]
-        P.well(slab, wx - 2, wy - 2, ww + 4, wh + 4, 10, 9 if key in ("display", "radar") else 5)
-        P.box(wx - 3, wy - 3, ww + 6, wh + 6, 2, 3, M["black"], 0)
-    P.box(x - 20, y - 20, w + 40, h + 40, -8, 4, M["black"], 0)
-    # the sill of the window and its two struts
-    for bx, by, bw, bh in ((x - 8, y - 6, w + 16, 6), (x - 8, y + h, w + 16, 7), (x - 8, y - 6, 8, h + 12),
-                           (x + w, y - 6, 8, h + 12)):
-        P.box(bx, by, bw, bh, 15, 6, M["steel"], 1.5)
-    for sx in (29, 931):
-        P.bar(sx, -10, sx, 346, 13, 15, M["steel_dark"])
-        for cy_ in (40, 180, 318):
-            a = P.at(sx, cy_, 13)
-            B.cyl(a, 18 * P.s, 16 * P.s, M["brass"], rot=(R(90), 0, 0), verts=24)
-    rivets(P, M["steel_light"], [(x + i * 52 + 26, 349) for i in range(16)], 10)
-    rivets(P, M["steel_light"], [(12, 372 + i * 40) for i in range(5)] + [(948, 372 + i * 40) for i in range(1)], 10)
-    # bezels round the two screens
-    for key in ("display", "radar"):
-        wx, wy, ww, wh = L[key]
-        bz = P.box(wx - 12, wy - 10, ww + 24, wh + 20, 15, 8, M["steel"], 2.0)
-        P.well(bz, wx - 2, wy - 2, ww + 4, wh + 4, 15, 12)
-        rivets(P, M["brass"], [(wx - 7, wy - 5), (wx + ww + 7, wy - 5), (wx - 7, wy + wh + 5), (wx + ww + 7, wy + wh + 5)],
-               15, 1.8)
-    # the middle console between them, the hull bar's lip, the crosses' tray
-    P.box(412, 400, 136, 82, 13, 5, M["steel_dark"], 2.0)
-    for i in range(5):
-        P.box(424, 410 + i * 14, 112, 5, 14, 3, M["rubber"], 0.8)
-    wx, wy, ww, wh = L["crosses"]
-    tray = P.box(wx - 10, wy - 6, ww + 20, wh + 12, 14, 6, M["steel"], 1.5)
-    P.well(tray, wx - 2, wy - 2, ww + 4, wh + 4, 14, 10)
-    # the left pillar (throttle and tank) and the right (lance light and the pieces' rack)
-    for key, mm in (("slider", "steel"), ("fuel", "steel"), ("meter", "brass"), ("pieces", "steel_dark")):
-        wx, wy, ww, wh = L[key]
-        bz = P.box(wx - 7, wy - 7, ww + 14, wh + 14, 14, 6, M[mm], 1.5)
-        P.well(bz, wx - 2, wy - 2, ww + 4, wh + 4, 14, 10)
-    stripes(P, 100, 388, 72, 12, 10.5, M["stripe"], M["black"])
-    stripes(P, 788, 388, 72, 12, 10.5, M["stripe"], M["black"])
-    # knobs, a grille and cables
-    for kx, ky, kr in ((122, 430, 13), (160, 430, 13), (122, 474, 13), (160, 474, 13), (720, 470, 17), (770, 470, 17)):
-        a = P.at(kx, ky, 15)
-        B.cyl(a, kr * P.s, 10 * P.s, M["rubber"], verts=24, bevel=1.5 * P.s)
-        B.box((a[0], a[1] + kr * 0.45 * P.s, a[2] + 5.2 * P.s), (2.5 * P.s, kr * 0.9 * P.s, 1.0 * P.s), M["steel_light"])
-    g = P.box(700, 404, 150, 40, 12, 4, M["steel_dark"], 1.5)
-    for i in range(11):
-        P.well(g, 708 + i * 12.6, 409, 6, 30, 12, 6)
-    for i in range(9):
-        P.box(200 + i * 9, 500, 5, 26, 12, 3, M["rubber"], 1.0)
-    P.box(690, 496, 170, 30, 12.5, 3, M["paint_dark"], 1.5)
-    rivets(P, M["steel_light"], [(696, 502), (854, 502), (696, 520), (854, 520)], 12.5, 1.6)
-    for i, off in enumerate((0, 9, 18)):
-        pts = [P.at(96 + off, 545, 12), P.at(100 + off, 520, 15), P.at(196, 512 + off * 0.4, 14), P.at(204, 512 + off * 0.4, 12)]
-        B.tube(pts, 3.2 * P.s, M["rubber"] if i != 1 else M["brass"])
-    P.camera()
-    P.lights(3.2, 0.8)
-    B.lamp(P.at(480, 430, 160), 30, pal("signal", 12), radius=1.0)
-    return dict(width=1920, height=1080, samples=48)
+    """The tug's cockpit from the seat: built in cockpit_art.py."""
+    return cockpit_art.cockpit(common_mats())
 
 
 def hornet_panel():
-    L = places.HORNET
-    P = B.Panel(960, 540)
-    M = common_mats()
-    slab = P.box(0, 0, 960, 540, 10, 20, M["steel_dark"], 2.0)
-    P.well(slab, 0, 0, 960, L["view_h"], 10, 40)
-    P.box(-10, -10, 980, L["view_h"] + 20, -8, 4, M["black"], 0)
-    P.box(-10, L["view_h"], 980, 8, 15, 6, M["paint"], 1.5)
-    for key in ("radar", "gauges", "system_name"):
-        wx, wy, ww, wh = L[key]
-        P.well(slab, wx - 2, wy - 2, ww + 4, wh + 4, 10, 8)
-        P.box(wx - 3, wy - 3, ww + 6, wh + 6, 3, 3, M["black"], 0)
-        bz = P.box(wx - 10, wy - 10, ww + 20, wh + 20, 15, 7, M["paint"] if key != "system_name" else M["steel"], 2.0)
-        P.well(bz, wx - 2, wy - 2, ww + 4, wh + 4, 15, 12)
-    # a small craft's panel: ribs, a yoke plate, two hand grips
-    for i in range(14):
-        P.box(40 + i * 66, 346, 40, 10, 12, 3, M["rubber"], 1.0)
-    for gx in (60, 860):
-        P.box(gx, 400, 40, 120, 16, 8, M["rubber"], 6.0)
-        P.box(gx + 8, 420, 24, 14, 18, 4, M["brass"], 2.0)
-    wx, wy, ww, wh = L["radar"]
-    rivets(P, M["brass"], [(wx - 5, wy - 5), (wx + ww + 5, wy - 5), (wx - 5, wy + wh + 5), (wx + ww + 5, wy + wh + 5)], 15, 1.8)
-    stripes(P, 330, 380, 300, 10, 10.5, M["stripe"], M["black"], 10)
-    stripes(P, 330, 522, 300, 10, 10.5, M["stripe"], M["black"], 10)
-    for kx in (580, 615, 650):
-        a = P.at(kx, 440, 14)
-        B.cyl(a, 11 * P.s, 8 * P.s, M["steel_light"], verts=24, bevel=1.5 * P.s)
-        a = P.at(kx, 480, 12)
-        B.ball(a, 6 * P.s, B.glow("lamp%d" % kx, pal("go", 5), 3.0))
-    P.camera()
-    P.lights(3.0, 0.8)
-    return dict(width=1920, height=1080, samples=48)
+    """The launched craft's panel from its seat: built in cockpit_art.py."""
+    return cockpit_art.hornet_panel(common_mats())
 
 
 def trade_back():
@@ -231,37 +145,8 @@ def room_back():
 
 
 def frame():
-    L = places.FRAME
-    P = B.Panel(960, 540)
-    M = common_mats()
-    plate = B.mat("plate", pal("steel", 5), 0.65, 0.2, bump=0.3, bscale=22, grain=0.45)
-    slab = P.box(0, 0, 960, 540, 6, 14, plate, 0)
-    x, y, w, h = L["window"]
-    rim = P.box(x - 26, y - 26, w + 52, h + 52, 16, 12, M["paint"], 3.0)
-    P.well(rim, x - 8, y - 8, w + 16, h + 16, 16, 12)
-    P.box(x - 9, y - 9, w + 18, h + 18, 5, 2, M["black"], 0)
-    inner = P.box(x - 12, y - 12, w + 24, h + 24, 12, 8, M["steel"], 1.5)
-    P.well(inner, x - 6, y - 6, w + 12, h + 12, 12, 12)
-    pts = []
-    for i in range(13):
-        pts += [(x - 17 + i * (w + 34) / 12, y - 19), (x - 17 + i * (w + 34) / 12, y + h + 19)]
-    for i in range(1, 8):
-        pts += [(x - 19, y - 17 + i * (h + 34) / 8), (x + w + 19, y - 17 + i * (h + 34) / 8)]
-    rivets(P, M["steel_light"], pts, 16, 2.0)
-    # plates of the hull round it, a pipe run, two clamps
-    for i in range(1, 6):
-        P.box(i * 160 - 1, 0, 2, 540, 6.2, 1, M["black"], 0)
-    P.box(0, 268, 960, 2, 6.2, 1, M["black"], 0)
-    for py in (30, 508):
-        P.bar(-10, py, 970, py, 10, 6, M["steel_dark"])
-        for cx_ in (90, 330, 630, 870):
-            P.box(cx_ - 8, py - 10, 16, 20, 14, 8, M["brass"], 2.0)
-    for sx in (60, 900):
-        stripes(P, sx - 36, 250, 72, 12, 6.5, M["stripe"], M["black"])
-        stripes(P, sx - 36, 290, 72, 12, 6.5, M["stripe"], M["black"])
-    P.camera()
-    P.lights(2.8, 0.8)
-    return dict(width=1920, height=1080, samples=48)
+    """The window pages' frame, a screen deep in a bulkhead: built in cockpit_art.py."""
+    return cockpit_art.frame(common_mats())
 
 
 def chart_table():

@@ -338,9 +338,12 @@ def cockpit_sheet():
     s.put("bracket", 0, 0, b)
     on = np.zeros((60, 36), dtype=np.uint8)
     off = np.zeros((60, 36), dtype=np.uint8)
+    # (a lens behind its bars: brightest a third of the way down and left of the middle, shaded to its rim)
     for y in range(60):
-        on[y, :] = ramp("stop", 7 - abs(y - 20) // 8)
-        off[y, :] = ramp("stop", 2 - abs(y - 20) // 20)
+        for x in range(36):
+            away = abs(x - 13) // 8
+            on[y, x] = ramp("stop", max(3, 7 - abs(y - 20) // 8 - away))
+            off[y, x] = ramp("stop", max(0, 2 - abs(y - 20) // 20 - away // 2))
     on[::6, :] = ramp("stop", 3)
     off[::6, :] = ramp("stop", 0)
     s.put("lance_ready", 32, 0, on)
