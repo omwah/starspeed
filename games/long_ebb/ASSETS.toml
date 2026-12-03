@@ -103,7 +103,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "clusters/1.json"
 generator = "hand-written"
-sha256 = "c82d95c1ad3fb11bd90c2c06224c64bd38c0de4f1125a3ace337ab80225c8c16"
+sha256 = "aa69c04848831977134afdbdb3ef2f1720b9b50fe9658e77425529f3e141e276"
 licence = "CC0-1.0"
 
 [[file]]
@@ -307,13 +307,13 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "da9d1d544c78cc365698ad9e7f28b35ed2f4ced39bf24d6718c98581481f61d1"
+sha256 = "af6bb60021e6f2489d4df5ed368c5fe17acaf834417ce9196a7a3a93701d1fb9"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_rules.h"
 generator = "hand-written"
-sha256 = "9982dba6361be0b7342ffaf514a9d4a95224dce1bcd0efe87952757f5954e508"
+sha256 = "fcdf77d79ef683af278cf4797b44091fb1771aaf26172b1240a12c0b7689f756"
 licence = "MIT"
 
 [[file]]
@@ -786,7 +786,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "56d4ba90e49b7e2897f1006da49280bf8bbce551f45ff13dbf893fb37784ae82"
+sha256 = "7e7b95326ba1352140640f2987d2fbb5d5ee55998dd6a08fe323a4ab0952b40b"
 licence = "MIT"
 
 [[file]]
@@ -1017,7 +1017,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "1a4798079fa92d4f37856a06e86f8b417cab6fbd9312845654b94d2bf36ef7c0"
+sha256 = "62a90712d8e461b59939219ff01e790c136f6f8f51b4bd787735c7b3300a52fc"
 licence = "MIT"
 
 [[file]]

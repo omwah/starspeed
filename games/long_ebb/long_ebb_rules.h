@@ -21,6 +21,10 @@ inline constexpr int gun_delay = 60, delay_per_emitter = 12, most_emitters = 3;
 inline constexpr int gun_damage = 90, damage_per_lens = 30;
 inline constexpr int screen_per_working = 2, most_screen = 4;
 inline constexpr int power_per_cell = 20;
+/// A hit knocks out one working part for each this many points of damage.
+inline constexpr int points_per_part = 40;
+/// The day the Ebb comes: a tug that is lost reaches Harbour on it.
+inline constexpr int deadline = 40;
 } // namespace ship_numbers
 
 /// The arithmetic of the tug's parts. It reads which parts work by the ids of the items in the

@@ -8,8 +8,10 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/screen_catalog.h"
+#include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/trade_page.h"
@@ -231,9 +233,9 @@ TEST(long_ebb_rules,
     }
     // The journeys of the design's table (legs of 60, rounded up) between its systems.
     const std::map<std::string, std::array<int, 3>> place{
-        {"Harbour", {120, 110, 20}}, {"Margin", {95, 70, 10}}, {"Lectern", {60, 40, 35}},
+        {"Harbour", {120, 110, 20}}, {"Margin", {95, 70, 10}}, {"Lectern", {80, 30, 35}},
         {"Anvil", {210, 60, 25}},    {"Slag", {235, 105, 5}},  {"Shepherd", {170, 170, 30}},
-        {"Lowwater", {40, 165, 15}}};
+        {"Lowwater", {110, 175, 15}}};
     const std::vector<std::tuple<std::string, std::string, int>> journeys{
         {"Harbour", "Margin", 1},   {"Margin", "Lectern", 1},   {"Margin", "Lowwater", 2},
         {"Lowwater", "Lectern", 3}, {"Harbour", "Lowwater", 2}, {"Harbour", "Anvil", 2},
@@ -243,6 +245,14 @@ TEST(long_ebb_rules,
         EXPECT_EQ(static_cast<int>(travel.legs(distance(place.at(from), place.at(to))).size()),
                   legs)
             << from << " to " << to;
+    // Every journey between two systems of the cluster is one to three legs.
+    for (const auto& [from, a] : place)
+        for (const auto& [to, b] : place)
+            if (from != to) {
+                const auto count = static_cast<int>(travel.legs(distance(a, b)).size());
+                EXPECT_GE(count, 1) << from << " to " << to;
+                EXPECT_LE(count, 3) << from << " to " << to;
+            }
     // Forty with three pairs, fifty-five with two, eighty with one, and none: the tug cannot go.
     EXPECT_EQ(travel.fuel_for(60, 3), 40);
     EXPECT_EQ(travel.fuel_for(60, 8), 40);
@@ -319,8 +329,8 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     world.forced = &forced;
     using site = games::common::encounter_site;
     const std::vector<std::pair<std::array<int, 3>, int>> systems{
-        {{120, 110, 20}, 5}, {{95, 70, 10}, 2},   {{60, 40, 35}, 2}, {{210, 60, 25}, 3},
-        {{235, 105, 5}, 3},  {{170, 170, 30}, 4}, {{40, 165, 15}, 0}};
+        {{120, 110, 20}, 5}, {{95, 70, 10}, 2},   {{80, 30, 35}, 2},  {{210, 60, 25}, 3},
+        {{235, 105, 5}, 3},  {{170, 170, 30}, 4}, {{110, 175, 15}, 0}};
     for (const auto& [at, species] : systems) {
         site s;
         s.x = static_cast<std::int16_t>(at[0]);
@@ -394,6 +404,7 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(numbers.at("leg_length"), 60);
     EXPECT_EQ(numbers.at("days_a_leg"), 2);
     EXPECT_EQ(numbers.at("deadline"), 40);
+    EXPECT_EQ(numbers.at("deadline"), ship::deadline);
     // The meeting roll is the one `encounters.json` gives the program.
     const auto encounters = nlohmann::json::parse(text_of("encounters.json"));
     const auto& one = encounters.at("clusters").at("1");
@@ -420,7 +431,7 @@ TEST(long_ebb_rules,
     // ending's test, the flow and the program's pages. These are the fights' and the conversations'
     // and the status and ending pages, still the program's own: reaching one stops the program.
     const std::vector<std::string> expected{"fight_numbers", "fight_rules", "fight_shape",
-                                            "game_pages", "talk_actions"};
+                                            "game_pages"};
     EXPECT_EQ(listed, expected);
 }
 
@@ -532,4 +543,84 @@ TEST(long_ebb_rules, the_engine_room_opens_with_the_new_ship_and_draws) {
     game.run.session->screens().pop();
     game.walk->run_ticks(2);
     EXPECT_NE(game.walk->picture_hash(), room_picture);
+}
+
+TEST(long_ebb_rules,
+     a_hit_knocks_out_one_working_part_for_each_forty_points_and_passes_on_what_a_bay_cannot_give) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_hits");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& ship = view.player_model();
+    auto& rng = view.random();
+    ASSERT_EQ(ship.fitted_count(), 22);
+    const auto effect = games::hooks::hit_effect::breaks;
+    // Under forty points nothing breaks.
+    EXPECT_EQ(ship.hit(effect, 39, rng), 0);
+    EXPECT_EQ(ship.fitted_count(), 22);
+    // Forty breaks one, and a hit of 119 breaks two more.
+    EXPECT_EQ(ship.hit(effect, 40, rng), 0);
+    EXPECT_EQ(ship.fitted_count(), 21);
+    EXPECT_EQ(ship.hit(effect, 119, rng), 0);
+    EXPECT_EQ(ship.fitted_count(), 19);
+    // A hit of thirty parts takes every part of the bay it fell on, finds no plating or spare to
+    // pass on to (those are in the hold until the engine room opens), and says how many it could
+    // not find.
+    EXPECT_GT(ship.hit(effect, 40 * 30, rng), 0);
+    EXPECT_LT(ship.fitted_count(), 19);
+}
+
+TEST(long_ebb_rules, the_hit_picks_its_bay_evenly_from_the_five) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_bays");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& rng = view.random();
+    std::map<int, int> seen;
+    for (int i = 0; i < 500; ++i) {
+        auto ship = view.player_model().clone();
+        ship->hit(games::hooks::hit_effect::breaks, 40, rng);
+        ++seen[ship->last_hit()];
+    }
+    ASSERT_EQ(seen.size(), 5u);
+    for (const auto& [bay, count] : seen) {
+        EXPECT_GT(count, 50) << bay;
+        EXPECT_LT(count, 150) << bay;
+    }
+}
+
+TEST(long_ebb_rules, a_lost_tug_reaches_harbour_on_the_deadline_day_with_the_ship_it_has) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_pod");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& events = game.service<games::hooks::world_events>();
+    const auto trip = events.pod(view);
+    EXPECT_FALSE(trip.replaces_ship);
+    EXPECT_FALSE(trip.restocks);
+    EXPECT_EQ(trip.days, 0);
+    view.vars()["mod.long-ebb.day"] = 12;
+    events.ship_lost(view);
+    EXPECT_EQ(view.vars()["mod.long-ebb.day"], 40);
+}
+
+TEST(long_ebb_rules, a_conversation_opens_the_trade_page_by_its_action_and_the_offers_name) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_talk_actions");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& actions = game.service<games::hooks::talk_actions>();
+    games::hooks::talk_call call;
+    call.species = 2;
+    call.name = "trade";
+    auto result = actions.run(view, call);
+    EXPECT_TRUE(result.handled);
+    EXPECT_EQ(result.follow_up, "trade");
+    call.name = "trade_special";
+    call.arg = "vellid_chart";
+    result = actions.run(view, call);
+    EXPECT_TRUE(result.handled);
+    EXPECT_EQ(result.follow_up, "trade_special:vellid_chart");
+    call.name = "no_such_action";
+    EXPECT_FALSE(actions.run(view, call).handled);
 }

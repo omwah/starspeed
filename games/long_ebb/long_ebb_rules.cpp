@@ -10,6 +10,7 @@
 #include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/species_rules.h"
+#include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/survey/survey.h"
 
@@ -81,7 +82,12 @@ public:
     }
     int hit(declared_ship& ship, hooks::hit_effect effect, int amount,
             core::rng& rng) const override {
-        return combat::standard_ship::hit(ship, effect, amount, rng);
+        // (A hit is worth one part for each `points_per_part` points of it; the bay is drawn
+        // evenly, and what a bay has no part left to give passes to the plating, then the spares.)
+        const int parts = amount / ship_numbers::points_per_part;
+        if (parts <= 0)
+            return 0;
+        return combat::standard_ship::hit(ship, effect, parts, rng);
     }
     int demand(declared_ship& ship, int count, core::rng& rng) const override {
         return combat::standard_ship::demand(ship, count, rng);
@@ -159,7 +165,10 @@ public:
         return false;
     }
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
-    void ship_lost(hooks::campaign_view&) override {}
+    void ship_lost(hooks::campaign_view& view) override {
+        // (The pod reaches Harbour with the ship it has, and the day is the deadline's.)
+        view.vars()["mod.long-ebb.day"] = ship_numbers::deadline;
+    }
     hooks::home_refit_state home_visit(hooks::campaign_view&,
                                        hooks::home_refit_state arriving) override {
         return arriving;
@@ -171,6 +180,28 @@ public:
         trip.days = 0;
         trip.armour = 0;
         return trip;
+    }
+};
+
+/// The conversations' actions that open the trade page: `trade` and `trade_special:<table>` (the
+/// table is one of `talk_prices.json`). The game's other actions are written with its
+/// conversations.
+class ebb_talk_actions final : public hooks::talk_actions {
+public:
+    hooks::talk_result run(hooks::campaign_view&, const hooks::talk_call& call) override {
+        hooks::talk_result result;
+        if (call.name == "trade") {
+            result.handled = true;
+            result.follow_up = "trade";
+        } else if (call.name == "trade_special" && !call.arg.empty()) {
+            result.handled = true;
+            result.follow_up = "trade_special:" + call.arg;
+        }
+        return result;
+    }
+    void opened(hooks::campaign_view&, hooks::species_number) override {}
+    std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
+        return {};
     }
 };
 
@@ -241,6 +272,7 @@ void replace_rules(hooks::mod_host& host) {
     replace<hooks::port_pages, ebb_port_pages>(host);
     replace<hooks::menu_lines, ebb_menu_lines>(host);
     replace<hooks::page_keys, ebb_page_keys>(host);
+    replace<hooks::talk_actions, ebb_talk_actions>(host);
 }
 
 } // namespace starspeed::games::long_ebb

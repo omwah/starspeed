@@ -311,6 +311,8 @@ def main():
         checks.append(("Fair wind costs at least five parts", fair[0] >= 5))
         checks.append(("no winning route keeps all the fitted parts", fair[0] >= 1))
         checks.append(("the fewest parts route ends by day 30", fair[1] <= 30))
+    longest = max(g.legs(a, b) for a in range(len(g.systems)) for b in range(len(g.systems)) if a != b)
+    checks.append(("every journey is one to three legs (the longest is %d)" % longest, longest <= 3))
     for text, holds in checks:
         print(("ok   " if holds else "FAIL ") + text)
     reachable = all(v is not None for v in out.values())
