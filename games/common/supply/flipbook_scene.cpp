@@ -165,4 +165,55 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
     return pan;
 }
 
+core::result<content::image> read_terrain_scene(std::string_view text, const std::string& where,
+                                                const sheet_loader& load) {
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return std::unexpected(bad(where, "is not JSON"));
+    if (!in.is_object())
+        return std::unexpected(bad(where, "must be an object"));
+    for (const auto& [key, value] : in.items()) {
+        const auto must = [&](const std::string& what) {
+            return std::unexpected(bad(where, "'" + key + "' must be " + what));
+        };
+        if (key == "kind") {
+            if (value != "terrain")
+                return must("\"terrain\"");
+        } else if (key == "picture" || key == "system") {
+            if (!value.is_string())
+                return must("a text");
+        } else if (key == "space" || key == "size") {
+            if (!numbers(value, 2, 1, 16384))
+                return must("two whole numbers from 1 to 16384");
+        } else if (key == "at") {
+            if (!numbers(value, 2, -4096, 4096))
+                return must("two whole numbers from -4096 to 4096");
+        } else if (key == "turns") {
+            if (!value.is_array() || value.size() > 16)
+                return must("a list of at most 16 runs of colours");
+            for (const auto& run : value)
+                if (!run.is_object() || run.size() != 3 || !run.contains("first") ||
+                    !run.contains("count") || !run.contains("way") ||
+                    !whole(run.at("first"), 0, 255) || !whole(run.at("count"), 1, 256) ||
+                    !(run.at("way") == 1 || run.at("way") == -1))
+                    return must(
+                        "runs of 'first' (0 to 255), 'count' (1 to 256) and 'way' (1 or -1)");
+        } else {
+            return std::unexpected(bad(where, "'" + key + "' is not a key of a terrain"));
+        }
+    }
+    for (const char* key : {"kind", "picture"})
+        if (!in.contains(key))
+            return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
+    const auto picture = in.at("picture").get<std::string>();
+    if (!plain(picture))
+        return std::unexpected(bad(where, "'picture' must be a plain file name"));
+    auto sheet = load(picture);
+    if (!sheet)
+        return std::unexpected(bad(where, "'picture': " + sheet.error().message));
+    if (sheet->format != content::pixel_format::indexed8 || !sheet->valid() || !sheet->pal)
+        return std::unexpected(bad(where, "'picture' must be a palette picture with its colours"));
+    return std::move(*sheet);
+}
+
 } // namespace starspeed::games::supply

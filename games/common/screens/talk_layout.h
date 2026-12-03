@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -91,9 +93,13 @@ struct talk_layout {
     /// The keys' moves, by arrangement.
     std::vector<moves_of_arrangement> moves;
 
-    // The sprites, cut from the buttons' picture.
+    // The sprites, cut from the buttons' picture (the picture of this name).
+    std::string buttons_picture = "talk.buttons";
     render::rect scroll_up_cut, scroll_down_cut, scroll_up_lit_cut, scroll_down_lit_cut, button_cut,
         button_lit_cut;
+
+    /// The right-hand buttons' own sprites (the left-hand ones' when not given).
+    std::optional<render::rect> right_button_cut, right_button_lit_cut;
 
     // The bar under the window, drawn afresh with each node's choices.
     fill bar, button_area;
@@ -111,8 +117,14 @@ struct talk_layout {
     point left_label;       ///< from the corner of its place
     int right_label_x = 0;  ///< across the screen
     int right_label_dy = 0; ///< from the corner of its place
+    /// Where each right-hand label starts, from the corner of its place; when not given, every
+    /// label starts at `right_label_x` (the buttons are under each other).
+    std::optional<int> right_label_dx;
     point shadow;           ///< from the label
     int label_colour = 0, label_shadow = 0;
+    /// Which of the game's `body` fonts sets the labels: 0, the first (the default), or 1, the
+    /// second (the one made for screens drawn a pixel to a unit).
+    int label_font = 0;
 
     // The lit place's flash, and the scroll arrows' lights.
     point lit_inset; ///< the flash's area within a place, from its left and top

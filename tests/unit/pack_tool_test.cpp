@@ -244,6 +244,21 @@ TEST(pack_tool, conversation_graphs_are_followed_from_their_start) {
     EXPECT_FALSE(has_problem(found, "dialog/states.json", "state 'greet'", "")) << all_of(found);
 }
 
+TEST(pack_tool, an_index_of_conversations_names_conversations_that_are_there) {
+    const auto pack = copy_of_pack("conversation_index");
+    put_fixture(pack, "graph_ok.json", "dialog/ok.json");
+    write(pack / "dialog/index.json", R"([{"cluster": 1, "species": 2, "graph": "ok"}])");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    write(pack / "dialog/index.json", R"([{"graph": "gone"}, {"species": 2}, 7, {"graph": "ok"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/index.json", "entry 0", "dialog/gone.json"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/index.json", "entry 1", "'graph'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/index.json", "entry 2", "not an object"))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "dialog/index.json", "entry 3", "")) << all_of(found);
+}
+
 TEST(pack_tool, a_file_that_is_a_git_lfs_pointer_fails_as_one) {
     const auto pack = copy_of_pack("lfs");
     {

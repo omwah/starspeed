@@ -567,6 +567,10 @@ private:
             if (!text)
                 continue;
             const auto in = json::parse(*text, nullptr, false);
+            if (!in.is_discarded() && in.is_array()) {
+                check_conversation_index(path, in);
+                continue;
+            }
             if (in.is_discarded() || !in.is_object()) {
                 add(path, "(file)", "is not a JSON object");
                 continue;
@@ -575,6 +579,27 @@ private:
                 check_conversation(path, in);
             else
                 check_graph(path, in);
+        }
+    }
+
+    /// The index of the conversations a game's `[program] conversations` names: a list of entries,
+    /// each an object whose `graph` is a conversation of this folder.
+    void check_conversation_index(const std::string& path, const json& in) {
+        for (std::size_t i = 0; i < in.size(); ++i) {
+            const std::string place = "entry " + std::to_string(i);
+            if (!in[i].is_object()) {
+                add(path, place, "is not an object");
+                continue;
+            }
+            const auto graph = in[i].find("graph");
+            if (graph == in[i].end() || !graph->is_string()) {
+                add(path, place, "'graph' must be the name of a conversation of this folder");
+                continue;
+            }
+            if (!std::filesystem::exists(dir_ / "dialog" / (graph->get<std::string>() + ".json")))
+                add(path, place,
+                    "'graph' names dialog/" + graph->get<std::string>() +
+                        ".json, which is not there");
         }
     }
 

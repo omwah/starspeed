@@ -89,7 +89,8 @@ bool content_makes(const supply::content_source& content, std::string_view name)
         if (!content.translator().layout)
             return false;
         const auto fonts = content.fonts("talk");
-        return fonts && !fonts->empty() && content.picture("talk.buttons") != nullptr;
+        return fonts && !fonts->empty() &&
+               content.picture(content.translator().layout->buttons_picture) != nullptr;
     }
     if (name == "trade") // (its layout, and the species' prices)
         return content.trading().page.has_value() && !content.trading().prices.empty();

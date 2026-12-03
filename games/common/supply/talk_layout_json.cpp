@@ -200,16 +200,42 @@ bool read_moves(layout_reader& r, const json& in, layout& out) {
                   out.arrangements.data(), "'arrangements'");
 }
 
+/// Reads `right_label_dx`, if given.
+bool read_right_label_dx(layout_reader& r, const json& in, layout& out) {
+    if (!in.contains("right_label_dx"))
+        return true;
+    int dx = 0;
+    if (!r.needed(in, "right_label_dx", -far, far, dx, ""))
+        return false;
+    out.right_label_dx = dx;
+    return true;
+}
+
 bool read_sprites(layout_reader& r, const json& in, layout& out) {
     const auto at = in.find("sprites");
     if (at == in.end())
         return r.base().fail("", "'sprites' is needed");
     const std::string where = "'sprites'";
+    // (The right-hand buttons' own cuts are given together, or not at all.)
+    if (at->contains("right_button") != at->contains("right_button_lit"))
+        return r.base().fail(
+            where, "'right_button' and 'right_button_lit' are given together or not at all");
+    const auto cuts_ok = [&] {
+        if (!at->contains("right_button"))
+            return true;
+        render::rect cut, lit;
+        if (!r.rect(*at, "right_button", cut, where) ||
+            !r.rect(*at, "right_button_lit", lit, where))
+            return false;
+        out.right_button_cut = cut;
+        out.right_button_lit_cut = lit;
+        return true;
+    };
     return r.base().keys(*at,
                          {"scroll_up", "scroll_down", "button", "scroll_up_lit", "scroll_down_lit",
-                          "button_lit"},
+                          "button_lit", "right_button", "right_button_lit"},
                          where) &&
-           r.rect(*at, "scroll_up", out.scroll_up_cut, where) &&
+           cuts_ok() && r.rect(*at, "scroll_up", out.scroll_up_cut, where) &&
            r.rect(*at, "scroll_down", out.scroll_down_cut, where) &&
            r.rect(*at, "button", out.button_cut, where) &&
            r.rect(*at, "scroll_up_lit", out.scroll_up_lit_cut, where) &&
@@ -279,6 +305,10 @@ json talk_layout_to_json(const layout& l) {
         out["choices"] = l.choice_count;
     if (l.button_count != layout::original_buttons)
         out["buttons"] = l.button_count;
+    if (l.buttons_picture != layout{}.buttons_picture)
+        out["buttons_picture"] = l.buttons_picture;
+    if (l.label_font != layout{}.label_font)
+        out["label_font"] = l.label_font;
     out["places"] = json::array();
     for (const auto& p : l.places)
         out["places"].push_back({{"left", p.left},
@@ -301,6 +331,10 @@ json talk_layout_to_json(const layout& l) {
                       {"scroll_up_lit", rect_json(l.scroll_up_lit_cut)},
                       {"scroll_down_lit", rect_json(l.scroll_down_lit_cut)},
                       {"button_lit", rect_json(l.button_lit_cut)}};
+    if (l.right_button_cut && l.right_button_lit_cut) {
+        out["sprites"]["right_button"] = rect_json(*l.right_button_cut);
+        out["sprites"]["right_button_lit"] = rect_json(*l.right_button_lit_cut);
+    }
     out["bar"] = {{"area", rect_json(l.bar.area)}, {"colour", l.bar.colour}};
     out["button_area"] = {{"area", rect_json(l.button_area.area)},
                           {"colour", l.button_area.colour}};
@@ -315,6 +349,8 @@ json talk_layout_to_json(const layout& l) {
     out["left_label"] = point_json(l.left_label);
     out["right_label_x"] = l.right_label_x;
     out["right_label_dy"] = l.right_label_dy;
+    if (l.right_label_dx)
+        out["right_label_dx"] = *l.right_label_dx;
     out["shadow"] = point_json(l.shadow);
     out["label_colour"] = l.label_colour;
     out["label_shadow"] = l.label_shadow;
@@ -339,21 +375,23 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
     const bool ok =
         base.keys(
             in,
-            {"space",          "shape",          "scene",        "clear_colour",  "scene_colours",
-             "terrains",       "places",         "probe",        "arrangements",  "moves",
-             "sprites",        "choices",        "buttons",      "bar",           "button_area",
-             "scroll_up_at",   "scroll_down_at", "window",       "window_colour", "text_x",
-             "text_depth",     "centred_width",  "text_colour",  "left_label",    "right_label_x",
-             "right_label_dy", "shadow",         "label_colour", "label_shadow",  "lit_inset",
-             "choice_colour",  "choice_flash",   "arrow_colour", "arrow_flash",   "more_above",
-             "more_below"},
+            {"space",          "shape",           "scene",        "clear_colour",  "scene_colours",
+             "terrains",       "places",          "probe",        "arrangements",  "moves",
+             "sprites",        "choices",         "buttons",      "bar",           "button_area",
+             "scroll_up_at",   "scroll_down_at",  "window",       "window_colour", "text_x",
+             "text_depth",     "centred_width",   "text_colour",  "left_label",    "right_label_x",
+             "right_label_dy", "shadow",          "label_colour", "label_shadow",  "lit_inset",
+             "choice_colour",  "choice_flash",    "arrow_colour", "arrow_flash",   "more_above",
+             "more_below",     "buttons_picture", "label_font",   "right_label_dx"},
             "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
         base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
         base.number(in, "scene_colours", 0, 256, out.scene_colours, "") &&
         base.number(in, "choices", 1, layout::most_choices, out.choice_count, "") &&
         base.number(in, "buttons", 1, layout::most_buttons, out.button_count, "") &&
-        read_terrains(r, in, out) && read_places(r, in, out) &&
+        base.words(in, "buttons_picture", out.buttons_picture, "", false, true) &&
+        base.number(in, "label_font", 0, 1, out.label_font, "") &&
+        read_right_label_dx(r, in, out) && read_terrains(r, in, out) && read_places(r, in, out) &&
         r.point(in, "probe", out.probe, "") && read_moves(r, in, out) && read_sprites(r, in, out) &&
         r.fill(in, "bar", out.bar, "") && r.fill(in, "button_area", out.button_area, "") &&
         r.point(in, "scroll_up_at", out.scroll_up_at, "") &&

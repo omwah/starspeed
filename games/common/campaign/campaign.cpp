@@ -225,6 +225,16 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         g->talks_part().dialog_files[species] =
             std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         g->talks_part().talk_scenes[species] = entry.value("pan", "");
+        // (A game may give a conversation a terrain picture of its own, with the number of the
+        // terrain whose colours turn; the original games name theirs by the system's kind.)
+        if (const std::string terrain = entry.value("terrain", ""); !terrain.empty()) {
+            if (!g->content_->terrain(terrain))
+                return fail(errc::not_found, "dialog/" + conversations + ".json: the terrain '" +
+                                                 terrain + "' of the conversation of species " +
+                                                 std::to_string(species % 100) + " cannot be read");
+            g->talks_part().talk_terrains[species] = terrain;
+            g->talks_part().talk_terrain_numbers[species] = entry.value("terrain_number", 1);
+        }
         g->talks_part().talk_font[species] = entry.value("font", species % 100 - 2);
         g->talks_part().talk_graph[species] = graph;
         g->talks_part().conversations[species] =

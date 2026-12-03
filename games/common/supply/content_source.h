@@ -66,6 +66,14 @@ public:
     virtual std::shared_ptr<const content::image> picture(std::string_view name) const = 0;
     /// An animated scene; null likewise.
     virtual std::shared_ptr<const formats::pan_file> animation(std::string_view name) const = 0;
+    /// The terrain picture a conversation names in its entry of the game's list of conversations
+    /// (a picture with its own colours, which the species' scene is drawn over); null if the game
+    /// has none of that name or it cannot be read. The original games name theirs by a table of
+    /// strings instead and give none here.
+    virtual std::shared_ptr<const content::image> terrain(std::string_view name) const {
+        (void)name;
+        return nullptr;
+    }
     /// A catalogue of models, named as asked for; null likewise.
     virtual std::shared_ptr<const formats::model_catalog>
     model_set(std::string_view name) const = 0;

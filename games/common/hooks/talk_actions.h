@@ -58,6 +58,13 @@ public:
     virtual bool world_input(campaign_view&, const std::string&, std::int64_t&) { return false; }
     /// The colours of the translator's picture as a talk with the species opens (none: unchanged).
     virtual std::vector<dialog::colour_run> recolour(campaign_view&, species_number) { return {}; }
+    /// What a conversation reads of the ship and the world as variables, made afresh in `vars`: it
+    /// is asked as a talk opens and before each choice is taken, so that a line's conditions are
+    /// tested against what the ship holds now (the originals' answer does nothing).
+    virtual void refresh(campaign_view& view, variable_map& vars) {
+        (void)view;
+        (void)vars;
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -81,6 +88,7 @@ public:
     std::vector<dialog::colour_run> recolour(campaign_view& view, species_number species) override {
         return next_->recolour(view, species);
     }
+    void refresh(campaign_view& view, variable_map& vars) override { next_->refresh(view, vars); }
 
 protected:
     /// The rules underneath.

@@ -36,6 +36,10 @@ public:
     std::map<int, int>
         talk_font; ///< which of the species' fonts sets their words (named per conversation)
     std::map<int, std::string> talk_scenes; ///< the species' animation file
+    /// A conversation's own terrain picture (a game's list of conversations names one), and the
+    /// number of the terrain whose colours turn under it (the layout's `terrains`).
+    std::map<int, std::string> talk_terrains;
+    std::map<int, int> talk_terrain_numbers;
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files;                      // the species' dialogue file
     std::set<std::string> unknown_actions; ///< actions no layer knew, each told of once

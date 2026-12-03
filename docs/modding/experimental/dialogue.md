@@ -27,5 +27,5 @@ graph uses for a choice's `text` agree with the labels' places. A key that is no
 label that is not in the list, more choices than the translator has places for, text that is not printable ASCII, or
 more text than the pool can name (a little under 64 KiB) stops the launcher, which names the file and the place.
 
-A pack's catalogue still withholds the translator until the pack gives its scene; see
-[the translator's layout](layouts-talk.md).
+A pack gives the translator's scene through its conversation index; see
+[the translator's layout](layouts-talk.md#the-scene-a-pack-gives).

@@ -129,25 +129,29 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     const auto scene = talks_part().talk_scenes.find(key);
     if (scene == talks_part().talk_scenes.end() || scene->second.empty())
         return std::nullopt;
-    const auto* terrain = strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
-    if (!terrain)
+    // (A conversation may name its terrain picture; else the system's kind chooses it.)
+    const auto named_terrain = talks_part().talk_terrains.find(key);
+    const bool named = named_terrain != talks_part().talk_terrains.end();
+    const auto* terrain =
+        named ? nullptr : strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
+    if (!terrain && !named)
         return std::nullopt;
     if (!talks_part().talk_view) {
+        if (!talks_part().talk_layout)
+            return std::nullopt;
         auto fonts = content_->fonts("talk");
-        const auto buttons = content_->picture("talk.buttons");
+        const auto buttons = content_->picture(talks_part().talk_layout->buttons_picture);
         if (!fonts || fonts->empty() || !buttons)
             return std::nullopt;
         screens::conversation_screen::translator t;
         t.buttons = buttons;
         talks_part().talk_fonts = std::move(*fonts);
         t.text_font = talks_part().talk_fonts[0];
-        t.label_font = message_font_;
-        if (!talks_part().talk_layout)
-            return std::nullopt;
         t.layout = *talks_part().talk_layout;
+        t.label_font = t.layout.label_font == 1 ? font_ : message_font_;
         talks_part().talk_view = std::move(t);
     }
-    auto pic = content_->picture(*terrain);
+    auto pic = named ? content_->terrain(named_terrain->second) : content_->picture(*terrain);
     const auto loaded = content_->animation(scene->second);
     if (!pic || !loaded)
         return std::nullopt;
@@ -165,6 +169,10 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
         talks_part().talk_fonts.size() - 1)];
     t.backdrop = std::move(pic);
     t.pan = std::move(pan);
+    t.terrain = kind;
+    if (const auto number = talks_part().talk_terrain_numbers.find(key);
+        number != talks_part().talk_terrain_numbers.end())
+        t.terrain = number->second;
     return t;
 }
 
@@ -189,8 +197,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto sync = [this, mirror, player](bool after) {
-        if (after)
+        if (after) {
             apply_system_changes(world_, world_.get<variables>(player).values);
+        } else {
+            // (What the game's own conversations read of the ship is made afresh.)
+            auto seen = view();
+            talk_service().refresh(seen, world_.get<variables>(player).values);
+        }
         if (!data().program.talks_carry_ship_stores)
             return;
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player, fresh_cargo());
@@ -319,7 +332,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             auto seen = view();
             translator->recolour = talk_service().recolour(seen, species);
         }
-        talk->set_translator(std::move(*translator), kind);
+        const int terrain = translator->terrain;
+        talk->set_translator(std::move(*translator), terrain);
     }
     return talk;
 }

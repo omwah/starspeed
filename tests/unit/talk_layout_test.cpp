@@ -975,3 +975,38 @@ TEST(talk_layout, a_node_with_more_buttons_than_places_is_arranged_as_one_with_a
     EXPECT_EQ(l.arrangement_index(2, 0), 6u);
     EXPECT_EQ(l.arrangement_index(0, 1), 1u);
 }
+
+TEST(talk_layout, a_layout_names_its_buttons_picture_font_and_right_hand_sprites) {
+    auto l = moved_layout();
+    EXPECT_EQ(l.buttons_picture, "talk.buttons");
+    EXPECT_EQ(l.label_font, 0);
+    EXPECT_FALSE(l.right_button_cut.has_value());
+    l.buttons_picture = "own_sheet";
+    l.label_font = 1;
+    l.right_label_dx = 16;
+    l.right_button_cut = render::rect{1, 2, 30, 20};
+    l.right_button_lit_cut = render::rect{1, 40, 30, 20};
+    const auto json = supply::talk_layout_to_json(l);
+    EXPECT_EQ(json.at("buttons_picture"), "own_sheet");
+    EXPECT_EQ(json.at("label_font"), 1);
+    EXPECT_EQ(json.at("right_label_dx"), 16);
+    const auto back = supply::talk_layout_from_json(json, "layouts/talk.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_TRUE(*back == l);
+    // A layout that uses none of them writes none of them.
+    const auto plain = supply::talk_layout_to_json(moved_layout());
+    EXPECT_FALSE(plain.contains("buttons_picture"));
+    EXPECT_FALSE(plain.contains("label_font"));
+    EXPECT_FALSE(plain.contains("right_label_dx"));
+    const auto refuses = [&](const std::function<void(nlohmann::json&)>& change,
+                             const std::string& said) {
+        auto in = json;
+        change(in);
+        const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+        ASSERT_FALSE(read) << said;
+        EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
+    };
+    refuses([](auto& j) { j["label_font"] = 2; }, "'label_font'");
+    refuses([](auto& j) { j["buttons_picture"] = "../x"; }, "'buttons_picture'");
+    refuses([](auto& j) { j["sprites"].erase("right_button_lit"); }, "right_button");
+}

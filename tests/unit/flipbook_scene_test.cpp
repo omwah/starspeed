@@ -182,3 +182,26 @@ TEST(flipbook_scene, a_pack_gives_it_in_its_scenes_folder_with_the_picture_besid
     EXPECT_FALSE((*content)->animation("other"));
     EXPECT_FALSE((*content)->animation("../s"));
 }
+
+TEST(flipbook_scene, a_terrain_scene_gives_its_picture_and_refuses_what_is_not_one) {
+    const std::string text = R"({"kind": "terrain", "picture": "face.png", "system": "Harbour",
+        "size": [8, 4], "turns": [{"first": 1, "count": 2, "way": 1}]})";
+    const auto terrain = supply::read_terrain_scene(text, "scenes/t.json", loader());
+    ASSERT_TRUE(terrain) << terrain.error().message;
+    EXPECT_EQ(terrain->width, 8);
+    EXPECT_EQ(terrain->height, 4);
+    EXPECT_TRUE(terrain->pal.has_value());
+    const auto fails = [&](const std::string& from, const std::string& to,
+                           const std::string& said) {
+        auto changed = text;
+        changed.replace(changed.find(from), from.size(), to);
+        const auto read = supply::read_terrain_scene(changed, "scenes/t.json", loader());
+        ASSERT_FALSE(read) << changed;
+        EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
+    };
+    fails("\"terrain\"", "\"speaker\"", "'kind' must be \"terrain\"");
+    fails("\"picture\": \"face.png\", ", "", "'picture' is needed");
+    fails("\"face.png\"", "\"../face.png\"", "'picture' must be a plain file name");
+    fails("\"system\": \"Harbour\"", "\"colour\": 2", "'colour' is not a key of a terrain");
+    fails("face.png", "none.png", "none.png");
+}

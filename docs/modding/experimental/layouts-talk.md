@@ -51,18 +51,21 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 | `text_depth` | a line that would start lower than this, from the window's top, is not drawn (and the words can be scrolled) |
 | `centred_width`, `text_colour` | the width a species' centred words are centred in, from `text_x`; the words' colour |
 | `bar`, `button_area` | rectangles filled afresh with each node's choices: `{"area": [...], "colour": n}` |
-| `sprites` | the rectangles of the picture `talk.buttons` that hold `scroll_up`, `scroll_down`, `button` (a choice's), and each `..._lit` (drawn where the pointer is) |
+| `sprites` | the rectangles of the buttons' picture that hold `scroll_up`, `scroll_down`, `button` (a choice's), and each `..._lit` (drawn where the pointer is); `right_button` and `right_button_lit`, given together, are the right-hand buttons' own, where they are not the choices' size |
+| `buttons_picture` | the name of that picture (default `talk.buttons`; a pack's file `pictures/talk_buttons.png` is `talk_buttons`) |
 | `scroll_up_at`, `scroll_down_at` | where the scroll buttons are drawn |
 | `left_label` | where a left-hand choice's label is, from its place's corner |
 | `right_label_x`, `right_label_dy` | where the right-hand labels start across the screen, and how far down from their places' corners |
+| `right_label_dx` | given, where a right-hand label starts from its place's own corner instead of `right_label_x` (for buttons side by side) |
+| `label_font` | the font the labels are drawn in: 0 the message font (default), 1 the body font |
 | `shadow`, `label_colour`, `label_shadow` | where the labels' shadows are from the labels, and both colours |
 | `lit_inset` | the lit place flashes from this far in from its left and top to its right and bottom |
 | `choice_colour`, `choice_flash` | in a lit choice's place, the first colour flashes as the second |
 | `arrow_colour`, `arrow_flash` | in a lit scroll button's place likewise, while there are words that way |
 | `more_above`, `more_below` | the scroll arrows' lights while there are words above or below: `{"area": [...], "from": n, "to": n}` |
 
-The words are drawn in the species' font of the `talk` fonts, the labels in the `body` font; the buttons' picture is
-`talk.buttons`.
+The words are drawn in the species' font of the `talk` fonts, the labels in the font `label_font` names; the buttons'
+picture is `buttons_picture`.
 
 ## Checks
 
@@ -75,8 +78,14 @@ and no further (the scene, the ten places, the bar, the buttons' area, the windo
 the labels and `text_x`). A sprite's cut is never larger than the buttons' picture: what lies past the picture is
 clear.
 
-## What a pack cannot do yet
+## The scene a pack gives
 
-A pack's catalogue offers `talk` only when it gives this layout, a `talk` font and the picture `talk.buttons`. A
-conversation also needs a species' scene, which a pack cannot give yet (its words it can: see [the words](dialogue.md)), so a pack's game does not reach
-one.
+A conversation's index (`dialog/<name>.json`, named by `[program] conversations` of `game.toml`) gives each entry
+`pan`, the name of the species' scene (`scenes/<name>.json`, kind `speaker`), and may give `terrain`, the name of a
+terrain scene (`scenes/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
+`terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: an indexed
+picture with a palette, the size of the layout's scene; the other keys (`system`, `space`, `size`, `at`, `turns`) are
+notes that are checked and not used. A terrain an entry names that cannot be read stops the launcher.
+
+A game that keeps variables the words read (what the ship holds, where it is) may make them afresh as a talk opens and
+before each choice: `talk_actions::refresh` is told the variables and does so.

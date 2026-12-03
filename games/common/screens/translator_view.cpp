@@ -33,9 +33,14 @@ void conversation_screen::set_translator(translator t, int terrain) {
                                               static_cast<std::int16_t>(runner_.music()));
     const auto& l = tr_->layout;
     const auto& b = *tr_->buttons;
-    sprites_ = {crop(b, l.scroll_up_cut),       crop(b, l.scroll_down_cut),
-                crop(b, l.button_cut),          crop(b, l.scroll_up_lit_cut),
-                crop(b, l.scroll_down_lit_cut), crop(b, l.button_lit_cut)};
+    sprites_ = {crop(b, l.scroll_up_cut),
+                crop(b, l.scroll_down_cut),
+                crop(b, l.button_cut),
+                crop(b, l.scroll_up_lit_cut),
+                crop(b, l.scroll_down_lit_cut),
+                crop(b, l.button_lit_cut),
+                crop(b, l.right_button_cut.value_or(l.button_cut)),
+                crop(b, l.right_button_lit_cut.value_or(l.button_lit_cut))};
 }
 
 const talk_layout::terrain_colours* conversation_screen::terrain_colours() const {
@@ -287,8 +292,9 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     }
     for (int e = 0; e < right_count_of(n) && e < l.button_count; ++e) {
         const auto& at = place_numbered(l.first_button() + e);
-        r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.button);
-        label(l.right_label_x, at.corner.y + l.right_label_dy,
+        r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.right_button);
+        label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
+              at.corner.y + l.right_label_dy,
               inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
     }
 
@@ -299,9 +305,10 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         !(taken_ >= 0 && elapsed >= dark_from()) && scroll_dir_ == 0) {
         const auto& at = place_numbered(place_);
         r.draw_sprite({}, at.corner.x, at.corner.y,
-                      place_ == 1   ? sprites_.scroll_up_lit
-                      : place_ == 2 ? sprites_.scroll_down_lit
-                                    : sprites_.button_lit);
+                      place_ == 1                  ? sprites_.scroll_up_lit
+                      : place_ == 2                ? sprites_.scroll_down_lit
+                      : place_ >= l.first_button() ? sprites_.right_button_lit
+                                                   : sprites_.button_lit);
         const bool flashes =
             place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);
         if (flashes && red)

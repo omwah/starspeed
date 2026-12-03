@@ -462,6 +462,24 @@ public:
             });
         return scene ? std::make_shared<const formats::pan_file>(std::move(*scene)) : nullptr;
     }
+    /// A conversation's terrain: `scenes/<name>.json` of kind "terrain" with the palette picture
+    /// it names beside it (see `read_terrain_scene`); null if there is none or it is bad.
+    std::shared_ptr<const content::image> terrain(std::string_view name) const override {
+        if (!safe(name))
+            return nullptr;
+        const std::string path = "scenes/" + std::string(name) + ".json";
+        const auto text = text_at(path);
+        if (!text || !*text)
+            return nullptr;
+        auto scene = supply::read_terrain_scene(
+            **text, path, [this](const std::string& file) -> core::result<content::image> {
+                const auto bytes = files_.read("scenes/" + file);
+                if (!bytes)
+                    return std::unexpected(bytes.error());
+                return formats::decode_png(*bytes);
+            });
+        return scene ? std::make_shared<const content::image>(std::move(*scene)) : nullptr;
+    }
     /// The stand-in catalogue of the meshes the pack lists for the set (`models/<set>.json`); null
     /// if it lists none or the list is bad.
     std::shared_ptr<const formats::model_catalog> model_set(std::string_view name) const override {

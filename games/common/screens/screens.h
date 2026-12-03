@@ -263,6 +263,8 @@ public:
         talk_layout layout;
         /// The variable of the species' record that, when set, takes the FIGHT button away.
         std::string fight_flag;
+        /// The number of the terrain whose colours turn (the layout's `terrains`).
+        int terrain = 0;
         /// The words are set in the middle of the window (the original does it for two of the species).
         bool centred = false;
         /// Runs of the picture's own colours shown in other places (one species colours its picture so).
@@ -342,7 +344,8 @@ private:
     /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each
     /// lit.
     struct cut_sprites {
-        content::image scroll_up, scroll_down, button, scroll_up_lit, scroll_down_lit, button_lit;
+        content::image scroll_up, scroll_down, button, scroll_up_lit, scroll_down_lit, button_lit,
+            right_button, right_button_lit;
     } sprites_;
     int updates_ = 0, scene_steps_ = 0, terrain_ = 0, turned_ = 0, place_ = 99, scrolled_ = 0;
     bool placed_ = false, keyed_ = true;
