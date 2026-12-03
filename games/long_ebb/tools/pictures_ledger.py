@@ -13,12 +13,15 @@ ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "t
 SHEET_INPUTS = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
+ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
+                 "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
 def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
-    for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "ending"):
+    for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
     out.append(("pictures/title.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
@@ -31,9 +34,13 @@ def entries():
                 ROOM_INPUTS + ["tools/chart_table.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
                                "clusters/1.json", "content/screen_words.json"], sum(b"chart_table")))
-    for ext in ("png", "json"):
-        out.append(("scenes/ending%s.%s" % ("_scene" if ext == "png" else "", ext), "tools/pictures.py", ROOMS,
-                    ROOM_INPUTS, sum(b"ending_scene") if ext == "png" else None))
+    # the ending: what rises at the end (the ark alone, three times), and the three scenes
+    out.append(("pictures/ending.png", "tools/pictures.py", ENDING % ("ending_fair_sail,ending_cast_sail,ending_winter_sail", "ending"),
+                ENDING_INPUTS, None))
+    for n in ("winter", "cast", "fair"):
+        scene = ENDING % ("ending_" + n, "ending_scene")
+        out.append(("scenes/ending_%s.png" % n, "tools/pictures.py", scene, ENDING_INPUTS, sum(b"ending_" + n.encode())))
+        out.append(("scenes/ending%s.json" % ("" if n == "winter" else "_" + n), "tools/pictures.py", scene, ENDING_INPUTS, None))
     for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
         out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
     out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))
@@ -43,8 +50,8 @@ def entries():
                 inputs = ROOM_INPUTS + (["tools/orrow.py"] if terrain == "anvil" else []) + (
                     ["tools/warden.py"] if terrain == "bridge" else [])
                 out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
-    for n in ("body.json", "talk.json", "body_small.png", "body_large.png", "talk_vellid.png", "talk_orrow.png",
-              "talk_sesh.png", "talk_warden.png"):
+    for n in ("body.json", "talk.json", "closing.json", "body_small.png", "body_large.png", "talk_vellid.png", "talk_orrow.png",
+              "talk_sesh.png", "talk_warden.png", "closing_text.png", "closing_title.png"):
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))
     return out
 

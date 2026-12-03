@@ -818,11 +818,11 @@ bool glow_near(const std::array<int, 3>& got, const std::array<int, 3>& want) {
 
 /// What the ending showed while it ran: the lines of its page, the words set over its scene, the
 /// colour its glow ended in, how many of the picture's units were drawn in the glow's colours when
-/// it was held, and the planet's place then.
+/// it was held, the planet's place then, and how many units its scene filled under the page.
 struct ending_seen {
     std::string page, narration;
     std::array<int, 3> glow{};
-    int glow_units = 0, planet_y = 0;
+    int glow_units = 0, planet_y = 0, scene_units = 0;
     bool held = false;
     int last_phase = -1; ///< the ending's phase when the watch stopped (-1: it was gone)
 };
@@ -832,6 +832,7 @@ struct ending_seen {
 ending_seen watch_ending(play& game, const char* which = nullptr) {
     using phase = games::common::ending_screen::phase;
     ending_seen seen;
+    bool scene_saved = false;
     for (int tick = 0; tick < 30000 && !seen.held; ++tick) {
         auto* const ending =
             dynamic_cast<games::common::ending_screen*>(game.run.session->screens().top());
@@ -844,6 +845,8 @@ ending_seen watch_ending(play& game, const char* which = nullptr) {
         if (ending->current() == phase::page_wait && seen.page.empty()) {
             for (const auto& line : ending->lines())
                 seen.page += line + " ";
+            for (const auto unit : ending->picture())
+                seen.scene_units += unit != 0;
             game.walk->run_ticks(2);
             save_preview(game, which, "page");
         }
@@ -860,6 +863,10 @@ ending_seen watch_ending(play& game, const char* which = nullptr) {
             ending->current() == phase::page_wait ||
             (ending->current() == phase::scene && !ending->narration().empty() &&
              ending->scene_steps() > 0x33 + 2 && !seen.narration.empty());
+        if (takes_a_key && ending->current() == phase::scene && !scene_saved) {
+            save_preview(game, which, "scene");
+            scene_saved = true;
+        }
         if (takes_a_key && tick % 8 == 0)
             press(*game.walk, "key:space");
         else
@@ -1111,6 +1118,7 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         {"cast", 1, {30, 36, 50}, "The Vellid chart had been read by the Sesh", "Nobody came out"},
         {"winter", 0, {6, 8, 14}, "No one had taken the ark in.", "The sail stayed furled."},
     }};
+    std::array<ending_seen, 3> all;
     for (const auto& o : outcomes) {
         play game((std::string("starspeed_long_ebb_story_ending_") + o.which).c_str());
         ASSERT_TRUE(game.begin());
@@ -1143,5 +1151,13 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         if (o.variant == 2)
             EXPECT_NE(seen.page.find("The Orrow marked the debt paid"), std::string::npos)
                 << "no treaty with the Orrow: the plain line";
+        all[static_cast<std::size_t>(o.variant)] = seen;
     }
+    // Each outcome has its own scene and its own ark to rise: the wintering's ark is small and far
+    // in an all but empty sky, the cast off's is going away, and the fair wind's is near, its sail
+    // spread.
+    EXPECT_LT(all[0].glow_units * 2, all[1].glow_units) << "the wintering's ark is the smallest";
+    EXPECT_LT(all[1].glow_units, all[2].glow_units) << "the fair wind's is the largest";
+    EXPECT_LT(all[0].scene_units, all[1].scene_units) << "the wintering's scene is the emptiest";
+    EXPECT_NE(all[1].scene_units, all[2].scene_units);
 }

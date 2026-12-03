@@ -20,7 +20,7 @@ For each of dialog/<name>.json and the words file it names:
 - the text keeps to its share of the game's 15 to 30 minutes, at 200 words a minute.
 
 Then words/screens.json: ASCII, the lines of the cockpit's bar, the menus and the Log against
-their widths, and the ending's pages against the room the page has.
+their widths, and the ending's pages against the room the page has (ending_places.py).
 
 Standard library only. Exits 1 on any failure.
 """
@@ -33,6 +33,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import ending_places as E
 import words_walk
 
 ROOT = words_walk.ROOT
@@ -47,9 +48,7 @@ MOST_LEFT, MOST_RIGHT = 5, 2
 # Screens laid out in 960 x 540, in their units (the body font's first size, two pixels a unit).
 BAR_WIDTH = 600  # the cockpit's message bar
 PAGE_WIDTH = 560  # a line of a window page: menus, the Log
-# The ending's page, in the pixels of its 1920 x 1080 space.
-ENDING_WIDTH = 1280
-ENDING_LINES = 13  # from the page's top to the narration's
+# The ending's places are ending_places.py's; the line set beside its scene may take this many lines.
 NARRATION_LINES = 3
 
 # Minutes of reading each speaker may take in all, from the play-through's timeline: the Warden's
@@ -560,28 +559,31 @@ def check_screens(screens, small, faces):
 
     endings = screens["endings"]
     fair, cast, winter = endings["fair_wind"], endings["cast_off"], endings["wintering"]
+    closing, heading = Font("closing", 0), Font("closing", 1)
     pages = {
-        "fair_wind": fair["page"] + [max(p.values(), key=len) for p in fair["peoples"].values()],
-        # (the page names at most two wrongs, and what one people remembers)
-        "cast_off": cast["page"] + sorted(cast["wronged"].values(), key=len)[-2:]
-        + [max(cast["remembers"].values(), key=len)],
+        "fair_wind": fair["page"] + [max(p.values(), key=closing.width) for p in fair["peoples"].values()],
+        # (at the worst the page names every wrong in one paragraph, and what each people remembers in another)
+        "cast_off": cast["page"] + [" ".join(cast["wronged"].values()), " ".join(cast["remembers"].values())],
     }
     for who, page in winter["pages"].items():
-        pages["wintering." + who] = page
-    pages["wintering, the pod"] = [winter["pod"]] + winter["pages"]["alone"]
+        pages["wintering." + who] = [winter["pod"]] + page
     worst = 0
-    for which, sentences in pages.items():
-        for k, face in enumerate(faces):
-            lines = sum(wrapped(face, filled(s), ENDING_WIDTH) for s in sentences)
-            worst = max(worst, lines)
-            if lines > ENDING_LINES:
-                bad("%s endings.%s" % (where, which), "takes %d lines of %d in talk face %d" % (lines, ENDING_LINES, k))
+    for which, paragraphs in pages.items():
+        # (a blank line after each paragraph, then the line that asks for a key; a line must be
+        # narrower than the page to stay whole)
+        rows = sum(wrapped(closing, filled(p), E.PAGE[2] - 1) + 1 for p in paragraphs) + 1
+        worst = max(worst, rows)
+        if rows > E.PAGE_ROWS:
+            bad("%s endings.%s" % (where, which), "takes %d rows of %d on the ending's page" % (rows, E.PAGE_ROWS))
     for which in ("fair_wind", "cast_off", "wintering"):
-        for key in ("narration", "closing"):
-            for k, face in enumerate(faces):
-                lines = wrapped(face, endings[which][key], ENDING_WIDTH)
-                if lines > NARRATION_LINES:
-                    bad("%s endings.%s.%s" % (where, which, key), "takes %d lines in talk face %d" % (lines, k))
+        said = endings[which]
+        if wrapped(closing, said["narration"], E.NARRATION[2] - 1) > NARRATION_LINES:
+            bad("%s endings.%s.narration" % (where, which), "takes more than %d lines" % NARRATION_LINES)
+        if closing.width(said["closing"]) > E.CLOSING_WIDTH:
+            bad("%s endings.%s.closing" % (where, which), "is %d pixels wide, of %d (it is not broken)"
+                % (closing.width(said["closing"]), E.CLOSING_WIDTH))
+        if heading.width(said["title"]) > E.PAGE[2]:
+            bad("%s endings.%s.title" % (where, which), "is wider than the page it heads")
     return worst
 
 
@@ -635,7 +637,7 @@ def main():
         if v not in written:
             bad("the graphs", "%s is listed as theirs to set, and none sets it" % v)
     worst = check_screens(screens, body_small, faces)
-    print("screens: the longest ending page takes %d lines of %d" % (worst, ENDING_LINES))
+    print("screens: the longest ending page takes %d rows of %d" % (worst, E.PAGE_ROWS))
     print("actions used: " + ", ".join(sorted(all_actions)))
     for p in problems:
         print("FAIL", p)

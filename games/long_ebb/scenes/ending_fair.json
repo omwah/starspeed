@@ -1,0 +1,23 @@
+{
+ "picture": "ending_fair.png",
+ "space": [
+  1920,
+  1080
+ ],
+ "at": [
+  0,
+  0
+ ],
+ "frames": [
+  [
+   0,
+   0,
+   1920,
+   1080
+  ]
+ ],
+ "loop": [
+  0
+ ],
+ "ticks_a_frame": 255
+}

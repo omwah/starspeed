@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from PIL import Image
 
+import ending_places as E
 import font
 import places
 import quantise as Q
@@ -206,19 +207,37 @@ def screens(game):
             large.draw(c, 2 * x + 16, 2 * y + 8, text, TEXT)
         out["talk_" + speaker] = c
 
-    # the ending: the scene with its narration, and the sail risen over the stars
-    c = np.zeros((1080, 1920), dtype=np.uint8)
-    stars(c, 5, 500)
-    over(c, read(game, "scenes/ending_scene.png"), 0, 0)
-    f = font.Font(d, "talk", 0)
-    for i, t in enumerate(("The Patient Hand leaves with the Shoal's blessing.", "The Vellid archive rides in her hold.")):
-        f.draw(c, 320, 800 + i * f.line, t, ramp("glow", 26))
-    out["ending_scene"] = c
-    c = np.zeros((1080, 1920), dtype=np.uint8)
-    stars(c, 6, 500)
-    over(c, read(game, "pictures/ending.png"), 360, 120)
-    font.Font(d, "talk", 3).draw(c, 660, 80, "FAIR WIND", ramp("glow", 28))
-    out["ending_sail"] = c
+    # the ending, for each outcome: the scene with its line, the page on its ground, and what has
+    # risen with the closing words under it (the glow is shown as the picture has it, not yet turned)
+    text, title = font.Font(d, "closing", 0), font.Font(d, "closing", 1)
+    said = json.load(open(os.path.join(game, "words", "screens.json")))["endings"]
+    ink = ramp("vellid", 15)
+    sx, sy, sw, sh = E.SAIL
+    risen = read(game, "pictures/ending.png")
+    for k, name in enumerate(E.OUTCOMES):
+        words = said[E.NAMES[name]]
+        scene = read(game, "scenes/ending_%s.png" % name)
+        c = np.zeros((E.SPACE[1], E.SPACE[0]), dtype=np.uint8)
+        stars(c, 5 + k, 500)
+        over(c, scene, 0, 0)
+        text.draw(c, E.NARRATION[0], E.NARRATION[1], words["narration"], ink)
+        out["ending_%s_scene" % name] = c
+        c = np.zeros((E.SPACE[1], E.SPACE[0]), dtype=np.uint8)
+        stars(c, 5 + k, 500)
+        over(c, scene, 0, 0)
+        px, py, pw, ph = E.PANEL
+        c[py:py + ph, px:px + pw] = ink
+        e = E.PANEL_EDGE
+        c[py + e:py + ph - e, px + e:px + pw - e] = ramp("grey", 0)
+        title.draw(c, E.HEADING[0], E.HEADING[1], words["title"], ink)
+        text.draw(c, E.PAGE[0], E.PAGE[1], said["prompt"], ink)
+        out["ending_%s_page" % name] = c
+        c = np.zeros((E.SPACE[1], E.SPACE[0]), dtype=np.uint8)
+        stars(c, 5 + k, 500)
+        over(c, risen[:, k * sw:(k + 1) * sw], sx, sy)
+        title.draw(c, E.CLOSING_TITLE[0], E.CLOSING_TITLE[1], words["title"], ink)
+        text.draw(c, E.CLOSING_LINE[0], E.CLOSING_LINE[1], words["closing"], ink)
+        out["ending_%s_sail" % name] = c
     c[c == 0] = ramp("grey", 0)
     for k in out:
         out[k][out[k] == 0] = ramp("grey", 0)
@@ -246,8 +265,9 @@ def main():
         for name in sorted(os.listdir(os.path.join(game, folder))):
             if name.endswith(".png"):
                 shutil.copy(os.path.join(game, folder, name), os.path.join(out, name))
-    eight = ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "title", "ending", "ending_scene")
-    tile([rgb(read(game, "pictures/%s.png" % n)) for n in eight], 2, (960, 540)).save(os.path.join(out, "contact_pictures.png"))
+    eight = ["pictures/%s.png" % n for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "title", "ending")]
+    eight += ["scenes/ending_%s.png" % n for n in E.OUTCOMES]
+    tile([rgb(read(game, n)) for n in eight], 2, (960, 540)).save(os.path.join(out, "contact_pictures.png"))
     seven = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
     tile([rgb(read(game, "pictures/systems/%s.png" % n)) for n in seven], 4, (864, 552)).save(os.path.join(out, "contact_systems.png"))
     pieces = []

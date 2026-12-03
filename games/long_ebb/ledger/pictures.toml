@@ -57,15 +57,6 @@ sha256 = "97b79f686afca115d22f5ef45fe9127d38f9f17b3e0bff8eaed56da9740068b5"
 licence = "CC0-1.0"
 
 [[file]]
-path = "pictures/ending.png"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-seed = 629
-sha256 = "a96545359eec1d54efdc3a807bfc760817ad730be18c3630c0247f8b19799306"
-licence = "CC0-1.0"
-
-[[file]]
 path = "pictures/title.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
@@ -147,20 +138,62 @@ sha256 = "9e71981e2a3ca97163c332cd19a7bf364cf143dc6f052ee7eb90d2b957864e57"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/ending_scene.png"
+path = "pictures/ending.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1250
-sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair_sail,ending_cast_sail,ending_winter_sail tools/build && python3 tools/pictures.py tools/build . ending"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "0ac10f6c0f1c0df84ec815b856660ef3d8e1a7c924fe711fa9f870aeb469e101"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_winter.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_winter tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1389
+sha256 = "a7416622001fedb6b0c5b531e7b8bbd14011c07cbc869478c8a1d641f86a7d1b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/ending.json"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "57e654767a357ea83f64230ddf6f0987fc11f68a14a477aae39831ec1d303df2"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_winter tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e06a37420823093e63ff614b679e228a8fbd1d2ecfebb18b4f40ed6512efa717"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_cast.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_cast tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1151
+sha256 = "5ad1c6600367bea719e7e2391d53a851ad46c5e8d65b0f176be2139f4ff3e1da"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_cast.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_cast tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "b11823efa8fce7ea800f394603469e220d5d453e740242d30002c6d14de31226"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_fair.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1142
+sha256 = "cb0bd08a96b93f0bed5fa3b8853af4cbf287148463ec2a990749696b41537c77"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_fair.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair tools/build && python3 tools/pictures.py tools/build . ending_scene"
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "3399532bd4acd49ed476dea414d5b6c7a3da03782bcced6a1e5d2c3837bad488"
 licence = "CC0-1.0"
 
 [[file]]
@@ -395,6 +428,14 @@ sha256 = "0f7855974e0678b741a0b68928e28bf906e416dc174454e163ccf7fa19397c7e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "fonts/closing.json"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "b5aa80ac3c8c2268d118fe847c29d50d9b6bc27541fca87d87825ef032144c6a"
+licence = "CC0-1.0"
+
+[[file]]
 path = "fonts/body_small.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
@@ -440,4 +481,20 @@ generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 sha256 = "2b66ac126c955b010f80e6cde002505074be3c45f489dbeccbbc4c5d0361ffb4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/closing_text.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e80040bfd919ef4fcc2538387fd11b1d2b46745b7ba44a1ab29df39905637298"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/closing_title.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "f2ccdecd9f3c0217b31d9a20710470c544d7c779cded0d96e690d4459887fe14"
 licence = "CC0-1.0"

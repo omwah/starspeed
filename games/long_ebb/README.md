@@ -30,9 +30,9 @@ The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Mar
 and called "Under the Ebb"); each deposit mined at Slag adds three to the Orrow's grievance; a deal that gives the Sesh a
 lance part breaks a sworn oath; the loans are noted as they come aboard; the Warden takes the three loans, and day 40
 (or a people asked to take the ark in, or the pod) ends the run, with flags that say how (`ebb.ended`,
-`ebb.ended_by`, `ebb.handed_over`, `ebb.wronged`). The run then shows its ending: the scene of the ark, a page written from the flags (who was wronged, who took the
+`ebb.ended_by`, `ebb.handed_over`, `ebb.wronged`). The run then shows its ending: the outcome's scene of the ark, a page under the outcome's title written from the flags (who was wronged, who took the
 ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in `content/screen_words.json` by
-`tools/ending_words.py`), the sail rising, and the colours of the outcome (`layouts/ending.json`). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands).
+`tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands).
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.

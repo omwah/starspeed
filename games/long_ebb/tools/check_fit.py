@@ -12,6 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import ending_places
 import font
 import places
 
@@ -124,12 +125,19 @@ def main():
     check("engine room listing line", large, ["%d ... %s" % (6, n) for n in PLURALS], 540, 2)
     for i, f in enumerate(talk):
         check("speaker's name, talk face %d" % i, f, NAMES, 508, 2)
-        check("ending title, talk face %d" % i, f, ["THE LONG EBB", "Fair wind", "Wintering"], 300, 2)
         per_line = 1016 // max(1, f.width(PROSE) // len(PROSE))
         lines = (264 // f.line) + 1
         print("%-34s about %d letters a line, %d lines of %d pixels in the window" % ("prose, talk face %d" % i, per_line, lines, f.line))
         if per_line < 40 or lines < 5:
             bad.append("prose, talk face %d" % i)
+    # the ending (ending_places.py, in pixels): the title that heads the page and the closing words
+    endings = json.load(open(os.path.join(root, "words", "screens.json")))["endings"]
+    three = [endings[k] for k in ("fair_wind", "cast_off", "wintering")]
+    closing_text, closing_title = font.Font(d, "closing", 0), font.Font(d, "closing", 1)
+    check("ending title on its page", closing_title, [e["title"] for e in three], ending_places.PAGE[2] // 2, 2)
+    check("ending closing line (not broken)", closing_text, [e["closing"] for e in three],
+          ending_places.CLOSING_WIDTH // 2, 2)
+    check("ending prompt", closing_text, [endings["prompt"]], ending_places.PAGE[2] // 2, 2)
     if bad:
         print("DO NOT FIT:", ", ".join(bad))
         sys.exit(1)

@@ -3,8 +3,8 @@
     pictures.py <renders dir> <game dir> [name ...]
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
-chart_table}.png, <game dir>/scenes/ending_scene.png and ending.json, <game dir>/scenes/<terrain>.png,
-<speaker>.png and their .json. Every
+chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
+and ending_fair.json, <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
 the hornet's views are checked to be clear of the room and then made clear, their moving pieces
 are drawn where places.py says they are cut from, and a terrain's
@@ -21,6 +21,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 import chart_table
+import ending_places as E
 import font
 import orrow
 import places
@@ -187,24 +188,57 @@ def title(src, game):
     Q.write_indexed(os.path.join(game, "pictures", "title.png"), idx, P)
 
 
+# The light that stays lit in what rises at the end, for each outcome (ending_art.py renders such a
+# light in its BEACON colour when the ark is rendered alone): an entry outside the glow's range.
+ENDING_LIGHTS = {"winter": ramp("paint", 15), "cast": ramp("ice", 15), "fair": ramp("vellid", 15)}
+# The ramps each of the ending's scenes is kept to, so that each is of one light.
+ENDING_RAMPS = {"winter": ["grey", "steel", "warden", "ice", "paint", "glow"],
+                "cast": ["grey", "steel", "warden", "ice", "paint", "glow", "orrow"],
+                "fair": ["grey", "steel", "paint", "dust", "glow", "orrow", "signal"]}
+
+
 def ending_scene(src, game):
-    rgba = load(src, "ending_scene")
-    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
-    idx[rgba[..., 3] < 0.5] = 0
-    Q.write_indexed(os.path.join(game, "scenes", "ending_scene.png"), idx, P)
-    # a scene of one frame, which the ending plays under its words until a key is pressed
-    with open(os.path.join(game, "scenes", "ending.json"), "w") as f:
-        json.dump({"picture": "ending_scene.png", "space": [1920, 1080], "at": [0, 0],
-                   "frames": [[0, 0, 1920, 1080]], "loop": [0], "ticks_a_frame": 255}, f, indent=1)
-        f.write("\n")
+    """The three scenes of the ending, one for each outcome: the ark in the right-hand third, the
+    picture let go dark to the left of her and clear where it is black, so that the stars show and
+    the words have a quiet ground. `scenes/ending.json` (the ending's own) is the wintering's."""
+    width = E.SPACE[0]
+    lit = np.clip((np.arange(width) - E.DARK) / float(E.LIT - E.DARK), 0, 1)
+    lit = (lit * lit * (3 - 2 * lit))[None, :, None]
+    for name in E.OUTCOMES:
+        rgba = load(src, "ending_" + name, E.SPACE)
+        rgb = bloom(rgba[..., :3] * lit, 0.8, 0.35)
+        idx = Q.quantise(rgb, Q.entries(P, ENDING_RAMPS[name]), dither=0.03, p=P)
+        idx[idx == BLACK] = 0
+        Q.write_indexed(os.path.join(game, "scenes", "ending_%s.png" % name), idx, P)
+        # a scene of one frame, which the ending plays under its words until a key is pressed
+        with open(os.path.join(game, "scenes", "ending.json" if name == "winter" else "ending_%s.json" % name), "w") as f:
+            json.dump({"picture": "ending_%s.png" % name, "space": list(E.SPACE), "at": [0, 0],
+                       "frames": [[0, 0, E.SPACE[0], E.SPACE[1]]], "loop": [0], "ticks_a_frame": 255}, f, indent=1)
+            f.write("\n")
 
 
 def ending(src, game):
-    rgba = load(src, "ending")
-    allowed = Q.entries(P, ["glow", "steel", "grey", "paint"])
-    idx = Q.quantise(rgba[..., :3], allowed, dither=0.03, p=P)
-    idx[rgba[..., 3] < 0.5] = 0
-    Q.write_indexed(os.path.join(game, "pictures", "ending.png"), idx, P)
+    """What rises at the end of each outcome, side by side in the order the story numbers them: the
+    ark alone, cut from her own render where the scene showed her, in the glow's range only (its
+    lightness is all that is kept: the ending turns the range from black to the outcome's colour),
+    but for her lights, which stay lit."""
+    x0, y0, w, h = E.SAIL
+    first, count = P["ramps"]["glow"]
+    out = np.zeros((h, w * len(E.OUTCOMES)), dtype=np.uint8)
+    t = (np.tile(Q.BAYER8, (h // 8 + 1, w // 8 + 1))[:h, :w] + 0.5) / 64.0 - 0.5
+    for k, name in enumerate(E.OUTCOMES):
+        rgba = load(src, "ending_%s_sail" % name, E.SPACE)[y0:y0 + h, x0:x0 + w]
+        r, g, b, a = (rgba[..., c] for c in range(4))
+        there = a >= 0.5
+        beacon = there & (r > 0.45) & (b > 0.45) & (g < 0.5 * np.minimum(r, b))
+        light = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        # (the brightest of her is the top of the range, whatever light the outcome left her in)
+        level = np.clip(light / np.percentile(light[there & ~beacon], 99.5), 0, 1) ** 0.85
+        step = np.clip(np.round(1 + level * (count - 2) + t), 1, count - 1).astype(np.uint8)
+        part = np.where(there, first + step, 0).astype(np.uint8)
+        part[beacon] = ENDING_LIGHTS[name]
+        out[:, k * w:(k + 1) * w] = part
+    Q.write_indexed(os.path.join(game, "pictures", "ending.png"), out, P)
 
 
 TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "Orrow", 3, "Anvil"),

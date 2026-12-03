@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import ending_places as E  # noqa: E402
 import places  # noqa: E402
 
 PALETTE = json.load(open(os.path.join(HERE, "palette.json"))) if os.path.exists(
@@ -480,34 +481,42 @@ def cockpit():
 
 
 def ending():
-    """The ending: the ark's scene over drifting stars, a page of the words the rules write for the outcome, the ark's
-    sail rising (the pictures' `ending.png`, drawn square on) and its colours turning to those of the outcome. The three
-    outcomes are numbered as the story numbers them (0 wintering, 1 cast off, 2 fair wind); each has one fade of the
-    sail's glow ramp (palette entries 64 to 95) and no second pass. The words' places are for the talk font's 42 pixel
-    lines at 1920 x 1080."""
-    cut = rect(CUTS["places"]["ending"]["sail_cut"])
+    """The ending: the outcome's scene over drifting stars with a line set beside it, the page of the words the rules
+    write for the outcome on its ground under the outcome's title, then the ark rising where the scene showed her (her
+    part of the pictures' `ending.png`), her colours turning to those of the outcome, with the closing words under
+    her. The three outcomes are numbered as the story numbers them (0 wintering, 1 cast off, 2 fair wind); each has
+    its scene, its own cut of the picture and one fade of the glow's range (palette entries 64 to 95), with no second
+    pass. Every place is `ending_places.py`'s, for the closing fonts' lines of 42 and 61 pixels at 1920 x 1080."""
+    x, y, w, h = E.SAIL
     glow_first, glow_last = 64, 95
     fades = [{"from": [0, 0, 0], "to": to, "colours": [glow_first, glow_last]}
              for to in ([6, 8, 14], [30, 36, 50], [63, 50, 20])]
+    outcomes = []
+    for i, name in enumerate(E.OUTCOMES):
+        outcome = {"name": E.NAMES[name], "passes": [[i], []], "cut": [i * w, 0, w, h]}
+        if name != "winter":  # (the ending's own scene is the wintering's)
+            outcome["scene"] = "ending_" + name
+        outcomes.append(outcome)
     return {
-        "space": [1920, 1080],
+        "space": list(E.SPACE),
         "shape": "square",
         "text_colour": 225,
         "text_shade": [58, 56, 48],
-        "fonts": "talk",
+        "fonts": "closing",
         "text_font": 0,
-        "title_font": 3,
+        "title_font": 1,
         "stars": {"centre": [960, 540], "field": [512, 512], "spread": 4},
         "scene": [0, 0],
-        "page": {"at": [320, 160], "width": 1280},
-        "narration": {"at": [320, 900], "width": 1280},
-        "closing_title": [320, 60],
-        "closing_line": [320, 960],
-        "planet": {"cut": list(cut), "x": 360, "start": 700, "stop": 120, "gone": -1080},
+        "page": {"at": list(E.PAGE[:2]), "width": E.PAGE[2]},
+        "narration": {"at": list(E.NARRATION[:2]), "width": E.NARRATION[2]},
+        "closing_title": list(E.CLOSING_TITLE),
+        "closing_line": list(E.CLOSING_LINE),
+        "page_heading": list(E.HEADING),
+        "page_panel": {"rect": list(E.PANEL), "colour": BLACK, "edge": E.PANEL_EDGE, "foot": E.PANEL_FOOT},
+        "planet": {"cut": [2 * w, 0, w, h], "x": x, "start": y + E.RISE, "stop": y, "gone": -h},
         "glow": [glow_first, glow_last],
         "fades": fades,
-        "outcomes": [{"name": name, "passes": [[i], []]}
-                     for i, name in enumerate(["wintering", "cast_off", "fair_wind"])],
+        "outcomes": outcomes,
     }
 
 

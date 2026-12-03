@@ -71,13 +71,41 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
-| `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
-| `scenes/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
-| `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
+| `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
+| `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `sesh`, `warden` |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
+
+## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
+
+The ending is one composition in three parts, and `ending_places.py` holds its places for the layout, the pictures
+and the checks: the ark stands in the right-hand third of the frame, and the words keep to the left. A line is set
+beside the scene; the page is read on a ground of the darkest grey with a frame in the words' colour, under the
+outcome's title in the larger closing font, and the ground ends under the page's last line; the closing title and
+line stand under what has risen.
+
+`ending_art.py` builds the Patient Hand once and shows her three ways, each rendered twice: `ending_<outcome>` with
+its sky, and `ending_<outcome>_sail` alone and clear around.
+
+| Outcome | Scene | What rises |
+|---|---|---|
+| `fair` (fair wind) | the sail spread and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* at her bow | the same ark; the glow turns gold |
+| `cast` (cast off) | the same sail from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
+| `winter` (wintering) | the ark small and far in the cold folds of the Ebb, her sail furled, the wound open, one window lit | the same; the glow turns near black, and the window stays lit |
+
+`pictures.py ending_scene` lets each scene go dark to the left of the ark (between the columns `DARK` and `LIT`),
+keeps it to a few ramps (`ENDING_RAMPS`) and makes it clear where it is black. `pictures.py ending` cuts the ark
+from each `_sail` render where the scene showed her (`SAIL`), so what rises stops exactly where she stood, and
+writes it in the glow's range alone, by lightness: the ending turns that range from black to the outcome's colour,
+so the ark is not seen as she rises, only the stars she hides, and then she comes up out of the dark in that colour.
+Her lights are the exception: `ending_art.py` renders them in a colour nothing else has when she is alone, and
+`pictures.py` writes them in an entry outside the range (`ENDING_LIGHTS`), so they are lit from the first.
+`scenes/ending.json`, the ending's own scene, is the wintering's; the layout names the other two for their outcomes.
+
+Remade with `rooms.py -- ending_fair,ending_cast,ending_winter,ending_fair_sail,ending_cast_sail,ending_winter_sail
+tools/build` and `pictures.py tools/build . ending_scene ending`, then `layouts.py`.
 
 ## The system page's places (`tools/systems.py`, `pictures/systems/<place>.png`)
 
@@ -295,6 +323,8 @@ atlases of 16 cells across, with proportional `widths`.
 | `talk` 1 | `talk_orrow.png` | Orrow (3): a square pen, no curves | 1 | 43 |
 | `talk` 2 | `talk_sesh.png` | Sesh (4): a rippled line, leaning back | 1 | 45 |
 | `talk` 3 | `talk_warden.png` | Warden (5): a plain round pen | 1 | 42 |
+| `closing` 0 | `closing_text.png` | the ending's words: the Vellid's pen, who keep the record | 1 | 42 |
+| `closing` 1 | `closing_title.png` | the ending's titles: the same pen, half as large again | 1 | 61 |
 
 The talk faces are in the order of the species' numbers (face = species - 2). A font of detail 2 shown on a screen
 with one pixel to a unit is drawn coarser, which is why `body` has a second entry of detail 1 for the 1920 x 1080

@@ -1,4 +1,4 @@
-"""The rooms seen in perspective: the title, the ending's scene and sail, the four terrains of the
+"""The rooms seen in perspective: the title, the ending's scenes (built in ending_art.py), the four terrains of the
 conversations and the four speakers (four frames each; the Orrow, whose hall and smith are built in
 orrow.py, and the Warden, built in warden.py, have more). rooms.py runs these; see its usage.
 A terrain is 1920 x 680; a speaker's frame is the 640 x 640 part of it that places.TALK names,
@@ -9,6 +9,7 @@ import bpy
 
 import blend as B
 from blend import pal
+import ending_art
 import orrow
 import places
 import warden as warden_figure
@@ -370,54 +371,8 @@ def title():
     return dict(width=1920, height=1080, samples=64)
 
 
-def ending_scene():
-    B.world(pal("dust", 2), 0.35)
-    ark((0.5, 12, -0.6), 1.55, rot=(R(12), R(-6), R(-20)))
-    # Harbour's dock: a ring the ark lies in, with four arms
-    steel = B.mat("dock", pal("steel", 6), 0.5, 0.7, bump=0.2, bscale=20, grain=0.3)
-    ring = B.torus((-6.5, 14.5, -0.9), 4.6, 0.3, steel, rot=(R(12 + 90), R(-6), R(-20 + 90)))
-    for k in range(4):
-        B.box((-6.5, 14.5, -0.9), (0.25, 0.25, 9.0), steel, rot=(R(12) + k * math.pi / 4, R(-6), R(-20)))
-    tug((6.8, 6, 2.6), 0.5, rot=(R(10), 0, R(160)))
-    B.sun((R(70), 0, R(-70)), 5.0, pal("glow", 25))
-    B.sun((R(50), 0, R(120)), 0.6, pal("warden", 12))
-    B.camera((0, -10, 0), look=(0, 10, 0), lens=30)
-    return dict(width=1920, height=1080, samples=64, clear=True)
-
-
-def ending():
-    """The ark's sail, unfurled: a fan of foil gores on ribs, seen square on, clear around it."""
-    foil = B.mat("foil", pal("glow", 21), 0.35, 0.85, bump=0.5, bscale=9, grain=0.3)
-    foil2 = B.mat("foil2", pal("glow", 17), 0.4, 0.85, bump=0.5, bscale=9, grain=0.3)
-    rib = B.mat("rib", pal("steel", 8), 0.4, 0.8)
-    band = B.mat("band", pal("paint", 7), 0.6)
-    n = 11
-    spread = R(122)
-    for i in range(n):
-        a0 = math.pi / 2 - spread / 2 + spread * i / n
-        a1 = a0 + spread / n
-        am = (a0 + a1) / 2
-        pts = [(0.5 * math.cos(a0), 0, 0.5 * math.sin(a0)), (8.6 * math.cos(a0), 0, 8.6 * math.sin(a0)),
-               (8.9 * math.cos(am), 0.5, 8.9 * math.sin(am)), (8.6 * math.cos(a1), 0, 8.6 * math.sin(a1)),
-               (0.5 * math.cos(a1), 0, 0.5 * math.sin(a1)), (0.5 * math.cos(am), 0.2, 0.5 * math.sin(am))]
-        B.poly(pts, [(0, 1, 2, 5), (5, 2, 3, 4)], foil if i % 2 else foil2, solid=0.02)
-    for i in range(n + 1):
-        a = math.pi / 2 - spread / 2 + spread * i / n
-        B.cyl((4.6 * math.cos(a), -0.05, 4.6 * math.sin(a)), 0.06, 9.0, rib, rot=(0, math.pi / 2 - a, 0), verts=12)
-        B.ball((9.1 * math.cos(a), -0.05, 9.1 * math.sin(a)), 0.14, band)
-    for rr in (3.0, 5.6, 8.0):
-        pts = [(rr * math.cos(math.pi / 2 - spread / 2 + spread * i / 40), -0.08, rr * math.sin(math.pi / 2 - spread / 2 + spread * i / 40))
-               for i in range(41)]
-        B.tube(pts, 0.035, rib)
-    B.cyl((0, -0.1, 0), 0.75, 0.5, band, rot=(R(90), 0, 0), verts=32)
-    B.cyl((0, -0.1, -1.2), 0.22, 2.6, rib)
-    B.world(pal("dust", 4), 0.6)
-    B.sun((R(40), 0, R(25)), 4.0, pal("glow", 28))
-    B.camera((0, -30, 3.9), ortho=17.0, rot=(R(90), 0, 0))
-    return dict(width=1200, height=1080, samples=64, clear=True)
-
-
-SCENES = {"title": title, "ending_scene": ending_scene, "ending": ending}
+SCENES = {"title": title}
+SCENES.update(ending_art.SCENES)  # the ending's three scenes, and the ark alone in each
 for _terrain, _speaker, _fn, _frames in (("lectern", "vellid", lectern, 4), ("anvil", "orrow", orrow.anvil, len(orrow.FRAMES)),
                                          ("shepherd", "sesh", shepherd, 4), ("bridge", "warden", bridge, warden_figure.FRAMES)):
     SCENES[_terrain] = (lambda fn=_fn: fn(None))
