@@ -284,6 +284,24 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 if (auto added = common::add_game_data(data, common::ship_file, text); !added)
                     return added;
             }
+    // (The craft the fight launches, and the probe, name items of the ship's spares.)
+    if (data.items) {
+        const auto named = [&](const std::string& id) -> core::result<void> {
+            if (id.empty())
+                return {};
+            const int number = data.items->find(id);
+            if (number < 0 || data.items->at(number).kind != trade::item_kind::fitted)
+                return core::fail(core::errc::invalid, std::string(common::fight_shape_file) +
+                                                           ": \"" + id +
+                                                           "\" is not an item the ship fits");
+            return {};
+        };
+        for (const auto& kind : data.fight_shape.launch_types)
+            if (auto ok = named(kind.item); !ok)
+                return ok;
+        if (auto ok = named(data.fight_shape.probe_item); !ok)
+            return ok;
+    }
     // (Where the game may be saved: the pack's own file only.)
     if (const auto layers = files.read_layers(common::saving_file); layers)
         for (const auto& layer : *layers)

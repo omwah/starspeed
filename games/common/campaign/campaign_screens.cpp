@@ -139,6 +139,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())
         a.weapons = std::make_shared<const combat::weapon_stats>(a.shape.launch_types);
+    // (A craft or probe the game names as an item is counted by the ship's spares of it.)
+    if (data().items) {
+        for (std::size_t i = 0; i < a.shape.launch_types.size() && i < a.launch_items.size(); ++i)
+            if (!a.shape.launch_types[i].item.empty())
+                a.launch_items[i] = data().items->find(a.shape.launch_types[i].item);
+        if (!a.shape.probe_item.empty())
+            a.probe_item = data().items->find(a.shape.probe_item);
+    }
     if (const auto* traits = data().traits(species))
         a.traits = *traits;
     a.enemy_name = screens::species_name(strings_, species);
@@ -154,6 +162,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
+    // (A ship of the game's own shape fights with the loose parts and craft the hold holds.)
+    if (ships().player_model().declared())
+        hold_into_spares();
     a.ship = ships().player_model();
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();

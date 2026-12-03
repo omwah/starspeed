@@ -584,6 +584,8 @@ private:
     std::vector<std::vector<std::string>>
         word_pages_; ///< the pages of words drawn in the cockpit (credits first)
     std::string mine_from_chart(entt::entity system, int body);
+    /// Brings the ship's spares in line with the hold after a mining rule has run.
+    void mining_changed_hold();
     /// Sets the ship off for a system (burning fuel and taking time leg by leg) and returns the
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);

@@ -17,12 +17,18 @@ trade page and in talks. The tip shows the item's name and its description, wrap
 
 How the rules count parts: only a part that is fitted and working counts. A hit of 40 points knocks out one working part
 (in the order of the sockets) of one bay drawn at random; what the struck bay has no working part left to give passes to
-the plating, then to the spares. A fleet's demand for parts takes plating first, then spares, then fitted parts. A part
+the plating item, then to the other spares. A fleet's demand for parts takes plating first, then the other spares, then
+fitted parts. A hit or a demand never takes a berth chit. The tug is never lost to damage: only by taking the escape pod
+is it lost (and the run ends). A part
 that has been knocked out is lost (its socket stays empty, marked, until a spare is fitted by a click). The tug's drive is
 the pairs of one working coil and one working bell; it cannot leave a system with no working pair.
 
 Prices are in the game's one trade unit (no money): `sells` is what a people charges for one, `buys` what it pays. A people
-that is not listed does not sell (or buy) it.
+that is not listed does not sell (or buy) it. Nobody sells coils, bells, compasses, range eyes, hornets or berth chits.
+
+Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for a compass or a range eye against a
+tide chart at 9, and a friend of the Vellid has a second chart at 6 (compass or range eye 6 each); the Orrow pay 4 for an
+emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a bell against a wake line at 7.
 
 ## The nine parts
 
@@ -32,14 +38,14 @@ that is not listed does not sell (or buy) it.
 | `thrust_bell` | Thrust bell | the other half of a drive pair | same | nobody | Orrow 2, Sesh 6 |
 | `lance_emitter` | Lance emitter | each working emitter (up to three) makes the lance fire sooner: the wait between shots is 60 less 12 for each emitter | the lance still fires, but at its slowest (wait 60, against 24 with three) | Sesh 9 | Orrow 8 |
 | `lance_lens` | Lance lens | each working lens adds 30 to the lance's damage, over a base of 90 | the lance still fires, for 90 only (with two lenses, 150) | Orrow 7 | Vellid 2, Orrow 6, Sesh 3 |
-| `fore_screen` | Fore screen | each working screen gives 2 points of shield against hits from ahead, up to 4 | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
+| `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
 | `cell_stack` | Cell stack | each working stack gives 20 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
 | `star_compass` | Star compass | the rules give it no job: nothing in the flying, the fight or the journey reads it. It is a part of the EYES bay (and so a socket a hit can fall on) | nothing the rules can show; but the Vellid prize it | nobody | Vellid 8, Sesh 2 |
 | `range_eye` | Range eye | the same as the compass: no rule reads it | nothing the rules can show | nobody | Vellid 6, Orrow 1, Sesh 2 |
 
-Selling a lance part (emitter or lens) to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's
-grievance rises and the treaty ends). When the Vellid have grown cold to the tug, one compass given with the line "I spoke
+Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
+treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one compass given with the line "I spoke
 badly." (`ebb:give:star_compass:1`; a fitted compass if there is no spare) lowers their grievance by 6; the line is offered
 only when the tug has a compass.
 
@@ -47,12 +53,12 @@ only when the tug has a compass.
 
 | id | name | what it is and does | start | sold by | bought by |
 |---|---|---|---|---|---|
-| `gnat` | Gnat | a small homing craft launched from the tug: 240 damage when it hits, speed 110, steers itself on its target. The store holds six craft in all (gnats, hornet and maul together) | 4 | Sesh 2 | Orrow 3 |
-| `hornet` | Hornet | the flown craft: you launch it and fly it yourself, with two blasters; it does no damage by ramming | 1 | nobody | Vellid 2, Orrow 4, Sesh 4 |
-| `maul` | Maul | the ram: flies straight at speed 90 and does 500 damage when it hits | 1 | Orrow 5 | Orrow 4 |
-| `scoop_pod` | Scoop pod | mining: the page of a system lets you mine a deposit, which uses up one scoop pod and one deposit to give one ballast ice. Without a pod: "No scoop pod to mine with." | 0 | Vellid 3 | Sesh 1 |
-| `hail_buoy` | Hail buoy | a probe launched in the cockpit. Out in a system's reach it reads the place (the chart) or calls a people who live there; in a fight or adrift: "No reply to the hail buoy." | 3 | Vellid 2 | nobody |
-| `plating` | Plating | the tug's reserve of armour, not a part: it has no socket. A hit that finds no working part left in the bay it fell on is taken by the plating, then by the spares; a fleet's demand takes plating first. The Orrow take it as payment of a grievance ("Plating for your pardon": 2 or 3 plating) | 6 | Orrow 2 | Orrow 2, Sesh 1 |
+| `gnat` | Gnat | a small homing craft launched from the tug: 240 damage when it hits, speed 110, steers itself on its target. Each launch spends one gnat from the hold, and with none the key launches nothing (gnats, hornet and maul are counted each by itself) | 4 | Sesh 2 | Orrow 3 |
+| `hornet` | Hornet | the flown craft: you launch it and fly it yourself, with two blasters; it does no damage by ramming. Each launch spends one from the hold; one still flying when a fight is won (or given up with the return key) comes back aboard | 1 | nobody | Vellid 2, Orrow 4, Sesh 4 |
+| `maul` | Maul | the ram: the pilot steers it (it does not home) at speed 90 and it does 500 damage when it hits. Each launch spends one from the hold | 1 | Orrow 5 | Orrow 4 |
+| `scoop_pod` | Scoop pod | mining: the page of a system lets you mine a deposit, which uses up one scoop pod item of the hold and one deposit to give one ballast ice. Without a pod: "No scoop pod to mine with." | 0 | Vellid 3 | Sesh 1 |
+| `hail_buoy` | Hail buoy | a probe launched in the cockpit; each launch spends one buoy, and with none no probe goes. Out in a system's reach it reads the place (the chart) or calls a people who live there; in a fight or adrift: "No reply to the hail buoy." | 3 | Vellid 2 | nobody |
+| `plating` | Plating | the tug's spare armour, not a part: it has no socket. A hit that finds no working part left in the bay it fell on is taken by the plating item before any other spare; a fleet's demand takes plating first. The Orrow take it as payment of a grievance ("Plating for your pardon": two plating buy back "I spoke badly"; three, in a feud, reset the grievance to 13) | 6 | Orrow 2 | Orrow 2, Sesh 1 |
 | `berth_chit` | Berth chit | a place on the ark Patient Hand, which the Vellid want: two chits given to the Vellid put two cases of their archive aboard, and they lend the tide chart with their friendship. Has no use in flight | 6 | nobody | Vellid 5, Sesh 2 |
 | `fuel` | Fuel | what the drive burns: a leg of the journey costs 40 with three working pairs, 55 with two, 80 with one. The tank holds 360. The Warden refills it ("Fuel") | full tank | Vellid 1, Orrow 1, Sesh 2 | nobody |
 | `ballast_ice` | Ballast ice | what a deposit gives (mined at a system with a scoop pod). The peoples buy it. The Sesh's toll is one lump of ice (or a part, or a wager) | 0 | nobody | Vellid 2, Orrow 3, Sesh 4 |

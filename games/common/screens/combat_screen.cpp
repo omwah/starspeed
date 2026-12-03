@@ -570,7 +570,10 @@ void combat_screen::frame() {
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
         missiles_returned_ = true;
-        missiles_ += world_.take_back_unguided();
+        std::array<int, combat::weapon_stats::types> back{};
+        world_.take_back_unguided(&back);
+        for (int type = 0; type < combat::weapon_stats::types; ++type)
+            take_aboard(type, back[static_cast<std::size_t>(type)]);
     }
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
@@ -637,15 +640,52 @@ void combat_screen::choose_next_target() {
         target_spin_ = detail() == 3 ? 0x8000 : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000 : 0xA000;
 }
 
+int* combat_screen::spares_of(int item) {
+    auto* const ship = ship_.declared();
+    if (!ship || item < 0 || static_cast<std::size_t>(item) >= ship->spares.size())
+        return nullptr;
+    return &ship->spares[static_cast<std::size_t>(item)];
+}
+
+int combat_screen::carried_craft() const {
+    int linked = 0;
+    bool any = false;
+    for (const int item : assets_.launch_items) {
+        const auto* const ship = ship_.declared();
+        if (item < 0 || !ship || static_cast<std::size_t>(item) >= ship->spares.size())
+            continue;
+        any = true;
+        linked += ship->spares[static_cast<std::size_t>(item)];
+    }
+    return any ? linked : missiles_;
+}
+
+void combat_screen::take_aboard(int type, int count) {
+    const int item = type >= 0 && type < combat::weapon_stats::types
+                         ? assets_.launch_items[static_cast<std::size_t>(type)]
+                         : -1;
+    if (int* const spares = spares_of(item))
+        *spares += count;
+    else
+        missiles_ += count;
+}
+
 void combat_screen::launch(int type) {
-    if (missiles_ <= 0)
+    const int item = assets_.launch_items[static_cast<std::size_t>(type)];
+    int* const spares = spares_of(item);
+    // (A kind that is an item of the ship is limited by what the ship holds of it; the others by
+    // the one store.)
+    if (spares ? *spares <= 0 : missiles_ <= 0)
         return;
     if (!world_.weapon_chosen(type))
         return;
     if (type == 1 && target_ < 0)
         return; // a homing missile needs something to follow
     if (const int made = world_.launch_missile(type, target_); made >= 0) {
-        --missiles_;
+        if (spares)
+            --*spares;
+        else
+            --missiles_;
         // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
         if (world_.objects[static_cast<std::size_t>(made)].kind == 0)
             fly_missile(made);
@@ -817,10 +857,18 @@ screen_action combat_screen::step(screen_context& ctx) {
             return open_over(std::move(room));
         }
     }
-    if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0 &&
-        world_.launch_probe() >= 0 && !assets_.probe_launched.empty()) {
-        banner_ = assets_.probe_launched;
-        banner_clock_ = banner_seconds * 15;
+    if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0) {
+        // (A game that counts its hail buoys launches one only while the ship holds one, and spends
+        // it.)
+        int* const buoys = spares_of(assets_.probe_item);
+        if ((!buoys || *buoys > 0) && world_.launch_probe() >= 0) {
+            if (buoys)
+                --*buoys;
+            if (!assets_.probe_launched.empty()) {
+                banner_ = assets_.probe_launched;
+                banner_clock_ = banner_seconds * 15;
+            }
+        }
     }
     if ((asked.spindrive && assets_.on_spindrive) || (asked.emergency_spindrive && assets_.on_emergency)) {
         // The plain spindrive and the emergency one (the refusals are the same; the plain one is also refused while
@@ -939,8 +987,11 @@ screen_action combat_screen::step(screen_context& ctx) {
                 missile_throttle_.target = static_cast<std::int16_t>(world_.matching_speed(flown, s.index));
         }
         // Giving the missile up: it is gone, and goes back in the store.
-        if (flown >= 2 && asked.return_chassis && world_.give_up(flown))
-            ++missiles_;
+        if (flown >= 2 && asked.return_chassis) {
+            const int type = world_.objects[static_cast<std::size_t>(flown)].launch_type;
+            if (world_.give_up(flown))
+                take_aboard(type, 1);
+        }
         if (asked.go_to_origin)
             go_to_origin();
         if (asked.lower_detail)
@@ -1537,7 +1588,7 @@ instrument_readings combat_screen::instruments() const {
     instrument_readings now;
     now.ship = ship_.systems();
     now.model = &*ship_;
-    now.missiles = missiles_;
+    now.missiles = carried_craft();
     now.speed = slider_speed();
     now.gun_wait = fire_clock_;
     return now;
@@ -1546,7 +1597,7 @@ instrument_readings combat_screen::instruments() const {
 cockpit_compositor::panel_readings combat_screen::panel_readings() const {
     cockpit_compositor::panel_readings now;
     now.gun_wait = fire_clock_;
-    now.missiles = missiles_;
+    now.missiles = carried_craft();
     now.speed = slider_speed();
     now.fuel = assets_.fuel ? assets_.fuel() : cockpit_compositor::full_tank;
     return now;
@@ -1698,7 +1749,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
                   " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
               palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
-              "MISSILES " + std::to_string(missiles_) + "  " + target_text(), palette_.text);
+              "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
     if (won_)
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
                   world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"

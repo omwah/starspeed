@@ -712,11 +712,7 @@ TEST(long_ebb_story, a_cast_off_instruments_guns_and_a_chart_read_to_the_sesh_pa
     // Slag, one leg: one deposit mined, which the Orrow will not forget.
     ASSERT_TRUE(game.fly_to(4));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 14);
-    {
-        auto& world = game.run.game->world();
-        auto& hold = world.get_or_emplace<games::survey::mining_hold>(game.player());
-        hold.pods = 1;
-    }
+    game.view().cargo().add(game.item("scoop_pod"), 1); // (one scoop pod aboard)
     auto* const page =
         dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
     ASSERT_NE(page, nullptr);

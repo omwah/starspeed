@@ -24,6 +24,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tal
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hail_test.cpp) # a fleet met on a journey: hail, pay, bluff, fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_timing_test.cpp) # how long a whole run takes a player
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
@@ -83,6 +84,7 @@ endif()
 # Git LFS pointers).
 if(UNIX)
   add_test(NAME long_ebb.economy_solver COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/solve_economy.py --strict --game ${PROJECT_SOURCE_DIR}/games/long_ebb)
+  add_test(NAME long_ebb.no_json_key_twice COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_json_keys.py ${PROJECT_SOURCE_DIR}/games/long_ebb)
   add_test(NAME long_ebb.layouts_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/layouts.py --check)
   add_test(NAME long_ebb.log_words_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/log_words.py --check)
   add_test(NAME long_ebb.system_pictures COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_ledger_pictures.py --systems)

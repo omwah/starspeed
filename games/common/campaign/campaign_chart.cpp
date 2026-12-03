@@ -694,7 +694,9 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
                             : survey::no_deposit;
     give_site_its_yield(site);
     auto* cargo = world_.try_get<trade::ship_cargo>(player);
-    switch (mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr)) {
+    const auto result = mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr);
+    mining_changed_hold();
+    switch (result) {
     case survey::mine_result::mined:
         deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
         tell_mined(system, survey::deposit_type(site.deposit));
@@ -707,6 +709,13 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     case survey::mine_result::already_mined: return word(5);
     }
     return {};
+}
+
+void campaign::mining_changed_hold() {
+    // (A ship of the game's own shape keeps its loose parts as the hold's counts, which a game's
+    // mining rule may have spent: the ship's spares follow.)
+    if (ships().player_model().declared())
+        hold_into_spares();
 }
 
 void campaign::tell_mined(entt::entity system, int type) const {
@@ -730,9 +739,12 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     page->set_starting_pods(data().numbers.starting_pods);
     if (data().systems.declared)
         page->set_deposit_yields(deposit_yields());
-    page->set_miner([this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
-        return mining_service().mine(hold, site, cargo);
-    });
+    page->set_miner(
+        [this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
+            const auto result = mining_service().mine(hold, site, cargo);
+            mining_changed_hold();
+            return result;
+        });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
     if (content_) {
         page->set_layout(content_->system_view());

@@ -600,6 +600,11 @@ public:
         /// How much fuel the ship has now, for the gauge on the right panel (none: a full tank).
         std::function<int()> fuel;
         int missiles = 10; ///< in the ship's store (one for every kind)
+        /// For each kind of craft the player launches, the number of the item of the ship's spares
+        /// it is (-1: none, the store above serves it): a launch spends one and needs one.
+        std::array<int, combat::weapon_stats::types> launch_items{-1, -1, -1};
+        /// The number of the item of the ship's spares a probe is (-1: none): a launch spends one.
+        int probe_item = -1;
         int damage_unit = 0xC0; ///< damage to a point of the ship (see `combat::player_damage_unit`)
         /// How the species answers being approached (none: the original's answer).
         combat::fight_traits traits; ///< what the fight asks about the species met
@@ -993,6 +998,13 @@ private:
     std::string target_text() const;
     bool is_enemy_ship(const combat::object& o) const;
     void launch(int type);
+    /// The spares of the ship's item `item`, or null where the ship has no such list (or no item).
+    int* spares_of(int item);
+    /// The craft the cockpit shows as carried: the spares of the launched items where the game
+    /// counts them so, or the one store.
+    int carried_craft() const;
+    /// Puts a craft of kind `type` back aboard (the store, or the item's spares).
+    void take_aboard(int type, int count);
     content::palette palette_colours_;
     ship_palette palette_;
     present::view3d scene_view_; ///< how the scene is looked at

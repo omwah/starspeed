@@ -53,6 +53,41 @@ int working_of(const declared_ship& ship, std::string_view id) {
     return found;
 }
 
+/// The spares of the item with this id, or null where the ship has none of that name.
+int* spares_of(declared_ship& ship, std::string_view id) {
+    if (!ship.layout)
+        return nullptr;
+    const auto& ids = ship.layout->item_ids;
+    const auto at = std::find(ids.begin(), ids.end(), id);
+    const auto number = static_cast<std::size_t>(at - ids.begin());
+    return at == ids.end() || number >= ship.spares.size() ? nullptr : &ship.spares[number];
+}
+
+/// Runs `deal` (a hit's or a demand's taking from the reserves) with the plating item counted as
+/// the ship's plating, which is spent before any other spare, and with the berth chits put aside,
+/// which a hit or a demand never takes. What is left of both is put back after.
+template <class Deal> int with_plating_first(declared_ship& ship, Deal&& deal) {
+    int* const plating = spares_of(ship, "plating");
+    int* const chits = spares_of(ship, "berth_chit");
+    const int own = ship.plating;
+    const int armour = plating ? *plating : 0;
+    const int aside = chits ? *chits : 0;
+    if (plating)
+        *plating = 0;
+    if (chits)
+        *chits = 0;
+    ship.plating += armour;
+    const int result = deal();
+    // (The ship's own plating, if it has any, is spent before the item's.)
+    const int left = ship.plating;
+    ship.plating = std::min(own, left);
+    if (plating)
+        *plating += left - ship.plating;
+    if (chits)
+        *chits += aside;
+    return result;
+}
+
 /// The ship's arithmetic: what its working parts give (`ship_numbers`), and
 /// the program's plain stand-in for what a hit, a demand or a talk takes.
 class ebb_ship_rules final : public hooks::ship_rules {
@@ -102,11 +137,13 @@ public:
         const int parts = amount / ship_numbers::points_per_part;
         if (parts <= 0)
             return amount;
-        const int missed = combat::standard_ship::hit(ship, effect, parts, rng);
+        const int missed = with_plating_first(
+            ship, [&] { return combat::standard_ship::hit(ship, effect, parts, rng); });
         return missed * ship_numbers::points_per_part + amount % ship_numbers::points_per_part;
     }
     int demand(declared_ship& ship, int count, core::rng& rng) const override {
-        return combat::standard_ship::demand(ship, count, rng);
+        return with_plating_first(ship,
+                                  [&] { return combat::standard_ship::demand(ship, count, rng); });
     }
     void strip(declared_ship& ship, core::rng& rng) const override {
         combat::standard_ship::strip(ship, rng);
@@ -150,12 +187,20 @@ public:
     }
 };
 
-/// Every deposit gives one of what its kind yields for one pod.
+/// Every deposit gives one of what its kind yields for one scoop pod item of the hold, which the
+/// mining spends.
 class ebb_mining_rules final : public hooks::mining_rules {
 public:
     survey::mine_result mine(survey::mining_hold& hold, survey::mining_site& site,
                              trade::holdings* cargo) const override {
-        return survey::mine_into(hold, site, cargo);
+        // (The pods are the scoop pod items the hold holds: the counter follows them.)
+        const int pod = cargo ? cargo->items().find("scoop_pod") : -1;
+        if (pod >= 0)
+            hold.pods = static_cast<int>(std::min<std::int32_t>(cargo->count(pod), 32767));
+        const auto result = survey::mine_into(hold, site, cargo);
+        if (pod >= 0 && result == survey::mine_result::mined)
+            cargo->add(pod, -1);
+        return result;
     }
 };
 

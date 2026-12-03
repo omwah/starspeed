@@ -182,7 +182,11 @@ number of it; a game that gives none is listed by `campaign::inherited_rules()` 
 *Experimental.* `rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to 64; the original
 games' is 30, the first two are always the player's, and the third is read by the species' fights; the Lua `fight.size` reports it), and `launch_types`, one to three
 kinds of launched craft, each with `damage`, `parts`, `guidance` and `speed`, in the order of the keys that choose them. A
-part the file leaves out is the original games'. A species' own set-ups still place their ships by index, so a table
+part the file leaves out is the original games'. A kind of craft may also name an `item` (the id of an item the ship fits)
+and the file a `probe_item`: with them a launch of that craft, or of the probe, spends one of the ship's spares of the
+item and is refused when there is none, a craft given back (or still flying when a fight is won) returns aboard as one,
+and the cockpit shows the craft the ship holds in all; without them the ship's one store of craft serves, as in the original
+games. The ids are checked against the game's list of items when the pack is read. A species' own set-ups still place their ships by index, so a table
 smaller than a species needs keeps what fits: when the table is full the last place is handed out again, whatever is in it, as
 the original games do.
 

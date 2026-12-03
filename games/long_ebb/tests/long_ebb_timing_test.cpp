@@ -403,11 +403,7 @@ TEST(long_ebb_timing, a_cast_off_run_from_the_title_to_the_ending) {
                           {"keel_weld"}));
     ASSERT_TRUE(game.say("Leave"));
     ASSERT_TRUE(game.fly_to(4));
-    {
-        auto& hold =
-            game.run.game->world().get_or_emplace<games::survey::mining_hold>(game.player());
-        hold.pods = 1;
-    }
+    game.view().cargo().add(game.item("scoop_pod"), 1); // (one scoop pod aboard)
     auto* const page =
         dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
     ASSERT_NE(page, nullptr);

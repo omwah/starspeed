@@ -1,0 +1,216 @@
+// What the items of The Long Ebb do in play: a scoop pod is what mining spends, a gnat, hornet or
+// maul is what a launch spends, a hail buoy is what a probe spends, and a hit or a demand takes
+// the plating before any other spare and never a berth chit.
+#include "games/common/campaign/campaign.h"
+#include "games/common/combat/ship_shape.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/screens/trade_page.h"
+#include "games/common/session.h"
+#include "games/common/survey/survey.h"
+#include "games/common/trade/trade.h"
+#include "games/common/trade/trade_components.h"
+#include "games/common/world/components.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// The ship's spares of an item, as the ship model of the hold has them.
+int spares_of(play& game, const char* id) {
+    auto view = game.view();
+    return view.player_model().declared()->spares[static_cast<std::size_t>(game.item(id))];
+}
+
+/// Sets what the hold holds of an item.
+void set_held(play& game, const char* id, int count) {
+    auto& cargo = game.run.game->world().get<games::trade::ship_cargo>(game.player());
+    cargo.goods.add(game.item(id), count - cargo.goods.count(game.item(id)));
+}
+
+/// A cockpit with the Vellid (whose kites never fire), opened and run a few frames.
+games::screens::combat_screen* open_fight(play& game) {
+    auto screen = game.run.game->make_combat(2, 0, false);
+    auto* const combat = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    if (!combat)
+        return nullptr;
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(4);
+    return combat;
+}
+
+/// How many of the item the cockpit's ship holds.
+int aboard(const games::screens::combat_screen& screen, play& game, const char* id) {
+    return screen.ship_model().declared()->spares[static_cast<std::size_t>(game.item(id))];
+}
+
+/// How many probes are in flight in the fight.
+int probes_flying(const games::screens::combat_screen& screen) {
+    int found = 0;
+    const auto& world = screen.world();
+    for (int i = 0; i < world.count; ++i)
+        found += world.objects[static_cast<std::size_t>(i)].state() == 0x104 &&
+                 world.objects[static_cast<std::size_t>(i)].model == 13;
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_mining");
+    ASSERT_TRUE(game.begin());
+    auto& world = game.run.game->world();
+    // The tug is at Lowwater, which has deposits.
+    world.get<games::location>(game.player()).system = game.system(6);
+    world.get<games::star_system_info>(game.system(6)).trailer[1] = 1;
+    EXPECT_EQ(game.held("scoop_pod"), 0);
+    // A pod is bought with a cell stack (three each way).
+    ASSERT_TRUE(game.deal(2, "", {"cell_stack"}, {"scoop_pod"}));
+    EXPECT_EQ(game.held("scoop_pod"), 1);
+    auto screen = game.run.game->make_page_here();
+    auto* const page = dynamic_cast<games::screens::system_screen*>(screen.get());
+    ASSERT_NE(page, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(2);
+    const auto mine = [&] {
+        for (int i = 0; i < 6 && page->chosen_line() != 2; ++i)
+            press(*game.walk, "key:down");
+        ASSERT_EQ(page->chosen_line(), 2);
+        ASSERT_TRUE(press(*game.walk, "key:return"));
+    };
+    mine();
+    EXPECT_EQ(page->message(), "One ballast ice aboard.");
+    EXPECT_EQ(game.held("ballast_ice"), 1);
+    EXPECT_EQ(game.held("scoop_pod"), 0) << "the pod is used up";
+    EXPECT_EQ(spares_of(game, "scoop_pod"), 0) << "and the ship's own count follows";
+    // With no pod left nothing more is mined.
+    mine();
+    EXPECT_EQ(page->message(), "No scoop pod to mine with.");
+    EXPECT_EQ(game.held("ballast_ice"), 1);
+    // The ice is sold: seven lumps (six of them found elsewhere) pay the Vellid's tide chart.
+    game.run.session->screens().pop();
+    set_held(game, "ballast_ice", 7);
+    ASSERT_TRUE(game.deal(2, "",
+                          {"ballast_ice", "ballast_ice", "ballast_ice", "ballast_ice",
+                           "ballast_ice", "ballast_ice", "ballast_ice"},
+                          {"tide_chart"}, true));
+    EXPECT_EQ(game.held("ballast_ice"), 0);
+    EXPECT_EQ(game.held("tide_chart"), 1);
+}
+
+TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_launch");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = open_fight(game);
+    ASSERT_NE(fight, nullptr);
+    EXPECT_EQ(aboard(*fight, game, "hornet"), 1);
+    EXPECT_EQ(fight->instruments().missiles, 6) << "the craft the hold holds, in all";
+    // The hornet is launched and flown: it is spent from the hold's count.
+    ASSERT_TRUE(press(*game.walk, "key:f"));
+    game.walk->run_ticks(8);
+    EXPECT_GE(fight->world().viewpoint, 2);
+    EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
+    EXPECT_EQ(aboard(*fight, game, "gnat"), 4);
+    EXPECT_EQ(fight->instruments().missiles, 5);
+    // Given up, it comes back aboard.
+    ASSERT_TRUE(press(*game.walk, "key:r"));
+    game.walk->run_ticks(8);
+    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(aboard(*fight, game, "hornet"), 1);
+    EXPECT_EQ(fight->instruments().missiles, 6);
+    game.run.session->screens().pop();
+    // With no hornet in the hold the key launches nothing, whatever else is aboard.
+    set_held(game, "hornet", 0);
+    auto* const bare = open_fight(game);
+    ASSERT_NE(bare, nullptr);
+    EXPECT_EQ(aboard(*bare, game, "maul"), 1);
+    ASSERT_TRUE(press(*game.walk, "key:f"));
+    game.walk->run_ticks(8);
+    EXPECT_EQ(bare->world().viewpoint, 0) << "no craft is flown";
+    EXPECT_EQ(bare->instruments().missiles, 5);
+    // The maul is another count: it still goes.
+    ASSERT_TRUE(press(*game.walk, "key:k"));
+    game.walk->run_ticks(8);
+    EXPECT_GE(bare->world().viewpoint, 2);
+    EXPECT_EQ(aboard(*bare, game, "maul"), 0);
+    EXPECT_EQ(aboard(*bare, game, "gnat"), 4);
+}
+
+TEST(long_ebb_items, a_probe_spends_one_hail_buoy_and_needs_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_buoy");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = open_fight(game);
+    ASSERT_NE(fight, nullptr);
+    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 3);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(4);
+    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 2);
+    EXPECT_EQ(probes_flying(*fight), 1);
+    game.run.session->screens().pop();
+    // None aboard: none is launched.
+    set_held(game, "hail_buoy", 0);
+    auto* const bare = open_fight(game);
+    ASSERT_NE(bare, nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(4);
+    EXPECT_EQ(aboard(*bare, game, "hail_buoy"), 0);
+    EXPECT_EQ(probes_flying(*bare), 0) << "no probe is launched";
+}
+
+TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_berth_chit) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_plating");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    auto& rng = view.random();
+    auto& ship = view.player_model();
+    auto* const declared = ship.declared();
+    ASSERT_NE(declared, nullptr);
+    const auto plating = static_cast<std::size_t>(game.item("plating"));
+    const auto chits = static_cast<std::size_t>(game.item("berth_chit"));
+    const auto gnats = static_cast<std::size_t>(game.item("gnat"));
+    std::fill(declared->spares.begin(), declared->spares.end(), 0);
+    declared->spares[plating] = 6;
+    declared->spares[chits] = 6;
+    declared->spares[gnats] = 4;
+    // A demand of four takes four plating and nothing else.
+    EXPECT_EQ(ship.jettison(4, rng), 0);
+    EXPECT_EQ(declared->spares[plating], 2);
+    EXPECT_EQ(declared->spares[gnats], 4);
+    EXPECT_EQ(declared->spares[chits], 6);
+    const int fitted = ship.fitted_count();
+    // A demand for more takes the last plating, then the other spares, never the chits, and
+    // then parts of the ship.
+    EXPECT_EQ(ship.jettison(2 + 4 + 3, rng), 0);
+    EXPECT_EQ(declared->spares[plating], 0);
+    EXPECT_EQ(declared->spares[gnats], 0);
+    EXPECT_EQ(declared->spares[chits], 6);
+    EXPECT_EQ(ship.fitted_count(), fitted - 3);
+    // A hit that finds the bay without a working part passes to the plating before the rest.
+    for (int bay = 0; bay < declared->bay_count(); ++bay)
+        for (auto& socket : declared->bays[static_cast<std::size_t>(bay)]) {
+            socket.part = -1;
+            socket.working = false;
+        }
+    declared->spares[plating] = 2;
+    declared->spares[gnats] = 4;
+    EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 2, rng), 0);
+    EXPECT_EQ(declared->spares[plating], 0);
+    EXPECT_EQ(declared->spares[gnats], 4);
+    EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 20, rng), 40 * 16);
+    EXPECT_EQ(declared->spares[gnats], 0);
+    EXPECT_EQ(declared->spares[chits], 6) << "a berth chit is never taken by a hit";
+}

@@ -588,6 +588,42 @@ TEST(fight_shape, a_file_gives_the_table_and_the_craft_and_notes_which) {
     EXPECT_TRUE(data.fight_shape.complete());
 }
 
+TEST(fight_shape, a_kind_of_craft_and_the_probe_may_name_the_item_each_launch_spends) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(
+        data, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 300, "parts": 0, "guidance": 0, "speed": 90, "item": "ram"},
+                              {"damage": 0, "parts": 2, "guidance": 1, "speed": 120}],
+            "probe_item": "buoy"})"));
+    ASSERT_EQ(data.fight_shape.launch_types.size(), 2u);
+    EXPECT_EQ(data.fight_shape.launch_types[0].item, "ram");
+    EXPECT_TRUE(data.fight_shape.launch_types[1].item.empty());
+    EXPECT_EQ(data.fight_shape.probe_item, "buoy");
+    // A file that names none has none (the ship's one store serves, as in the original games).
+    hooks::game_data plain;
+    ASSERT_TRUE(common::add_game_data(plain, common::fight_shape_file, R"({"objects": 12})"));
+    EXPECT_TRUE(plain.fight_shape.probe_item.empty());
+    EXPECT_FALSE(common::add_game_data(
+        plain, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1, "item": 4}]})"));
+    EXPECT_FALSE(common::add_game_data(plain, common::fight_shape_file, R"({"probe_item": 4})"));
+}
+
+TEST(fight_shape, unguided_craft_taken_back_are_counted_by_their_kind) {
+    const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
+    const combat::weapon_stats weapons(kinds);
+    flight::flight_math math{sine_table()};
+    core::msc_lcg rng{1};
+    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::spawn_player(w);
+    ASSERT_GE(w.launch_missile(2, -1), 0);
+    ASSERT_GE(w.launch_missile(1, -1), 0);
+    ASSERT_GE(w.launch_missile(0, -1), 0);
+    std::array<int, combat::weapon_stats::types> back{};
+    EXPECT_EQ(w.take_back_unguided(&back), 2) << "the homing one is not taken back";
+    EXPECT_EQ(back, (std::array<int, 3>{1, 0, 1}));
+}
+
 TEST(fight_shape, a_bad_file_is_refused_naming_the_file_and_the_place_and_changes_nothing) {
     hooks::game_data data;
     const std::vector<std::pair<std::string, std::string>> bad{
@@ -626,7 +662,7 @@ TEST(fight_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
     const auto schema = nlohmann::json::parse(in);
     const auto& keys = schema.at("properties");
     EXPECT_FALSE(schema.at("additionalProperties").get<bool>());
-    EXPECT_EQ(keys.size(), 2u);
+    EXPECT_EQ(keys.size(), 3u);
     EXPECT_EQ(keys.at("objects").at("minimum").get<int>(), combat::fight_shape::least_objects);
     EXPECT_EQ(keys.at("objects").at("maximum").get<int>(), combat::fight_shape::most_objects);
     EXPECT_EQ(keys.at("launch_types").at("maxItems").get<int>(),

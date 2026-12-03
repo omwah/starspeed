@@ -502,6 +502,7 @@ int world::launch_missile(int type, int target) {
     m.weapons = ws.parts[t];
     m.damage_dealt = ws.damage[t];
     m.kind = ws.guidance[t];
+    m.launch_type = static_cast<std::int8_t>(type);
     m.radius = m.hull = w(env_.numbers.missile_radius);
     if (m.damage_dealt == 0) {
         m.set_state(0x103);
@@ -666,12 +667,16 @@ int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::i
     return n;
 }
 
-int world::take_back_unguided() {
+int world::take_back_unguided(std::array<int, weapon_stats::types>* by_type) {
     // (The newest first, as the original does.)
     int taken = 0;
     for (int k = static_cast<int>(unguided.size()) - 1; k >= 0; --k) {
         if (k >= static_cast<int>(unguided.size()))
             continue;
+        const int kind =
+            objects[static_cast<std::size_t>(unguided[static_cast<std::size_t>(k)])].launch_type;
+        if (by_type && kind >= 0 && kind < weapon_stats::types)
+            ++(*by_type)[static_cast<std::size_t>(kind)];
         remove(unguided[static_cast<std::size_t>(k)]);
         ++taken;
     }

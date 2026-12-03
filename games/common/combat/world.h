@@ -308,7 +308,9 @@ public:
         return true;
     }
     /// Takes back the unguided missiles still flying, at the end of a fight. @return how many.
-    int take_back_unguided();
+    /// With `by_type` given, each craft taken back is also counted in the place of its kind of
+    /// launch (the kinds a game has).
+    int take_back_unguided(std::array<int, weapon_stats::types>* by_type = nullptr);
     /// The speed a flown craft takes to match `target`: the target's, but no more than the craft can go.
     int matching_speed(int craft, int target) const {
         return std::min<int>(objects[static_cast<std::size_t>(target)].speed,

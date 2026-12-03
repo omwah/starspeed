@@ -853,6 +853,14 @@ games::survey::mining_hold& hold_of(started_game& game) {
         player, games::survey::mining_hold{0, std::vector<int>(1)});
 }
 
+/// The ship given scoop pods, so many in all: the pods are the items of the hold, which mining
+/// spends.
+void set_pods(started_game& game, int count) {
+    auto& cargo = game.run.game->world().get<games::trade::ship_cargo>(player_of(game));
+    const auto item = game.run.host->data().items->find("scoop_pod");
+    cargo.goods.add(item, count - cargo.goods.count(item));
+}
+
 /// How many ballast ice the ship carries.
 int ice_aboard(started_game& game) {
     const auto item = game.run.host->data().items->find("ballast_ice");
@@ -975,7 +983,7 @@ TEST(long_ebb_rules,
         ASSERT_NE(page, nullptr);
         EXPECT_FALSE(page->description().empty()) << "the game says something of every system";
         // (One deposit mined, so that the page says what mining did and marks the deposit.)
-        hold_of(game).pods = 1;
+        set_pods(game, 1);
         mine_once(game, *page);
         game.walk->run_ticks(1);
         // (The page is drawn once with its picture, which sets the colours the page is drawn in.)
@@ -1219,7 +1227,7 @@ TEST(long_ebb_rules, mining_at_lowwater_gives_one_ballast_ice_for_a_pod_and_a_de
     EXPECT_EQ(deposits_left(game, 6), 5);
     // Three pods mine three deposits, one ice each, and are used up.
     auto& hold = hold_of(game);
-    hold.pods = 3;
+    set_pods(game, 3);
     for (int mined = 1; mined <= 3; ++mined) {
         mine_once(game, *page);
         EXPECT_EQ(page->message(), "One ballast ice aboard.");
@@ -1231,7 +1239,7 @@ TEST(long_ebb_rules, mining_at_lowwater_gives_one_ballast_ice_for_a_pod_and_a_de
     EXPECT_EQ(page->message(), "No scoop pod to mine with.");
     EXPECT_EQ(ice_aboard(game), 3);
     // Two more pods mine the last two, and then there is nothing left to mine, pod or none.
-    hold.pods = 3;
+    set_pods(game, 3);
     mine_once(game, *page);
     mine_once(game, *page);
     EXPECT_EQ(ice_aboard(game), 5);
@@ -1251,7 +1259,7 @@ TEST(long_ebb_rules, what_was_mined_is_kept_by_a_saved_game_and_a_loaded_one) {
     ASSERT_TRUE(game.begin());
     auto* const page = page_at(game, 6);
     ASSERT_NE(page, nullptr);
-    hold_of(game).pods = 4;
+    set_pods(game, 4);
     mine_once(game, *page);
     mine_once(game, *page);
     ASSERT_EQ(ice_aboard(game), 2);
@@ -1280,7 +1288,7 @@ TEST(long_ebb_rules, each_deposit_mined_at_the_guarded_system_is_counted_and_non
     const int guarded = numbers.at("guarded_system");
     EXPECT_EQ(cluster.at("systems").at(static_cast<std::size_t>(guarded)).at("name"), "Slag");
     auto view = game.view();
-    hold_of(game).pods = 20;
+    set_pods(game, 20);
     auto* const lowwater = page_at(game, 6);
     ASSERT_NE(lowwater, nullptr);
     mine_once(game, *lowwater);
@@ -1329,7 +1337,7 @@ TEST(long_ebb_rules, the_economy_solvers_mining_is_what_the_game_really_does) {
                     slot = static_cast<std::uint8_t>(slot & 0x0F);
             auto& goods = world.get<games::trade::ship_cargo>(player_of(game)).goods;
             goods.add(item, -goods.count(item));
-            hold_of(game).pods = row.at("pods").get<int>();
+            set_pods(game, row.at("pods").get<int>());
             for (int tries = 0; tries < 12; ++tries)
                 mine_once(game, *page);
             const std::string where = system.at("name").get<std::string>() + " with " +

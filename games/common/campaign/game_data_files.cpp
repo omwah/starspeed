@@ -619,9 +619,11 @@ void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
         throw std::runtime_error("\"demand_spread_mask\" must be one less than a power of two");
 }
 
+std::string item_id_of(const json& value, const std::string& field);
+
 /// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
 void read_fight_shape(const json& entry, combat::fight_shape& shape) {
-    fields_of(entry, "the file", {}, {"objects", "launch_types"});
+    fields_of(entry, "the file", {}, {"objects", "launch_types", "probe_item"});
     if (entry.empty())
         throw std::runtime_error("the file gives nothing");
     if (entry.contains("objects")) {
@@ -638,15 +640,20 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
                                      " kinds of craft");
         std::vector<combat::launch_type> kinds;
         for (const auto& kind : list) {
-            fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"});
-            kinds.push_back({whole(kind.at("damage"), "damage", 0, 32767),
-                             whole(kind.at("parts"), "parts", 0, 255),
-                             whole(kind.at("guidance"), "guidance", 0, 255),
-                             whole(kind.at("speed"), "speed", 0, 255)});
+            fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
+                      {"item"});
+            kinds.push_back(
+                {whole(kind.at("damage"), "damage", 0, 32767),
+                 whole(kind.at("parts"), "parts", 0, 255),
+                 whole(kind.at("guidance"), "guidance", 0, 255),
+                 whole(kind.at("speed"), "speed", 0, 255),
+                 kind.contains("item") ? item_id_of(kind.at("item"), "item") : std::string()});
         }
         shape.launch_types = std::move(kinds);
         shape.given |= 2;
     }
+    if (entry.contains("probe_item"))
+        shape.probe_item = item_id_of(entry.at("probe_item"), "probe_item");
 }
 
 /// The id of an item as a ship's file names it: a plain name of at most the longest an id may be.

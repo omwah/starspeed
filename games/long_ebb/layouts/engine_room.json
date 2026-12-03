@@ -890,7 +890,7 @@
      "many": "Spin coils"
     }
    ],
-   "about": "Draft: half of a drive pair, with a thrust bell. The tug cannot fly without a working pair."
+   "about": "Half of a drive pair, with a thrust bell. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells coils."
   },
   {
    "area": [
@@ -914,7 +914,7 @@
      "many": "Thrust bells"
     }
    ],
-   "about": "Draft: half of a drive pair, with a spin coil. The tug cannot fly without a working pair."
+   "about": "Half of a drive pair, with a spin coil. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells bells."
   },
   {
    "area": [
@@ -938,7 +938,7 @@
      "many": "Lance emitters"
     }
    ],
-   "about": "Draft: each working emitter, up to three, makes the lance fire sooner."
+   "about": "Feeds the lance. Each working emitter, up to three, makes it fire faster; with none the lance still fires, at less than half the pace of three."
   },
   {
    "area": [
@@ -962,7 +962,7 @@
      "many": "Lance lenses"
     }
    ],
-   "about": "Draft: each working lens adds thirty to the damage of the lance."
+   "about": "Focuses the lance: a shot does 90, and 30 more for each working lens. Sold to the Sesh, a lens breaks the Oath of Cold Barrels, if you swore it."
   },
   {
    "area": [
@@ -986,7 +986,7 @@
      "many": "Fore screens"
     }
    ],
-   "about": "Draft: each working screen turns aside hits from ahead, up to four points."
+   "about": "Each working fore screen turns aside one hit in four from ahead, and two turn aside one in two; a third adds nothing. With none, every shot from ahead gets through."
   },
   {
    "area": [
@@ -1010,7 +1010,7 @@
      "many": "Aft screens"
     }
    ],
-   "about": "Draft: each working screen turns aside hits from astern, up to four points."
+   "about": "Each working aft screen turns aside one hit in four from astern, and two turn aside one in two; a third adds nothing. With none, every shot from astern gets through."
   },
   {
    "area": [
@@ -1034,7 +1034,7 @@
      "many": "Cell stacks"
     }
    ],
-   "about": "Draft: each working stack gives twenty of power, which is the tug's speed in a fight."
+   "about": "Power for a fight: each working stack gives 20, and the tug's top speed in a fight is her power, so with none she cannot move. The drive between systems does not need them."
   },
   {
    "area": [
@@ -1058,7 +1058,7 @@
      "many": "Star compasses"
     }
    ],
-   "about": "Draft: no rule reads it, but the Vellid prize it, and a hit can fall on its socket."
+   "about": "An old instrument; nothing aboard the tug uses it. The Vellid prize it: they take it toward a tide chart, and when they are cold one given freely softens their grievance."
   },
   {
    "area": [
@@ -1082,7 +1082,7 @@
      "many": "Range eyes"
     }
    ],
-   "about": "Draft: no rule reads it, but a hit can fall on its socket, and the Orrow and the Sesh buy it."
+   "about": "An instrument; nothing aboard the tug uses it. The Vellid take it toward a tide chart, as they do compasses; the Orrow and the Sesh pay little for it."
   },
   {},
   {},
@@ -1111,7 +1111,7 @@
      "many": "Plating"
     }
    ],
-   "about": "Draft: the tug's reserve of armour, which has no socket. A hit takes it once the bay it fell on has no working part left to break, and a fleet that demands parts takes it first, before the spares and the parts themselves."
+   "about": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack. The Orrow take it to mend a grievance."
   },
   {}
  ],

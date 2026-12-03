@@ -10,16 +10,6 @@
    },
    "one_table": true
   },
-  "vellid_second": {
-   "sells": {
-    "tide_chart": 6
-   },
-   "buys": {
-    "star_compass": 5,
-    "range_eye": 5
-   },
-   "one_table": true
-  },
   "orrow_weld": {
    "sells": {
     "keel_weld": 9

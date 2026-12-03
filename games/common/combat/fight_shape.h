@@ -4,6 +4,7 @@
 /// gives none has the original games' shape, which is what the members hold until a file changes
 /// them.
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::combat {
@@ -16,6 +17,10 @@ struct launch_type {
     int parts = 0; ///< the weapon count the object carries
     int guidance = 0; ///< 0 flies straight, anything else homes on a target
     int speed = 0;    ///< its speed and top speed
+    /// The id of the item of the ship's list that is this craft: each launch spends one of it from
+    /// the ship's spares, and with none the craft is not launched (empty: the ship's one store of
+    /// craft serves it, as in the original games).
+    std::string item;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 
@@ -32,6 +37,9 @@ struct fight_shape {
     /// The kinds of craft the player launches, as the game gives them; empty means the table of the
     /// original games, which the program reads from the game's files.
     std::vector<launch_type> launch_types;
+    /// The id of the item a hail buoy is: each launch of the probe spends one of it from the ship's
+    /// spares, and with none no probe is launched (empty: the probe is not counted).
+    std::string probe_item;
     /// Which parts of the shape the game gave in a file: bit 0 the table's size, bit 1 the craft.
     unsigned given = 0;
     bool complete() const { return given == 3; }

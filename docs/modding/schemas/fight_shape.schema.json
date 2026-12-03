@@ -19,10 +19,15 @@
           "damage": {"description": "What it does when it hits; 0 for a craft that fights with its blasters.", "type": "integer", "minimum": 0, "maximum": 32767},
           "parts": {"description": "The weapon count the craft carries.", "type": "integer", "minimum": 0, "maximum": 255},
           "guidance": {"description": "0 flies straight, anything else homes on a target.", "type": "integer", "minimum": 0, "maximum": 255},
-          "speed": {"description": "Its speed and top speed.", "type": "integer", "minimum": 0, "maximum": 255}
+          "speed": {"description": "Its speed and top speed.", "type": "integer", "minimum": 0, "maximum": 255},
+          "item": {"description": "Optional. The id of an item of the ship (kind fitted) that this craft is: each launch spends one of the ship's spares of it, and with none the craft is not launched. A craft that is given back (or that survives a won fight) goes back aboard as one. Without it the ship's one store of craft serves (the original games).", "type": "string"}
         },
         "additionalProperties": false
       }
+    },
+    "probe_item": {
+      "description": "Optional. The id of an item of the ship (kind fitted) that the probe is: each launch spends one of the ship's spares of it, and with none no probe is launched. Without it the probe is not counted (the original games).",
+      "type": "string"
     }
   },
   "additionalProperties": false
