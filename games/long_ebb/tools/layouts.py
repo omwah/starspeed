@@ -198,34 +198,40 @@ def engine_room():
         assert len(sockets) == r["bay_sockets"][b]
         bay_picks = []
         for k, takes in enumerate(sockets):
-            x, y = (d(v) for v in r["sockets"][b][k])
+            # (a part's picture, 80 x 80, is set in the middle of its well, and the well is what is picked)
+            wx, wy = r["sockets"][b][k]
+            x, y = places.room_centre(wx, wy, 40, 40, 80)
+            px, py = places.room_px(wx, wy)
+            well = places.room_len(40)
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
                           "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]]})
-            bay_picks.append({"area": [x, y, x + 79, y + 79], "slot": k, "column": -1})
+            bay_picks.append({"area": [px, py, px + well - 1, py + well - 1], "slot": k, "column": -1})
         picks.append(bay_picks)
-        zx, zy, zw, zh = (d(v) for v in r["zones"][b])
-        zones.append({"area": [zx, zy, zx + zw - 1, zy + zh - 1], "name": r["zone_names"][b]})
+        zx, zy, zw, zh = r["zones"][b]
+        (z0x, z0y), (z1x, z1y) = places.room_px(zx, zy), places.room_px(zx + zw, zy + zh)
+        zones.append({"area": [z0x, z0y, z1x - 1, z1y - 1], "name": r["zone_names"][b]})
     singular = {}
     for item in ITEMS:
         if item["kind"] == "fitted":
             singular[item["id"]] = item["name"]
-    plural = json.load(open(os.path.join(ROOT, "words", "screens.json")))["names"]["items"]
+    screen_words = json.load(open(os.path.join(ROOT, "words", "screens.json")))["names"]
+    plural, about = screen_words["items"], screen_words["about"]
     columns = []
     spare_names = [n for n in order_a if n.startswith("spare.")]
     for item in columns_of:
         cell = "spare." + item
         if cell in index_a:
-            at = [d(v) for v in r["spare_cells"][spare_names.index(cell)]]
+            wx, wy = r["spare_cells"][spare_names.index(cell)]
+            at = list(places.room_px(wx, wy))
+            at = [at[0] + (places.room_len(40) - 80) // 2, at[1] + (places.room_len(32) - 64) // 2]
             one, many = plural[item]
-            width = max(len(one), len(many))
-            columns.append({"area": [at[0], at[1], at[0] + 79, at[1] + 63],
+            columns.append({"area": [at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65],
                             "cells": [{"at": at, "picture": index_a[cell]}],
-                            "tiers": [{"one": one.ljust(width), "many": many.ljust(width)}]})
+                            "tiers": [{"one": one, "many": many}], "about": about[item]})
         else:
             columns.append({})
-    lights = [[d(x), d(y)] for x, y in r["lights"]]
-    zx, zy, zw = r["zone_name"]
-    lx, ly, lstep = r["listing"]
+    lights = [list(places.room_centre(x, y, 16, 16, 32)) for x, y in r["lights"]]
+    tip = r["tip"]
     return {
         "space": [1920, 1080],
         "shape": "square",
@@ -242,9 +248,12 @@ def engine_room():
         "columns": columns,
         "picks": picks,
         "zones": zones,
-        "zone_name": {"x": d(zx), "width": d(zw), "y": d(zy), "colour": TEXT},
-        "listing": {"at": [d(lx), d(ly)], "step": d(lstep), "colour": TEXT, "shown_colour": MARK,
+        "zone_name": {"x": tip["x"], "width": tip["width"], "y": tip["y"], "colour": TEXT},
+        "listing": {"at": [tip["x"], tip["y"]], "step": tip["step"], "colour": MARK, "shown_colour": MARK,
                     "separator": "  "},
+        "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
+                "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
+                "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
         "key_step": 32,
         "pointer_start": [960, 540],
     }

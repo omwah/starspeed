@@ -146,7 +146,8 @@
               "properties": {"one": {"type": "string", "maxLength": 1000}, "many": {"type": "string", "maxLength": 1000}}
             }
           },
-          "follows_row": {"description": "With one tier: list the count of the row the column is turned to (default false).", "type": "boolean"}
+          "follows_row": {"description": "With one tier: list the count of the row the column is turned to (default false).", "type": "boolean"},
+          "about": {"description": "What the part is and does, written under its name by the record's tip while the pointer is on the column or on a socket that holds the part.", "type": "string", "maxLength": 1000}
         }
       }
     },
@@ -205,6 +206,24 @@
         "colour": {"$ref": "#/$defs/colour"},
         "shown_colour": {"$ref": "#/$defs/colour"},
         "separator": {"type": "string", "maxLength": 1000}
+      }
+    },
+    "tip": {
+      "description": "What the pointer is on, told in words: a part in its socket, or a column of spares, is named and its column's 'about' written under in lines wrapped to 'width' (at most 'lines'); an empty socket says 'empty' and 'empty_about'. The name is at 'x', 'y', after its bay's name and 'joiner'; each line is a 'step' lower.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "step", "lines", "name_colour", "colour"],
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "width": {"type": "integer", "minimum": 1, "maximum": 8191},
+        "step": {"type": "integer", "minimum": 1, "maximum": 8191},
+        "lines": {"type": "integer", "minimum": 0, "maximum": 16},
+        "name_colour": {"$ref": "#/$defs/colour"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "joiner": {"type": "string", "maxLength": 1000},
+        "empty": {"type": "string", "maxLength": 1000},
+        "empty_about": {"type": "string", "maxLength": 1000}
       }
     },
     "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},

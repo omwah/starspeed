@@ -81,6 +81,16 @@ the order the groups are tried in when boxes overlap (default `[0, 1, 2, 3, 4]`)
 `listing` says where a column's lines go: the first at `at`, each next `step` down, in `colour`, or `shown_colour` for
 the tier of the row the column is turned to. A line is the count, the `separator` and the name.
 
+## The tip
+
+A record may have a `tip`, which says in words what the pointer is on. A column of spares may have `about`, words telling
+what the part is and does. With a tip, a part pointed at in its socket is written as its bay's name, `joiner` (default
+`" - "`) and its name (the column's first tier, less any padding spaces), at `x`, `y` in `name_colour`; under it, a
+`step` lower each, its column's `about` is written in `colour`, wrapped into lines no wider than `width`, at most `lines`
+of them. A column of spares pointed at keeps its listing line (put it at the same place) and has its `about` written under
+as well. An empty socket reads `empty` and then `empty_about`. A record without a `tip` names only the bay, as before. The
+parts a game's ship has are found by the column: a part with no column has no words.
+
 ## A ship of the game's own shape
 
 A game whose [ship](packs.md#the-ship) is its own (`rules/ship.json`) lays the room out for that ship, and the record is
@@ -120,5 +130,7 @@ not shown, and the places that can be lit up (`flash`) are never lit (the ship h
       "picks": [[], [{"area": [40, 20, 52, 28], "slot": 0, "column": 0}], [], [], []],
       "zones": [{"area": [0, 0, 90, 60], "name": "SHIELDS"}],
       "zone_name": {"x": 160, "width": 110, "y": 180, "colour": 2},
-      "listing": {"at": [160, 170], "step": 6, "colour": 2, "shown_colour": 10, "separator": " ... "}
+      "listing": {"at": [160, 170], "step": 6, "colour": 2, "shown_colour": 10, "separator": " ... "},
+      "tip": {"x": 20, "y": 150, "width": 280, "step": 8, "lines": 2, "name_colour": 10, "colour": 2,
+              "empty": "Empty socket", "empty_about": "Click to fit a spare part."}
     }

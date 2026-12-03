@@ -6,6 +6,7 @@
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/screen_catalog.h"
@@ -16,6 +17,7 @@
 #include "games/common/host/game_host.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/session.h"
@@ -1345,3 +1347,209 @@ TEST(long_ebb_rules, the_economy_solvers_mining_is_what_the_game_really_does) {
     }
 }
 #endif
+
+namespace {
+
+/// The words of the game's `names.about`, by item id, and the ids of its items in order.
+struct item_words {
+    std::map<std::string, std::string> about;
+    std::map<std::string, std::string> singular;
+    std::vector<std::string> ids;
+    std::vector<std::string>
+        fitted; ///< the ids of the fitted items, in the order of the room's columns
+};
+
+item_words read_item_words() {
+    item_words out;
+    const auto names = nlohmann::json::parse(text_of("words/screens.json")).at("names");
+    for (const auto& [id, text] : names.at("about").items())
+        out.about[id] = text.get<std::string>();
+    for (const auto& [id, words] : names.at("items").items())
+        out.singular[id] = words.at(0).get<std::string>();
+    for (const auto& item : nlohmann::json::parse(text_of("rules/items.json")).at("items")) {
+        out.ids.push_back(item.at("id").get<std::string>());
+        if (item.at("kind") == "fitted")
+            out.fitted.push_back(item.at("id").get<std::string>());
+    }
+    return out;
+}
+
+/// The count of pixels of a colour in a band of the (true colour) picture: `rows` rows from `y`,
+/// across `width` from `x`.
+int pixels_of(const content::image& picture, const content::rgb& colour, int x, int y, int width,
+              int rows) {
+    int found = 0;
+    for (int row = y; row < y + rows; ++row)
+        for (int column = x; column < x + width; ++column) {
+            const auto at =
+                (static_cast<std::size_t>(row) * static_cast<std::size_t>(picture.width) +
+                 static_cast<std::size_t>(column)) *
+                4;
+            found += picture.pixels[at] == colour.r && picture.pixels[at + 1] == colour.g &&
+                     picture.pixels[at + 2] == colour.b;
+        }
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_beyond_its_name) {
+    const auto words = read_item_words();
+    ASSERT_EQ(words.ids.size(), 21u);
+    // One description for each item, and no other.
+    std::vector<std::string> described;
+    for (const auto& [id, text] : words.about)
+        described.push_back(id);
+    std::ranges::sort(described);
+    auto ids = words.ids;
+    std::ranges::sort(ids);
+    EXPECT_EQ(described, ids);
+    for (const auto& id : words.ids) {
+        const auto& text = words.about.at(id);
+        EXPECT_GE(text.size(), 40u) << id << " says too little";
+        EXPECT_LE(text.size(), 400u) << id;
+        EXPECT_GE(std::ranges::count(text, ' '), 6) << id;
+        EXPECT_EQ(text.back(), '.') << id;
+        for (const char c : text)
+            EXPECT_TRUE(c >= 32 && c < 127) << id << " is not plain ASCII";
+        // (More than a name: the words are not the item's name with a full stop.)
+        EXPECT_NE(text, words.singular.at(id) + ".") << id;
+    }
+}
+
+TEST(long_ebb_rules, the_engine_rooms_spare_columns_carry_the_words_of_their_items) {
+    const auto words = read_item_words();
+    const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    const auto& columns = layout.at("columns");
+    ASSERT_EQ(columns.size(), words.fitted.size());
+    int shown = 0;
+    for (std::size_t c = 0; c < columns.size(); ++c) {
+        if (columns[c].empty())
+            continue; // (an item the room has no place for: its words are only in the file)
+        ++shown;
+        EXPECT_EQ(columns[c].at("about").get<std::string>(), words.about.at(words.fitted[c]))
+            << words.fitted[c];
+        EXPECT_EQ(columns[c].at("tiers").at(0).at("one").get<std::string>(),
+                  words.singular.at(words.fitted[c]));
+    }
+    EXPECT_EQ(shown, 10); // the nine parts and the plating
+}
+
+TEST(long_ebb_rules, the_tip_box_holds_the_longest_words_and_is_no_larger_than_they_need) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_tip_box");
+    ASSERT_TRUE(game.begin());
+    auto assets = games::common::engine_room_parts(game.run.game->content_of_game());
+    ASSERT_TRUE(assets) << assets.error().message;
+    const games::screens::engine_room room(*assets);
+    const auto& tip = room.data().tip;
+    ASSERT_TRUE(tip.present);
+    render::indexed_renderer measure;
+    // The longest of the words, wrapped as the room wraps them: no longer than the tip's lines, and
+    // the tip has no line to spare. The empty socket's words are told as well.
+    std::size_t longest = 0;
+    for (const auto& column : room.data().columns)
+        longest = std::max(longest, room.wrap(measure, column.about, tip.width).size());
+    longest = std::max(longest, room.wrap(measure, tip.empty_about, tip.width).size());
+    EXPECT_EQ(static_cast<std::size_t>(tip.lines), longest);
+    // The bed the words are written on (black in the backdrop) is its name and its lines, with a
+    // little to spare, and no more: it is not a tall box with the words in one corner.
+    const auto backdrop = game.run.game->content_of_game().picture("room_back");
+    ASSERT_TRUE(backdrop);
+    const auto black_at = [&](int y) {
+        return backdrop->pixels[static_cast<std::size_t>(y) * 1920 +
+                                static_cast<std::size_t>(tip.x + 20)] == 1;
+    };
+    ASSERT_TRUE(black_at(tip.y));
+    int top = tip.y, bottom = tip.y;
+    while (black_at(top - 1))
+        --top;
+    while (black_at(bottom + 1))
+        ++bottom;
+    const int height = bottom - top + 1;
+    const int needed = (tip.lines + 1) * tip.step;
+    EXPECT_GE(height, needed) << "the words do not fit the bed";
+    EXPECT_LE(height, needed + 24) << "the bed is larger than its words need";
+    // The machines get the rest: the bed is the bottom eighth of the picture, not a fifth.
+    EXPECT_GE(top, 900);
+}
+
+TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_name_and_its_words) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_tip");
+    ASSERT_TRUE(game.begin());
+    auto assets = games::common::engine_room_parts(game.run.game->content_of_game());
+    ASSERT_TRUE(assets) << assets.error().message;
+    const games::screens::engine_room room(*assets);
+    const auto& l = room.data();
+    ASSERT_TRUE(l.tip.present);
+    auto screen = game.run.game->make_named("engine_room", {});
+    ASSERT_NE(screen, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(2);
+    // (The first pointer event only tells the page where the pointer is.)
+    game.walk->feed({input::input_event::kind::pointer, {}, false, 1900, 1070});
+    game.walk->run_ticks(3);
+    render::indexed_renderer measure;
+    ASSERT_EQ(game.walk->picture().format, content::pixel_format::rgba8);
+    const auto name_colour = room.palette().colors[static_cast<std::size_t>(l.tip.name_colour)];
+    const auto words_colour = room.palette().colors[static_cast<std::size_t>(l.tip.colour)];
+    // What is written in the tip's rows with the pointer at a place: the name's row has pixels of
+    // the name's colour, and each row of words has pixels of the words' colour as far as the words
+    // wrapped to, and none past it.
+    const auto check = [&](int x, int y, const std::string& about, const std::string& what) {
+        game.walk->feed({input::input_event::kind::pointer, {}, false, x, y});
+        game.walk->run_ticks(3);
+        const auto& picture = game.walk->picture();
+        EXPECT_GT(pixels_of(picture, name_colour, l.tip.x, l.tip.y, l.tip.width, 34), 0)
+            << what << " is not named";
+        const auto lines = room.wrap(measure, about, l.tip.width);
+        ASSERT_GE(lines.size(), 1u) << what;
+        ASSERT_LE(static_cast<int>(lines.size()), l.tip.lines) << what << " does not fit";
+        for (int line = 1; line <= l.tip.lines; ++line) {
+            const int found = pixels_of(picture, words_colour, l.tip.x, l.tip.y + line * l.tip.step,
+                                        l.tip.width, 34);
+            if (line <= static_cast<int>(lines.size()))
+                EXPECT_GT(found, 0) << what << ": no words in row " << line;
+            else
+                EXPECT_EQ(found, 0) << what << ": words past its last row";
+        }
+    };
+    // Every fitted part of the new ship, by its socket; the empty sockets say they are empty.
+    const auto* ship = game.run.game->player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    int fitted = 0, empty = 0;
+    for (std::size_t g = 0; g < l.picks.size(); ++g)
+        for (const auto& pick : l.picks[g]) {
+            const int x = (pick.area.x0 + pick.area.x1) / 2, y = (pick.area.y0 + pick.area.y1) / 2;
+            const auto& socket = ship->bays[g][static_cast<std::size_t>(pick.slot)];
+            if (socket.part < 0) {
+                check(x, y, l.tip.empty_about, "an empty socket");
+                ++empty;
+            } else {
+                const auto& column = l.columns[static_cast<std::size_t>(
+                    std::ranges::find(ship->layout->parts, socket.part) -
+                    ship->layout->parts.begin())];
+                check(x, y, column.about, column.tiers.at(0).one);
+                ++fitted;
+            }
+        }
+    EXPECT_EQ(fitted, 22);
+    EXPECT_EQ(empty, 6);
+    // Every spare in the rack (and the plating) by its column.
+    int spares = 0;
+    for (const auto& column : l.columns) {
+        if (!column.area)
+            continue;
+        check((column.area->x0 + column.area->x1) / 2, (column.area->y0 + column.area->y1) / 2,
+              column.about, column.tiers.at(0).one);
+        ++spares;
+    }
+    EXPECT_EQ(spares, 10);
+    // With the pointer on nothing, nothing is written.
+    game.walk->feed({input::input_event::kind::pointer, {}, false, 1900, 1070});
+    game.walk->run_ticks(2);
+    const auto& quiet = game.walk->picture();
+    EXPECT_EQ(pixels_of(quiet, name_colour, l.tip.x, l.tip.y, l.tip.width, 34), 0);
+    EXPECT_EQ(pixels_of(quiet, words_colour, l.tip.x, l.tip.y, l.tip.width, 140), 0);
+}

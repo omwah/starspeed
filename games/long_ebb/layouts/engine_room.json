@@ -377,8 +377,8 @@
    "group": 0,
    "slot": 0,
    "at": [
-    410,
-    206
+    372,
+    218
    ],
    "style": "kinds",
    "checked": true,
@@ -392,8 +392,8 @@
    "group": 0,
    "slot": 1,
    "at": [
-    530,
-    326
+    498,
+    344
    ],
    "style": "kinds",
    "checked": true,
@@ -407,8 +407,8 @@
    "group": 0,
    "slot": 2,
    "at": [
-    530,
-    498
+    498,
+    525
    ],
    "style": "kinds",
    "checked": true,
@@ -422,8 +422,8 @@
    "group": 0,
    "slot": 3,
    "at": [
-    410,
-    618
+    372,
+    651
    ],
    "style": "kinds",
    "checked": true,
@@ -437,8 +437,8 @@
    "group": 0,
    "slot": 4,
    "at": [
-    238,
-    618
+    192,
+    651
    ],
    "style": "kinds",
    "checked": true,
@@ -452,8 +452,8 @@
    "group": 0,
    "slot": 5,
    "at": [
-    118,
-    498
+    66,
+    525
    ],
    "style": "kinds",
    "checked": true,
@@ -467,8 +467,8 @@
    "group": 0,
    "slot": 6,
    "at": [
-    118,
-    326
+    66,
+    344
    ],
    "style": "kinds",
    "checked": true,
@@ -482,8 +482,8 @@
    "group": 0,
    "slot": 7,
    "at": [
-    238,
-    206
+    192,
+    218
    ],
    "style": "kinds",
    "checked": true,
@@ -497,8 +497,8 @@
    "group": 1,
    "slot": 0,
    "at": [
-    940,
-    72
+    929,
+    78
    ],
    "style": "kinds",
    "checked": true,
@@ -512,8 +512,8 @@
    "group": 1,
    "slot": 1,
    "at": [
-    1064,
-    72
+    1059,
+    78
    ],
    "style": "kinds",
    "checked": true,
@@ -527,8 +527,8 @@
    "group": 1,
    "slot": 2,
    "at": [
-    1188,
-    72
+    1189,
+    78
    ],
    "style": "kinds",
    "checked": true,
@@ -542,8 +542,8 @@
    "group": 1,
    "slot": 3,
    "at": [
-    1312,
-    72
+    1320,
+    78
    ],
    "style": "kinds",
    "checked": true,
@@ -556,230 +556,230 @@
   {
    "group": 1,
    "slot": 4,
-   "at": [
-    1436,
-    72
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    2,
-    3
-   ],
-   "ghost": 2
-  },
-  {
-   "group": 1,
-   "slot": 5,
-   "at": [
-    1560,
-    72
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    2,
-    3
-   ],
-   "ghost": 2
-  },
-  {
-   "group": 2,
-   "slot": 0,
-   "at": [
-    1220,
-    346
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 2,
-   "slot": 1,
-   "at": [
-    1300,
-    484
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 2,
-   "slot": 2,
-   "at": [
-    1220,
-    622
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 2,
-   "slot": 3,
-   "at": [
-    1060,
-    622
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 2,
-   "slot": 4,
-   "at": [
-    980,
-    484
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 2,
-   "slot": 5,
-   "at": [
-    1060,
-    346
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    5,
-    6
-   ],
-   "ghost": 4
-  },
-  {
-   "group": 3,
-   "slot": 0,
-   "at": [
-    760,
-    260
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    4
-   ],
-   "ghost": 6
-  },
-  {
-   "group": 3,
-   "slot": 1,
-   "at": [
-    760,
-    356
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    4
-   ],
-   "ghost": 6
-  },
-  {
-   "group": 3,
-   "slot": 2,
-   "at": [
-    760,
-    452
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    4
-   ],
-   "ghost": 6
-  },
-  {
-   "group": 3,
-   "slot": 3,
-   "at": [
-    760,
-    548
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    4
-   ],
-   "ghost": 6
-  },
-  {
-   "group": 4,
-   "slot": 0,
-   "at": [
-    1550,
-    384
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    7,
-    8
-   ],
-   "ghost": 7
-  },
-  {
-   "group": 4,
-   "slot": 1,
-   "at": [
-    1650,
-    484
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    7,
-    8
-   ],
-   "ghost": 7
-  },
-  {
-   "group": 4,
-   "slot": 2,
-   "at": [
-    1550,
-    584
-   ],
-   "style": "kinds",
-   "checked": true,
-   "lists": [
-    7,
-    8
-   ],
-   "ghost": 7
-  },
-  {
-   "group": 4,
-   "slot": 3,
    "at": [
     1450,
-    484
+    78
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    2,
+    3
+   ],
+   "ghost": 2
+  },
+  {
+   "group": 1,
+   "slot": 5,
+   "at": [
+    1580,
+    78
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    2,
+    3
+   ],
+   "ghost": 2
+  },
+  {
+   "group": 2,
+   "slot": 0,
+   "at": [
+    1223,
+    365
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 2,
+   "slot": 1,
+   "at": [
+    1307,
+    510
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 2,
+   "slot": 2,
+   "at": [
+    1223,
+    655
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 2,
+   "slot": 3,
+   "at": [
+    1055,
+    655
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 2,
+   "slot": 4,
+   "at": [
+    971,
+    510
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 2,
+   "slot": 5,
+   "at": [
+    1055,
+    365
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    5,
+    6
+   ],
+   "ghost": 4
+  },
+  {
+   "group": 3,
+   "slot": 0,
+   "at": [
+    740,
+    275
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    4
+   ],
+   "ghost": 6
+  },
+  {
+   "group": 3,
+   "slot": 1,
+   "at": [
+    740,
+    376
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    4
+   ],
+   "ghost": 6
+  },
+  {
+   "group": 3,
+   "slot": 2,
+   "at": [
+    740,
+    477
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    4
+   ],
+   "ghost": 6
+  },
+  {
+   "group": 3,
+   "slot": 3,
+   "at": [
+    740,
+    577
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    4
+   ],
+   "ghost": 6
+  },
+  {
+   "group": 4,
+   "slot": 0,
+   "at": [
+    1570,
+    405
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    7,
+    8
+   ],
+   "ghost": 7
+  },
+  {
+   "group": 4,
+   "slot": 1,
+   "at": [
+    1674,
+    510
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    7,
+    8
+   ],
+   "ghost": 7
+  },
+  {
+   "group": 4,
+   "slot": 2,
+   "at": [
+    1570,
+    615
+   ],
+   "style": "kinds",
+   "checked": true,
+   "lists": [
+    7,
+    8
+   ],
+   "ghost": 7
+  },
+  {
+   "group": 4,
+   "slot": 3,
+   "at": [
+    1464,
+    510
    ],
    "style": "kinds",
    "checked": true,
@@ -797,70 +797,70 @@
  "lights": {
   "places": [
    [
-    348,
-    308
+    306,
+    324
    ],
    [
-    438,
-    346
+    401,
+    364
    ],
    [
-    476,
-    436
+    441,
+    459
    ],
    [
-    438,
-    526
+    401,
+    553
    ],
    [
-    348,
-    564
+    306,
+    593
    ],
    [
-    258,
-    526
+    212,
+    553
    ],
    [
-    220,
-    436
+    172,
+    459
    ],
    [
-    258,
-    346
+    212,
+    364
    ]
   ],
   "lit": [
    [
-    348,
-    308
+    306,
+    324
    ],
    [
-    438,
-    346
+    401,
+    364
    ],
    [
-    476,
-    436
+    441,
+    459
    ],
    [
-    438,
-    526
+    401,
+    553
    ],
    [
-    348,
-    564
+    306,
+    593
    ],
    [
-    258,
-    526
+    212,
+    553
    ],
    [
-    220,
-    436
+    172,
+    459
    ],
    [
-    258,
-    346
+    212,
+    364
    ]
   ],
   "off": 34,
@@ -870,210 +870,219 @@
  "columns": [
   {
    "area": [
-    1780,
-    120,
-    1859,
-    183
+    1809,
+    126,
+    1892,
+    192
    ],
    "cells": [
     {
      "at": [
-      1780,
-      120
+      1811,
+      127
      ],
      "picture": 24
     }
    ],
    "tiers": [
     {
-     "one": "Spin coil ",
+     "one": "Spin coil",
      "many": "Spin coils"
     }
-   ]
+   ],
+   "about": "Draft: half of a drive pair, with a thrust bell. The tug cannot fly without a working pair."
   },
   {
    "area": [
-    1780,
-    192,
-    1859,
-    255
+    1809,
+    202,
+    1892,
+    268
    ],
    "cells": [
     {
      "at": [
-      1780,
-      192
+      1811,
+      203
      ],
      "picture": 25
     }
    ],
    "tiers": [
     {
-     "one": "Thrust bell ",
+     "one": "Thrust bell",
      "many": "Thrust bells"
     }
-   ]
+   ],
+   "about": "Draft: half of a drive pair, with a spin coil. The tug cannot fly without a working pair."
   },
   {
    "area": [
-    1780,
-    264,
-    1859,
-    327
+    1809,
+    277,
+    1892,
+    343
    ],
    "cells": [
     {
      "at": [
-      1780,
-      264
+      1811,
+      278
      ],
      "picture": 26
     }
    ],
    "tiers": [
     {
-     "one": "Lance emitter ",
+     "one": "Lance emitter",
      "many": "Lance emitters"
     }
-   ]
+   ],
+   "about": "Draft: each working emitter, up to three, makes the lance fire sooner."
   },
   {
    "area": [
-    1780,
-    336,
-    1859,
-    399
+    1809,
+    353,
+    1892,
+    419
    ],
    "cells": [
     {
      "at": [
-      1780,
-      336
+      1811,
+      354
      ],
      "picture": 27
     }
    ],
    "tiers": [
     {
-     "one": "Lance lens  ",
+     "one": "Lance lens",
      "many": "Lance lenses"
     }
-   ]
+   ],
+   "about": "Draft: each working lens adds thirty to the damage of the lance."
   },
   {
    "area": [
-    1780,
-    408,
-    1859,
-    471
+    1809,
+    428,
+    1892,
+    494
    ],
    "cells": [
     {
      "at": [
-      1780,
-      408
+      1811,
+      429
      ],
      "picture": 28
     }
    ],
    "tiers": [
     {
-     "one": "Fore screen ",
+     "one": "Fore screen",
      "many": "Fore screens"
     }
-   ]
+   ],
+   "about": "Draft: each working screen turns aside hits from ahead, up to four points."
   },
   {
    "area": [
-    1780,
-    480,
-    1859,
-    543
+    1809,
+    504,
+    1892,
+    570
    ],
    "cells": [
     {
      "at": [
-      1780,
-      480
+      1811,
+      505
      ],
      "picture": 29
     }
    ],
    "tiers": [
     {
-     "one": "Aft screen ",
+     "one": "Aft screen",
      "many": "Aft screens"
     }
-   ]
+   ],
+   "about": "Draft: each working screen turns aside hits from astern, up to four points."
   },
   {
    "area": [
-    1780,
-    552,
-    1859,
-    615
+    1809,
+    580,
+    1892,
+    646
    ],
    "cells": [
     {
      "at": [
-      1780,
-      552
+      1811,
+      581
      ],
      "picture": 30
     }
    ],
    "tiers": [
     {
-     "one": "Cell stack ",
+     "one": "Cell stack",
      "many": "Cell stacks"
     }
-   ]
+   ],
+   "about": "Draft: each working stack gives twenty of power, which is the tug's speed in a fight."
   },
   {
    "area": [
-    1780,
-    624,
-    1859,
-    687
+    1809,
+    655,
+    1892,
+    721
    ],
    "cells": [
     {
      "at": [
-      1780,
-      624
+      1811,
+      656
      ],
      "picture": 31
     }
    ],
    "tiers": [
     {
-     "one": "Star compass  ",
+     "one": "Star compass",
      "many": "Star compasses"
     }
-   ]
+   ],
+   "about": "Draft: no rule reads it, but the Vellid prize it, and a hit can fall on its socket."
   },
   {
    "area": [
-    1780,
-    696,
-    1859,
-    759
+    1809,
+    731,
+    1892,
+    797
    ],
    "cells": [
     {
      "at": [
-      1780,
-      696
+      1811,
+      732
      ],
      "picture": 32
     }
    ],
    "tiers": [
     {
-     "one": "Range eye ",
+     "one": "Range eye",
      "many": "Range eyes"
     }
-   ]
+   ],
+   "about": "Draft: no rule reads it, but a hit can fall on its socket, and the Orrow and the Sesh buy it."
   },
   {},
   {},
@@ -1082,16 +1091,16 @@
   {},
   {
    "area": [
-    1780,
-    768,
-    1859,
-    831
+    1809,
+    806,
+    1892,
+    872
    ],
    "cells": [
     {
      "at": [
-      1780,
-      768
+      1811,
+      807
      ],
      "picture": 33
     }
@@ -1101,7 +1110,8 @@
      "one": "Plating",
      "many": "Plating"
     }
-   ]
+   ],
+   "about": "Draft: the tug's reserve of armour, which has no socket. A hit takes it once the bay it fell on has no working part left to break, and a fleet that demands parts takes it first, before the spares and the parts themselves."
   },
   {}
  ],
@@ -1109,80 +1119,80 @@
   [
    {
     "area": [
-     410,
-     206,
-     489,
-     285
+     370,
+     216,
+     453,
+     299
     ],
     "slot": 0,
     "column": -1
    },
    {
     "area": [
-     530,
-     326,
-     609,
-     405
+     496,
+     342,
+     579,
+     425
     ],
     "slot": 1,
     "column": -1
    },
    {
     "area": [
-     530,
-     498,
-     609,
-     577
+     496,
+     523,
+     579,
+     606
     ],
     "slot": 2,
     "column": -1
    },
    {
     "area": [
-     410,
-     618,
-     489,
-     697
+     370,
+     649,
+     453,
+     732
     ],
     "slot": 3,
     "column": -1
    },
    {
     "area": [
-     238,
-     618,
-     317,
-     697
+     190,
+     649,
+     273,
+     732
     ],
     "slot": 4,
     "column": -1
    },
    {
     "area": [
-     118,
-     498,
-     197,
-     577
+     64,
+     523,
+     147,
+     606
     ],
     "slot": 5,
     "column": -1
    },
    {
     "area": [
-     118,
-     326,
-     197,
-     405
+     64,
+     342,
+     147,
+     425
     ],
     "slot": 6,
     "column": -1
    },
    {
     "area": [
-     238,
-     206,
-     317,
-     285
+     190,
+     216,
+     273,
+     299
     ],
     "slot": 7,
     "column": -1
@@ -1191,60 +1201,60 @@
   [
    {
     "area": [
-     940,
-     72,
-     1019,
-     151
+     927,
+     76,
+     1010,
+     159
     ],
     "slot": 0,
     "column": -1
    },
    {
     "area": [
-     1064,
-     72,
-     1143,
-     151
+     1057,
+     76,
+     1140,
+     159
     ],
     "slot": 1,
     "column": -1
    },
    {
     "area": [
-     1188,
-     72,
-     1267,
-     151
+     1187,
+     76,
+     1270,
+     159
     ],
     "slot": 2,
     "column": -1
    },
    {
     "area": [
-     1312,
-     72,
-     1391,
-     151
+     1318,
+     76,
+     1401,
+     159
     ],
     "slot": 3,
     "column": -1
    },
    {
     "area": [
-     1436,
-     72,
-     1515,
-     151
+     1448,
+     76,
+     1531,
+     159
     ],
     "slot": 4,
     "column": -1
    },
    {
     "area": [
-     1560,
-     72,
-     1639,
-     151
+     1578,
+     76,
+     1661,
+     159
     ],
     "slot": 5,
     "column": -1
@@ -1253,60 +1263,60 @@
   [
    {
     "area": [
-     1220,
-     346,
-     1299,
-     425
+     1221,
+     363,
+     1304,
+     446
     ],
     "slot": 0,
     "column": -1
    },
    {
     "area": [
-     1300,
-     484,
-     1379,
-     563
+     1305,
+     508,
+     1388,
+     591
     ],
     "slot": 1,
     "column": -1
    },
    {
     "area": [
-     1220,
-     622,
-     1299,
-     701
+     1221,
+     653,
+     1304,
+     736
     ],
     "slot": 2,
     "column": -1
    },
    {
     "area": [
-     1060,
-     622,
-     1139,
-     701
+     1053,
+     653,
+     1136,
+     736
     ],
     "slot": 3,
     "column": -1
    },
    {
     "area": [
-     980,
-     484,
-     1059,
-     563
+     969,
+     508,
+     1052,
+     591
     ],
     "slot": 4,
     "column": -1
    },
    {
     "area": [
-     1060,
-     346,
-     1139,
-     425
+     1053,
+     363,
+     1136,
+     446
     ],
     "slot": 5,
     "column": -1
@@ -1315,40 +1325,40 @@
   [
    {
     "area": [
-     760,
-     260,
-     839,
-     339
+     738,
+     273,
+     821,
+     356
     ],
     "slot": 0,
     "column": -1
    },
    {
     "area": [
-     760,
-     356,
-     839,
-     435
+     738,
+     374,
+     821,
+     457
     ],
     "slot": 1,
     "column": -1
    },
    {
     "area": [
-     760,
-     452,
-     839,
-     531
+     738,
+     475,
+     821,
+     558
     ],
     "slot": 2,
     "column": -1
    },
    {
     "area": [
-     760,
-     548,
-     839,
-     627
+     738,
+     575,
+     821,
+     658
     ],
     "slot": 3,
     "column": -1
@@ -1357,40 +1367,40 @@
   [
    {
     "area": [
-     1550,
-     384,
-     1629,
-     463
+     1568,
+     403,
+     1651,
+     486
     ],
     "slot": 0,
     "column": -1
    },
    {
     "area": [
-     1650,
-     484,
-     1729,
-     563
+     1672,
+     508,
+     1755,
+     591
     ],
     "slot": 1,
     "column": -1
    },
    {
     "area": [
-     1550,
-     584,
-     1629,
-     663
+     1568,
+     613,
+     1651,
+     696
     ],
     "slot": 2,
     "column": -1
    },
    {
     "area": [
-     1450,
-     484,
-     1529,
-     563
+     1462,
+     508,
+     1545,
+     591
     ],
     "slot": 3,
     "column": -1
@@ -1400,65 +1410,77 @@
  "zones": [
   {
    "area": [
-    60,
-    148,
-    667,
-    755
+    3,
+    155,
+    640,
+    793
    ],
    "name": "DRIVE"
   },
   {
    "area": [
-    880,
-    44,
-    1759,
-    187
+    864,
+    46,
+    1787,
+    196
    ],
    "name": "LANCE"
   },
   {
    "area": [
-    964,
-    330,
-    1395,
-    717
+    952,
+    346,
+    1405,
+    753
    ],
    "name": "SCREENS"
   },
   {
    "area": [
-    716,
-    216,
-    883,
-    671
+    692,
+    227,
+    867,
+    705
    ],
    "name": "POWER"
   },
   {
    "area": [
-    1432,
-    368,
-    1747,
-    679
+    1444,
+    386,
+    1774,
+    713
    ],
    "name": "EYES"
   }
  ],
  "zone_name": {
-  "x": 60,
+  "x": 64,
   "width": 1700,
-  "y": 892,
+  "y": 936,
   "colour": 14
  },
  "listing": {
   "at": [
-   660,
-   968
+   64,
+   936
   ],
   "step": 40,
-  "colour": 14,
+  "colour": 224,
   "shown_colour": 224,
   "separator": "  "
+ },
+ "tip": {
+  "x": 64,
+  "y": 936,
+  "width": 1700,
+  "step": 40,
+  "lines": 2,
+  "name_colour": 224,
+  "colour": 14,
+  "joiner": " - ",
+  "empty": "Empty socket",
+  "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."
  },
  "key_step": 32,
  "pointer_start": [

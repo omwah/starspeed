@@ -95,11 +95,35 @@ ROOM = {
     "light_size": (16, 16),
     "spares": (890, 60, 40, 356),
     "spare_cells": tuple((890, 60 + 36 * i) for i in range(10)),
-    "text_bed": (30, 438, 850, 96),
-    # a bay's name: x, y and the width it is centred across; the spares' line: x, y and the step down
-    "zone_name": (30, 446, 850),
-    "listing": (330, 484, 20),
+    # the tip's bed, in panel units: under the machines, as high as the tip's three lines of words
+    "text_bed": (44, 443, 840, 60),
+    # the tip, in screen pixels: its first line's corner, the width its lines are wrapped to, the step
+    # between lines and how many lines of words the bed holds under the name
+    "tip": {"x": 64, "y": 936, "width": 1700, "step": 40, "lines": 2},
 }
+
+# The engine room is rendered a little larger than its 960 x 540 sheet of places, so that the machines take
+# the room a small tip bed leaves: a place (x, y) of the sheet is at (2 * zoom * x + ox, 2 * zoom * y + oy)
+# in the 1920 x 1080 picture, and a length of the sheet is `room_len` long there. The parts' pictures keep
+# their size, and are set in the middle of their wells.
+ROOM_ZOOM = 1.05
+ROOM_ORIGIN = (-60, 0)
+
+
+def room_px(x, y):
+    """A place of the engine room's sheet of places, in pixels of its 1920 x 1080 picture."""
+    return (round(2 * ROOM_ZOOM * x + ROOM_ORIGIN[0]), round(2 * ROOM_ZOOM * y + ROOM_ORIGIN[1]))
+
+
+def room_len(n):
+    """A length of the engine room's sheet of places, in pixels of its picture."""
+    return round(2 * ROOM_ZOOM * n)
+
+
+def room_centre(x, y, w, h, size):
+    """The corner of a `size` x `size` picture set in the middle of the w x h box at (x, y) of the sheet."""
+    px, py = room_px(x + w / 2, y + h / 2)
+    return (px - size // 2, py - size // 2)
 
 FRAME = {"window": (180, 80, 600, 380)}
 

@@ -66,6 +66,16 @@ struct declared_view final : engine_room::ship_view {
             .spares[static_cast<std::size_t>(ship.layout->parts[static_cast<std::size_t>(column)])];
     }
     int turning() const override { return column_count; }
+    int part_column(int g, int s) const override {
+        if (!in_range(g, s))
+            return -1;
+        const int part = ship.bays[static_cast<std::size_t>(g)][static_cast<std::size_t>(s)].part;
+        if (part < 0)
+            return -1;
+        const auto& parts = ship.layout->parts;
+        const auto at = std::ranges::find(parts, part);
+        return at == parts.end() ? -1 : static_cast<int>(at - parts.begin());
+    }
     const combat::declared_ship& ship;
     int column_count;
 };
@@ -221,6 +231,8 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
         r.draw_text(v, assets_.font, style, x, y, text);
     };
     const auto here = at(pointer_x, pointer_y);
+    if (assets_.tip.present)
+        draw_tip(r, ship, here, pointer_x, pointer_y);
     if (here.what == target::kind::spares) {
         const auto& column = assets_.columns[static_cast<std::size_t>(here.column)];
         const auto& listing = assets_.listing;
@@ -237,7 +249,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                 std::to_string(count) + listing.separator + (count == 1 ? tier.one : tier.many),
                 shown ? listing.shown_colour : listing.colour);
         }
-    } else {
+    } else if (!(assets_.tip.present && here.what == target::kind::slot)) {
         for (const auto& z : assets_.zones) {
             if (inside(z.area, pointer_x, pointer_y)) {
                 const auto& place = assets_.zone_name;
@@ -247,6 +259,82 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
             }
         }
     }
+}
+
+namespace {
+
+/// The words with leading and trailing spaces taken off (a record pads names to line them up).
+std::string trimmed(const std::string& words) {
+    const auto first = words.find_first_not_of(' ');
+    if (first == std::string::npos)
+        return {};
+    return words.substr(first, words.find_last_not_of(' ') - first + 1);
+}
+
+} // namespace
+
+std::vector<std::string> engine_room::wrap(render::renderer& r, const std::string& words,
+                                           int width) const {
+    std::vector<std::string> lines;
+    std::string line;
+    std::size_t at = 0;
+    while (at < words.size()) {
+        const auto end = std::min(words.find(' ', at), words.size());
+        const std::string word = words.substr(at, end - at);
+        at = end + 1;
+        if (word.empty())
+            continue;
+        const std::string longer = line.empty() ? word : line + " " + word;
+        if (!line.empty() && r.text_width(assets_.font, longer) > width) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = longer;
+        }
+    }
+    if (!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
+void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const target& here,
+                           int pointer_x, int pointer_y) const {
+    const auto& tip = assets_.tip;
+    const auto write = [&](int line, const std::string& text, int colour) {
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(colour);
+        r.draw_text(whole_screen(), assets_.font, style, tip.x, tip.y + tip.step * line, text);
+    };
+    std::string about;
+    if (here.what == target::kind::spares) {
+        // (The name line is the column's listing, with the count.)
+        if (here.column >= 0 && static_cast<std::size_t>(here.column) < assets_.columns.size())
+            about = assets_.columns[static_cast<std::size_t>(here.column)].about;
+    } else if (here.what == target::kind::slot) {
+        std::string bay;
+        for (const auto& z : assets_.zones)
+            if (inside(z.area, pointer_x, pointer_y)) {
+                bay = z.name;
+                break;
+            }
+        const int column = ship.part_column(here.group, here.slot);
+        std::string what;
+        if (column >= 0 && static_cast<std::size_t>(column) < assets_.columns.size()) {
+            const auto& c = assets_.columns[static_cast<std::size_t>(column)];
+            what = c.tiers.empty() ? std::string{} : trimmed(c.tiers.front().one);
+            about = c.about;
+        } else {
+            what = tip.empty;
+            about = tip.empty_about;
+        }
+        write(0, bay.empty() ? what : (what.empty() ? bay : bay + tip.joiner + what),
+              tip.name_colour);
+    } else {
+        return;
+    }
+    const auto lines = wrap(r, about, tip.width);
+    for (int i = 0; i < tip.lines && i < static_cast<int>(lines.size()); ++i)
+        write(i + 1, lines[static_cast<std::size_t>(i)], tip.colour);
 }
 
 std::pair<int, int> engine_room::flash_slot(int flash) const {

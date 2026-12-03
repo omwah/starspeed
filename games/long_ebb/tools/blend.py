@@ -466,8 +466,12 @@ class Panel:
         ang = math.atan2(b[1] - a[1], b[0] - a[0])
         return cyl(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]), r * self.s, d, m, rot=(0, math.pi / 2, ang), verts=20)
 
-    def camera(self):
-        return camera((0, 0, 10), ortho=self.w * self.s, rot=(0, 0, 0))
+    def camera(self, zoom=1.0, origin=(0, 0)):
+        """The view square on. With `zoom` and `origin` the sheet is seen larger: a place (x, y) lies at
+        (2 * zoom * x + origin[0], 2 * zoom * y + origin[1]) pixels of a picture twice the sheet's size."""
+        cx, cy = (self.w - origin[0]) / (2 * zoom), (self.h - origin[1]) / (2 * zoom)
+        return camera(((cx - self.w / 2) * self.s, (self.h / 2 - cy) * self.s, 10),
+                      ortho=self.w * self.s / zoom, rot=(0, 0, 0))
 
     def lights(self, strength=3.0, fill=0.35, col=(255, 250, 240)):
         sun((math.radians(44), math.radians(-22), math.radians(20)), strength, col, angle=0.1)

@@ -39,6 +39,29 @@
       "keel_weld": ["Keel weld", "Keel welds"],
       "wake_line": ["Wake line", "Wake lines"],
       "ballast_ice": ["Ballast ice", "Ballast ice"]
+    },
+    "about": {
+      "spin_coil": "Draft: half of a drive pair, with a thrust bell. The tug cannot fly without a working pair.",
+      "thrust_bell": "Draft: half of a drive pair, with a spin coil. The tug cannot fly without a working pair.",
+      "lance_emitter": "Draft: each working emitter, up to three, makes the lance fire sooner.",
+      "lance_lens": "Draft: each working lens adds thirty to the damage of the lance.",
+      "fore_screen": "Draft: each working screen turns aside hits from ahead, up to four points.",
+      "aft_screen": "Draft: each working screen turns aside hits from astern, up to four points.",
+      "cell_stack": "Draft: each working stack gives twenty of power, which is the tug's speed in a fight.",
+      "star_compass": "Draft: no rule reads it, but the Vellid prize it, and a hit can fall on its socket.",
+      "range_eye": "Draft: no rule reads it, but a hit can fall on its socket, and the Orrow and the Sesh buy it.",
+      "gnat": "Draft: a small homing craft, launched from the tug, that does two hundred and forty damage.",
+      "hornet": "Draft: the craft you launch and fly yourself, with two blasters.",
+      "maul": "Draft: a ram that flies straight and does five hundred damage when it hits.",
+      "scoop_pod": "Draft: mining uses up one scoop pod and one deposit to give one ballast ice.",
+      "hail_buoy": "Draft: a probe launched from the cockpit to read the place ahead or call the people there.",
+      "plating": "Draft: the tug's reserve of armour, which has no socket. A hit takes it once the bay it fell on has no working part left to break, and a fleet that demands parts takes it first, before the spares and the parts themselves.",
+      "berth_chit": "Draft: a place on the ark. The Vellid want two for their archive, and have no use for it in flight.",
+      "fuel": "Draft: what the drive burns: forty a leg with three working pairs, fifty-five with two, eighty with one.",
+      "tide_chart": "Draft: a Vellid loan that shows the way out of the Shoal. The Warden needs one of the three loans.",
+      "keel_weld": "Draft: an Orrow loan that holds the ark's spine. The Warden needs one of the three loans.",
+      "wake_line": "Draft: a Sesh loan that pulls the ark clear of the dust. The Warden needs one of the three loans.",
+      "ballast_ice": "Draft: what a deposit gives. The peoples buy it, and the Sesh take a lump as a toll."
     }
   },
   "systems": [

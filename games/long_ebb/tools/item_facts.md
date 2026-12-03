@@ -1,0 +1,92 @@
+# Facts for the item descriptions
+
+What each item of the game is, and what the game's rules do with it, for whoever writes the one-to-two sentence
+description of each (`words/screens.json`, `names.about`, one line for each item id). Every number below is read from
+the game's files (`rules/`, `prices.json`, `talk_prices.json`, `numbers.lua`, `long_ebb_rules.cpp`, `dialog/`,
+`content/starting_goods.json`); where the rules do nothing with an item, that is said. A description must not claim more
+than these facts.
+
+## How the room shows them
+
+The engine room has five bays of sockets (the ship's `rules/ship.json`): DRIVE 8 sockets (coils and bells), LANCE 6
+(emitters and lenses), SCREENS 6 (fore and aft), POWER 4 (cell stacks), EYES 4 (compasses and range eyes). The tug starts
+with in DRIVE 3 coils and 3 bells, LANCE 3 emitters and 2 lenses, SCREENS 2 fore and 2 aft, POWER 3 cell stacks, EYES 2
+compasses and 2 range eyes, and no spare of any of them. Every nine parts and the plating can be pointed at in the room (a
+fitted part in its socket, or a spare in the rack at the right); the other items are in the hold and are shown only on the
+trade page and in talks. The tip shows the item's name and its description, wrapped to two lines of about 100 letters each.
+
+How the rules count parts: only a part that is fitted and working counts. A hit of 40 points knocks out one working part
+(in the order of the sockets) of one bay drawn at random; what the struck bay has no working part left to give passes to
+the plating, then to the spares. A fleet's demand for parts takes plating first, then spares, then fitted parts. A part
+that has been knocked out is lost (its socket stays empty, marked, until a spare is fitted by a click). The tug's drive is
+the pairs of one working coil and one working bell; it cannot leave a system with no working pair.
+
+Prices are in the game's one trade unit (no money): `sells` is what a people charges for one, `buys` what it pays. A people
+that is not listed does not sell (or buy) it.
+
+## The nine parts
+
+| id | name | what it does in the rules | without it | sold by | bought by |
+|---|---|---|---|---|---|
+| `spin_coil` | Spin coil | one half of a drive pair (with a thrust bell): the drive works as far as the pairs of working coil and bell go | no working pair, no flight: "No working coil and bell. The Marrow cannot leave." | nobody | Orrow 2, Sesh 6 |
+| `thrust_bell` | Thrust bell | the other half of a drive pair | same | nobody | Orrow 2, Sesh 6 |
+| `lance_emitter` | Lance emitter | each working emitter (up to three) makes the lance fire sooner: the wait between shots is 60 less 12 for each emitter | the lance still fires, but at its slowest (wait 60, against 24 with three) | Sesh 9 | Orrow 8 |
+| `lance_lens` | Lance lens | each working lens adds 30 to the lance's damage, over a base of 90 | the lance still fires, for 90 only (with two lenses, 150) | Orrow 7 | Vellid 2, Orrow 6, Sesh 3 |
+| `fore_screen` | Fore screen | each working screen gives 2 points of shield against hits from ahead, up to 4 | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
+| `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
+| `cell_stack` | Cell stack | each working stack gives 20 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
+| `star_compass` | Star compass | the rules give it no job: nothing in the flying, the fight or the journey reads it. It is a part of the EYES bay (and so a socket a hit can fall on) | nothing the rules can show; but the Vellid prize it | nobody | Vellid 8, Sesh 2 |
+| `range_eye` | Range eye | the same as the compass: no rule reads it | nothing the rules can show | nobody | Vellid 6, Orrow 1, Sesh 2 |
+
+Selling a lance part (emitter or lens) to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's
+grievance rises and the treaty ends). When the Vellid have grown cold to the tug, one compass given with the line "I spoke
+badly." (`ebb:give:star_compass:1`; a fitted compass if there is no spare) lowers their grievance by 6; the line is offered
+only when the tug has a compass.
+
+## The stores and goods
+
+| id | name | what it is and does | start | sold by | bought by |
+|---|---|---|---|---|---|
+| `gnat` | Gnat | a small homing craft launched from the tug: 240 damage when it hits, speed 110, steers itself on its target. The store holds six craft in all (gnats, hornet and maul together) | 4 | Sesh 2 | Orrow 3 |
+| `hornet` | Hornet | the flown craft: you launch it and fly it yourself, with two blasters; it does no damage by ramming | 1 | nobody | Vellid 2, Orrow 4, Sesh 4 |
+| `maul` | Maul | the ram: flies straight at speed 90 and does 500 damage when it hits | 1 | Orrow 5 | Orrow 4 |
+| `scoop_pod` | Scoop pod | mining: the page of a system lets you mine a deposit, which uses up one scoop pod and one deposit to give one ballast ice. Without a pod: "No scoop pod to mine with." | 0 | Vellid 3 | Sesh 1 |
+| `hail_buoy` | Hail buoy | a probe launched in the cockpit. Out in a system's reach it reads the place (the chart) or calls a people who live there; in a fight or adrift: "No reply to the hail buoy." | 3 | Vellid 2 | nobody |
+| `plating` | Plating | the tug's reserve of armour, not a part: it has no socket. A hit that finds no working part left in the bay it fell on is taken by the plating, then by the spares; a fleet's demand takes plating first. The Orrow take it as payment of a grievance ("Plating for your pardon": 2 or 3 plating) | 6 | Orrow 2 | Orrow 2, Sesh 1 |
+| `berth_chit` | Berth chit | a place on the ark Patient Hand, which the Vellid want: two chits given to the Vellid put two cases of their archive aboard, and they lend the tide chart with their friendship. Has no use in flight | 6 | nobody | Vellid 5, Sesh 2 |
+| `fuel` | Fuel | what the drive burns: a leg of the journey costs 40 with three working pairs, 55 with two, 80 with one. The tank holds 360. The Warden refills it ("Fuel") | full tank | Vellid 1, Orrow 1, Sesh 2 | nobody |
+| `ballast_ice` | Ballast ice | what a deposit gives (mined at a system with a scoop pod). The peoples buy it. The Sesh's toll is one lump of ice (or a part, or a wager) | 0 | nobody | Vellid 2, Orrow 3, Sesh 4 |
+| `tide_chart` | Tide chart | a Vellid loan: the way out of the Shoal. One of the three loans the Warden needs (with the keel weld and the wake line) to leave. Lent, not given: the Vellid sell it at 14; the Sesh pay 20 for one, but a chart shown to the Sesh wrongs the Vellid | 0 | Vellid 14 | Sesh 20 |
+| `keel_weld` | Keel weld | an Orrow loan: holds the ark's spine; one of the three loans. The Sesh sell it at 30, but a weld bought from them is a stolen one | 0 | Orrow 16, Sesh 30 | nobody |
+| `wake_line` | Wake line | a Sesh loan: pulls the ark clear of the dust; one of the three loans. Winning the Sesh's gauntlet also puts one in the hold | 0 | Sesh 12 | nobody |
+
+A fight won against a people whose loan the tug holds wrongs that people (the ending reads it). The Warden's ending takes
+one of each loan from the tug.
+
+## The game's voice (three samples)
+
+From the Warden (`words/warden.json`):
+
+> Nobody out here uses money. The one thing we own that they want is the Marrow herself. So you pay in parts: coils,
+> lenses, screens, whatever a deal takes out of her. The tug is all we have to pay with.
+
+From the Orrow (`words/orrow.json`):
+
+> You are in debt to the clans past all counting, and still you come. Plating might buy our patience. Nothing else you
+> carry will.
+
+From the Sesh (`words/sesh.json`):
+
+> Toll or tumble, little tug! This stretch of dark is ours today. One lump of ice and you pass. Or a part off that pretty
+> engine. Or make it a wager. We do love a wager.
+
+Also useful: the Vellid speak in numbered clauses ("Clause one: a tide chart is lent by the council."); the game's own
+lines for the player (`words/screens.json`) are short and plain ("No working coil and bell. The Marrow cannot leave.",
+"One ballast ice aboard.", "Hail buoy away.").
+
+## What the descriptions must do
+
+Each is one or two sentences (at most about 190 letters: two lines of the tip), says what the item is and does, and what
+the player loses or risks without it or by selling it, in the plain voice above. A part the rules do not read (the compass
+and the range eye) must not be said to do a job; say what is true (the Vellid prize it, a hit can fall on its socket). An
+item the drive cannot fly without (coil and bell: a pair) is to be said to be essential.

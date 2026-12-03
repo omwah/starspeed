@@ -325,8 +325,12 @@ these rectangles from `places`. Choices made where the design left room:
   forward. The screens are six housings at the corners of a six-sided frame about `[590, 262]`, radius 80, and
   the eyes four mounts on a gimbal about `[795, 262]`, radius 50. A socket is 40 x 40; the wells of the drive, the
   screens and the eyes are discs of radius 21 about the socket's middle (`socket_round`), the others square. Ten
-  spare cells of 40 x 32 at x 890 from y 60, 36 apart; the names' and listing's bed `[30, 438, 850, 96]`, the
-  bay's name at y 446 and the spares' line at `[330, 484]`. `zones` are the boxes in which the pointer names a bay.
+  spare cells of 40 x 32 at x 890 from y 60, 36 apart. The room is rendered 5 per cent larger than its sheet of
+  places (`ROOM_ZOOM` and `ROOM_ORIGIN` in `places.py`; `room_px` gives where a place is in the 1920 x 1080 picture),
+  so the machines take the room that a small bed leaves; the parts' 80 x 80 pictures are set in the middle of their
+  (84 pixel) wells. The tip's bed is `[44, 443, 840, 60]`: the part's name and two lines of its words (`tip` in
+  `places.py`, in pixels), no larger than that; `tools/layouts.py` writes the `tip` record and each column's words
+  from `words/screens.json` (`names.about`). `zones` are the boxes in which the pointer names a bay.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
 - **Star chart** (`CHART`, in 1920 x 1080 units; `tools/chart_table.py`). The table is rendered by `rooms.py`
   (`chart_table`), and `pictures.py` then draws the map under its glass and the legend's card, so only the 2D half

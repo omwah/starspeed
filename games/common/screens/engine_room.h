@@ -54,6 +54,9 @@ public:
         virtual bool hit(int group, int slot) const = 0;
         virtual int spare(int column, int row) const = 0;
         virtual int turning() const = 0;
+        /// The column of spares the part fitted at a place belongs to (-1: none fitted, or the
+        /// view does not say).
+        virtual int part_column(int, int) const { return -1; }
     };
 
     explicit engine_room(assets a);
@@ -93,12 +96,17 @@ public:
     /// first part it takes that the hold has), and refuses one it does not take or has none of (the
     /// refusal's sound). A column of spares is turned as before (one row has nothing to turn).
     cues::name click(combat::declared_ship& ship, animation& a, int x, int y) const;
+    /// The words broken into lines no wider than `width` (a word wider than that stands alone).
+    std::vector<std::string> wrap(render::renderer& r, const std::string& words, int width) const;
     /// Which fitting is the one that is lit up (one of the board's places that can be), as group
     /// and slot.
     std::pair<int, int> flash_slot(int flash) const;
 
 private:
     void turn_view(const ship_view& ship, animation& a) const;
+    /// Writes what the pointer is on as the record's tip: the name, then the part's words wrapped.
+    void draw_tip(render::renderer& r, const ship_view& ship, const target& here, int pointer_x,
+                  int pointer_y) const;
     void draw_view(render::renderer& r, const ship_view& ship, animation& a, int pointer_x,
                    int pointer_y) const;
     assets assets_;

@@ -145,18 +145,24 @@ def room_back(src, game):
     rgba = load(src, "room_back")
     # (a little light spills from the lit lines and the core)
     idx = Q.quantise(bloom(rgba[..., :3], 0.82, 0.35), dither=0.03, p=P)
-    # the wells: square, or a disc about the socket's middle in the bays whose mountings are round
-    radius = 2 * L["socket_radius"]
+    # the wells: square, or a disc about the socket's middle in the bays whose mountings are round (the
+    # room is drawn a little larger than its sheet of places: places.room_px)
+    radius = places.room_len(L["socket_radius"])
     yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
     for bay, is_round in zip(L["sockets"], L["socket_round"]):
         for x, y in bay:
             if is_round:
-                idx[np.hypot(xx - (2 * x + 39.5), yy - (2 * y + 39.5)) <= radius] = BLACK
+                cx, cy = places.room_px(x + 20, y + 20)
+                idx[np.hypot(xx - (cx - 0.5), yy - (cy - 0.5)) <= radius] = BLACK
             else:
-                fill(idx, (x, y, 40, 40), BLACK, 2)
+                px, py = places.room_px(x, y)
+                fill(idx, (px, py, places.room_len(40), places.room_len(40)), BLACK)
     for x, y in L["spare_cells"]:
-        fill(idx, (x, y, 40, 32), BLACK, 2)
-    fill(idx, L["text_bed"], BLACK, 2)
+        px, py = places.room_px(x, y)
+        fill(idx, (px, py, places.room_len(40), places.room_len(32)), BLACK)
+    x, y, w, h = L["text_bed"]
+    px, py = places.room_px(x, y)
+    fill(idx, (px, py, places.room_len(w), places.room_len(h)), BLACK)
     Q.write_indexed(os.path.join(game, "pictures", "room_back.png"), idx, P)
 
 

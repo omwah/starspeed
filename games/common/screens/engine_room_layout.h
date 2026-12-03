@@ -101,6 +101,7 @@ struct engine_room_layout {
         std::vector<std::optional<cell>> cells = std::vector<std::optional<cell>>(spare_rows);
         std::vector<tier> tiers;
         bool follows_row = false;
+        std::string about; ///< what the part is and does, shown by `tip` while it is pointed at
         friend bool operator==(const spare_column&, const spare_column&) = default;
     };
     /// Where a fitting of a group is picked: its box, its slot and the column of spares it takes
@@ -130,6 +131,17 @@ struct engine_room_layout {
         int step = 0, colour = 0, shown_colour = 0;
         std::string separator;
         friend bool operator==(const listing_text&, const listing_text&) = default;
+    };
+    /// The tip: what the pointer is on, in words. A part pointed at (a fitting in its socket, or a
+    /// column of spares) is named and told of in its column's `about`, the lines wrapped to
+    /// `width` (at most `lines` of them); an empty socket says `empty` and `empty_about`. The name
+    /// is written at `x`, `y` (after its bay's name and `joiner`), the lines under it a `step`
+    /// each. A record without a tip (`present` false) names only the bay, as it always did.
+    struct tip_text {
+        bool present = false;
+        int x = 0, y = 0, width = 0, step = 0, lines = 0, name_colour = 0, colour = 0;
+        std::string joiner = " - ", empty, empty_about;
+        friend bool operator==(const tip_text&, const tip_text&) = default;
     };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
@@ -162,6 +174,7 @@ struct engine_room_layout {
     std::vector<zone> zones;
     centred_text zone_name;
     listing_text listing;
+    tip_text tip;
     int key_step = 8;    ///< how far a key moves the pointer
     point pointer_start; ///< where the pointer is when the room opens
 

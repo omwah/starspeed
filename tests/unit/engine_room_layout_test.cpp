@@ -741,6 +741,8 @@ nlohmann::json to_json(const layout& l) {
         for (const auto& t : c.tiers)
             tiers.push_back({{"one", t.one}, {"many", t.many}});
         column["tiers"] = tiers;
+        if (!c.about.empty())
+            column["about"] = c.about;
         out["columns"].push_back(column);
     }
     out["picks"] = json::array();
@@ -763,6 +765,12 @@ nlohmann::json to_json(const layout& l) {
                       {"colour", l.listing.colour},
                       {"shown_colour", l.listing.shown_colour},
                       {"separator", l.listing.separator}};
+    if (l.tip.present)
+        out["tip"] = {{"x", l.tip.x},           {"y", l.tip.y},
+                      {"width", l.tip.width},   {"step", l.tip.step},
+                      {"lines", l.tip.lines},   {"name_colour", l.tip.name_colour},
+                      {"colour", l.tip.colour}, {"joiner", l.tip.joiner},
+                      {"empty", l.tip.empty},   {"empty_about", l.tip.empty_about}};
     out["key_step"] = l.key_step;
     out["pointer_start"] = point_json(l.pointer_start);
     return out;
@@ -949,7 +957,10 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     // Every key of a record the reader takes is named where the schema says it goes.
-    const auto record = to_json(plain_layout());
+    auto with_tip = plain_layout();
+    with_tip.tip = {true, 1, 2, 3, 4, 5, 6, 7, " - ", "a", "b"};
+    with_tip.columns[0].about = "words";
+    const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
     for (const auto& [key, value] : record.items())
         EXPECT_TRUE(top.contains(key)) << key;
@@ -967,7 +978,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("picks").at("items").at("items").at("properties"), record.at("picks")[1][0],
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
-    for (const char* key : {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing"})
+    for (const char* key :
+         {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing", "tip"})
         has_all(top.at(key).at("properties"), record.at(key), key);
 }
 
@@ -1497,6 +1509,104 @@ TEST(engine_room_layout, a_room_of_another_shape_is_drawn_from_its_ship) {
             words.push_back(d.text);
     ASSERT_EQ(words.size(), 1u);
     EXPECT_EQ(words[0], "2" + l.listing.separator + "parts");
+}
+
+namespace {
+
+/// The words of the tip drawn with the pointer at a place: the lines in the order drawn.
+std::vector<drawn> tip_words(const sc::engine_room& room, games::combat::declared_ship& ship, int x,
+                             int y) {
+    auto an = room.start();
+    recording_renderer r;
+    room.draw(r, ship, an, x, y);
+    std::vector<drawn> out;
+    for (const auto& d : r.seen)
+        if (d.what == 't')
+            out.push_back(d);
+    return out;
+}
+
+} // namespace
+
+TEST(engine_room_layout, a_tip_names_the_part_pointed_at_and_tells_what_it_is_in_wrapped_lines) {
+    const auto data = own_ship_data();
+    const auto services = games::common::default_rules(nullptr, nullptr, nullptr, false);
+    games::combat::declared_ship_model model(
+        data.ship_layout, *ext::service_ref<games::hooks::ship_rules>(*services));
+    auto& ship = *model.declared();
+    auto l = ship_room_layout();
+    l.zones = {{{0, 140, 99, 199}, "BAY"}};
+    l.columns[0].about = "A coil that spins up the drive. Without one the drive cannot fly.";
+    l.columns[0].tiers = {{"coil  ", "coils"}};
+    l.tip = {true, 7, 205, 190, 9, 2, 5, 6, " / ", "Empty socket", "Click to fit a part."};
+    const sc::engine_room room(loaded(l));
+    // The words are broken into lines no wider than the tip's width, and no more than its lines
+    // are written.
+    recording_renderer measure;
+    const auto lines = room.wrap(measure, "one two three four five six seven", 50);
+    ASSERT_GE(lines.size(), 3u);
+    for (const auto& line : lines)
+        EXPECT_LE(measure.text_width(room.data().font, line), 50) << line;
+    // A part in its socket: the bay, the part's name (spaces trimmed) and its words under it.
+    ASSERT_EQ(ship.bays[0][0].part, 0);
+    const auto socket = centre(l.picks[0][0].area);
+    const auto words = tip_words(room, ship, socket.x, socket.y);
+    ASSERT_EQ(words.size(), 3u);
+    EXPECT_EQ(words[0].text, "BAY / coil");
+    EXPECT_EQ(words[0].x, 7);
+    EXPECT_EQ(words[0].y, 205);
+    EXPECT_EQ(words[1].y, 214);
+    EXPECT_EQ(words[2].y, 223);
+    EXPECT_EQ(words[1].text + " " + words[2].text,
+              "A coil that spins up the drive. Without one the drive cannot fly.");
+    // An empty socket says so and says what a click does.
+    ship.bays[0][0].part = -1;
+    ship.refresh();
+    const auto empty = tip_words(room, ship, socket.x, socket.y);
+    ASSERT_EQ(empty.size(), 2u);
+    EXPECT_EQ(empty[0].text, "BAY / Empty socket");
+    EXPECT_EQ(empty[1].text, "Click to fit a part.");
+    // A column of spares: its count line as ever, and its words under at the tip's place.
+    const auto column = centre(*l.columns[0].area);
+    const auto spare = tip_words(room, ship, column.x, column.y);
+    ASSERT_GE(spare.size(), 2u);
+    EXPECT_TRUE(std::ranges::any_of(
+        spare, [&](const drawn& d) { return d.text == "2" + l.listing.separator + "coils"; }));
+    EXPECT_TRUE(std::ranges::any_of(spare, [](const drawn& d) { return d.y == 214; }));
+    // Nothing pointed at, nothing written; a record without a tip writes the bay as it did.
+    EXPECT_TRUE(tip_words(room, ship, 319, 199).empty());
+    auto without = l;
+    without.tip = {};
+    const sc::engine_room plain(loaded(without));
+    const auto bay = tip_words(plain, ship, socket.x, socket.y);
+    ASSERT_EQ(bay.size(), 1u);
+    EXPECT_EQ(bay[0].text, "BAY");
+}
+
+TEST(engine_room_layout, the_reader_reads_a_tip_and_a_columns_words_and_refuses_a_wrong_one) {
+    auto l = ship_room_layout();
+    l.columns[1].about = "Words.";
+    l.tip = {true, 1, 2, 300, 20, 3, 4, 5, " - ", "Empty", "Fit one."};
+    const auto text = to_json(l).dump();
+    const auto read = sc::read_engine_room_layout(text, "layouts/engine_room.json", true);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    auto j = to_json(l);
+    j["tip"]["lines"] = 17;
+    const auto many = sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true);
+    ASSERT_FALSE(many);
+    EXPECT_NE(many.error().message.find("tip: 'lines' must be a whole number from 0 to 16"),
+              std::string::npos)
+        << many.error().message;
+    j = to_json(l);
+    j["tip"].erase("colour");
+    EXPECT_FALSE(sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true));
+    j = to_json(l);
+    j["tip"]["size"] = 1;
+    EXPECT_FALSE(sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true));
+    j = to_json(l);
+    j["columns"][0]["about"] = 5;
+    EXPECT_FALSE(sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true));
 }
 
 namespace {

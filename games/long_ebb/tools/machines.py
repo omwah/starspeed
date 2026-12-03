@@ -504,12 +504,10 @@ def hull(K, L, stripes):
     for i in range(12):
         for by in (y - 2.5, y + h + 2.5):
             P.stud(x + 8 + i * (w - 16) / 11, by, 11, 1.4, M["brass"])
-    K.gauge(912, 470, 13, 40, 2)
-    K.gauge(940, 502, 9, -70, 2)
-    for kx, ky in ((900, 510), (920, 522)):
+    K.gauge(917, 462, 13, 40, 2)
+    K.gauge(925, 490, 9, -70, 2)
+    for kx, ky in ((908, 506), (928, 508)):
         K.disc(kx, ky, 6, 13, 6, M["rubber"], bevel=1.2, verts=20)
-    for i in range(4):
-        P.box(6, 448 + i * 22, 12, 12, 9.5, 2.5, M["rubber"], 1.0)
 
 
 def engine_room(common, stripes):
@@ -524,7 +522,7 @@ def engine_room(common, stripes):
     screens(K, L)
     eyes(K, L)
     plumbing(K, L)
-    P.camera()
+    P.camera(places.ROOM_ZOOM, places.ROOM_ORIGIN)
     P.lights(3.0, 0.75)
     cx, cy = L["drive"]["at"]
     B.lamp(P.at(cx, cy, 60), 22, pal("glow", 22), radius=0.3)

@@ -115,13 +115,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(
-            in,
-            {"space",          "shape",   "pictures", "font",          "clear",      "backdrop_at",
-             "cuts_a",         "cuts_b",  "offset_a", "offset_b",      "lists",      "board",
-             "flash_pictures", "lights",  "columns",  "picks",         "pick_order", "zones",
-             "zone_name",      "listing", "key_step", "pointer_start", "rows"},
-            "") ||
+    if (!r.keys(in, {"space",       "shape",         "pictures",       "font",      "clear",
+                     "backdrop_at", "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
+                     "lists",       "board",         "flash_pictures", "lights",    "columns",
+                     "picks",       "pick_order",    "zones",          "zone_name", "listing",
+                     "key_step",    "pointer_start", "rows",           "tip"},
+                "") ||
         !r.space(in, out.space, ""))
         return failed();
     // The pictures and the font, by name.
@@ -286,7 +285,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         const auto& in_column = (*columns)[c];
         const std::string at = "columns " + std::to_string(c);
         auto& column = out.columns[c];
-        if (!r.keys(in_column, {"area", "cells", "tiers", "follows_row"}, at))
+        if (!r.keys(in_column, {"area", "cells", "tiers", "follows_row", "about"}, at))
             return failed();
         if (in_column.contains("area")) {
             layout::box area;
@@ -325,7 +324,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                          column.tiers.push_back(std::move(made));
                          return true;
                      }) ||
-            !r.flag(in_column, "follows_row", column.follows_row, at))
+            !r.flag(in_column, "follows_row", column.follows_row, at) ||
+            !r.words(in_column, "about", column.about, at))
             return failed();
         if (column.follows_row && column.tiers.size() != 1)
             return r.fail(at, "a column that follows its row has one tier"), failed();
@@ -402,6 +402,25 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         !r.number(*listing, "shown_colour", 0, 255, out.listing.shown_colour, "listing", true) ||
         !r.words(*listing, "separator", out.listing.separator, "listing"))
         return failed();
+    // The tip, when the record has one.
+    if (const auto tip = in.find("tip"); tip != in.end()) {
+        auto& t = out.tip;
+        t.present = true;
+        if (!r.keys(*tip,
+                    {"x", "y", "width", "step", "lines", "name_colour", "colour", "joiner", "empty",
+                     "empty_about"},
+                    "tip") ||
+            !r.number(*tip, "x", lowest, highest, t.x, "tip", true) ||
+            !r.number(*tip, "y", lowest, highest, t.y, "tip", true) ||
+            !r.number(*tip, "width", 1, highest, t.width, "tip", true) ||
+            !r.number(*tip, "step", 1, highest, t.step, "tip", true) ||
+            !r.number(*tip, "lines", 0, 16, t.lines, "tip", true) ||
+            !r.number(*tip, "name_colour", 0, 255, t.name_colour, "tip", true) ||
+            !r.number(*tip, "colour", 0, 255, t.colour, "tip", true) ||
+            !r.words(*tip, "joiner", t.joiner, "tip") || !r.words(*tip, "empty", t.empty, "tip") ||
+            !r.words(*tip, "empty_about", t.empty_about, "tip"))
+            return failed();
+    }
     // The pointer.
     out.pointer_start = {out.space.width / 2, out.space.height / 2};
     if (!r.number(in, "key_step", 1, std::max(out.space.width, out.space.height), out.key_step,
