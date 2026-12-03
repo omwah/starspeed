@@ -625,6 +625,13 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
                 }
             }
         }
+        // glTF's nose is +z, and the game's object space has a thing's nose along -z (an object
+        // turned by a heading of 0 flies away from the camera, towards -z there): the points and
+        // normals are turned half a turn about the up axis, which keeps the triangles' winding.
+        for (auto& p : part.points) {
+            p.x = -p.x, p.z = -p.z;
+            p.nx = -p.nx, p.nz = -p.nz;
+        }
         out.parts.push_back(std::move(part));
     }
     return out;

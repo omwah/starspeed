@@ -1109,7 +1109,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_fights_test.cpp"
 generator = "hand-written"
-sha256 = "72832bddc3e527d838fe27954ff39f02189778b67a3f3f7a4e56c7928ada1101"
+sha256 = "739104ec902acdb5a603fc7bf7cc0cad9a8e9c600828cd05d3b06e1f215413f8"
 licence = "MIT"
 
 [[file]]

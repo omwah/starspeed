@@ -259,13 +259,38 @@ TEST(mesh_painter, a_glTF_model_becomes_parts_with_normals_and_scaled_points) {
     const auto model = present::make_mesh_model(gltf, 10);
     ASSERT_EQ(model.parts.size(), 1u);
     const auto& part = model.parts[0];
-    EXPECT_EQ(part.points[1].x, 10);
+    EXPECT_EQ(part.points[1].x, -10); // (turned half a turn about the up axis: see below)
     EXPECT_EQ(part.points[2].y, 10);
     EXPECT_EQ(part.texture, -1);
     EXPECT_TRUE(model.textures.empty());
     EXPECT_EQ(part.colour[2], 1);
-    for (const auto& p : part.points) // facing +z, the way the triangle winds
-        EXPECT_FLOAT_EQ(p.nz, 1);
+    for (const auto& p : part.points) // facing glTF's +z, which is the game's -z
+        EXPECT_FLOAT_EQ(p.nz, -1);
+}
+
+TEST(mesh_painter, a_meshs_nose_is_nearer_the_camera_when_its_heading_turns_it_towards_it) {
+    // A model with its nose (glTF's +z) at 10 and its tail at -10.
+    formats::gltf_model gltf;
+    formats::gltf_mesh mesh;
+    mesh.positions = {{0, 0, 10}, {1, 0, -10}, {-1, 0, -10}};
+    mesh.indices = {0, 1, 2};
+    gltf.meshes.push_back(mesh);
+    const auto model = present::make_mesh_model(gltf);
+    const auto& nose = model.parts[0].points[0];
+    const auto& tail = model.parts[0].points[1];
+    const auto view = test::straight_view(320, 200);
+    const auto trig = test::computed_trig();
+    // The depth of a point of the mesh for a thing 500 ahead, as the fights hand it over, with
+    // the heading the fight gives it: 0 flies away from the camera, half a turn towards it.
+    const auto depth_of = [&](std::uint16_t heading, const render::gpu_vertex& at) {
+        const auto place = present::place_mesh(
+            view, test::object_at(0, 500, 0, space3d::object_orientation(trig, heading, 0, 0)), 320,
+            200, 1);
+        const auto seen = place.project({at.x, at.y, at.z});
+        return seen ? (*seen)[2] : -1.0;
+    };
+    EXPECT_GT(depth_of(0, nose), depth_of(0, tail)) << "flying away: the tail is the nearer";
+    EXPECT_LT(depth_of(0x8000, nose), depth_of(0x8000, tail)) << "flying in: the nose is nearer";
 }
 
 TEST(mesh_painter, another_model_in_the_place_of_one_uploaded_is_uploaded_anew) {

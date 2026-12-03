@@ -31,7 +31,10 @@ struct mesh_model {
 };
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
-/// that cannot be read is left out: its parts are drawn in their colour).
+/// that cannot be read is left out: its parts are drawn in their colour). The model's axes are
+/// glTF's (+y up, +z the nose, +x its left): they are turned half a turn about the up axis into
+/// the game's object space, where a thing's nose is along -z (a thing with a heading of 0 flies
+/// away from the camera), so that a mesh shows its bow to a camera it is flying towards.
 mesh_model make_mesh_model(const formats::gltf_model& model, float scale = 1.0f);
 
 /// Finds the mesh model a `model_ref` names, or null (then nothing is drawn for it). The GPU

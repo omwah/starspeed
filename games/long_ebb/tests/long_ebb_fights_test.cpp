@@ -8,13 +8,18 @@
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#include "games/common/space3d/computed_tables.h"
+#include "games/common/space3d/object_renderer.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
+#include <vector>
 
 namespace {
 
@@ -171,4 +176,64 @@ TEST(long_ebb_fights, the_kites_never_fire) {
         const auto& o = world.objects[static_cast<std::size_t>(i)];
         EXPECT_FALSE(o.category == 1 && o.owner == 2 && o.state() != 0) << "a kite fired";
     }
+}
+
+namespace {
+
+/// Where a mesh's bow points in the fight (x across, y ahead at heading 0, z up): the model's nose
+/// is along -z of the object space the painter turns by the object's orientation, and the object
+/// space is (x, z, -y) of the fight.
+std::array<double, 3> bow_of(const games::space3d::trig& trig, const games::combat::object& o) {
+    const auto m = games::space3d::object_orientation(
+        trig, static_cast<std::uint16_t>(0 - o.heading), o.pitch, o.roll); // (as the view turns it)
+    return {-double(m[2][0]), double(m[2][2]), -double(m[2][1])};
+}
+
+} // namespace
+
+TEST(long_ebb_fights, every_ship_and_bolt_flies_with_its_bow_along_its_way) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_facing");
+    ASSERT_TRUE(game.begin());
+    const auto tables = games::space3d::computed_trig_tables();
+    const games::space3d::trig trig(tables.tables, tables.octants);
+    struct fleet {
+        int species, level;
+    };
+    int judged = 0;
+    for (const auto& f : {fleet{2, 1}, fleet{3, 1}, fleet{4, 1}}) {
+        const auto* const screen = game.fight(f.species, f.level, false, 1);
+        ASSERT_NE(screen, nullptr) << f.species;
+        for (int step = 0; step < 160; ++step) {
+            const auto& first = screen->world();
+            const std::vector<games::combat::object> before(first.objects.begin(),
+                                                            first.objects.begin() + first.count);
+            game.walk->run_ticks(3);
+            const auto& world = screen->world();
+            for (int i = 2; i < world.count && i < static_cast<int>(before.size()); ++i) {
+                const auto& was = before[static_cast<std::size_t>(i)];
+                const auto& now = world.objects[static_cast<std::size_t>(i)];
+                if (now.state() != was.state() || now.owner != f.species ||
+                    (now.category != 5 && now.category != 2))
+                    continue;
+                const double go[3] = {double(now.x - was.x), double(now.y - was.y),
+                                      double(now.z - was.z)};
+                const double far = std::sqrt(go[0] * go[0] + go[1] * go[1] + go[2] * go[2]);
+                const auto turned = static_cast<std::int16_t>(now.heading - was.heading);
+                // (A ship hardly moving, or turning fast, has no way it is going to tell.)
+                if (far < 4 || std::abs(turned) > 0x0600)
+                    continue;
+                const auto bow = bow_of(trig, now);
+                const double length =
+                    std::sqrt(bow[0] * bow[0] + bow[1] * bow[1] + bow[2] * bow[2]);
+                const double cosine =
+                    (bow[0] * go[0] + bow[1] * go[1] + bow[2] * go[2]) / (length * far);
+                EXPECT_GT(cosine, 0.5) << "species " << f.species << " object " << i << " category "
+                                       << int(now.category) << " at step " << step;
+                ++judged;
+            }
+        }
+        game.run.session->screens().pop();
+    }
+    EXPECT_GT(judged, 20) << "ships moved to be judged";
 }

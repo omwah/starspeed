@@ -353,6 +353,9 @@ kind it does not know, or larger than it will read.
 - **Models** (`cgltf`): glTF as a binary `.glb` (or a text file with its data inside it): the triangles of the meshes
   with their nodes' places applied, normals, texture coordinates, base colours and pictures. A file whose data is in
   another file is refused. At most a million triangles and four million points; accessors must have data behind them.
+  A model keeps glTF's axes (+y up, +z the nose, +x its left): the game turns it half a turn about the up axis where
+  it draws it, so that a ship with a heading of 0 (flying away from the camera) shows its stern and one flying at the
+  camera shows its bow. A model needs no turning of its own.
 - **Music** (Standard MIDI Files, format 0 or 1): the tracks' events as the game's own writer keeps them, played on
   a SoundFont 2 bank (`.sf2`) by TinySoundFont.
 
