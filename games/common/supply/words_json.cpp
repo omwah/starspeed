@@ -49,7 +49,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_page_words, owner, status, position, d
                                    nobody, kinds, deposit_kinds, mined_mark, menu, messages,
                                    descriptions)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit,
-                                   system_page, species_names)
+                                   system_page, species_names, ending)
 
 using nlohmann::json;
 
@@ -223,7 +223,16 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
         return ok;
     if (auto ok = fits(page.descriptions, 256, "system_page.descriptions"); !ok)
         return ok;
-    return fits(words.species_names, 64, "species_names");
+    if (auto ok = fits(words.species_names, 64, "species_names"); !ok)
+        return ok;
+    if (auto ok = fits(words.ending, 256, "ending"); !ok)
+        return ok;
+    for (std::size_t i = 0; i < words.ending.size(); ++i)
+        if (words.ending[i].size() > 1000)
+            return core::fail(core::errc::invalid,
+                              "content/screen_words.json: 'ending' " + std::to_string(i) +
+                                  " is longer than 1000 bytes");
+    return {};
 }
 
 } // namespace starspeed::games::supply

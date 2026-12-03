@@ -96,6 +96,16 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
         if (at < 0)
             return nullptr;
         const auto& declared = ending_part().layout->outcomes[static_cast<std::size_t>(at)];
+        if (!outcome.paragraphs.empty()) {
+            // (The game's rules wrote the page; the layout's outcome gives its fades and scene.)
+            ending_page page;
+            page.paragraphs = outcome.paragraphs;
+            page.prompt = outcome.prompt;
+            page.narration = outcome.narration;
+            page.closing_title = outcome.closing_title;
+            page.closing_line = outcome.closing_line;
+            return make_ending_screen(std::move(page), at, declared.scene);
+        }
         if (!declared.paragraphs.empty()) {
             ending_page page;
             page.paragraphs = declared.paragraphs;
@@ -128,8 +138,7 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of_words(const ending_state&
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant,
                                                          const std::string& scene) {
     if (!fights_part().flight_math || !ending_part().layout ||
-        ending_part().ending_picture_name.empty() ||
-        ending_part().ending_program_words.size() < ending_words::program_count)
+        ending_part().ending_picture_name.empty())
         return nullptr;
     const auto& layout = *ending_part().layout;
     // (What the catalogue looks at before it offers the ending.)

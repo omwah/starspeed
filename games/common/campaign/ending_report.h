@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace starspeed::games::common {
 
@@ -40,6 +41,13 @@ struct ending_outcome {
     /// The layout's outcome this is, by name; empty to take the layout's outcome numbered
     /// `variant`. A game whose rules do not keep the original's record gives a name alone.
     std::string name;
+    /// The page a game's rules wrote for this outcome, for the ending to show instead of the one
+    /// its layout declares or the original games' sentence plan makes: its paragraphs (none: not
+    /// given), the line that asks for a key, the words set over the scene, and the closing title
+    /// and line set over the planet (each empty for none). The outcome named above still gives the
+    /// fades and the scene.
+    std::vector<std::string> paragraphs;
+    std::string prompt, narration, closing_title, closing_line;
 };
 /// The first game's outcome of an expedition (`random` as `colonists_lost` takes it).
 ending_outcome outcome_of(const ending_state& s, int random);

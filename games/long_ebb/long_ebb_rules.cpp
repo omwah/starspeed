@@ -5,6 +5,7 @@
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_flow.h"
+#include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/mining_rules.h"
 #include "games/common/hooks/page_keys.h"
@@ -14,6 +15,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_ending.h"
 #include "games/long_ebb/long_ebb_fights.h"
 #include "games/long_ebb/long_ebb_gauntlet.h"
 #include "games/long_ebb/long_ebb_story.h"
@@ -23,8 +25,10 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::long_ebb {
 
@@ -156,7 +160,7 @@ public:
 };
 
 /// The game ends at the day of the Ebb, on the next arrival; how it went is what the story has
-/// kept (`long_ebb_story.h`), which the ending's page is cut from.
+/// kept (`long_ebb_story.h`), which the ending's page is written from (`long_ebb_ending.h`).
 class ebb_ending_rules final : public hooks::ending_rules {
 public:
     bool ends_at(const entt::registry& world, entt::entity) const override {
@@ -166,9 +170,21 @@ public:
         // (A run that has not ended by a talk ends here, by the days: the first end stands.)
         if (story::deadline_reached(view.world()))
             story::finish(view, story::ended_by::deadline);
-        hooks::ending_outcome out;
-        out.variant = story::ending_variant(view.vars());
-        return out;
+        // (The words are the game's own list; a view without them gives the outcome alone.)
+        static const std::vector<std::string> none;
+        const auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        return ending::outcome_of(view, campaign ? campaign->screen_words().ending : none);
+    }
+};
+
+/// The pages the program makes from the original games' rules, which this game has no use for: its
+/// ending is shown from its layout and the page its rules write, and it has no status page.
+class ebb_game_pages final : public hooks::game_pages {
+public:
+    std::unique_ptr<ui::screen> status_page(hooks::campaign_view&) override { return nullptr; }
+    std::unique_ptr<ui::screen> ending(hooks::campaign_view&,
+                                       const common::ending_outcome&) override {
+        return nullptr;
     }
 };
 
@@ -189,15 +205,18 @@ public:
             step.args.numbers.emplace("species", warden);
             return step;
         }
-        // (A run that has ended shows the chart, where the ending's page will be given: a system
-        // page would offer more to do.)
+        // (A run that has ended shows its ending: the pod's coming home and a talk that ended the
+        // run lead there, and so does an arrival that finds it over. A system page would offer
+        // more to do.)
         const auto ended = view.vars().find(story::ended_variable);
         const bool over = ended != view.vars().end() && ended->second != 0;
+        if (event.what == kind::ship_lost && over)
+            return hooks::flow_step{"ending", {}};
         // (The first talk is over: the chart, not the menu the new game was started from.)
         if (event.what == kind::talk_ended && (std::exchange(opening_, false) || over))
-            return hooks::flow_step{"chart", {}};
+            return hooks::flow_step{over ? "ending" : "chart", {}};
         if (event.what == kind::arrived && event.system != entt::null)
-            return hooks::flow_step{over ? "chart" : "system_page", {{}, {}, event.system}};
+            return hooks::flow_step{over ? "ending" : "system_view", {{}, {}, event.system}};
         return std::nullopt;
     }
 
@@ -305,6 +324,7 @@ void replace_rules(hooks::mod_host& host) {
     replace<hooks::mining_rules, ebb_mining_rules>(host);
     replace<hooks::ending_rules, ebb_ending_rules>(host);
     replace<hooks::game_flow, ebb_game_flow>(host);
+    replace<hooks::game_pages, ebb_game_pages>(host);
     replace<hooks::world_events, ebb_world_events>(host);
     replace<hooks::port_pages, ebb_port_pages>(host);
     replace<hooks::menu_lines, ebb_menu_lines>(host);

@@ -129,6 +129,10 @@ const supply::world_names& campaign_view_adapter::names() const {
     return game_.content_->names();
 }
 
+const supply::screen_words& campaign_view_adapter::screen_words() const {
+    return game_.content_->screens();
+}
+
 void campaign_view_adapter::take_stock(hooks::variable_map& vars) {
     auto seen = game_.view();
     game_.species_service().take_stock(seen, vars);

@@ -81,6 +81,9 @@ struct screen_words {
     /// What the screens call the species, from the first alien (species 2) on; a species left out
     /// is "SPECIES n".
     std::vector<std::string> species_names;
+    /// The words of a game's own ending pages, as one list its rules read by place (at most 256
+    /// words of at most 1000 bytes each). The original games have none.
+    std::vector<std::string> ending;
 };
 
 } // namespace starspeed::games::supply

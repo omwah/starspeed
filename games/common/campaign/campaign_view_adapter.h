@@ -5,6 +5,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/screens/screens.h"
+#include "games/common/supply/screen_words.h"
 #include "games/common/supply/world_names.h"
 #include "games/common/ui/screen.h"
 
@@ -58,6 +59,8 @@ public:
     /// What the game calls the worlds and systems its events make, and the words it says of some
     /// species.
     const supply::world_names& names() const;
+    /// The words of the screens (a game's own ending pages are among them).
+    const supply::screen_words& screen_words() const;
     /// The species take stock of what the ship has done to them (see `hooks::species_rules`).
     void take_stock(hooks::variable_map& vars);
     /// The campaign itself, for a game's pages, which draw on more of it than the view shows.

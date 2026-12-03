@@ -82,5 +82,6 @@ original games' word. The [schema](../schemas/screen_words.schema.json) lists ev
 | `nothing` | what is written when the place has no deposit | `NOTHING` |
 | `menu` | up to six: what stands before the owner's name on the talking and trading lines, then the mining, flying, ship and leaving lines | `TALK TO `, `TRADE WITH `, `MINE A DEPOSIT`, `FLY`, `VIEW SHIP`, `LEAVE` |
 | `species_names` (beside `system_page`, in the same file) | up to 64: what every screen of a pack calls the species, from the first alien (species 2) on | `SPECIES n` |
+| `ending` (beside `system_page`, in the same file) | up to 256: the words of the game's own ending pages, one list the game's rules read by place | none |
 | `descriptions` | up to 256: what the page says of each system under its facts (when the layout has a `description`), by the system's number in its cluster | none |
 | `messages` | up to four: what mining says when it mines, has no pod, has nothing left, and cannot mine here | `MINED TYPE n, n PODS LEFT`, `NO PODS LEFT`, `NOTHING LEFT TO MINE`, `CANNOT MINE HERE` |

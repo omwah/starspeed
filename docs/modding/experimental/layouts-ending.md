@@ -69,5 +69,17 @@ the file and the place in it.
 The ending needs no pointer: a key moves it on (from its page on, and over a scene that has words under it). Its times
 (how long the scene's steps, the fades and the hold take) are not part of the record.
 
-A pack's catalogue of screens offers the ending only when the pack gives its record, its picture, its words and its
-scene; a pack cannot give the last three yet, so the ending is still withheld from packs.
+A pack's catalogue of screens offers the ending only when the pack gives its record (`layouts/ending.json`), its
+picture (`pictures/ending.png`, which the planet is cut from) and its scene (`scenes/ending.json`, a
+[flip-book](packs.md); one that goes on for ever is ended by a key once the words under it are set, so a scene like that
+needs `narration`). The words of the page are not the pack's to give as a file: its rules write them, see below.
+
+### A page written by the game's rules
+
+The rules' `ending_outcome` (`hooks/ending_rules.h`) may carry the page itself: `paragraphs` (the page, one entry to a
+paragraph), `prompt` (the line that asks for a key), `narration` (the words set over the scene), and `closing_title`
+and `closing_line` (set over the planet once the colours have changed, with a key waited for). The outcome's `name` still
+chooses the record's outcome, which gives the fades and the scene. A game whose rules write the page may keep the words
+in the `ending` list of `content/screen_words.json` ([schema](../schemas/screen_words.schema.json): at most 256 words
+of at most 1000 bytes, read by place by the rules), and fill the page from them with the numbers and names the run
+has made. An outcome with no `paragraphs` has the page its record declares, or else the original games' sentence plan.

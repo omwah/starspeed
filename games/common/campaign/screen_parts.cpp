@@ -45,10 +45,6 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
     const auto& ending = content.ending();
     if (!ending.layout || ending.picture.empty())
         return core::fail(core::errc::not_found, "there is no ending");
-    if (ending.words.size() < ending_words::program_count)
-        return core::fail(core::errc::invalid, "the ending has fewer than " +
-                                                   std::to_string(ending_words::program_count) +
-                                                   " words");
     const auto& layout = *ending.layout;
     ending_parts parts;
     parts.scene = content.animation("ending");

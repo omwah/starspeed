@@ -72,6 +72,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
 | `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
+| `scenes/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
 | `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |

@@ -18,7 +18,7 @@ FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/qua
 
 def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
-    for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "ending", "ending_scene"):
+    for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "ending"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
     out.append(("pictures/title.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
@@ -31,6 +31,9 @@ def entries():
                 ROOM_INPUTS + ["tools/chart_table.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
                                "clusters/1.json", "content/screen_words.json"], sum(b"chart_table")))
+    for ext in ("png", "json"):
+        out.append(("scenes/ending%s.%s" % ("_scene" if ext == "png" else "", ext), "tools/pictures.py", ROOMS,
+                    ROOM_INPUTS, sum(b"ending_scene") if ext == "png" else None))
     for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
         out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
     out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))

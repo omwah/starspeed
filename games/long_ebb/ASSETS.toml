@@ -129,7 +129,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "6a01c5b5ff5e9d3c5ded478773f58b4ba2f13ea1a0720fd97a6dbefff61e3199"
+sha256 = "93d4965030819e71a34793f8127036ce02a788117b6c741f187b67ed91c3d433"
 licence = "CC0-1.0"
 
 [[file]]
@@ -291,6 +291,12 @@ sha256 = "4929a5e2b1d7f886c7b68ec966379a20e69b39debabd2632916ad37bde5bb8ff"
 licence = "CC0-1.0"
 
 [[file]]
+path = "layouts/ending.json"
+generator = "hand-written"
+sha256 = "4b80d9adc0ce1fc03aad09916939032f54af9600a3473caf52820d3a45998c3d"
+licence = "CC0-1.0"
+
+[[file]]
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
@@ -341,7 +347,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "d8e039e87fe7db7689550f68ce9971f2739c360e88e0293dcd7f7198418d619a"
+sha256 = "a2c9943068bb19312c9d126232ec196336be5889941599fb457f26899ac36322"
 licence = "CC0-1.0"
 
 [[file]]
@@ -363,6 +369,18 @@ command = "python3 tools/log_words.py"
 inputs = ["words/screens.json", "clusters/1.json"]
 sha256 = "ad506ad8e3b1bae245941b8f6e1ba55c90be0ca2e49441551fd74a39dde7c0f4"
 licence = "CC0-1.0"
+
+[[file]]
+path = "long_ebb_ending.cpp"
+generator = "hand-written"
+sha256 = "d42fcf05cafb48d65f39febff5c35b1b9330d2d5e70eefbee3d3d5a711391a5a"
+licence = "MIT"
+
+[[file]]
+path = "long_ebb_ending.h"
+generator = "hand-written"
+sha256 = "57ca8e7f048a8e920cb36e54da701a69b583a144919272467f5e5c45bd0a7df9"
+licence = "MIT"
 
 [[file]]
 path = "long_ebb_fights.cpp"
@@ -403,7 +421,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "859d72991b9b3228252f8ffc8c23335ef88f28207c1f129000939a28bf4914eb"
+sha256 = "26f35fa769d619bdf8d56cae0d958168223438d980a407f9e7311a6032ab674b"
 licence = "MIT"
 
 [[file]]
@@ -614,15 +632,6 @@ command = "blender --background --factory-startup --python tools/rooms.py -- all
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 629
 sha256 = "a96545359eec1d54efdc3a807bfc760817ad730be18c3630c0247f8b19799306"
-licence = "CC0-1.0"
-
-[[file]]
-path = "pictures/ending_scene.png"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1250
-sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
 licence = "CC0-1.0"
 
 [[file]]
@@ -883,6 +892,23 @@ command = "blender --background --factory-startup --python tools/rooms.py -- all
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
 sha256 = "0860fe6ce7b01d89be263d748175ccfaf2e78ccbd66cf6d331dcd19c6b7307a6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "57e654767a357ea83f64230ddf6f0987fc11f68a14a477aae39831ec1d303df2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending_scene.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1250
+sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1174,6 +1200,12 @@ sha256 = "1d33730627a8d17685bfe0cc66569ab9b3991f63052ae556d41abe03b6f639d5"
 licence = "MIT"
 
 [[file]]
+path = "tools/ending_words.py"
+generator = "hand-written"
+sha256 = "9bb14672be0cb90717a5608b029aed4d84885e8333f3c38c4802e8a446421961"
+licence = "MIT"
+
+[[file]]
 path = "tools/fight_tables.py"
 generator = "hand-written"
 sha256 = "d9c2ae74e030837e21f3a5344969674565a75be7f658f72fb05f61fd619e4be3"
@@ -1206,7 +1238,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "1dad3d8b4f2acb5306df6b34e480b73b3e0dc6d087d44ac82e2ec5d914c32596"
+sha256 = "d9ce253633cd65c48dc91fa3ecdb4a7f25f2dbd707144c9c50ba67e5fdb3d19d"
 licence = "MIT"
 
 [[file]]
@@ -1255,19 +1287,19 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "cd003c519e4dec69e720ba0a87aca11dfa4fb761c9ed27d8605d96ff1c3215f7"
+sha256 = "fd7ba1aab675c0012e50f222128953e344fb2192ee4009b16caefc269d86c416"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "b1525db6d30597bea2a8051bd5936c30cb140d9cf90439c13a7cc0017d2f09ba"
+sha256 = "52e8369eb222be5fd158ec8d3ccf95ce1452785098ee7caddcc82be6b73a5ba5"
 licence = "MIT"
 
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "446cc62bd4c497031dae4e5a426f2e6075e3865d9ad034242c2aae25eacf883e"
+sha256 = "9b437edf14bbe081ae0a80b93bff87772a5cda752abcd777b720ef00dae00c18"
 licence = "MIT"
 
 [[file]]
@@ -1285,7 +1317,7 @@ licence = "MIT"
 [[file]]
 path = "tools/preview_pictures.py"
 generator = "hand-written"
-sha256 = "8a037fc153be14c892d3078cadb3d4d20cbe6788b20442a3b1df0f415e5b34b1"
+sha256 = "1dcf1d557b1ba3f7789f61011157d91dc8ef17de669529c68152fd3693b3dbdc"
 licence = "MIT"
 
 [[file]]
@@ -1395,7 +1427,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "80368c0b493b042d507faa14558d46bc534ff82ca3d8768860fb5f9df9c771d9"
+sha256 = "db724f22da56cf6ed2decf8835a02e8d11a292d8493f92b61304b124a050a828"
 licence = "CC0-1.0"
 
 [[file]]

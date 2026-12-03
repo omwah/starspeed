@@ -209,7 +209,7 @@ def screens(game):
     # the ending: the scene with its narration, and the sail risen over the stars
     c = np.zeros((1080, 1920), dtype=np.uint8)
     stars(c, 5, 500)
-    over(c, read(game, "pictures/ending_scene.png"), 0, 0)
+    over(c, read(game, "scenes/ending_scene.png"), 0, 0)
     f = font.Font(d, "talk", 0)
     for i, t in enumerate(("The Patient Hand leaves with the Shoal's blessing.", "The Vellid archive rides in her hold.")):
         f.draw(c, 320, 800 + i * f.line, t, ramp("glow", 26))

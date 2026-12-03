@@ -3,7 +3,8 @@
     pictures.py <renders dir> <game dir> [name ...]
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
-ending_scene,chart_table}.png and <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
+chart_table}.png, <game dir>/scenes/ending_scene.png and ending.json, <game dir>/scenes/<terrain>.png,
+<speaker>.png and their .json. Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
 the hornet's views are checked to be clear of the room and then made clear, their moving pieces
 are drawn where places.py says they are cut from, and a terrain's
@@ -190,7 +191,12 @@ def ending_scene(src, game):
     rgba = load(src, "ending_scene")
     idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
     idx[rgba[..., 3] < 0.5] = 0
-    Q.write_indexed(os.path.join(game, "pictures", "ending_scene.png"), idx, P)
+    Q.write_indexed(os.path.join(game, "scenes", "ending_scene.png"), idx, P)
+    # a scene of one frame, which the ending plays under its words until a key is pressed
+    with open(os.path.join(game, "scenes", "ending.json"), "w") as f:
+        json.dump({"picture": "ending_scene.png", "space": [1920, 1080], "at": [0, 0],
+                   "frames": [[0, 0, 1920, 1080]], "loop": [0], "ticks_a_frame": 255}, f, indent=1)
+        f.write("\n")
 
 
 def ending(src, game):

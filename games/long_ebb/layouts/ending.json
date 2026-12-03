@@ -1,0 +1,148 @@
+{
+ "space": [
+  1920,
+  1080
+ ],
+ "shape": "square",
+ "text_colour": 225,
+ "text_shade": [
+  58,
+  56,
+  48
+ ],
+ "fonts": "talk",
+ "text_font": 0,
+ "title_font": 3,
+ "stars": {
+  "centre": [
+   960,
+   540
+  ],
+  "field": [
+   512,
+   512
+  ],
+  "spread": 4
+ },
+ "scene": [
+  0,
+  0
+ ],
+ "page": {
+  "at": [
+   320,
+   160
+  ],
+  "width": 1280
+ },
+ "narration": {
+  "at": [
+   320,
+   900
+  ],
+  "width": 1280
+ },
+ "closing_title": [
+  320,
+  60
+ ],
+ "closing_line": [
+  320,
+  960
+ ],
+ "planet": {
+  "cut": [
+   0,
+   0,
+   1200,
+   1080
+  ],
+  "x": 360,
+  "start": 700,
+  "stop": 120,
+  "gone": -1080
+ },
+ "glow": [
+  64,
+  95
+ ],
+ "fades": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    6,
+    8,
+    14
+   ],
+   "colours": [
+    64,
+    95
+   ]
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    30,
+    36,
+    50
+   ],
+   "colours": [
+    64,
+    95
+   ]
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    63,
+    50,
+    20
+   ],
+   "colours": [
+    64,
+    95
+   ]
+  }
+ ],
+ "outcomes": [
+  {
+   "name": "wintering",
+   "passes": [
+    [
+     0
+    ],
+    []
+   ]
+  },
+  {
+   "name": "cast_off",
+   "passes": [
+    [
+     1
+    ],
+    []
+   ]
+  },
+  {
+   "name": "fair_wind",
+   "passes": [
+    [
+     2
+    ],
+    []
+   ]
+  }
+ ]
+}

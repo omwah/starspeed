@@ -358,6 +358,7 @@ public:
         if (!layout)
             return std::unexpected(layout.error());
         ending_.layout = std::move(*layout);
+        ending_.picture = "ending"; // (the planet is cut from `pictures/ending.png`)
         return {};
     }
     /// Reads the system view's layout record, `layouts/system_view.json`, if the pack gives one.

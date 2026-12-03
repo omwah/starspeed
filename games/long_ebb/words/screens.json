@@ -133,6 +133,7 @@
     }
   },
   "endings": {
+    "prompt": "Press a key.",
     "fair_wind": {
       "title": "Fair wind",
       "page": [

@@ -640,20 +640,26 @@ private:
 
 } // namespace
 
-TEST(ending_layout, the_catalogue_offers_the_ending_with_its_record_picture_words_and_scene) {
+TEST(ending_layout, the_catalogue_offers_the_ending_with_its_record_picture_and_scene) {
     const ending_parts all;
     EXPECT_TRUE(pack::content_makes(all, "ending"));
-    for (bool ending_parts::* part : {&ending_parts::picture_, &ending_parts::layout_,
-                                      &ending_parts::words_, &ending_parts::scene_}) {
+    for (bool ending_parts::* part :
+         {&ending_parts::picture_, &ending_parts::layout_, &ending_parts::scene_}) {
         ending_parts some;
         some.*part = false;
         EXPECT_FALSE(pack::content_makes(some, "ending"));
     }
+    // (The original games' words are for the page their rules make; a game whose rules write the
+    // page, as a pack's do, has none of them.)
+    ending_parts no_words;
+    no_words.words_ = false;
+    no_words.program_words_ = 0;
+    EXPECT_TRUE(pack::content_makes(no_words, "ending"));
 }
 
 TEST(ending_layout, the_catalogue_offers_the_ending_only_if_it_could_be_made) {
     // What the ending is made with refuses: fonts too few for the record's text and title
-    // fonts, a picture the planet's cut runs out of, and fewer words than the program has.
+    // fonts and a picture the planet's cut runs out of.
     const auto& l = original();
     ending_parts few_fonts;
     few_fonts.fonts_ = std::max(l.text_font, l.title_font);
@@ -663,9 +669,6 @@ TEST(ending_layout, the_catalogue_offers_the_ending_only_if_it_could_be_made) {
     narrow.picture_width_ = l.planet.cut_x + l.planet.width - 1;
     EXPECT_FALSE(pack::content_makes(narrow, "ending"));
     EXPECT_FALSE(common::ending_parts_of(narrow));
-    ending_parts few_words;
-    few_words.program_words_ = common::ending_words::program_count - 1;
-    EXPECT_FALSE(pack::content_makes(few_words, "ending"));
     const ending_parts all;
     const auto parts = common::ending_parts_of(all);
     ASSERT_TRUE(parts) << parts.error().message;
