@@ -1082,7 +1082,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "8fde1924e3c3fe073d3f0698c3d54f1679500bbd5362713cc64baacdb273860d"
+sha256 = "c663c3aa6f0e08c2ee9db8970e07d87e2528e7a4508fdf44d1d98261448c140d"
 licence = "MIT"
 
 [[file]]
