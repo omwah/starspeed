@@ -1064,13 +1064,25 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "37d00c10180304051352e038056fa2be18750f4d9bfe26efd01e98b68611a480"
+sha256 = "35142d53dba2c7a018e450682eb150777024a8b53cd062be43ebcc976b619204"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_pack_test.cpp"
 generator = "hand-written"
 sha256 = "1ac0704c1c1d56824ff9c227ce34516f908306fe179615edbbe802a6cb0852f3"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_pilot.h"
+generator = "hand-written"
+sha256 = "9e99fe65c33585bc46825238fee2b4e8885f8bd036ba3035a142e9580fe5c7e5"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_play.h"
+generator = "hand-written"
+sha256 = "b05fbc2056ac62e5cbd7f8e2a898ac87ab166559093762e800269777132d14f3"
 licence = "MIT"
 
 [[file]]
@@ -1086,9 +1098,15 @@ sha256 = "bb2980ea87dd5f663a7faa1c89fe9972f256d0f8f5c3e9972df45973f6b34c25"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_smoke_test.cpp"
+generator = "hand-written"
+sha256 = "e3edc4d6ece738a815403c3007557e74be4ec534c07a2d1e80486cc959a7d364"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "ca17eee686761a978a1e0ecc879bcb462f05be0f76b7f2cad7e25654995b5d0f"
+sha256 = "ec8d1a0d7d1f57461a8c540bb6f04095a7c0b9142d0861dfe70d553d49d04301"
 licence = "MIT"
 
 [[file]]
@@ -1101,6 +1119,12 @@ licence = "MIT"
 path = "tests/long_ebb_test.cpp"
 generator = "hand-written"
 sha256 = "26f623552e73c47cf8368db7d750d92659e1ca4579385dec5935addacf212250"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_timing_test.cpp"
+generator = "hand-written"
+sha256 = "1f3f0ae8c2a63da213978aa20eaa1e9582d077b7743398cc18a1b757bbae18e2"
 licence = "MIT"
 
 [[file]]
@@ -1387,6 +1411,12 @@ path = "tools/systems.py"
 generator = "hand-written"
 sha256 = "5cf2d2ad0299b2d2b2ac31b0b9a490c6f089d1707ab281974ec703d24f750d05"
 licence = "MIT"
+
+[[file]]
+path = "tools/timing.md"
+generator = "hand-written"
+sha256 = "b274aa8cd2457479a3d7f9699b96b5d68c3c5400ad54ce0b29e04bd55e4762df"
+licence = "CC0-1.0"
 
 [[file]]
 path = "tools/tune.py"
