@@ -14,6 +14,7 @@
 #include "games/common/supply/cockpit_content_json.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/long_ebb_talk.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
@@ -180,7 +181,115 @@ void destroy_fleet(games::screens::combat_screen& screen, int species) {
     }
 }
 
+/// Whether an Orrow patrol that has set out to find the tug, left unanswered, attacks it on its
+/// journey to the system at index 3. The patrol always holds the ship first; when it does not
+/// attack it lets the tug go on, and the tug must arrive.
+::testing::AssertionResult orrow_attack_follows(hail_game& game, bool expected) {
+    if (auto ok = game.depart(3, 3); !ok)
+        return ok;
+    if (!game.meets())
+        return ::testing::AssertionFailure() << "the patrol does not hold the ship";
+    const bool attacked = game.until(1500, [&] { return game.fighting() != nullptr; });
+    if (attacked != expected)
+        return ::testing::AssertionFailure()
+               << (attacked ? "the patrol attacked" : "the patrol let the tug go")
+               << " at a grievance of " << game.var("species.3.standing");
+    if (!expected && !game.arrives(3))
+        return ::testing::AssertionFailure() << "the tug does not go on";
+    return ::testing::AssertionSuccess();
+}
+
 } // namespace
+
+TEST(long_ebb_hail, the_orrow_attack_from_a_grievance_of_fourteen_and_not_below_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The design: the Orrow attack when their grievance is at least 14; a new game starts them
+    // at 16.
+    {
+        hail_game game("starspeed_long_ebb_hail_orrow_new");
+        ASSERT_TRUE(game.begin());
+        EXPECT_EQ(game.var("species.3.standing"), 16);
+        EXPECT_TRUE(orrow_attack_follows(game, true));
+    }
+    {
+        hail_game game("starspeed_long_ebb_hail_orrow_fourteen");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 14;
+        EXPECT_TRUE(orrow_attack_follows(game, true));
+    }
+    {
+        hail_game game("starspeed_long_ebb_hail_orrow_thirteen");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 13;
+        EXPECT_TRUE(orrow_attack_follows(game, false));
+    }
+}
+
+TEST(long_ebb_hail, ice_mined_at_slag_brings_the_orrow_to_attack_once_it_lifts_the_grievance) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        hail_game game("starspeed_long_ebb_hail_orrow_slag_before");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 11;
+        EXPECT_TRUE(orrow_attack_follows(game, false));
+    }
+    // Mined at Slag, answered at the next arrival or talk: 11 and one deposit's 3 is 14.
+    hail_game game("starspeed_long_ebb_hail_orrow_slag");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 11;
+    game.vars()["mod.long-ebb.slag_mined"] = 1;
+    games::common::campaign_view_adapter view(*game.run.game);
+    games::long_ebb::story::reconcile(view);
+    EXPECT_EQ(game.var("species.3.standing"), 14);
+    EXPECT_TRUE(orrow_attack_follows(game, true));
+}
+
+TEST(long_ebb_hail, a_broken_oath_ends_the_treaty_and_brings_the_orrow_to_attack) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        // Sworn: the treaty is held and the grievance is low, so the patrol (set out to find the
+        // tug all the same) lets it go.
+        hail_game sworn("starspeed_long_ebb_hail_orrow_sworn");
+        ASSERT_TRUE(sworn.begin());
+        sworn.vars()["ebb.oath"] = 1;
+        sworn.vars()["species.3.treaty"] = 1;
+        sworn.vars()["species.3.standing"] = 5;
+        EXPECT_TRUE(orrow_attack_follows(sworn, false));
+    }
+    // A deal that breaks the oath: the treaty ends and the grievance is 20.
+    hail_game game("starspeed_long_ebb_hail_orrow_oath");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.oath"] = 1;
+    game.vars()["species.3.treaty"] = 1;
+    game.vars()["species.3.standing"] = 5;
+    game.vars()["mod.long-ebb.oath_breaches"] = 1;
+    games::common::campaign_view_adapter view(*game.run.game);
+    games::long_ebb::story::reconcile(view);
+    EXPECT_EQ(game.var("species.3.treaty"), 0);
+    EXPECT_EQ(game.var("species.3.standing"), 20);
+    EXPECT_TRUE(orrow_attack_follows(game, true));
+}
+
+TEST(long_ebb_hail, a_fight_won_against_the_orrow_while_their_weld_is_held_is_a_wrong) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow_wrong");
+    ASSERT_TRUE(game.begin());
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("keel_weld"), 1);
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+    auto* const fight = game.fighting();
+    destroy_fleet(*fight, 3);
+    game.walk->run_ticks(240);
+    ASSERT_TRUE(fight->won());
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(60);
+    EXPECT_EQ(game.var("mod.long-ebb.fought_orrow"), 1)
+        << "a won fight, the weld held: a wrong to the Orrow";
+    EXPECT_EQ(game.var("mod.long-ebb.fought_sesh"), 0);
+}
 
 TEST(long_ebb_hail, an_orrow_patrol_is_hailed_and_told_the_ark_is_dying_and_the_journey_goes_on) {
     SKIP_WITHOUT_LARGE_FILES();

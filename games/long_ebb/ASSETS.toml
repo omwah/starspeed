@@ -1124,7 +1124,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "32a516d4977d88ab883b160e6f99e88b0233bf30bbc68a44d89afdf1ec524763"
+sha256 = "f46bb34959c18c447ab96eb4caf0e187b227d5303337e01f2e6bcc77bd1af5bd"
 licence = "MIT"
 
 [[file]]
@@ -1154,7 +1154,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "f54aa015f2b5aac6fdf39e1ab9bc67a64f25e5e046d18a13380144fad79f9c78"
+sha256 = "28ab2da9a76458258aac880e9930ff5754039b03bf63af6f9ca7b3504b318a19"
 licence = "MIT"
 
 [[file]]

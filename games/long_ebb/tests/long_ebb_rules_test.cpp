@@ -379,6 +379,10 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     world.signed_treaty = [](int species) { return species == 4; };
     for (int i = 0; i < 300; ++i)
         EXPECT_NE(travel.roll_encounter(world).species, 4);
+    // The Orrow under a treaty are not met either, though the roll would pick them.
+    world.signed_treaty = [](int species) { return species == 3; };
+    for (int i = 0; i < 300; ++i)
+        EXPECT_NE(travel.roll_encounter(world).species, 3);
 }
 
 TEST(long_ebb_rules, each_leg_flown_takes_two_days) {
