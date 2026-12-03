@@ -2,6 +2,7 @@
 
 #include "games/common/sequence/front_json.h"
 
+#include <type_traits>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -103,7 +104,7 @@ private:
     bool heading(const json& top, ending_layout& out) {
         if (!top.contains("page_heading"))
             return true;
-        out.page_heading.emplace();
+        out.page_heading = std::decay_t<decltype(*out.page_heading)>{};
         return at(top, "page_heading", *out.page_heading, "");
     }
 
