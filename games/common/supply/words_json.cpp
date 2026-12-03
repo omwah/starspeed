@@ -229,9 +229,9 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
         return ok;
     for (std::size_t i = 0; i < words.ending.size(); ++i)
         if (words.ending[i].size() > 1000)
-            return core::fail(core::errc::invalid,
-                              "content/screen_words.json: 'ending' " + std::to_string(i) +
-                                  " is longer than 1000 bytes");
+            return core::fail(core::errc::invalid, "content/screen_words.json: 'ending' " +
+                                                       std::to_string(i) +
+                                                       " is longer than 1000 bytes");
     return {};
 }
 

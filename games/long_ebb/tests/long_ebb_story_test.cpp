@@ -158,7 +158,8 @@ struct play {
             if (here == system(index) &&
                 (name == "system_view" || name == "chart" || name == "ending"))
                 break;
-            // (A fleet met on the way is let go by: its cockpit times out, and the journey goes on.)
+            // (A fleet met on the way is let go by: its cockpit times out, and the journey goes
+            // on.)
             if (seen.find(name) == std::string::npos)
                 seen += name + " ";
         }

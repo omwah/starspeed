@@ -1253,7 +1253,8 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
     present::paint_target target{pixels, stride};
     // (A presentation that draws meshes has them drawn on a layer of the picture's pixels, which
-    // is put over the cockpit's picture where the view is: only the view the pilot flies in has it.)
+    // is put over the cockpit's picture where the view is: only the view the pilot flies in has
+    // it.)
     const auto* const drawing = assets_.player.presentation;
     if (drawing && drawing->draws_meshes() && pixels == compositor_.picture().data()) {
         const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));

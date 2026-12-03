@@ -395,7 +395,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             }
         if (const auto names = map->find("names"); names != map->end()) {
             const std::string here = w + ".names";
-            auto& n = m.names.emplace();
+            m.names = decltype(m.names)::value_type{};
+            auto& n = *m.names;
             if (!r.keys(*names, {"dx", "dy", "colour", "chosen_colour"}, here) ||
                 !r.number(*names, "dx", -most, most, n.offset.x, here) ||
                 !r.number(*names, "dy", -most, most, n.offset.y, here) ||

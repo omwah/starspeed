@@ -1,5 +1,6 @@
 #include "games/common/pack/pack_game.h"
 
+#include "formats/modern/gltf_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/pack/pack_content.h"
@@ -8,13 +9,12 @@
 #include "games/common/present/presentation.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/mesh_content.h"
-#include "formats/modern/gltf_read.h"
 
 #include <algorithm>
 #include <cctype>
-#include <map>
 #include <filesystem>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -157,7 +157,8 @@ private:
         const auto text = files_->read(path);
         if (!text)
             return models;
-        const auto list = supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
+        const auto list =
+            supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
         if (!list)
             return models;
         for (const auto& entry : list->entries) {
@@ -176,16 +177,15 @@ private:
 
 } // namespace
 
-void apply_display(ext::registry& services, const pack_manifest& manifest,
-                   const vfs::vfs* files) {
+void apply_display(ext::registry& services, const pack_manifest& manifest, const vfs::vfs* files) {
     if (!manifest.display || !manifest.display->truecolour)
         return;
     const auto shown = *manifest.display;
     auto meshes = std::make_shared<pack_meshes>(files);
     services.decorate<present::presentation>(
         "starspeed.display",
-        [shown, meshes](std::unique_ptr<present::presentation>)
-            -> std::unique_ptr<present::presentation> {
+        [shown,
+         meshes](std::unique_ptr<present::presentation>) -> std::unique_ptr<present::presentation> {
             return present::make_framed_presentation(
                 shown.width, shown.height,
                 [meshes](const present::model_ref& ref) { return meshes->find(ref); });

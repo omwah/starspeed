@@ -96,7 +96,8 @@ bool content_makes(const supply::content_source& content, std::string_view name)
         return content.trading().page.has_value() && !content.trading().prices.empty();
     if (name == "engine_room") // (its record, and the pictures and the font it names, as made)
         return common::engine_room_parts(content).has_value();
-    if (name == "ending") // (its record and what that names, as made; the page comes from the game's rules)
+    if (name ==
+        "ending") // (its record and what that names, as made; the page comes from the game's rules)
         return common::ending_parts_of(content).has_value();
     return true;
 }

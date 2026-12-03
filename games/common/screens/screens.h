@@ -739,8 +739,8 @@ public:
     /// is known by the target's display; there is no sight or radar). A key leads to `on_key`, and the passing of the
     /// moment to `on_timeout`.
     using next_fn = std::function<std::unique_ptr<screen>()>;
-    /// `frames` is how long the moment lasts (`passing_frames` unless a fleet that may be hailed gives it
-    /// longer, `hail_frames`).
+    /// `frames` is how long the moment lasts (`passing_frames` unless a fleet that may be hailed
+    /// gives it longer, `hail_frames`).
     void pass_by(std::string line, next_fn on_key, next_fn on_timeout, int frames = passing_frames);
     /// Puts `line` on the cockpit's message line.
     void say(std::string line);

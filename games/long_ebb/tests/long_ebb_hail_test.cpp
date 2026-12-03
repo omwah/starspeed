@@ -1,17 +1,18 @@
-// A fleet met on a journey in The Long Ebb: the cockpit holds the ship, a key hails the fleet, and the talk
-// decides between a fight and flying on (paying, a bluff, or leaving); a fight against each fleet can be won, the
-// gauntlet pays a wake line, and the cockpit's stars and names are in place.
+// A fleet met on a journey in The Long Ebb: the cockpit holds the ship, a key hails the fleet, and
+// the talk decides between a fight and flying on (paying, a bluff, or leaving); a fight against
+// each fleet can be won, the gauntlet pays a wake line, and the cockpit's stars and names are in
+// place.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/trade/item_table.h"
 #include "games/common/replay.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/supply/cockpit_content_json.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_talk.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
@@ -33,7 +34,8 @@ using namespace starspeed;
 using namespace long_ebb_tests;
 using nlohmann::json;
 
-/// The game, started to a new game on its chart, and what is needed to send the tug on a leg and meet a fleet.
+/// The game, started to a new game on its chart, and what is needed to send the tug on a leg and
+/// meet a fleet.
 struct hail_game {
     explicit hail_game(const char* saves) : run(fresh_dir(saves)) {}
 
@@ -124,7 +126,8 @@ struct hail_game {
                    (name == "system_view" || name == "chart");
         });
     }
-    /// Presses the line of the talk called `label` (its words are the speaker's file); false if it is not offered.
+    /// Presses the line of the talk called `label` (its words are the speaker's file); false if it
+    /// is not offered.
     bool say(const char* speaker, const std::string& label) {
         auto* const t = talk();
         if (!t || !t->runner().current())
@@ -243,7 +246,8 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     EXPECT_TRUE(game.arrives(3));
 }
 
-TEST(long_ebb_hail, a_fleet_that_is_not_hailed_and_does_not_attack_is_passed_and_the_journey_goes_on) {
+TEST(long_ebb_hail,
+     a_fleet_that_is_not_hailed_and_does_not_attack_is_passed_and_the_journey_goes_on) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_passed");
     ASSERT_TRUE(game.begin());
@@ -261,7 +265,8 @@ TEST(long_ebb_hail, the_sesh_toll_is_paid_in_ice_and_the_gauntlet_is_put_off) {
     games::common::campaign_view_adapter(*game.run.game)
         .cargo()
         .add(game.run.host->data().items->find("ballast_ice"), 1);
-    ASSERT_TRUE(game.depart(3, 0)) << "the gauntlet waits: the skiffs meet the next leg, and attack";
+    ASSERT_TRUE(game.depart(3, 0))
+        << "the gauntlet waits: the skiffs meet the next leg, and attack";
     ASSERT_TRUE(game.meets());
     EXPECT_EQ(ships_of(*game.holding(), 4), 2) << "two skiffs: the small size";
     ASSERT_TRUE(press(*game.walk, "key:return"));
@@ -364,10 +369,12 @@ TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table
     std::ifstream in(game_dir + "/content/cockpit.json");
     std::ostringstream text;
     text << in.rdbuf();
-    const auto content = games::supply::read_cockpit_content_json(text.str(), "content/cockpit.json");
+    const auto content =
+        games::supply::read_cockpit_content_json(text.str(), "content/cockpit.json");
     ASSERT_TRUE(content) << content.error().message;
     ASSERT_TRUE(content->stars.has_value());
-    EXPECT_GT(content->stars->colours[4], content->stars->colours[0]) << "stars have more than one brightness";
+    EXPECT_GT(content->stars->colours[4], content->stars->colours[0])
+        << "stars have more than one brightness";
     EXPECT_NE(content->stars->speeds[8], 0) << "a moving ship pushes the stars";
     ASSERT_EQ(content->system_names.size(), 5u) << "one name for each of the ship's bays";
     EXPECT_EQ(content->system_names[0], "Drive");
@@ -383,7 +390,8 @@ TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table
     for (int y = 40; y < 300; ++y)
         for (int x = 160; x < 700; ++x) {
             const auto* const at =
-                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) * 4];
+                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
+                                4];
             lit += (at[0] | at[1] | at[2]) > 20;
         }
     EXPECT_GT(lit, 10) << "stars are drawn in the view";

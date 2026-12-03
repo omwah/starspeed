@@ -957,10 +957,10 @@ std::unique_ptr<ui::screen> out_of_drive(std::unique_ptr<ui::screen> next) {
 } // namespace
 
 // A fleet met on a journey is hailed: its conversation opens with no system to be at, and its end
-// decides. The talk's `hostile` variable is 2 when the fleet attacks (the fight is made by `fight`);
-// otherwise the fleet lets the ship go and the journey goes on.
-std::unique_ptr<ui::screen> campaign::hail_fleet(int species, int level,
-                                                 std::function<std::unique_ptr<ui::screen>()> fight) {
+// decides. The talk's `hostile` variable is 2 when the fleet attacks (the fight is made by
+// `fight`); otherwise the fleet lets the ship go and the journey goes on.
+std::unique_ptr<ui::screen>
+campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::screen>()> fight) {
     (void)level;
     const auto player = ensure_player(world_);
     auto& vars = world_.get<variables>(player).values;
@@ -973,7 +973,8 @@ std::unique_ptr<ui::screen> campaign::hail_fleet(int species, int level,
         return fight();
     }
     return std::make_unique<then_screen>(
-        std::move(contact), [this, species, fight = std::move(fight)]() -> std::unique_ptr<ui::screen> {
+        std::move(contact),
+        [this, species, fight = std::move(fight)]() -> std::unique_ptr<ui::screen> {
             const auto who = ensure_player(world_);
             auto& talked = world_.get<variables>(who).values;
             talked[hooks::journey_meeting_variable] = 0;
@@ -1125,9 +1126,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 cockpit->say(attack_words(species));
             return fight;
         };
-        // A species that may be hailed holds the ship in its cockpit for a while, whether it attacks
-        // or not: a key hails it (its conversation decides between a fight and flying on), and
-        // if the moment passes it attacks, or the journey goes on.
+        // A species that may be hailed holds the ship in its cockpit for a while, whether it
+        // attacks or not: a key hails it (its conversation decides between a fight and flying on),
+        // and if the moment passes it attacks, or the journey goes on.
         if (const auto* const traits = data().traits(species); traits && traits->hailable) {
             const auto words = content_->fight().hails.find(traits->name);
             const auto none = supply::hail_lines{};

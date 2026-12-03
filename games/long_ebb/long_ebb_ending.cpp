@@ -37,7 +37,8 @@ std::int64_t value_of(const hooks::variable_map& vars, const char* name) {
 /// The words with each "%d" in them replaced by `day`.
 std::string with_day(std::string words, std::int64_t day) {
     const auto number = std::to_string(day);
-    for (auto at = words.find("%d"); at != std::string::npos; at = words.find("%d", at + number.size()))
+    for (auto at = words.find("%d"); at != std::string::npos;
+         at = words.find("%d", at + number.size()))
         words.replace(at, 2, number);
     return words;
 }

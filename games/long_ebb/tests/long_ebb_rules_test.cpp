@@ -291,7 +291,8 @@ TEST(long_ebb_rules, nobody_gives_anything_away_and_prices_are_the_species_rows)
     EXPECT_EQ(row.buys, data.prices.at("orrow").buys);
 }
 
-TEST(long_ebb_rules, a_fleet_met_attacks_by_the_rule_its_entry_gives_and_the_peoples_who_forbid_do_not) {
+TEST(long_ebb_rules,
+     a_fleet_met_attacks_by_the_rule_its_entry_gives_and_the_peoples_who_forbid_do_not) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_attacks");
     ASSERT_TRUE(game.begin());
