@@ -54,7 +54,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- hornet"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "3f67da299939f0f4349c86228d52a46f1796559d84fe448e5cba6b0450d4fd3b"
+sha256 = "dfb37e34a39dd98c1e1086260fff837a77835c464ce5af61bf1af58a7f7bdaa9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -90,5 +90,5 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "2142df374b91e7eb89ea3d3361cad51486ba3c4dd327aeb36d4f22b6fd990eb9"
+sha256 = "d5851d94957b88a5b6ef03ef599f3b23979551374ae532b1e82e3ea5d65c66cd"
 licence = "CC0-1.0"

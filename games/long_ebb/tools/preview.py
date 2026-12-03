@@ -1,8 +1,9 @@
-"""Draws each model from three angles, flat-shaded in its base colours, as PNG contact sheets.
+"""Draws each model from three angles and twice close up, flat-shaded in its base colours, as PNG
+contact sheets.
 
     python3 tools/preview.py OUT_DIR [name ...]
 
-Writes OUT_DIR/<name>.png (three-quarter, side and top views, each model filling its cells),
+Writes OUT_DIR/<name>.png (three-quarter, side and top views and two larger close views, each model filling its cells),
 OUT_DIR/sheet.png (all of them) and OUT_DIR/lineup.png (all from above at one scale).
 Needs numpy and Pillow. The base colours are used as display values, as the game's own flat
 painter uses them.
@@ -85,15 +86,24 @@ def draw(parts, turn, size, scale=None, centre=None):
     return Image.fromarray(picture)
 
 
+# Close views, drawn larger under the three: from ahead and above, and from astern and below.
+CLOSE = [("close, from ahead", rotation(-35, 20)), ("close, from below astern", rotation(150, -28))]
+CLOSE_CELL = (CELL[0] * len(VIEWS) // len(CLOSE), 440)
+
+
 def sheet_of(name, parts):
-    sheet = Image.new("RGB", (CELL[0] * len(VIEWS), CELL[1]), BACK)
+    sheet = Image.new("RGB", (CELL[0] * len(VIEWS), CELL[1] + CLOSE_CELL[1]), BACK)
     for i, (_, turn) in enumerate(VIEWS):
         sheet.paste(draw(parts, turn, CELL), (CELL[0] * i, 0))
+    for i, (_, turn) in enumerate(CLOSE):
+        sheet.paste(draw(parts, turn, CLOSE_CELL), (CLOSE_CELL[0] * i, CELL[1]))
     pen = ImageDraw.Draw(sheet)
     count = sum(len(p["triangles"]) for p in parts)
     pen.text((6, 4), "%s  %d triangles" % (name, count), fill=(230, 230, 230))
     for i, (label, _) in enumerate(VIEWS):
         pen.text((CELL[0] * i + 6, CELL[1] - 16), label, fill=(150, 150, 160))
+    for i, (label, _) in enumerate(CLOSE):
+        pen.text((CLOSE_CELL[0] * i + 6, sheet.height - 16), label, fill=(150, 150, 160))
     return sheet
 
 
@@ -158,7 +168,7 @@ def main():
         sheets.append(sheet)
     whole = Image.new("RGB", (sheets[0].width, sum(s.height for s in sheets)), BACK)
     for i, s in enumerate(sheets):
-        whole.paste(s, (0, i * CELL[1]))
+        whole.paste(s, (0, i * sheets[0].height))
     whole.save(os.path.join(out, "sheet.png"))
 
     lineup(models, 2400, 760).save(os.path.join(out, "lineup.png"))

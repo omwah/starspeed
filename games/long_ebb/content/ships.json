@@ -354,51 +354,51 @@
     },
     "hornet": {
       "model": "models/hornet.glb",
-      "about": "The tug's flown craft: a one-seat scout with two pairs of narrow wings",
-      "triangles": 222,
+      "about": "The tug's flown craft: a one-seat skiff of ark salvage, a banded engine behind a narrow waist, with two pairs of wings",
+      "triangles": 1672,
       "size": [
-        6.5323,
-        2.06,
+        6.4917,
+        2.03,
         6.2
       ],
-      "radius": 3.6578,
+      "radius": 3.8009,
       "bounds": {
         "min": [
-          -3.2661,
-          -0.7024,
-          -2.5424
+          -3.2459,
+          -0.8316,
+          -2.7892
         ],
         "max": [
-          3.2661,
-          1.3576,
-          3.6576
+          3.2459,
+          1.1984,
+          3.4108
         ]
       },
       "boxes": [
         {
           "name": "body",
           "min": [
-            -0.6582,
-            -0.7024,
-            -2.5424
+            -0.92,
+            -0.8316,
+            -2.7492
           ],
           "max": [
-            0.6582,
-            1.3576,
-            3.6576
+            0.92,
+            1.1984,
+            3.4108
           ]
         },
         {
           "name": "wings",
           "min": [
-            -3.2661,
-            -0.5071,
-            -2.1424
+            -3.2459,
+            -0.5286,
+            -2.7892
           ],
           "max": [
-            3.2661,
-            0.5931,
-            1.5576
+            3.2459,
+            0.6317,
+            1.3108
           ]
         }
       ]

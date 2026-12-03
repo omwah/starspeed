@@ -96,6 +96,29 @@ def gem(centre, radius, length=None):
     return move(lathe(4, [(-length, 0, 0), (0, radius, radius), (length, 0, 0)], start=0.0), centre)
 
 
+def tube(sides, z0, z1, outer0, outer1, inner0, inner1, centre=(0.0, 0.0), start=None):
+    """An open pipe along z from z0 to z1: a wall between an inner and an outer ring at each end. A
+    ring is a radius or (rx, ry); with four sides these are the half width and half height."""
+    if start is None:
+        start = 45.0 if sides == 4 else 0.0
+    grow = math.sqrt(2.0) if sides == 4 else 1.0
+    points = []
+    for z, ring in ((z0, outer0), (z1, outer1), (z0, inner0), (z1, inner1)):
+        rx, ry = ring if isinstance(ring, tuple) else (ring, ring)
+        for k in range(sides):
+            a = math.radians(start) + 2 * math.pi * k / sides
+            points.append((centre[0] + rx * grow * math.cos(a), centre[1] + ry * grow * math.sin(a), z))
+    faces = []
+    for k in range(sides):
+        n = (k + 1) % sides
+        o0, o1, i0, i1 = 0, sides, 2 * sides, 3 * sides
+        faces.append((o0 + k, o0 + n, o1 + n, o1 + k))
+        faces.append((i0 + n, i0 + k, i1 + k, i1 + n))
+        faces.append((o0 + n, o0 + k, i0 + k, i0 + n))
+        faces.append((o1 + k, o1 + n, i1 + n, i1 + k))
+    return points, faces
+
+
 def beam(p0, p1, width, height=None):
     """A bar of rectangular section from p0 to p1."""
     height = width if height is None else height
@@ -280,21 +303,123 @@ def gnat():
 
 
 def hornet():
-    m = Model("hornet", "The tug's flown craft: a one-seat scout with two pairs of narrow wings")
-    m.add(lathe(6, [(-2.5, 0.5, 0.45), (-1.0, 0.72, 0.62), (1.0, 0.6, 0.5), (3.0, 0, 0)], start=90.0),
+    m = Model("hornet", "The tug's flown craft: a one-seat skiff of ark salvage, a banded engine behind a "
+                        "narrow waist, with two pairs of wings")
+    flat = 22.5  # eight sides with a flat top, bottom and flanks
+
+    # The fore hull: the seat and the nose, drooping to a grey cap and a probe.
+    m.add(lathe(8, [(0.1, 0.34, 0.32), (0.45, 0.62, 0.56), (1.2, 0.66, 0.58, 0, -0.02), (1.9, 0.52, 0.44, 0, -0.08),
+                    (2.45, 0.33, 0.27, 0, -0.15)], start=flat), "human_white", "body")
+    m.add(lathe(8, [(2.44, 0.325, 0.265, 0, -0.15), (2.85, 0.14, 0.12, 0, -0.2), (3.0, 0, 0, 0, -0.21)], start=flat),
+          "human_grey", "body")
+    m.add(lathe(8, [(2.38, 0.36, 0.3, 0, -0.145), (2.48, 0.345, 0.285, 0, -0.155)], start=flat), "human_dark", "body")
+    m.add(beam((0, -0.21, 2.95), (0, -0.21, 3.3), 0.05), "human_dark", "body")
+    # The canopy: a bubble in a dark sill with a hoop, and the headrest fairing behind it.
+    m.add(ball((0, 0.47, 1.45), 0.36, sides=8, bands=4, stretch=(0.86, 0.86, 1.9)), "human_lamp", "body")
+    m.add(lathe(8, [(0.8, 0.3, 0.1, 0, 0.47), (1.5, 0.36, 0.1, 0, 0.44), (2.1, 0.2, 0.08, 0, 0.36)], start=flat),
+          "human_dark", "body")
+    m.add(lathe(8, [(1.14, 0.3, 0.3, 0, 0.47), (1.21, 0.3, 0.3, 0, 0.47)], start=flat), "human_dark", "body")
+    m.add(lathe(4, [(0.2, 0.1, 0.06, 0, 0.42), (0.75, 0.2, 0.2, 0, 0.5), (0.95, 0.2, 0.22, 0, 0.5)]),
           "human_white", "body")
-    m.add(lathe(6, [(0.1, 0, 0, 0, 0.45), (0.6, 0.36, 0.3, 0, 0.5), (1.3, 0.3, 0.24, 0, 0.45),
-                    (1.9, 0, 0, 0, 0.3)], start=90.0), "human_lamp", "body")
-    m.add(lathe(6, [(-2.0, 0.66, 0.57), (-1.6, 0.74, 0.64)], start=90.0), "human_hazard", "body")
-    m.add(lathe(6, [(-1.25, 0.76, 0.66), (-0.9, 0.76, 0.66)], start=90.0), "human_dark", "body")
-    m.add(lathe(6, [(-3.1, 0.42, 0.42), (-2.45, 0.3, 0.3)], start=90.0), "human_dark", "body")
-    m.add(lathe(6, [(-3.2, 0.3, 0.3), (-3.05, 0.3, 0.3)], start=90.0), "human_lamp", "body")
-    fore = plate([(0.5, 0.9), (3.3, -0.5), (3.3, -1.1), (0.5, -0.1)], 0.1, at=0.1)
-    hind = plate([(0.5, -0.7), (2.5, -2.3), (2.5, -2.8), (0.5, -1.7)], 0.1, at=0.0)
-    m.pair(roll(fore, 10, (0.5, 0.1)), "human_hazard", "wings")
-    m.pair(roll(hind, -12, (0.5, 0.0)), "human_grey", "wings")
-    m.pair(beam((0.35, -0.4, 0.6), (0.35, -0.4, 2.3), 0.14), "human_dark", "body")
-    m.add(plate([(-2.4, 0.4), (-1.2, 0.5), (-2.3, 1.4), (-2.9, 1.4)], 0.1, plane="zy"), "human_grey", "body")
+    # The spine: a conduit from the headrest over the waist to the engine.
+    m.add(beam((0, 0.52, 0.5), (0, 0.6, -1.0), 0.2, 0.14), "human_grey", "body")
+    m.add(box((0, 0.62, -0.25), (0.28, 0.14, 0.3)), "human_hazard", "body")
+    # A whip aerial, off to the right as it was fitted.
+    m.add(beam((-0.3, 0.45, 0.6), (-0.36, 1.0, 0.2), 0.04), "human_dark", "body")
+    m.add(box((-0.3, 0.5, 0.6), (0.14, 0.1, 0.14)), "human_grey", "body")
+
+    # The cheek intakes: open ducts with a dark throat, faired into the waist.
+    duct = tube(4, 0.75, 1.45, (0.17, 0.25), (0.17, 0.25), (0.12, 0.2), (0.13, 0.21), (0.74, -0.1))
+    m.pair(duct, "human_grey", "body")
+    m.pair(box((0.74, -0.1, 0.95), (0.26, 0.42, 0.3)), "human_dark", "body")
+    m.pair(lathe(4, [(-0.25, 0.06, 0.1, 0.36, -0.08), (0.77, 0.165, 0.245, 0.74, -0.1)]), "human_grey", "body")
+    m.pair(box((0.74, 0.17, 1.2), (0.36, 0.05, 0.2)), "human_hazard", "body")
+
+    # The waist: a thin dark neck with a feed pipe down each side.
+    m.add(lathe(8, [(-0.45, 0.3, 0.3), (0.2, 0.3, 0.3)], start=flat), "human_dark", "body")
+    m.pair(beam((0.3, 0.16, 0.25), (0.34, 0.2, -0.55), 0.09), "human_hazard", "body")
+
+    # The engine: five overlapping bands, hazard and dark by turns, each standing proud of the next.
+    def girth(z):
+        knots = [(-0.35, 0.4), (-0.75, 0.6), (-1.25, 0.67), (-1.8, 0.58), (-2.3, 0.42)]
+        for (z0, r0), (z1, r1) in zip(knots, knots[1:]):
+            if z1 <= z <= z0:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return knots[-1][1]
+
+    bands = [(-0.35, -0.75, "human_white"), (-0.75, -1.1, "human_hazard"), (-1.1, -1.45, "human_dark"),
+             (-1.45, -1.8, "human_hazard"), (-1.8, -2.3, "human_dark")]
+    for front, back, colour in bands:
+        m.add(lathe(8, [(back - 0.04, girth(back) + 0.035, girth(back) * 0.94 + 0.035),
+                        (front, girth(front), girth(front) * 0.94)], start=flat), colour, "body")
+    # The nozzle: a bell open astern, the lit throat inside it and a spike in the middle.
+    m.add(tube(8, -2.78, -2.3, 0.5, 0.4, 0.42, 0.3, start=flat), "human_grey", "body")
+    m.add(lathe(8, [(-2.5, 0.4, 0.4), (-2.4, 0.36, 0.36)], start=flat), "human_lamp", "body")
+    m.add(lathe(6, [(-2.86, 0, 0), (-2.6, 0.13, 0.13), (-2.42, 0.16, 0.16)]), "human_dark", "body")
+    for k in range(4):
+        m.add(roll(box((0, 0.47, -2.5), (0.12, 0.1, 0.44)), 45 + 90 * k), "human_dark", "body")
+    # The fin, with a hazard cap, and a sting below the nozzle.
+    m.add(plate([(-0.95, 0.52), (-1.95, 0.45), (-2.52, 1.24), (-2.12, 1.24)], 0.09, plane="zy"), "human_grey", "body")
+    m.add(plate([(-1.8, 1.04), (-2.37, 1.04), (-2.52, 1.24), (-2.12, 1.24)], 0.13, plane="zy"), "human_hazard", "body")
+    m.add(beam((0, -0.4, -1.9), (0, -0.52, -2.84), 0.06), "human_dark", "body")
+
+    # Underneath: a belly tank across the waist, two guns under the chin, and the skids.
+    m.add(lathe(6, [(-0.75, 0, 0, 0, -0.44), (-0.5, 0.2, 0.17, 0, -0.5), (0.7, 0.2, 0.17, 0, -0.52),
+                    (1.0, 0, 0, 0, -0.5)]), "human_grey", "body")
+    m.add(lathe(6, [(0.0, 0.215, 0.185, 0, -0.51), (0.15, 0.215, 0.185, 0, -0.515)]), "human_signal", "body")
+    m.pair(lathe(6, [(1.3, 0.055, 0.055, 0.3, -0.45), (2.75, 0.055, 0.055, 0.3, -0.45)]), "human_dark", "body")
+    m.pair(box((0.3, -0.42, 1.55), (0.17, 0.17, 0.6)), "human_grey", "body")
+    m.pair(lathe(6, [(2.62, 0.08, 0.08, 0.3, -0.45), (2.72, 0.08, 0.08, 0.3, -0.45)]), "human_hazard", "body")
+    m.pair(beam((0.46, -0.76, -0.55), (0.46, -0.76, 1.25), 0.09, 0.06), "human_dark", "body")
+    m.pair(beam((0.46, -0.76, 1.25), (0.46, -0.64, 1.55), 0.09, 0.06), "human_dark", "body")
+    m.pair(beam((0.36, -0.42, 0.9), (0.46, -0.76, 1.0), 0.06), "human_grey", "body")
+    m.pair(beam((0.2, -0.22, -0.2), (0.46, -0.76, -0.3), 0.06), "human_grey", "body")
+
+    # The fore wings: white, raised a little, with a dark leading edge, a hazard tip, a flap, a tip
+    # rail with a lamp, and a store on a pylon beneath.
+    def raised(shape):
+        return roll(shape, 10, (0.45, 0.1))
+
+    fore = plate([(0.45, 1.1), (1.2, 0.75), (3.05, -0.33), (3.18, -0.6), (3.18, -1.0), (1.4, -0.55), (0.45, -0.25)],
+                 0.1, at=0.1)
+    m.pair(raised(fore), "human_white", "wings")
+    m.pair(raised(beam((0.45, 0.1, 1.08), (1.2, 0.1, 0.74), 0.13, 0.15)), "human_dark", "wings")
+    m.pair(raised(beam((1.2, 0.1, 0.74), (3.05, 0.1, -0.34), 0.13, 0.15)), "human_dark", "wings")
+    m.pair(raised(plate([(2.45, 0.0), (3.05, -0.34), (3.18, -0.6), (3.18, -1.0), (2.45, -0.8)], 0.13, at=0.1)),
+           "human_hazard", "wings")
+    m.pair(raised(plate([(1.5, -0.4), (2.35, -0.63), (2.35, -0.82), (1.5, -0.6)], 0.13, at=0.1)), "human_grey",
+           "wings")
+    m.pair(raised(beam((3.19, 0.1, -0.4), (3.19, 0.1, -1.2), 0.07, 0.1)), "human_dark", "wings")
+    m.add(raised(gem((3.19, 0.1, -1.25), 0.07, 0.12)), "human_signal", "wings")
+    m.add(mirror(raised(gem((3.19, 0.1, -1.25), 0.07, 0.12))), "human_lamp", "wings")
+    m.pair(raised(box((1.95, -0.06, -0.1), (0.07, 0.22, 0.5))), "human_dark", "wings")
+    m.pair(raised(lathe(6, [(-0.7, 0.07, 0.07, 1.95, -0.25), (-0.55, 0.12, 0.12, 1.95, -0.25),
+                            (0.25, 0.12, 0.12, 1.95, -0.25)])), "human_grey", "wings")
+    m.pair(raised(lathe(6, [(0.24, 0.115, 0.115, 1.95, -0.25), (0.6, 0, 0, 1.95, -0.25)])), "human_signal", "wings")
+    # The wing roots: a blended shoulder on each side, and a brace from the belly to the wing.
+    m.pair(lathe(4, [(-0.35, 0.3, 0.07, 0.5, 0.1), (0.4, 0.42, 0.1, 0.5, 0.1), (1.2, 0.2, 0.07, 0.5, 0.1)]),
+           "human_grey", "wings")
+    m.pair(raised(beam((0.5, -0.38, 0.3), (1.45, 0.06, 0.15), 0.06)), "human_dark", "wings")
+    # What was patched: a plate over the left wing's root, and a panel seam across the right.
+    m.add(raised(plate([(0.8, 0.6), (1.3, 0.38), (1.3, -0.3), (0.8, -0.18)], 0.13, at=0.1)), "human_grey", "wings")
+    m.add(mirror(raised(beam((1.6, 0.1, 0.45), (1.6, 0.1, -0.55), 0.05, 0.13))), "human_dark", "wings")
+    m.add(mirror(raised(beam((0.9, 0.1, 0.8), (0.9, 0.1, -0.35), 0.05, 0.13))), "human_dark", "wings")
+
+    # The hind wings: grey, dropped and swept hard back from the engine, each with a tip fin.
+    def dropped(shape):
+        return roll(shape, -12, (0.45, 0.0))
+
+    hind = plate([(0.45, -0.6), (1.0, -0.85), (2.45, -2.15), (2.55, -2.45), (2.5, -2.8), (1.2, -2.0), (0.45, -1.5)],
+                 0.09, at=0.0)
+    m.pair(dropped(hind), "human_grey", "wings")
+    m.pair(dropped(beam((0.45, 0.0, -0.62), (1.0, 0.0, -0.87), 0.11, 0.13)), "human_dark", "wings")
+    m.pair(dropped(beam((1.0, 0.0, -0.87), (2.45, 0.0, -2.17), 0.11, 0.13)), "human_dark", "wings")
+    m.pair(dropped(plate([(1.3, -1.35), (1.9, -1.9), (1.9, -2.3), (1.3, -1.93)], 0.12, at=0.0)), "human_white",
+           "wings")
+    m.pair(dropped(plate([(-2.2, -0.04), (-2.8, -0.04), (-2.9, 0.36), (-2.6, 0.36)], 0.07, plane="zy", at=2.5)),
+           "human_dark", "wings")
+    m.pair(dropped(plate([(-2.5, 0.24), (-2.87, 0.24), (-2.9, 0.36), (-2.6, 0.36)], 0.1, plane="zy", at=2.5)),
+           "human_hazard", "wings")
     return m
 
 

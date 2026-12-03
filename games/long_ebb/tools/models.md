@@ -11,7 +11,7 @@ From `games/long_ebb/` (Blender 5.3; give Blender the script's full path if it r
     python3 tools/check_models.py      # validator, triangle counts, bounds against the boxes, colours
     python3 tools/models_ledger.py     # writes ledger/models.toml
     python3 tools/check_ledger.py models
-    python3 tools/preview.py OUT_DIR   # contact sheets: <name>.png, sheet.png, lineup.png
+    python3 tools/preview.py OUT_DIR   # contact sheets: <name>.png (three views and two close), sheet.png, lineup.png
 
 `ships.py` needs only Blender's own Python. `check_models.py` needs trimesh, numpy and `gltf_validator`;
 `preview.py` needs numpy and Pillow; `check_ledger.py`, `models_ledger.py` and `glb_read.py` are standard library.
@@ -29,7 +29,8 @@ afresh (`settle`), and it always builds all nine in the same order, keeping only
 - **Origin:** the centre of mass, taken as the centre of volume of the model's solid pieces (each piece counted
   whole, overlaps included), and held on the centre line.
 - **Shading:** flat. Every face has its own normals; no pictures, no texture coordinates.
-- **Size limit:** under 2,000 triangles; the largest (the hammer) has 804.
+- **Size limit:** under 2,000 triangles; the largest (the hornet, which the player sees closest) has 1,672, and the
+  next (the hammer) 804.
 
 ## Colours
 
@@ -57,7 +58,7 @@ launches is worn white with hazard yellow.
 | `skiff.glb` | Sesh raider: slim hull, tall raked sail, two floats | 11.9 x 13.7 x 17.7 | hull, sail, float_left, float_right |
 | `kite.glb` | Vellid watcher: two pale wings with eye spots, long tail | 29.6 x 5.9 x 35.6 | body, wing_left, wing_right, tail |
 | `gnat.glb` | the homing craft: a dart with a red seeker | 1.2 x 1.2 x 3.3 | body |
-| `hornet.glb` | the flown craft: one seat, two pairs of wings | 6.5 x 2.1 x 6.2 | body, wings |
+| `hornet.glb` | the flown craft: one seat under a bubble, cheek intakes, a banded engine behind a narrow waist, two pairs of wings, skids | 6.5 x 2.0 x 6.2 | body, wings |
 | `maul.glb` | the ram: a blunt head, four boosters | 2.8 x 2.8 x 5.1 | head, body |
 | `hail_buoy.glb` | the hail buoy: ball, hazard ring, dish, three masts | 2.5 x 2.3 x 2.3 | body |
 | `bolt.glb` | a heavy shot: a bright splinter with three blades | 1.8 x 1.5 x 5.0 | body |

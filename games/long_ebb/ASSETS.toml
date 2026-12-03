@@ -132,7 +132,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "2142df374b91e7eb89ea3d3361cad51486ba3c4dd327aeb36d4f22b6fd990eb9"
+sha256 = "d5851d94957b88a5b6ef03ef599f3b23979551374ae532b1e82e3ea5d65c66cd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -328,7 +328,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "15cdefc7a040397d67dcbb490c54e3f816e704ae10d5b2b0596a6fc5764b6f28"
+sha256 = "77214c39cb722da2358732751f4f72d3260f28677c16d1b525dca91bc59097d0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -490,7 +490,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- hornet"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "3f67da299939f0f4349c86228d52a46f1796559d84fe448e5cba6b0450d4fd3b"
+sha256 = "dfb37e34a39dd98c1e1086260fff837a77835c464ce5af61bf1af58a7f7bdaa9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1112,7 +1112,7 @@ licence = "MIT"
 [[file]]
 path = "tools/models.md"
 generator = "hand-written"
-sha256 = "377bf694167359892f1bf51e4a1fdb7a00c0e37f27321b9cd5e596eef00ebac8"
+sha256 = "cb5e0ec14ca3c8ebb86855da84c594c8b63b3b9ea7bc5d9d0f9474e21c5a89c5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1161,7 +1161,7 @@ licence = "MIT"
 [[file]]
 path = "tools/preview.py"
 generator = "hand-written"
-sha256 = "7da81560a2ff0f4a9f68e81492eae60a00e8feb4d0616de2e87bab1c1d803995"
+sha256 = "1a42bc03c3b67cc317d9428481f7db6f1b5cfc8ce35e35391cccafb0c2578482"
 licence = "MIT"
 
 [[file]]
@@ -1197,7 +1197,7 @@ licence = "MIT"
 [[file]]
 path = "tools/ships.py"
 generator = "hand-written"
-sha256 = "212776bdd05019de83d7d8ae9beb0ae083720fb083d78a7a6fc79a6b5cbd40d7"
+sha256 = "698235f57f82cc980fc2ab680782d53d55c09f5ac9ab4b2083ea5380b00c1f59"
 licence = "MIT"
 
 [[file]]
