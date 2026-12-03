@@ -1306,6 +1306,7 @@
   4,
   4
  ],
+ "label_over_lit": true,
  "choice_colour": 165,
  "choice_flash": 168,
  "arrow_colour": 30,

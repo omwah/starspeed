@@ -824,6 +824,8 @@ entt::entity player_of(started_game& game) {
 games::screens::system_screen* page_at(started_game& game, int index) {
     auto& world = game.run.game->world();
     world.get<games::location>(player_of(game)).system = system_at(game, index);
+    // (The tug is there, as a journey leaves it: the place is known.)
+    world.get<games::star_system_info>(system_at(game, index)).trailer[1] = 1;
     auto screen = game.run.game->make_page_here();
     auto* const page = dynamic_cast<games::screens::system_screen*>(screen.get());
     if (page) {

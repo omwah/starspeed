@@ -80,7 +80,7 @@ foreach(game IN ITEMS lightspeed hyperspeed)
 endforeach()
 # The Long Ebb ships the data files its module hands the program (what a species is, who is met,
 # what is charged); they sit in its directory with the rest of the game.
-foreach(file IN ITEMS species.json clusters.json encounters.json prices.json talk_prices.json)
+foreach(file IN ITEMS species.json clusters.json encounters.json prices.json talk_prices.json game.json)
   list(APPEND shipped_game_data_specs "starspeed.long_ebb/${file}=${CMAKE_CURRENT_SOURCE_DIR}/long_ebb/${file}")
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"

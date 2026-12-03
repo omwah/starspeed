@@ -713,7 +713,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 17u);
+    EXPECT_EQ(top.size(), 19u);
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())
@@ -733,7 +733,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     // Each key the schema names is one the reader takes (and the reader refuses any other).
     for (const auto& [key, value] : top.items()) {
         if (key == "space" || key == "shape" || key == "picture" || key == "description" ||
-            key == "font")
+            key == "font" || key == "menu_without" || key == "hide_unvisited")
             continue; // (the last three have their own test: their keys are needed)
         const auto& props = value.contains("properties")
                                 ? value.at("properties")
@@ -1038,5 +1038,144 @@ TEST(system_view_words, a_place_with_no_owner_is_named_by_the_games_word_for_nob
         ui::screen_context ctx{r, in, font, theme, 9};
         page->draw(ctx);
         EXPECT_NE(r.text(own ? "OWNER: Nobody" : "OWNER: NONE"), nullptr) << own;
+    }
+}
+
+namespace {
+
+/// A page of the first system of a world of one, with a talk and a trade that are alert screens
+/// named for them, a flight view and a ship view that are alerts too.
+std::unique_ptr<screens::system_screen> page_with_lines(world_of_one& w) {
+    const auto alert = [](const char* what) {
+        return [what](auto&&...) -> std::unique_ptr<ui::screen> {
+            return std::make_unique<screens::alert_screen>(what, 1000, nullptr, nullptr);
+        };
+    };
+    return std::make_unique<screens::system_screen>(
+        screens::environment{w.world, w.strings}, w.systems[0],
+        [alert](int) { return alert("talk")(); }, [alert](int) { return alert("trade")(); },
+        alert("ship"), alert("flight"));
+}
+
+/// Draws a page, with what it asked the renderer for.
+void draw_page(screens::system_screen& page, recording_renderer& r) {
+    input::bindings b = ui::default_bindings();
+    input::input_state in(b);
+    ui::theme theme;
+    const auto font = test_font();
+    ui::screen_context ctx{r, in, font, theme, 9};
+    page.draw(ctx);
+}
+
+} // namespace
+
+TEST(system_view_layout, reads_hiding_a_place_not_visited_and_the_lines_left_out) {
+    EXPECT_FALSE(screens::original_system_view_layout().hide_unvisited);
+    EXPECT_TRUE(screens::original_system_view_layout().left_out.empty());
+    const auto both = read(R"({"hide_unvisited": true, "menu_without": ["ship", "mine"]})");
+    ASSERT_TRUE(both) << both.error().message;
+    EXPECT_TRUE(both->hide_unvisited);
+    EXPECT_EQ(both->left_out, (std::vector<int>{4, 2}));
+    for (const char* bad : {R"({"hide_unvisited": 1})", R"({"menu_without": "ship"})",
+                            R"({"menu_without": ["leave"]})",
+                            R"({"menu_without": ["ship", "ship"]})", R"({"menu_without": [3]})"}) {
+        const auto r = read(bad);
+        ASSERT_FALSE(r) << bad;
+        EXPECT_NE(r.error().message.find("layouts/system_view.json"), std::string::npos)
+            << r.error().message;
+    }
+}
+
+TEST(system_view_hidden,
+     a_place_not_visited_shows_where_it_lies_and_closes_its_talk_trade_and_mine) {
+    world_of_one w({{0, 1}});
+    auto layout = screens::original_system_view_layout();
+    layout.hide_unvisited = true;
+    layout.left_out = {4};
+    supply::system_page_words words;
+    words.unvisited = {"Unknown.", "them"};
+    session s{test_font(), ui::default_bindings()};
+    auto made = page_with_lines(w);
+    made->set_layout(layout);
+    made->set_words(words);
+    auto* page = made.get();
+    s.screens().push(std::move(made));
+    s.tick();
+    {
+        recording_renderer r;
+        draw_page(*page, r);
+        EXPECT_NE(r.text("POSITION: 1, 2, 3"), nullptr);
+        EXPECT_NE(r.text("Unknown."), nullptr);
+        EXPECT_EQ(r.text("OWNER"), nullptr);
+        EXPECT_EQ(r.text("STATUS"), nullptr);
+        EXPECT_EQ(r.text("DEPOSITS"), nullptr);
+        EXPECT_EQ(r.text("TYPE"), nullptr);
+        // (The owner is not given away by the lines; the ship's line is gone; the rest stay.)
+        EXPECT_NE(r.text("TALK TO them"), nullptr);
+        EXPECT_NE(r.text("TRADE WITH them"), nullptr);
+        EXPECT_NE(r.text("FLY"), nullptr);
+        EXPECT_NE(r.text("LEAVE"), nullptr);
+        EXPECT_EQ(r.text("VIEW SHIP"), nullptr);
+        EXPECT_EQ(r.text("FEL"), nullptr);
+    }
+    // The cursor starts past them, and the keys never reach them (the lines are five: 0 to 4).
+    EXPECT_EQ(page->chosen_line(), 4);
+    for (const char* code : {"key:up", "key:up", "key:down", "key:down", "key:down"}) {
+        s.tap(code);
+        EXPECT_GE(page->chosen_line(), 3) << code;
+    }
+    s.tap("key:return");
+    EXPECT_TRUE(s.screens().empty() || std::string(s.screens().top()->name()) == "alert")
+        << "Fly or Leave: no talk or trade opens";
+    // Once the ship has been there, the page shows it all and opens on the talk.
+    w.world.get<star_system_info>(w.systems[0]).trailer[1] = 1;
+    session t{test_font(), ui::default_bindings()};
+    auto again = page_with_lines(w);
+    again->set_layout(layout);
+    again->set_words(words);
+    auto* shown = again.get();
+    t.screens().push(std::move(again));
+    t.tick();
+    recording_renderer r;
+    draw_page(*shown, r);
+    EXPECT_NE(r.text("OWNER: FEL"), nullptr);
+    EXPECT_NE(r.text("DEPOSITS:"), nullptr);
+    EXPECT_NE(r.text("TALK TO FEL"), nullptr);
+    EXPECT_EQ(shown->chosen_line(), 0);
+}
+
+TEST(system_view_hidden, the_original_games_show_every_place_whether_visited_or_not) {
+    world_of_one w({{0, 1}});
+    session s{test_font(), ui::default_bindings()};
+    auto made = page_with_lines(w);
+    auto* page = made.get();
+    s.screens().push(std::move(made));
+    recording_renderer r;
+    draw_page(*page, r);
+    EXPECT_NE(r.text("OWNER: FEL"), nullptr);
+    EXPECT_NE(r.text("VIEW SHIP"), nullptr);
+    EXPECT_EQ(page->chosen_line(), 0);
+}
+
+TEST(system_view_hidden, flying_takes_the_page_s_place_when_the_game_gives_a_screen_for_it) {
+    world_of_one w({});
+    for (const bool given : {false, true}) {
+        session s{test_font(), ui::default_bindings()};
+        auto made = page_with_lines(w);
+        if (given)
+            made->set_fly_leaves([]() -> std::unique_ptr<ui::screen> {
+                return std::make_unique<screens::alert_screen>("elsewhere", 1000, nullptr, nullptr);
+            });
+        s.screens().push(std::move(made));
+        s.tick();
+        for (int i = 0; i < 3; ++i)
+            s.tap("key:down");
+        s.tap("key:return");
+        // (Fly is the fourth line: the flight view opens over the page, or the game's screen
+        // takes its place.)
+        ASSERT_FALSE(s.screens().empty());
+        EXPECT_EQ(s.screens().top()->name(), "alert") << given;
+        s.screens().pop();
+        EXPECT_EQ(s.screens().empty(), given) << given;
     }
 }

@@ -724,6 +724,9 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
             return make_combat(species, fleet_level(info), false, at);
         });
+    // (A game's flow may take flying from the page to a screen of its own, the `fly` event; the
+    // original games' flow says nothing, and flying opens the flight view over the page.)
+    page->set_fly_leaves([this, system] { return raise_flow_event("fly", system); });
     page->set_starting_pods(data().numbers.starting_pods);
     if (data().systems.declared)
         page->set_deposit_yields(deposit_yields());

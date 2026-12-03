@@ -235,6 +235,19 @@ TEST(game_words, the_system_page_has_places_for_so_many_words_and_no_more) {
         EXPECT_NE(result.error().message.find("system_page"), std::string::npos)
             << result.error().message;
     }
+    // What a page says of a place not visited is two words at most.
+    for (const bool over : {false, true}) {
+        auto files = with_screen_words(over ? R"({"system_page": {"unvisited": ["a", "b", "c"]}})"
+                                            : R"({"system_page": {"unvisited": ["a", "b"]}})");
+        games::supply::screen_words words;
+        const auto result = games::supply::apply_word_changes(files, words);
+        EXPECT_EQ(static_cast<bool>(result), !over) << over;
+        if (over)
+            EXPECT_NE(result.error().message.find("system_page.unvisited"), std::string::npos)
+                << result.error().message;
+        else
+            EXPECT_EQ(words.system_page.unvisited, (std::vector<std::string>{"a", "b"}));
+    }
     // The descriptions are by system, so many are allowed, up to a bound.
     std::string list = R"({"system_page": {"descriptions": [)";
     for (int i = 0; i < 257; ++i)

@@ -316,8 +316,12 @@ screen_action starmap_screen::update(screen_context& ctx) {
     if (blink_ > 0)
         --blink_;
     if (in.pressed("chart.leave")) {
-        if (!informing_)
+        if (!informing_) {
+            if (leave_)
+                if (auto next = leave_())
+                    return screen_action::replace(std::move(next));
             return screen_action::pop();
+        }
         informing_ = false;
         body_ = 0;
         flash_ = false;

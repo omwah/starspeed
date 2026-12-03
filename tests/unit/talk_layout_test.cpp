@@ -1007,6 +1007,16 @@ TEST(talk_layout, a_layout_names_its_buttons_picture_font_and_right_hand_sprites
         EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
     };
     refuses([](auto& j) { j["label_font"] = 2; }, "'label_font'");
+    // The label drawn again over the lit picture: off by default, written only when on.
+    EXPECT_FALSE(l.label_over_lit);
+    EXPECT_FALSE(plain.contains("label_over_lit"));
+    l.label_over_lit = true;
+    const auto lit = supply::talk_layout_to_json(l);
+    EXPECT_EQ(lit.at("label_over_lit"), true);
+    const auto lit_back = supply::talk_layout_from_json(lit, "layouts/talk.json");
+    ASSERT_TRUE(lit_back) << lit_back.error().message;
+    EXPECT_TRUE(lit_back->label_over_lit);
+    refuses([](auto& j) { j["label_over_lit"] = 1; }, "'label_over_lit'");
     refuses([](auto& j) { j["buttons_picture"] = "../x"; }, "'buttons_picture'");
     refuses([](auto& j) { j["sprites"].erase("right_button_lit"); }, "right_button");
 }

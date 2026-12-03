@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -86,6 +87,13 @@ struct system_view_layout {
     std::optional<picture_area> picture;          ///< none (the original games'): no picture
     std::optional<description_lines> description; ///< none (the original games'): no description
     body_font font = body_font::large;
+    /// Whether a system the ship has not yet been to (its `visited` mark is not set) shows only
+    /// its name and position and a not-yet-surveyed word, and offers no talking, trading or
+    /// mining. False (the original games'): every page shows everything.
+    bool hide_unvisited = false;
+    /// The menu's lines the page leaves out (and closes up), by number: 0 talking, 1 trading,
+    /// 2 mining, 3 flying, 4 viewing the ship. None (the original games'): all six lines.
+    std::vector<int> left_out;
 };
 
 /// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it

@@ -18,8 +18,9 @@ namespace {
 /// are and what they do, which systems have a cluster's rules, who is met on a journey, and what
 /// each species charges. They are read in this order (a price names the game's items, which the
 /// launcher read from `rules/items.json` before the modules load).
-constexpr std::array<std::string_view, 5> data_files{
-    "species.json", "clusters.json", "encounters.json", "prices.json", "talk_prices.json"};
+constexpr std::array<std::string_view, 6> data_files{"species.json",     "clusters.json",
+                                                     "encounters.json",  "prices.json",
+                                                     "talk_prices.json", "game.json"};
 
 } // namespace
 

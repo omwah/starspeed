@@ -65,6 +65,10 @@ struct system_page_words {
     std::vector<std::string> menu;
     /// What mining says: a deposit mined, no pods, nothing left to mine, mining not possible here.
     std::vector<std::string> messages;
+    /// What a page that hides a system the ship has not been to says: the line in the place of
+    /// the facts (a game that gives none says nothing there), then what stands for the owner's
+    /// name on the talking and trading lines ("?" when not given). At most 2.
+    std::vector<std::string> unvisited;
     /// What the game says of each system under its facts, by the system's index (a system without
     /// one, or with an empty one, has no description). At most 256.
     std::vector<std::string> descriptions;

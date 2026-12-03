@@ -94,6 +94,17 @@
         "step": {"$ref": "#/$defs/coordinate"}
       }
     },
+    "menu_without": {
+      "description": "Menu lines the page leaves out, and closes up: any of `talk`, `trade`, `mine`, `fly`, `ship`. Default none (the original games').",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 5,
+      "items": {"enum": ["talk", "trade", "mine", "fly", "ship"]}
+    },
+    "hide_unvisited": {
+      "description": "true: a system the ship has not been to shows only its name, its position and the not-yet-surveyed word, and offers no talking, trading or mining. Default false (the original games').",
+      "type": "boolean"
+    },
     "font": {
       "description": "Which of the game's body fonts the page is set in: `large` (the original games') or `small` (the lettering of the cockpit's messages).",
       "type": "object",

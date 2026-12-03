@@ -22,6 +22,15 @@ given, which is what the originals do: with no answer, nothing about the game ch
 | `ship_lost` | the escape pod has come home | `cluster`, `system` |
 | `named` | the game raised an event of its own, with `campaign::raise_flow_event(name)` | `name`, `cluster`, `system` |
 
+The campaign itself raises two `named` events from its pages, which the originals' flow does not answer (so leaving the
+chart pops it, and flying from a system page opens the flight view over the page):
+
+- `chart_left`: the chart that a flow opened (the screen `chart`) is left with Escape. `system` is the system the ship
+  is at. An answer takes the chart's place, so a game can send the player to its cockpit instead of back to what lay
+  under the chart.
+- `fly`: the page of a system (`system_view`) was told to fly. `system` is that system. An answer takes the page's
+  place.
+
 A flow must not change the game: it is asked, and the campaign opens the screen.
 
 A flow that answers `game_started` says where a new game begins, so the new game has no opening fight to leave the ship

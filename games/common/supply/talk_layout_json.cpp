@@ -355,6 +355,8 @@ json talk_layout_to_json(const layout& l) {
     out["label_colour"] = l.label_colour;
     out["label_shadow"] = l.label_shadow;
     out["lit_inset"] = point_json(l.lit_inset);
+    if (l.label_over_lit)
+        out["label_over_lit"] = true;
     out["choice_colour"] = l.choice_colour;
     out["choice_flash"] = l.choice_flash;
     out["arrow_colour"] = l.arrow_colour;
@@ -373,17 +375,27 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
     auto& base = r.base();
     layout out;
     const bool ok =
-        base.keys(
-            in,
-            {"space",          "shape",           "scene",        "clear_colour",  "scene_colours",
-             "terrains",       "places",          "probe",        "arrangements",  "moves",
-             "sprites",        "choices",         "buttons",      "bar",           "button_area",
-             "scroll_up_at",   "scroll_down_at",  "window",       "window_colour", "text_x",
-             "text_depth",     "centred_width",   "text_colour",  "left_label",    "right_label_x",
-             "right_label_dy", "shadow",          "label_colour", "label_shadow",  "lit_inset",
-             "choice_colour",  "choice_flash",    "arrow_colour", "arrow_flash",   "more_above",
-             "more_below",     "buttons_picture", "label_font",   "right_label_dx"},
-            "") &&
+        base.keys(in, {"space",           "shape",
+                       "scene",           "clear_colour",
+                       "scene_colours",   "terrains",
+                       "places",          "probe",
+                       "arrangements",    "moves",
+                       "sprites",         "choices",
+                       "buttons",         "bar",
+                       "button_area",     "scroll_up_at",
+                       "scroll_down_at",  "window",
+                       "window_colour",   "text_x",
+                       "text_depth",      "centred_width",
+                       "text_colour",     "left_label",
+                       "right_label_x",   "right_label_dy",
+                       "shadow",          "label_colour",
+                       "label_shadow",    "lit_inset",
+                       "choice_colour",   "choice_flash",
+                       "arrow_colour",    "arrow_flash",
+                       "more_above",      "more_below",
+                       "buttons_picture", "label_font",
+                       "right_label_dx",  "label_over_lit"},
+                  "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
         base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
         base.number(in, "scene_colours", 0, 256, out.scene_colours, "") &&
@@ -391,6 +403,7 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         base.number(in, "buttons", 1, layout::most_buttons, out.button_count, "") &&
         base.words(in, "buttons_picture", out.buttons_picture, "", false, true) &&
         base.number(in, "label_font", 0, 1, out.label_font, "") &&
+        base.flag(in, "label_over_lit", out.label_over_lit, "") &&
         read_right_label_dx(r, in, out) && read_terrains(r, in, out) && read_places(r, in, out) &&
         r.point(in, "probe", out.probe, "") && read_moves(r, in, out) && read_sprites(r, in, out) &&
         r.fill(in, "bar", out.bar, "") && r.fill(in, "button_area", out.button_area, "") &&

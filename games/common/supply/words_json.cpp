@@ -47,7 +47,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(journey_words, lines, teleported)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(refit_words, done, doors_picture)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_page_words, owner, status, position, deposits, nothing,
                                    nobody, kinds, deposit_kinds, mined_mark, menu, messages,
-                                   descriptions)
+                                   descriptions, unvisited)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit,
                                    system_page, species_names, ending)
 
@@ -220,6 +220,8 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
     if (auto ok = fits(page.menu, 6, "system_page.menu"); !ok)
         return ok;
     if (auto ok = fits(page.messages, 4, "system_page.messages"); !ok)
+        return ok;
+    if (auto ok = fits(page.unvisited, 2, "system_page.unvisited"); !ok)
         return ok;
     if (auto ok = fits(page.descriptions, 256, "system_page.descriptions"); !ok)
         return ok;

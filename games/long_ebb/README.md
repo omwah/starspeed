@@ -23,7 +23,10 @@ takes. The arrow keys (or `,` and `.`) choose a system and Enter flies there.
 
 A journey ends on the page of the system it reaches (`layouts/system_view.json`, words in
 `content/screen_words.json`): who holds it, what kind of place it is, where, its deposits, and a menu to talk, trade,
-mine, fly, look at the ship or leave. Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
+mine, fly or leave. A place the tug has not yet been to (Harbour, where it starts, excepted) shows only its name, where
+it lies and that it is not yet surveyed: its owner, deposits, picture and description are hidden and its talk, trade
+and mine lines are closed until the tug has arrived there, which is kept in the saved game. Fly, and Escape on the
+chart, go to the cockpit (its own menu, `Escape`, is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
 
 The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied

@@ -174,7 +174,8 @@
         "mined_mark": {"type": "string"},
         "menu": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
         "messages": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
-        "descriptions": {"type": "array", "items": {"type": "string"}, "maxItems": 256}
+        "descriptions": {"type": "array", "items": {"type": "string"}, "maxItems": 256},
+        "unvisited": {"type": "array", "items": {"type": "string"}, "maxItems": 2}
       },
       "additionalProperties": false
     }

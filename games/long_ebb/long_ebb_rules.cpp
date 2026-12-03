@@ -217,6 +217,10 @@ public:
             return hooks::flow_step{over ? "ending" : "chart", {}};
         if (event.what == kind::arrived && event.system != entt::null)
             return hooks::flow_step{over ? "ending" : "system_view", {{}, {}, event.system}};
+        // (Leaving the chart, and flying from the page of a system, go to the cockpit.)
+        if (event.what == kind::named && (event.name == "chart_left" || event.name == "fly") &&
+            !over)
+            return hooks::flow_step{"cockpit", {{}, {}, event.system}};
         return std::nullopt;
     }
 

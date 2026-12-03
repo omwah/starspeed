@@ -58,6 +58,7 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 | `right_label_x`, `right_label_dy` | where the right-hand labels start across the screen, and how far down from their places' corners |
 | `right_label_dx` | given, where a right-hand label starts from its place's own corner instead of `right_label_x` (for buttons side by side) |
 | `label_font` | the font the labels are drawn in: 0 the message font (default), 1 the body font |
+| `label_over_lit` | `true`: the lit place's label is drawn again over its lit picture, for a lit picture that covers the whole button (default `false`: the lit picture is drawn over the label, as in the original games) |
 | `shadow`, `label_colour`, `label_shadow` | where the labels' shadows are from the labels, and both colours |
 | `lit_inset` | the lit place flashes from this far in from its left and top to its right and bottom |
 | `choice_colour`, `choice_flash` | in a lit choice's place, the first colour flashes as the second |

@@ -290,6 +290,10 @@
       "minimum": 0,
       "maximum": 1
     },
+    "label_over_lit": {
+      "description": "Whether the lit place's label is drawn again over its lit picture (for a lit picture that covers the whole button). Default false.",
+      "type": "boolean"
+    },
     "right_label_dx": {
       "description": "Where a right-hand label starts, from its place's corner; given, it is used in place of right_label_x (for buttons that do not share a column).",
       "$ref": "#/$defs/place"

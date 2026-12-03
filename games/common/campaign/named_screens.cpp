@@ -65,8 +65,19 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name ==
         "docking") // (with a system, the arrival there: the docking, then the cockpit by it)
         return args.system == entt::null ? make_docking() : make_arrival(args.system);
-    if (name == "chart")
-        return make_chart();
+    if (name == "chart") {
+        auto page = make_chart();
+        // (A game's flow may say where leaving the chart goes, as the `chart_left` event: the
+        // original games' say nothing, and the chart is left to what was under it.)
+        if (auto* const chart = dynamic_cast<screens::starmap_screen*>(page.get()))
+            chart->set_leave([this] {
+                entt::entity here = entt::null;
+                for (const auto p : world_.view<player_tag, location>())
+                    here = world_.get<location>(p).system;
+                return raise_flow_event("chart_left", here);
+            });
+        return page;
+    }
     if (name == "system_page") { // (the chart with what it says of the system up)
         auto page = make_chart();
         auto* const chart = dynamic_cast<screens::starmap_screen*>(page.get());

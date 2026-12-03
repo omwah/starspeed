@@ -75,13 +75,14 @@ def main():
     check("system page owner, kind and position", large,
           [page["owner"] + o for o in owners] + [page["status"] + k for k in page["kinds"]] +
           [page["position"] + "999, 999, 999", page["deposits"], page["nothing"]], line_room, 2)
-    check("system page message", large, page["messages"], line_room, 2)
+    check("system page message", large, page["messages"] + page["unvisited"][:1], line_room, 2)
     check("system page deposit", large, [k + page["mined_mark"] for k in page["deposit_kinds"]],
           line_room - 18, 2)
     descriptions = json.load(open(os.path.join(root, "words", "screens.json")))["systems"]
     check("system page description (a line of three)", large, descriptions, desc_w * desc_lines, 2)
     check("system page menu line", large,
-          [page["menu"][0] + o for o in owners] + [page["menu"][1] + o for o in owners] + page["menu"][2:],
+          [page["menu"][0] + o for o in owners + page["unvisited"][1:]] +
+          [page["menu"][1] + o for o in owners + page["unvisited"][1:]] + page["menu"][2:],
           places.SYSTEM["menu"][2] - 4, 2)
     check("system page name", large, names["systems"], 900, 2)
     sp = places.SYSTEM

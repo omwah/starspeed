@@ -144,7 +144,29 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
     can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
     can_mine_ = player() != entt::null && env_.world.get<location>(player()).system == system_;
     make_menu();
-    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 5);
+    menu_.select(first_line());
+}
+
+void system_screen::set_layout(const system_view_layout& layout) {
+    layout_ = layout;
+    make_menu();
+    menu_.select(first_line());
+}
+
+bool system_screen::surveyed() const {
+    return !layout_.hide_unvisited || env_.world.get<star_system_info>(system_).trailer[1] != 0;
+}
+
+bool system_screen::open(int what) const {
+    return surveyed() && (what == 0 ? can_talk_ : what == 1 ? can_trade_ : can_mine_);
+}
+
+int system_screen::first_line() const {
+    for (int what : {0, 1, 2})
+        if (open(what))
+            if (const auto at = std::ranges::find(lines_, what); at != lines_.end())
+                return static_cast<int>(at - lines_.begin());
+    return static_cast<int>(lines_.size()) - 1;
 }
 
 std::string system_screen::word(const std::vector<std::string>& list, std::size_t index,
@@ -158,13 +180,23 @@ std::string system_screen::owner_name(int species) const {
 }
 
 void system_screen::make_menu() {
-    const auto name = owner_name(owner_);
-    menu_.set_items({{word(words_.menu, 0, "TALK TO ") + name, can_talk_},
-                     {word(words_.menu, 1, "TRADE WITH ") + name, can_trade_},
-                     {word(words_.menu, 2, "MINE A DEPOSIT"), can_mine_},
-                     {word(words_.menu, 3, "FLY"), flight_ != nullptr},
-                     {word(words_.menu, 4, "VIEW SHIP"), ships_ != nullptr},
-                     {word(words_.menu, 5, "LEAVE"), true}});
+    // (A system not yet surveyed does not give its owner away on the lines.)
+    const auto name = surveyed() ? owner_name(owner_) : word(words_.unvisited, 1, "?");
+    const std::vector<ui::menu::item> all{
+        {word(words_.menu, 0, "TALK TO ") + name, open(0)},
+        {word(words_.menu, 1, "TRADE WITH ") + name, open(1)},
+        {word(words_.menu, 2, "MINE A DEPOSIT"), open(2)},
+        {word(words_.menu, 3, "FLY"), flight_ != nullptr || leave_ != nullptr},
+        {word(words_.menu, 4, "VIEW SHIP"), ships_ != nullptr},
+        {word(words_.menu, 5, "LEAVE"), true}};
+    std::vector<ui::menu::item> shown;
+    lines_.clear();
+    for (int what = 0; what < 6; ++what)
+        if (std::ranges::find(layout_.left_out, what) == layout_.left_out.end()) {
+            shown.push_back(all[static_cast<std::size_t>(what)]);
+            lines_.push_back(what);
+        }
+    menu_.set_items(std::move(shown));
 }
 
 void system_screen::set_words(const supply::system_page_words& words) {
@@ -284,32 +316,40 @@ screen_action system_screen::update(screen_context& ctx) {
     switch (answer) {
     case ui::menu::result::back:
         return screen_action::pop();
-    case ui::menu::result::chosen:
-        if (menu_.selected() == 0 && can_talk_) {
+    case ui::menu::result::chosen: {
+        const int line = menu_.selected() < static_cast<int>(lines_.size())
+                             ? lines_[static_cast<std::size_t>(menu_.selected())]
+                             : -1;
+        if (line == 0 && open(0)) {
             if (auto next = talk_(owner_)) {
                 talked_ = true;
                 return screen_action::push(std::move(next));
             }
         }
-        if (menu_.selected() == 1 && can_trade_) {
+        if (line == 1 && open(1)) {
             if (auto next = trade_(owner_))
                 return screen_action::push(std::move(next));
         }
-        if (menu_.selected() == 2 && can_mine_) {
+        if (line == 2 && open(2)) {
             mine_next_deposit();
             return screen_action::none();
         }
-        if (menu_.selected() == 3 && flight_) {
+        if (line == 3 && leave_) {
+            if (auto next = leave_())
+                return screen_action::replace(std::move(next));
+        }
+        if (line == 3 && flight_) {
             if (auto next = flight_())
                 return screen_action::push(std::move(next));
         }
-        if (menu_.selected() == 4 && ships_) {
+        if (line == 4 && ships_) {
             if (auto next = ships_())
                 return screen_action::push(std::move(next));
         }
-        if (menu_.selected() == 5)
+        if (line == 5)
             return screen_action::pop();
         return screen_action::none();
+    }
     case ui::menu::result::none:
         break;
     }
@@ -347,16 +387,30 @@ void system_screen::draw(screen_context& ctx) {
 
     // (A page with a picture is in the picture's colours, whichever screen was drawn before it: a
     // page that opens first, such as a loaded game's, would otherwise be drawn in black.)
+    const bool known = surveyed();
     if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
         ui::install_image_palette(r, *picture_);
     r.clear(0, c.background);
-    // (A picture is drawn first, so that nothing the layout puts over it is hidden.)
-    if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
+    // (A picture is drawn first, so that nothing the layout puts over it is hidden; a system the
+    // ship has not been to has none.)
+    if (known && L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
         r.draw_sprite({}, L.picture->area.x, L.picture->area.y, *picture_);
     const int name_w = r.text_width(font, s.name);
     draw_in(std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
             c.highlight);
     ui::draw_frame(r, {}, L.frame, c.frame);
+    if (!known) {
+        // (All that is known of a place the ship has not been to is where it lies.)
+        at(L.position,
+           (words_.position.empty() ? "POSITION: " : words_.position) + std::to_string(s.x) + ", " +
+               std::to_string(s.y) + ", " + std::to_string(s.z),
+           c.dim);
+        if (!words_.unvisited.empty())
+            at(L.message, words_.unvisited[0], c.highlight);
+        menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
+                   L.menu.step > 0 ? L.menu.step : ctx.line_height);
+        return;
+    }
     at(L.owner, (words_.owner.empty() ? "OWNER: " : words_.owner) + owner_name(s.species), c.text);
     // (The kinds of place are listed home, colony, uninhabited.)
     const std::size_t kind_at = s.kind == 2 ? 0 : s.kind == 1 ? 1 : 2;

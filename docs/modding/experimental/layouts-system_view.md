@@ -37,6 +37,8 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `picture` | a picture of the system: the rectangle `x`, `y`, `width`, `height` of the page, and the `folder` of the pack's pictures; see below | none |
 | `description` | the game's line for the system, word-wrapped across `width` units from `x`, `y`, at most `lines` lines (1 to 16, default 1), `step` apart (0: the font's line height); see below | none |
 | `font` | `{"size": "large"}` or `{"size": "small"}`: which of the game's two body fonts the whole page is set in (the large one, or the small lettering of the cockpit's messages) | large |
+| `hide_unvisited` | `true`: a system the ship has not been to (its `visited` mark is not set; arriving sets it, and it is saved) shows only its name, its position and the `unvisited` word of the page's words (at `message`'s place); its owner, kind, deposits, description and picture are not drawn, and its talk, trade and mine lines are dimmed (the owner's name on them is the word's second item, `?` when not given). The flying, looking and leaving lines stay | false: every page shows everything |
+| `menu_without` | a list of menu lines to leave out and close up, of `talk`, `trade`, `mine`, `fly`, `ship` (the line for leaving stays) | none |
 | `colours` | palette entries for `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
 
 **The pointer.** Unless the record has `pointer`, the page has no places for it: its menu is moved through with the keys,
@@ -85,5 +87,6 @@ original games' word. The [schema](../schemas/screen_words.schema.json) lists ev
 | `menu` | up to six: what stands before the owner's name on the talking and trading lines, then the mining, flying, ship and leaving lines | `TALK TO `, `TRADE WITH `, `MINE A DEPOSIT`, `FLY`, `VIEW SHIP`, `LEAVE` |
 | `species_names` (beside `system_page`, in the same file) | up to 64: what every screen of a pack calls the species, from the first alien (species 2) on | `SPECIES n` |
 | `ending` (beside `system_page`, in the same file) | up to 256: the words of the game's own ending pages, one list the game's rules read by place | none |
+| `unvisited` | up to two: what a hidden page says in the place of the facts (when the layout has `hide_unvisited`), then what stands for the owner's name on its talking and trading lines | none, `?` |
 | `descriptions` | up to 256: what the page says of each system under its facts (when the layout has a `description`), by the system's number in its cluster | none |
 | `messages` | up to four: what mining says when it mines, has no pod, has nothing left, and cannot mine here | `MINED TYPE n, n PODS LEFT`, `NO PODS LEFT`, `NOTHING LEFT TO MINE`, `CANNOT MINE HERE` |

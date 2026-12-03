@@ -309,6 +309,18 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                       : place_ == 2                ? sprites_.scroll_down_lit
                       : place_ >= l.first_button() ? sprites_.right_button_lit
                                                    : sprites_.button_lit);
+        // (A lit picture that covers its button would blank the label: it is written again.)
+        if (l.label_over_lit && place_ > l.scroll_count) {
+            if (place_ >= l.first_button()) {
+                const int e = place_ - l.first_button();
+                if (e < right_count_of(n))
+                    label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
+                          at.corner.y + l.right_label_dy,
+                          inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
+            } else if (const int e = place_ - l.first_choice(); e < n.left_count)
+                label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
+                      inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
+        }
         const bool flashes =
             place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);
         if (flashes && red)

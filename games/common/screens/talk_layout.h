@@ -125,6 +125,9 @@ struct talk_layout {
     /// Which of the game's `body` fonts sets the labels: 0, the first (the default), or 1, the
     /// second (the one made for screens drawn a pixel to a unit).
     int label_font = 0;
+    /// Whether the lit place's label is drawn again over its lit picture (for a lit picture that
+    /// covers the whole button; false: the label stays under it, as in the original games).
+    bool label_over_lit = false;
 
     // The lit place's flash, and the scroll arrows' lights.
     point lit_inset; ///< the flash's area within a place, from its left and top

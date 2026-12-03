@@ -119,6 +119,9 @@ public:
     using trade_factory = std::function<std::unique_ptr<screen>(int species)>;
     /// Makes the ship viewer, or null if there are no models.
     using ship_factory = std::function<std::unique_ptr<screen>()>;
+    /// Makes the screen that flying leaves this page for, or null (the page then keeps `flight`'s
+    /// screen over itself, as the original games do).
+    using leave_factory = std::function<std::unique_ptr<screen>()>;
     /// Makes the fight with `species` at this system (opened by its conversation), or null.
     using fight_factory = std::function<std::unique_ptr<screen>(int species, entt::entity system)>;
     system_screen(environment env, entt::entity system, talk_factory talk,
@@ -127,6 +130,8 @@ public:
     /// What mines a deposit, in place of `survey::mine_into`.
     using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
     void set_miner(miner by) { miner_ = std::move(by); }
+    /// Flying takes the page's place with the screen `leave` makes, when it makes one.
+    void set_fly_leaves(leave_factory leave) { leave_ = std::move(leave); }
     /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
     void set_starting_pods(int pods) { starting_pods_ = pods; }
     /// The game's own kinds of deposit: what one pod of each gives the hold (an item's number, or
@@ -139,7 +144,7 @@ public:
     /// Called when a deposit of this type has been mined here.
     void set_mined(std::function<void(int type)> mined) { mined_ = std::move(mined); }
     /// Lays the page out by `layout` (the original games' by default).
-    void set_layout(const system_view_layout& layout) { layout_ = layout; }
+    void set_layout(const system_view_layout& layout);
     const system_view_layout& layout_record() const { return layout_; }
     /// The picture of this system, drawn where the layout's `picture` puts it (null: none).
     void set_picture(std::shared_ptr<const content::image> picture) {
@@ -170,6 +175,9 @@ private:
     talk_factory talk_;
     trade_factory trade_;
     ship_factory ships_, flight_;
+    leave_factory leave_;
+    std::vector<int>
+        lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave
     fight_factory fight_;
     miner miner_;
     int starting_pods_ = survey::starting_pods;
@@ -191,6 +199,13 @@ private:
     std::string owner_name(int species) const;
     /// The menu's lines, from the words and what can be done here.
     void make_menu();
+    /// Whether the page shows this system's facts and offers its talk, trade and mining: a layout
+    /// that hides what the ship has not been to hides it until the ship has arrived.
+    bool surveyed() const;
+    /// Whether line `what` (0 talk, 1 trade, 2 mine) is open now.
+    bool open(int what) const;
+    /// The line the cursor starts on.
+    int first_line() const;
     entt::entity player() const;
     void mine_next_deposit();
     /// The line of the menu the pointer's places hold (`x`, `y` in units) of the page, if any.

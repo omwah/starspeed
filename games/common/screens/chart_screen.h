@@ -99,6 +99,9 @@ public:
     void show_information(entt::entity system);
     /// Asked on each tick: when it says yes the chart closes (it was over a fight that is leaving).
     void set_close_when(std::function<bool()> when) { close_when_ = std::move(when); }
+    /// Where leaving the chart goes: the screen `leave` makes takes the chart's place; when it
+    /// makes none (or this is not set) the chart is popped, as the original games' is.
+    void set_leave(std::function<std::unique_ptr<screen>()> leave) { leave_ = std::move(leave); }
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
@@ -160,6 +163,7 @@ private:
     travel_fn travel_, emergency_;
     mine_fn mine_;
     std::function<bool()> close_when_;
+    std::function<std::unique_ptr<screen>()> leave_;
     std::function<state()> state_;
     std::function<int(entt::entity)> fuel_cost_;
     std::optional<assets> assets_;

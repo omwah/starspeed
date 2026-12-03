@@ -277,6 +277,10 @@ def system_view():
         "pointer": True,
         "colours": {"background": BLACK, "text": TEXT, "dim": DIM, "highlight": MARK,
                     "highlight_text": BLACK, "frame": SIGNAL},
+        # (A place the tug has not been to shows only where it lies; the ship is looked at from the
+        # cockpit's own screens, not from a place.)
+        "hide_unvisited": True,
+        "menu_without": ["ship"],
         "picture": {"x": s["picture"][0], "y": s["picture"][1], "width": s["picture"][2],
                     "height": s["picture"][3], "folder": s["picture_folder"]},
         "description": {"x": d(dx), "y": d(dy), "width": d(dw), "lines": dl, "step": d(dstep)},
@@ -423,6 +427,7 @@ def talk():
         "label_colour": 16,
         "label_shadow": BLACK,
         "lit_inset": [4, 4],
+        "label_over_lit": True,
         "choice_colour": colours["choice_colour"],
         "choice_flash": colours["choice_flash"],
         "arrow_colour": colours["arrow_colour"],

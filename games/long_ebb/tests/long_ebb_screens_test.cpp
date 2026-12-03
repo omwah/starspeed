@@ -178,6 +178,8 @@ TEST(long_ebb_screens, a_system_page_that_opens_before_any_other_is_drawn_still_
     ASSERT_TRUE(game.begin());
     // (The page comes first on the screen, as a game that is loaded may have it: nothing drawn
     // before it has set the colours it is drawn in.)
+    // (A game that is loaded has the place it was left at, which the tug has been to.)
+    game.run.game->world().get<games::star_system_info>(game.system(1)).trailer[1] = 1;
     games::hooks::screen_args args;
     args.system = game.system(1);
     auto page = game.run.game->make_named("system_view", args);
