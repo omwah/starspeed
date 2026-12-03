@@ -495,6 +495,7 @@ public:
         return make_software_painter(trig, meshes_);
     }
     bool wants_gpu() const override { return true; }
+    bool draws_meshes() const override { return static_cast<bool>(meshes_); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_ = std::move(gpu); }
 
 private:

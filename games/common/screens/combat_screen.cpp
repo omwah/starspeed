@@ -1251,7 +1251,25 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
-    painter_->begin(scene_view_, {pixels, stride});
+    present::paint_target target{pixels, stride};
+    // (A presentation that draws meshes has them drawn on a layer of the picture's pixels, which
+    // is put over the cockpit's picture where the view is: only the view the pilot flies in has it.)
+    const auto* const drawing = assets_.player.presentation;
+    if (drawing && drawing->draws_meshes() && pixels == compositor_.picture().data()) {
+        const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));
+        mesh_layer_.width = assets_.layout.space.width * per_unit;
+        mesh_layer_.height = assets_.layout.space.height * per_unit;
+        mesh_layer_.format = content::pixel_format::rgba8;
+        mesh_layer_.pixels.assign(static_cast<std::size_t>(mesh_layer_.width) *
+                                      static_cast<std::size_t>(mesh_layer_.height) * 4,
+                                  0);
+        target.rgba = mesh_layer_.pixels.data();
+        target.width = mesh_layer_.width;
+        target.height = mesh_layer_.height;
+        target.per_unit = per_unit;
+        mesh_layer_ready_ = true;
+    }
+    painter_->begin(scene_view_, target);
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
         const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
@@ -1613,6 +1631,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_target_model();
     draw_doors();
     compositor_.show(r);
+    // The meshes of the view go over the picture, under the sight and the displays.
+    if (std::exchange(mesh_layer_ready_, false))
+        r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     // The sight.
     // (While the bay's doors open and the refit line is up the sight and the radar are not yet
     // drawn, nor are they while the spindrive runs.)

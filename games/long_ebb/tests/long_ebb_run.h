@@ -119,7 +119,7 @@ struct long_ebb_run {
             return ::testing::AssertionFailure() << systems.error().message;
         if (auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded)
             return ::testing::AssertionFailure() << loaded.error().message;
-        games::pack::apply_display(host->services(), *manifest);
+        games::pack::apply_display(host->services(), *manifest, &files);
         auto loaded = games::pack::load_pack(files, *manifest, saves_, host->random());
         if (!loaded)
             return ::testing::AssertionFailure() << loaded.error().message;

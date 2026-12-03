@@ -7,8 +7,12 @@
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/trade_page_record.h"
+#include "games/common/supply/mesh_content.h"
+#include "formats/modern/gltf_read.h"
 
 #include <algorithm>
+#include <cctype>
+#include <map>
 #include <filesystem>
 #include <iterator>
 #include <memory>
@@ -119,14 +123,72 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     return {};
 }
 
-void apply_display(ext::registry& services, const pack_manifest& manifest) {
+namespace {
+
+/// The meshes of a pack's model sets, read the first time a screen draws one: a set is
+/// `models/<set>.json` and the glTF files it lists. A set that is missing or bad draws nothing.
+class pack_meshes {
+public:
+    explicit pack_meshes(const vfs::vfs* files) : files_(files) {}
+
+    /// The mesh a model reference names, or null.
+    const present::mesh_model* find(const present::model_ref& ref) {
+        auto at = sets_.find(ref.catalog);
+        if (at == sets_.end())
+            at = sets_.emplace(std::string(ref.catalog), load(ref.catalog)).first;
+        const auto& models = at->second;
+        return ref.object >= 0 && static_cast<std::size_t>(ref.object) < models.size()
+                   ? &models[static_cast<std::size_t>(ref.object)]
+                   : nullptr;
+    }
+
+private:
+    /// The meshes of the set `name`, in its list's order (none when it cannot be read).
+    std::vector<present::mesh_model> load(std::string_view name) const {
+        std::vector<present::mesh_model> models;
+        const bool plain = !name.empty() && name.size() <= 64 && name.front() != '.' &&
+                           std::ranges::all_of(name, [](char c) {
+                               return std::isalnum(static_cast<unsigned char>(c)) || c == '.' ||
+                                      c == '-' || c == '_';
+                           });
+        if (!files_ || !plain)
+            return models;
+        const std::string path = "models/" + std::string(name) + ".json";
+        const auto text = files_->read(path);
+        if (!text)
+            return models;
+        const auto list = supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
+        if (!list)
+            return models;
+        for (const auto& entry : list->entries) {
+            const auto file = files_->read("models/" + entry.file);
+            auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
+            if (!model)
+                return {};
+            models.push_back(present::make_mesh_model(*model, entry.scale));
+        }
+        return models;
+    }
+
+    const vfs::vfs* files_;
+    std::map<std::string, std::vector<present::mesh_model>, std::less<>> sets_;
+};
+
+} // namespace
+
+void apply_display(ext::registry& services, const pack_manifest& manifest,
+                   const vfs::vfs* files) {
     if (!manifest.display || !manifest.display->truecolour)
         return;
     const auto shown = *manifest.display;
+    auto meshes = std::make_shared<pack_meshes>(files);
     services.decorate<present::presentation>(
         "starspeed.display",
-        [shown](std::unique_ptr<present::presentation>) -> std::unique_ptr<present::presentation> {
-            return present::make_framed_presentation(shown.width, shown.height, {});
+        [shown, meshes](std::unique_ptr<present::presentation>)
+            -> std::unique_ptr<present::presentation> {
+            return present::make_framed_presentation(
+                shown.width, shown.height,
+                [meshes](const present::model_ref& ref) { return meshes->find(ref); });
         });
 }
 

@@ -378,6 +378,9 @@ void campaign::load_ship_assets() {
                       static_cast<std::uint16_t>(boxes->base + fights_part().hit_box_table));
     if (tables.weapons)
         fights_part().weapon_stats = tables.weapons;
+    else if (!data().fight_shape.launch_types.empty()) // (a game's own kinds of launched craft)
+        fights_part().weapon_stats =
+            std::make_shared<const combat::weapon_stats>(data().fight_shape.launch_types);
     // The numbers species are built from (their makers build them when a fight is made).
     fights_part().species_files = tables.species.data;
     fights_part().fight_ready = tables.species.fights;

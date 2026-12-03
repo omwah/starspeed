@@ -6,6 +6,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_manifest.h"
+#include "vfs/vfs.h"
 
 #include <filesystem>
 #include <memory>
@@ -59,7 +60,10 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 /// whose picture is `width` x `height` pixels, each screen at the whole pixels to a unit that fill
 /// it. Without `truecolour` (or without a `[display]`) the presentation is left as the game's
 /// modules made it. Call once the modules have loaded.
-void apply_display(ext::registry& services, const pack_manifest& manifest);
+/// With `files` (which must outlive the game) the meshes the pack lists in `models/<set>.json` are
+/// drawn where its screens draw a model of that set.
+void apply_display(ext::registry& services, const pack_manifest& manifest,
+                   const vfs::vfs* files = nullptr);
 
 /// The file of a pack that names its sounds, at its top.
 inline constexpr std::string_view cues_file = "cues.json";

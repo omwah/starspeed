@@ -979,6 +979,11 @@ private:
     ship_palette palette_;
     present::view3d scene_view_; ///< how the scene is looked at
     std::unique_ptr<present::model_painter> painter_;
+    /// The meshes of the view, on a layer of the picture's pixels that is put over the cockpit's
+    /// picture once it is shown (a presentation that draws meshes has it; the view's pixels are
+    /// transparent where nothing is drawn).
+    content::image mesh_layer_;
+    bool mesh_layer_ready_ = false;
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together

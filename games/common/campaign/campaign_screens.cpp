@@ -93,6 +93,9 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
     if (!models)
         return std::nullopt;
     auto palette = fleet_palette(fleet_stem(species, level));
+    // (A fleet that has no colours of its own is drawn in the ship's: a game's meshes share its palette.)
+    if (!palette && ship_part().ship_assets)
+        palette = ship_part().ship_assets->palette;
     if (!palette)
         return std::nullopt;
     return screens::ship_view_screen::fleet{models, *palette};

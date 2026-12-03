@@ -287,6 +287,9 @@ public:
         if (!boxes)
             return std::unexpected(boxes.error());
         ships_.hit_boxes.emplace().listed = std::move(*boxes);
+        // (A pack that lists the boxes shots are tested against has fights: its species' ships are
+        // its scripts'.)
+        ships_.species.fights = true;
         return {};
     }
     /// Reads the star chart's layout record, `layouts/chart.json`, if the pack gives one (the
@@ -510,8 +513,19 @@ public:
         }
         return std::shared_ptr<const supply::mesh_set>(std::move(set));
     }
+    /// The colours of a pack's models: the palette its cockpit's picture carries (a pack's pictures
+    /// share one palette, and its meshes are coloured by entries of it).
     std::optional<formats::palette_range> colours(std::string_view) const override {
-        return std::nullopt;
+        if (cockpit_.picture.empty())
+            return std::nullopt;
+        const auto shown = picture(cockpit_.picture);
+        if (!shown || !shown->pal)
+            return std::nullopt;
+        formats::palette_range range;
+        range.first = shown->pal_first;
+        range.last = shown->pal_last;
+        range.colors = *shown->pal;
+        return range;
     }
 
     core::result<std::vector<content::font>> fonts(std::string_view name) const override {

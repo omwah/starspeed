@@ -606,7 +606,7 @@ int launch(int argc, char** argv) {
     }
     // (What the game says of how it is drawn: its own presentation, if it names one.)
     if (pack_manifest)
-        games::pack::apply_display((*host)->services(), *pack_manifest);
+        games::pack::apply_display((*host)->services(), *pack_manifest, &files);
     for (const auto& line : (*host)->notices())
         std::fprintf(stderr, "%s\n", line.c_str());
     for (const auto& id : (*host)->skipped())
