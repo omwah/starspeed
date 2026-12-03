@@ -14,6 +14,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_talk.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -154,12 +155,33 @@ public:
     hooks::ending_outcome outcome(hooks::campaign_view&) override { return {}; }
 };
 
-/// The campaign goes where it goes when no one says otherwise.
+/// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
+/// the tug lies) and, when that talk is over, the chart; each arrival shows the page of the system.
+/// Everything else goes where the campaign takes it.
 class ebb_game_flow final : public hooks::game_flow {
 public:
-    std::optional<hooks::flow_step> next(hooks::campaign_view&, const hooks::flow_event&) override {
+    std::optional<hooks::flow_step> next(hooks::campaign_view& view,
+                                         const hooks::flow_event& event) override {
+        using kind = hooks::flow_event::kind;
+        if (event.what == kind::game_started) {
+            const int warden = view.species_of("warden");
+            if (warden == hooks::no_species)
+                return std::nullopt;
+            opening_ = true;
+            hooks::flow_step step{"talk", {}};
+            step.args.numbers.emplace("species", warden);
+            return step;
+        }
+        // (The first talk is over: the chart, not the menu the new game was started from.)
+        if (event.what == kind::talk_ended && std::exchange(opening_, false))
+            return hooks::flow_step{"chart", {}};
+        if (event.what == kind::arrived && event.system != entt::null)
+            return hooks::flow_step{"system_page", {{}, {}, event.system}};
         return std::nullopt;
     }
+
+private:
+    bool opening_ = false; ///< the talk a new game opened is the one open
 };
 
 /// What time and arrival do to the world: nothing is refilled by visiting home, and the escape pod
@@ -189,67 +211,6 @@ public:
         trip.days = 0;
         trip.armour = 0;
         return trip;
-    }
-};
-
-/// Where the tug is, for the conversations' variables: the day (the game's own `mod.long-ebb.day`
-/// is the one source, kept by the scripts as legs are flown and by the pod rule; `ebb.day` is a
-/// copy of it for the graphs), `ebb.place` (0 away from every system, else the system's number plus
-/// one), `ebb.drowned` (1 when the system has drowned: its field `drowns_on` is not past), and for
-/// each item `have.<id>` (the hold's and the working fitted parts').
-void tell_where(hooks::campaign_view& view, hooks::variable_map& vars) {
-    const auto day_at = vars.find(day_variable);
-    const std::int64_t day = day_at == vars.end() ? 0 : day_at->second;
-    vars["ebb.day"] = day;
-    std::int64_t place = 0, drowned = 0;
-    auto& world = view.world();
-    for (const auto player : world.view<player_tag, location>()) {
-        const auto at = world.get<location>(player).system;
-        const auto* const info = world.valid(at) ? world.try_get<star_system_info>(at) : nullptr;
-        if (!info)
-            continue;
-        place = info->index + 1;
-        if (const auto* const fields = world.try_get<system_fields>(at))
-            if (const auto found = fields->values.find("drowns_on");
-                found != fields->values.end() && found->second > 0 && day >= found->second)
-                drowned = 1;
-    }
-    vars["ebb.place"] = place;
-    vars["ebb.drowned"] = drowned;
-    const auto& items = *view.data().items;
-    const auto* const ship = view.player_model().declared();
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        const auto& id = items.at(static_cast<int>(i)).id;
-        vars["have." + id] =
-            view.cargo().count(static_cast<int>(i)) + (ship ? working_of(*ship, id) : 0);
-    }
-}
-
-/// The conversations' actions that open the trade page (`trade` and `trade_special:<table>`, the
-/// table one of `talk_prices.json`) and that say where the tug is (`ebb:where`; it is also done as
-/// each conversation opens, before its first words are read). The game's other actions are
-/// written with its conversations.
-class ebb_talk_actions final : public hooks::talk_actions {
-public:
-    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
-        hooks::talk_result result;
-        if (call.name == "ebb" && call.arg == "where") {
-            result.handled = true;
-            tell_where(view, *call.vars);
-        } else if (call.name == "trade") {
-            result.handled = true;
-            result.follow_up = "trade";
-        } else if (call.name == "trade_special" && !call.arg.empty()) {
-            result.handled = true;
-            result.follow_up = "trade_special:" + call.arg;
-        }
-        return result;
-    }
-    void opened(hooks::campaign_view& view, hooks::species_number) override {
-        tell_where(view, view.vars());
-    }
-    std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
-        return {};
     }
 };
 
@@ -320,7 +281,8 @@ void replace_rules(hooks::mod_host& host) {
     replace<hooks::port_pages, ebb_port_pages>(host);
     replace<hooks::menu_lines, ebb_menu_lines>(host);
     replace<hooks::page_keys, ebb_page_keys>(host);
-    replace<hooks::talk_actions, ebb_talk_actions>(host);
+    host.context().decorate<hooks::talk_actions>(
+        [](std::unique_ptr<hooks::talk_actions>) { return make_talk_actions(); });
 }
 
 } // namespace starspeed::games::long_ebb

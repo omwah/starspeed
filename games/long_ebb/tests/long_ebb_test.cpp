@@ -77,8 +77,11 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
     const auto menu_hash = walk.picture_hash();
     EXPECT_EQ(run.session->draw().width, 1920);
 
-    // New game, its first line: the chart, in the same frame, listing the seven systems.
+    // New game, its first line: the Warden's talk, and when it is left the chart, in the same
+    // frame, listing the seven systems.
     ASSERT_TRUE(press(walk, "key:return"));
+    EXPECT_EQ(walk.screen_name(), "talk");
+    ASSERT_TRUE(leave_the_talk(walk, *run.session));
     EXPECT_EQ(walk.screen_name(), "chart");
     EXPECT_NE(walk.picture_hash(), menu_hash);
     const auto& chart = run.session->draw();

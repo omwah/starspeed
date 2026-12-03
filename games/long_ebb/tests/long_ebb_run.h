@@ -14,6 +14,7 @@
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
@@ -157,6 +158,29 @@ inline bool through_the_title(games::headless_run& walk) {
         if (!press(walk, "key:space"))
             return false;
     return walk.screen_name() == "main_menu";
+}
+
+/// Ends the conversation on top of the session by taking the last option of each state it comes to
+/// (the way out), until the screen is not a conversation.
+inline bool leave_the_talk(games::headless_run& walk, games::session& session) {
+    for (int step = 0; step < 80; ++step) {
+        auto* const talk =
+            dynamic_cast<games::screens::conversation_screen*>(session.screens().top());
+        if (!talk)
+            return true;
+        const auto* const state = talk->runner().current();
+        const std::size_t count = !state
+                                      ? 0
+                                      : (state->continue_to.empty()
+                                             ? talk->runner().lines().size() + state->choices.size()
+                                             : 1);
+        if (count == 0)
+            return false;
+        talk->pick(count - 1);
+        if (!walk.run_ticks(6))
+            return false;
+    }
+    return false;
 }
 
 /// A fresh folder for a test's saved games.

@@ -1,0 +1,653 @@
+// The four conversations of The Long Ebb: the layout and the files they are drawn from, the four
+// graphs read by the engine's own reader and walked from their starts to every end, the actions
+// that take parts and fuel out of the tug, and the talks run in the game: opened by a new game,
+// handing over to the trade page, and saved in the middle.
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/combat/ship_model.h"
+#include "games/common/dialog/dialog.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/talk_actions.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/common/supply/dialogue_json.h"
+#include "games/common/supply/talk_layout_json.h"
+#include "games/common/trade/trade_components.h"
+#include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_talk.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+using nlohmann::json;
+using vars_map = std::map<std::string, std::int64_t>;
+
+/// A file of the game, as text.
+std::string text_of(const std::string& path) {
+    std::ifstream in(game_dir + "/" + path, std::ios::binary);
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
+
+json json_of(const std::string& path) {
+    return json::parse(text_of(path));
+}
+
+/// The four speakers: their number and name.
+struct speaker {
+    int number;
+    const char* name;
+};
+constexpr std::array<speaker, 4> speakers{
+    {{2, "vellid"}, {3, "orrow"}, {4, "sesh"}, {5, "warden"}}};
+
+/// One conversation as the game reads it: its graph by the engine's own reader, and its words.
+struct talk_files {
+    games::dialog::conversation graph;
+    formats::dialog_bin words;
+};
+
+talk_files read_talk(const char* name) {
+    talk_files out;
+    auto graph =
+        games::dialog::parse_conversation(json_of(std::string("dialog/") + name + ".json"));
+    EXPECT_TRUE(graph) << name << ": " << (graph ? "" : graph.error().message);
+    if (graph)
+        out.graph = std::move(*graph);
+    formats::dialog_limits limits;
+    limits.left = 5;
+    limits.right = 2;
+    auto words = games::supply::read_dialogue_json(text_of(std::string("words/") + name + ".json"),
+                                                   std::string("words/") + name + ".json", limits);
+    EXPECT_TRUE(words) << name << ": " << (words ? "" : words.error().message);
+    if (words)
+        out.words = std::move(*words);
+    return out;
+}
+
+/// How many options a state offers now: its lines that hold, then its buttons.
+std::size_t option_count(const games::dialog::conversation_runner& runner) {
+    const auto* state = runner.current();
+    if (!state)
+        return 0;
+    if (!state->continue_to.empty())
+        return 1;
+    return runner.lines().size() + state->choices.size();
+}
+
+/// What the game's own actions do to the variables a graph reads: the stand-in the walks run on.
+void apply_action(vars_map& vars, const std::string& action) {
+    const auto colon = action.find(':');
+    if (action.substr(0, colon) != "ebb" || colon == std::string::npos)
+        return;
+    std::vector<std::string> parts;
+    std::stringstream in(action.substr(colon + 1));
+    for (std::string part; std::getline(in, part, ':');)
+        parts.push_back(part);
+    if (parts[0] == "give" || parts[0] == "gift") {
+        auto& have = vars["have." + parts[1]];
+        have = std::max<std::int64_t>(0, have + (parts[0] == "give" ? -1 : 1) *
+                                                    static_cast<std::int64_t>(std::stoi(parts[2])));
+    } else if (parts[0] == "toll_part") {
+        vars["have.spares"] = std::max<std::int64_t>(0, vars["have.spares"] - 1);
+    } else if (parts[0] == "treaty") {
+        vars["species." + parts[1] + ".treaty"] = std::stoi(parts[2]);
+    } else if (parts[0] == "attack") {
+        vars["hostile"] = 2;
+    } else if (parts[0] == "peace") {
+        vars["hostile"] = 0;
+    }
+}
+
+/// The starting situations a graph is walked from: each place the talk can be, poor and rich, and
+/// each variable a condition of the graph reads set to each value it is compared with.
+std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
+    std::set<std::pair<std::string, std::int64_t>> asked;
+    const auto note = [&](const std::vector<games::dialog::condition>& when) {
+        for (const auto& c : when)
+            if (c.other.empty()) {
+                asked.insert({c.variable, c.value});
+                asked.insert({c.variable, c.value + 1});
+            }
+    };
+    for (const auto& rule : graph.start)
+        note(rule.when);
+    for (const auto& rule : graph.on_end)
+        note(rule.when);
+    for (const auto& [id, state] : graph.states) {
+        for (const auto& branch : state.branches)
+            note(branch.when);
+        for (const auto& line : state.list)
+            note(line.when);
+    }
+    std::vector<vars_map> bases;
+    for (const int place : {0, 1, 2, 3, 4, 5, 6, 7})
+        for (const int rich : {0, 3}) {
+            vars_map v{{"ebb.place", place},
+                       {"have.spares", rich},
+                       {"species.2.standing", 4},
+                       {"species.3.standing", 16},
+                       {"species.4.standing", 10}};
+            for (const char* item : {"ballast_ice", "tide_chart", "keel_weld", "wake_line",
+                                     "berth_chit", "plating", "star_compass"})
+                v[std::string("have.") + item] = rich;
+            bases.push_back(v);
+        }
+    std::vector<vars_map> out = bases;
+    // (And each base with the flags the graph asks about set at random, the treaties too: a fixed
+    // run of numbers, so the walk is the same each time.)
+    std::uint32_t seed = 12345;
+    for (const auto& base : bases)
+        for (int round = 0; round < 12; ++round) {
+            auto v = base;
+            for (const auto& [name, value] : asked) {
+                seed = seed * 1664525u + 1013904223u;
+                if (!name.starts_with("have.") && name != "ebb.place" &&
+                    !name.ends_with(".standing"))
+                    v[name] = (seed >> 16) & 1;
+            }
+            out.push_back(std::move(v));
+        }
+    for (const auto& base : {bases.front(), bases[1], bases[3], bases.back()})
+        for (const auto& [name, value] : asked) {
+            if (name.starts_with("have.") || name == "ebb.place")
+                continue;
+            auto v = base;
+            v[name] = value;
+            out.push_back(std::move(v));
+        }
+    return out;
+}
+
+/// What a search of a graph found.
+struct exploration {
+    std::set<std::string> stopped_at; ///< the states that were waiting for a choice
+    std::set<std::string> dead_ends;  ///< states that offered nothing
+    std::size_t ends = 0;             ///< talks that finished
+    bool bounded = false;             ///< the search stopped at its limit
+};
+
+/// Walks `graph` by every path of choices from every start, with each action doing what the game's
+/// code does to the variables.
+exploration explore(const games::dialog::conversation& graph, const std::vector<vars_map>& starts) {
+    exploration found;
+    constexpr std::size_t limit = 40000;
+    struct node {
+        std::size_t start;
+        std::vector<std::size_t> path;
+    };
+    std::vector<node> queue;
+    std::set<std::pair<std::size_t, std::string>> seen;
+    // Replays a path and says where it ends (with the values), and how many options it offers.
+    const auto replay = [&](const node& n, std::size_t& options) -> std::optional<std::string> {
+        vars_map vars = starts[n.start];
+        games::dialog::conversation_runner runner(
+            graph, vars, [&](const std::string& action, vars_map& v) { apply_action(v, action); });
+        for (const auto at : n.path)
+            if (runner.finished() || !runner.choose(at))
+                return std::nullopt;
+        options = option_count(runner);
+        if (runner.finished())
+            return "$finished";
+        found.stopped_at.insert(runner.current()->id);
+        std::string text = runner.current()->id + "|";
+        for (auto& [k, v] : vars)
+            text +=
+                k + "=" +
+                std::to_string(k.ends_with(".standing") ? std::clamp<std::int64_t>(v, 0, 24) : v) +
+                ",";
+        return text;
+    };
+    const auto visit = [&](node n) {
+        std::size_t options = 0;
+        const auto where = replay(n, options);
+        if (!where || !seen.insert({n.start, *where}).second)
+            return;
+        if (*where == "$finished") {
+            ++found.ends;
+            return;
+        }
+        if (options == 0)
+            found.dead_ends.insert(where->substr(0, where->find('|')));
+        if (queue.size() >= limit) {
+            found.bounded = true;
+            return;
+        }
+        queue.push_back(std::move(n));
+    };
+    for (std::size_t s = 0; s < starts.size(); ++s)
+        visit({s, {}});
+    for (std::size_t head = 0; head < queue.size(); ++head) {
+        const node here = queue[head];
+        std::size_t options = 0;
+        (void)replay(here, options);
+        for (std::size_t option = 0; option < options; ++option) {
+            node next = here;
+            next.path.push_back(option);
+            visit(std::move(next));
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------- the layout and the files
+
+TEST(long_ebb_talk, the_layout_is_read_by_the_engine_and_written_back_the_same) {
+    const auto layout =
+        games::supply::talk_layout_from_json(json_of("layouts/talk.json"), "layouts/talk.json");
+    ASSERT_TRUE(layout) << layout.error().message;
+    EXPECT_EQ(layout->buttons_picture, "talk_buttons");
+    EXPECT_TRUE(layout->right_button_cut && layout->right_button_lit_cut);
+    const auto again =
+        games::supply::talk_layout_from_json(games::supply::talk_layout_to_json(*layout), "again");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(games::supply::talk_layout_to_json(*again),
+              games::supply::talk_layout_to_json(*layout));
+}
+
+TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other) {
+    const auto index = json_of("dialog/conversations.json");
+    ASSERT_EQ(index.size(), 4u);
+    std::set<int> numbers;
+    for (const auto& entry : index) {
+        const int species = entry.at("species");
+        const std::string name = entry.at("graph");
+        const auto it =
+            std::ranges::find_if(speakers, [&](const speaker& s) { return s.number == species; });
+        ASSERT_NE(it, speakers.end());
+        EXPECT_EQ(name, it->name);
+        EXPECT_EQ(entry.at("bin"), "words/" + name + ".json");
+        const auto speaker_scene = json_of("scenes/" + std::string(entry.at("pan")) + ".json");
+        EXPECT_EQ(speaker_scene.at("kind"), "speaker");
+        EXPECT_EQ(speaker_scene.at("species"), species);
+        EXPECT_EQ(speaker_scene.at("terrain"), entry.at("terrain")) << name;
+        const auto terrain = json_of("scenes/" + std::string(entry.at("terrain")) + ".json");
+        EXPECT_EQ(terrain.at("kind"), "terrain");
+        EXPECT_TRUE(numbers.insert(entry.at("terrain_number").get<int>()).second)
+            << "each terrain has a number of its own";
+    }
+}
+
+TEST(long_ebb_talk, the_talk_faces_draw_the_mark_of_a_figure_as_nothing) {
+    const auto fonts = json_of("fonts/talk.json");
+    ASSERT_EQ(fonts.size(), 4u);
+    for (const auto& face : fonts)
+        EXPECT_EQ(
+            face.at("widths")[static_cast<std::size_t>('[' - face.at("first_char").get<int>())], 0)
+            << face.at("atlas");
+}
+
+// ---------------------------------------------------------------- the graphs
+
+TEST(long_ebb_talk, each_graph_is_read_by_the_engine_and_names_nodes_its_words_have) {
+    for (const auto& who : speakers) {
+        const auto read = read_talk(who.name);
+        EXPECT_EQ(read.graph.bin, std::string("words/") + who.name + ".json");
+        for (const int node : games::dialog::conversation_runner::nodes_used(read.graph))
+            EXPECT_LT(static_cast<std::size_t>(node), read.words.nodes.size()) << who.name;
+        for (const auto& [id, state] : read.graph.states) {
+            if (state.node < 0)
+                continue;
+            EXPECT_LE(state.choices.size(), 2u) << who.name << " " << id;
+            EXPECT_LE(state.list.size(), 8u) << who.name << " " << id;
+        }
+        EXPECT_EQ(read.graph.on_start_actions, std::vector<std::string>{"ebb:where"}) << who.name;
+        ASSERT_FALSE(read.graph.on_end.empty());
+        EXPECT_EQ(read.graph.on_end.back().actions, std::vector<std::string>{"ebb:settle"})
+            << who.name;
+    }
+}
+
+TEST(long_ebb_talk, every_state_that_speaks_is_reached_and_no_talk_stops_without_a_choice) {
+    for (const auto& who : speakers) {
+        const auto read = read_talk(who.name);
+        const auto found = explore(read.graph, starts_of(read.graph));
+        EXPECT_TRUE(found.dead_ends.empty())
+            << who.name << ": a dead end at " << *found.dead_ends.begin();
+        EXPECT_GT(found.ends, 0u) << who.name << ": no talk ends";
+        for (const auto& [id, state] : read.graph.states)
+            if (state.node >= 0)
+                EXPECT_TRUE(found.stopped_at.contains(id))
+                    << who.name << " never stops at " << id << (found.bounded ? " (bounded)" : "");
+    }
+}
+
+// ---------------------------------------------------------------- the talks in the game
+
+namespace {
+
+/// The game started to a new game, on its first screen.
+struct talk_game {
+    explicit talk_game(const char* saves) : run(fresh_dir(saves)) {}
+
+    /// Starts the game and presses New game.
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        if (!press(*walk, "key:return"))
+            return ::testing::AssertionFailure() << "a new game does not start";
+        return ::testing::AssertionSuccess();
+    }
+    /// The conversation on top of the stack (null: the top is another screen).
+    games::screens::conversation_screen* talk() {
+        return dynamic_cast<games::screens::conversation_screen*>(run.session->screens().top());
+    }
+    /// Takes the talk to its end by the last option each state offers.
+    void leave_talk() {
+        for (int step = 0; step < 60 && talk(); ++step) {
+            const auto count = option_count(talk()->runner());
+            if (count == 0)
+                break;
+            talk()->pick(count - 1);
+            walk->run_ticks(6);
+        }
+    }
+    games::common::campaign_view_adapter view() {
+        return games::common::campaign_view_adapter(*run.game);
+    }
+    template <class Service> Service& service() const {
+        return *ext::service_ref<Service>(run.host->services());
+    }
+
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+/// A talk with a species, opened as a system's page opens it (null: it does not open).
+games::screens::conversation_screen* open_talk(talk_game& game, int species) {
+    games::hooks::screen_args args;
+    args.numbers["species"] = species;
+    auto screen = game.run.game->make_named("talk", args);
+    auto* const talk = dynamic_cast<games::screens::conversation_screen*>(screen.get());
+    if (talk) {
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(4);
+    }
+    return talk;
+}
+
+/// Runs one of the game's actions as a talk with `species` would.
+games::hooks::talk_result act(talk_game& game, int species, const std::string& name,
+                              const std::string& arg) {
+    auto view = game.view();
+    games::hooks::talk_call call;
+    call.species = species;
+    call.name = name;
+    call.arg = arg;
+    call.vars = &view.vars();
+    return game.service<games::hooks::talk_actions>().run(view, call);
+}
+
+} // namespace
+
+TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_talk) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_new_game");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.walk->screen_name(), "talk");
+    ASSERT_NE(game.talk(), nullptr);
+    game.walk->run_ticks(6);
+    const auto& picture = game.walk->picture();
+    EXPECT_EQ(picture.width, 1920);
+    EXPECT_EQ(picture.height, 1080);
+    // A picture to look at, written only where a person asks for it.
+    if (const char* file = std::getenv("EBB_TALK_PREVIEW")) {
+        if (const auto png = formats::encode_png(picture))
+            std::ofstream(file, std::ios::binary)
+                .write(reinterpret_cast<const char*>(png->data()),
+                       static_cast<std::streamsize>(png->size()));
+    }
+    EXPECT_GT(option_count(game.talk()->runner()), 0u);
+    game.leave_talk();
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "not the menu the new game was started from";
+    EXPECT_EQ(game.view().vars()["species.5.met"], 1);
+}
+
+TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_different) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_scenes");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    std::set<std::uint64_t> pictures;
+    for (const auto& who : speakers) {
+        ASSERT_NE(open_talk(game, who.number), nullptr) << who.name << ": the talk does not open";
+        pictures.insert(game.walk->picture_hash());
+        game.leave_talk();
+    }
+    EXPECT_EQ(pictures.size(), 4u) << "four scenes, four pictures";
+}
+
+TEST(long_ebb_talk, a_talk_names_the_trade_page_and_the_offers_table_is_the_games) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_trade");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    const auto result = act(game, 2, "trade", "");
+    EXPECT_TRUE(result.handled);
+    EXPECT_EQ(result.follow_up, "trade");
+    EXPECT_EQ(act(game, 2, "trade_special", "vellid_second").follow_up,
+              "trade_special:vellid_second");
+    games::hooks::screen_args args;
+    args.numbers["species"] = 2;
+    args.texts["table"] = "vellid_second";
+    EXPECT_NE(game.run.game->make_named("trade", args), nullptr);
+}
+
+TEST(long_ebb_talk, where_says_where_the_talk_is_the_day_and_what_the_tug_holds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_where");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    EXPECT_TRUE(act(game, 5, "ebb", "where").handled);
+    EXPECT_EQ(vars["ebb.place"], 1) << "at Harbour with the Warden";
+    act(game, 3, "ebb", "where");
+    EXPECT_EQ(vars["ebb.place"], 0) << "the Orrow are not at Harbour";
+    vars[games::long_ebb::meeting_variable] = 1;
+    act(game, 5, "ebb", "where");
+    EXPECT_EQ(vars["ebb.place"], 0) << "a meeting on a journey has no place";
+    vars[games::long_ebb::meeting_variable] = 0;
+    vars[games::long_ebb::day_variable] = 12;
+    act(game, 5, "ebb", "where");
+    EXPECT_EQ(vars["ebb.day"], 12);
+    vars[games::long_ebb::day_variable] = 77;
+    act(game, 5, "ebb", "where");
+    EXPECT_EQ(vars["ebb.day"], 40);
+    EXPECT_EQ(vars["have.tide_chart"], 0);
+    EXPECT_EQ(vars["have.spares"], 21) << "the starting hold: four gnats, a hornet, a maul, three "
+                                          "buoys, six plating and six chits";
+    EXPECT_FALSE(vars.contains("have.fuel")) << "the tank is not a thing held";
+}
+
+TEST(long_ebb_talk, give_and_gift_move_goods_between_the_tug_and_the_talk) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_give");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    EXPECT_TRUE(act(game, 2, "ebb", "gift:tide_chart:2").handled);
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(2));
+    EXPECT_EQ(vars["have.tide_chart"], 2);
+    EXPECT_TRUE(act(game, 2, "ebb", "give:tide_chart:1").handled);
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
+    EXPECT_EQ(vars["have.tide_chart"], 1);
+    act(game, 2, "ebb", "give:tide_chart:9");
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(0));
+    EXPECT_FALSE(act(game, 2, "ebb", "give:no_such_thing:1").handled);
+    EXPECT_FALSE(act(game, 2, "ebb", "give:tide_chart:many").handled);
+    EXPECT_FALSE(act(game, 2, "ebb", "give:tide_chart").handled);
+    EXPECT_FALSE(act(game, 2, "ebb", "no_such_action").handled);
+}
+
+TEST(long_ebb_talk, a_fitted_part_given_leaves_its_socket_and_a_loose_one_goes_first) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_fitted");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    act(game, 2, "ebb", "where");
+    const auto fitted = vars["have.star_compass"];
+    ASSERT_GT(fitted, 0);
+    EXPECT_TRUE(act(game, 2, "ebb", "give:star_compass:1").handled);
+    EXPECT_EQ(vars["have.star_compass"], fitted - 1);
+    {
+        auto view = game.view();
+        view.cargo().add(game.run.host->data().items->find("star_compass"), 1);
+    }
+    act(game, 2, "ebb", "where");
+    EXPECT_EQ(vars["have.star_compass"], fitted);
+    act(game, 2, "ebb", "give:star_compass:1");
+    EXPECT_EQ(vars["have.star_compass"], fitted - 1);
+    EXPECT_EQ(game.run.game->hold_count_of("star_compass"), std::optional<long long>(0))
+        << "the loose one went first";
+}
+
+TEST(long_ebb_talk, a_toll_takes_the_loose_part_the_sesh_value_least) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_toll");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    const auto& data = game.run.host->data();
+    auto& vars = game.view().vars();
+    const auto coil = data.items->find("spin_coil"), compass = data.items->find("star_compass");
+    const auto& sesh = data.prices.at("sesh");
+    const auto value = [&](int item) {
+        const auto at = static_cast<std::size_t>(item);
+        return sesh.buys[at] > 0 ? sesh.buys[at] : sesh.sells[at];
+    };
+    ASSERT_NE(value(coil), value(compass)) << "the two are told apart by their price";
+    // The hold is cleared of parts, so only the two put in are loose.
+    {
+        auto view = game.view();
+        for (const auto item : game.view().player_model().declared()->layout->parts)
+            view.cargo().add(item, -static_cast<int>(view.cargo().count(item)));
+        view.cargo().add(coil, 1);
+        view.cargo().add(compass, 1);
+    }
+    act(game, 4, "ebb", "where");
+    EXPECT_EQ(vars["have.spares"], 2);
+    EXPECT_TRUE(act(game, 4, "ebb", "toll_part").handled);
+    EXPECT_EQ(vars["have.spares"], 1);
+    const auto cheaper = value(coil) < value(compass) ? coil : compass;
+    EXPECT_EQ(game.run.game->hold_count_of(data.items->at(cheaper).id),
+              std::optional<long long>(0));
+    act(game, 4, "ebb", "toll_part");
+    act(game, 4, "ebb", "toll_part");
+    EXPECT_EQ(vars["have.spares"], 0) << "nothing loose, nothing goes (a fitted part is no toll)";
+}
+
+TEST(long_ebb_talk, refuel_treaty_settle_attack_and_peace_do_what_their_names_say) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_misc");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& world = game.run.game->world();
+    auto& cargo = world.get<games::trade::ship_cargo>(games::ensure_player(world));
+    cargo.fuel = 100;
+    EXPECT_TRUE(act(game, 5, "ebb", "refuel").handled);
+    EXPECT_EQ(cargo.fuel, 360);
+    auto& vars = game.view().vars();
+    EXPECT_TRUE(act(game, 2, "ebb", "treaty:3:1").handled);
+    EXPECT_EQ(vars["species.3.treaty"], 1);
+    EXPECT_TRUE(act(game, 2, "ebb", "treaty:3:0").handled);
+    EXPECT_EQ(vars["species.3.treaty"], 0);
+    EXPECT_FALSE(act(game, 2, "ebb", "treaty:3:2").handled);
+    vars["species.4.standing"] = 99;
+    EXPECT_TRUE(act(game, 4, "ebb", "settle").handled);
+    EXPECT_EQ(vars["species.4.met"], 1);
+    EXPECT_LE(vars["species.4.standing"], 99);
+    act(game, 4, "ebb", "attack");
+    EXPECT_EQ(vars["hostile"], 2);
+    act(game, 4, "ebb", "peace");
+    EXPECT_EQ(vars["hostile"], 0);
+    EXPECT_EQ(act(game, 5, "ending", "").follow_up, "ending");
+}
+
+TEST(long_ebb_talk, what_was_learned_in_a_talk_is_kept_by_a_save) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_save");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    game.view().vars()["ebb.knows_days"] = 1;
+    const auto file = fresh_dir("starspeed_long_ebb_talk_saved") / "talk.json";
+    ASSERT_TRUE(game.run.game->save_to(file));
+    game.view().vars()["ebb.knows_days"] = 0;
+    const auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(game.view().vars()["ebb.knows_days"], 1);
+}
+
+TEST(long_ebb_talk, what_the_tug_holds_is_read_afresh_as_a_talk_opens_and_before_each_choice) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_refresh");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    {
+        auto view = game.view();
+        view.cargo().add(game.run.host->data().items->find("tide_chart"), 1);
+    }
+    // The hook, asked directly, makes the variable from the hold.
+    vars["have.tide_chart"] = 0;
+    {
+        auto view = game.view();
+        game.service<games::hooks::talk_actions>().refresh(view, vars);
+    }
+    EXPECT_EQ(vars["have.tide_chart"], 1);
+    // A talk that is opened has it, and a change of the hold in the middle of the talk is seen at
+    // the next choice.
+    vars["have.tide_chart"] = 0;
+    ASSERT_NE(open_talk(game, 5), nullptr);
+    EXPECT_EQ(vars["have.tide_chart"], 1);
+    {
+        auto view = game.view();
+        view.cargo().add(game.run.host->data().items->find("tide_chart"), 2);
+    }
+    ASSERT_GT(option_count(game.talk()->runner()), 0u);
+    game.talk()->pick(option_count(game.talk()->runner()) - 1);
+    game.walk->run_ticks(80);
+    EXPECT_EQ(vars["have.tide_chart"], 3);
+}
+
+TEST(long_ebb_talk, the_script_counts_the_wagers_the_sesh_talk_tells_it_of) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_wager");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    EXPECT_TRUE(act(game, 4, "mod.long-ebb.wager", "won").handled);
+    EXPECT_TRUE(act(game, 4, "mod.long-ebb.wager", "won").handled);
+    EXPECT_TRUE(act(game, 4, "mod.long-ebb.wager", "lost").handled);
+    EXPECT_EQ(vars["mod.long-ebb.wagers_won"], 2);
+    EXPECT_EQ(vars["mod.long-ebb.wagers_lost"], 1);
+    EXPECT_FALSE(act(game, 4, "mod.long-ebb.wager", "drawn").handled);
+}

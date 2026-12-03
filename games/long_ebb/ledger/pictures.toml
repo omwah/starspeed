@@ -311,7 +311,7 @@ path = "fonts/talk.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "126e5783986aaba120810657265ab0442476f9b7b9eeebc92b20be94535883bb"
+sha256 = "0f7855974e0678b741a0b68928e28bf906e416dc174454e163ccf7fa19397c7e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -335,7 +335,7 @@ path = "fonts/talk_vellid.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "e80040bfd919ef4fcc2538387fd11b1d2b46745b7ba44a1ab29df39905637298"
+sha256 = "7f7257bece227cce1e7593fc4c40d121453e57ba42b044bf3b52b84aefecf2b6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -343,7 +343,7 @@ path = "fonts/talk_orrow.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "c93011911d2e603adc72e8c337f816ca1038c9464be52ceb6a85222c3a40376b"
+sha256 = "34e9fc76dfce90281abbb36c7d36af659da5ec1d45a90b3e2a2b787fd76b7b83"
 licence = "CC0-1.0"
 
 [[file]]
@@ -351,7 +351,7 @@ path = "fonts/talk_sesh.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "f64fa7206b119f8d2bd852d4fbceb2e74ac125223b7332b82a48a7306d11a554"
+sha256 = "60f8cb5c4150f863d355060ea00b64cca4ec6c2ee3d7d96eb6177751ceb9d3c9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -359,5 +359,5 @@ path = "fonts/talk_warden.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "841bcfd19e6603e77f2a3fad8fc3dc50b986df58fd2d9edb496fdf27b9041c2b"
+sha256 = "2b66ac126c955b010f80e6cde002505074be3c45f489dbeccbbc4c5d0361ffb4"
 licence = "CC0-1.0"

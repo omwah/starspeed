@@ -77,7 +77,8 @@ struct started_game {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
-        if (!press(*walk, "key:return") || walk->screen_name() != "chart")
+        if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
+            !leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         return ::testing::AssertionSuccess();
     }
@@ -169,7 +170,8 @@ TEST(long_ebb_rules,
     EXPECT_EQ(vars["species.2.standing"], 4);
     EXPECT_EQ(vars["species.3.standing"], 16);
     EXPECT_EQ(vars["species.4.standing"], 10);
-    EXPECT_EQ(vars["species.5.standing"], 0);
+    EXPECT_EQ(vars["species.5.standing"], 1)
+        << "the Warden has been spoken to once, as a new game opens";
     const auto& data = game.run.host->data();
     for (const auto& [number, name] :
          std::map<int, std::string>{{2, "vellid"}, {3, "orrow"}, {4, "sesh"}, {5, "warden"}})

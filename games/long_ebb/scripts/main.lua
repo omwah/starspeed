@@ -132,3 +132,11 @@ ss.override("trade.acceptable", function(_, a)
       and a.offered <= a.requested + numbers.deal_margin,
   }
 end)
+
+-- A wager with the Sesh, told by the conversation as `mod.long-ebb.wager:won` or `:lost`: how many
+-- were won and lost are kept, for the game's ending to read.
+ss.action("mod.long-ebb.wager", function(call)
+  if call.arg ~= "won" and call.arg ~= "lost" then return { handled = false, follow_up = "" } end
+  ss.vars.add("wagers_" .. call.arg, 1)
+  return { handled = true, follow_up = "" }
+end)

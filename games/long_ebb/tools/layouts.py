@@ -1,8 +1,8 @@
-"""Writes layouts/trade.json, layouts/engine_room.json and layouts/system_view.json from the places the
-pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page
-and the engine room are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py
-(units of 960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080
-units too, and drawn by the program's toolkit with no picture, in the body font's second size.
+"""Writes layouts/trade.json, layouts/engine_room.json, layouts/system_view.json and layouts/talk.json from the places the
+pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page, the engine room
+and the conversation are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py (units of
+960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080 units too, and
+drawn by the program's toolkit with no picture, in the body font's second size.
 
     python3 tools/layouts.py            # writes the three layouts
     python3 tools/layouts.py --check    # exits 1 if the files differ from what this would write
@@ -273,13 +273,119 @@ def system_view():
         "menu": {"x": d(mx), "y": d(my), "width": d(mw), "step": d(mstep)},
         "pointer": True,
         "colours": {"text": 250, "highlight": 252, "frame": 247},
+# The conversations' terrains, in the order of the numbers the layout gives them (scenes/<name>.json).
+TERRAINS = ["lectern", "anvil", "shepherd", "bridge"]
+
+
+def talk():
+    """The translator display: the scene over the top 680 rows, the window and the panel below it. The
+    panel has five choices and two buttons (the design's limit), so nine places: the two scrolls, the
+    choices, then the buttons side by side."""
+    t = places.TALK
+    sheet = CUTS["sheets"]["talk_buttons"]
+    cut, colours = sheet["cuts"], sheet["colours"]
+    choices, buttons = len(t["choices"]), len(t["buttons"])
+    assert (choices, buttons) == (5, 2)
+
+    def place(r):
+        x, y, w, h = rect(r)
+        return {"left": x, "right": x + w, "top": y, "bottom": y + h, "corner": [x, y]}
+
+    scroll_up, scroll_down = (place(r) for r in t["scroll"])
+    scene = places.TALK["scene"]
+    panel = [place(r) for r in [t["scroll"][0], t["scroll"][1]] + list(t["choices"]) + list(t["buttons"])]
+    first_choice, first_button = 3, 3 + choices
+
+    def moves_of(left, right):
+        """Where up, down, right and left lead from each place of a node with `left` choices on the
+        left and `right` buttons: down the list, from its last row to the first button, the buttons
+        side by side, the scrolls beside the list."""
+        out = []
+        for p in range(1, len(panel) + 1):
+            up = down = to_right = to_left = 0
+            if p == 1:
+                down = 2
+                to_right = first_choice if left else (first_button if right else 0)
+            elif p == 2:
+                up = 1
+                to_right = first_button if right else (first_choice + left - 1 if left else 0)
+            elif p < first_button:
+                i = p - first_choice
+                if i < left:
+                    up = p - 1 if i > 0 else 0
+                    down = p + 1 if i < left - 1 else (first_button if right else 0)
+                    to_left = 1 if i < 2 else 2
+            else:
+                j = p - first_button
+                if j < right:
+                    up = first_choice + left - 1 if left else 0
+                    to_right = p + 1 if j < right - 1 else 0
+                    to_left = p - 1 if j > 0 else 2
+            out.append([up, down, to_right, to_left])
+        return out
+
+    arrangements = list(range((choices + 1) * (buttons + 1)))
+    moves = [moves_of(l, r) for l in range(choices + 1) for r in range(buttons + 1)]
+    terrains = []
+    for number, name in enumerate(TERRAINS, 1):
+        turns = json.load(open(os.path.join(ROOT, "scenes", name + ".json")))["turns"]
+        terrains.append({"terrain": number, "turns": turns})
+    x, y, w, h = rect(t["window"])
+    ground = 2
+    return {
+        "space": [1920, 1080],
+        "shape": "square",
+        "scene": [0, 0],
+        "clear_colour": ground,
+        "scene_colours": 256,
+        "terrains": terrains,
+        "choices": choices,
+        "buttons": buttons,
+        "buttons_picture": "talk_buttons",
+        "label_font": 1,
+        "places": panel,
+        "probe": [6, 4],
+        "arrangements": arrangements,
+        "moves": moves,
+        "sprites": {"scroll_up": cut["scroll_up"], "scroll_down": cut["scroll_down"], "button": cut["button"],
+                    "scroll_up_lit": cut["scroll_up_lit"], "scroll_down_lit": cut["scroll_down_lit"],
+                    "button_lit": cut["button_lit"],
+                    "right_button": cut["small_button"], "right_button_lit": cut["small_button_lit"]},
+        "bar": {"area": [0, d(scene[3]), 1920, 1080 - d(scene[3])], "colour": ground},
+        "button_area": {"area": [0, d(scene[3]), 1920, 1080 - d(scene[3])], "colour": ground},
+        "scroll_up_at": scroll_up["corner"],
+        "scroll_down_at": scroll_down["corner"],
+        "window": [x, y, w, h],
+        "window_colour": BLACK,
+        # a line starts 32 in from the window's side; the lines fit 1016 across, and as many are drawn as
+        # start within 264 of the window's top (seven in the 42-row faces, six in the Sesh's 45)
+        "text_x": x + 32,
+        "text_depth": 264,
+        "centred_width": w - 64,
+        "text_colour": TEXT,
+        "left_label": [16, 6],
+        "right_label_x": 0,
+        "right_label_dx": 16,
+        "right_label_dy": 6,
+        "shadow": [2, 2],
+        "label_colour": 16,
+        "label_shadow": BLACK,
+        "lit_inset": [4, 4],
+        "choice_colour": colours["choice_colour"],
+        "choice_flash": colours["choice_flash"],
+        "arrow_colour": colours["arrow_colour"],
+        "arrow_flash": colours["arrow_flash"],
+        "more_above": {"area": [scroll_up["left"], scroll_up["top"], 56, 64],
+                       "from": colours["arrow_colour"], "to": colours["arrow_flash"]},
+        "more_below": {"area": [scroll_down["left"], scroll_down["top"], 56, 64],
+                       "from": colours["arrow_colour"], "to": colours["arrow_flash"]},
     }
 
 
 def main():
     check = "--check" in sys.argv
     bad = False
-    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view())):
+    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk())):
         text = json.dumps(record, indent=1) + "\n"
         path = os.path.join(ROOT, "layouts", name + ".json")
         if check:

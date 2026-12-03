@@ -133,9 +133,11 @@ def make_face(face):
     height, descender, left = measures(face)
     rx, _ = pen_reach(face["pen"])
     widths = []
+    blank = face.get("blank", "")
     for g in range(95):
         adv = gl[chr(32 + g)][0]
-        widths.append(int(round(adv * face.get("across", 1.0) * s + 2 * rx + face["gap"] * s)))
+        widths.append(0 if chr(32 + g) in blank else
+                      int(round(adv * face.get("across", 1.0) * s + 2 * rx + face["gap"] * s)))
     slant_room = int(math.ceil(abs(face.get("slant", 0.0)) * 4.6 * s))
     cell_w = max(widths) + slant_room + 2
     cell_h = height + descender
@@ -145,7 +147,8 @@ def make_face(face):
     d = ImageDraw.Draw(big)
     for g in range(95):
         x0, y0 = (g % COLUMNS) * cell_w, (g // COLUMNS) * cell_h
-        draw_strokes(d, gl[chr(32 + g)], face, (x0 + left) * SUPER, (y0 + height) * SUPER, SUPER, seed=g)
+        if chr(32 + g) not in blank:
+            draw_strokes(d, gl[chr(32 + g)], face, (x0 + left) * SUPER, (y0 + height) * SUPER, SUPER, seed=g)
     a = np.asarray(big, dtype=np.float32).reshape(cell_h * rows, SUPER, cell_w * COLUMNS, SUPER).mean(axis=(1, 3))
     ink = (a >= 127.5).astype(np.uint8)
     # nothing of a glyph may fall outside its cell: the next cell's ink would be read as its own

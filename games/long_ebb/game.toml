@@ -11,6 +11,11 @@ own_rules = true
 script = "scripts/main.lua"
 subsystems = ["chart", "travel", "ship", "fights", "trade", "mining", "talks", "ending"]
 
+# The four conversations: dialog/conversations.json lists each species' graph, words, scene and
+# terrain.
+[program]
+conversations = "conversations"
+
 # The picture is 1920 by 1080 in true colour. A screen laid out in 960 by 540 units is drawn 2
 # pixels to a unit, one laid out in 1920 by 1080 units 1 pixel to a unit.
 [display]

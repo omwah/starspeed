@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "873909b23562bf7431a07a5d49eb2a3642cef3fc451900d6224360a1e70bc0d7"
+sha256 = "79bf3047c3087f575c5464a40cefc8633b0ea23376588227233400848ba5b726"
 licence = "CC0-1.0"
 
 [[file]]
@@ -136,6 +136,12 @@ sha256 = "19c75e4f7912636652cdc76721d1817d67c47720cd3050c73c92f48d4cbd7cae"
 licence = "CC0-1.0"
 
 [[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+sha256 = "f6693050536859f35b5fbfaae562a305cc9a53714573caa510ed7d447d97ff02"
+licence = "CC0-1.0"
+
+[[file]]
 path = "dialog/orrow.json"
 generator = "hand-written"
 inputs = ["words/orrow.json"]
@@ -198,7 +204,7 @@ path = "fonts/talk.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "126e5783986aaba120810657265ab0442476f9b7b9eeebc92b20be94535883bb"
+sha256 = "0f7855974e0678b741a0b68928e28bf906e416dc174454e163ccf7fa19397c7e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -206,7 +212,7 @@ path = "fonts/talk_orrow.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "c93011911d2e603adc72e8c337f816ca1038c9464be52ceb6a85222c3a40376b"
+sha256 = "34e9fc76dfce90281abbb36c7d36af659da5ec1d45a90b3e2a2b787fd76b7b83"
 licence = "CC0-1.0"
 
 [[file]]
@@ -214,7 +220,7 @@ path = "fonts/talk_sesh.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "f64fa7206b119f8d2bd852d4fbceb2e74ac125223b7332b82a48a7306d11a554"
+sha256 = "60f8cb5c4150f863d355060ea00b64cca4ec6c2ee3d7d96eb6177751ceb9d3c9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -222,7 +228,7 @@ path = "fonts/talk_vellid.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "e80040bfd919ef4fcc2538387fd11b1d2b46745b7ba44a1ab29df39905637298"
+sha256 = "7f7257bece227cce1e7593fc4c40d121453e57ba42b044bf3b52b84aefecf2b6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -230,13 +236,13 @@ path = "fonts/talk_warden.png"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "841bcfd19e6603e77f2a3fad8fc3dc50b986df58fd2d9edb496fdf27b9041c2b"
+sha256 = "2b66ac126c955b010f80e6cde002505074be3c45f489dbeccbbc4c5d0361ffb4"
 licence = "CC0-1.0"
 
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "424ab95fccf06788919e2a087b97e495b0574b417494448802eed31cfb86b2c5"
+sha256 = "cc10c74e31ab047ad38ec9f37005903e76b81227aa698c04bbcc2844012bc42d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -257,6 +263,12 @@ path = "layouts/system_view.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
 sha256 = "79b59790ce6b21a4bda7fee0691a04dab5e8f762d62b8c2f6604c5f645c30525"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/talk.json"
+generator = "hand-written"
+sha256 = "12c73e590085168b3283f2096893445f32d8e2a130331efe268658a0bb914c68"
 licence = "CC0-1.0"
 
 [[file]]
@@ -290,7 +302,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "64deeccf4ff9fdb0beb26ad9dd32c2e1ee587b06fdb841c6f7bdca94bd277a98"
+sha256 = "3a7ec7181d7b890795e3e0b9ca82673ae3e5f9d6fafcaa28df6aeccd6ea458d0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -314,13 +326,25 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "e33267b3187f779b2f1cf3167b6a06debf129c9ead01d44e20746c3926fad1a2"
+sha256 = "ed77e87dbef080b64f003ac55061c1897f8829c3735b35f8e93c410e310a716c"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_rules.h"
 generator = "hand-written"
 sha256 = "7ac746aef85cea1c45e5b3ba3f34a074e0899b28479041ed797458361d77e095"
+licence = "MIT"
+
+[[file]]
+path = "long_ebb_talk.cpp"
+generator = "hand-written"
+sha256 = "9af9c41fd66da3c5617bfe9584ec4e0e67866fe71e16b2c5bbbd7ba645d87fdd"
+licence = "MIT"
+
+[[file]]
+path = "long_ebb_talk.h"
+generator = "hand-written"
+sha256 = "74cadaf8be92dd60b44a36b456b508c0ce0bd5a6ca0217923017977185c926d1"
 licence = "MIT"
 
 [[file]]
@@ -763,7 +787,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/main.lua"
 generator = "hand-written"
-sha256 = "8cdf89089063d410dc2e4399c33b403fb030b10caabc28e18fe81406c3bfcf51"
+sha256 = "acac37158ced5517bcb181d8c5129033979e433ade8c73f3b6a2b95944eedfbb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -781,7 +805,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "talk_prices.json"
 generator = "hand-written"
-sha256 = "bad448d0b255d5a7a655a0837514a9dddd150f09c79e895497d7823da37f71da"
+sha256 = "a2f14c399d7923bebecb061b073b31fa1a002e4adeb6c005aca1ed5c38830221"
 licence = "CC0-1.0"
 
 [[file]]
@@ -793,19 +817,25 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "0978ec29e0226ed1fd2a674efab8512680b581aeeda2b034e4bbf11d97f59835"
+sha256 = "b2dd8af77de19ff80443b9dbb1c2ac7f189b58d8561a17777d39ebc79264e732"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_run.h"
 generator = "hand-written"
-sha256 = "22ed91e98f24c659e4f398012b0089a21468ee3b3ad8cf488b2eacc8d458acef"
+sha256 = "37268fcc70a4a7bdffdc0ce7af527984b06bf67b083f0add4d8bec58816067fa"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_talk_test.cpp"
+generator = "hand-written"
+sha256 = "f36eee04003b6c5be02764b478182acef21f9cce8e9ce86906e4cedfaa18148e"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_test.cpp"
 generator = "hand-written"
-sha256 = "d4467b6eb61f762b04df30fe735640dce5766c9287ac68faa9dfd9dcfede8470"
+sha256 = "1d513cdf15921f381256334fb8e854501001be5e0ad1529f5a0ed2040a39f1d1"
 licence = "MIT"
 
 [[file]]
@@ -901,7 +931,7 @@ licence = "MIT"
 [[file]]
 path = "tools/font.py"
 generator = "hand-written"
-sha256 = "77862d64015bdb1696b037ebf4f8a369c86c6556d9fd02e7f021efaa7f80e95d"
+sha256 = "a42902dfa1a2eb1d0114cdd76b26f350e835e10fcbabf792c7188ae43976991d"
 licence = "MIT"
 
 [[file]]
@@ -919,7 +949,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "3aaacbc101e64e0a92438a750bab6eb1247ff05fa07c5b8e0e01ac5344c46378"
+sha256 = "8eb46526bc45da29f24576751c5f134146c0b242d63c222de39ee578f863faea"
 licence = "MIT"
 
 [[file]]
@@ -1042,7 +1072,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/strokes/faces.json"
 generator = "hand-written"
-sha256 = "a4a087fa5c40eafb6379ffb9eda3433d46e6f86b2c9eb938052a7ff0d9245837"
+sha256 = "d16885c426beb8d88e2817d3d42c9815a26f6703ddb915d7b13b59b36e9140bd"
 licence = "CC0-1.0"
 
 [[file]]

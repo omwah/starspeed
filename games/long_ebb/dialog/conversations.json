@@ -1,0 +1,6 @@
+[
+ {"cluster": 1, "species": 2, "graph": "vellid", "bin": "words/vellid.json", "pan": "vellid", "terrain": "lectern", "terrain_number": 1},
+ {"cluster": 1, "species": 3, "graph": "orrow", "bin": "words/orrow.json", "pan": "orrow", "terrain": "anvil", "terrain_number": 2},
+ {"cluster": 1, "species": 4, "graph": "sesh", "bin": "words/sesh.json", "pan": "sesh", "terrain": "shepherd", "terrain_number": 3},
+ {"cluster": 1, "species": 5, "graph": "warden", "bin": "words/warden.json", "pan": "warden", "terrain": "bridge", "terrain_number": 4}
+]
