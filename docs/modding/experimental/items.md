@@ -43,7 +43,9 @@ resources table (each deal is within one table, unless an offer's row asks for `
   `table`) trades at that row in place of the species' own. A row may say `"one_table": true`: the page then
   makes the parts-and-stores table and the resources table one deal (what is on both is offered, requested, judged and
   settled together), so a request of one category may be paid with items of the other. Ordinary pages never do. It must
-  come after the items.
+  come after the items. A table's name is 1 to 32 characters of `a` to `z`, `0` to `9` and `_`, and a game with its own
+  rules must give every table that its conversations open (`trade_special:<name>`): one that is missing stops the launcher,
+  naming the dialog file and the name.
 * The Lua rules `trade.prices` (`sells`, `buys`) and `mining.mine` (`cargo`) have lists as long as the list of items:
   as many prices as items, as many counts as `carried` items. An answer of another length stops the mod, as a value out
   of range does.
@@ -51,7 +53,8 @@ resources table (each deal is within one table, unless an offer's row asks for `
 
 ## What is refused
 
-A key the reader does not know, a value of the wrong kind, an id or family that is not plain, a repeated id, a second
+A key given twice in one object is read once, with its last value, as every file's reader does (the JSON parser keeps the
+last). A key the reader does not know, a value of the wrong kind, an id or family that is not plain, a repeated id, a second
 `tank` or `currency`, more than 64 items, or text of more than 64 KiB stops the launcher, naming `rules/items.json`
 and the place. A mod that gives the file is refused.
 

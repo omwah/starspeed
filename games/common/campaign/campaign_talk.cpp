@@ -380,10 +380,25 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
     }
     if (result.follow_up == "trade")
         return make_trade(species);
-    if (result.follow_up.starts_with("trade_special:"))
-        return make_trade(species,
-                          trading().special_tables()["special." + result.follow_up.substr(14)],
-                          data().one_table_offers.contains(result.follow_up.substr(14)));
+    if (result.follow_up.starts_with("trade_special:")) {
+        const auto offer = result.follow_up.substr(14);
+        const auto& tables = trading().special_tables();
+        const auto table = tables.find("special." + offer);
+        if (table == tables.end()) {
+            // (A game with its own rules names its tables in `talk_prices.json`: one missing there
+            // opens no page. The originals' page opens at the species' own row, as it always has.)
+            if (data().program.own_rules) {
+                if (refused_screens_.insert(result.follow_up).second)
+                    std::fprintf(stderr,
+                                 "a conversation opens a trade page of a table that the game does "
+                                 "not have: \"%s\" is not in talk_prices.json\n",
+                                 offer.c_str());
+                return nullptr;
+            }
+            return make_trade(species, {}, data().one_table_offers.contains(offer));
+        }
+        return make_trade(species, table->second, data().one_table_offers.contains(offer));
+    }
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
         // first runs, and overwrite what the first keeps.)
@@ -544,8 +559,17 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
-    if (!trades)
+    if (!trades) {
+        // (A game with its own rules that gives no prices has a row of zeros for each species, and
+        // a table may be all zeros: the page does not open, and says so once.)
+        if (data().program.own_rules &&
+            refused_screens_.insert("trade:" + std::to_string(species)).second)
+            std::fprintf(stderr,
+                         "the trade page does not open: nothing is traded at the prices it was "
+                         "given for the species %d (prices.json, talk_prices.json)\n",
+                         species);
         return nullptr;
+    }
     const auto player = ensure_player(world_);
     if (!world_.all_of<trade::ship_cargo>(player))
         world_.emplace<trade::ship_cargo>(player, fresh_cargo());

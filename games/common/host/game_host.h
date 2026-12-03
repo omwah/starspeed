@@ -99,6 +99,9 @@ private:
     game_host(const vfs::vfs& files, std::string game_module, import::detection detected = {})
         : files_(files), detected_(std::move(detected)), game_module_(std::move(game_module)) {}
     core::result<void> add_data_of(const ext::found_mod& mod);
+    /// Whether every trade table that a conversation (`dialog/*.json`) opens by name
+    /// (`trade_special:<name>`) is one the game gives in `talk_prices.json`.
+    core::result<void> check_talk_tables() const;
 
     const vfs::vfs& files_;
     import::detection detected_;

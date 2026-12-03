@@ -354,6 +354,31 @@ TEST(game_data, a_talks_offers_are_whole_rows_read_by_the_offers_name) {
     EXPECT_TRUE(common::add_mod_data(data, "talk_prices.json", file(sells + "]")));
 }
 
+TEST(game_data, a_talks_tables_have_plain_names_and_their_errors_say_a_talk_tables_prices) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    std::string zeros = "[0";
+    for (int i = 1; i < 23; ++i)
+        zeros += ", 0";
+    const std::string good = R"({"sells": )" + zeros + R"(], "buys": )" + zeros + "]}";
+    const auto read = [&](const std::string& name, const std::string& row) {
+        return add_game_data(data, "talk_prices.json",
+                             R"({"tables": {")" + name + R"(": )" + row + "}}");
+    };
+    EXPECT_TRUE(read("plain_name_9", good));
+    EXPECT_TRUE(read(std::string(32, 'a'), good));
+    for (const std::string bad : {std::string(), std::string(33, 'a'), std::string("Upper"),
+                                  std::string("with space"), std::string("dash-ed")}) {
+        const auto refused = read(bad, good);
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("1 to 32 characters"), std::string::npos) << bad;
+    }
+    const auto wrong = read("t", R"({"sells": [], "buys": [], "extra": 1})");
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.error().message.find("a talk table's prices"), std::string::npos)
+        << wrong.error().message;
+    EXPECT_EQ(wrong.error().message.find("a species' prices"), std::string::npos);
+}
+
 TEST(game_data, an_offer_may_ask_that_its_trade_page_be_one_deal) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     std::string zeros = "[0";

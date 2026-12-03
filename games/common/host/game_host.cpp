@@ -132,6 +132,32 @@ core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
     return {};
 }
 
+core::result<void> game_host::check_talk_tables() const {
+    constexpr std::string_view opens = "trade_special:";
+    for (const auto& path : files_.list()) {
+        if (!path.starts_with("dialog/") || !path.ends_with(".json"))
+            continue;
+        const auto file = files_.read(path);
+        if (!file)
+            continue;
+        const std::string text(file->begin(), file->end());
+        for (auto at = text.find(opens); at != std::string::npos; at = text.find(opens, at + 1)) {
+            std::size_t end = at + opens.size();
+            while (end < text.size() &&
+                   ((text[end] >= 'a' && text[end] <= 'z') ||
+                    (text[end] >= '0' && text[end] <= '9') || text[end] == '_'))
+                ++end;
+            const auto name = text.substr(at + opens.size(), end - at - opens.size());
+            if (!data_.talk_prices.contains(name))
+                return core::fail(core::errc::invalid,
+                                  path + ": a conversation opens the trade table '" + name +
+                                      "', which " + std::string(common::talk_prices_file) +
+                                      " does not give");
+        }
+    }
+    return {};
+}
+
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](
@@ -196,6 +222,10 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
             common::check_game_data(data_, *species_makers_, species_makers_->stats(), *handlers_);
         !checked)
         return checked;
+    // A game with its own rules names, in its conversations, only the trade tables it gives.
+    if (data_.program.own_rules)
+        if (auto named = check_talk_tables(); !named)
+            return named;
 #ifdef STARSPEED_HAVE_LUA
     lua->finish(); // (`ss.game` now shows the data as the data mods leave it)
 #endif

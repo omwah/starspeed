@@ -358,8 +358,9 @@ void fields_of(const json& object, const char* what, std::initializer_list<const
 
 /// A species' prices: for each of the game's items a price, as a list of the list's length or an
 /// object keyed by the items' ids (an item left out is not traded).
-trade::price_row read_price_row(const json& entry, const trade::item_table& items) {
-    fields_of(entry, "a species' prices", {"sells", "buys"});
+trade::price_row read_price_row(const json& entry, const trade::item_table& items,
+                                const char* whose = "a species' prices") {
+    fields_of(entry, whose, {"sells", "buys"});
     trade::price_row row(items.size());
     for (const auto& [field, into] : {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
         const auto& list = entry.at(field);
@@ -1165,6 +1166,16 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (!parsed.at("tables").is_object())
                 throw std::runtime_error("\"tables\" must be an object");
             for (const auto& [name, row] : parsed.at("tables").items()) {
+                // (A table's name is a plain word the dialogs name: lower case, digits, `_`.)
+                const bool plain_name =
+                    !name.empty() && name.size() <= 32 &&
+                    std::all_of(name.begin(), name.end(), [](unsigned char c) {
+                        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                    });
+                if (!plain_name)
+                    throw std::runtime_error(
+                        "the table name '" + name +
+                        "' must be 1 to 32 characters of a to z, 0 to 9 and _");
                 // (An offer may ask that both tables of the page be one deal.)
                 json plain = row;
                 bool one = false;
@@ -1174,7 +1185,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                     one = plain.at("one_table").get<bool>();
                     plain.erase("one_table");
                 }
-                changed.talk_prices[name] = read_price_row(plain, *changed.items);
+                changed.talk_prices[name] =
+                    read_price_row(plain, *changed.items, "a talk table's prices");
                 if (one)
                     changed.one_table_offers.insert(name);
                 else
