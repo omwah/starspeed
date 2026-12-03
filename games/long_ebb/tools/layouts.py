@@ -1,10 +1,10 @@
-"""Writes layouts/trade.json, layouts/engine_room.json, layouts/system_view.json and layouts/talk.json from the places the
+"""Writes layouts/trade.json, layouts/engine_room.json, layouts/system_view.json, layouts/talk.json and layouts/chart.json from the places the
 pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page, the engine room
 and the conversation are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py (units of
 960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080 units too, and
 drawn by the program's toolkit with no picture, in the body font's second size.
 
-    python3 tools/layouts.py            # writes the three layouts
+    python3 tools/layouts.py            # writes the layouts
     python3 tools/layouts.py --check    # exits 1 if the files differ from what this would write
 
 The items and bays come from rules/items.json and rules/ship.json, so a change to either is followed
@@ -283,6 +283,46 @@ def system_view():
 
 
 
+def chart():
+    """The star chart, in 1920 x 1080 units: the map's picture (pictures/chart_table.png, made by
+    tools/chart_table.py for the places of places.py) under the view, which is seen from straight above
+    and does not turn, so each system's marks and name lie on its painted star; the chosen system's name
+    in the bar, the two fuel lines at the right, a heading and a line of help."""
+    c = places.CHART
+    vx, vy, vw, vh = c["view"]
+    tx, ty, _, th = c["title"]
+    bx, by, bw, bh = c["bar"]
+    hx, hy, _, hh = c["help"]
+    line = 35  # (the body font's line)
+    eye = c["eye"]
+    name, chosen = 205, MARK
+    fuel = []
+    for x, y, _, h in c["fuel"]:
+        fuel.append({"x": x + 16, "y": y + (h - line) // 2, "colour": 171})
+    return {
+        "space": [1920, 1080],
+        "shape": "square",
+        "view": {"x": vx, "y": vy, "width": vw, "height": vh},
+        "centre": {"x": c["centre"][0], "y": c["centre"][1]},
+        "bar": {"x": bx, "y": by + (bh - line) // 2, "width": bw, "colour": 91},
+        "fuel_required": fuel[0],
+        "fuel_onboard": fuel[1],
+        "clear_colour": BLACK,
+        "marks": {"course": MARK, "track": 200, "ship": 171, "start": 203, "chosen": MARK,
+                  "box_half": c["box_half"]},
+        "plain": {
+            "title": {"x": tx + 20, "y": ty + (th - line) // 2, "words": "THE SHOAL"},
+            "help": {"x": hx + 20, "y": hy + (hh - line) // 2, "words": "ARROWS CHOOSE  ENTER GO  ESC BACK"},
+        },
+        "steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0},
+        "eye": {"yaw": eye["yaw"], "pitch": eye["pitch"], "zoom": eye["zoom"], "lens": eye["lens"],
+                "at": list(eye["at"])},
+        "map": {"picture": "chart_table",
+                "names": {"dx": 0, "dy": -c["name_rise"], "colour": name, "chosen_colour": chosen},
+                "title_colour": 89, "help_colour": 28},
+    }
+
+
 # The conversations' terrains, in the order of the numbers the layout gives them (scenes/<name>.json).
 TERRAINS = ["lectern", "anvil", "shepherd", "bridge"]
 
@@ -442,7 +482,8 @@ def cockpit():
 def main():
     check = "--check" in sys.argv
     bad = False
-    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk()), ("cockpit", cockpit())):
+    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk()),
+                         ("cockpit", cockpit()), ("chart", chart())):
         text = json.dumps(record, indent=1) + "\n"
         path = os.path.join(ROOT, "layouts", name + ".json")
         if check:

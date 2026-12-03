@@ -17,6 +17,10 @@ game opens the Warden's talk on the bridge of the Patient Hand, and the four peo
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
 true colour; the window shows it whole at any size.
 
+The star chart (`layouts/chart.json`, `pictures/chart_table.png`) is a map of the Shoal on a navigator's table: the
+seven systems as stars in their holders' colours with their names, the course to the chosen one, and the fuel it
+takes. The arrow keys (or `,` and `.`) choose a system and Enter flies there.
+
 A journey ends on the page of the system it reaches (`layouts/system_view.json`, words in
 `content/screen_words.json`): who holds it, what kind of place it is, where, its deposits, and a menu to talk, trade,
 mine, fly, look at the ship or leave. Mining turns one scoop pod and one deposit into one ballast ice (the tug starts

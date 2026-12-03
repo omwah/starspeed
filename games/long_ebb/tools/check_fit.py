@@ -92,6 +92,27 @@ def main():
     if large.line > 2 * min(gaps):
         bad.append("system page line steps")
     check("chart bar", small, NAMES, 600, 1)
+    # the star chart's map (places.py CHART, in 1920 units; layouts/chart.json's words): the chosen system's name
+    # in the bar, the heading and the help in their wells (their words start 20 in), the fuel lines in theirs (16 in)
+    chart = places.CHART
+    chart_words = json.load(open(os.path.join(root, "layouts", "chart.json")))["plain"]
+    labels = json.load(open(os.path.join(root, "content", "screen_words.json")))["chart"]["labels"]
+    check("star chart bar", large, names["systems"], (chart["bar"][2] - 32) // 2, 2)
+    check("star chart heading", large, [chart_words["title"]["words"]], (chart["title"][2] - 40) // 2, 2)
+    check("star chart help", large, [chart_words["help"]["words"]], (chart["help"][2] - 40) // 2, 2)
+    check("star chart fuel lines", large, [label + "9999" for label in labels[:2]],
+          (min(w for _, _, w, _ in chart["fuel"]) - 32) // 2, 2)
+    reach = max(large.width(n) for n in names["systems"]) // 2
+    shown = [places.chart_point(*s["position"])
+             for s in json.load(open(os.path.join(root, "clusters", "1.json")))["systems"]]
+    apart = min(max(abs(a[0] - b[0]) - 2 * reach, abs(a[1] - b[1]) - large.line)
+                for i, a in enumerate(shown) for b in shown[i + 1:])
+    inside = all(reach <= x < chart["view"][2] - reach and chart["name_rise"] <= y < chart["view"][3] - chart["box_half"]
+                 for x, y in shown)
+    print("%-34s the closest two names %d pixels apart, all inside the glass: %s  %s" % (
+        "star chart names", apart, "yes" if inside else "no", "ok " if apart > 0 and inside else "BAD"))
+    if apart <= 0 or not inside:
+        bad.append("star chart names")
     # screens in 1920 x 1080 (second size of body: a unit is one pixel, and a 960-unit is two)
     check("talk choice (300 less 8 a side)", large, CHOICES, 284, 2)
     check("talk right-hand button", large, BUTTONS[:2], 136, 2)

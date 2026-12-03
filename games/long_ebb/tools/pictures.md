@@ -12,6 +12,7 @@ provenance check, which list every file in the game's directory.
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- all "$PWD/tools/build"
     blender --background --factory-startup --python "$PWD/tools/icons.py" -- "$PWD/tools/build"
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/*
+    python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
@@ -22,6 +23,8 @@ Blender wants absolute paths for its script and its output. `rooms.py` (with `ma
 and `systems.py`) takes one name, several with commas, or `all`, and `--quick 2` for a fast look at half size; `icons.py`
 takes `--only name,name` (`stars`, `planets`). `pictures.py` takes the same names after its two directories, so one place
 of the system page is remade with `rooms.py -- system_slag tools/build` and `pictures.py tools/build . system_slag`.
+Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `chart_table.py`, the star chart's table) takes one name, several with commas, or
+`all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
@@ -61,6 +64,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel |
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
+| `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
 | `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
 | `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
@@ -124,6 +128,22 @@ these rectangles from `places`. Choices made where the design left room:
   spare cells of 40 x 32 at x 890 from y 60, 36 apart; the names' and listing's bed `[30, 438, 850, 96]`, the
   bay's name at y 446 and the spares' line at `[330, 484]`. `zones` are the boxes in which the pointer names a bay.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
+- **Star chart** (`CHART`, in 1920 x 1080 units; `tools/chart_table.py`). The table is rendered by `rooms.py`
+  (`chart_table`), and `pictures.py` then draws the map under its glass and the legend's card, so only the 2D half
+  need be run again after a change to the map: `python3 tools/pictures.py tools/build . chart_table`. The glass is the
+  chart's view `[64, 104, 1432, 836]`, seen from straight above and kept still (`eye`: a quarter turn, the eye 4000
+  back, a lens of 200, about `[157, 102, 20]`, shown at `centre`): `places.chart_point` gives where the view shows a
+  point of the cluster, by the program's own sums, 6.4 pixels to a unit across and 4.8 down. The map is drawn from
+  `clusters/1.json`: each system a star in its holder's colour (Vellid violet-white, Orrow forge orange, Sesh cyan,
+  the ark's gold, nobody's cold blue), ringed twice for a home, once for a colony, with a broken ring for an empty
+  place; dust, a grid of ten units numbered at every fifth line, range rings 25 units apart about Harbour, the
+  constellation's lines (`LINKS`), a compass and a scale. The game writes over it: each system's name `name_rise`
+  above its star (the lines stop short of where the names go), a mark of `box_half` round the chosen one, the heading
+  in `title`, the chosen system's name in `bar`, the fuel in the two wells of `fuel`, the keys in `help`; those wells
+  are plain black. The legend `[1544, 120, 328, 420]` is part of the picture and is written in the body font from the
+  game's own words (`species_names`, and `nobody` and `kinds` of `system_page`, in `content/screen_words.json`): run
+  the 2D half again when those words change. A game's layout test checks that the stars are under the view's places
+  and that nothing is written outside the wells.
 - **Conversation.** A speaker's frame is 320 x 320 units at `[320, 10]` of the scene.
 
 ## The sheets (`pictures/sheets.cuts.json`)

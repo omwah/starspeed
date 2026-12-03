@@ -27,6 +27,10 @@ def entries():
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
                     "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
                     SYSTEM_INPUTS, sum(scene.encode())))
+    out.append(("pictures/chart_table.png", "tools/pictures.py", ROOMS,
+                ROOM_INPUTS + ["tools/chart_table.py", "tools/font.py", "tools/strokes/base.json",
+                               "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
+                               "clusters/1.json", "content/screen_words.json"], sum(b"chart_table")))
     for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
         out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
     out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))

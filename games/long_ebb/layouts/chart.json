@@ -1,18 +1,82 @@
 {
-  "space": [960, 540],
-  "shape": "square",
-  "view": {"x": 64, "y": 12, "width": 832, "height": 330},
-  "centre": {"x": 416, "y": 165},
-  "bar": {"x": 180, "y": 352, "width": 600, "colour": 250},
-  "fuel_required": {"x": 690, "y": 400, "colour": 250},
-  "fuel_onboard": {"x": 690, "y": 424, "colour": 250},
-  "clear_colour": 1,
-  "marks": {"course": 250, "track": 247, "chosen": 252, "box_half": 6},
-  "plain": {
-    "title": {"x": 40, "y": 30, "words": "THE SHOAL"},
-    "list": {"x": 40, "y": 100, "bottom": 460, "step": 28},
-    "help": {"x": 40, "y": 490, "words": "UP DOWN CHOOSE   ESC BACK"},
-    "chosen_mark": "> ",
-    "other_mark": "  "
+ "space": [
+  1920,
+  1080
+ ],
+ "shape": "square",
+ "view": {
+  "x": 64,
+  "y": 104,
+  "width": 1432,
+  "height": 836
+ },
+ "centre": {
+  "x": 716,
+  "y": 436
+ },
+ "bar": {
+  "x": 364,
+  "y": 994,
+  "width": 832,
+  "colour": 91
+ },
+ "fuel_required": {
+  "x": 1560,
+  "y": 588,
+  "colour": 171
+ },
+ "fuel_onboard": {
+  "x": 1560,
+  "y": 656,
+  "colour": 171
+ },
+ "clear_colour": 1,
+ "marks": {
+  "course": 224,
+  "track": 200,
+  "ship": 171,
+  "start": 203,
+  "chosen": 224,
+  "box_half": 32
+ },
+ "plain": {
+  "title": {
+   "x": 132,
+   "y": 26,
+   "words": "THE SHOAL"
+  },
+  "help": {
+   "x": 1244,
+   "y": 994,
+   "words": "ARROWS CHOOSE  ENTER GO  ESC BACK"
   }
+ },
+ "steps": {
+  "key_turn": 0,
+  "key_zoom": 0,
+  "pointer_turn": 0,
+  "spin": 0
+ },
+ "eye": {
+  "yaw": 0,
+  "pitch": 49152,
+  "zoom": -4000,
+  "lens": 200,
+  "at": [
+   157,
+   102,
+   20
+  ]
+ },
+ "map": {
+  "picture": "chart_table",
+  "names": {
+   "dx": 0,
+   "dy": -76,
+   "colour": 205,
+   "chosen_colour": 224
+  },
+  "title_colour": 89,
+  "help_colour": 28
+ }
 }

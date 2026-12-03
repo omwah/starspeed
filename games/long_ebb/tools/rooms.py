@@ -264,8 +264,14 @@ def frame():
     return dict(width=1920, height=1080, samples=48)
 
 
+def chart_table():
+    """The star chart's table: built in chart_table.py."""
+    import chart_table as table
+    return table.relief(B, pal, common_mats(), rivets)
+
+
 SCENES = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
-          "frame": frame}
+          "frame": frame, "chart_table": chart_table}
 
 try:
     import views  # the scenes seen in perspective

@@ -135,6 +135,46 @@ SYSTEM = {
     "picture_folder": "systems",
 }
 
+# The star chart (in 1920 units already): a navigator's table whose glass is the chart's view, drawn as a
+# map seen from straight above. `eye` is the layout's: the view's turn, how far back the eye is, how many
+# times what it sees is magnified, and the point of the cluster in the view's `centre`. The title, the bar
+# (the chosen system's name), the two fuel lines and the help line are wells (x, y, width, height) the game
+# writes in; the legend is a card the picture is drawn with. `name_rise` is how far over its star a
+# system's name is written, `box_half` half the side of the mark round the chosen one.
+CHART = {
+    "view": (64, 104, 1432, 836),
+    "centre": (716, 436),
+    "eye": {"yaw": 0, "pitch": 49152, "zoom": -4000, "lens": 200, "at": (157, 102, 20)},
+    "title": (112, 16, 520, 56),
+    "bar": (364, 984, 832, 56),
+    "help": (1224, 984, 648, 56),
+    "legend": (1544, 120, 328, 420),
+    "fuel": ((1544, 580, 328, 52), (1544, 648, 328, 52)),
+    "name_rise": 76,
+    "box_half": 32,
+}
+
+
+def chart_point(x, y, z):
+    """Where the chart's view shows the point (x, y, z) of the cluster, from the view's top left: the
+    program's own sums (whole numbers, a turn of a quarter the other way about the x axis, the eye's lens),
+    which a test of the game compares with what it draws."""
+    eye = CHART["eye"]
+    assert (eye["yaw"], eye["pitch"]) == (0, 49152), "the sums below are for the view from straight above"
+    x, y, z = x - eye["at"][0], y - eye["at"][1], z - eye["at"][2]
+    one = 32767
+
+    def whole(a, b):  # (division towards nothing, as the program divides)
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+
+    across, down = (x * one * 2) >> 8, (-y * one * 2) >> 8
+    depth = ((z * one * 2) - (eye["zoom"] << 16)) >> 16
+    cx, cy = CHART["centre"]
+    return (whole(across * eye["lens"], 2 * depth) + cx,
+            whole(((down >> 2) - down) * eye["lens"], 2 * depth) + cy)
+
+
 ENDING = {"sail_cut": (0, 0, 600, 540), "page": (160, 110, 640), "narration": (160, 400, 640)}
 
 

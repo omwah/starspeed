@@ -3,7 +3,7 @@
     pictures.py <renders dir> <game dir> [name ...]
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
-ending_scene}.png and <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
+ending_scene,chart_table}.png and <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
 the hornet's moving pieces are drawn where places.py says they are cut from, and a terrain's
 glowing parts are written in the two cycled runs so that turning them makes the light move.
@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
+import chart_table
 import font
 import places
 import quantise as Q
@@ -250,7 +251,8 @@ def system(src, game, name):
 
 
 MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
-          "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending}
+          "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending,
+          "chart_table": chart_table.picture}
 for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
 for _s in SYSTEMS:

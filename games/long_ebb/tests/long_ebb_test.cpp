@@ -1,5 +1,5 @@
 // The Long Ebb, started from its own directory as the launcher starts a pack: it names its module,
-// shows a 1920 by 1080 picture, plays its title with the tune, and goes from its menu to the chart
+// shows a 1920 by 1080 picture, plays its title with the tune, and goes from its menu to the map
 // of the Shoal. Nothing here needs a file of an original game.
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
@@ -12,6 +12,7 @@
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
@@ -26,6 +27,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,17 +79,51 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
     const auto menu_hash = walk.picture_hash();
     EXPECT_EQ(run.session->draw().width, 1920);
 
-    // New game, its first line: the Warden's talk, and when it is left the chart, in the same
-    // frame, listing the seven systems.
+    // New game, its first line: the Warden's talk, and when it is left the chart: a map of the
+    // Shoal at the same size, its seven systems each a star where the chart's view puts it.
     ASSERT_TRUE(press(walk, "key:return"));
     EXPECT_EQ(walk.screen_name(), "talk");
     ASSERT_TRUE(leave_the_talk(walk, *run.session));
     EXPECT_EQ(walk.screen_name(), "chart");
     EXPECT_NE(walk.picture_hash(), menu_hash);
+    const auto& world = run.game->world();
+    EXPECT_EQ(world.view<games::star_system_info>().size(), 7u);
+    const auto* const map =
+        dynamic_cast<games::screens::starmap_screen*>(run.session->screens().top());
+    ASSERT_NE(map, nullptr);
+    EXPECT_TRUE(map->is_map()) << "the chart is the game's map, not a list of names";
+    EXPECT_EQ(map->layout().width, 1920);
+    EXPECT_EQ(map->layout().height, 1080);
     const auto& chart = run.session->draw();
-    EXPECT_EQ(chart.width, 1920);
-    EXPECT_EQ(chart.height, 1080);
-    EXPECT_EQ(run.game->world().view<games::star_system_info>().size(), 7u);
+    ASSERT_EQ(chart.width, 1920);
+    ASSERT_EQ(chart.height, 1080);
+    ASSERT_EQ(chart.format, content::pixel_format::rgba8);
+    const auto& view = map->places().view;
+    // How light the picture is at a place (the sum of its red, green and blue).
+    const auto light_at = [&](int x, int y) {
+        const auto* const at =
+            &chart.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) * 4];
+        return at[0] + at[1] + at[2];
+    };
+    for (const auto e : world.view<games::star_system_info>()) {
+        const auto& info = world.get<games::star_system_info>(e);
+        const auto at = map->shown_at(e);
+        ASSERT_TRUE(at) << info.name;
+        EXPECT_GE(at->x, 40) << info.name;
+        EXPECT_LT(at->x, view.width - 40) << info.name;
+        EXPECT_GE(at->y, 40) << info.name;
+        EXPECT_LT(at->y, view.height - 40) << info.name;
+        // The star's hot middle (a little off the very middle, where a course's line may start),
+        // and the night a way off it.
+        EXPECT_GE(light_at(view.x + at->x - 2, view.y + at->y - 1), 660) << info.name;
+        EXPECT_LE(light_at(view.x + at->x - 60, view.y + at->y + 60), 450) << info.name;
+    }
+    // The map is a picture of many colours, not a few lines of words.
+    std::set<std::uint32_t> colours;
+    for (std::size_t i = 0; i + 3 < chart.pixels.size(); i += 4 * 97)
+        colours.insert(static_cast<std::uint32_t>(chart.pixels[i]) << 16 |
+                       static_cast<std::uint32_t>(chart.pixels[i + 1]) << 8 | chart.pixels[i + 2]);
+    EXPECT_GT(colours.size(), 100u);
 }
 
 TEST(long_ebb, the_settings_page_is_drawn_in_the_games_own_frame_at_the_same_size) {

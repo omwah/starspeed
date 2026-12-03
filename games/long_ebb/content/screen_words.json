@@ -2,6 +2,7 @@
   "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
                   "That is not a saved game.", "", "The game could not be saved."],
   "species_names": ["Vellid", "Orrow", "Sesh", "Warden"],
+  "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart"]},
   "system_page": {
     "owner": "Held by: ",
     "status": "Place: ",

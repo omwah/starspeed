@@ -15,6 +15,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/pack_game.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/session.h"
@@ -24,6 +25,7 @@
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_rules.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "render/indexed_renderer.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -42,6 +44,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1028,6 +1031,142 @@ TEST(long_ebb_rules,
         EXPECT_FALSE(ink_in(pictured, picture.right, picture.bottom - 1)) << where;
         EXPECT_FALSE(ink_in(pictured, picture.left, picture.bottom)) << where;
         EXPECT_FALSE(ink_in(pictured, picture.left, picture.top - 1)) << where;
+    }
+}
+
+TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_of_one_another) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto file = nlohmann::json::parse(text_of("layouts/chart.json"));
+    ASSERT_EQ(file.at("space"), (nlohmann::json{1920, 1080}));
+    ASSERT_TRUE(file.contains("map"));
+    started_game game("starspeed_long_ebb_rules_chart_map");
+    ASSERT_TRUE(game.begin());
+    auto* const map =
+        dynamic_cast<games::screens::starmap_screen*>(game.run.session->screens().top());
+    ASSERT_NE(map, nullptr);
+    ASSERT_TRUE(map->is_map()) << "the chart is drawn on the game's map";
+    const auto& places = map->places();
+    EXPECT_EQ(places.map->picture, file.at("map").at("picture").get<std::string>());
+    const auto picture = game.run.game->content_of_game().picture(places.map->picture);
+    ASSERT_TRUE(picture);
+    ASSERT_EQ(picture->width, 1920);
+    ASSERT_EQ(picture->height, 1080);
+    ASSERT_EQ(picture->format, content::pixel_format::indexed8);
+    ASSERT_TRUE(picture->pal);
+    // The view keeps still, seen from straight above, so the picture's stars stay under the marks.
+    EXPECT_EQ(places.spin, 0);
+    EXPECT_EQ(places.key_turn, 0);
+    EXPECT_EQ(places.pointer_turn, 0);
+    EXPECT_EQ(places.key_zoom, 0);
+    const auto eye = map->camera();
+    ASSERT_TRUE(game.walk->run_ticks(40));
+    EXPECT_EQ(map->camera().yaw, eye.yaw);
+    EXPECT_EQ(map->camera().pitch, eye.pitch);
+    EXPECT_EQ(map->camera().zoom, eye.zoom);
+
+    struct box {
+        int left, top, right, bottom; ///< right and bottom are one past the last pixel
+        bool meets(const box& o) const {
+            return left < o.right && o.left < right && top < o.bottom && o.top < bottom;
+        }
+        bool within(const box& o) const {
+            return left >= o.left && top >= o.top && right <= o.right && bottom <= o.bottom;
+        }
+        bool holds(int x, int y) const { return x >= left && x < right && y >= top && y < bottom; }
+    };
+    const box view{places.view.x, places.view.y, places.view.x + places.view.width,
+                   places.view.y + places.view.height};
+    const auto& font = game.service<games::hooks::front_end>().font(*game.run.host);
+    const int line = font.height + font.descender;
+    render::indexed_renderer measure;
+    const auto width = [&](std::string_view words) { return measure.text_width(font, words); };
+    const auto& world = game.run.game->world();
+    std::vector<entt::entity> systems;
+    for (const auto e : world.view<games::star_system_info>())
+        systems.push_back(e);
+    ASSERT_EQ(systems.size(), 7u);
+
+    // Each system's name is written inside the view, clear of every other name and of every
+    // system's mark (the box round a chosen one), its own too.
+    ASSERT_TRUE(places.map->names);
+    std::vector<std::pair<std::string, box>> names, marks;
+    const int half = places.box_half;
+    EXPECT_GE(half, 28) << "the mark goes round the star's rings";
+    for (const auto e : systems) {
+        const auto& info = world.get<games::star_system_info>(e);
+        const auto at = map->shown_at(e);
+        ASSERT_TRUE(at);
+        const int x = view.left + at->x, y = view.top + at->y;
+        const int w = width(info.name);
+        const int left = x + places.map->names->offset.x - w / 2;
+        const int top = y + places.map->names->offset.y;
+        names.push_back({info.name, box{left, top, left + w, top + line}});
+        marks.push_back({info.name, box{x - half, y - half, x + half + 1, y + half + 1}});
+    }
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        EXPECT_TRUE(names[i].second.within(view)) << names[i].first;
+        EXPECT_TRUE(marks[i].second.within(view)) << marks[i].first;
+        for (std::size_t k = 0; k < names.size(); ++k) {
+            EXPECT_FALSE(names[i].second.meets(marks[k].second))
+                << names[i].first << " is written over the mark of " << marks[k].first;
+            if (k != i) {
+                EXPECT_FALSE(names[i].second.meets(names[k].second))
+                    << names[i].first << " and " << names[k].first;
+                EXPECT_FALSE(marks[i].second.meets(marks[k].second))
+                    << marks[i].first << " and " << marks[k].first;
+            }
+        }
+        // The name fits the bar too, where the chosen system's is centred.
+        EXPECT_LE(width(names[i].first) + 16, places.bar_width) << names[i].first;
+    }
+
+    // The wells: whatever is drawn outside the view is drawn on the picture's plain black (entry
+    // 1), with every system chosen in turn, so no word lies on the table's brass or its legend.
+    const auto entry_at = [&](int x, int y) {
+        return picture->pixels[static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)];
+    };
+    std::set<entt::entity> chosen;
+    for (std::size_t turn = 0; turn < systems.size(); ++turn) {
+        chosen.insert(map->selected());
+        const auto& shown = game.run.session->draw();
+        ASSERT_EQ(shown.width, 1920);
+        ASSERT_EQ(shown.height, 1080);
+        ASSERT_EQ(shown.format, content::pixel_format::rgba8);
+        int outside = 0, inside = 0;
+        for (int y = 0; y < 1080; ++y)
+            for (int x = 0; x < 1920; ++x) {
+                const auto* const drawn = &shown.pixels[(static_cast<std::size_t>(y) * 1920 +
+                                                         static_cast<std::size_t>(x)) *
+                                                        4];
+                const auto& under = picture->pal->colors[entry_at(x, y)];
+                if (drawn[0] == under.r && drawn[1] == under.g && drawn[2] == under.b)
+                    continue;
+                if (view.holds(x, y)) {
+                    ++inside;
+                    continue;
+                }
+                ++outside;
+                if (entry_at(x, y) != 1) {
+                    ADD_FAILURE() << "something is drawn over the table at " << x << ", " << y
+                                  << " with system " << turn << " chosen";
+                    return;
+                }
+            }
+        EXPECT_GT(outside, 400) << "the heading, the bar, the fuel and the help are written";
+        EXPECT_GT(inside, 400) << "the names and the marks are drawn";
+        ASSERT_TRUE(press(*game.walk, "key:right")); // (the next system out)
+    }
+    EXPECT_EQ(chosen.size(), systems.size()) << "the arrow keys choose every system in turn";
+    // The widest the lines beside the map can be end inside the picture.
+    const auto& words = game.run.game->content_of_game().screens().chart.labels;
+    ASSERT_GE(words.size(), 2u);
+    EXPECT_LE(places.fuel_required.at.x + width(words[0] + "9999"), 1920 - 48);
+    EXPECT_LE(places.fuel_onboard.at.x + width(words[1] + "9999"), 1920 - 48);
+    for (const auto* at : {&places.fuel_required.at, &places.fuel_onboard.at}) {
+        const int right = at->x + width(words[0].size() > words[1].size() ? words[0] + "9999"
+                                                                          : words[1] + "9999");
+        for (int x = at->x; x < right; ++x)
+            ASSERT_EQ(entry_at(x, at->y + line / 2), 1) << "the fuel's well at " << x;
     }
 }
 
