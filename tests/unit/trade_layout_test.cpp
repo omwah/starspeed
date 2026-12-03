@@ -510,7 +510,7 @@ TEST(trade_page_record, a_number_is_padded_to_at_most_32_places_however_it_is_wr
     EXPECT_EQ(fill_trade_format("%099999999999999999999d", 5, 0), std::string(31, '0') + "5");
 }
 
-TEST(trade_page_record, a_pack_gives_its_trading_page_and_the_catalogue_wants_prices_too) {
+TEST(trade_page_record, a_pack_gives_its_trading_page_and_the_catalogue_makes_it) {
     const auto a = test_assets(test_layout());
     vfs::vfs files;
     auto pack = std::make_unique<vfs::memory_source>();
@@ -521,8 +521,10 @@ TEST(trade_page_record, a_pack_gives_its_trading_page_and_the_catalogue_wants_pr
     const auto& page = (*content)->trading().page;
     ASSERT_TRUE(page);
     EXPECT_EQ(record_json(page->page), record_json(a));
-    // (a pack has no species' prices yet, so it cannot trade)
-    EXPECT_FALSE(games::pack::content_makes(**content, "trade"));
+    // (a pack's species trade at the rows of its `prices.json`, which the campaign lays over the
+    // one row the content gives: the page makes the screen)
+    EXPECT_EQ((*content)->trading().prices.size(), 1u);
+    EXPECT_TRUE(games::pack::content_makes(**content, "trade"));
     // A pack without the file has no trading page.
     vfs::vfs none;
     none.mount("pack", std::make_unique<vfs::memory_source>());

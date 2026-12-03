@@ -1020,6 +1020,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot change where the game may be saved");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
+    if (file == talk_prices_file)
+        return;
     if (file == prices_file) {
         if (parsed.contains("species") && parsed.at("species").is_object())
             for (const auto& [name, row] : parsed.at("species").items())
@@ -1158,8 +1160,14 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row, *changed.items);
+        } else if (file == talk_prices_file) {
+            fields_of(parsed, "the file", {"tables"});
+            if (!parsed.at("tables").is_object())
+                throw std::runtime_error("\"tables\" must be an object");
+            for (const auto& [name, row] : parsed.at("tables").items())
+                changed.talk_prices[name] = read_price_row(row, *changed.items);
         } else if (file == items_file) {
-            if (!changed.prices.empty())
+            if (!changed.prices.empty() || !changed.talk_prices.empty())
                 throw std::runtime_error("the items must be given before any prices");
             changed.items = read_items(parsed);
             changed.gave_items = true;

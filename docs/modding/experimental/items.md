@@ -37,6 +37,10 @@ resources table; each side has the places the rule numbers give.
 * `prices.json`: each row has one price for each item, as a list of the list's length or as an object keyed by the
   items' ids (`{"hull": 3}`; an item left out is not traded). The file must come after the items (a pack's list is read
   first; a mod cannot give or change items).
+* `talk_prices.json` (`{"tables": {name: {"sells": ..., "buys": ...}}}`, see
+  [`talk_prices.schema.json`](../schemas/talk_prices.schema.json)): the whole rows a conversation's offer opens the
+  trade page with, each written as a row of `prices.json`. A page opened by an offer's name (the screen argument
+  `table`) trades at that row in place of the species' own. It must come after the items.
 * The Lua rules `trade.prices` (`sells`, `buys`) and `mining.mine` (`cargo`) have lists as long as the list of items:
   as many prices as items, as many counts as `carried` items. An answer of another length stops the mod, as a value out
   of range does.

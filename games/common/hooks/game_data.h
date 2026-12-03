@@ -125,6 +125,10 @@ struct game_data {
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;
 
+    /// The price rows a conversation's offer may open the trade page with, by the offer's name
+    /// (`talk_prices.json`).
+    std::map<std::string, trade::price_row> talk_prices;
+
     /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one.
     const common::attack_rule& attack_rule_of(int cluster, int species) const {
         if (const auto* s = traits(species))

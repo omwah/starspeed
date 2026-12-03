@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a talk's price offers",
+  "description": "talk_prices.json of a game's data (a module ships it, a mod may add it): the whole price rows a conversation's offer opens the trade page with, by the offer's name. Each row is written as in prices.json: a price from 0 to 127 for each item, as a list of the list's length or an object keyed by item id. Experimental.",
+  "type": "object",
+  "required": ["tables"],
+  "additionalProperties": false,
+  "properties": {
+    "tables": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9_]{1,32}$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["sells", "buys"],
+        "additionalProperties": false,
+        "properties": {
+          "sells": {"oneOf": [
+            {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 127}},
+            {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}}]},
+          "buys": {"oneOf": [
+            {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 127}},
+            {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}}]}
+        }
+      }
+    }
+  }
+}

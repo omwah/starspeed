@@ -330,6 +330,30 @@ TEST(game_data, prices_are_read_by_the_species_name) {
     EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
 }
 
+TEST(game_data, a_talks_offers_are_whole_rows_read_by_the_offers_name) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    EXPECT_TRUE(data.talk_prices.empty()); // (the program ships none)
+    std::string zeros = "[0";
+    for (int i = 1; i < 23; ++i)
+        zeros += ", 0";
+    const std::string sells = "[5" + zeros.substr(2);
+    const auto file = [&](const std::string& list, const std::string& more = "") {
+        return R"({"tables": {"cheap": {"sells": )" + list + R"(, "buys": )" + zeros + "]" + more +
+               "}}}";
+    };
+    ASSERT_TRUE(add_game_data(data, "talk_prices.json", file(sells + "]")));
+    ASSERT_EQ(data.talk_prices.count("cheap"), 1u);
+    EXPECT_EQ(data.talk_prices.at("cheap").sells[0], 5);
+    EXPECT_EQ(data.talk_prices.at("cheap").buys.size(), 23u);
+    // A row of the wrong length, a price past 127 and a key the file does not read are refused.
+    EXPECT_FALSE(add_game_data(data, "talk_prices.json", file("[1]")));
+    EXPECT_FALSE(add_game_data(data, "talk_prices.json", file("[128" + sells.substr(2) + "]")));
+    EXPECT_FALSE(add_game_data(data, "talk_prices.json", R"({"offers": {}})"));
+    EXPECT_FALSE(add_game_data(data, "talk_prices.json", file(sells + "]", R"(, "extra": 1)")));
+    // A mod gives them the way it gives prices.
+    EXPECT_TRUE(common::add_mod_data(data, "talk_prices.json", file(sells + "]")));
+}
+
 TEST(game_data, what_a_mods_file_names_must_be_in_the_game) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const auto refused = [&](const char* file, const std::string& text, const char* said) {

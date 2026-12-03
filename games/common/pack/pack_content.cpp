@@ -385,6 +385,11 @@ public:
         if (!page)
             return std::unexpected(page.error());
         trade_.page = supply::trade_page_content{std::move(*page)};
+        // (A pack's species trade at the rows its `prices.json` gives, which the campaign lays
+        // over this one and extends to the species of the game; this one says only that the page
+        // can be had.)
+        if (trade_.prices.empty())
+            trade_.prices.emplace_back(items_);
         return {};
     }
     /// Reads the layout of the window pages, `layouts/window_pages.json`, if the pack gives one.

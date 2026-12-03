@@ -587,6 +587,18 @@ int launch(int argc, char** argv) {
             std::fprintf(stderr, "%s\n", numbers.error().message.c_str());
             return 1;
         }
+        // (How the species keep their fields and what a system holds: the data the modules give
+        // is read by these, so they come before the modules load.)
+        if (auto fields = games::pack::read_pack_species_fields(files, (*host)->data_to_set());
+            !fields) {
+            std::fprintf(stderr, "%s\n", fields.error().message.c_str());
+            return 1;
+        }
+        if (auto systems = games::pack::read_pack_systems(files, (*host)->data_to_set());
+            !systems) {
+            std::fprintf(stderr, "%s\n", systems.error().message.c_str());
+            return 1;
+        }
     }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());

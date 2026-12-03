@@ -511,11 +511,23 @@ void campaign::use_game_data(const hooks::game_data& data) {
     fit_trade_to_items(trading(), data);
     fit_ship_to_game();
     read_approach_lines();
+    // (A species' row is indexed by its number less 2; a game's own species may be more than the
+    // content has rows for.)
+    for (const auto& species : data.species_list)
+        while (species.number >= 2 &&
+               trading().prices().size() < static_cast<std::size_t>(species.number - 1))
+            trading().prices().emplace_back(data.items->size());
     for (const auto& species : data.species_list) {
         const auto row = data.prices.find(species.name);
         const auto at = static_cast<std::size_t>(species.number - 2);
         if (row != data.prices.end() && at < trading().prices().size())
             trading().prices()[at] = row->second;
+    }
+    // (A talk's offer is a whole row, the sell prices and then the buy prices.)
+    for (const auto& [name, row] : data.talk_prices) {
+        auto& bytes = trading().special_tables()["special." + name];
+        bytes = row.sells;
+        bytes.insert(bytes.end(), row.buys.begin(), row.buys.end());
     }
 }
 

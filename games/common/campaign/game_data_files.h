@@ -18,6 +18,12 @@ namespace starspeed::games::common {
 /// program's prices.
 inline constexpr std::string_view prices_file = "prices.json";
 
+/// The data file of a talk's special offers (`{"tables": {name: {"sells": ..., "buys": ...}}}`,
+/// each a whole price row as `prices.json` writes one), which no module of the program ships. A
+/// conversation that opens the trade page by a table's name trades at that row instead of the
+/// species' own.
+inline constexpr std::string_view talk_prices_file = "talk_prices.json";
+
 /// The data file of rule numbers (the tank, the craft store, the table's places and the starting
 /// pods), which no module of the program ships: a game without one has the original games' numbers.
 /// A pack's game gives it at this path.
