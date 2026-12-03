@@ -9,7 +9,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- hammer"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "9a192574cb5f2c50c97b3d20e4a7be6dd91d37dbcab50d95e857fe70b5f50e7c"
+sha256 = "30868c58163c7b4593bf664d0514c2b0bbd06fea8b773012dc0e1d32e8a61bc8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -18,7 +18,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- spark"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "fc9b9f0c0904932c5df7240ae6897ed28baaa0c263aea8f2a904ab3b5ffcdf6f"
+sha256 = "81ee0485ed1bacbc68dcde4364b7e7f68291380a3e614e1c8612291446f8ee09"
 licence = "CC0-1.0"
 
 [[file]]
@@ -27,7 +27,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- skiff"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "46a174ac7c0b843b60f39f0aa4273840619d11370480670a3875a9a3d38be05b"
+sha256 = "84acc9b77bcbb23d443cbef3a6eb039c4c1eab22188666521773f167de120165"
 licence = "CC0-1.0"
 
 [[file]]
@@ -36,7 +36,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- kite"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "44080010295cc67bcd3333c48978a3e50e78b2b5c6fb4adaf202e928cfcfa81c"
+sha256 = "61dc469d4c5043f34edb2a748489ad6cc0590825d75b94fac73433b0949909c8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -45,7 +45,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- gnat"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "0f24caec97ada5b8de6c3053a0bb7aa1918eecb31e24330b0c95245262db5108"
+sha256 = "e9f28e27f8421803a4fe881844cacea7762f237832913f695b3e37b28efecf34"
 licence = "CC0-1.0"
 
 [[file]]
@@ -72,7 +72,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- hail_buoy"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "221c93e1e08dbf40272bbdec49976a7b817f7d1aa0045a8d7cd71e98531ec9dd"
+sha256 = "68571af1c0cd8542c9588604ea3d9493e5df26edf1fa9ea28a4edf1c103838a7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -90,7 +90,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "d5851d94957b88a5b6ef03ef599f3b23979551374ae532b1e82e3ea5d65c66cd"
+sha256 = "cfd4f1cf8debb52d507a5c89d8fb6b268689fa7e4d4a2a732c1f7cb88be71299"
 licence = "CC0-1.0"
 
 [[file]]
@@ -99,7 +99,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "5be6d3db0e849a14a7839e87bbcd7068d63c61f983896dd8542b8ed54fbed3e6"
+sha256 = "2d87353407e7edd0670129365aea5b0ad0ec676e3e0a4204314b065093099bcd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "52bd1c2614d6b35b627071063ecd9eb8e89228e554a2ff5bc12a42805f5d7b0c"
+sha256 = "00c2017ee860b0db6795afda1a5f32203c0bc7e4358b525f3f0bf77a7317937d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -117,7 +117,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "29f67e9e96d299186a6d4e44c9f02bdb51b66d3f113bc35466393265da8879b8"
+sha256 = "a950a96bfa8d6be77796572970015104735f167ab7589ea653d9b7cb02eeee5a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -126,5 +126,5 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "df9ff82d4dd088bd4c0614ef14741a3168b00243c1f0f5d04fb32aa9ed2042f5"
+sha256 = "2c46613371f8dbaac626183c68f36aae96a488fd6b8475f3b838a9894efad55a"
 licence = "CC0-1.0"

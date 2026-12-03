@@ -16,10 +16,10 @@ local ss = starspeed
 -- each: a fight lasts twenty to sixty seconds), size, speed, how fast it turns. The sizes are those of the models
 -- (`models/fleet.*.json`).
 local ships = {
-  kite = { hull = 600, radius = 750, top_speed = 0, turn_rate = 0x0300, model = 0x100 },
-  hammer = { hull = 2600, radius = 1800, top_speed = 70, turn_rate = 0x0240, model = 0x100 },
-  spark = { hull = 450, radius = 300, top_speed = 130, turn_rate = 0x0700, model = 0x101 },
-  skiff = { hull = 360, radius = 390, top_speed = 140, turn_rate = 0x0900, model = 0x100 },
+  kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100 },
+  hammer = { hull = 2600, radius = 1812, top_speed = 70, turn_rate = 0x0240, model = 0x100 },
+  spark = { hull = 450, radius = 338, top_speed = 130, turn_rate = 0x0700, model = 0x101 },
+  skiff = { hull = 360, radius = 410, top_speed = 140, turn_rate = 0x0900, model = 0x100 },
 }
 
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one

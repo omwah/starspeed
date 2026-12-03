@@ -16,7 +16,7 @@
    "name": "missile",
    "file": "gnat.glb",
    "scale": 24.0,
-   "radius": 45
+   "radius": 52
   },
   {
    "name": "cannon_bolt",
@@ -82,7 +82,7 @@
    "name": "hail_buoy",
    "file": "hail_buoy.glb",
    "scale": 24.0,
-   "radius": 39
+   "radius": 38
   },
   {
    "name": "maul",
@@ -94,7 +94,7 @@
    "name": "gnat",
    "file": "gnat.glb",
    "scale": 24.0,
-   "radius": 45
+   "radius": 52
   },
   {
    "name": "hornet_flown",

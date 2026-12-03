@@ -34,320 +34,320 @@
   "ships": {
     "hammer": {
       "model": "models/hammer.glb",
-      "about": "Orrow capital ship: a long shaft with a broad head across the bow",
-      "triangles": 804,
+      "about": "Orrow capital ship: a forged hammer, its eight-sided head across the bow with a great gun in it, slag pots along the shaft and a furnace with three bells and two stacks astern",
+      "triangles": 1884,
       "size": [
-        31.5,
-        18.2,
-        78.9
+        31.4,
+        26.1244,
+        81.0
       ],
-      "radius": 49.9994,
+      "radius": 50.3237,
       "bounds": {
         "min": [
-          -15.75,
-          -7.1187,
-          -49.5209
+          -15.7,
+          -10.3865,
+          -49.7616
         ],
         "max": [
-          15.75,
-          11.0813,
-          29.3791
+          15.7,
+          15.7379,
+          31.2384
         ]
       },
       "boxes": [
         {
           "name": "head",
           "min": [
-            -15.75,
-            -7.1187,
-            8.6791
+            -15.7,
+            -7.3047,
+            -2.7616
           ],
           "max": [
-            15.75,
-            7.4813,
-            29.3791
+            15.7,
+            15.7379,
+            31.2384
           ]
         },
         {
           "name": "shaft",
           "min": [
-            -4.8,
-            -4.9187,
-            -39.3209
+            -10.4,
+            -8.6985,
+            -36.7616
           ],
           "max": [
-            4.8,
-            6.6813,
-            9.1791
+            10.4,
+            6.8015,
+            9.7384
           ]
         },
         {
           "name": "stern",
           "min": [
-            -8.5,
-            -6.1187,
-            -49.5209
+            -8.4,
+            -10.3865,
+            -49.7616
           ],
           "max": [
-            8.5,
-            11.0813,
-            -36.8209
+            8.4,
+            12.2015,
+            -35.7616
           ]
         }
       ]
     },
     "spark": {
       "model": "models/spark.glb",
-      "about": "Orrow escort: an iron wedge with a small bar across its nose",
-      "triangles": 248,
+      "about": "Orrow escort: a small forged hammer, an iron hull with a gun bar across its nose, two stacks, an open bell astern and swept fins with a pod at each tip",
+      "triangles": 848,
       "size": [
-        10.8,
-        5.4,
-        13.9
+        11.7484,
+        5.825,
+        15.45
       ],
-      "radius": 8.3038,
+      "radius": 9.3926,
       "bounds": {
         "min": [
-          -5.4,
-          -1.8585,
-          -6.4378
+          -5.8742,
+          -2.6168,
+          -7.4938
         ],
         "max": [
-          5.4,
-          3.5415,
-          7.4622
+          5.8742,
+          3.2082,
+          7.9562
         ]
       },
       "boxes": [
         {
           "name": "body",
           "min": [
-            -2.5555,
-            -1.8585,
-            -6.4378
+            -2.8263,
+            -2.6168,
+            -7.2438
           ],
           "max": [
-            2.5555,
-            3.5415,
-            5.7622
+            2.8263,
+            3.2082,
+            4.8562
           ]
         },
         {
           "name": "bar",
           "min": [
-            -4.15,
-            -0.9085,
-            5.2622
+            -4.05,
+            -1.3918,
+            4.2628
           ],
           "max": [
-            4.15,
-            0.7915,
-            7.4622
+            4.05,
+            1.163,
+            7.9562
           ]
         },
         {
           "name": "fins",
           "min": [
-            -5.4,
-            -0.2585,
-            -5.8378
+            -5.8742,
+            -0.9779,
+            -7.4938
           ],
           "max": [
-            5.4,
-            0.1415,
-            -0.2378
+            5.8742,
+            0.3276,
+            -0.4088
           ]
         }
       ]
     },
     "skiff": {
       "model": "models/skiff.glb",
-      "about": "Sesh raider: a slim hull with a tall raked sail and two outrigger floats",
-      "triangles": 194,
+      "about": "Sesh raider: a slim canoe with an upswept prow under two raked sails spread in a V, a float on arched outriggers each side, and streamers of kelp astern",
+      "triangles": 794,
       "size": [
-        11.9258,
-        13.7278,
-        17.7
+        12.2549,
+        12.7096,
+        20.55
       ],
-      "radius": 10.7493,
+      "radius": 11.3812,
       "bounds": {
         "min": [
-          -5.9629,
-          -4.5371,
-          -6.9915
+          -6.1275,
+          -4.4827,
+          -9.774
         ],
         "max": [
-          5.9629,
-          9.1908,
-          10.7085
+          6.1275,
+          8.2269,
+          10.776
         ]
       },
       "boxes": [
         {
           "name": "hull",
           "min": [
-            -1.3856,
-            -1.8371,
-            -6.9915
+            -1.5202,
+            -4.4827,
+            -9.774
           ],
           "max": [
-            1.3856,
-            0.7629,
-            10.7085
+            1.5202,
+            1.4623,
+            10.776
           ]
         },
         {
           "name": "sail",
           "min": [
-            -0.175,
-            -4.5371,
-            -5.811
+            -5.9823,
+            -0.2808,
+            -5.5335
           ],
           "max": [
-            0.175,
-            9.1908,
-            3.9085
+            5.9823,
+            8.2269,
+            3.5773
           ]
         },
         {
           "name": "float_left",
           "min": [
-            1.2,
-            -1.6871,
-            -6.0915
+            0.9632,
+            -3.0827,
+            -9.474
           ],
           "max": [
-            5.9629,
-            -0.5871,
-            6.1085
+            6.1275,
+            0.4524,
+            6.076
           ]
         },
         {
           "name": "float_right",
           "min": [
-            -5.9629,
-            -1.6871,
-            -6.0915
+            -6.1275,
+            -3.0827,
+            -9.474
           ],
           "max": [
-            -1.2,
-            -0.5871,
-            6.1085
+            -0.9632,
+            0.4524,
+            6.076
           ]
         }
       ]
     },
     "kite": {
       "model": "models/kite.glb",
-      "about": "Vellid watcher: a broad flat kite of two pale wings with a long tail",
-      "triangles": 304,
+      "about": "Vellid courier: a folded-paper moth, its fore wings creased and eyed and its hind wings drooped, with a sail on its back, a lantern on a pole at the bow, one under each wing tip and three on its tail",
+      "triangles": 1068,
       "size": [
-        29.6235,
-        5.92,
-        35.5691
+        29.1344,
+        12.2336,
+        36.0928
       ],
-      "radius": 20.8558,
+      "radius": 21.8802,
       "bounds": {
         "min": [
-          -14.8118,
-          -3.1939,
-          -20.7235
+          -14.5672,
+          -6.1406,
+          -21.741
         ],
         "max": [
-          14.8118,
-          2.726,
-          14.8456
+          14.5672,
+          6.093,
+          14.3518
         ]
       },
       "boxes": [
         {
           "name": "body",
           "min": [
-            -3.3524,
-            -2.0054,
-            -8.2635
+            -4.7243,
+            -2.0941,
+            -9.241
           ],
           "max": [
-            3.3524,
-            1.4383,
-            14.8456
+            4.7243,
+            6.093,
+            14.3518
           ]
         },
         {
           "name": "wing_left",
           "min": [
-            0.8376,
-            -0.7521,
-            -6.9384
+            0.8362,
+            -6.1406,
+            -8.6489
           ],
           "max": [
-            14.8118,
-            2.726,
-            7.3464
+            14.5672,
+            3.5967,
+            7.2863
           ]
         },
         {
           "name": "wing_right",
           "min": [
-            -14.8118,
-            -0.7521,
-            -6.9384
+            -14.5672,
+            -6.1406,
+            -8.6489
           ],
           "max": [
-            -0.8376,
-            2.726,
-            7.3464
+            -0.8362,
+            3.5967,
+            7.2863
           ]
         },
         {
           "name": "tail",
           "min": [
-            -1.2728,
-            -3.1939,
-            -20.7235
+            -0.7015,
+            -3.0298,
+            -21.741
           ],
           "max": [
-            1.2728,
-            -0.1126,
-            -7.7427
+            0.7015,
+            -0.5741,
+            -8.8224
           ]
         }
       ]
     },
     "gnat": {
       "model": "models/gnat.glb",
-      "about": "The tug's homing craft: a thin dart with a red seeker and crossed fins",
-      "triangles": 210,
+      "about": "The tug's homing craft: a thin dart with a red seeker behind a probe, a dark motor with an open nozzle, four swept fins with hazard tips and four vanes",
+      "triangles": 482,
       "size": [
-        1.2445,
-        1.2445,
-        3.25
+        1.2622,
+        1.2622,
+        3.5
       ],
-      "radius": 1.8605,
+      "radius": 2.1491,
       "bounds": {
         "min": [
-          -0.6223,
-          -0.6223,
-          -1.3895
+          -0.6311,
+          -0.6322,
+          -1.3511
         ],
         "max": [
-          0.6223,
-          0.6223,
-          1.8605
+          0.6311,
+          0.63,
+          2.1489
         ]
       },
       "boxes": [
         {
           "name": "body",
           "min": [
-            -0.6223,
-            -0.6223,
-            -1.3895
+            -0.6311,
+            -0.6322,
+            -1.3511
           ],
           "max": [
-            0.6223,
-            0.6223,
-            1.8605
+            0.6311,
+            0.63,
+            2.1489
           ]
         }
       ]
@@ -456,24 +456,24 @@
     },
     "hail_buoy": {
       "model": "models/hail_buoy.glb",
-      "about": "The tug's hail buoy: a white ball with a hazard ring, a dish and three masts",
-      "triangles": 184,
+      "about": "The tug's hail buoy: a white ball in a hazard ring on four struts, an open dish with a lamp on its feed, a beacon, a pack with a handle, and three masts",
+      "triangles": 646,
       "size": [
         2.5111,
-        2.3111,
-        2.3477
+        2.3956,
+        2.475
       ],
-      "radius": 1.6366,
+      "radius": 1.5704,
       "bounds": {
         "min": [
           -1.2556,
-          -0.8551,
-          -1.0249
+          -0.9435,
+          -1.0032
         ],
         "max": [
           1.2556,
-          1.4561,
-          1.3228
+          1.452,
+          1.4718
         ]
       },
       "boxes": [
@@ -481,13 +481,13 @@
           "name": "body",
           "min": [
             -1.2556,
-            -0.8551,
-            -1.0249
+            -0.9435,
+            -1.0032
           ],
           "max": [
             1.2556,
-            1.4561,
-            1.3228
+            1.452,
+            1.4718
           ]
         }
       ]

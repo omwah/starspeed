@@ -192,6 +192,35 @@ def roll(shape, degrees, pivot=(0.0, 0.0)):
     return _map(shape, lambda x, y, z: (px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c, z))
 
 
+def ribbon(points, width, plane="zy", at=0.0, thickness=0.12):
+    """A flat streamer that follows `points`, `width` deep: for plane "zy" the points are (z, y) and it hangs
+    below them; for plane "xz" they are (x, z) and it lies to their -x side."""
+    if plane == "zy":
+        outline = list(points) + [(z, y - width) for z, y in reversed(points)]
+    else:
+        outline = list(points) + [(x - width, z) for x, z in reversed(points)]
+    return plate(outline, thickness, plane=plane, at=at)
+
+
+def place(turn, point):
+    """Where `turn` (a function of a shape) puts one point."""
+    return turn(([point], []))[0][0]
+
+
+def yaw(shape, degrees, pivot=(0.0, 0.0)):
+    """Turns about the up axis, about the point (x, z): a positive turn swings what is astern of it to -x."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    px, pz = pivot
+    return _map(shape, lambda x, y, z: (px + (x - px) * c + (z - pz) * s, y, pz - (x - px) * s + (z - pz) * c))
+
+
+def pitch(shape, degrees, pivot=(0.0, 0.0)):
+    """Turns about the axis across, about the point (y, z): a positive turn raises what is ahead of it."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    py, pz = pivot
+    return _map(shape, lambda x, y, z: (x, py + (y - py) * c + (z - pz) * s, pz - (y - py) * s + (z - pz) * c))
+
+
 # ---------------------------------------------------------------- a model
 
 
@@ -211,94 +240,318 @@ class Model:
 
 
 def hammer():
-    m = Model("hammer", "Orrow capital ship: a long shaft with a broad head across the bow")
-    # The head, across the bow.
-    m.add(box((0, 0, 26), (30, 14, 16)), "orrow_iron", "head", bevel=1.2)
-    m.pair(box((15.3, 0, 26), (0.9, 10, 12)), "orrow_ember", "head")
-    m.add(box((0, 0, 34.3), (22, 8, 0.9)), "orrow_plate", "head", bevel=0.2)
-    m.add(lathe(8, [(34.6, 2.2, 2.2), (38.5, 1.7, 1.7)]), "orrow_iron", "head")
-    m.add(lathe(8, [(38.4, 1.2, 1.2), (38.7, 1.2, 1.2)]), "orrow_glow", "head")
-    m.pair(box((9, 7.2, 26), (5, 0.8, 10)), "orrow_plate", "head", bevel=0.2)
-    # The shaft.
-    m.add(lathe(4, [(-30, 3, 3), (18.5, 4, 4)]), "orrow_plate", "shaft", bevel=0.6)
-    for z in (8, -4, -16):
-        m.add(box((0, 0, z), (9.6, 9.6, 2.2)), "orrow_iron", "shaft", bevel=0.3)
-    m.add(box((0, 5.3, -10), (4, 3, 8)), "orrow_iron", "shaft", bevel=0.5)
-    m.add(box((0, 5.9, -5.9), (3, 0.9, 0.4)), "orrow_glow", "shaft")
-    # The forge and its bells.
-    m.add(box((0, 0, -32), (16, 12, 9)), "orrow_iron", "stern", bevel=0.9)
+    m = Model("hammer", "Orrow capital ship: a forged hammer, its eight-sided head across the bow with a great gun "
+                        "in it, slag pots along the shaft and a furnace with three bells and two stacks astern")
+    flat = 22.5  # eight sides with a flat top, bottom, front and back
+
+    def across(rings, colour, box_name="head"):
+        """A forging that lies across the bow, mirrored: a ring is (x, half length, half height)."""
+        m.pair(move(along_x(lathe(8, rings, start=flat)), (0, 0, 26)), colour, box_name)
+
+    # The head: one forging from face to face, swollen in the middle where the shaft enters it.
+    m.add(move(along_x(lathe(8, [(-15.2, 6.2, 5.4), (-14.0, 8.0, 7.0), (-8.5, 8.0, 7.0), (-7.5, 9.0, 7.8),
+                                 (7.5, 9.0, 7.8), (8.5, 8.0, 7.0), (14.0, 8.0, 7.0), (15.2, 6.2, 5.4)], start=flat)),
+               (0, 0, 26)), "orrow_iron", "head")
+    # The striking faces, still hot, and a riveted band behind each.
+    across([(15.0, 5.7, 4.9), (15.7, 5.2, 4.4)], "orrow_ember")
+    across([(11.6, 8.5, 7.5), (13.4, 8.5, 7.5)], "orrow_plate")
+    for dz, dy in ((0.0, 7.0), (5.6, 4.95), (7.9, 0.0), (-5.6, 4.95)):
+        m.pair(gem((12.5, dy, 26 + dz), 0.5), "orrow_iron", "head")
+    # The great gun in the middle of the bow: a housing, an open barrel with a band, and the lit breech.
+    m.add(lathe(8, [(33.8, 3.6, 3.6), (35.6, 3.2, 3.2), (36.2, 2.6, 2.6)], start=flat), "orrow_iron", "head")
+    m.add(tube(8, 36.0, 40.0, 2.3, 2.0, 1.4, 1.5, start=flat), "orrow_plate", "head")
+    m.add(lathe(8, [(37.3, 2.6, 2.6), (38.1, 2.6, 2.6)], start=flat), "orrow_iron", "head")
+    m.add(lathe(8, [(37.0, 1.4, 1.4), (37.3, 1.4, 1.4)], start=flat), "orrow_glow", "head")
+    # Armour slabs on the bow either side of the gun, each with a seam across it.
+    m.pair(box((5.6, 0, 34.7), (3.4, 5.6, 0.9)), "orrow_plate", "head", bevel=0.25)
+    m.pair(box((5.6, 0.3, 34.75), (3.5, 0.35, 1.0)), "orrow_soot", "head")
+    # The citadel on the crown: two tiers, a lit slit, a mast with a yard and a lamp.
+    m.add(box((0, 8.3, 25.6), (6.4, 2.4, 6.0)), "orrow_iron", "head", bevel=0.5)
+    m.add(box((0, 10.2, 25.0), (4.0, 1.6, 3.6)), "orrow_plate", "head", bevel=0.3)
+    m.add(box((0, 10.3, 26.85), (3.0, 0.5, 0.2)), "orrow_glow", "head")
+    m.add(beam((0, 10.8, 24.0), (0, 15.0, 22.8), 0.4), "orrow_iron", "head")
+    m.add(beam((-1.6, 13.4, 23.26), (1.6, 13.4, 23.26), 0.3), "orrow_iron", "head")
+    m.add(gem((0, 15.2, 22.75), 0.45), "orrow_ember", "head")
+    # A twin gun on each arm of the head.
+    m.pair(move(along_y(lathe(6, [(6.3, 1.7, 1.7), (7.7, 1.3, 1.3)])), (10.0, 0, 26)), "orrow_plate", "head")
+    for x in (9.5, 10.5):
+        m.pair(beam((x, 7.2, 26.6), (x, 7.6, 30.8), 0.4), "orrow_soot", "head")
+    # Slag that ran down the bow and set there.
+    m.pair(box((9.4, -0.6, 33.45), (0.7, 4.0, 0.3)), "orrow_slag", "head")
+    m.pair(box((10.6, 0.9, 33.45), (0.45, 2.4, 0.3)), "orrow_slag", "head")
+    # The gussets that brace the head to the shaft.
+    m.pair(plate([(3.8, 18.7), (12.5, 18.7), (3.8, 6.0)], 1.6), "orrow_plate", "head")
+
+    # The shaft: a square girder in forged hoops, a conduit along its back and a keel under it.
+    m.add(lathe(4, [(-28, 3.2, 3.2), (18.5, 4, 4)]), "orrow_plate", "shaft", bevel=0.6)
+    for z in (12, -1, -14):
+        m.add(lathe(8, [(z - 1.1, 6.2, 6.2), (z + 1.1, 6.2, 6.2)], start=flat), "orrow_iron", "shaft")
+    m.add(lathe(6, [(-27, 0.9, 0.9, 0, 3.7), (17.5, 0.9, 0.9, 0, 4.5)]), "orrow_iron", "shaft")
+    m.add(box((0, 5.4, -20), (4, 3, 7)), "orrow_iron", "shaft", bevel=0.5)
+    m.add(box((0, 6.0, -16.4), (3, 0.9, 0.4)), "orrow_glow", "shaft")
+    m.add(plate([(17.0, -3.6), (8.0, -7.0), (-6.0, -8.6), (-22.0, -6.4), (-27.0, -3.0)], 0.9, plane="zy"),
+          "orrow_iron", "shaft")
+    m.add(box((0, -8.3, -5.5), (1.2, 0.5, 3.0)), "orrow_ember", "shaft")
+    m.add(box((0, -5.6, 4.0), (1.05, 3.4, 0.8)), "orrow_slag", "shaft")
+    m.add(box((0, -5.4, -15.0), (1.05, 2.6, 0.6)), "orrow_slag", "shaft")
+    # The slag pots: two a side on yokes, each brim full and glowing, with a run of slag down its flank.
+    for z in (5.5, -7.5):
+        m.pair(move(along_y(lathe(6, [(-2.8, 1.5, 1.5), (-1.2, 2.7, 2.7), (1.6, 2.9, 2.9)], start=30.0)), (7.8, 0, z)),
+               "orrow_iron", "shaft")
+        m.pair(move(along_y(lathe(6, [(1.5, 2.3, 2.3), (1.9, 2.1, 2.1)], start=30.0)), (7.8, 0, z)), "orrow_ember",
+               "shaft")
+        m.pair(beam((3.5, 0.6, z), (6.0, 0.6, z), 1.2, 1.6), "orrow_plate", "shaft")
+        m.pair(box((10.25, -0.2, z + 0.4), (0.3, 2.6, 0.7)), "orrow_slag", "shaft")
+
+    # The furnace astern: an eight-sided block, three open bells with lit throats, two banded stacks, a grille
+    # of slats over the fire on each flank and two skegs beneath.
+    m.add(lathe(8, [(-27.0, 5.0, 4.6), (-28.8, 8.4, 6.8), (-35.5, 8.4, 6.8), (-36.8, 7.6, 5.2)], start=flat),
+          "orrow_iron", "stern")
     for x in (-5, 0, 5):
-        m.add(lathe(8, [(-36.4, 1.8, 1.8, x, 0), (-40, 2.4, 2.4, x, 0)]), "orrow_plate", "stern")
-        m.add(lathe(8, [(-39.9, 1.9, 1.9, x, 0), (-40.2, 1.9, 1.9, x, 0)]), "orrow_ember", "stern")
-    m.pair(move(along_y(lathe(6, [(5.8, 1.5, 1.5), (11, 1.1, 1.1)])), (4.5, 0, -32)), "orrow_plate", "stern")
-    m.pair(move(along_y(lathe(6, [(10.9, 0.8, 0.8), (11.2, 0.8, 0.8)])), (4.5, 0, -32)), "orrow_ember", "stern")
-    m.pair(box((8.2, 0, -32), (0.6, 7, 5)), "orrow_ember", "stern")
+        m.add(tube(6, -41.0, -36.4, 2.5, 1.8, 2.0, 1.3, (x, 0)), "orrow_plate", "stern")
+        m.add(lathe(6, [(-39.7, 1.75, 1.75, x, 0), (-39.4, 1.7, 1.7, x, 0)]), "orrow_ember", "stern")
+    m.pair(move(along_y(lathe(6, [(6.0, 1.6, 1.6), (12.0, 1.1, 1.1)])), (4.5, 0, -32)), "orrow_plate", "stern")
+    m.pair(move(along_y(lathe(6, [(11.9, 0.8, 0.8), (12.3, 0.8, 0.8)])), (4.5, 0, -32)), "orrow_ember", "stern")
+    m.pair(box((7.9, 0, -32.2), (0.4, 4.6, 5.6)), "orrow_ember", "stern")
+    for z in (-30.3, -32.2, -34.1):
+        m.pair(box((8.15, 0, z), (0.5, 5.0, 0.7)), "orrow_iron", "stern")
+    m.pair(roll(plate([(-28.5, -5.0), (-36.0, -5.0), (-39.5, -10.5), (-33.0, -10.5)], 0.7, plane="zy", at=4.5), 20,
+                (4.5, -5.0)), "orrow_iron", "stern")
     return m
 
 
 def spark():
-    m = Model("spark", "Orrow escort: an iron wedge with a small bar across its nose")
-    m.add(lathe(4, [(-5, 2.6, 1.8), (5, 1.1, 0.7)]), "orrow_iron", "body", bevel=0.3)
-    m.add(box((0, 0, 5.6), (7.4, 1.7, 2.2)), "orrow_plate", "bar", bevel=0.3)
-    m.pair(box((3.9, 0, 5.6), (0.5, 1.2, 1.6)), "orrow_ember", "bar")
-    m.add(lathe(8, [(-4.8, 1.3, 1.3), (-7, 1.8, 1.8)]), "orrow_plate", "body")
-    m.add(lathe(8, [(-6.9, 1.4, 1.4), (-7.2, 1.4, 1.4)]), "orrow_ember", "body")
-    m.pair(plate([(2.2, -1.0), (5.4, -4.2), (5.4, -6.6), (2.4, -5.0)], 0.4), "orrow_plate", "fins")
-    m.add(box((0, 1.5, -0.5), (1.3, 0.7, 3.4)), "orrow_glow", "body", bevel=0.15)
-    m.add(plate([(-4.8, 1.6), (-1.5, 1.4), (-4.2, 3.6), (-5.6, 3.6)], 0.4, plane="zy"), "orrow_plate", "body")
+    m = Model("spark", "Orrow escort: a small forged hammer, an iron hull with a gun bar across its nose, two "
+                       "stacks, an open bell astern and swept fins with a pod at each tip")
+    flat = 22.5
+
+    def bar(rings, colour):
+        return move(along_x(lathe(8, rings, start=flat)), (0, 0, 5.6)), colour, "bar"
+
+    # The hull: an eight-sided forging, deepest at the shoulders.
+    m.add(lathe(8, [(-5.0, 2.0, 1.5), (-3.6, 2.7, 1.9), (0.8, 2.4, 1.7), (4.9, 1.2, 0.9)], start=flat), "orrow_iron",
+          "body")
+    # The bar across the nose: hot faces, a collar where the hull meets it, a band and a gun under each arm.
+    m.add(*bar([(-3.9, 0.85, 0.75), (-3.5, 1.15, 1.0), (3.5, 1.15, 1.0), (3.9, 0.85, 0.75)], "orrow_plate"))
+    m.pair(*bar([(3.85, 0.72, 0.62), (4.05, 0.6, 0.5)], "orrow_ember"))
+    m.add(*bar([(-1.0, 1.4, 1.25), (1.0, 1.4, 1.25)], "orrow_iron"))
+    m.pair(*bar([(2.5, 1.3, 1.15), (3.0, 1.3, 1.15)], "orrow_iron"))
+    m.add(box((0, 0, 6.95), (0.9, 0.7, 0.2)), "orrow_glow", "bar")
+    m.pair(box((2.0, -1.1, 5.4), (0.7, 0.6, 1.6)), "orrow_iron", "bar")
+    m.pair(beam((2.0, -1.15, 5.8), (2.0, -1.15, 8.0), 0.3), "orrow_soot", "bar")
+    # The bell, open astern, with its lit throat.
+    m.add(tube(8, -7.2, -4.8, 1.9, 1.3, 1.5, 0.9, start=flat), "orrow_plate", "body")
+    m.add(lathe(8, [(-6.0, 1.16, 1.16), (-5.8, 1.1, 1.1)], start=flat), "orrow_ember", "body")
+    # The pilot's slit under a hood, and the two stacks behind it.
+    m.add(box((0, 1.5, 1.2), (1.2, 0.5, 2.2)), "orrow_glow", "body")
+    m.add(box((0, 1.78, -1.2), (2.0, 0.5, 2.8)), "orrow_plate", "body", bevel=0.15)
+    for x in (-0.9, 0.9):
+        m.add(move(along_y(lathe(6, [(1.5, 0.45, 0.45), (3.1, 0.33, 0.33)])), (x, 0, -3.5)), "orrow_plate", "body")
+        m.add(move(along_y(lathe(6, [(3.05, 0.24, 0.24), (3.2, 0.24, 0.24)])), (x, 0, -3.5)), "orrow_ember", "body")
+    # Riveted skirts on the flanks, a keel with a lamp, and slag down one skirt.
+    m.pair(plate([(-4.4, -0.9), (0.2, -0.8), (0.2, 0.8), (-4.4, 0.9)], 0.25, plane="zy", at=2.45), "orrow_plate",
+           "body")
+    for z in (-3.8, -2.1, -0.4):
+        m.pair(gem((2.6, 0.45, z), 0.16), "orrow_iron", "body")
+    m.pair(box((2.6, -0.25, -1.3), (0.12, 1.0, 0.4)), "orrow_slag", "body")
+    m.add(plate([(-4.5, -1.5), (1.5, -1.3), (-0.5, -2.6), (-3.8, -2.6)], 0.3, plane="zy"), "orrow_iron", "body")
+    m.add(box((0, -2.5, -2.1), (0.42, 0.25, 1.6)), "orrow_ember", "body")
+
+    # The fins: swept and drooped, an iron leading edge, a streak of slag and a pod with a lit tail at the tip.
+    def drooped(shape):
+        return roll(shape, -9, (2.2, 0.0))
+
+    m.pair(drooped(plate([(2.2, -0.5), (5.4, -4.0), (5.4, -6.8), (2.3, -5.0)], 0.4)), "orrow_plate", "fins")
+    m.pair(drooped(beam((2.2, 0, -0.5), (5.4, 0, -4.0), 0.4, 0.6)), "orrow_iron", "fins")
+    m.pair(drooped(box((3.9, 0.22, -4.3), (0.5, 0.1, 1.9))), "orrow_slag", "fins")
+    m.pair(drooped(lathe(6, [(-7.3, 0.36, 0.36, 5.4, 0), (-6.6, 0.52, 0.52, 5.4, 0), (-3.6, 0.52, 0.52, 5.4, 0),
+                             (-2.7, 0, 0, 5.4, 0)])), "orrow_iron", "fins")
+    m.pair(drooped(lathe(6, [(-7.45, 0.28, 0.28, 5.4, 0), (-7.25, 0.28, 0.28, 5.4, 0)])), "orrow_ember", "fins")
     return m
 
 
 def skiff():
-    m = Model("skiff", "Sesh raider: a slim hull with a tall raked sail and two outrigger floats")
-    m.add(lathe(6, [(-7, 0.9, 0.7), (-4.5, 1.3, 1.0), (0, 1.6, 1.3), (5, 1.0, 0.8), (9, 0, 0)], start=90.0),
-          "sesh_hull", "hull")
-    m.add(lathe(6, [(-7.9, 0.5, 0.4), (-6.9, 0.8, 0.6)], start=90.0), "sesh_trim", "hull")
-    m.add(gem((0, 0, 9.2), 0.35, 0.6), "sesh_trim", "hull")
-    m.add(plate([(-4.0, 1.0), (2.5, 1.0), (-1.5, 8.0), (-6.5, 9.5)], 0.25, plane="zy"), "sesh_sail", "sail")
-    m.add(beam((0, 1.0, 2.6), (0, 9.6, -6.6), 0.35), "sesh_trim", "sail")
-    m.add(plate([(-2.0, -0.9), (3.0, -0.9), (-1.0, -4.0)], 0.25, plane="zy"), "sesh_dark", "sail")
-    float_ = move(lathe(6, [(-6, 0, 0), (-3, 0.65, 0.55), (2, 0.65, 0.55), (5.5, 0, 0)], start=90.0), (5.4, -0.6, -1))
+    m = Model("skiff", "Sesh raider: a slim canoe with an upswept prow under two raked sails spread in a V, a float "
+                       "on arched outriggers each side, and streamers of kelp astern")
+    up = 90.0  # six sides with a ridge above and a keel below
+
+    # The hull, its deck, a gold strake down each flank and the tube of its drive.
+    m.add(lathe(6, [(-7.2, 0.5, 0.45, 0, 0.75), (-5.0, 1.2, 0.9, 0, 0.2), (0, 1.6, 1.25), (4.5, 1.15, 0.95, 0, 0.1),
+                    (7.4, 0.5, 0.45, 0, 0.75), (9.4, 0, 0, 0, 1.7)], start=up), "sesh_hull", "hull")
+    m.add(plate([(0.7, -4.5), (0.95, 0), (0.6, 4.2), (-0.6, 4.2), (-0.95, 0), (-0.7, -4.5)], 0.5, at=1.05),
+          "sesh_dark", "hull")
+    m.pair(beam((1.05, 0.3, -5.0), (1.42, 0.1, 0), 0.2, 0.3), "sesh_trim", "hull")
+    m.pair(beam((1.42, 0.1, 0), (1.0, 0.2, 4.5), 0.2, 0.3), "sesh_trim", "hull")
+    m.add(tube(6, -8.5, -6.9, 0.78, 0.56, 0.56, 0.4, (0, 0.75), start=up), "sesh_trim", "hull")
+    m.add(lathe(6, [(-7.6, 0.44, 0.44, 0, 0.75), (-7.4, 0.42, 0.42, 0, 0.75)], start=up), "sesh_sail", "hull")
+    # The prow: a lantern at its tip and a harpoon on the foredeck.
+    m.add(gem((0, 1.85, 9.45), 0.35, 0.5), "sesh_trim", "hull")
+    m.add(box((0, 1.45, 5.0), (0.5, 0.45, 1.2)), "sesh_kelp", "hull")
+    m.add(beam((0, 1.6, 5.4), (0, 2.0, 8.6), 0.16), "sesh_trim", "hull")
+    # A lump of comet ice lashed down aft.
+    m.add(ball((0, 1.5, -3.4), 0.7, sides=6, bands=3, stretch=(1.0, 0.8, 1.3)), "sesh_sail", "hull")
+    m.add(beam((-0.8, 1.55, -3.4), (0.8, 1.55, -3.4), 0.2, 1.3), "sesh_kelp", "hull")
+    # The keel and a streamer of kelp from the stern.
+    m.add(plate([(-2.0, -1.0), (3.0, -1.0), (1.0, -2.6), (-1.0, -3.6), (-2.6, -3.4)], 0.25, plane="zy"), "sesh_dark",
+          "hull")
+    m.add(ribbon([(-7.0, 0.2), (-8.2, -0.25), (-9.4, 0.25), (-10.6, -0.2)], 0.5), "sesh_kelp", "hull")
+
+    # The sails: one each side, raked back and leaning out, each
+    # swung out astern, on a mast and a boom, with two battens and a patch.
+    def leaning(shape):
+        return roll(yaw(shape, -22, (0.5, 2.6)), -12, (0.5, 1.0))
+
+    m.pair(leaning(plate([(-4.0, 1.4), (2.3, 1.4), (-1.5, 8.0), (-6.5, 9.5)], 0.2, plane="zy", at=0.5)), "sesh_sail",
+           "sail")
+    m.pair(leaning(beam((0.5, 1.0, 2.6), (0.5, 9.9, -6.9), 0.3)), "sesh_trim", "sail")
+    m.pair(leaning(beam((0.5, 1.3, 2.4), (0.5, 1.3, -4.4), 0.25)), "sesh_trim", "sail")
+    m.pair(leaning(beam((0.5, 3.2, 1.26), (0.5, 4.2, -4.86), 0.36, 0.2)), "sesh_trim", "sail")
+    m.pair(leaning(beam((0.5, 5.2, 0.11), (0.5, 6.6, -5.6), 0.36, 0.2)), "sesh_trim", "sail")
+    m.pair(leaning(plate([(-3.5, 1.9), (-1.5, 1.9), (-1.8, 3.0), (-3.6, 2.9)], 0.3, plane="zy", at=0.5)), "sesh_kelp",
+           "sail")
+
+    # The floats: each with an upturned bow, a gold band, a lamp, a fin and a streamer, on two arched struts with
+    # a web of sailcloth between them.
+    float_ = move(lathe(6, [(-6.2, 0, 0, 0, 0.5), (-4.0, 0.55, 0.5), (-1.0, 0.75, 0.62), (2.5, 0.65, 0.55),
+                            (4.6, 0.3, 0.28, 0, 0.35), (5.8, 0, 0, 0, 0.9)], start=up), (5.4, -0.6, -1))
     m.pair(float_, "sesh_dark", "float_left", "float_right")
-    m.pair(plate([(1.2, 1.8), (5.2, -0.8), (5.2, -2.6), (1.2, -0.6)], 0.3, at=-0.4), "sesh_sail",
+    m.pair(move(lathe(6, [(-0.3, 0.84, 0.71), (0.8, 0.82, 0.69)], start=up), (5.4, -0.6, -1)), "sesh_trim",
            "float_left", "float_right")
-    m.pair(move(gem((0, 0, 0), 0.3, 0.5), (5.4, -0.6, 4.7)), "sesh_trim", "float_left", "float_right")
+    m.pair(gem((5.4, 0.35, 4.85), 0.26, 0.4), "sesh_trim", "float_left", "float_right")
+    m.pair(plate([(-4.5, -1.0), (-0.5, -1.0), (-3.5, -2.2)], 0.2, plane="zy", at=5.4), "sesh_hull", "float_left",
+           "float_right")
+    m.pair(ribbon([(5.65, -7.0), (5.25, -8.1), (5.75, -9.2), (5.3, -10.3)], 0.5, plane="xz", at=-0.2), "sesh_kelp",
+           "float_left", "float_right")
+    for z in (1.6, -2.4):
+        m.pair(beam((1.0, 0.6, z), (3.2, 1.2, z), 0.28), "sesh_hull", "float_left", "float_right")
+        m.pair(beam((3.2, 1.2, z), (5.4, -0.1, z), 0.28), "sesh_hull", "float_left", "float_right")
+    m.pair(roll(plate([(1.0, 1.5), (3.2, 1.5), (3.2, -2.3), (1.0, -2.3)], 0.1, at=0.6), 15.3, (1.0, 0.6)), "sesh_sail",
+           "float_left", "float_right")
     return m
 
 
 def kite():
-    m = Model("kite", "Vellid watcher: a broad flat kite of two pale wings with a long tail")
-    m.add(lathe(6, [(-9, 0, 0), (-6, 0.9, 0.8), (2, 1.3, 1.1), (7, 0.8, 0.7), (10, 0, 0)], start=90.0),
-          "vellid_body", "body")
+    m = Model("kite", "Vellid courier: a folded-paper moth, its fore wings creased and eyed and its hind wings "
+                      "drooped, with a sail on its back, a lantern on a pole at the bow, one under each wing tip "
+                      "and three on its tail")
+    up = 90.0
+
+    def lantern(x, y, z, r, colour_box):
+        """A paper lantern hanging with its top at (x, y, z): a cap, the lit paper and a foot."""
+        m.add(move(along_y(lathe(6, [(-0.2 * r, 0.3 * r, 0.3 * r), (-0.7 * r, r, r), (-2.1 * r, r, r),
+                                     (-2.6 * r, 0.35 * r, 0.35 * r)])), (x, y, z)), "vellid_lamp", colour_box)
+        m.add(move(along_y(lathe(6, [(-0.3 * r, 0.6 * r, 0.6 * r), (0.0, 0.45 * r, 0.45 * r)])), (x, y, z)),
+              "vellid_frame", colour_box)
+
+    # The body: a head, the thorax, and an abdomen of three bands stepping down to a point.
+    m.add(lathe(6, [(2.0, 0.9, 0.8), (4.5, 1.35, 1.15), (7.5, 1.0, 0.9), (9.2, 0.5, 0.45)], start=up), "vellid_body",
+          "body")
+    m.add(lathe(6, [(9.0, 0.75, 0.7), (10.2, 0.75, 0.7), (11.0, 0, 0)], start=up), "vellid_frame", "body")
+    for z0, z1, r0, r1, colour in ((2.2, -1.5, 1.15, 1.0, "vellid_frame"), (-1.3, -4.6, 0.95, 0.8, "vellid_body"),
+                                   (-4.4, -7.4, 0.75, 0.55, "vellid_frame")):
+        m.add(lathe(6, [(z1, r1, r1 * 0.9), (z0, r0, r0 * 0.9)], start=up), colour, "body")
+    m.add(lathe(6, [(-9.4, 0, 0), (-7.2, 0.5, 0.45)], start=up), "vellid_body", "body")
+    # The feelers, each with a lit tip, and the courier's lantern on its pole.
+    m.pair(beam((0.4, 0.5, 10.2), (2.0, 1.6, 12.2), 0.26), "vellid_frame", "body")
+    m.pair(beam((2.0, 1.6, 12.2), (4.2, 1.9, 13.2), 0.2), "vellid_frame", "body")
+    m.pair(gem((4.3, 1.9, 13.25), 0.3), "vellid_lamp", "body")
+    m.add(beam((0, 0.6, 10.4), (0, 2.2, 13.6), 0.26), "vellid_frame", "body")
+    lantern(0, 2.0, 13.5, 0.8, "body")
+    # The sail on its back: a mast raked aft, a boom, the cloth with one batten and the archive's seal.
+    m.add(plate([(3.2, 1.3), (-6.0, 6.6), (-8.5, 1.2)], 0.2, plane="zy"), "vellid_vein", "body")
+    m.add(beam((0, 1.0, 3.5), (0, 6.9, -6.3), 0.32), "vellid_frame", "body")
+    m.add(beam((0, 1.1, 3.4), (0, 1.0, -8.8), 0.28), "vellid_frame", "body")
+    m.add(beam((0, 3.9, -1.3), (0, 3.4, -7.4), 0.34, 0.18), "vellid_frame", "body")
+    m.add(move(along_x(lathe(6, [(-0.17, 0.8, 0.8), (0.17, 0.8, 0.8)])), (0, 2.3, -3.6)), "vellid_eye", "body")
+
+    # The fore wings: folded once, the inner leaf raised and the outer leaf falling away, the whole set nose up,
+    # with dark spars along the leading edge and the crease, a pale vein, and an eye that is a lamp.
     pivot = (1.0, 0.3)
-    tilt = 12.0
-    wing = plate([(1.0, 6.5), (15.0, 1.0), (4.5, -7.5), (1.0, -4.5)], 0.3, at=0.3)
-    m.pair(roll(wing, tilt, pivot), "vellid_wing", "wing_left", "wing_right")
-    for p0, p1 in (((1.0, 0.55, 6.4), (15.0, 0.55, 1.0)), ((1.0, 0.55, -1.0), (15.0, 0.55, 1.0)),
-                   ((15.0, 0.55, 1.0), (4.5, 0.55, -7.5))):
-        m.pair(roll(beam(p0, p1, 0.45, 0.3), tilt, pivot), "vellid_vein", "wing_left", "wing_right")
-    spot = move(along_y(lathe(8, [(0.4, 1.7, 1.7), (0.62, 1.7, 1.7)])), (7.5, 0, 1.6))
-    m.pair(roll(spot, tilt, pivot), "vellid_eye", "wing_left", "wing_right")
-    pupil = move(along_y(lathe(8, [(0.5, 0.7, 0.7), (0.72, 0.7, 0.7)])), (7.5, 0, 1.6))
-    m.pair(roll(pupil, tilt, pivot), "vellid_vein", "wing_left", "wing_right")
-    m.pair(beam((0.5, 0.5, 9.0), (3.2, 2.2, 14.0), 0.3), "vellid_vein", "body")
-    m.add(beam((0, 0, -8.5), (0, -1.5, -21.0), 0.35), "vellid_vein", "tail")
-    for z, y, r in ((-12.5, -0.48, 0.9), (-16.5, -0.96, 0.75), (-20.5, -1.44, 0.6)):
-        m.add(gem((0, y, z), r, r * 1.6), "vellid_eye", "tail")
+    rise, lie = 30.0, -12.0
+    crease = (1.0 + 7.0 * math.cos(math.radians(rise)), 0.3 + 7.0 * math.sin(math.radians(rise)))
+
+    def set_(shape):
+        return pitch(shape, 12, (0.3, 2.0))
+
+    def inner(shape):
+        return set_(roll(shape, rise, pivot))
+
+    def outer(shape):
+        return set_(move(roll(shape, lie, (8.0, 0.3)), (crease[0] - 8.0, crease[1] - 0.3, 0.0)))
+
+    m.pair(inner(plate([(1.0, 7.0), (8.0, 4.6), (8.0, -3.0), (1.0, -1.5)], 0.25, at=0.3)), "vellid_wing", "wing_left",
+           "wing_right")
+    m.pair(outer(plate([(8.0, 4.6), (15.5, 1.8), (13.5, -2.6), (8.0, -3.0)], 0.25, at=0.3)), "vellid_wing",
+           "wing_left", "wing_right")
+    m.pair(inner(beam((1.0, 0.3, 7.0), (8.0, 0.3, 4.6), 0.45, 0.4)), "vellid_frame", "wing_left", "wing_right")
+    m.pair(inner(beam((1.0, 0.48, 2.4), (8.0, 0.48, 0.8), 0.35, 0.16)), "vellid_vein", "wing_left", "wing_right")
+    m.pair(outer(beam((8.0, 0.3, 4.6), (15.5, 0.3, 1.8), 0.45, 0.4)), "vellid_frame", "wing_left", "wing_right")
+    m.pair(outer(beam((8.0, 0.3, 4.7), (8.0, 0.3, -3.1), 0.4, 0.45)), "vellid_frame", "wing_left", "wing_right")
+    m.pair(outer(beam((15.5, 0.3, 1.8), (13.5, 0.3, -2.6), 0.3, 0.34)), "vellid_frame", "wing_left", "wing_right")
+    m.pair(outer(move(along_y(lathe(8, [(0.36, 1.8, 1.8), (0.52, 1.8, 1.8)])), (11.4, 0, 1.0))), "vellid_eye",
+           "wing_left", "wing_right")
+    m.pair(outer(move(along_y(lathe(6, [(0.45, 0.95, 0.95), (0.64, 0.95, 0.95)])), (11.4, 0, 1.0))), "vellid_vein",
+           "wing_left", "wing_right")
+    m.pair(outer(gem((11.4, 0.7, 1.0), 0.42)), "vellid_lamp", "wing_left", "wing_right")
+    m.pair(outer(move(along_y(lathe(8, [(0.08, 1.8, 1.8), (0.24, 1.8, 1.8)])), (11.4, 0, 1.0))), "vellid_eye",
+           "wing_left", "wing_right")
+    # A lantern on a cord under each wing tip.
+    tip = place(outer, (14.6, 0.2, 0.6))
+    for side, box_name in ((1, "wing_left"), (-1, "wing_right")):
+        m.add(beam((side * tip[0], tip[1], tip[2]), (side * tip[0], tip[1] - 1.6, tip[2]), 0.14), "vellid_frame",
+              box_name)
+        lantern(side * tip[0], tip[1] - 1.6, tip[2], 0.65, box_name)
+
+    # The hind wings: smaller, drooped, each with a spar and a tail.
+    def drooped(shape):
+        return pitch(roll(shape, -22, (1.0, 0.0)), 14, (0.0, -1.5))
+
+    m.pair(drooped(plate([(1.0, -1.2), (7.5, -3.2), (9.5, -9.8), (7.0, -8.0), (4.5, -8.8), (1.0, -5.5)], 0.22)),
+           "vellid_wing", "wing_left", "wing_right")
+    m.pair(drooped(beam((1.0, 0.12, -2.0), (9.4, 0.12, -9.6), 0.36, 0.22)), "vellid_frame", "wing_left",
+           "wing_right")
+    m.pair(drooped(beam((1.0, 0.12, -3.4), (4.6, 0.12, -8.6), 0.26, 0.2)), "vellid_vein", "wing_left", "wing_right")
+
+    # The tail: a cord with three lanterns on it, each smaller than the last, and a red tassel.
+    m.add(beam((0, 0, -9.0), (0, -1.5, -21.0), 0.3), "vellid_frame", "tail")
+    for z, y, r in ((-12.5, -0.44, 0.75), (-16.0, -0.88, 0.62), (-19.3, -1.29, 0.5)):
+        m.add(lathe(6, [(z - 1.5 * r, 0, 0, 0, y), (z - 0.6 * r, r, r, 0, y), (z + 0.6 * r, r, r, 0, y),
+                        (z + 1.5 * r, 0, 0, 0, y)], start=up), "vellid_lamp", "tail")
+        m.add(lathe(6, [(z - 0.16 * r, 1.08 * r, 1.08 * r, 0, y), (z + 0.16 * r, 1.08 * r, 1.08 * r, 0, y)],
+                    start=up), "vellid_frame", "tail")
+    m.add(gem((0, -1.52, -21.2), 0.4, 0.7), "vellid_eye", "tail")
     return m
 
 
 def gnat():
-    m = Model("gnat", "The tug's homing craft: a thin dart with a red seeker and crossed fins")
-    m.add(lathe(8, [(-1.4, 0.25, 0.25), (0.8, 0.25, 0.25)]), "human_white", "body")
-    m.add(lathe(8, [(0.3, 0.28, 0.28), (0.6, 0.28, 0.28)]), "human_hazard", "body")
-    m.add(lathe(8, [(0.8, 0.25, 0.25), (1.2, 0.17, 0.17), (1.6, 0, 0)]), "human_signal", "body")
-    m.add(lathe(8, [(-1.65, 0.16, 0.16), (-1.4, 0.22, 0.22)]), "human_dark", "body")
+    m = Model("gnat", "The tug's homing craft: a thin dart with a red seeker behind a probe, a dark motor with an "
+                      "open nozzle, four swept fins with hazard tips and four vanes")
+    flat = 22.5
+    # The body: white, a dark motor case aft of a seam, a hazard band, and a grey collar under the seeker.
+    m.add(lathe(8, [(-1.4, 0.25, 0.25), (0.8, 0.25, 0.25)], start=flat), "human_white", "body")
+    m.add(lathe(8, [(-1.42, 0.265, 0.265), (-0.75, 0.265, 0.265)], start=flat), "human_grey", "body")
+    m.add(lathe(8, [(-0.75, 0.275, 0.275), (-0.68, 0.275, 0.275)], start=flat), "human_dark", "body")
+    m.add(lathe(8, [(0.3, 0.28, 0.28), (0.58, 0.28, 0.28)], start=flat), "human_hazard", "body")
+    m.add(lathe(8, [(0.76, 0.275, 0.275), (0.88, 0.26, 0.26)], start=flat), "human_grey", "body")
+    # The seeker: a red nose with a lamp for an eye and a probe ahead of it.
+    m.add(lathe(8, [(0.86, 0.24, 0.24), (1.2, 0.18, 0.18), (1.46, 0.08, 0.08)], start=flat), "human_signal", "body")
+    m.add(lathe(8, [(1.45, 0.085, 0.085), (1.56, 0, 0)], start=flat), "human_lamp", "body")
+    m.add(beam((0, 0, 1.5), (0, 0, 1.75), 0.03), "human_dark", "body")
+    # The nozzle: open astern, with a lit throat.
+    m.add(tube(8, -1.75, -1.4, 0.24, 0.2, 0.19, 0.14, start=flat), "human_dark", "body")
+    m.add(lathe(8, [(-1.56, 0.16, 0.16), (-1.5, 0.15, 0.15)], start=flat), "human_lamp", "body")
+    # A cable duct along the back and two lugs for the rail it is launched from.
+    m.add(beam((0, 0.25, -0.6), (0, 0.25, 0.7), 0.08, 0.06), "human_grey", "body")
+    for z in (-0.35, 0.15):
+        m.add(box((0, -0.27, z), (0.1, 0.08, 0.14)), "human_dark", "body")
+    # The fins: four swept ones aft, each with a hazard tip, and four small vanes forward.
     fin = plate([(0.22, -0.5), (0.85, -1.2), (0.85, -1.55), (0.22, -1.4)], 0.06)
-    canard = plate([(0.22, 0.2), (0.5, -0.05), (0.5, -0.2), (0.22, -0.2)], 0.05)
+    tip = plate([(0.7, -1.03), (0.85, -1.2), (0.85, -1.55), (0.7, -1.51)], 0.085)
+    vane = plate([(0.22, 0.22), (0.5, -0.02), (0.5, -0.2), (0.22, -0.2)], 0.05)
     for k in range(4):
         m.add(roll(fin, 45 + 90 * k), "human_grey", "body")
-        m.add(roll(canard, 90 * k), "human_grey", "body")
+        m.add(roll(tip, 45 + 90 * k), "human_hazard", "body")
+        m.add(roll(vane, 90 * k), "human_dark", "body")
     return m
 
 
@@ -442,15 +695,42 @@ def maul():
 
 
 def hail_buoy():
-    m = Model("hail_buoy", "The tug's hail buoy: a white ball with a hazard ring, a dish and three masts")
-    m.add(ball((0, 0, 0), 0.6), "human_white", "body")
-    m.add(along_y(lathe(8, [(-0.07, 0.95, 0.95), (0.07, 0.95, 0.95)], start=22.5)), "human_hazard", "body")
-    m.add(lathe(8, [(0.45, 0.16, 0.16), (0.9, 0.7, 0.7)], start=22.5), "human_grey", "body")
-    m.add(beam((0, 0, 0.85), (0, 0, 1.3), 0.07), "human_dark", "body")
+    m = Model("hail_buoy", "The tug's hail buoy: a white ball in a hazard ring on four struts, an open dish with a "
+                           "lamp on its feed, a beacon, a pack with a handle, and three masts")
+    flat = 22.5
+    # The ball, with a dark seam round it, and the pack and handle on its back.
+    m.add(ball((0, 0, 0), 0.6, sides=8, bands=6), "human_white", "body")
+    m.add(lathe(8, [(-0.05, 0.615, 0.615), (0.05, 0.615, 0.615)]), "human_dark", "body")
+    m.add(box((0, 0, -0.6), (0.5, 0.5, 0.3)), "human_grey", "body", bevel=0.06)
+    m.add(box((0, 0, -0.77), (0.52, 0.14, 0.05)), "human_hazard", "body")
+    for x in (-0.3, 0.3):
+        m.add(beam((x, -0.3, -0.7), (x, -0.3, -0.98), 0.05), "human_dark", "body")
+    m.add(beam((-0.33, -0.3, -0.98), (0.33, -0.3, -0.98), 0.05), "human_dark", "body")
+    # The hazard ring, standing off the ball on four struts, with a thruster block at each quarter.
+    m.add(tube(8, -0.17, -0.03, 0.98, 0.98, 0.84, 0.84, start=flat), "human_hazard", "body")
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        m.add(beam((0.5 * math.cos(a), 0.5 * math.sin(a), -0.1), (0.88 * math.cos(a), 0.88 * math.sin(a), -0.1), 0.07),
+              "human_grey", "body")
+    for x, y in ((-0.84, 0), (0.84, 0), (0, -0.84), (0, 0.84)):
+        m.add(box((x, y, -0.1), (0.2, 0.2, 0.22)), "human_dark", "body")
+    # The dish: an open cone, its feed on three stays, and the lamp at the feed's tip.
+    m.add(tube(8, 0.45, 0.95, 0.2, 0.75, 0.14, 0.71, start=flat), "human_grey", "body")
+    m.add(lathe(8, [(0.5, 0.2, 0.2), (0.62, 0.3, 0.3)], start=flat), "human_white", "body")
+    m.add(beam((0, 0, 0.55), (0, 0, 1.3), 0.07), "human_dark", "body")
     m.add(gem((0, 0, 1.35), 0.12), "human_lamp", "body")
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        m.add(beam((0.66 * math.cos(a), 0.66 * math.sin(a), 0.93), (0, 0, 1.25), 0.035), "human_dark", "body")
+    # A beacon on top.
+    m.add(along_y(lathe(6, [(0.5, 0.12, 0.12, 0, 0.2), (0.7, 0.1, 0.1, 0, 0.2)])), "human_dark", "body")
+    m.add(along_y(lathe(6, [(0.7, 0.09, 0.09, 0, 0.2), (0.82, 0.09, 0.09, 0, 0.2), (0.88, 0, 0, 0, 0.2)])),
+          "human_lamp", "body")
+    # The three masts, each with a spreader and a red tip.
     for tip in ((0.0, 1.3, -0.6), (1.1, -0.7, -0.6), (-1.1, -0.7, -0.6)):
         m.add(beam((tip[0] * 0.35, tip[1] * 0.35, -0.15), tip, 0.07), "human_dark", "body")
         m.add(gem(tip, 0.11), "human_signal", "body")
+        m.add(box((tip[0] * 0.72, tip[1] * 0.72, -0.41), (0.18, 0.18, 0.05)), "human_grey", "body")
     return m
 
 
