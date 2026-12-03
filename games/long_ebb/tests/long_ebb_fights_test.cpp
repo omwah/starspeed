@@ -246,6 +246,11 @@ int rust_in_view(const content::image& picture) {
     int found = 0;
     if (picture.format != content::pixel_format::rgba8)
         return 0;
+    // (The scan below assumes a picture of 1920 x 1080: it must at least hold the area scanned.)
+    EXPECT_GE(picture.width, 1720);
+    EXPECT_GE(picture.height, 600);
+    if (picture.width < 1720 || picture.height < 600)
+        return 0;
     for (int y = 60; y < 600; ++y)
         for (int x = 200; x < 1720; ++x) {
             const auto* const at = &picture.pixels[(static_cast<std::size_t>(y) *

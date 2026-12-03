@@ -133,6 +133,32 @@ TEST(renderer, copy_rect_between_pages_with_origins) {
     EXPECT_EQ(r.get_pixel(0, 101, 5), 0);
 }
 
+TEST(renderer, fill_rect_is_clipped_to_the_page_for_a_huge_or_an_off_screen_rectangle) {
+    indexed_renderer r({40, 30});
+    r.fill_rect({}, {5}, {-100000, -100000, 200000, 200000});
+    EXPECT_EQ(r.get_pixel(0, 0, 0), 5);
+    EXPECT_EQ(r.get_pixel(0, 39, 29), 5);
+    r.fill_rect({}, {0}, {0, 0, 40, 30});
+    r.fill_rect({}, {6}, {35, 25, 4096, 4096});
+    EXPECT_EQ(r.get_pixel(0, 34, 25), 0);
+    EXPECT_EQ(r.get_pixel(0, 35, 25), 6);
+    EXPECT_EQ(r.get_pixel(0, 39, 29), 6);
+    // Off the page on every side, and with an origin that moves it on or off.
+    for (const rect off : {rect{40, 0, 10, 10}, rect{-10, 0, 10, 10}, rect{0, 30, 10, 10},
+                           rect{0, -10, 10, 10}, rect{0, 0, 0, 5}, rect{0, 0, -4, 5}})
+        r.fill_rect({}, {9}, off);
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 40; ++x)
+            EXPECT_NE(r.get_pixel(0, x, y), 9);
+    r.fill_rect({}, {0}, {0, 0, 40, 30});
+    view moved{};
+    moved.origin_x = 38, moved.origin_y = 28;
+    r.fill_rect(moved, {7}, {0, 0, 100, 100});
+    EXPECT_EQ(r.get_pixel(0, 37, 28), 0);
+    EXPECT_EQ(r.get_pixel(0, 38, 28), 7);
+    EXPECT_EQ(r.get_pixel(0, 39, 29), 7);
+}
+
 TEST(renderer, replace_color_only_touches_matching_pixels) {
     indexed_renderer r;
     r.clear(0, 1);

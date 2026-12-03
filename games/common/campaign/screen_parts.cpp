@@ -88,9 +88,14 @@ content::image ending_planet_of(const content::image& picture, const ending_layo
                                 int variant) {
     std::array<int, 4> cut{layout.planet.cut_x, layout.planet.cut_y, layout.planet.width,
                            layout.planet.height};
-    if (variant >= 0 && static_cast<std::size_t>(variant) < layout.outcomes.size())
-        if (const auto& own = layout.outcomes[static_cast<std::size_t>(variant)].cut)
+    // (A variant outside the list is clamped to the list, as the screen's fades are, so that the
+    // cut and the fades come from the same outcome.)
+    if (!layout.outcomes.empty()) {
+        const auto last = static_cast<int>(layout.outcomes.size()) - 1;
+        if (const auto& own =
+                layout.outcomes[static_cast<std::size_t>(std::clamp(variant, 0, last))].cut)
             cut = *own;
+    }
     content::image planet;
     planet.width = cut[2], planet.height = cut[3];
     planet.pixels.resize(static_cast<std::size_t>(planet.width) *

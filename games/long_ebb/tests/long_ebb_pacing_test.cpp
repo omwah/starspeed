@@ -127,15 +127,32 @@ template <class Measure> double mean_of(const std::vector<fight_record>& fights,
     return fights.empty() ? 0 : total / static_cast<double>(fights.size());
 }
 
+/// Five seeds of every fleet, flown once for the tests that read them (they only read), and what
+/// the run wrote to stderr.
+struct shared_flights {
+    std::vector<std::vector<fight_record>> all;
+    std::string errors;
+};
+
+/// The flights, flown from `game` the first time they are asked for.
+const shared_flights& five_seeds_of_each_fleet(pacing_game& game) {
+    static const shared_flights flights = [&] {
+        shared_flights out;
+        testing::internal::CaptureStderr();
+        out.all = fly_all(game, 5);
+        out.errors = testing::internal::GetCapturedStderr();
+        return out;
+    }();
+    return flights;
+}
+
 } // namespace
 
 TEST(long_ebb_pacing, a_fight_with_each_fleet_lasts_twenty_to_sixty_seconds_and_can_be_won) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing");
     ASSERT_TRUE(game.begin());
-    testing::internal::CaptureStderr();
-    const auto all = fly_all(game, 5);
-    const auto errors = testing::internal::GetCapturedStderr();
+    const auto& [all, errors] = five_seeds_of_each_fleet(game);
     EXPECT_EQ(errors.find("switched off"), std::string::npos)
         << "a fleet's script failed: " << errors;
     std::string table;
@@ -163,7 +180,7 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_hard");
     ASSERT_TRUE(game.begin());
-    const auto all = fly_all(game, 5);
+    const auto& all = five_seeds_of_each_fleet(game).all;
     const auto& sparks = all[0];
     const auto& hammers = all[1];
     const auto& gauntlet = all[2];
@@ -216,4 +233,28 @@ TEST(long_ebb_pacing, the_kites_never_fire_however_long_the_tug_is_among_them) {
         EXPECT_GT(r.ships, 0);
     }
     EXPECT_EQ(testing::internal::GetCapturedStderr().find("switched off"), std::string::npos);
+}
+
+TEST(long_ebb_pacing, a_pilot_whose_cockpit_leaves_mid_fight_stops_without_reading_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_left");
+    ASSERT_TRUE(game.begin());
+    game.mend();
+    game.run.host->random().seed(1);
+    auto screen = game.run.game->make_combat(4, 1, false);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    ASSERT_NE(cockpit, nullptr);
+    const auto watching = cockpit->watch();
+    game.run.session->screens().push(std::move(screen));
+    // The screen is destroyed the moment it is popped: a pilot that read it afterwards would read
+    // freed memory (which a sanitizer build reports).
+    const auto r = fly_cockpit(*game.walk, cockpit, 4, 1, 1, [&](int tick) {
+        if (tick == 30)
+            game.run.session->screens().pop();
+    });
+    EXPECT_TRUE(watching.expired());
+    EXPECT_FALSE(r.won);
+    EXPECT_FALSE(r.timed_out);
+    EXPECT_EQ(r.ticks, 30);
+    EXPECT_GT(r.ships, 0);
 }

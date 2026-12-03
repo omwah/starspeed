@@ -185,10 +185,16 @@ void indexed_renderer::fill_spans(const view& v, color_index color, int y0, int 
 
 void indexed_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
     auto& pg = page(v.page);
-    for (int y = 0; y < r.h; ++y) {
-        for (int x = 0; x < r.w; ++x)
-            put(pg, v.origin_x + r.x + x, v.origin_y + r.y + y, p);
-    }
+    // The rectangle is clipped to the page first, so a huge one costs no more than the page.
+    const long long left = std::max<long long>(0, v.origin_x + static_cast<long long>(r.x));
+    const long long top = std::max<long long>(0, v.origin_y + static_cast<long long>(r.y));
+    const long long right =
+        std::min<long long>(pg.width, v.origin_x + static_cast<long long>(r.x) + r.w);
+    const long long bottom =
+        std::min<long long>(pg.height, v.origin_y + static_cast<long long>(r.y) + r.h);
+    for (long long y = top; y < bottom; ++y)
+        for (long long x = left; x < right; ++x)
+            put(pg, static_cast<int>(x), static_cast<int>(y), p);
 }
 
 void indexed_renderer::replace_color(const view& v, const rect& r, color_index from,

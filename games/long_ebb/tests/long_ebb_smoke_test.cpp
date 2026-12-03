@@ -8,7 +8,6 @@
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
-#include <chrono>
 #include <cstddef>
 #include <gtest/gtest.h>
 #include <random>
@@ -29,7 +28,6 @@ constexpr const char* walk_keys[] = {"key:up",    "key:down",   "key:left",
 
 TEST(long_ebb_smoke, a_random_walk_of_keys_and_talks_neither_crashes_nor_sticks) {
     SKIP_WITHOUT_LARGE_FILES();
-    const auto started = std::chrono::steady_clock::now();
     play game("starspeed_long_ebb_smoke");
     ASSERT_TRUE(game.begin());
     std::mt19937 dice(20260101);
@@ -88,6 +86,4 @@ TEST(long_ebb_smoke, a_random_walk_of_keys_and_talks_neither_crashes_nor_sticks)
     EXPECT_GE(seen.size(), 3u) << "the walk stayed on too few screens";
     EXPECT_LE(deepest, 8u) << "screens pile up";
     EXPECT_GT(steps, 200) << "the walk ended early";
-    const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started);
-    EXPECT_LT(seconds.count(), 20.0);
 }

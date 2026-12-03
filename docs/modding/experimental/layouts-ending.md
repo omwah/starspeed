@@ -59,7 +59,8 @@ name the record does not declare is refused when it is asked for, and the ending
 of at most 1000 bytes) is the page of its words, and `prompt` the line that asks for a key; an outcome without them has
 the page the game's rules make for it (the original games', their sentence plan). `scene` is the animation it plays
 instead of the ending's own; without it the ending's own plays. `cut` (x, y, width, height) is its own part of the
-ending's picture, which rises in the planet's place and along the planet's path; without it the planet's `cut` does.
+ending's picture, which rises in the planet's place and along the planet's path; without it the planet's `cut` does. An outcome number past the list is kept within it, so its cut and its fades come
+from the same outcome.
 It must lie in the picture, or the ending is not offered. The original games declare `foothold`, `safe_haven` and
 `supremacy`.
 

@@ -865,7 +865,13 @@ TEST(ending_layout, an_outcome_with_a_cut_of_its_own_rises_instead_of_the_planet
     EXPECT_EQ(own.width, 3);
     EXPECT_EQ(own.height, 2);
     EXPECT_EQ(own.pixels, (std::vector<std::uint8_t>{13, 14, 15, 23, 24, 25}));
-    EXPECT_EQ(common::ending_planet_of(picture, l, 7).width, 4) << "past the list: the planet's";
+    EXPECT_EQ(common::ending_planet_of(picture, l, 7).width, 4)
+        << "past the list: the last outcome's, which has no cut of its own, so the planet's";
+    // A variant outside the list is kept within it, as the fades are, so the cut is the last or
+    // the first outcome's own.
+    l.outcomes[2].cut = std::array<int, 4>{0, 0, 2, 2};
+    EXPECT_EQ(common::ending_planet_of(picture, l, 7).width, 2) << "past the list: the last's";
+    EXPECT_EQ(common::ending_planet_of(picture, l, -3).width, 4) << "before it: the first's";
 
     // The catalogue does not offer an ending one of whose outcomes is cut from outside its picture.
     ending_parts fits;

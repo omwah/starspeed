@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <vector>
 
 namespace long_ebb_tests {
@@ -105,10 +106,14 @@ inline const char* steering_key(int yaw, int pitch, int centre) {
 /// ends or the pilot gives up (three minutes). The tug stands still. Every frame the pilot picks
 /// the ship nearest the sights (one with its nose on the tug counts as nearer), aims where it will
 /// be when a bolt gets there, turns until it is in the middle of the sights, and holds the fire key
-/// down while it is near enough for the shot to hit. The seed sets how long the pilot takes to
-/// react (up to two seconds) and how true the aim must be before the gun fires.
+/// down while it is near enough for the shot to hit. `before_tick`, when given, is called with the
+/// tick's number before each tick (a test may use it to make the cockpit leave). If the cockpit is
+/// gone after a tick the pilot stops at once and reports what it had read before. The seed sets how
+/// long the pilot takes to react (up to two seconds) and how true the aim must be before the gun
+/// fires.
 inline fight_record fly_cockpit(games::headless_run& walk, games::screens::combat_screen* cockpit,
-                                int species, int level, std::uint32_t seed) {
+                                int species, int level, std::uint32_t seed,
+                                const std::function<void(int)>& before_tick = {}) {
     fight_record out;
     out.species = species, out.level = level, out.seed = seed;
     const auto watching = cockpit->watch();
@@ -122,7 +127,11 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     bool firing = false;
     std::vector<bool> shot_slot(world.objects.size(), false),
         enemy_slot(world.objects.size(), false);
-    for (int tick = 0; tick < give_up_ticks && !watching.expired() && !cockpit->won(); ++tick) {
+    // The screen is destroyed the moment it is popped, so everything read from it is read while the
+    // watch token is live and kept here for after the fight.
+    bool won = false;
+    int hits = 0, parts_lost = 0;
+    for (int tick = 0; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
         if (tick % 4 == 0) {
             int nearest = -1, nearest_off = 1 << 30;
             for (int i = 2; i < world.count; ++i) {
@@ -171,8 +180,17 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
             for (const char* code : {"key:right", "key:left", "key:up", "key:down"})
                 walk.feed(key(code, false));
         }
+        if (before_tick)
+            before_tick(tick);
+        if (watching.expired())
+            break;
         walk.tick();
         ++out.ticks;
+        if (watching.expired())
+            break;
+        won = cockpit->won();
+        hits = cockpit->hits_taken();
+        parts_lost = working_at_start - working_parts(cockpit->ship_model());
         int left = 0;
         for (int i = 2; i < world.count; ++i) {
             const auto& o = world.objects[static_cast<std::size_t>(i)];
@@ -194,10 +212,10 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
             shot_slot[i] = mine;
         }
     }
-    out.timed_out = !watching.expired() && !cockpit->won();
-    out.won = cockpit->won();
-    out.hits = cockpit->hits_taken();
-    out.parts_lost = working_at_start - working_parts(cockpit->ship_model());
+    out.timed_out = !watching.expired() && !won;
+    out.won = won;
+    out.hits = hits;
+    out.parts_lost = parts_lost;
     if (firing)
         walk.feed(key("key:return", false));
     return out;
