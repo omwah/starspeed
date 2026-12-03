@@ -8,6 +8,8 @@ in 1920 x 1080 its second and the four talk faces. Fails if a label is wider tha
 """
 import sys
 
+sys.dont_write_bytecode = True
+
 import font
 
 CHOICES = ["What do we need?", "What can I pay with?", "How long?", "Fuel", "Cast off.", "Not yet.",

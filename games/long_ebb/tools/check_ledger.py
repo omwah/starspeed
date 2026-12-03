@@ -9,6 +9,8 @@ one of them must be listed in it. Standard library only. Exits 1 on any failure.
 import hashlib
 import os
 import sys
+
+sys.dont_write_bytecode = True
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

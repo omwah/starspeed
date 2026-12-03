@@ -13,6 +13,8 @@ import os
 import struct
 import sys
 
+sys.dont_write_bytecode = True
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(HERE, "..", "music", "ebb.sf2")
 

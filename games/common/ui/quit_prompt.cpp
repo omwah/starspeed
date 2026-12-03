@@ -65,7 +65,7 @@ void confirm_prompt::draw(screen_context& ctx) {
     // As much room on each side of the letters: what they mark, not the spacing after the last or
     // rows left blank.
     const auto inked = [&](const std::string& line) {
-        if (font.detail > 1)
+        if (font.needs_fine_text())
             return font.units(render::raster::glyph_pixels(font, line) - font.spacing);
         return r.text_width(font, line) - font.spacing;
     };

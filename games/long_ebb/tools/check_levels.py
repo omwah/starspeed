@@ -14,6 +14,8 @@ file. Needs numpy.
 import math
 import os
 import sys
+
+sys.dont_write_bytecode = True
 import wave
 
 import numpy as np

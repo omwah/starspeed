@@ -8,6 +8,8 @@ import json
 import os
 import sys
 
+sys.dont_write_bytecode = True
+
 # name, first entry, count, anchor colours (sRGB) the ramp is drawn through, and whether it turns
 # round (a loop, for runs that are cycled) instead of running dark to light.
 RAMPS = [

@@ -13,6 +13,8 @@ import math
 import os
 import sys
 
+sys.dont_write_bytecode = True
+
 import numpy as np
 from PIL import Image, ImageDraw
 

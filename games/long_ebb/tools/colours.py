@@ -14,6 +14,8 @@ import json
 import os
 import sys
 
+sys.dont_write_bytecode = True
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "ships_colours.json")
 FIRST, LAST = 1, 224

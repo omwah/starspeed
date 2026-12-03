@@ -18,12 +18,14 @@ import hashlib
 import json
 import os
 import sys
+
+sys.dont_write_bytecode = True
 import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LEDGER = "ASSETS.toml"
-SKIP_DIRS = {"__pycache__", "build"}
+SKIP_DIRS = set()
 
 # (pattern, generator, command, inputs, licence), tried in order. A pattern is matched against the
 # path in the game's directory, with `*` standing for anything, `/` included.
@@ -43,7 +45,10 @@ ALLOWED = ["CC0-1.0", "MIT"]
 
 def digest(path):
     with open(os.path.join(ROOT, path), "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
+        data = f.read()
+    if data.startswith(b"version https://git-lfs"):
+        sys.exit("%s is a Git LFS pointer: run `git lfs pull` first" % path)
+    return hashlib.sha256(data).hexdigest()
 
 
 def area_entries():

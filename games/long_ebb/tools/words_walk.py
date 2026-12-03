@@ -18,6 +18,8 @@ import json
 import os
 import sys
 
+sys.dont_write_bytecode = True
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = ("warden", "vellid", "orrow", "sesh")
 MOST_PATHS = 400000

@@ -13,6 +13,8 @@ import json
 import os
 import re
 import sys
+
+sys.dont_write_bytecode = True
 import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))

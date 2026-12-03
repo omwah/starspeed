@@ -1,6 +1,7 @@
 // The Long Ebb, started from its own directory as the launcher starts a pack: it names its module,
 // shows a 1920 by 1080 picture, plays its title with the tune, and goes from its menu to the chart
 // of the Shoal. Nothing here needs a file of an original game.
+#include <cstdlib>
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
 #include "games/builtin_modules.h"
@@ -44,9 +45,18 @@ bool has_its_large_files() {
     return bytes && bytes->size() > 200 && (*bytes)[0] == 0x89;
 }
 
+/// Where large files are required (a build server sets CI or STARSPEED_REQUIRE_LFS), their absence fails
+/// the test instead of skipping it.
+bool large_files_are_required() {
+    return std::getenv("CI") != nullptr || std::getenv("STARSPEED_REQUIRE_LFS") != nullptr;
+}
+
 #define SKIP_WITHOUT_LARGE_FILES()                                                                 \
-    if (!has_its_large_files())                                                                    \
-    GTEST_SKIP() << "games/long_ebb holds Git LFS pointers: fetch them (git lfs pull)"
+    if (!has_its_large_files()) {                                                                  \
+        if (large_files_are_required())                                                            \
+            FAIL() << "games/long_ebb holds Git LFS pointers: fetch them (git lfs pull)";          \
+        GTEST_SKIP() << "games/long_ebb holds Git LFS pointers: fetch them (git lfs pull)";        \
+    }
 
 /// A key's press or release, as the session is given it.
 input::input_event key(const char* code, bool down) {

@@ -18,6 +18,8 @@ import math
 import os
 import struct
 import sys
+
+sys.dont_write_bytecode = True
 import tempfile
 
 import bmesh

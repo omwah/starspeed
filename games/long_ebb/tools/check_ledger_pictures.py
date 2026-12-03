@@ -10,6 +10,8 @@ import glob
 import hashlib
 import os
 import sys
+
+sys.dont_write_bytecode = True
 import tomllib
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

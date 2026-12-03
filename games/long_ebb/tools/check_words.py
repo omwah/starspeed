@@ -31,6 +31,8 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True
+
 import words_walk
 
 ROOT = words_walk.ROOT
