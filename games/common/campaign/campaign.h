@@ -625,7 +625,8 @@ private:
     void fit_ship_to_game();
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
-    std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
+    std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {},
+                                           bool one_table = false);
     std::unique_ptr<ui::screen> make_flight();
 
     const vfs::vfs* files_ = nullptr;

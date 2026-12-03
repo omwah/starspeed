@@ -382,7 +382,8 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         return make_trade(species);
     if (result.follow_up.starts_with("trade_special:"))
         return make_trade(species,
-                          trading().special_tables()["special." + result.follow_up.substr(14)]);
+                          trading().special_tables()["special." + result.follow_up.substr(14)],
+                          data().one_table_offers.contains(result.follow_up.substr(14)));
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
         // first runs, and overwrite what the first keeps.)
@@ -531,7 +532,8 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     return {};
 }
 
-std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special) {
+std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
+                                                 bool one_table) {
     // A species' price row is indexed by its number less 2 (the first alien species is number 2).
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
@@ -593,6 +595,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             trade_part().trade_page, screens::species_name(strings_, species), prices,
             world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
+        page->set_one_table(one_table);
         return page;
     }
     auto table = std::make_unique<screens::trade_screen>(

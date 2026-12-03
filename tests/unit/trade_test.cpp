@@ -147,6 +147,45 @@ TEST(trade_session, components_and_resources_are_separate_deals) {
     EXPECT_EQ(s.committed().count(1), 3); // nothing was lost by cancelling
 }
 
+TEST(trade_session, with_one_table_a_resource_is_paid_with_components_and_settled_together) {
+    // Ordinarily a resource asked for is judged by the resources on the table alone.
+    session ordinary(make_row(), make_holdings(), 100);
+    EXPECT_FALSE(ordinary.one_table());
+    ordinary.offer(1);    // a component: pays 2
+    ordinary.request(20); // a resource: costs 2
+    EXPECT_FALSE(ordinary.acceptable(category::resources));
+    EXPECT_FALSE(ordinary.accept(category::resources).accepted);
+    EXPECT_EQ(ordinary.committed().count(20), 0);
+    EXPECT_EQ(ordinary.offered(category::components).size(), 1u);
+
+    // With one table the same table is a deal in either category, and it settles whole.
+    session one(make_row(), make_holdings(), 100);
+    one.set_one_table(true);
+    one.offer(1);
+    one.request(20);
+    EXPECT_EQ(one.offered_value(category::resources), 2);
+    EXPECT_EQ(one.requested_value(category::components), 2);
+    EXPECT_TRUE(one.acceptable(category::resources));
+    const deal d = one.accept(category::resources);
+    ASSERT_TRUE(d.accepted);
+    EXPECT_EQ(d.given, std::vector<int>({1}));
+    EXPECT_EQ(d.received, std::vector<int>({20}));
+    EXPECT_EQ(one.committed().count(1), 2);
+    EXPECT_EQ(one.committed().count(20), 1);
+    EXPECT_TRUE(one.offered(category::components).empty());
+    EXPECT_TRUE(one.requested(category::resources).empty());
+
+    // Each table still lists and limits its own items, and a refused deal changes nothing.
+    one.offer(2);    // 1
+    one.request(20); // 2
+    EXPECT_FALSE(one.accept(category::components).accepted);
+    EXPECT_EQ(one.offered(category::components).size(), 1u);
+    EXPECT_EQ(one.requested(category::resources).size(), 1u);
+    one.cancel(category::resources);
+    EXPECT_TRUE(one.offered(category::components).empty());
+    EXPECT_TRUE(one.requested(category::resources).empty());
+}
+
 TEST(trade_session, fuel_is_offered_only_below_a_full_tank_and_only_once) {
     {
         session full(make_row(), make_holdings(), full_fuel);

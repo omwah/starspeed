@@ -156,15 +156,24 @@ status session::request(int item) {
 
 int session::offered_value(category c) const {
     int total = 0;
-    for (int item : table(c).offered)
-        total += static_cast<std::int8_t>(prices_.buys[static_cast<std::size_t>(item)]);   // (the original adds a price as the signed byte it is)
+    for (const side* t : {&table(c), &table(other(c))}) {
+        if (t != &table(c) && !one_table_)
+            break;
+        for (int item : t->offered)
+            total += static_cast<std::int8_t>(prices_.buys[static_cast<std::size_t>(
+                item)]); // (the original adds a price as the signed byte it is)
+    }
     return total;
 }
 
 int session::requested_value(category c) const {
     int total = 0;
-    for (int item : table(c).requested)
-        total += static_cast<std::int8_t>(prices_.sells[static_cast<std::size_t>(item)]);
+    for (const side* t : {&table(c), &table(other(c))}) {
+        if (t != &table(c) && !one_table_)
+            break;
+        for (int item : t->requested)
+            total += static_cast<std::int8_t>(prices_.sells[static_cast<std::size_t>(item)]);
+    }
     return total;
 }
 
@@ -180,29 +189,37 @@ deal session::accept(category c) {
     d.kind = c;
     if (!acceptable(c))
         return d;
-    auto& t = table(c);
     d.accepted = true;
-    d.given = t.offered;
-    d.received = t.requested;
-    for (int item : t.offered)
-        player_.add(item, -1);
-    for (int item : t.requested) {
-        if (items().is_tank(item)) {
-            fuel_ = numbers_.tank;
-            d.refilled_fuel = true;
-        } else {
-            player_.add(item, +1);
+    for (const category kind : {c, other(c)}) {
+        if (kind != c && !one_table_)
+            break;
+        auto& t = table(kind);
+        d.given.insert(d.given.end(), t.offered.begin(), t.offered.end());
+        d.received.insert(d.received.end(), t.requested.begin(), t.requested.end());
+        for (int item : t.offered)
+            player_.add(item, -1);
+        for (int item : t.requested) {
+            if (items().is_tank(item)) {
+                fuel_ = numbers_.tank;
+                d.refilled_fuel = true;
+            } else {
+                player_.add(item, +1);
+            }
         }
+        t.offered.clear();
+        t.requested.clear();
     }
-    t.offered.clear();
-    t.requested.clear();
     return d;
 }
 
 void session::cancel(category c) {
-    auto& t = table(c);
-    t.offered.clear();
-    t.requested.clear();
+    for (const category kind : {c, other(c)}) {
+        if (kind != c && !one_table_)
+            break;
+        auto& t = table(kind);
+        t.offered.clear();
+        t.requested.clear();
+    }
 }
 
 } // namespace starspeed::games::trade

@@ -161,6 +161,13 @@ public:
     int requested_value(category c) const;
     bool acceptable(category c) const;
 
+    /// Makes the two tables one deal: what is on both is offered, requested, judged, settled or
+    /// taken back together, whichever category is asked for (so a request of one category may be
+    /// paid with the other's items). The tables keep their own places, and each still lists its own
+    /// items. A talk's offer may ask for it; an ordinary row never does.
+    void set_one_table(bool one) { one_table_ = one; }
+    bool one_table() const { return one_table_; }
+
     /// Settles the deal for `c` if it is acceptable; otherwise nothing changes.
     deal accept(category c);
     /// Takes everything for `c` back off the table.
@@ -175,6 +182,9 @@ private:
     const side& table(category c) const {
         return c == category::components ? components_ : resources_;
     }
+    static category other(category c) {
+        return c == category::components ? category::resources : category::components;
+    }
     int offered_units(int item) const;
     const item_table& items() const { return player_.items(); }
     /// The places a side has on the table for the items of `c`.
@@ -187,6 +197,7 @@ private:
     int fuel_;
     trade::rule_numbers numbers_;
     side components_, resources_;
+    bool one_table_ = false;
     deal_rule rule_;
 };
 

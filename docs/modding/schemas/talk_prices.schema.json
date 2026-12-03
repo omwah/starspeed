@@ -14,6 +14,7 @@
         "required": ["sells", "buys"],
         "additionalProperties": false,
         "properties": {
+          "one_table": {"type": "boolean", "description": "true: the trade page this offer opens makes its two tables one deal, so an item of either category may pay for a request of the other (a loan of the resources, say, paid with fitted parts). Left out or false: each table is its own deal, as on every ordinary page."},
           "sells": {"oneOf": [
             {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 127}},
             {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}}]},

@@ -94,8 +94,10 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         if (table == args.texts.end())
             return make_trade(species);
         const auto prices = trading().special_tables().find("special." + table->second);
-        return prices == trading().special_tables().end() ? nullptr
-                                                          : make_trade(species, prices->second);
+        return prices == trading().special_tables().end()
+                   ? nullptr
+                   : make_trade(species, prices->second,
+                                data().one_table_offers.contains(table->second));
     }
     if (name == "engine_room") {
         if (!cockpits().cockpit_shown().expired())

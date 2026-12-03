@@ -1164,8 +1164,22 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             fields_of(parsed, "the file", {"tables"});
             if (!parsed.at("tables").is_object())
                 throw std::runtime_error("\"tables\" must be an object");
-            for (const auto& [name, row] : parsed.at("tables").items())
-                changed.talk_prices[name] = read_price_row(row, *changed.items);
+            for (const auto& [name, row] : parsed.at("tables").items()) {
+                // (An offer may ask that both tables of the page be one deal.)
+                json plain = row;
+                bool one = false;
+                if (plain.is_object() && plain.contains("one_table")) {
+                    if (!plain.at("one_table").is_boolean())
+                        throw std::runtime_error("\"one_table\" must be true or false");
+                    one = plain.at("one_table").get<bool>();
+                    plain.erase("one_table");
+                }
+                changed.talk_prices[name] = read_price_row(plain, *changed.items);
+                if (one)
+                    changed.one_table_offers.insert(name);
+                else
+                    changed.one_table_offers.erase(name);
+            }
         } else if (file == items_file) {
             if (!changed.prices.empty() || !changed.talk_prices.empty())
                 throw std::runtime_error("the items must be given before any prices");

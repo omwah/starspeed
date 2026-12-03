@@ -354,6 +354,24 @@ TEST(game_data, a_talks_offers_are_whole_rows_read_by_the_offers_name) {
     EXPECT_TRUE(common::add_mod_data(data, "talk_prices.json", file(sells + "]")));
 }
 
+TEST(game_data, an_offer_may_ask_that_its_trade_page_be_one_deal) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    std::string zeros = "[0";
+    for (int i = 1; i < 23; ++i)
+        zeros += ", 0";
+    const auto file = [&](const std::string& flag) {
+        return R"({"tables": {"plain": {"sells": )" + zeros + R"(], "buys": )" + zeros +
+               R"(]}, "joined": {"sells": )" + zeros + R"(], "buys": )" + zeros + "]" + flag +
+               "}}}";
+    };
+    ASSERT_TRUE(add_game_data(data, "talk_prices.json", file(R"(, "one_table": true)")));
+    EXPECT_EQ(data.one_table_offers, std::set<std::string>({"joined"}));
+    // Given again without it, the offer is a plain one.
+    ASSERT_TRUE(add_game_data(data, "talk_prices.json", file("")));
+    EXPECT_TRUE(data.one_table_offers.empty());
+    EXPECT_FALSE(add_game_data(data, "talk_prices.json", file(R"(, "one_table": 1)")));
+}
+
 TEST(game_data, what_a_mods_file_names_must_be_in_the_game) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const auto refused = [&](const char* file, const std::string& text, const char* said) {

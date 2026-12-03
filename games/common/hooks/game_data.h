@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -128,6 +129,9 @@ struct game_data {
     /// The price rows a conversation's offer may open the trade page with, by the offer's name
     /// (`talk_prices.json`).
     std::map<std::string, trade::price_row> talk_prices;
+    /// The offers among them whose trade page puts both tables into one deal (`one_table`), so that
+    /// a request of one category may be paid with items of the other.
+    std::set<std::string> one_table_offers;
 
     /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one.
     const common::attack_rule& attack_rule_of(int cluster, int species) const {
