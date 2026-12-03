@@ -101,11 +101,65 @@ The three peoples are told apart by what they build:
 | `slag` | the ore ground from low over it: heaps of slag still running, forge-faces on their shoulders with smoke leaning one way, the dull red sun between them, and the old ice in a sheet and in shards in front |
 | `shepherd` | no world: a comet held in a Sesh riding-ring (three hoops, tents and lamps round the outer), its tail going off in one long loop round the green sun, and the herd's other comets, rings and looped tails behind |
 | `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
+| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `orrow`, `sesh` |
+| `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the
-picture's size and the two runs of colours to turn. These two forms are this game's own: the engine has no reader
-for them yet.
+picture's size and the two runs of colours to turn. The engine reads both (a flip-book scene and a terrain scene).
+
+## The Warden (`tools/warden.py`)
+
+The Warden is the steward of the *Patient Hand*: a machine the first crew built to keep the ark, which has kept it
+through every crew since and now keeps it with nobody. It wears what the last captain left it. That is the whole
+figure, and each part of it is there to say so:
+
+- **The mask.** Its face is white enamel, glazed and crazed with age, with a man's brow, nose and mouth and nothing
+  of a man's softness. It broke once, from the brow across the corner of the left eye to the cheek, and was mended
+  with a brass seam, not replaced: the ark mends, it does not replace. The jaw is a puppet's, cut square out of the
+  mask, and drops when it speaks; an amber grille behind it is lit by the voice. The eyes are amber lenses in the
+  mask's hollows, with lids cut from the same surface that close, droop or slant.
+- **The cap and the cloth.** A captain's cap, the crown standing higher in front, a patent peak, the ark's badge (an
+  open hand) in brass; a tall collar lined in rust red; a short watch mantle of dark blue piped in tarnished braid,
+  held at the throat by a clasp that is a lamp; under it a slate coat with brass buttons and a sewn patch. The lamp
+  swells and fades as the figure breathes, and is the thing a relieved hand is laid on.
+- **The arms.** The left still has its sleeve, with three service stripes over the cuff. The right lost its sleeve
+  long ago and is bare: a brass upper sleeve on steel rods, a round elbow, a tapered forearm with a cable. Both
+  hands are brass bones on steel knuckles, large enough to read, and do the talking the mask cannot.
+- **The desk.** A chart desk whose board slopes to the room: three rows of keys, two dials, a glass with the days
+  marked on it, a speaking tube, and the ark's plate on its front. The desk is part of every frame, so that the
+  hands can lie on it.
+- **Its light.** The bridge's own lamps (the dusk through the window, the cold boards) are kept for the figure's
+  render, and three are added: a warm work lamp from the upper left that models the mask, a cold fill from the
+  right, and a warm edge from behind. The keys light the hands from below.
+
+The figure is made in a space of its own and set in the bridge's a little larger (the head larger again, since the
+face is what is looked at), so that head, mantle and desk fill the 640 x 640 place and nothing of it touches the
+place's edge. The cables that feed it come down from the ceiling in the terrain's picture and end behind its cap.
+
+`POSES` in `warden.py` is the list of frames; a pose names only what differs from standing at rest (`REST`):
+
+| Frames | What they are for |
+|---|---|
+| 0 to 2 | standing, breathing out to in: the shoulders and the mantle rise, the lamp swells |
+| 3 | a blink |
+| 4 to 6 | speaking: the jaw at three openings, the head nodding and tilting |
+| 7 to 9 | the bare hand comes up and counts three (the three loans): speaking, then held |
+| 10, 11 | grave: the head bowed, the lids low and slanted, eyes and lamp dimmed; silent, then speaking |
+| 12 | looking away to the window and the dust |
+| 13, 14 | hurried: bent to the desk, both hands at the keys, the lids hard |
+| 15 | the hand-over: both hands open, palms up, the head lifted |
+| 16, 17 | relieved: the sleeved hand laid on the lamp, the head back and tilted, the lamp at its brightest |
+
+A flip-book scene has one loop, which a conversation cannot steer, so `LOOP` is one long turn through all of these
+(about twenty-five seconds at ten ticks a frame) with breathing between: the states of the Warden's talk are all
+passed through in the order the story meets them. `pictures.py` takes whatever a frame does not move from frame 0,
+so that the desk and a still body do not crawl with the render's grain, and lets the lamp, the eyes and the lit
+keys spill a little light.
+
+For the stage, the bridge's terrain has its widest pane in the middle (no mullion behind the head), Harbour's sun
+to the left of the figure's place, watch stations whose boards are mostly dark with their seats empty and turned
+as they were left, and a plated deck.
 
 ## The Orrow's scene (`tools/orrow.py`)
 

@@ -341,7 +341,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "c5fbcb7bf789e2fcf174eb9703385864af1d6f29d6d6b8b71c8162204f6ecba8"
+sha256 = "d8e039e87fe7db7689550f68ce9971f2739c360e88e0293dcd7f7198418d619a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -871,7 +871,7 @@ licence = "CC0-1.0"
 path = "scenes/bridge.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
 sha256 = "829c1be58102a3221bfd482882df9f91c3db0fe4c2ccab7f481b8f5d930e4dc1"
 licence = "CC0-1.0"
@@ -880,9 +880,9 @@ licence = "CC0-1.0"
 path = "scenes/bridge.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
-sha256 = "fd29b29e2ace20d85e189e86a6a4c735ee46403d0e4e5b3f52b37919cd8857ee"
+sha256 = "0860fe6ce7b01d89be263d748175ccfaf2e78ccbd66cf6d331dcd19c6b7307a6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -979,18 +979,18 @@ licence = "CC0-1.0"
 path = "scenes/warden.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
-sha256 = "f8b919b86bebfe004d9784031a13b601bc751233a520f9bc588dad666800eea6"
+sha256 = "cb4f2c8d60b93e5cd460becf40cbf71a9e1b3c2938dbddb5e048f40ec7945d46"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/warden.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
-sha256 = "3d9c1c094cb37d7e7be744d86241fdf224abcb0ef3b2124a8e4215571ec0ea3b"
+sha256 = "d1020dd4a2f47420a2c0b27f8362cb31943d9d60bdcdfa60f15d7a40999653e0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1062,7 +1062,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "ff4509167866db4778971222d62797620008fb2e4a52dcc3b35a65ac918c4467"
+sha256 = "4b2dfcdd8b6a1a37691d891a032597dd209227125eeabc435062d956a898dfe7"
 licence = "MIT"
 
 [[file]]
@@ -1255,19 +1255,19 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "fa3fe884be10847081b6e6dac042a4de322063d37ecf17e7451e662aca024027"
+sha256 = "cd003c519e4dec69e720ba0a87aca11dfa4fb761c9ed27d8605d96ff1c3215f7"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "1780942e88f4a5be7ade8c42a74d949193cf773511005f683318fdf80888b99e"
+sha256 = "b1525db6d30597bea2a8051bd5936c30cb140d9cf90439c13a7cc0017d2f09ba"
 licence = "MIT"
 
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "4b2ba567a8bc87c77801ed0e9352796eaa0e34cadceb72a534900064375d17db"
+sha256 = "446cc62bd4c497031dae4e5a426f2e6075e3865d9ad034242c2aae25eacf883e"
 licence = "MIT"
 
 [[file]]
@@ -1285,7 +1285,7 @@ licence = "MIT"
 [[file]]
 path = "tools/preview_pictures.py"
 generator = "hand-written"
-sha256 = "24637452649f2ca50ad712fd2ec0fe18891e6ac104ef2937ba2881f23649d2ec"
+sha256 = "8a037fc153be14c892d3078cadb3d4d20cbe6788b20442a3b1df0f415e5b34b1"
 licence = "MIT"
 
 [[file]]
@@ -1297,7 +1297,7 @@ licence = "MIT"
 [[file]]
 path = "tools/rooms.py"
 generator = "hand-written"
-sha256 = "1cc8dca72cfb9d6c4772eef0ccfbec625b979194e0ed6cfbb99050f401d9753b"
+sha256 = "c0c80b175293bef94ce71757ce5be35f5885cf8775d7ac2ce364561aa171d629"
 licence = "MIT"
 
 [[file]]
@@ -1359,7 +1359,13 @@ licence = "MIT"
 [[file]]
 path = "tools/views.py"
 generator = "hand-written"
-sha256 = "e148a09793a4ccb334c502a34507280c46b5c4f7c9b5a4f6faba1819b8973aef"
+sha256 = "cdfa12ad99517a5b7ec19b5011da3bae59f9369c4754eebd55c376b132610494"
+licence = "MIT"
+
+[[file]]
+path = "tools/warden.py"
+generator = "hand-written"
+sha256 = "25708a322454d65efff2aeedc5d676a3981bc1899ccd6c1e634ca42f34018afa"
 licence = "MIT"
 
 [[file]]

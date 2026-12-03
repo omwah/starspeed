@@ -354,6 +354,78 @@ TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_
     EXPECT_EQ(scene.at("loop")[0], 0);
 }
 
+TEST(long_ebb_talk, the_wardens_frames_are_all_different_and_lie_inside_the_speakers_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto scene = json_of("scenes/warden.json");
+    const auto terrain = json_of("scenes/bridge.json");
+    const auto bytes = text_of("scenes/warden.png");
+    const auto sheet =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(sheet) << sheet.error().message;
+    ASSERT_EQ(sheet->format, content::pixel_format::indexed8);
+    const auto& frames = scene.at("frames");
+    ASSERT_GE(frames.size(), 12u) << "standing, speaking, a gesture, grave and relieved";
+
+    // The place: every frame is the scene's frame size, and put at `at` it lies on the terrain.
+    const int at_x = scene.at("at")[0], at_y = scene.at("at")[1];
+    const int wide = scene.at("frame_size")[0], tall = scene.at("frame_size")[1];
+    const int left = terrain.at("at")[0], top = terrain.at("at")[1];
+    EXPECT_GE(at_x, left);
+    EXPECT_GE(at_y, top);
+    EXPECT_LE(at_x + wide, left + terrain.at("size")[0].get<int>());
+    EXPECT_LE(at_y + tall, top + terrain.at("size")[1].get<int>());
+
+    std::vector<std::vector<std::uint8_t>> cuts;
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        const int x = frames[i][0], y = frames[i][1], w = frames[i][2], h = frames[i][3];
+        ASSERT_EQ(w, wide) << "frame " << i;
+        ASSERT_EQ(h, tall) << "frame " << i;
+        ASSERT_LE(x + w, sheet->width) << "frame " << i;
+        ASSERT_LE(y + h, sheet->height) << "frame " << i;
+        std::vector<std::uint8_t> cut;
+        cut.reserve(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+        for (int row = 0; row < h; ++row) {
+            const auto from =
+                sheet->pixels.begin() + (static_cast<std::ptrdiff_t>(y + row) * sheet->width + x);
+            cut.insert(cut.end(), from, from + w);
+        }
+        // The figure is whole inside its frame: nothing of it touches an edge, so nothing of it
+        // is cut off where the frame ends; and it is there, on a clear ground.
+        std::size_t drawn = 0;
+        bool edge_clear = true;
+        for (int row = 0; row < h; ++row)
+            for (int col = 0; col < w; ++col) {
+                const auto colour = cut[static_cast<std::size_t>(row) * w + col];
+                drawn += colour != 0;
+                if (row == 0 || row == h - 1 || col == 0 || col == w - 1)
+                    edge_clear = edge_clear && colour == 0;
+                // (the turned colours are the terrain's, the last sixteen the toolkit's)
+                ASSERT_FALSE(colour >= 176 && colour <= 191) << "frame " << i;
+                ASSERT_LT(colour, 240) << "frame " << i;
+            }
+        EXPECT_TRUE(edge_clear) << "frame " << i << " runs off its place";
+        EXPECT_GT(drawn, cut.size() / 4) << "frame " << i << " is all but empty";
+        EXPECT_LT(drawn, cut.size() * 9 / 10) << "frame " << i << " has no clear ground";
+        cuts.push_back(std::move(cut));
+    }
+    // Each frame is a pose of its own: it differs from every other in more than a few specks.
+    for (std::size_t a = 0; a < cuts.size(); ++a)
+        for (std::size_t b = a + 1; b < cuts.size(); ++b) {
+            std::size_t differing = 0;
+            for (std::size_t i = 0; i < cuts[a].size(); ++i)
+                differing += cuts[a][i] != cuts[b][i];
+            EXPECT_GT(differing, 400u) << "frames " << a << " and " << b << " are the same";
+        }
+    // The loop shows every frame, starts on the standing one, and is long enough to be a turn.
+    std::set<int> shown;
+    for (const auto& entry : scene.at("loop"))
+        shown.insert(entry.get<int>());
+    EXPECT_EQ(shown.size(), frames.size()) << "a frame is made and never shown";
+    EXPECT_EQ(scene.at("loop")[0], 0);
+    EXPECT_GE(scene.at("loop").size(), 60u);
+    EXPECT_LE(scene.at("loop").size(), 256u);
+}
+
 TEST(long_ebb_talk, the_talk_faces_draw_the_mark_of_a_figure_as_nothing) {
     const auto fonts = json_of("fonts/talk.json");
     ASSERT_EQ(fonts.size(), 4u);

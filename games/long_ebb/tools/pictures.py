@@ -24,6 +24,7 @@ import font
 import orrow
 import places
 import quantise as Q
+import warden
 
 P = Q.pal()
 BLACK = P["ramps"]["grey"][0]  # the darkest grey: opaque black (entry 0 is clear)
@@ -205,7 +206,9 @@ TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "O
 # A speaker's frames: how many, the order they are shown in and for how many ticks each, and the light
 # that spills from the bright parts of its terrain (None for none). Four in a row of the sheet.
 PLAIN = dict(frames=4, loop=[0, 1, 2, 3], ticks=18, bloom=None)
-SPEAKERS = {"orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3))}
+SPEAKERS = {"orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3)),
+            # (the Warden is bloomed frame by frame below, from what its first frame holds still)
+            "warden": dict(frames=warden.FRAMES, loop=warden.LOOP, ticks=warden.TICKS, bloom=None, across=warden.COLUMNS)}
 ACROSS = 4
 
 
@@ -228,17 +231,30 @@ def terrain(src, game, name):
                    "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]},
                   f, indent=1)
         f.write("\n")
-    # the speaker: its frames, four to a row
+    # the speaker: its frames, in rows of ``across`` (the Warden's turn is its own)
     fx, fy, fw, fh = (v * 2 for v in places.TALK["figure"])
-    count = how["frames"]
-    cells = [[(k % ACROSS) * fw, (k // ACROSS) * fh, fw, fh] for k in range(count)]
-    strip = np.zeros((fh * ((count + ACROSS - 1) // ACROSS), fw * ACROSS), dtype=np.uint8)
-    for k, (x, y, _, _) in enumerate(cells):
+    count, across = how["frames"], how.get("across", ACROSS)
+    cells = [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
+    strip = np.zeros((fh * ((count + across - 1) // across), fw * across), dtype=np.uint8)
+    first = None
+    for k, (cx, cy, _, _) in enumerate(cells):
         fr = load(src, "%s.%d" % (speaker, k))
         assert fr.shape[:2] == (fh, fw), fr.shape
-        part = Q.quantise(fr[..., :3], dither=0.03, p=P)
+        if speaker == "warden":
+            # What does not move is taken from the first frame, so that the render's grain does not
+            # crawl over the desk from frame to frame; and its lamp, its eyes and the lit keys spill
+            # a little light on what is beside them.
+            if first is None:
+                first = fr
+            else:
+                moved = gaussian_filter(np.abs(fr - first).max(axis=-1), 1.2) > 0.02
+                fr = np.where(moved[..., None], fr, first)
+            rgb = bloom(fr[..., :3] * fr[..., 3:], 0.8, 0.22)
+        else:
+            rgb = fr[..., :3]
+        part = Q.quantise(rgb, dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
-        strip[y:y + fh, x:x + fw] = part
+        strip[cy:cy + fh, cx:cx + fw] = part
     Q.write_indexed(os.path.join(game, "scenes", speaker + ".png"), strip, P)
     with open(os.path.join(game, "scenes", speaker + ".json"), "w") as f:
         json.dump({"kind": "speaker", "speaker": spoken, "species": species, "picture": speaker + ".png",
