@@ -222,7 +222,7 @@ def engine_room():
         else:
             columns.append({})
     lights = [[d(x), d(y)] for x, y in r["lights"]]
-    zx, zw, zy = r["zone_name"]
+    zx, zy, zw = r["zone_name"]
     lx, ly, lstep = r["listing"]
     return {
         "space": [1920, 1080],

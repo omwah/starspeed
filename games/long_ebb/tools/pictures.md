@@ -17,7 +17,7 @@ directory. Renders go to `tools/build/`, which is not kept.
     python3 tools/check_fit.py fonts                           # the long labels against their places
     python3 tools/preview_pictures.py . <some directory>                # contact sheets and mock-ups, to look at
 
-Blender wants absolute paths for its script and its output. `rooms.py` takes one name, several with commas, or
+Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room) takes one name, several with commas, or
 `all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
@@ -85,9 +85,16 @@ these rectangles from `places`. Choices made where the design left room:
   270]` and `[490, 110, 140, 270]`; the value bar `[330, 400, 300, 16]`; five buttons from x 150, 130 apart, at
   y 456; arrows 28 x 20 over and under each list at x 156 and x 776, y 70 and y 408; caption `[280, 506, 400,
   20]`; the title's bed `[280, 14, 400, 56]`.
-- **Engine room.** Bays 170 wide from x 30; sockets 40 x 40, two across at 41 and 89 into the bay, rows from y 96,
-  48 apart (8, 6, 6, 4 and 4 sockets); eight lights of 16 x 16 at x 112 + 100 n, y 40; ten spare cells of 40 x 32
-  at x 890 from y 60, 36 apart; the names' and listing's bed `[30, 438, 850, 96]`.
+- **Engine room.** One machine seen from above (`tools/machines.py`), not five cabinets. The drive is a cast ring
+  about `[182, 226]`: eight coil cradles at radius 112, the first 22.5 degrees clockwise from straight up, each fed
+  by a lit conduit from the reactor hub; the eight lights of 16 x 16 ring the hub at radius 64, so the one that is
+  lit chases round it. The cell bank stands beside it: four sockets in a column at x 380 from y 130, 48 apart. The
+  lance is a bench along the top: six carriages on two rails at y 36 from x 470, 62 apart, breech aft and muzzle
+  forward. The screens are six housings at the corners of a six-sided frame about `[590, 262]`, radius 80, and
+  the eyes four mounts on a gimbal about `[795, 262]`, radius 50. A socket is 40 x 40; the wells of the drive, the
+  screens and the eyes are discs of radius 21 about the socket's middle (`socket_round`), the others square. Ten
+  spare cells of 40 x 32 at x 890 from y 60, 36 apart; the names' and listing's bed `[30, 438, 850, 96]`, the
+  bay's name at y 446 and the spares' line at `[330, 484]`. `zones` are the boxes in which the pointer names a bay.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
 - **Conversation.** A speaker's frame is 320 x 320 units at `[320, 10]` of the scene.
 
@@ -102,7 +109,9 @@ planets are in 960 x 540 units.
   The design's layout speaks of 23 icons; the game has 21 items, so there are 21.
 - `room_parts` (800 x 336): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
   lance lens, cell stack) as `.still`, `.f0`, `.f1`, `.f2` (`lists`), the four that do not as one picture
-  (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`.
+  (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`. A part on
+  the board is drawn on the seat of its kind of socket (a cradle, a rack's saddle, a six-sided pad, a tray, a
+  gimbal's ring), so a fitted socket shows its mounting and an empty one only its well; a spare has no seat.
 - `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80).
 - `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),

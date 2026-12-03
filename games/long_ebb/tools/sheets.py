@@ -167,6 +167,72 @@ def scorch(size):
     return out
 
 
+def seat(kind):
+    """What a fitted part stands on in its socket, 80 x 80 and clear round it: the drive's `cradle`
+    (a cast plate in a brass ring), the lance's `rack` (a saddle on two rails), the screens' `pad`
+    (six-sided), the cell bank's `tray` (between two contacts) and the eyes' `gimbal` (a brass ring
+    with its four marks). An empty socket shows none of it, only its well."""
+    n = 80
+    y, x = np.mgrid[0:n, 0:n]
+    c = (n - 1) / 2
+    r = np.hypot(x - c, y - c)
+    lit = ((c - x) + (c - y)) / (2 * c)  # 1 at the top left, -1 at the bottom right
+    out = np.zeros((n, n), dtype=np.uint8)
+
+    def shade(mask, name, mid, spread):
+        step = np.clip(np.round(mid + lit * spread), 0, P["ramps"][name][1] - 1).astype(np.int32)
+        out[mask] = (P["ramps"][name][0] + step)[mask]
+
+    if kind == "cradle":
+        shade(r <= 34, "steel", 5, 1)
+        out[(r > 24) & (r <= 25.5)] = ramp("steel", 2)
+        shade((r > 33) & (r <= 37.5), "glow", 19, 5)
+        for k in range(6):
+            a = np.pi * (k + 0.5) / 3
+            out[np.hypot(x - c - 29.5 * np.cos(a), y - c - 29.5 * np.sin(a)) <= 1.6] = ramp("steel", 12)
+    elif kind == "gimbal":
+        shade(r <= 31, "steel", 4, 1)
+        shade((r > 30) & (r <= 37.5), "glow", 19, 5)
+        out[(r > 30) & (r <= 37.5) & ((np.abs(x - c) < 1.5) | (np.abs(y - c) < 1.5))] = ramp("glow", 6)
+        out[(r > 20.5) & (r <= 21.5)] = ramp("steel", 8)
+    elif kind == "pad":
+        # a six-sided pad, a corner up
+        d = np.maximum(np.abs(x - c), np.abs(x - c) * 0.5 + np.abs(y - c) * 0.8660254)
+        shade(d <= 34, "ice", 3, 1)
+        shade((d > 30) & (d <= 34), "ice", 7, 3)
+        out[(r > 24.5) & (r <= 26)] = ramp("signal", 6)
+    elif kind == "rack":
+        for top in (12, 63):
+            for i, step in enumerate((12, 9, 6, 3)):
+                out[top + i, 2:78] = ramp("steel", step)
+        saddle = (x >= 6) & (x <= 73) & (y >= 21) & (y <= 58)
+        shade(saddle, "steel", 5, 1)
+        out[21:23, 6:74] = ramp("steel", 9)
+        out[57:59, 6:74] = ramp("steel", 2)
+        for x0 in (6, 67):
+            shade(saddle & (x >= x0) & (x <= x0 + 6), "glow", 19, 4)
+    elif kind == "tray":
+        tray = (x >= 6) & (x <= 73) & (y >= 6) & (y <= 73)
+        shade(tray, "grey", 4, 1)
+        out[6:8, 6:74] = out[6:74, 6:8] = ramp("grey", 8)
+        out[72:74, 6:74] = out[6:74, 72:74] = ramp("grey", 0)
+        for x0 in (8, 66):
+            shade(tray & (x >= x0) & (x <= x0 + 5) & (y >= 22) & (y <= 57), "glow", 19, 4)
+    return out
+
+
+SEATS = {"spin_coil": "cradle", "thrust_bell": "cradle", "lance_emitter": "rack", "lance_lens": "rack",
+         "fore_screen": "pad", "aft_screen": "pad", "cell_stack": "tray", "star_compass": "gimbal",
+         "range_eye": "gimbal"}
+
+
+def seated(part, piece):
+    """A part's picture on the seat of its kind of socket."""
+    out = seat(SEATS[part])
+    out[piece != 0] = piece[piece != 0]
+    return out
+
+
 def trade_sheet(src):
     s = Sheet(1024, 640)
     for i, name in enumerate(ITEMS):
@@ -213,7 +279,7 @@ def room_parts(src):
         states = ["still", "f0", "f1", "f2"] if name in MOVING else [None]
         for st in states:
             key = name if st is None else "%s.%s" % (name, st)
-            s.put(key, (n % 10) * 80, (n // 10) * 80, icon(src, key, 80, 80))
+            s.put(key, (n % 10) * 80, (n // 10) * 80, seated(name, icon(src, key, 80, 80)))
             n += 1
         if name in MOVING:
             lists[name] = {"still": name + ".still", "frames": [name + ".f0", name + ".f1", name + ".f2"]}

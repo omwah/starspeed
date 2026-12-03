@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blend as B  # noqa: E402
 from blend import pal  # noqa: E402
+import machines  # noqa: E402
 import places  # noqa: E402
 
 R = math.radians
@@ -225,57 +226,8 @@ def trade_back():
 
 
 def room_back():
-    L = places.ROOM
-    P = B.Panel(960, 540)
-    M = common_mats()
-    hull = B.mat("hull", pal("steel", 5), 0.65, 0.2, bump=0.3, bscale=30, grain=0.4)
-    floor = P.box(0, 0, 960, 540, 0, 10, hull, 0)
-    # the spine: a long girder with cross ribs, seen from above
-    P.box(14, 46, 870, 20, 16, 16, M["steel"], 3.0)
-    P.box(14, 418, 870, 14, 14, 14, M["steel"], 3.0)
-    bay_mats = [M["paint"], M["paint_dark"], M["paint"], M["paint_dark"], M["paint"]]
-    for i, (x, y, w, h) in enumerate(L["zones"]):
-        bay = P.box(x + 4, y + 8, w - 8, h - 14, 10, 10, bay_mats[i], 3.0)
-        P.well(bay, x + 14, y + 22, w - 28, h - 44, 10, 6)
-        P.box(x + 13, y + 21, w - 26, h - 42, 4.5, 2, M["steel_dark"], 0)
-        P.box(x - 3, 40, 6, 396, 18, 18, M["steel_dark"], 2.0)
-        for sx, sy in L["sockets"][i]:
-            sock = P.box(sx - 3, sy - 3, 46, 46, 8.5, 5, M["steel"], 1.5)
-            P.well(sock, sx, sy, 40, 40, 8.5, 5)
-            P.box(sx - 1, sy - 1, 42, 42, 4.6, 1, M["black"], 0)
-        # bus bars from each socket row to the spine
-        for sy in sorted(set(s[1] for s in L["sockets"][i])):
-            P.bar(x + 22, sy + 20, x + w - 22, sy + 20, 5.5, 2.0, M["brass"])
-        last = max(s[1] for s in L["sockets"][i]) + 40
-        if last < y + h - 80:
-            stripes(P, x + 30, last + 24, w - 60, 10, 5, M["stripe"], M["black"], 9)
-            for k in range(3):
-                a = P.at(x + 45 + k * 40, min(last + 80, y + h - 50), 5)
-                B.cyl(a, 12 * P.s, 6 * P.s, M["rubber"], verts=24, bevel=1.5 * P.s)
-    x, y, w, h = L["zones"][4]
-    P.box(x + w - 3, 40, 6, 396, 18, 18, M["steel_dark"], 2.0)
-    # eight lights along the top of the spine: sockets for them
-    for lx, ly in L["lights"]:
-        a = P.at(lx + 8, ly + 8, 16)
-        B.cyl(a, 11 * P.s, 4 * P.s, M["brass"], verts=24, bevel=1 * P.s)
-        B.cyl((a[0], a[1], a[2] + 1 * P.s), 8 * P.s, 4 * P.s, M["black"], verts=24)
-    # the spares rack down the right edge
-    x, y, w, h = L["spares"]
-    rack = P.box(x - 8, y - 10, w + 16, h + 20, 13, 13, M["steel"], 2.5)
-    for cx_, cy_ in L["spare_cells"]:
-        P.well(rack, cx_, cy_, 40, 32, 13, 7)
-        P.box(cx_ - 1, cy_ - 1, 42, 34, 6.5, 1, M["black"], 0)
-    # the name plate and the listing's bed
-    x, y, w, h = L["text_bed"]
-    bed = P.box(x - 8, y - 6, w + 16, h + 12, 9, 9, M["steel_dark"], 2.5)
-    P.well(bed, x, y, w, h, 9, 6)
-    P.box(x - 1, y - 1, w + 2, h + 2, 3.5, 1, M["black"], 0)
-    for i in range(7):
-        pts = [P.at(20 + i * 5, 545, 4), P.at(22 + i * 5, 470 - i * 3, 6), P.at(8 + i * 2, 440, 5), P.at(-6, 436 - i * 3, 4)]
-        B.tube(pts, 1.8 * P.s, M["rubber"] if i % 3 else M["brass"])
-    P.camera()
-    P.lights(3.0, 0.8)
-    return dict(width=1920, height=1080, samples=48)
+    """The engine room: its machines are built in machines.py."""
+    return machines.engine_room(common_mats(), stripes)
 
 
 def frame():

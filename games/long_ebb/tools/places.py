@@ -2,6 +2,7 @@
 left). The Blender rooms sink their wells here, the picture tools blacken them, and sheets.py writes
 them out beside the sheets' cuts, so a layout record can put its instruments where the art expects
 them. Screens laid out in 1920 x 1080 double every number."""
+import math as _math
 
 COCKPIT = {
     "window": (64, 12, 832, 330),
@@ -52,20 +53,52 @@ TRADE = {
 }
 
 _BAYS = (8, 6, 6, 4, 4)
+# The engine room is one machine seen from above: the drive's coil ring aft (left), the cell bank beside
+# it, the lance's bench along the top towards the bow, the screens' six-sided frame amidships and the
+# eyes' mount forward of it. A socket is 40 x 40 and is given by its top left corner; `socket_round`
+# says which bays' wells are round (a disc of `socket_radius` about the socket's middle), not square.
+_DRIVE_AT, _DRIVE_R = (182, 226), 112
+_SCREENS_AT, _SCREENS_R = (590, 262), 80
+_EYES_AT, _EYES_R = (795, 262), 50
+_LANCE_X, _LANCE_Y, _LANCE_STEP = 470, 36, 62
+_BANK_X, _BANK_Y, _BANK_STEP = 380, 130, 48
+
+
+def _about(at, radius, count, first, half=20):
+    """Places (top left corners of squares of 2 x half) spaced evenly about `at`, the first at `first`
+    degrees clockwise from straight up."""
+    out = []
+    for k in range(count):
+        a = _math.radians(first + 360.0 * k / count)
+        out.append((round(at[0] + radius * _math.sin(a)) - half, round(at[1] - radius * _math.cos(a)) - half))
+    return tuple(out)
+
+
 ROOM = {
-    "zones": tuple((30 + 170 * i, 60, 170, 360) for i in range(5)),
+    # where the pointer names a bay: the drive, the lance, the screens, the cell bank, the eyes
+    "zones": ((30, 74, 304, 304), (440, 22, 440, 72), (482, 165, 216, 194), (358, 108, 84, 228),
+              (716, 184, 158, 156)),
     "zone_names": ("DRIVE", "LANCE", "SCREENS", "POWER", "EYES"),
     "bay_sockets": _BAYS,
-    # a socket is 40 x 40; two across, 48 apart
-    "sockets": tuple(tuple((30 + 170 * i + 41 + 48 * (k % 2), 96 + 48 * (k // 2)) for k in range(n))
-                     for i, n in enumerate(_BAYS)),
-    "lights": tuple((112 + 100 * i, 40) for i in range(8)),
+    "sockets": (_about(_DRIVE_AT, _DRIVE_R, 8, 22.5),
+                tuple((_LANCE_X + _LANCE_STEP * k, _LANCE_Y) for k in range(6)),
+                _about(_SCREENS_AT, _SCREENS_R, 6, 30.0),
+                tuple((_BANK_X, _BANK_Y + _BANK_STEP * k) for k in range(4)),
+                _about(_EYES_AT, _EYES_R, 4, 0.0)),
+    "socket_round": (True, False, True, False, True),
+    "socket_radius": 21,
+    "drive": {"at": _DRIVE_AT, "radius": _DRIVE_R},
+    "screens": {"at": _SCREENS_AT, "radius": _SCREENS_R},
+    "eyes": {"at": _EYES_AT, "radius": _EYES_R},
+    # eight lights of 16 x 16 in a ring round the drive's hub: lit one at a time, they chase round it
+    "lights": _about(_DRIVE_AT, 64, 8, 0.0, 8),
     "light_size": (16, 16),
     "spares": (890, 60, 40, 356),
     "spare_cells": tuple((890, 60 + 36 * i) for i in range(10)),
     "text_bed": (30, 438, 850, 96),
-    "zone_name": (30, 440, 850),
-    "listing": (330, 470, 20),
+    # a bay's name: x, y and the width it is centred across; the spares' line: x, y and the step down
+    "zone_name": (30, 446, 850),
+    "listing": (330, 484, 20),
 }
 
 FRAME = {"window": (180, 80, 600, 380)}

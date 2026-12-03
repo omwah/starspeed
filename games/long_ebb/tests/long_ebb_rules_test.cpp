@@ -673,3 +673,62 @@ TEST(long_ebb_rules, a_conversation_opens_the_trade_page_by_its_action_and_the_o
     call.name = "no_such_action";
     EXPECT_FALSE(actions.run(view, call).handled);
 }
+TEST(long_ebb_rules, the_engine_rooms_places_lie_in_the_wells_of_its_backdrop) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_engine_room_wells");
+    ASSERT_TRUE(game.begin());
+    const auto backdrop = game.run.game->content_of_game().picture("room_back");
+    ASSERT_TRUE(backdrop);
+    ASSERT_EQ(backdrop->width, 1920);
+    ASSERT_EQ(backdrop->height, 1080);
+    // Whether every pixel of a box of the backdrop is the wells' black (entry 1).
+    const auto black = [&](int x0, int y0, int x1, int y1) {
+        if (x0 < 0 || y0 < 0 || x1 >= backdrop->width || y1 >= backdrop->height)
+            return false;
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x)
+                if (backdrop->pixels[static_cast<std::size_t>(y) * 1920 +
+                                     static_cast<std::size_t>(x)] != 1)
+                    return false;
+        return true;
+    };
+    const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    // A socket's part (80 by 80) is drawn over a well: its middle is black, whatever the well's
+    // shape.
+    ASSERT_EQ(layout.at("board").size(), 28u);
+    for (const auto& place : layout.at("board")) {
+        const int x = place.at("at").at(0).get<int>(), y = place.at("at").at(1).get<int>();
+        EXPECT_TRUE(black(x + 14, y + 14, x + 65, y + 65)) << "the socket at " << x << ", " << y;
+    }
+    // A spare's cell is black all over.
+    for (const auto& column : layout.at("columns")) {
+        if (!column.contains("cells"))
+            continue;
+        const auto& at = column.at("cells").at(0).at("at");
+        const int x = at.at(0).get<int>(), y = at.at(1).get<int>();
+        EXPECT_TRUE(black(x, y, x + 79, y + 63)) << "the spare at " << x << ", " << y;
+    }
+    // The bay's name and the spares' line are written on the black bed under the room.
+    const auto& name = layout.at("zone_name");
+    const int name_x = name.at("x").get<int>(), name_y = name.at("y").get<int>();
+    EXPECT_TRUE(black(name_x, name_y, name_x + name.at("width").get<int>() - 1, name_y + 34));
+    const auto& listing = layout.at("listing").at("at");
+    EXPECT_TRUE(black(listing.at(0).get<int>(), listing.at(1).get<int>(),
+                      listing.at(0).get<int>() + 600, listing.at(1).get<int>() + 34));
+    // The pointer names a bay wherever one of its sockets is.
+    const auto& zones = layout.at("zones");
+    const auto& picks = layout.at("picks");
+    ASSERT_EQ(zones.size(), picks.size());
+    for (std::size_t bay = 0; bay < picks.size(); ++bay) {
+        const auto& zone = zones[bay].at("area");
+        for (const auto& pick : picks[bay]) {
+            const auto& area = pick.at("area");
+            for (int corner = 0; corner < 2; ++corner) {
+                EXPECT_LE(zone.at(corner).get<int>(), area.at(corner).get<int>())
+                    << zones[bay].at("name");
+                EXPECT_GE(zone.at(corner + 2).get<int>(), area.at(corner + 2).get<int>())
+                    << zones[bay].at("name");
+            }
+        }
+    }
+}

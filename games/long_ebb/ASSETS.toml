@@ -249,7 +249,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "53cd839c54625e21568ad3cc406bb8cf1fd1549ac1838f7ef1a3154dbd6a23ad"
+sha256 = "b078a5ad7280d3effeea31427823ab61548e63c9a87705683aade5f80b7ce253"
 licence = "CC0-1.0"
 
 [[file]]
@@ -283,7 +283,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "4e2fac3c8596eadde943c3c85c57f2c3d791a1ad88c1a8099bd9191757283893"
+sha256 = "64deeccf4ff9fdb0beb26ad9dd32c2e1ee587b06fdb841c6f7bdca94bd277a98"
 licence = "CC0-1.0"
 
 [[file]]
@@ -428,7 +428,7 @@ licence = "CC0-1.0"
 path = "pictures/cockpit.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
 sha256 = "dce1aea4862477bab733cb7b2abf8e7d913c56cb8565c41c4fe82cd78166f64e"
 licence = "CC0-1.0"
@@ -446,7 +446,7 @@ licence = "CC0-1.0"
 path = "pictures/ending.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 629
 sha256 = "a96545359eec1d54efdc3a807bfc760817ad730be18c3630c0247f8b19799306"
 licence = "CC0-1.0"
@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "pictures/ending_scene.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1250
 sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
 licence = "CC0-1.0"
@@ -464,7 +464,7 @@ licence = "CC0-1.0"
 path = "pictures/frame.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 523
 sha256 = "871e7298de180298f10f536d3a525f62b26e73027e02e6f6fe9220d118c826f1"
 licence = "CC0-1.0"
@@ -473,7 +473,7 @@ licence = "CC0-1.0"
 path = "pictures/hornet_panel.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1279
 sha256 = "7fd31ea42e628513dd9a2ed6dede9f1fa576356e83965b5c3657a0d282112a8a"
 licence = "CC0-1.0"
@@ -491,9 +491,9 @@ licence = "CC0-1.0"
 path = "pictures/room_back.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 941
-sha256 = "b64ef57460adc7289a546a8c95b02843f0ef5dd1f95f81f7bcd6a8a25125fbaf"
+sha256 = "6f989952a1315da49eb51c3d16164d2c011089c9f726fe695d0a09aa6b1d26d8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -511,7 +511,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "2ac3a9d034ab548b00a7d7d3eb1042afd36fb9f262e8215d5163902c398b7ea0"
+sha256 = "a80ae0611a808279dfe99b9290a0455980a9a56d7a1ed5b5c4c1872e707e0057"
 licence = "CC0-1.0"
 
 [[file]]
@@ -519,7 +519,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "d46c13988853b8b51b6d9e086fa1aff6c924d12108eb87eab1d6f5b756c58794"
+sha256 = "65883de8e3e6d8a2a8c6006d4b133296e20250d880b660d7d47daf4440f503e8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -544,7 +544,7 @@ licence = "CC0-1.0"
 path = "pictures/title.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
 seed = 546
 sha256 = "c7a3e5f0eefafe9057c8af088eb5f9172fe0865485beb9bb83fffd438ac5ec8b"
 licence = "CC0-1.0"
@@ -553,7 +553,7 @@ licence = "CC0-1.0"
 path = "pictures/trade_back.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1024
 sha256 = "431792ec79c2e05df6b409400137a7017b5d5bba588a8e14598c9813a2f17143"
 licence = "CC0-1.0"
@@ -613,7 +613,7 @@ licence = "CC0-1.0"
 path = "scenes/anvil.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 538
 sha256 = "4628aeb87a9a1041fcd1a5a486ba634d074bc405f701879f3e7d2af01424cbe8"
 licence = "CC0-1.0"
@@ -622,7 +622,7 @@ licence = "CC0-1.0"
 path = "scenes/anvil.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 538
 sha256 = "93fb378046313166bdb97244d18b5fc27c200feb5a87b5c17363883a1406b1bd"
 licence = "CC0-1.0"
@@ -631,7 +631,7 @@ licence = "CC0-1.0"
 path = "scenes/bridge.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 621
 sha256 = "829c1be58102a3221bfd482882df9f91c3db0fe4c2ccab7f481b8f5d930e4dc1"
 licence = "CC0-1.0"
@@ -640,7 +640,7 @@ licence = "CC0-1.0"
 path = "scenes/bridge.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 621
 sha256 = "fd29b29e2ace20d85e189e86a6a4c735ee46403d0e4e5b3f52b37919cd8857ee"
 licence = "CC0-1.0"
@@ -649,7 +649,7 @@ licence = "CC0-1.0"
 path = "scenes/lectern.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
 sha256 = "7f1918c8ee21ea7a1454a00e62bc7340a6792b537d11a2a605d271c869946d64"
 licence = "CC0-1.0"
@@ -658,7 +658,7 @@ licence = "CC0-1.0"
 path = "scenes/lectern.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
 sha256 = "f7291639ba5dce34b4d0612d8896ee6e4656cb15ab29cf2f79bc0dc7c10d50cf"
 licence = "CC0-1.0"
@@ -667,7 +667,7 @@ licence = "CC0-1.0"
 path = "scenes/orrow.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 538
 sha256 = "debf40d659d8e757af53e246a4b5500d81749c9007bb9d1195ee56cb4f2c8ee0"
 licence = "CC0-1.0"
@@ -676,7 +676,7 @@ licence = "CC0-1.0"
 path = "scenes/orrow.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 538
 sha256 = "3cf5c86f5428c3407076671bdd3110416ebb42c004ae51f226b2ea9839b6eb15"
 licence = "CC0-1.0"
@@ -685,7 +685,7 @@ licence = "CC0-1.0"
 path = "scenes/sesh.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 851
 sha256 = "cd747060ae8efac13832df9d201fc3505c332fe95f45bdfb593872106c3eff32"
 licence = "CC0-1.0"
@@ -694,7 +694,7 @@ licence = "CC0-1.0"
 path = "scenes/sesh.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 851
 sha256 = "f394cd4b877d108cb50f6d6ec7143debcdb5cc4ef9d1074e7eb2c4ca814dfe4f"
 licence = "CC0-1.0"
@@ -703,7 +703,7 @@ licence = "CC0-1.0"
 path = "scenes/shepherd.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 851
 sha256 = "5989ef194c5b1fe009e501e2ad93b17dbed1614513fe6374c1bf68d9d39e2311"
 licence = "CC0-1.0"
@@ -712,7 +712,7 @@ licence = "CC0-1.0"
 path = "scenes/shepherd.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 851
 sha256 = "b8c3674e61a7543cbd1aeb0479d0b24c36f2263ff33ea08269ba72ca0f212dfd"
 licence = "CC0-1.0"
@@ -721,7 +721,7 @@ licence = "CC0-1.0"
 path = "scenes/vellid.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
 sha256 = "09e6d4ddb6d3c72c993bf9ead11c9b160a07ab0783bfda9e66e6a149e4b31a98"
 licence = "CC0-1.0"
@@ -730,7 +730,7 @@ licence = "CC0-1.0"
 path = "scenes/vellid.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
 sha256 = "7708ce7ef72556c5b63c230aaa5a75611640b325c72fd593f6629537cf97e54e"
 licence = "CC0-1.0"
@@ -739,7 +739,7 @@ licence = "CC0-1.0"
 path = "scenes/warden.json"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 621
 sha256 = "f8b919b86bebfe004d9784031a13b601bc751233a520f9bc588dad666800eea6"
 licence = "CC0-1.0"
@@ -748,7 +748,7 @@ licence = "CC0-1.0"
 path = "scenes/warden.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 621
 sha256 = "3d9c1c094cb37d7e7be744d86241fdf224abcb0ef3b2124a8e4215571ec0ea3b"
 licence = "CC0-1.0"
@@ -786,7 +786,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "020ba23c7b6af9b7c7725833c23060bc71d2986b5c2cddb1f3007e4a48e6bae4"
+sha256 = "87c5df153fc28ac2c5e4de5a336372971bedd375f1259da9aeba2ae393980280"
 licence = "MIT"
 
 [[file]]
@@ -912,7 +912,13 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "0e614b49366c126a663e839efccb4fa596edd3d54985e6fbb21d9f4361dcb522"
+sha256 = "0d30e91410b11127e782e8ad8f108c76a5498237add69de6e7dacf29ee92cbb1"
+licence = "MIT"
+
+[[file]]
+path = "tools/machines.py"
+generator = "hand-written"
+sha256 = "c8f6052028ceeec0b03531d6f260c3293eed9cdf6c9ab6efc5e579f7c49e87ca"
 licence = "MIT"
 
 [[file]]
@@ -943,25 +949,25 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "98bff194765b3a4aa592b805ee6d63d0468aa5365d8af85986535e1ddea574a4"
+sha256 = "2d71284c1fdeea026db968976f205efd56eed520d8d4bea0e372e744b13daabd"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "26a69761612fc2b34f0a585330b1f21a904c1b130e15ccc41441d04ab2ce2e29"
+sha256 = "99d6b12d1b4a66c98cff61891ffe6063cdc5000c5a3dff605d89a2cbe636c005"
 licence = "MIT"
 
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "0d11cd8162ba916dc8f804da31a91317840bae805f3da830838955b9727495d9"
+sha256 = "0aa438da0b8189eac2e192eee22b11f5ffeaa2218083f5dd723c1b09a18f0fcb"
 licence = "MIT"
 
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "e5fcf4abfac3aede20970f7a96c3acb9e7ab774f0541d7b4e06da7025aaa0520"
+sha256 = "4bc546a4acd0a8463a46bfa98c162e465ced3b15616f1a5cc67d4705e43a7ff1"
 licence = "MIT"
 
 [[file]]
@@ -985,7 +991,7 @@ licence = "MIT"
 [[file]]
 path = "tools/rooms.py"
 generator = "hand-written"
-sha256 = "e36b36509e096ed6389ab59a5327c7e05dc89f7d9e3652b6f7d9fcef4af3f284"
+sha256 = "9d9f561d85fae13b4a14b7eb68d4a487731121fbfc0fbfca65a632c2a1082b24"
 licence = "MIT"
 
 [[file]]
@@ -997,7 +1003,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sheets.py"
 generator = "hand-written"
-sha256 = "f6c0cd9131cc6b26ae993c8598652d0689fce58ca30dadcbfa553da8422c5afc"
+sha256 = "626bea055de7857bb2e4b8a0bac99c62b1b4f5c66a82204ec1b308b331a8ab35"
 licence = "MIT"
 
 [[file]]
