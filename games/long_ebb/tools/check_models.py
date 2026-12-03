@@ -3,7 +3,7 @@
     python3 tools/check_models.py
 
 For each model: gltf_validator reports no errors or warnings; trimesh reads it; it has under 2,000
-triangles, as many as ships.json says; its bounds are the written bounds; every point is inside
+triangles (the tug under 3,000: see tools/models.md), as many as ships.json says; its bounds are the written bounds; every point is inside
 one of its written boxes; every colour is one of the shared colours. Needs trimesh, numpy and
 gltf_validator on the path. Exits 1 on any failure.
 """
@@ -25,6 +25,10 @@ import glb_read  # noqa: E402
 
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 NEAR = 2e-4
+# The most triangles a model may have, less one: 2,000, and for the tug, which is five bays, three launch bays and
+# a hull of 43 m, 3,000.
+LIMIT = 2000
+LIMITS = {"tug": 3000}
 
 
 def main():
@@ -55,7 +59,7 @@ def main():
         mesh = trimesh.load(path, force="mesh")
         mesh.merge_vertices()
         triangles = len(mesh.faces)
-        if triangles >= 2000 or triangles != entry["triangles"]:
+        if triangles >= LIMITS.get(name, LIMIT) or triangles != entry["triangles"]:
             bad.append("%d triangles, ships.json says %d" % (triangles, entry["triangles"]))
         lo, hi = mesh.bounds
         if not (np.allclose(lo, entry["bounds"]["min"], atol=NEAR) and np.allclose(hi, entry["bounds"]["max"], atol=NEAR)):

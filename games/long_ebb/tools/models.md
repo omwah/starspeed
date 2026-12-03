@@ -30,8 +30,11 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
 - **Origin:** the centre of mass, taken as the centre of volume of the model's solid pieces (each piece counted
   whole, overlaps included), and held on the centre line.
 - **Shading:** flat. Every face has its own normals; no pictures, no texture coordinates.
-- **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884, the tug 1,882 and the
-  hornet (which the player sees closest) 1,672.
+- **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
+  (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,954: it carries five bays of
+  machinery, three launch bays, a wheelhouse and towing gear on a hull of 43 m, each of them a made thing with
+  depth of its own and none of them a flat mark, and at 2,000 either the hull went back to a slab or the bays to
+  tokens. `check_models.py` holds both limits.
 
 ## Colours
 
@@ -71,7 +74,7 @@ and set nose up), and each has lit parts (faces, throats, lamps, lanterns) at bo
 | `maul.glb` | the ram: a blunt head, four boosters | 2.8 x 2.8 x 5.1 | head, body |
 | `hail_buoy.glb` | the hail buoy: a ball in a hazard ring on struts, an open dish with a lamp on its feed, a beacon, a pack with a handle, three masts | 2.5 x 2.4 x 2.5 | body |
 | `bolt.glb` | a heavy shot: a bright splinter with three blades | 1.8 x 1.5 x 5.0 | body |
-| `tug.glb` | the player's salvage tug: a hull of two decks over two keels with a launch tunnel between them, the engine room's five bays along its back, four bell mounts astern (three bells), a glazed cabin at the bow, the gnats' magazine, the maul's bay and the hornet's cradle | 17.9 x 15.5 x 43.3 | hull, keel_left, keel_right, stern, cabin |
+| `tug.glb` | the player's salvage tug: an engine house aft with the drive's drum on its back and three bells in a heat shield astern; a spine forward of it between two wells, with the power casing and its radiators, the screens' projector and the eyes' mast on its back, the lance slung along its port side and the ice tanks and the winch along its starboard side; a glazed wheelhouse over a fendered bow; two keels with a launch tunnel between them, the gnats' magazine, the maul's bay and the hornet's cradle | 17.9 x 15.5 x 43.3 | hull, keel_left, keel_right, stern, cabin |
 
 ## The tug
 
@@ -81,19 +84,25 @@ above, turned inside out: the panel has the stern at its left and the port side 
 frame to the forward one, and the hull is 38 m between the same two (a unit is 0.0406 m), so every bay stands on the
 tug's back where its sockets are on the panel. `preview.py` writes `tug_panel.png`, the one over the other.
 
+The panel is a diagram and the tug is a machine, so the hull shows what each bay is for and not the panel's
+shapes: each bay is a piece of machinery in the place and the order the panel has it, and each socket is an
+access plate, a jacket or a housing on it. A socket the game starts with empty (two of the drive's, one of the
+lance's, two of the screens', one cell) is a capped flange (on the lance a bare one), and nothing is lit that would
+not be: the hub, the projector, the bells' throats, the muzzle, the lamps and the ports.
+
 | Bay (`rules/ship.json`) | Sockets | On the panel | On the hull |
 |---|---|---|---|
-| `drive` | 8 | the coil ring aft round the reactor's hub | a dark eight-sided drum 12 m across on the after deck with a hazard band round its foot, the hub alight in its middle, and eight caps in a ring: coils (yellow) and bells (steel) by turns; astern, four bell mounts in a row |
-| `power` | 4 | the cell bank, a column across the room forward of the drive | a dark bank across the deck forward of the drum with four cells in a row from port to starboard |
-| `lance` | 6 | the bench along the top wall towards the bow | a grey bench along the port shoulder, three emitters (red) and two lenses (pale blue) in it, its barrel run out past the bow, and the hazard line the panel paints beside it |
-| `screens` | 6 | the six-sided frame amidships about its projector | a six-sided steel plate amidships, a little to starboard, the projector (pale blue) in its middle and six caps round it |
-| `eyes` | 4 | the mount forward of the screens | a yellow cross forward with a dome at each end and a lamp in its middle |
+| `drive` | 8 | the coil ring aft round the reactor's hub | the engine house, the full width, its upper edges cut back and its tail drawn in; on its back a dark eight-sided drum 12 m across with a hazard band round its foot, eight access plates in a ring (coils grey, bells blue steel, by turns) and the hub alight under its cap; astern a heat shield in a flared skirt with four bell mounts in a row, three bells with lit throats and the starboard outer mount capped and barred |
+| `power` | 4 | the cell bank, a column across the room forward of the drive | a dark casing across the spine forward of the drum with a plate over each cell from port to starboard, a blue radiator standing out from each end of it, and cable trunks aft to the drum and forward to the screens and the eyes |
+| `lance` | 6 | the bench along the top wall towards the bow | a gun slung along the port side of the spine on brackets over the port well: a breech housing, a jacket for each emitter, a pale ring for each lens, the barrel run out over the forecastle past the bow to a muzzle, and on the well's floor the hazard line the panel paints beside it |
+| `screens` | 6 | the six-sided frame amidships about its projector | a six-sided steel bed amidships, a little to starboard, the projector (pale blue) in its middle and a housing for each screen round it |
+| `eyes` | 4 | the mount forward of the screens | a mast on a bed forward with a dome at its head and a cross-tree: a star compass (a white dome) at each end across, a range eye (a box that looks ahead) at each end along |
 
-Each socket shows as a cap; a socket the game starts with empty (two of the drive's, one of the lance's, two of the
-screens', one cell) shows as a hazard blanking plate, and the fourth bell mount (the starboard outer) is blanked and
-crossed out. Also from the panel: the three tanks of ballast ice slung along the starboard shoulder (the panel's lower
-wall), the two accumulators by the drum to port, and the fans in the after corners. The spares' rack on the room's
-forward wall is under the cabin.
+Also from the panel: the three tanks of ballast ice strapped in a cradle in the starboard well (the panel's lower
+wall), the two accumulators by the drum to port, and the fans in the after corners. Its own, as a tug: a towing
+winch on the starboard shoulder of the forecastle with its cable led to two bitts at the bow, a towing hook under
+the bells, a fender strake along each side where the hull meets its keel, a belt round the bow and two push knees
+on its face. The wheelhouse has a mast with a yard and a lamp, a scanner's dome and two searchlights on its roof.
 
 The launch bays, one for each kind of craft (the store holds six craft: four gnats, the hornet and the maul):
 
@@ -104,7 +113,7 @@ The launch bays, one for each kind of craft (the store holds six craft: four gna
 | maul (2.8 across, 5.1 long) | a short heavy tube 3.2 m across inside, its hatch shut, between two hazard jaws | the nose of the starboard keel |
 
 The pod's round hatch is in the starboard side forward; the crew's lock (2.1 m high, under a hazard lintel) is opposite
-it in the port side. Hatches are shut; only the cradle is open. The model has no craft in it (`preview.py` seats the
+it in the port side, with a step. Hatches are shut; only the cradle is open. The model has no craft in it (`preview.py` seats the
 hornet's own model in the cradle for `tug_cradle.png`).
 
 **Where craft leave from.** The fight puts a launched craft straight below the tug's centre of mass (the model's
@@ -117,13 +126,19 @@ and the maul in the cradle, not at their bays on the keels. `content/ships.json`
 `marks` (metres, the model's frame): `cradle` (0, -4.16, 0), `homing_drop` (0, -2.08, 0), `gnat_magazine`,
 `maul_bay` and `pod_hatch`.
 
+**Its centre of mass** is kept where the first model of the tug had it (`TUG_CENTRE` in `ships.py`: 4.09 m below the deck and
+22.23 m aft of the bow), because the boxes and the launch
+places are measured from it and the fights are tuned on them. A block of ballast inside the spine, unseen, is
+placed by `ships.py` to bring the centre there whatever else changes; it stops if the block would no longer lie
+inside the hull. The five boxes are likewise the first model's to the fight's unit (a twenty-fourth of a metre).
+
 **Its size**, from what has to fit:
 
 | Part | Metres |
 |---|---|
 | the hornet with room round it: the tunnel | 9 wide (6.5 and 1.25 each side), 4.7 high |
 | a keel each side of the tunnel: a passage 2 m wide and the machinery beside it; a gnat tube is 1.4, the maul's 3.2 | 4 wide each, so 17 across the hull |
-| two decks of 3 m over the tunnel | 6 high, so 10.7 from the keels' feet to the deck |
+| two decks of 3 m over the tunnel (the engine house and the spine; the wells amidships are cut down to 1.7 m and the forecastle's shoulders to 3.9) | 6 high, so 10.7 from the keels' feet to the deck |
 | what stands on the deck: the drum, the cabin (2.5), the mast | to 15.5 high in all |
 | the bells: three fitted of four mounts, 3.6 across the mouth | 3 long |
 | the drive's drum (eight sockets of 1.7 on a ring of 8.6) | 12 of the length |
