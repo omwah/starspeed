@@ -29,9 +29,9 @@ and won (the gauntlet, asked for on the way out of Shepherd; in the wintering ru
 
 | Run | Total | Talk | Choices | Trading | Charting | Meetings | More meetings | Other | Ending |
 |---|---|---|---|---|---|---|---|---|---|
-| Fair wind (10 legs, 7 journeys) | 16.4 min | 370 s | 192 s (32) | 40 s (1) | 140 s | 52 s | 47 s | 30 s | 90 s |
-| Cast off (11 legs, 8 journeys) | 14.8 min | 221 s | 126 s (21) | 80 s (2) | 160 s | 68 s | 58 s | 75 s | 82 s |
-| Wintering (20 legs, 13 journeys) | 15.1 min | 177 s | 108 s (18) | 0 | 260 s | 57 s | 163 s | 30 s | 77 s |
+| Fair wind (10 legs, 7 journeys) | 15.9 min | 370 s | 192 s (32) | 40 s (1) | 140 s | 52 s | 47 s | 30 s | 62 s |
+| Cast off (11 legs, 8 journeys) | 14.7 min | 221 s | 126 s (21) | 80 s (2) | 160 s | 87 s | 58 s | 75 s | 54 s |
+| Wintering (20 legs, 13 journeys) | 14.6 min | 177 s | 108 s (18) | 0 | 260 s | 57 s | 163 s | 30 s | 49 s |
 
 These are a player who knows what to do and does not hesitate: the floor of the range. A first run reads
 more of each page, tries the talks that lead nowhere, looks at the Log and fights more, and takes the longer
@@ -45,3 +45,6 @@ asked for and not yet won, the skiffs meet the tug on each journey (the next leg
 after a toll is paid in ice), and the fight, once won, puts the wake line in the hold and ends it. This
 matches the design (the next leg out meets two skiffs, the small size, and the win is the wage); a toll puts
 the fight off, it does not cancel it, so a player who never fights keeps meeting them.
+
+The cast off run's gauntlet fight is the longest (74 s plus the 10 s hold): the tug has sold two emitters and a
+lens for the keel weld, so its lance fires slowly. That is the price of that route, not a fault.

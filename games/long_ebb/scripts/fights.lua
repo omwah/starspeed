@@ -17,8 +17,8 @@ local ss = starspeed
 -- gun carries about 1000 units, and a ship asked to turn is steered by a small part of what it is asked each
 -- frame, so a ship that must come round quickly asks for several times the angle (`urge`). With these numbers a
 -- tug that sits and shoots, turning to the ship in its sights, wins in some twenty seconds against two sparks, thirty-five
--- against the hammer and its sparks and against two or three skiffs, and loses a fifth of its parts to the hammer, a
--- tenth to the skiffs (`tests/long_ebb_pacing_test.cpp` flies it and checks).
+-- against the hammer and its sparks and against two or three skiffs, and loses a quarter of its parts to the hammer, a
+-- tenth to the skiffs and sparks (`tests/long_ebb_pacing_test.cpp` flies it and checks).
 local ships = {
   kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100 },
   hammer = { hull = 2400, radius = 1812, top_speed = 70, turn_rate = 0x0C00, model = 0x100 },
@@ -29,9 +29,9 @@ local ships = {
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
 -- part and a heavy bolt of 80 two.
 local bolts = {
-  heavy = { damage = 80, life = 40, model = 0x11, cooldown = 30 },
+  heavy = { damage = 80, life = 40, model = 0x11, cooldown = 55 },
   light = { damage = 40, life = 40, model = 3, cooldown = 90 },
-  bump = { damage = 80, life = 8, model = 0x11, cooldown = 0 },
+  bump = { damage = 40, life = 8, model = 0x11, cooldown = 0 },
   dart = { damage = 40, life = 40, model = 3, cooldown = 6 },
 }
 
@@ -145,7 +145,7 @@ ss.species_maker("ebb_hammers", {
       if s.timer > 0 then s.timer = s.timer - 1 end
       if fight.phase == 2 and a.gap < 250 and s.timer == 0 then
         fire(i, "bump", 0, 0)
-        s.timer = 45
+        s.timer = 70
       end
       if fight.phase == 2 and s.cooldown == 0 and a.gap < 1800 and abs(a.yaw_error) < 0x0600
           and abs(a.pitch_error) < 0x0600 then
