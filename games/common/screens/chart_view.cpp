@@ -30,7 +30,8 @@ std::int32_t shl32(std::int32_t a, int n) {
 }
 } // namespace
 
-point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y) {
+point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y,
+              int lens) {
     // Each column of the matrix takes the point as (x, z, y); the products are doubled and summed
     // in 32 bits.
     const std::int16_t v[3] = {static_cast<std::int16_t>(x), static_cast<std::int16_t>(z),
@@ -55,9 +56,9 @@ point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre
         return {-32768, -32768, false};
     point out;
     out.visible = true;
-    out.x = static_cast<std::int16_t>(divide(p[0] >> 8, d) + centre_x);
+    out.x = static_cast<std::int16_t>(divide(mul32(p[0] >> 8, lens), d) + centre_x);
     const std::int32_t y24 = p[1] >> 8;
-    out.y = static_cast<std::int16_t>(divide((y24 >> 2) - y24, d) + centre_y);
+    out.y = static_cast<std::int16_t>(divide(mul32((y24 >> 2) - y24, lens), d) + centre_y);
     return out;
 }
 

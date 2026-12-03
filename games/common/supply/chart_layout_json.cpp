@@ -186,6 +186,8 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
     for (const auto& [place, name] : places)
         if (!point_in(*place, w, h, name))
             return false;
+    if (l.map && !point_in(l.map->at, w, h, "map"))
+        return false;
     if (!area_in(l.view, "view") || !area_in(l.below.at, "below"))
         return false;
     if (!point_in(l.centre, l.view.width, l.view.height, "centre"))
@@ -218,7 +220,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     if (!r.keys(in,
                 {"space", "shape", "cockpit", "view", "centre", "bar", "fuel_required",
                  "fuel_onboard", "clear_colour", "marks", "below", "stars", "information", "plain",
-                 "steps"},
+                 "steps", "eye", "map"},
                 ""))
         return failed();
     if (!r.space(in, l.space, "") || !c.point(in, "cockpit", l.cockpit, "") ||
@@ -345,12 +347,62 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     }
     if (const auto steps = in.find("steps"); steps != in.end()) {
         const std::string w = "steps";
-        if (!r.keys(*steps, {"key_turn", "key_zoom", "pointer_turn", "body_motion"}, w) ||
+        if (!r.keys(*steps, {"key_turn", "key_zoom", "pointer_turn", "body_motion", "spin"}, w) ||
+            !r.number(*steps, "spin", 0, 65535, l.spin, w) ||
             !r.number(*steps, "key_turn", 0, 65535, l.key_turn, w) ||
             !r.number(*steps, "key_zoom", 0, 32767, l.key_zoom, w) ||
             !r.number(*steps, "pointer_turn", 0, 65535, l.pointer_turn, w) ||
             !r.number(*steps, "body_motion", 0, most, l.body_motion, w))
             return failed();
+    }
+    if (const auto eye = in.find("eye"); eye != in.end()) {
+        const std::string w = "eye";
+        if (!r.keys(*eye, {"yaw", "pitch", "zoom", "lens", "at"}, w) ||
+            !r.number(*eye, "yaw", 0, 65535, l.eye.yaw, w) ||
+            !r.number(*eye, "pitch", 0, 65535, l.eye.pitch, w) ||
+            !r.number(*eye, "lens", 1, 1024, l.eye.lens, w))
+            return failed();
+        if (eye->contains("zoom")) {
+            int zoom = 0;
+            if (!r.number(*eye, "zoom", -32768, -1, zoom, w))
+                return failed();
+            l.eye.zoom = zoom;
+        }
+        if (const auto at = eye->find("at"); at != eye->end()) {
+            if (!at->is_array() || at->size() != 3 || !std::ranges::all_of(*at, [](const json& v) {
+                    return sequence::whole_between(v, -16384, 16383);
+                }))
+                return refuse(w, "'at' must be three whole numbers from -16384 to 16383");
+            for (std::size_t k = 0; k < 3; ++k)
+                l.eye.at[k] = (*at)[k].get<int>();
+        }
+    }
+    if (const auto map = in.find("map"); map != in.end()) {
+        const std::string w = "map";
+        auto& m = l.map.emplace();
+        if (!r.keys(*map, {"picture", "x", "y", "names", "title_colour", "help_colour"}, w) ||
+            !r.words(*map, "picture", m.picture, w, true, true) ||
+            !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
+            !r.number(*map, "y", 0, most - 1, m.at.y, w))
+            return failed();
+        for (const auto& [key, into] :
+             {std::pair{"title_colour", &m.title_colour}, std::pair{"help_colour", &m.help_colour}})
+            if (map->contains(key)) {
+                int entry = 0;
+                if (!c.colour(*map, key, entry, w))
+                    return failed();
+                *into = entry;
+            }
+        if (const auto names = map->find("names"); names != map->end()) {
+            const std::string here = w + ".names";
+            auto& n = m.names.emplace();
+            if (!r.keys(*names, {"dx", "dy", "colour", "chosen_colour"}, here) ||
+                !r.number(*names, "dx", -most, most, n.offset.x, here) ||
+                !r.number(*names, "dy", -most, most, n.offset.y, here) ||
+                !r.number(*names, "colour", 0, 255, n.colour, here, true) ||
+                !r.number(*names, "chosen_colour", 0, 255, n.chosen_colour, here, true))
+                return failed();
+        }
     }
     if (!check_places(l, r))
         return failed();

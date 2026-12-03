@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/sequence/front_json.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -628,8 +629,11 @@ TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
                     walk(inner, s->at("properties").at(key), where + "." + key);
                 }
                 const bool in_a_list = where.find("[]") != std::string::npos;
+                // (The eye's depth and the map are not the original games': the example, which is
+                // their chart, leaves them out, and they have a test of their own.)
                 for (const auto& [key, inner] : s->at("properties").items())
-                    EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper")
+                    EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper" ||
+                                key == "zoom" || key == "map")
                         << where << " lacks " << key;
             } else if (value.is_array() && s->contains("items") && s->at("items").is_object()) {
                 for (const auto& item : value)
@@ -843,4 +847,419 @@ TEST(chart_layout, a_smaller_space_alone_is_refused_naming_the_first_place_it_le
     const auto read = supply::read_chart_layout(R"({"space": [200, 150]})", "layouts/chart.json");
     ASSERT_FALSE(read);
     EXPECT_EQ(read.error().message, "layouts/chart.json: fuel_onboard: lies outside 200 by 150");
+}
+
+// ------------------------------------------------------------------ the eye, and the chart as a
+// map
+
+namespace {
+
+/// A layout that draws the chart as a map: a view seen from straight above that keeps still, a
+/// picture, the systems' names, and every place and colour its own.
+chart_layout map_layout() {
+    chart_layout l = screens::original_chart_layout();
+    l.space = {800, 600, core::layout_space::pixel_shape::square};
+    l.view = {40, 50, 600, 400};
+    l.centre = {300, 200};
+    l.bar = {100, 500}, l.bar_width = 400, l.bar_colour = 0x21;
+    l.fuel_required = {{660, 60}, 0x31};
+    l.fuel_onboard = {{660, 90}, 0x32};
+    l.clear_colour = 3;
+    l.course_colour = 0x61, l.track_colour = 0x62, l.ship_box = 0x63, l.start_box = 0x64,
+    l.chosen_box = 0x65;
+    l.box_half = 9;
+    l.plain.title = {50, 10}, l.plain.title_words = "MAP";
+    l.plain.help = {420, 560}, l.plain.help_words = "KEYS";
+    l.key_turn = 0, l.key_zoom = 0, l.pointer_turn = 0, l.spin = 0;
+    l.eye.yaw = 0, l.eye.pitch = 49152, l.eye.zoom = -4000, l.eye.lens = 40;
+    l.eye.at = {50, 50, 20};
+    auto& m = l.map.emplace();
+    m.picture = "map";
+    m.at = {4, 6};
+    m.names = chart_layout::map_look::name_marks{{3, -20}, 0x41, 0x42};
+    m.title_colour = 0x51, m.help_colour = 0x52;
+    return l;
+}
+
+/// What a map is drawn from: a picture of 100 by 80 with the colours 1 to 200 its own.
+screens::starmap_screen::map_assets map_parts(const test::chart_rig& rig) {
+    screens::starmap_screen::map_assets parts;
+    auto picture = std::make_shared<content::image>();
+    picture->width = 100, picture->height = 80;
+    picture->pixels.assign(100u * 80u, 7);
+    picture->pal.emplace();
+    picture->pal_first = 1, picture->pal_last = 200;
+    parts.picture = std::move(picture);
+    parts.math = rig.math;
+    parts.fuel_required = "NEED ";
+    parts.fuel_onboard = "HAVE ";
+    return parts;
+}
+
+int width_of(const content::font& font, std::string_view words) {
+    render::indexed_renderer r;
+    return r.text_width(font, words);
+}
+
+} // namespace
+
+TEST(chart_map, the_original_layout_spins_looks_from_the_originals_eye_and_has_no_map) {
+    const auto& o = screens::original_chart_layout();
+    EXPECT_EQ(o.spin, 300);
+    EXPECT_EQ(o.eye, chart_layout::eye_start{});
+    EXPECT_EQ(o.eye.lens, 1);
+    EXPECT_FALSE(o.eye.zoom);
+    EXPECT_FALSE(o.map);
+    // The eye of a chart of the original layout: not turned, pulled back by the cluster's reach.
+    test::chart_rig rig;
+    const auto map = rig.chart(o);
+    EXPECT_EQ(map->camera().yaw, 0);
+    EXPECT_EQ(map->camera().pitch, 0);
+    EXPECT_EQ(map->camera().zoom, -2 * 2000 - 0x32);
+    // A lens of one is the projection as it was.
+    const auto matrix = flight::matrix_from_angles(*rig.math, 9000, 3000, 0);
+    for (const auto& [x, y, z] : {std::array{100, 0, 30}, std::array{-300, 50, 200}}) {
+        const auto plain = screens::chart::project(matrix, -700, x, y, z, 127, 52);
+        const auto one = screens::chart::project(matrix, -700, x, y, z, 127, 52, 1);
+        EXPECT_EQ(plain.x, one.x);
+        EXPECT_EQ(plain.y, one.y);
+        // A lens of five shows the point five times as far from the middle (but for the rounding).
+        const auto five = screens::chart::project(matrix, -700, x, y, z, 127, 52, 5);
+        EXPECT_NEAR(five.x - 127, 5 * (plain.x - 127), 5);
+        EXPECT_NEAR(five.y - 52, 5 * (plain.y - 52), 5);
+        EXPECT_NE(five.x, plain.x);
+    }
+}
+
+TEST(chart_map, a_layouts_eye_starts_the_view_turned_and_a_spin_of_nothing_keeps_it_still) {
+    auto l = map_layout();
+    l.eye.yaw = 1234;
+    test::chart_rig rig;
+    session s(test::chart_font(), ui::default_bindings());
+    auto chart = rig.chart(l, true);
+    chart->set_map(map_parts(rig));
+    auto* const map = chart.get();
+    s.screens().push(std::move(chart));
+    EXPECT_EQ(map->camera().yaw, 1234);
+    EXPECT_EQ(map->camera().pitch, 49152);
+    EXPECT_EQ(map->camera().zoom, -4000);
+    for (int k = 0; k < 40; ++k)
+        s.tick();
+    EXPECT_GT(map->loops(), 5);
+    EXPECT_EQ(map->camera().yaw, 1234) << "the view does not turn by itself";
+    // Each system is where the eye's turn, depth, lens and point put it.
+    const auto matrix = flight::matrix_from_angles(*rig.math, 1234, 49152, 0);
+    for (const auto system : rig.systems) {
+        const auto& info = rig.world.get<star_system_info>(system);
+        const auto expected = screens::chart::project(matrix, -4000, info.x - 50, info.y - 50,
+                                                      info.z - 20, 300, 200, 40);
+        const auto shown = map->shown_at(system);
+        ASSERT_TRUE(shown);
+        EXPECT_EQ(shown->x, expected.x) << info.name;
+        EXPECT_EQ(shown->y, expected.y) << info.name;
+    }
+    // (From straight above, x runs across and y down, three quarters as far.)
+    auto flat = map_layout();
+    const auto above = rig.chart(flat, true);
+    above->set_map(map_parts(rig));
+    const auto home = *above->shown_at(rig.systems[0]), east = *above->shown_at(rig.systems[1]),
+               north = *above->shown_at(rig.systems[2]);
+    EXPECT_GT(east.x - home.x, 100);
+    EXPECT_NEAR(east.y, home.y, 1);
+    EXPECT_NEAR(north.x, home.x, 1);
+    EXPECT_NEAR(north.y - home.y, (east.x - home.x) * 3 / 4, 3);
+    // A spin of the layout's own turns the view by that much each time round.
+    auto turning = map_layout();
+    turning.spin = 70;
+    session s2(test::chart_font(), ui::default_bindings());
+    auto second = rig.chart(turning, true);
+    auto* const turned = second.get();
+    s2.screens().push(std::move(second));
+    for (int k = 0; k < 40; ++k)
+        s2.tick();
+    EXPECT_EQ(turned->camera().yaw, turned->loops() * 70);
+}
+
+TEST(chart_map, a_map_draws_its_picture_the_marks_the_names_and_the_lines_where_its_layout_says) {
+    const auto l = map_layout();
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    EXPECT_FALSE(map->is_map()) << "a chart is no map until it is given its picture";
+    EXPECT_FALSE(map->shown_at(rig.systems[0]));
+    map->set_map(map_parts(rig));
+    ASSERT_TRUE(map->is_map());
+    const auto font = test::chart_font();
+    const auto calls = record(*map, font);
+    // The picture's own colours, the clearing, the picture.
+    ASSERT_GE(calls.size(), 3u);
+    EXPECT_EQ(calls[0], (call{"palette", 0, 0, {1, 200, 0, 0}, 0, {}}));
+    EXPECT_EQ(calls[1], (call{"clear", 0, 0, {}, 3, {}}));
+    EXPECT_EQ(calls[2], (call{"sprite", 0, 0, {4, 6, 100, 80}, 0, {}}));
+    EXPECT_EQ(std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; }), 1);
+    // The systems are the picture's: none is plotted. The three boxes are drawn in the view.
+    EXPECT_EQ(std::ranges::count_if(calls, [](const call& c) { return c.kind == "plot"; }), 0);
+    std::vector<call> lines, texts;
+    std::ranges::copy_if(calls, std::back_inserter(lines),
+                         [](const call& c) { return c.kind == "line"; });
+    std::ranges::copy_if(calls, std::back_inserter(texts),
+                         [](const call& c) { return c.kind == "text"; });
+    ASSERT_EQ(lines.size(), 12u);
+    const auto home = *map->shown_at(rig.systems[0]);
+    EXPECT_EQ(lines[8],
+              (call{"line", 40, 50, {home.x - 9, home.y + 9, home.x + 9, home.y + 9}, 0x65, {}}));
+    // The heading, each system's name by its place (the chosen one's in its colour), the fuel,
+    // the bar and the help.
+    std::vector<call> expected;
+    expected.push_back({"text", 0, 0, {50, 10, 0, 0}, 0x51, "MAP"});
+    for (std::size_t i = 0; i < rig.systems.size(); ++i) {
+        const auto& info = rig.world.get<star_system_info>(rig.systems[i]);
+        const auto at = *map->shown_at(rig.systems[i]);
+        expected.push_back({"text",
+                            0,
+                            0,
+                            {40 + at.x + 3 - width_of(font, info.name) / 2, 50 + at.y - 20, 0, 0},
+                            i == 0 ? 0x42 : 0x41,
+                            info.name});
+    }
+    expected.push_back({"text", 0, 0, {660, 60, 0, 0}, 0x31, "NEED 3"});
+    expected.push_back({"text", 0, 0, {660, 90, 0, 0}, 0x32, "HAVE 37"});
+    expected.push_back(
+        {"text", 0, 0, {100 + (400 - width_of(font, "HOME")) / 2, 500, 0, 0}, 0x21, "HOME"});
+    expected.push_back({"text", 0, 0, {420, 560, 0, 0}, 0x52, "KEYS"});
+    ASSERT_EQ(texts.size(), expected.size());
+    for (std::size_t k = 0; k < texts.size(); ++k)
+        EXPECT_EQ(texts[k], expected[k]) << "text " << k;
+
+    // Without the colours and the names, the heading and the help are in the toolkit's colours
+    // and no system is named but the chosen one, in the bar; a refusal takes the name's place.
+    auto bare = map_layout();
+    bare.map->names.reset(), bare.map->title_colour.reset(), bare.map->help_colour.reset();
+    session s(font, ui::default_bindings());
+    auto chart = rig.chart(bare, true);
+    chart->set_map(map_parts(rig));
+    auto* const shown = chart.get();
+    s.screens().push(std::move(chart));
+    s.tick();
+    const ui::theme toolkit;
+    auto words = [&] {
+        std::vector<call> out;
+        for (const auto& c : record(*shown, font))
+            if (c.kind == "text")
+                out.push_back(c);
+        return out;
+    };
+    auto plain_words = words();
+    ASSERT_EQ(plain_words.size(), 5u);
+    EXPECT_EQ(plain_words.front().colour, toolkit.highlight);
+    EXPECT_EQ(plain_words.back().colour, toolkit.dim);
+    EXPECT_EQ(plain_words[3].text, "HOME");
+    s.tap("key:s"); // (the drive: the rig refuses)
+    s.tick();
+    plain_words = words();
+    ASSERT_EQ(plain_words.size(), 5u);
+    EXPECT_EQ(plain_words[3].text, "TOO FAR");
+    EXPECT_EQ(plain_words[3].at[0], 100 + (400 - width_of(font, "TOO FAR")) / 2);
+}
+
+TEST(chart_map, a_chart_is_a_map_only_with_a_layout_that_has_one_and_a_picture_of_entries) {
+    test::chart_rig rig;
+    // A layout without a map takes none.
+    auto no_map = map_layout();
+    no_map.map.reset();
+    auto plain = rig.chart(no_map, true);
+    plain->set_map(map_parts(rig));
+    EXPECT_FALSE(plain->is_map());
+    // Nor does a chart given no picture, a picture of colours, or no angle arithmetic.
+    for (int lacking = 0; lacking < 3; ++lacking) {
+        auto chart = rig.chart(map_layout(), true);
+        auto parts = map_parts(rig);
+        if (lacking == 0)
+            parts.picture.reset();
+        if (lacking == 1) {
+            auto coloured = std::make_shared<content::image>();
+            coloured->width = 2, coloured->height = 2;
+            coloured->format = content::pixel_format::rgba8;
+            coloured->pixels.assign(16, 9);
+            parts.picture = coloured;
+        }
+        if (lacking == 2)
+            parts.math.reset();
+        chart->set_map(std::move(parts));
+        EXPECT_FALSE(chart->is_map()) << lacking;
+        // (It is the plain chart: the systems are listed.)
+        const auto calls = record(*chart, test::chart_font());
+        EXPECT_EQ(std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; }),
+                  0);
+    }
+    // A chart with the cockpit's assets is drawn in the cockpit.
+    auto cockpit = rig.chart(map_layout());
+    cockpit->set_map(map_parts(rig));
+    EXPECT_FALSE(cockpit->is_map());
+}
+
+TEST(chart_map, on_a_map_that_does_not_turn_the_turning_keys_choose_the_next_system_and_the_last) {
+    test::chart_rig rig;
+    auto begin = [&](const chart_layout& l, session& s) {
+        auto chart = rig.chart(l, true);
+        chart->set_map(map_parts(rig));
+        auto* const map = chart.get();
+        s.screens().push(std::move(chart));
+        s.tick();
+        return map;
+    };
+    session still(test::chart_font(), ui::default_bindings());
+    auto* const map = begin(map_layout(), still);
+    const auto first = map->selected();
+    ASSERT_EQ(first, rig.systems[0]);
+    still.tap("key:.");
+    still.tick();
+    const auto next = map->selected();
+    EXPECT_NE(next, first);
+    still.tap("key:,");
+    still.tick();
+    ASSERT_EQ(map->selected(), first);
+    for (const char* key : {"key:right", "key:down"}) {
+        still.tap(key);
+        still.tick();
+        EXPECT_EQ(map->selected(), next) << key;
+        still.tap(std::string(key) == "key:right" ? "key:left" : "key:up");
+        still.tick();
+        EXPECT_EQ(map->selected(), first) << key;
+    }
+    EXPECT_EQ(map->camera().yaw, 0);
+    EXPECT_EQ(map->camera().pitch, 49152);
+    // A map whose keys turn the view keeps them for that.
+    auto turning = map_layout();
+    turning.key_turn = 500;
+    session turns(test::chart_font(), ui::default_bindings());
+    auto* const turned = begin(turning, turns);
+    test::hold(turns, "key:right", 8);
+    for (int k = 0; k < 4; ++k)
+        turns.tick();
+    EXPECT_EQ(turned->selected(), first);
+    EXPECT_NE(turned->camera().yaw, 0);
+}
+
+TEST(chart_map, a_file_gives_the_eye_the_spin_and_the_map_and_refuses_what_is_wrong_by_name) {
+    const auto read = supply::read_chart_layout(
+        R"({"space": [800, 600], "shape": "square",
+            "view": {"x": 40, "y": 50, "width": 600, "height": 400}, "centre": {"x": 300, "y": 200},
+            "bar": {"x": 100, "y": 500, "width": 400, "colour": 33},
+            "fuel_required": {"x": 660, "y": 60, "colour": 49},
+            "fuel_onboard": {"x": 660, "y": 90, "colour": 50}, "clear_colour": 3,
+            "marks": {"course": 97, "track": 98, "ship": 99, "start": 100, "chosen": 101,
+                      "box_half": 9},
+            "plain": {"title": {"x": 50, "y": 10, "words": "MAP"},
+                      "help": {"x": 420, "y": 560, "words": "KEYS"}},
+            "steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0},
+            "eye": {"yaw": 0, "pitch": 49152, "zoom": -4000, "lens": 40, "at": [50, 50, 20]},
+            "map": {"picture": "map", "x": 4, "y": 6,
+                    "names": {"dx": 3, "dy": -20, "colour": 65, "chosen_colour": 66},
+                    "title_colour": 81, "help_colour": 82}})",
+        "layouts/chart.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(*read, map_layout());
+    // What is left out keeps the original's eye, and a map needs only its picture.
+    const auto little =
+        supply::read_chart_layout(R"({"eye": {"lens": 3}, "map": {"picture": "m"}})", "x.json");
+    ASSERT_TRUE(little) << little.error().message;
+    auto expected = screens::original_chart_layout();
+    expected.eye.lens = 3;
+    expected.map.emplace().picture = "m";
+    EXPECT_EQ(*little, expected);
+    EXPECT_FALSE(little->map->names);
+    EXPECT_FALSE(little->map->title_colour);
+    for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"eye": {"lens": 0}})", "eye: 'lens' must be a whole number from 1 to 1024"},
+             {R"({"eye": {"zoom": 0}})", "eye: 'zoom'"},
+             {R"({"eye": {"zoom": 7}})", "eye: 'zoom' must be a whole number from -32768 to -1"},
+             {R"({"eye": {"pitch": 65536}})", "eye: 'pitch'"},
+             {R"({"eye": {"at": [1, 2]}})", "eye: 'at' must be three whole numbers"},
+             {R"({"eye": {"at": [1, 2, 40000]}})", "eye: 'at' must be three whole numbers"},
+             {R"({"eye": {"roll": 1}})", "eye: there is nothing called 'roll'"},
+             {R"({"steps": {"spin": -1}})", "steps: 'spin'"},
+             {R"({"map": {}})", "map: 'picture' is needed"},
+             {R"({"map": {"picture": "a/b"}})", "map: 'picture'"},
+             {R"({"map": {"picture": "m", "x": 400}})", "map: lies outside 320 by 200"},
+             {R"({"map": {"picture": "m", "names": {"dx": 1}}})", "map.names: 'colour' is needed"},
+             {R"({"map": {"picture": "m", "names": {"colour": 1, "chosen_colour": 300}}})",
+              "map.names: 'chosen_colour'"},
+             {R"({"map": {"picture": "m", "title_colour": 256}})", "map: 'title_colour'"},
+             {R"({"map": {"picture": "m", "stars": 1}})",
+              "map: there is nothing called 'stars'"}}) {
+        const auto bad = supply::read_chart_layout(text, "layouts/chart.json");
+        ASSERT_FALSE(bad) << text;
+        EXPECT_EQ(bad.error().message.rfind("layouts/chart.json: ", 0), 0u) << bad.error().message;
+        EXPECT_NE(bad.error().message.find(place), std::string::npos) << bad.error().message;
+    }
+}
+
+TEST(chart_map, a_number_that_is_not_negative_is_not_within_a_range_that_ends_below_nothing) {
+    // (The eye's depth is the first number of a layout that must be negative.)
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(0u), -32768, -1));
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(7u), -9, -1));
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(18446744073709551615ull), -9, -1));
+    EXPECT_TRUE(sequence::whole_between(nlohmann::json(-1), -9, -1));
+    EXPECT_TRUE(sequence::whole_between(nlohmann::json(-9), -9, -1));
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(-10), -9, -1));
+    // (As before where the range reaches nothing or more.)
+    EXPECT_TRUE(sequence::whole_between(nlohmann::json(0u), -9, 0));
+    EXPECT_TRUE(sequence::whole_between(nlohmann::json(3u), -9, 5));
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(6u), -9, 5));
+    EXPECT_TRUE(sequence::whole_between(nlohmann::json(3u), 2, 5));
+    EXPECT_FALSE(sequence::whole_between(nlohmann::json(1u), 2, 5));
+}
+
+TEST(chart_map, a_pack_whose_layout_has_a_map_is_shown_it_if_its_picture_is_there) {
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_chart_map_test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    for (const auto& [picture, is_map] : {std::pair{"title", true}, std::pair{"nowhere", false}}) {
+        vfs::vfs files;
+        auto own = vfs::directory_source::open(source_dir + "/tests/fixtures/pack");
+        ASSERT_TRUE(own);
+        files.mount("pack", std::move(*own));
+        auto extra = std::make_unique<vfs::memory_source>();
+        extra->add("layouts/chart.json",
+                   std::string(R"({"steps": {"spin": 0}, "map": {"picture": ")") + picture +
+                       R"(", "names": {"dy": 4, "colour": 250, "chosen_colour": 252}}})");
+        files.mount("pack.layouts", std::move(extra));
+        auto loaded = pack::load_pack(files, dir);
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        const auto chart = loaded->campaign->begin_new_game(1);
+        ASSERT_TRUE(chart);
+        EXPECT_EQ(chart->name(), "chart");
+        auto* const map = dynamic_cast<screens::starmap_screen*>(chart.get());
+        ASSERT_NE(map, nullptr);
+        EXPECT_EQ(map->is_map(), is_map) << picture;
+        // Drawn, it shows the picture or, without it, the list.
+        const auto calls = record(*map, test::chart_font());
+        EXPECT_EQ(std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; }),
+                  is_map ? 1 : 0)
+            << picture;
+        EXPECT_FALSE(calls.empty());
+    }
+}
+
+TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
+    const auto schema = nlohmann::json::parse(
+        read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
+    const auto& properties = schema.at("properties");
+    EXPECT_TRUE(properties.at("eye").at("properties").contains("zoom"));
+    EXPECT_TRUE(properties.at("steps").at("properties").contains("spin"));
+    const auto& map = properties.at("map");
+    EXPECT_EQ(map.at("additionalProperties"), false);
+    const auto example = nlohmann::json::parse(
+        R"({"picture": "m", "x": 1, "y": 2, "title_colour": 3, "help_colour": 4,
+            "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4}})");
+    // (Every key the reader takes: the file above is read.)
+    ASSERT_TRUE(supply::read_chart_layout(nlohmann::json{{"map", example}}.dump(), "x.json"));
+    for (const auto& [key, value] : example.items())
+        EXPECT_TRUE(map.at("properties").contains(key)) << key;
+    EXPECT_EQ(map.at("properties").size(), example.size());
+    const auto& names = map.at("properties").at("names");
+    EXPECT_EQ(names.at("additionalProperties"), false);
+    for (const auto& [key, value] : example.at("names").items())
+        EXPECT_TRUE(names.at("properties").contains(key)) << key;
+    EXPECT_EQ(names.at("properties").size(), example.at("names").size());
 }

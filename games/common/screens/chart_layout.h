@@ -108,6 +108,39 @@ struct chart_layout {
     /// Turning the view: by a turning key, by a zoom key, by a unit of the pointer's movement;
     /// and how far the pointer moves, at the least, to step through the information page's bodies.
     int key_turn = 0, key_zoom = 0, pointer_turn = 0, body_motion = 0;
+    /// How far the view turns by itself each time round the chart's loop (65536 to a turn).
+    int spin = 0;
+
+    /// Where the eye starts: the view's turn (65536 to a turn each), how far the eye is pulled
+    /// back (unless given, by what the cluster's farthest system asks), by how many times what it
+    /// sees is magnified, and the point of the cluster it turns about (the view's middle).
+    struct eye_start {
+        int yaw = 0, pitch = 0;
+        std::optional<int> zoom;
+        int lens = 1;
+        std::array<int, 3> at{};
+        friend bool operator==(const eye_start&, const eye_start&) = default;
+    } eye;
+
+    /// The chart drawn as a map, not in the cockpit: the game's picture `picture`, its top
+    /// left at `at`, with the view's marks, the bar and the fuel lines over it; each system's
+    /// name by its place if `names` is given; the plain chart's heading and help line in
+    /// `title_colour` and `help_colour` (the screen's own colours where they are left out).
+    struct map_look {
+        std::string picture;
+        point at;
+        /// The systems' names: each centred `offset.x` across from its place, `offset.y` down,
+        /// in `colour`, the chosen one's in `chosen_colour`.
+        struct name_marks {
+            point offset;
+            int colour = 0, chosen_colour = 0;
+            friend bool operator==(const name_marks&, const name_marks&) = default;
+        };
+        std::optional<name_marks> names;
+        std::optional<int> title_colour, help_colour;
+        friend bool operator==(const map_look&, const map_look&) = default;
+    };
+    std::optional<map_look> map;
 
     friend bool operator==(const chart_layout&, const chart_layout&) = default;
 };

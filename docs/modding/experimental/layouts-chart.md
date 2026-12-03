@@ -29,7 +29,9 @@ are palette entries (0 to 255). The words the chart shows are the game's own; on
 | `stars` | the colours a star is shaded with, by its kind: `from` and `to` (three numbers 0 to 255 each), and a `middle` for two runs of 16 shades instead of one of 32 |
 | `information` | the information page (see below) |
 | `plain` | the chart of a game with no cockpit (see below) |
-| `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what the pointer's movement turns it by, in steering units (the pointer's movement scaled to a space 320 units wide, whatever the layout's space); `body_motion`, how far the pointer must move sideways to step to the next body on the information page, in the same steering units |
+| `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what the pointer's movement turns it by, in steering units (the pointer's movement scaled to a space 320 units wide, whatever the layout's space); `body_motion`, how far the pointer must move sideways to step to the next body on the information page, in the same steering units; `spin`, how far the view turns by itself each time round the loop (300 in the original games, 0 for a view that keeps still) |
+| `eye` | where the eye starts (see below) |
+| `map` | the chart drawn as a map (see below) |
 
 **The piece below the view.** `x`, `y`, `width` and `height` are given together. Inside it the row of the star and
 its planets is centred on `middle`, at `row_y`. A system whose last planet is the n-th (from 0) has a row that spans
@@ -48,6 +50,34 @@ picture. On the star: `star_kind` (a `label` and a `value`, each `x` and `y`) an
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to
 above its `bottom`, `step` apart (0: the font's line height), the chosen one after `chosen_mark` and the others after
 `other_mark`. It is drawn in the toolkit's colours.
+
+**The eye.** The view starts turned by `yaw` and `pitch` (65536 to a turn; 0 and 0 in the original games, which look
+along the cluster's y axis with z up the screen; a `pitch` of 49152 looks at the cluster from straight above, x across
+and y down), with the eye `zoom` back (a negative depth; left out, twice the cluster's farthest coordinate and 50 more,
+as in the original games). What the eye sees is magnified `lens` times (1 to 1024; 1 in the original games): the view is
+made for a screen 320 units wide, so a larger space takes a larger lens, and a far eye with a large lens shows the
+cluster nearly flat. `at` (`[x, y, z]`) is the point of the cluster the view turns about, shown at `centre`; the
+original games' is `[0, 0, 0]`. A system is `128 * lens / depth` units across from `centre` for each unit of the
+cluster, and three quarters of that down.
+
+**The map.** With `map` the chart is not drawn in the cockpit (whether or not the game has one) but on a picture of the
+game: `picture` names `pictures/<name>.png`, an indexed PNG on the game's palette, drawn with its top left at `x`, `y`
+(0, 0 unless given) over `clear_colour`. Over it the chart draws the view's marks (the course, the way come and the
+three boxes, but not the systems as points: the picture shows them), the chosen system's name or a refusal centred in
+`bar`, the two fuel lines, and the `plain` chart's `title` and `help` words at their places, in `title_colour` and
+`help_colour` (the toolkit's colours where these are left out). With `names` each system's name is written by its place
+in the view: centred `dx` units across from it and `dy` down (either may be negative), in `colour`, the chosen system's
+in `chosen_colour`. The words are set in the game's body font. A picture that shows the systems is made for a view that
+keeps still: `"steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0}`. On a map whose `key_turn` is 0
+the turning keys choose the next system (right, down) or the one before (left, up), as the next and previous keys do.
+The map has no information page. A game whose picture is not there is told so once on its error output and is shown
+the chart as it would be without `map`.
+
+    {"space": [1920, 1080], "shape": "square",
+     "view": {"x": 64, "y": 104, "width": 1432, "height": 836}, "centre": {"x": 716, "y": 436},
+     "eye": {"pitch": 49152, "zoom": -4000, "lens": 200, "at": [157, 102, 20]},
+     "steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0},
+     "map": {"picture": "chart_table", "names": {"dy": -76, "colour": 205, "chosen_colour": 224}}}
 
 The file is checked as the game starts: a key that is not known, a value of the wrong kind or out of range, or a place
 outside the chart's space (an area must lie wholly inside it, and `centre` inside the view) stops the launcher, which

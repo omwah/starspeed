@@ -49,5 +49,6 @@
     "chosen_mark": "> ",
     "other_mark": "  "
   },
-  "steps": {"key_turn": 2000, "key_zoom": 50, "pointer_turn": 15, "body_motion": 40}
+  "steps": {"key_turn": 2000, "key_zoom": 50, "pointer_turn": 15, "body_motion": 40, "spin": 300},
+  "eye": {"yaw": 0, "pitch": 0, "lens": 1, "at": [0, 0, 0]}
 }

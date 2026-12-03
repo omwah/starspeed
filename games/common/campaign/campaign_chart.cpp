@@ -414,6 +414,23 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             s.instruments.fuel = cargo.fuel;
         return s;
     });
+    // A chart whose layout has a map is shown on the map's picture, not in the cockpit.
+    if (const auto& look = content_->chart_layout().map; look && fights_part().flight_math) {
+        if (auto picture = content_->picture(look->picture)) {
+            screens::starmap_screen::map_assets map;
+            map.picture = std::move(picture);
+            map.math = fights_part().flight_math;
+            const auto& words = chart_part().chart_text;
+            if (words.size() >= 2)
+                map.fuel_required = words[0], map.fuel_onboard = words[1];
+            chart->set_map(std::move(map));
+            if (chart->is_map())
+                return chart;
+        } else if (missing_pictures_.insert(look->picture).second) {
+            std::fprintf(stderr, "the chart has no picture pictures/%s.png\n",
+                         look->picture.c_str());
+        }
+    }
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
     if (!chart_part().chart_palette)

@@ -1,16 +1,24 @@
 #include "games/common/screens/chart_screen.h"
 
+#include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::screens {
 
 namespace {
 // The game's loop goes round once for every three ticks of its 60 Hz clock, 3.5 ticks of ours; the
-// view turns this much each time round (the keys and the pointer turn it as the layout says).
+// view of the original games turns this much each time round (the keys and the pointer turn it
+// as the layout says).
 constexpr int spin = 300;
 constexpr int wait_ticks = 70; // the pause that says the data is being gathered
 constexpr int message_seconds = 4;
@@ -76,6 +84,7 @@ chart_layout make_original_layout() {
     // The keys turn the view by 2000 and zoom it by 50; a unit of the pointer's movement turns it
     // by 15, and steps through the bodies past 40.
     l.key_turn = 2000, l.key_zoom = 0x32, l.pointer_turn = 15, l.body_motion = 40;
+    l.spin = spin;
     return l;
 }
 } // namespace
@@ -104,7 +113,19 @@ starmap_screen::starmap_screen(environment env, std::vector<entt::entity> system
             farthest = std::max(farthest, std::abs(c));
     }
     camera_.zoom = static_cast<std::int16_t>(-2 * farthest - 0x32);
+    // (A layout may start the eye turned, and at a depth of its own.)
+    camera_.yaw = static_cast<std::uint16_t>(layout_.eye.yaw);
+    camera_.pitch = static_cast<std::uint16_t>(layout_.eye.pitch);
+    if (layout_.eye.zoom)
+        camera_.zoom = static_cast<std::int16_t>(*layout_.eye.zoom);
     order_systems();
+}
+
+void starmap_screen::set_map(map_assets map) {
+    // (Only a layout with a map asks for one, and the picture must be one of palette entries.)
+    if (layout_.map && map.picture && map.math &&
+        map.picture->format == content::pixel_format::indexed8)
+        map_ = std::move(map);
 }
 
 void starmap_screen::set_assets(assets a) {
@@ -274,7 +295,7 @@ void starmap_screen::loop() {
     else if (wants_.zoom_out)
         camera_.zoom = static_cast<std::int16_t>(camera_.zoom - layout_.key_zoom);
     wants_ = {};
-    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + spin);
+    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + layout_.spin);
     turn_view(motion_x_, motion_y_); // (the pointer turns the view too)
     motion_x_ = motion_y_ = 0;
     ++loops_;
@@ -322,6 +343,13 @@ screen_action starmap_screen::update(screen_context& ctx) {
             step_system(1);
         if (in.pressed("chart.previous"))
             step_system(-1);
+        // (A map whose layout gives the turning keys nothing to turn chooses with them too.)
+        if (is_map() && layout_.key_turn == 0) {
+            if (in.pressed("chart.right") || in.pressed("chart.down"))
+                step_system(1);
+            if (in.pressed("chart.left") || in.pressed("chart.up"))
+                step_system(-1);
+        }
     }
     if (in.pressed("chart.home") && !order_.empty() && !informing_) {
         for (std::size_t i = 0; i < order_.size(); ++i)
@@ -404,24 +432,38 @@ void starmap_screen::draw_plain(screen_context& ctx) {
                 status_.empty() ? plain.help_words : status_);
 }
 
-void starmap_screen::draw_view(screen_context& ctx) {
+chart::point starmap_screen::place_in_view(const flight::flight_math& math, int x, int y,
+                                           int z) const {
+    const auto matrix = flight::matrix_from_angles(math, camera_.yaw, camera_.pitch, camera_.roll);
+    const auto& about = layout_.eye.at;
+    return chart::project(matrix, camera_.zoom, x - about[0], y - about[1], z - about[2],
+                          layout_.centre.x, layout_.centre.y, layout_.eye.lens);
+}
+
+std::optional<chart::point> starmap_screen::shown_at(entt::entity system) const {
+    const flight::flight_math* const math = assets_ ? assets_->math.get()
+                                            : map_  ? map_->math.get()
+                                                    : nullptr;
+    if (!math || !env_.world.valid(system) || !env_.world.all_of<star_system_info>(system))
+        return std::nullopt;
+    const auto& s = env_.world.get<star_system_info>(system);
+    return place_in_view(*math, s.x, s.y, s.z);
+}
+
+void starmap_screen::draw_view(screen_context& ctx, const flight::flight_math& math, bool points) {
     auto& r = ctx.renderer;
-    const auto& a = *assets_;
     render::view v;
     const auto& l = layout_;
     v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
     v.max_y = l.view.height - 1;
-    const auto matrix =
-        flight::matrix_from_angles(*a.math, camera_.yaw, camera_.pitch, camera_.roll);
-    auto where = [&](int x, int y, int z) {
-        return chart::project(matrix, camera_.zoom, x, y, z, l.centre.x, l.centre.y);
-    };
+    auto where = [&](int x, int y, int z) { return place_in_view(math, x, y, z); };
     std::vector<chart::point> shown(systems_.size());
     for (std::size_t i = 0; i < systems_.size(); ++i) {
         const auto& s = env_.world.get<star_system_info>(systems_[i]);
         shown[i] = where(s.x, s.y, s.z);
         // (A point outside the window is not drawn: the original clips the stars to it.)
-        if (shown[i].x >= 0 && shown[i].x <= v.max_x && shown[i].y >= 0 && shown[i].y <= v.max_y)
+        if (points && shown[i].x >= 0 && shown[i].x <= v.max_x && shown[i].y >= 0 &&
+            shown[i].y <= v.max_y)
             r.plot(v, {s.header_fields[2], render::color_op::replace}, shown[i].x, shown[i].y);
     }
     if (systems_.empty())
@@ -563,9 +605,57 @@ void starmap_screen::draw_information(screen_context& ctx) {
     say(page.deposit.value, found);
 }
 
+void starmap_screen::draw_map(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& m = *map_;
+    const auto& l = layout_;
+    const auto& look = *l.map;
+    ui::install_image_palette(r, *m.picture);
+    r.clear(0, static_cast<render::color_index>(l.clear_colour));
+    r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
+    auto text = [&](int x, int y, std::string_view s, render::color_index colour) {
+        render::text_style style;
+        style.fg = colour;
+        r.draw_text({}, ctx.font, style, x, y, s);
+    };
+    auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
+    const auto& plain = l.plain;
+    if (!plain.title_words.empty())
+        text(plain.title.x, plain.title.y, plain.title_words,
+             look.title_colour ? entry(*look.title_colour) : ctx.colors.highlight);
+    // The marks, and each system's name by its place (the chosen one's in its own colour).
+    draw_view(ctx, *m.math, false);
+    if (look.names)
+        for (std::size_t i = 0; i < systems_.size(); ++i) {
+            const auto& s = env_.world.get<star_system_info>(systems_[i]);
+            const auto at = place_in_view(*m.math, s.x, s.y, s.z);
+            if (!at.visible)
+                continue;
+            const int w = r.text_width(ctx.font, s.name);
+            text(l.view.x + at.x + look.names->offset.x - w / 2,
+                 l.view.y + at.y + look.names->offset.y, s.name,
+                 entry(i == selected_ ? look.names->chosen_colour : look.names->colour));
+        }
+    const auto st = current_state();
+    text(l.fuel_required.at.x, l.fuel_required.at.y,
+         m.fuel_required + std::to_string(cost_of_selected()), entry(l.fuel_required.colour));
+    text(l.fuel_onboard.at.x, l.fuel_onboard.at.y,
+         m.fuel_onboard + std::to_string(st.instruments.fuel), entry(l.fuel_onboard.colour));
+    // The bar: the chosen system's name, or why the ship cannot go there.
+    const std::string in_bar = status_.empty() ? name_of_selected() : status_;
+    text(l.bar.x + (l.bar_width - r.text_width(ctx.font, in_bar)) / 2, l.bar.y, in_bar,
+         entry(l.bar_colour));
+    if (!plain.help_words.empty())
+        text(plain.help.x, plain.help.y, plain.help_words,
+             look.help_colour ? entry(*look.help_colour) : ctx.colors.dim);
+}
+
 void starmap_screen::draw(screen_context& ctx) {
     if (!assets_) {
-        draw_plain(ctx);
+        if (map_)
+            draw_map(ctx);
+        else
+            draw_plain(ctx);
         return;
     }
     auto& r = ctx.renderer;
@@ -607,7 +697,7 @@ void starmap_screen::draw(screen_context& ctx) {
     if (informing_) {
         draw_information(ctx);
     } else {
-        draw_view(ctx);
+        draw_view(ctx, *a.math, true);
         text(l.fuel_required.at.x, l.fuel_required.at.y,
              a.fuel_required + std::to_string(cost_of_selected()), l.fuel_required.colour);
         text(l.fuel_onboard.at.x, l.fuel_onboard.at.y,

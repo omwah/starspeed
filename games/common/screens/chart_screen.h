@@ -57,6 +57,20 @@ public:
         } info;
     };
     void set_assets(assets a);
+    /// What a chart drawn as a map needs (a chart whose layout has `map`, given no cockpit).
+    struct map_assets {
+        std::shared_ptr<const content::image> picture; ///< the map, on the game's palette
+        std::shared_ptr<const flight::flight_math> math;
+        std::string fuel_required, fuel_onboard; ///< what stands before the two fuel numbers
+    };
+    /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
+    /// picture and the angle arithmetic are there).
+    void set_map(map_assets map);
+    /// Whether the chart is drawn as a map.
+    bool is_map() const { return !assets_ && map_.has_value(); }
+    /// Where a system is in the view now, from the view's top left (none without the angle
+    /// arithmetic, or for a system that is not on the chart).
+    std::optional<chart::point> shown_at(entt::entity system) const;
     void set_state(std::function<state()> source) { state_ = std::move(source); }
     /// What the journey to a system costs in fuel.
     /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
@@ -122,7 +136,11 @@ private:
     void order_systems();
     void choose(std::size_t position);
     std::string name_of_selected() const;
-    void draw_view(screen_context& ctx);
+    /// The view's marks and lines, and the systems as points if `points`.
+    void draw_view(screen_context& ctx, const flight::flight_math& math, bool points);
+    void draw_map(screen_context& ctx);
+    /// Where the point (x, y, z) of the cluster is in the view, from the view's top left.
+    chart::point place_in_view(const flight::flight_math& math, int x, int y, int z) const;
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
     void draw_information(screen_context& ctx);
@@ -145,6 +163,7 @@ private:
     std::function<state()> state_;
     std::function<int(entt::entity)> fuel_cost_;
     std::optional<assets> assets_;
+    std::optional<map_assets> map_;
     std::unique_ptr<cockpit_panel> panel_;
     content::palette colours_;
     std::function<void(entt::entity)> remember_;

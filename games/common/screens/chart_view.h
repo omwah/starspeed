@@ -26,8 +26,10 @@ struct camera {
 };
 
 /// Projects the system at (x, y, z) through `m` (the matrix of the camera's angles) with the eye
-/// `zoom` back, onto a view whose middle is (centre_x, centre_y).
-point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y);
+/// `zoom` back, onto a view whose middle is (centre_x, centre_y); what the eye sees is magnified
+/// `lens` times (the original games' eye: 1).
+point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y,
+              int lens = 1);
 
 /// The 32 colours a star of the look shades its sphere with, as the six-bit values the palette
 /// takes: a gradient from one colour to the other, or two of 16 by way of the middle one.

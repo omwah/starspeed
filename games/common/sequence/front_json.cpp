@@ -15,6 +15,8 @@ std::string in_quotes(std::string_view key) {
 } // namespace
 
 bool whole_between(const nlohmann::json& value, long long low, long long high) {
+    if (value.is_number_unsigned() && high < 0)
+        return false;               // (a number read as unsigned is not below nothing)
     if (value.is_number_unsigned()) // (read as unsigned, so that one past a long long stays large)
         return low <= 0
                    ? value.get<unsigned long long>() <= static_cast<unsigned long long>(high)
