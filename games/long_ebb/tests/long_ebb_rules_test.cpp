@@ -418,19 +418,15 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(ranges[2].at("high").get<int>(), numbers.at("vellid_to"));
 }
 
-TEST(long_ebb_rules,
-     what_the_game_still_inherits_is_the_status_and_ending_pages) {
+TEST(long_ebb_rules, the_game_inherits_no_rule_of_the_original_games) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_inherited");
     ASSERT_TRUE(game.begin());
-    auto listed = game.run.game->inherited_rules();
-    std::ranges::sort(listed);
     // Every rule of the original games that the game has an answer for is replaced: the ship's
     // arithmetic, travel, trade, mining, damage, the species' records, the world's events, the
-    // ending's test, the flow, the fights and the program's pages. What is left is the status and
-    // ending pages, still the program's own: reaching one stops the program.
-    const std::vector<std::string> expected{"game_pages"};
-    EXPECT_EQ(listed, expected);
+    // ending's test, the flow, the fights and the program's pages (the ending is written by its
+    // rules and drawn from its layout, so the program's pages for it are not asked).
+    EXPECT_TRUE(game.run.game->inherited_rules().empty());
 }
 
 namespace {

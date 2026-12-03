@@ -69,7 +69,7 @@ public:
     using game_flow_forward::game_flow_forward;
     std::optional<hooks::flow_step> next(hooks::campaign_view& view, const hooks::flow_event& event) override {
         if (event.what == hooks::flow_event::kind::arrived)
-            return hooks::flow_step{"system_page", {.system = event.system}};
+            return hooks::flow_step{"system_view", {.system = event.system}};
         return base().next(view, event);
     }
 };

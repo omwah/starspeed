@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "bce5098e952800f46ac9690f0aa31b0beec92c2a3c60e464549d08fac0ddc3fb"
+sha256 = "69137429571e4bd258b130b85996581f1c809716c81ddb0aad4ee34f66b7bdef"
 licence = "CC0-1.0"
 
 [[file]]
@@ -353,7 +353,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "50784b77e938a605107508b4f906222e74d04cc36accf6835e19e739820c831e"
+sha256 = "efff8846b036bd0ad83041479234d4211eda07cb97b2344fe245fd4e6869b00b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1070,7 +1070,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "d69d2a89c5220d6fa976d86d03df75b54e18cded675a6b74d9aad3546b51ab62"
+sha256 = "d65f83359c1369b0728fc343437eb182de16357ef13089ebd4b986f3698eb5c5"
 licence = "MIT"
 
 [[file]]
@@ -1082,7 +1082,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "4d0e5f95f0735d0d4886753ca1c3d9e6c9ae8e6631b4b3a82389c0a0a5343de1"
+sha256 = "8fde1924e3c3fe073d3f0698c3d54f1679500bbd5362713cc64baacdb273860d"
 licence = "MIT"
 
 [[file]]
