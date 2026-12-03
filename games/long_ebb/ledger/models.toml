@@ -99,7 +99,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "a6687269c29ef1cb8d89dd1b3d40c1f0ffc8d0a1886ce947b108bfce9980c641"
+sha256 = "5be6d3db0e849a14a7839e87bbcd7068d63c61f983896dd8542b8ed54fbed3e6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "6d380e0ea131662adfa182105ba985b6a032867ad7f7da7036e2610fbf5867f8"
+sha256 = "52bd1c2614d6b35b627071063ecd9eb8e89228e554a2ff5bc12a42805f5d7b0c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -117,7 +117,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "c5f65c85c2851a78b78ff2f78d0e33d74ed6446f5e1935055b37dc22a6037255"
+sha256 = "29f67e9e96d299186a6d4e44c9f02bdb51b66d3f113bc35466393265da8879b8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -126,5 +126,5 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "d511e10f8b4ee5605fe68f3230ac1d77d5030a5ddae27649a702ebf917fd5cf7"
+sha256 = "df9ff82d4dd088bd4c0614ef14741a3168b00243c1f0f5d04fb32aa9ed2042f5"
 licence = "CC0-1.0"

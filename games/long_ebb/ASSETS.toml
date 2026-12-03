@@ -334,7 +334,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "fce050093ee3276fbf8b3af0fc986cbb3ecd4a5de69578dc03e5e7a8d2840e06"
+sha256 = "c9bc0e7b72457d365b8ba85a9bc6ce0289de35cf8270ebdba2784e9c069b87be"
 licence = "CC0-1.0"
 
 [[file]]
