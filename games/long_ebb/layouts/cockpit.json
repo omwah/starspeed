@@ -1,0 +1,162 @@
+{
+ "space": [
+  960,
+  540
+ ],
+ "shape": "square",
+ "window": {
+  "x": 64,
+  "y": 12,
+  "w": 832,
+  "h": 330
+ },
+ "star_field": [
+  511,
+  329
+ ],
+ "stars": 48,
+ "star_spread": 1,
+ "radar": {
+  "x": 560,
+  "y": 404,
+  "w": 100,
+  "h": 75
+ },
+ "display": {
+  "x": 300,
+  "y": 404,
+  "w": 100,
+  "h": 75
+ },
+ "hull_bar": {
+  "y": 388,
+  "middle": 480,
+  "clear_from": 300,
+  "clear_to": 659,
+  "whole_colour": 212,
+  "left_colour": 171
+ },
+ "message": {
+  "clear": {
+   "x": 180,
+   "y": 352,
+   "w": 600,
+   "h": 18
+  },
+  "text": [
+   184,
+   354
+  ],
+  "colour": 14
+ },
+ "meter": {
+  "x": 884,
+  "y": 380,
+  "w": 36,
+  "h": 60
+ },
+ "crosses": {
+  "x": 420,
+  "y": 492,
+  "w": 120,
+  "h": 20
+ },
+ "slider": {
+  "x": 28,
+  "top": 380,
+  "w": 24,
+  "h": 120,
+  "cut": [
+   936,
+   384
+  ],
+  "max_y": 500,
+  "travel": 100
+ },
+ "fuel": {
+  "x": 60,
+  "w": 28,
+  "h": 120,
+  "cut_x": 922,
+  "cut_w": 12,
+  "line_x": 86,
+  "max_y": 500,
+  "travel": 100,
+  "line_colour": 224
+ },
+ "glow_first": 64,
+ "sight_colour": 224,
+ "glare_colour": 14,
+ "doors": [
+  0,
+  0
+ ],
+ "missile": {
+  "view_h": 330,
+  "radar": [
+   430,
+   424
+  ],
+  "flash_colour": 14,
+  "gauges": {
+   "x": 720,
+   "y": 420,
+   "w": 100,
+   "h": 80
+  },
+  "gauges_max_y": 500,
+  "piece_base": 496,
+  "piece": [
+   30,
+   72
+  ],
+  "filler": {
+   "x": 818,
+   "y": 420,
+   "w": 2,
+   "h": 80
+  },
+  "filler_colour": 1,
+  "charge": {
+   "cut": [
+    432,
+    426
+   ],
+   "x": 722
+  },
+  "speed": {
+   "cut": [
+    464,
+    426
+   ],
+   "x": 754
+  },
+  "hull": {
+   "cut": [
+    496,
+    426
+   ],
+   "x": 786
+  },
+  "dark_bar": [
+   [
+    212,
+    1
+   ],
+   [
+    220,
+    1
+   ]
+  ],
+  "system_name": {
+   "x": 130,
+   "y": 452,
+   "w": 200,
+   "h": 16
+  },
+  "name_colours": [
+   14,
+   1
+  ]
+ }
+}

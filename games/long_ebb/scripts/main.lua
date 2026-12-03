@@ -3,6 +3,8 @@
 -- answers without asking the rule underneath, which is the program's own and is never reached.
 local ss = starspeed
 local numbers = require("numbers")
+-- The three fleets' ships (their set-ups and what they do each frame).
+require("scripts.fights")
 
 -- Days are kept in the game's own variable (`mod.long-ebb.day`); a new game starts at 0.
 local function day() return ss.vars.get("mod.long-ebb.day") end
@@ -89,9 +91,8 @@ end)
 
 -- Whether a species that is met attacks, by the rule its entry in `species.json` gives for the
 -- cluster: always, never, by chance, or by a field of its record (its standing) against a value.
--- The game's fights are not written yet, so until `fights_written` is true nobody attacks: a fleet
--- that attacked would open a fight the game cannot play.
-local fights_written = false
+-- The game's fights are written (`scripts/fights.lua`, `rules/fight.json`), so a fleet that attacks opens one.
+local fights_written = true
 
 local function would_attack(a)
   local traits = ss.species_traits(a.species)

@@ -14,6 +14,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_fights.h"
 #include "games/long_ebb/long_ebb_talk.h"
 
 #include <algorithm>
@@ -127,7 +128,7 @@ public:
 /// Damage is one scale from the first day to the last.
 class ebb_combat_rules final : public hooks::combat_rules {
 public:
-    std::int16_t damage_unit(int, std::int64_t) const override { return 192; }
+    std::int16_t damage_unit(int, std::int64_t) const override { return 1; }
     int hit_amount(hooks::species_number, int amount) const override { return amount; }
     int systems_hit(combat::ship_systems& ship, hooks::species_number, hooks::hit_effect effect,
                     int amount, core::rng& rng) const override {
@@ -281,6 +282,8 @@ void replace_rules(hooks::mod_host& host) {
     replace<hooks::port_pages, ebb_port_pages>(host);
     replace<hooks::menu_lines, ebb_menu_lines>(host);
     replace<hooks::page_keys, ebb_page_keys>(host);
+    host.context().decorate<hooks::fight_rules>(
+        [](std::unique_ptr<hooks::fight_rules>) { return make_fight_rules(); });
     host.context().decorate<hooks::talk_actions>(
         [](std::unique_ptr<hooks::talk_actions>) { return make_talk_actions(); });
 }

@@ -21,6 +21,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_all
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)

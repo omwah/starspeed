@@ -288,7 +288,7 @@ TEST(long_ebb_rules, nobody_gives_anything_away_and_prices_are_the_species_rows)
     EXPECT_EQ(row.buys, data.prices.at("orrow").buys);
 }
 
-TEST(long_ebb_rules, nobody_attacks_while_the_games_fights_are_not_written_and_none_aborts) {
+TEST(long_ebb_rules, a_fleet_met_attacks_by_the_rule_its_entry_gives_and_the_peoples_who_forbid_do_not) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_attacks");
     ASSERT_TRUE(game.begin());
@@ -298,19 +298,16 @@ TEST(long_ebb_rules, nobody_attacks_while_the_games_fights_are_not_written_and_n
     const games::common::attack_rule unused;
     const games::hooks::standing_fn none = [](int, unsigned) { return 0; };
     const games::hooks::random15_fn zero = [] { return 0; };
-    // Whatever the standing (the Orrow at 16 would attack by their rule, the Sesh at 6 too), the
-    // fleet met does not: the fights are not written, so a fight is never opened.
+    // The Vellid and the Warden never attack, whatever the standing; the Orrow attack from a
+    // standing of 14.
     vars["species.2.standing"] = 24;
     vars["species.3.standing"] = 16;
-    vars["species.4.standing"] = 24;
     vars["species.5.standing"] = 24;
-    for (const int species : {2, 3, 4, 5})
-        EXPECT_FALSE(travel.attacks(1, species, unused, none, zero)) << species;
-    // A fight asked for anyway is refused (no rules, so no screen), not a stop of the program.
-    const games::combat::stats_book book;
-    const std::map<std::string, core::byte_vector> files;
-    const games::hooks::fight_data data{book, files, [](int) { return nullptr; }};
-    EXPECT_EQ(game.service<games::hooks::fight_rules>().species(3, data), nullptr);
+    EXPECT_FALSE(travel.attacks(1, 2, unused, none, zero));
+    EXPECT_TRUE(travel.attacks(1, 3, unused, none, zero));
+    EXPECT_FALSE(travel.attacks(1, 5, unused, none, zero));
+    vars["species.3.standing"] = 13;
+    EXPECT_FALSE(travel.attacks(1, 3, unused, none, zero));
 }
 
 TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_names) {
@@ -419,7 +416,7 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
 }
 
 TEST(long_ebb_rules,
-     what_the_game_still_inherits_is_the_fights_conversations_and_pages_it_has_not_written) {
+     what_the_game_still_inherits_is_the_status_and_ending_pages) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_inherited");
     ASSERT_TRUE(game.begin());
@@ -427,10 +424,9 @@ TEST(long_ebb_rules,
     std::ranges::sort(listed);
     // Every rule of the original games that the game has an answer for is replaced: the ship's
     // arithmetic, travel, trade, mining, damage, the species' records, the world's events, the
-    // ending's test, the flow and the program's pages. These are the fights' and the conversations'
-    // and the status and ending pages, still the program's own: reaching one stops the program.
-    const std::vector<std::string> expected{"fight_numbers", "fight_rules", "fight_shape",
-                                            "game_pages"};
+    // ending's test, the flow, the fights and the program's pages. What is left is the status and
+    // ending pages, still the program's own: reaching one stops the program.
+    const std::vector<std::string> expected{"game_pages"};
     EXPECT_EQ(listed, expected);
 }
 
@@ -870,6 +866,9 @@ TEST(long_ebb_rules, a_journeys_end_shows_the_system_page_laid_out_in_the_games_
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_arrival");
     ASSERT_TRUE(game.begin());
+    // (Nobody that is met is in a mood to fight: the journey ends where it is flown to.)
+    for (const int species : {2, 3, 4, 5})
+        game.view().vars()["species." + std::to_string(species) + ".standing"] = 0;
     ASSERT_TRUE(press(*game.walk, "key:."));      // (the next system out: Margin)
     ASSERT_TRUE(press(*game.walk, "key:return")); // (the drive)
     for (int tick = 0; tick < 4000 && game.walk->screen_name() != "system_view"; tick += 10)

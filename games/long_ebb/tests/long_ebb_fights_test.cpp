@@ -1,0 +1,174 @@
+// The fights of The Long Ebb: each fleet's fight opens, its ships are the script's, and the cockpit
+// they are drawn in is the game's own.
+#include "content/content.h"
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/combat/world.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <memory>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// The game started to a new game on its chart, and the fights opened from it.
+struct fight_game {
+    explicit fight_game(const char* saves) : run(fresh_dir(saves)) {}
+
+    /// Starts the game, takes the first talk to its end, and leaves the chart on top.
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
+            !leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
+            return ::testing::AssertionFailure() << "a new game does not open the chart";
+        return ::testing::AssertionSuccess();
+    }
+    /// Opens a fight against `species` at `level` and runs `ticks` frames of it; the screen is
+    /// null if it does not open.
+    games::screens::combat_screen* fight(int species, int level, bool approach, int ticks) {
+        auto screen = run.game->make_combat(species, level, approach);
+        auto* const combat = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        if (!combat)
+            return nullptr;
+        run.session->screens().push(std::move(screen));
+        walk->run_ticks(static_cast<std::uint64_t>(ticks));
+        return combat;
+    }
+
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+/// How many ships of `species` the fight's table holds.
+int ships_of(const games::screens::combat_screen& screen, int species) {
+    int found = 0;
+    const auto& world = screen.world();
+    for (int i = 2; i < world.count; ++i)
+        if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
+            world.objects[static_cast<std::size_t>(i)].owner == species)
+            ++found;
+    return found;
+}
+
+/// Writes the picture now to the file a person names by `variable` (nothing when it is not set).
+void preview(games::headless_run& walk, const char* variable) {
+    const char* const file = std::getenv(variable);
+    if (!file)
+        return;
+    if (const auto png = formats::encode_png(walk.picture()))
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+}
+
+} // namespace
+
+TEST(long_ebb_fights, each_fleet_opens_with_its_ships_in_the_table) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_open");
+    ASSERT_TRUE(game.begin());
+    struct fleet {
+        int species, level, ships;
+    };
+    for (const auto& f :
+         {fleet{2, 0, 2}, fleet{3, 0, 2}, fleet{3, 1, 3}, fleet{4, 0, 2}, fleet{4, 1, 3}}) {
+        const auto* const screen = game.fight(f.species, f.level, false, 4);
+        ASSERT_NE(screen, nullptr) << f.species << " at level " << f.level << " does not open";
+        EXPECT_EQ(ships_of(*screen, f.species), f.ships) << f.species << " at level " << f.level;
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_fights, a_hammers_fight_is_drawn_in_the_cockpit) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_preview");
+    ASSERT_TRUE(game.begin());
+    const auto* const screen = game.fight(3, 1, false, 30);
+    ASSERT_NE(screen, nullptr);
+    EXPECT_EQ(game.walk->picture().width, 1920);
+    // The ships are meshes drawn over the cockpit's picture: the view is not all black.
+    const auto& picture = game.walk->picture();
+    int lit = 0;
+    for (int y = 40; y < 640; ++y)
+        for (int x = 160; x < 1760; ++x) {
+            const auto* const at =
+                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
+                                4];
+            lit += picture.format == content::pixel_format::rgba8 && (at[0] | at[1] | at[2]) > 40;
+        }
+    EXPECT_GT(lit, 200) << "the hammer and its sparks are drawn in the view";
+    preview(*game.walk, "EBB_FIGHT_PREVIEW");
+}
+
+namespace {
+
+/// Destroys every ship of `species` the fight holds, the way a lance that hit them would.
+void destroy_fleet(games::screens::combat_screen& screen, int species) {
+    auto& world = const_cast<games::combat::world&>(screen.world());
+    for (int i = 2; i < world.count; ++i) {
+        const auto& o = world.objects[static_cast<std::size_t>(i)];
+        if (o.category == 5 && o.owner == species && o.state() != 0)
+            world.remove(i);
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_fights, a_fight_against_the_orrow_or_the_sesh_is_won_by_destroying_the_fleet) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_won");
+    ASSERT_TRUE(game.begin());
+    for (const int species : {3, 4}) {
+        auto* const screen = game.fight(species, 1, false, 20);
+        ASSERT_NE(screen, nullptr) << species;
+        EXPECT_FALSE(screen->won()) << species << ": not won before a ship is destroyed";
+        destroy_fleet(*screen, species);
+        game.walk->run_ticks(240);
+        EXPECT_TRUE(screen->won()) << species << ": the fleet is gone";
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_fights, the_sesh_run_when_the_first_skiff_is_destroyed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_flee");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(4, 1, false, 20);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    int first = -1;
+    for (int i = 2; i < world.count && first < 0; ++i)
+        if (world.objects[static_cast<std::size_t>(i)].owner == 4)
+            first = i;
+    ASSERT_GE(first, 0);
+    world.remove(first);
+    game.walk->run_ticks(400);
+    EXPECT_TRUE(ships_of(*screen, 4) == 0 || world.phase == 3) << "the rest are gone or retreating";
+}
+
+TEST(long_ebb_fights, the_kites_never_fire) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_kites");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 600);
+    ASSERT_NE(screen, nullptr);
+    const auto& world = screen->world();
+    for (int i = 0; i < world.count; ++i) {
+        const auto& o = world.objects[static_cast<std::size_t>(i)];
+        EXPECT_FALSE(o.category == 1 && o.owner == 2 && o.state() != 0) << "a kite fired";
+    }
+}

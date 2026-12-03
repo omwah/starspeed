@@ -1,0 +1,10 @@
+{
+ "meshes": [
+  {
+   "name": "skiff",
+   "file": "skiff.glb",
+   "scale": 24.0,
+   "radius": 258
+  }
+ ]
+}

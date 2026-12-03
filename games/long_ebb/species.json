@@ -1,12 +1,15 @@
 {
   "species": [
-    {"number": 2, "name": "vellid", "refuses_combat": "forbids",
+    {"number": 2, "name": "vellid", "refuses_combat": "forbids", "fight": "ebb_kites",
+     "presentation": {"fleet_files": ["kites"]}, "takes_no_system": true,
      "attacks": {"1": {"what": "never"}},
      "starting_record": {"standing": 4}},
-    {"number": 3, "name": "orrow", "hits": "breaks",
+    {"number": 3, "name": "orrow", "hits": "breaks", "fight": "ebb_hammers",
+     "presentation": {"fleet_files": ["hammers"]}, "takes_no_system": true,
      "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 14}},
      "starting_record": {"standing": 16}},
-    {"number": 4, "name": "sesh", "hits": "upsets",
+    {"number": 4, "name": "sesh", "hits": "upsets", "fight": "ebb_skiffs",
+     "presentation": {"fleet_files": ["skiffs"]}, "takes_no_system": true,
      "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 6,
                        "chance": {"mask": 1, "accept": [0]}}},
      "starting_record": {"standing": 10}},

@@ -392,10 +392,57 @@ def talk():
     }
 
 
+def cockpit():
+    """The cockpit: the canopy picture's window, the lance's meter, the missiles' crosses, the speed slider and fuel
+    gauge, the target's display and radar, and the hornet's panel (what is flown away from the tug)."""
+    c, h = places.COCKPIT, places.HORNET
+    x, y, w, hh = c["hull_bar"]
+    gx, gy, gw, gh = h["gauges"]
+    pw, ph = h["piece"]
+    xs = [gx + 2 + 32 * i for i in range(3)]
+    return {
+        "space": [960, 540],
+        "shape": "square",
+        "window": dict(zip("xywh", c["window"])),
+        "star_field": [511, c["window"][3] - 1],
+        "stars": 48,
+        "star_spread": 1,
+        "radar": dict(zip("xywh", c["radar"])),
+        "display": dict(zip("xywh", c["display"])),
+        "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
+                     "whole_colour": GO, "left_colour": MARK_ALT},
+        "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],
+                    "colour": TEXT},
+        "meter": dict(zip("xywh", c["meter"])),
+        "crosses": dict(zip("xywh", c["crosses"])),
+        "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
+                   "cut": [c["slider_piece"][0], c["slider_piece"][1]], "max_y": c["slider"][1] + c["slider"][3],
+                   "travel": c["slider"][3] - 20},
+        "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
+                 "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
+                 "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
+        "glow_first": 64,
+        "sight_colour": MARK,
+        "glare_colour": TEXT,
+        "doors": [0, 0],
+        "missile": {
+            "view_h": h["view_h"], "radar": [h["radar"][0], h["radar"][1]], "flash_colour": TEXT,
+            "gauges": dict(zip("xywh", h["gauges"])), "gauges_max_y": gy + gh,
+            "piece_base": h["piece_base"], "piece": [pw, ph],
+            "filler": {"x": gx + gw - 2, "y": gy, "w": 2, "h": gh}, "filler_colour": BLACK,
+            "charge": {"cut": list(h["piece_cuts"][0]), "x": xs[0]},
+            "speed": {"cut": list(h["piece_cuts"][1]), "x": xs[1]},
+            "hull": {"cut": list(h["piece_cuts"][2]), "x": xs[2]},
+            "dark_bar": [[GO, BLACK], [STOP, BLACK]],
+            "system_name": dict(zip("xywh", h["system_name"])), "name_colours": [TEXT, BLACK],
+        },
+    }
+
+
 def main():
     check = "--check" in sys.argv
     bad = False
-    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk())):
+    for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk()), ("cockpit", cockpit())):
         text = json.dumps(record, indent=1) + "\n"
         path = os.path.join(ROOT, "layouts", name + ".json")
         if check:

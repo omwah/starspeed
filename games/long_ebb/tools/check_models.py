@@ -38,7 +38,8 @@ def main():
         failures.append("the colours of ships_colours.json are not the palette's: run tools/colours.py")
     if list(written["ships"]) != NAMES:
         failures.append("ships.json does not list exactly the nine models in order")
-    found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")))
+    # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
+    found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
     if found != sorted(n + ".glb" for n in NAMES):
         failures.append("models/ holds %s" % found)
     for name in NAMES:

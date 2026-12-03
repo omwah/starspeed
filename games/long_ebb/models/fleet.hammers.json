@@ -1,0 +1,16 @@
+{
+ "meshes": [
+  {
+   "name": "hammer",
+   "file": "hammer.glb",
+   "scale": 24.0,
+   "radius": 1200
+  },
+  {
+   "name": "spark",
+   "file": "spark.glb",
+   "scale": 24.0,
+   "radius": 199
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+"""Writes the tables the game's fights are made from, from the nine models' own numbers (content/ships.json):
+
+    models/ships.json            the player's side's meshes, in the places the fight code asks for them by number
+    models/fleet.<name>.json     one fleet's meshes: kites, hammers, skiffs
+    content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes
+
+    python3 tools/fight_tables.py            # writes the files
+    python3 tools/fight_tables.py --check    # exits 1 if the files differ from what this would write
+
+A metre of a model is `SCALE` units of the fight, so the tug (22 m) is about as long as the ship the fight code
+gives the player (a radius of 512). The meshes keep the glTF's axes of the models (+Y up, +Z the nose); the boxes
+are given in the fight's own axes (x across, y ahead, z up), so a box is a box of the model with its y and z
+exchanged.
+"""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+SCALE = 24
+
+with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
+    SHIPS = json.load(f)["ships"]
+
+# The player's side's models by the number the fight code gives a thing: 0 the craft that is flown and the pod, 1
+# the tug (never drawn: it is the eye), 2 a missile that does damage, 3 and 4 the bolts of the cannon and the lance,
+# 5 a spark that a glancing bolt becomes, 6 to 12 the frames of an explosion, 13 the hail buoy, 14 to 16 the three
+# craft that are launched (left for a game that has them drawn by kind), 17 the heavy bolt. Each is (name, model,
+# scale as a fraction of SCALE).
+PLAYER_SIDE = [
+    ("hornet", "hornet", 1.0),
+    ("tug", "hornet", 1.0),
+    ("missile", "gnat", 1.0),
+    ("cannon_bolt", "bolt", 0.5),
+    ("lance_bolt", "bolt", 0.4),
+    ("glance", "bolt", 0.2),
+] + [("explosion_%d" % i, "bolt", 0.5 + 0.5 * i) for i in range(7)] + [
+    ("hail_buoy", "hail_buoy", 1.0),
+    ("maul", "maul", 1.0),
+    ("gnat", "gnat", 1.0),
+    ("hornet_flown", "hornet", 1.0),
+    ("heavy_bolt", "bolt", 1.0),
+]
+
+FLEETS = {
+    "kites": ["kite"],
+    "hammers": ["hammer", "spark"],
+    "skiffs": ["skiff"],
+}
+# The enemy species by number: the fleet whose models its ships use.
+SPECIES = {2: "kites", 3: "hammers", 4: "skiffs"}
+
+
+def mesh(name, model, fraction):
+    scale = SCALE * fraction
+    radius = max(1, min(32767, round(SHIPS[model]["radius"] * scale)))
+    return {"name": name, "file": model + ".glb", "scale": round(scale, 4), "radius": radius}
+
+
+def to_fight(point):
+    """A point of a model (x across, y up, z the nose) in the fight's axes (x across, y ahead, z up)."""
+    return [point[0], point[2], point[1]]
+
+
+def boxes_of(model):
+    out = []
+    for box in SHIPS[model]["boxes"]:
+        a, b = to_fight(box["min"]), to_fight(box["max"])
+        low = [min(a[i], b[i]) * SCALE for i in range(3)]
+        high = [max(a[i], b[i]) * SCALE for i in range(3)]
+        out.append({"from": [round(v) for v in low], "size": [round(high[i] - low[i]) for i in range(3)]})
+    return out
+
+
+def files():
+    out = {}
+    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE]}
+    for fleet, models in FLEETS.items():
+        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, 1.0) for m in models]}
+    # The player's side's boxes: a box of the craft that are flown or launched, none for the rest.
+    player = [[] for _ in PLAYER_SIDE]
+    for number, (_, model, fraction) in enumerate(PLAYER_SIDE):
+        if model in ("hornet", "gnat", "maul"):
+            player[number] = [{"from": [round(v * fraction) for v in b["from"]],
+                               "size": [round(v * fraction) for v in b["size"]]} for b in boxes_of(model)]
+    species = [[] for _ in range(max(SPECIES) + 1)]
+    for number, fleet in SPECIES.items():
+        species[number] = [boxes_of(model) for model in FLEETS[fleet]]
+    out["content/hit_boxes.json"] = {"player": player, "species": species}
+    return out
+
+
+def main():
+    check = "--check" in sys.argv
+    bad = False
+    for path, record in files().items():
+        text = json.dumps(record, indent=1) + "\n"
+        full = os.path.join(ROOT, path)
+        if check:
+            if not os.path.exists(full) or open(full, encoding="utf-8").read() != text:
+                print(path + " differs from what fight_tables.py writes")
+                bad = True
+        else:
+            with open(full, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

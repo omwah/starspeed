@@ -1,0 +1,112 @@
+{
+ "meshes": [
+  {
+   "name": "hornet",
+   "file": "hornet.glb",
+   "scale": 24.0,
+   "radius": 88
+  },
+  {
+   "name": "tug",
+   "file": "hornet.glb",
+   "scale": 24.0,
+   "radius": 88
+  },
+  {
+   "name": "missile",
+   "file": "gnat.glb",
+   "scale": 24.0,
+   "radius": 45
+  },
+  {
+   "name": "cannon_bolt",
+   "file": "bolt.glb",
+   "scale": 12.0,
+   "radius": 30
+  },
+  {
+   "name": "lance_bolt",
+   "file": "bolt.glb",
+   "scale": 9.6,
+   "radius": 24
+  },
+  {
+   "name": "glance",
+   "file": "bolt.glb",
+   "scale": 4.8,
+   "radius": 12
+  },
+  {
+   "name": "explosion_0",
+   "file": "bolt.glb",
+   "scale": 12.0,
+   "radius": 30
+  },
+  {
+   "name": "explosion_1",
+   "file": "bolt.glb",
+   "scale": 24.0,
+   "radius": 61
+  },
+  {
+   "name": "explosion_2",
+   "file": "bolt.glb",
+   "scale": 36.0,
+   "radius": 91
+  },
+  {
+   "name": "explosion_3",
+   "file": "bolt.glb",
+   "scale": 48.0,
+   "radius": 121
+  },
+  {
+   "name": "explosion_4",
+   "file": "bolt.glb",
+   "scale": 60.0,
+   "radius": 151
+  },
+  {
+   "name": "explosion_5",
+   "file": "bolt.glb",
+   "scale": 72.0,
+   "radius": 182
+  },
+  {
+   "name": "explosion_6",
+   "file": "bolt.glb",
+   "scale": 84.0,
+   "radius": 212
+  },
+  {
+   "name": "hail_buoy",
+   "file": "hail_buoy.glb",
+   "scale": 24.0,
+   "radius": 39
+  },
+  {
+   "name": "maul",
+   "file": "maul.glb",
+   "scale": 24.0,
+   "radius": 83
+  },
+  {
+   "name": "gnat",
+   "file": "gnat.glb",
+   "scale": 24.0,
+   "radius": 45
+  },
+  {
+   "name": "hornet_flown",
+   "file": "hornet.glb",
+   "scale": 24.0,
+   "radius": 88
+  },
+  {
+   "name": "heavy_bolt",
+   "file": "bolt.glb",
+   "scale": 24.0,
+   "radius": 61
+  }
+ ]
+}

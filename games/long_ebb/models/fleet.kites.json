@@ -1,0 +1,10 @@
+{
+ "meshes": [
+  {
+   "name": "kite",
+   "file": "kite.glb",
+   "scale": 24.0,
+   "radius": 501
+  }
+ ]
+}
