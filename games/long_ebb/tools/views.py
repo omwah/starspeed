@@ -1,6 +1,7 @@
 """The rooms seen in perspective: the title, the ending's scenes (built in ending_art.py), the four terrains of the
-conversations and the four speakers (four frames each; the Orrow, whose hall and smith are built in
-orrow.py, and the Warden, built in warden.py, have more). rooms.py runs these; see its usage.
+conversations and the four speakers. Three halls and their speakers are built in files of their
+own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden.py. Each of
+those files says how many frames its speaker has. rooms.py runs these; see its usage.
 A terrain is 1920 x 680; a speaker's frame is the 640 x 640 part of it that places.TALK names,
 rendered alone with the terrain's own light."""
 import math
@@ -12,6 +13,8 @@ from blend import pal
 import ending_art
 import orrow
 import places
+import sesh
+import vellid
 import warden as warden_figure
 
 R = math.radians
@@ -39,151 +42,6 @@ def split(build_terrain, build_figure, frame, samples=64):
         if o.type in ("MESH", "CURVE"):
             o.visible_camera = False
     return dict(width=TERRAIN[0], height=TERRAIN[1], samples=samples, clear=True, border=FIGURE)
-
-
-# ---------------------------------------------------------------------------------------------
-# Lectern: the stacks of the Vellid archive, and a folded-paper moth
-
-
-def lectern_terrain():
-    stone = B.mat("stone", pal("vellid", 7), 0.8, bump=0.3, bscale=6, grain=0.4)
-    leaf = B.mat("leaf", pal("vellid", 12), 0.7, grain=0.5, bscale=40)
-    dark = B.mat("dark", pal("dust", 3), 0.8)
-    B.box((0, 6, -0.05), (30, 40, 0.1), stone)
-    for i in range(1, 8):
-        B.box((0, -6 + i * 3.2, 0.005), (30, 0.05, 0.02), dark)
-    for side in (-1, 1):
-        for k in range(6):
-            y = -3.5 + k * 3.4
-            x = side * (3.6 + 0.0 * k)
-            B.box((x + side * 0.9, y, 4.5), (2.6, 1.9, 9.0), dark, 0.03)
-            for j in range(22):
-                w = 2.5 + 0.18 * ((j * 7 + k * 3) % 4)
-                B.box((x + side * 0.8, y, 0.25 + j * 0.4), (w, 2.05 + 0.1 * ((j * 5 + k) % 3), 0.3), leaf, 0.02)
-            lampm = B.glow("lamp", pal("shimmer_warm", 2), 2.0)
-            o = B.ball((side * 2.1, y - 0.9, 3.3), 0.13, lampm)
-            B.shimmer(o, "warm", 2, 3.0 + k)
-            B.cyl((side * 2.1, y - 0.9, 5.3), 0.012, 3.8, dark)
-            B.lamp((side * 2.0, y - 1.0, 3.2), 60, pal("glow", 22), radius=0.2)
-    # the far window: a tall slit of cold light, and the reading stand before it
-    o = B.box((0, 17.5, 5.0), (2.2, 0.1, 9.0), B.glow("window", pal("ice", 13), 3.5))
-    B.shimmer(o, "cool", 2, 0.35, 0.6)
-    B.box((0, 17.6, 5.0), (30, 0.2, 12), dark)
-    for sx in (-1.5, 1.5):
-        B.box((sx, 17.3, 5.0), (0.5, 0.5, 10), stone, 0.05)
-    B.cyl((0, 0, 0.1), 1.5, 0.2, stone, verts=48, bevel=0.03)
-    B.cyl((0, 0, 0.28), 1.1, 0.16, stone, verts=48, bevel=0.03)
-    B.world(pal("dust", 2), 0.6)
-    B.lamp((0, 14, 8), 5000, pal("ice", 13), kind="AREA", size=4.0, rot=(R(-70), 0, 0))
-    B.lamp((0, -5, 5), 500, pal("vellid", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
-    stage()
-
-
-def moth(frame):
-    paper = B.mat("paper", pal("vellid", 15), 0.75, grain=0.25, bscale=60)
-    shade = B.mat("paper2", pal("vellid", 11), 0.75, grain=0.25, bscale=60)
-    ink = B.mat("ink", pal("dust", 5), 0.6)
-    rise = (0.0, 0.5, 1.0, 0.5)[frame]
-    a = R(16 + 16 * rise)
-    y = 0.0
-    # the body: two long folded pyramids, nose up
-    B.cyl((0, y, 2.15), 0.26, 1.5, shade, verts=4, r2=0.02, smooth=False)
-    B.cyl((0, y, 0.95), 0.26, 0.9, shade, verts=4, r2=0.04, rot=(R(180), 0, 0), smooth=False)
-    B.cyl((0, y - 0.05, 2.95), 0.2, 0.34, paper, verts=4, r2=0.05, smooth=False)
-    for side in (-1, 1):
-        c, s = math.cos(a), math.sin(a)
-
-        def P(u, v, fold=0.0):
-            # u out along the wing, v up; the wing leans back by its angle and creases by `fold`
-            return (side * (0.12 + u * c), y + u * s * 0.9 + fold, 1.4 + v + u * s * 0.35)
-        up = [P(0, 0.9), P(1.3, 1.75, 0.12), P(1.25, 0.75), P(0, 0.15)]
-        tip = [P(1.3, 1.75, 0.12), P(1.62, 1.2, -0.1), P(1.25, 0.75)]
-        low = [P(0, 0.15), P(1.25, 0.75), P(0.95, -0.55, 0.14), P(0, -0.5)]
-        tail = [P(0.95, -0.55, 0.14), P(0.55, -1.05, -0.05), P(0, -0.5)]
-        B.poly(up, [(0, 1, 2, 3)], paper, solid=0.015)
-        B.poly(tip, [(0, 1, 2)], shade, solid=0.015)
-        B.poly(low, [(0, 1, 2, 3)], shade, solid=0.015)
-        B.poly(tail, [(0, 1, 2)], paper, solid=0.015)
-        o = B.ball(P(0.85, 1.15, -0.03), 0.14, ink, scale=(1, 0.2, 1))
-        B.tube([(side * 0.08, y, 3.05), (side * 0.3, y - 0.1, 3.4), (side * (0.62 + 0.05 * rise), y - 0.15, 3.5)], 0.014,
-               ink)
-
-
-def lectern(frame=None):
-    return split(lectern_terrain, moth, frame)
-
-
-# ---------------------------------------------------------------------------------------------
-# Shepherd: a Sesh comet tent, and a ribbon of kelp
-
-
-def shepherd_terrain():
-    cloth = B.mat("cloth", pal("sesh", 6), 0.85, bump=0.4, bscale=30, grain=0.4)
-    cloth2 = B.mat("cloth2", pal("sesh", 9), 0.85, bump=0.4, bscale=30, grain=0.4)
-    rib = B.mat("rib", pal("ice", 11), 0.5, grain=0.3)
-    rug = B.mat("rug", pal("dust", 6), 0.9, wear=pal("sesh", 5), wscale=3, wamount=0.5, bump=0.3)
-    B.box((0, 6, -0.05), (30, 40, 0.1), rug)
-    for k in range(7):
-        y = -4 + k * 3.0
-        B.torus((0, y, 0), 6.2, 0.12, rib, rot=(R(90), 0, 0))
-        if k < 6:
-            for j in range(8):
-                a0, a1 = R(4 + j * 21.5), R(4 + (j + 1) * 21.5 - 1.5)
-                pts = [(6.3 * math.cos(a0), y, 6.3 * math.sin(a0)), (6.3 * math.cos(a1), y, 6.3 * math.sin(a1)),
-                       (6.3 * math.cos(a1), y + 3.0, 6.3 * math.sin(a1)), (6.3 * math.cos(a0), y + 3.0, 6.3 * math.sin(a0))]
-                if (j + k) % 5 == 2 and 2 < j < 6:
-                    continue  # an open panel: the dust shows through
-                B.poly(pts, [(0, 1, 2, 3)], cloth if (j + k) % 2 else cloth2, solid=0.03)
-        if k % 2 == 0:
-            for sx in (-2.6, 2.6):
-                o = B.ball((sx, y + 1.5, 3.6), 0.2, B.glow("lantern", pal("shimmer_warm", 2), 2.0), scale=(1, 1, 1.4))
-                B.shimmer(o, "warm", 2, 2.0)
-                B.lamp((sx, y + 1.5, 3.3), 120, pal("glow", 20), radius=0.3)
-                B.cyl((sx, y + 1.5, 4.8), 0.01, 2.2, rib)
-    # the open end: the herded comet and its tail
-    ice = B.glow("comet", pal("ice", 14), 1.2)
-    o = B.ball((2.5, 60, 9), 2.2, ice)
-    B.shimmer(o, "cool", 0, 0.2)
-    o = B.cyl((11, 60, 14.5), 2.0, 18, B.glow("tail", pal("shimmer_cool", 2), 1.0), rot=(0, R(57), 0), r2=0.1)
-    B.shimmer(o, "cool", 2, 0.12, 0.4)
-    for i in range(5):
-        B.cyl((-3.4 + i * 0.5, 4 + i * 0.8, 0.25), 0.3 + 0.05 * i, 0.5, cloth2, verts=10, smooth=False)
-    B.cyl((0, 0, 0.06), 1.6, 0.12, rib, verts=40)
-    B.world(pal("dust", 3), 1.0, dust=pal("dust", 7), dust2=pal("sesh", 6), scale=1.6, stars=3.0, seed=4.0)
-    B.lamp((0, -5, 5), 600, pal("sesh", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
-    B.lamp((0, 16, 4), 2500, pal("ice", 12), kind="AREA", size=6.0, rot=(R(-90), 0, 0))
-    stage()
-
-
-def kelp(frame):
-    blade = B.mat("blade", pal("sesh", 10), 0.5, grain=0.3, bscale=18)
-    blade2 = B.mat("blade2", pal("sesh", 7), 0.5, grain=0.3, bscale=18)
-    bead = B.glow("bead", pal("sesh", 15), 1.6)
-    ph = frame * math.pi / 2
-    for n, (x0, wd, tall, m, off) in enumerate(((0.0, 0.34, 3.0, blade, 0.0), (-0.55, 0.22, 2.4, blade2, 1.3),
-                                                (0.6, 0.2, 2.1, blade2, 2.4))):
-        pts, faces = [], []
-        steps = 40
-        for i in range(steps + 1):
-            t = i / steps
-            z = 0.12 + t * tall
-            sway = 0.34 * t * math.sin(t * 5.5 + off + ph) + 0.1 * t * math.sin(t * 11 + ph * 2 + off)
-            twist = 0.9 * math.sin(t * 4 + off + ph)
-            w = wd * (0.35 + 0.65 * math.sin(math.pi * min(1.0, t * 1.15 + 0.08)) ** 0.6)
-            cx = x0 + sway
-            pts.append((cx - w * math.cos(twist), -w * math.sin(twist), z))
-            pts.append((cx + w * math.cos(twist), w * math.sin(twist), z))
-            if i:
-                faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
-            if i % 9 == 5:
-                B.ball((cx, -0.1, z), 0.085 if n == 0 else 0.06, bead)
-        B.poly(pts, faces, m, solid=0.03, smooth=True)
-    B.cyl((0, 0, 0.16), 0.9, 0.2, B.mat("root", pal("sesh", 3), 0.8, bump=0.5, bscale=8), verts=9, r2=0.5, smooth=False)
-    B.lamp((0, -1.2, 2.0), 40, pal("sesh", 15), radius=0.3)
-
-
-def shepherd(frame=None):
-    return split(shepherd_terrain, kelp, frame)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -373,8 +231,10 @@ def title():
 
 SCENES = {"title": title}
 SCENES.update(ending_art.SCENES)  # the ending's three scenes, and the ark alone in each
-for _terrain, _speaker, _fn, _frames in (("lectern", "vellid", lectern, 4), ("anvil", "orrow", orrow.anvil, len(orrow.FRAMES)),
-                                         ("shepherd", "sesh", shepherd, 4), ("bridge", "warden", bridge, warden_figure.FRAMES)):
+for _terrain, _speaker, _fn, _frames in (("lectern", "vellid", vellid.lectern, len(vellid.FRAMES)),
+                                         ("anvil", "orrow", orrow.anvil, len(orrow.FRAMES)),
+                                         ("shepherd", "sesh", sesh.shepherd, len(sesh.FRAMES)),
+                                         ("bridge", "warden", bridge, warden_figure.FRAMES)):
     SCENES[_terrain] = (lambda fn=_fn: fn(None))
     for _k in range(_frames):
         SCENES["%s.%d" % (_speaker, _k)] = (lambda fn=_fn, k=_k: fn(k))

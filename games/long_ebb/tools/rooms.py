@@ -4,8 +4,8 @@
 
 Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
-<name>.<frame>.png (four frames each; the Orrow's and the Warden's, which orrow.py and
-warden.py build, have more). tools/pictures.py turns these into the game's indexed pictures.
+<name>.<frame>.png (as many frames as vellid.py, orrow.py, sesh.py and warden.py, which build
+them, say). tools/pictures.py turns these into the game's indexed pictures.
 The panels trade_back and room_back are reliefs seen square on, laid out in the units of the screens
 they lie under, so the wells are where the layouts put things. The cockpit, the hornet_panel and the
 frame are seen from the seat, with a vanishing point (cockpit_art.py), and keep their wells' places

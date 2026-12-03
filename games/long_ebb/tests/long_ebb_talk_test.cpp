@@ -297,21 +297,24 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
     }
 }
 
-TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_place) {
-    SKIP_WITHOUT_LARGE_FILES();
+// Holds a speaker built as a whole figure in its hall to what such a figure owes: `count` frames
+// that are all different pictures, each inside the speaker's place over its terrain, filling a
+// good part of it without touching its top or sides, and none naming a colour the terrain turns.
+void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name,
+                           std::size_t count) {
     const auto load = [](const std::string& file) -> core::result<content::image> {
         const auto bytes = text_of("scenes/" + file);
         return formats::decode_png(
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     };
-    const auto scene = json_of("scenes/orrow.json");
-    const auto read =
-        games::supply::read_flipbook_scene(text_of("scenes/orrow.json"), "scenes/orrow.json", load);
+    const std::string scene_file = "scenes/" + speaker + ".json";
+    const std::string terrain_file = "scenes/" + terrain_name + ".json";
+    const auto scene = json_of(scene_file);
+    const auto read = games::supply::read_flipbook_scene(text_of(scene_file), scene_file, load);
     ASSERT_TRUE(read) << read.error().message;
-    // The body at rest, breathing, speaking twice, scornful, nodding, counting and wronged.
-    ASSERT_EQ(read->sprites.size(), 8u);
+    ASSERT_EQ(read->sprites.size(), count);
     const auto terrain =
-        games::supply::read_terrain_scene(text_of("scenes/anvil.json"), "scenes/anvil.json", load);
+        games::supply::read_terrain_scene(text_of(terrain_file), terrain_file, load);
     ASSERT_TRUE(terrain) << terrain.error().message;
     const int left = scene.at("at")[0], top = scene.at("at")[1];
     EXPECT_GE(left, 0);
@@ -339,7 +342,8 @@ TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_
             EXPECT_EQ(at(0, y), 0) << "frame " << i << " touches the left at " << y;
             EXPECT_EQ(at(frame.width - 1, y), 0) << "frame " << i << " touches the right at " << y;
         }
-        // No colour of the runs the terrain turns: the figure must not flicker with the fire.
+        // No colour of the runs the terrain turns: the figure must not flicker with the hall's
+        // lights.
         EXPECT_TRUE(std::ranges::none_of(frame.pixels, [](std::uint8_t p) {
             return p >= 176 && p <= 191;
         })) << i;
@@ -352,6 +356,26 @@ TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_
         shown.insert(frame.get<int>());
     EXPECT_GE(shown.size(), 6u);
     EXPECT_EQ(scene.at("loop")[0], 0);
+}
+
+TEST(long_ebb_talk, the_orrows_frames_are_all_different_and_lie_in_the_speakers_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The body at rest, breathing, speaking twice, scornful, nodding, counting and wronged.
+    expect_a_whole_figure("orrow", "anvil", 8);
+}
+
+TEST(long_ebb_talk, the_vellids_frames_are_all_different_and_lie_in_the_speakers_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The keeper at rest, breathing, speaking twice, reading, bowing, offering, affronted and
+    // listening.
+    expect_a_whole_figure("vellid", "lectern", 9);
+}
+
+TEST(long_ebb_talk, the_seshs_frames_are_all_different_and_lie_in_the_speakers_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The rider at rest, breathing, speaking, grinning, tossing the bones, asking its toll,
+    // laughing, sly and sulking.
+    expect_a_whole_figure("sesh", "shepherd", 9);
 }
 
 TEST(long_ebb_talk, the_wardens_frames_are_all_different_and_lie_inside_the_speakers_place) {
@@ -539,6 +563,14 @@ games::hooks::talk_result act(talk_game& game, int species, const std::string& n
     return game.service<games::hooks::talk_actions>().run(view, call);
 }
 
+/// Writes a screen's picture as a PNG, for a person to look at.
+void write_picture(const std::string& file, const auto& picture) {
+    if (const auto png = formats::encode_png(picture))
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+}
+
 } // namespace
 
 TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_talk) {
@@ -552,12 +584,8 @@ TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_ta
     EXPECT_EQ(picture.width, 1920);
     EXPECT_EQ(picture.height, 1080);
     // A picture to look at, written only where a person asks for it.
-    if (const char* file = std::getenv("EBB_TALK_PREVIEW")) {
-        if (const auto png = formats::encode_png(picture))
-            std::ofstream(file, std::ios::binary)
-                .write(reinterpret_cast<const char*>(png->data()),
-                       static_cast<std::streamsize>(png->size()));
-    }
+    if (const char* file = std::getenv("EBB_TALK_PREVIEW"))
+        write_picture(file, picture);
     EXPECT_GT(option_count(game.talk()->runner()), 0u);
     game.leave_talk();
     EXPECT_EQ(game.walk->screen_name(), "chart") << "not the menu the new game was started from";
@@ -574,6 +602,12 @@ TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_differen
     for (const auto& who : speakers) {
         ASSERT_NE(open_talk(game, who.number), nullptr) << who.name << ": the talk does not open";
         pictures.insert(game.walk->picture_hash());
+        // Each people's screen beside the Warden's, where a person asks for pictures to look at.
+        if (const char* file = std::getenv("EBB_TALK_PREVIEW")) {
+            game.walk->run_ticks(6);
+            write_picture(std::string(file) + "." + std::string(who.name) + ".png",
+                          game.walk->picture());
+        }
         game.leave_talk();
     }
     EXPECT_EQ(pictures.size(), 4u) << "four scenes, four pictures";

@@ -26,6 +26,8 @@ import font
 import orrow
 import places
 import quantise as Q
+import sesh
+import vellid
 import warden
 
 P = Q.pal()
@@ -245,8 +247,11 @@ TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "O
             "shepherd": ("sesh", "Sesh", 4, "Shepherd"), "bridge": ("warden", "Warden", 5, "Harbour")}
 # A speaker's frames: how many, the order they are shown in and for how many ticks each, and the light
 # that spills from the bright parts of its terrain (None for none). Four in a row of the sheet.
-PLAIN = dict(frames=4, loop=[0, 1, 2, 3], ticks=18, bloom=None)
-SPEAKERS = {"orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3)),
+# `calm` takes that much of the colour out of a figure's brightest parts, so that pale fur or skin
+# under a warm lamp stays on its own ramp and is not written in the lamps' yellows.
+SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), loop=vellid.LOOP, ticks=vellid.TICKS, bloom=(0.8, 0.3), calm=0.6),
+            "orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3)),
+            "sesh": dict(frames=len(sesh.FRAMES), loop=sesh.LOOP, ticks=sesh.TICKS, bloom=(0.8, 0.3), calm=0.6),
             # (the Warden is bloomed frame by frame below, from what its first frame holds still)
             "warden": dict(frames=warden.FRAMES, loop=warden.LOOP, ticks=warden.TICKS, bloom=None, across=warden.COLUMNS)}
 ACROSS = 4
@@ -254,7 +259,7 @@ ACROSS = 4
 
 def terrain(src, game, name):
     speaker, spoken, species, system = TERRAINS[name]
-    how = SPEAKERS.get(speaker, PLAIN)
+    how = SPEAKERS[speaker]
     rgba = load(src, name)
     idx = Q.quantise(bloom(rgba[..., :3], *how["bloom"]) if how["bloom"] else rgba[..., :3], dither=0.03, p=P)
     sh = load(src, name + ".shimmer")
@@ -292,6 +297,10 @@ def terrain(src, game, name):
             rgb = bloom(fr[..., :3] * fr[..., 3:], 0.8, 0.22)
         else:
             rgb = fr[..., :3]
+            if how.get("calm"):
+                top = rgb.max(axis=-1, keepdims=True)
+                bright = np.clip((top - 0.55) / 0.4, 0, 1)
+                rgb = rgb + (rgb.mean(axis=-1, keepdims=True) * 0.25 + top * 0.75 - rgb) * bright * how["calm"]
         part = Q.quantise(rgb, dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
         strip[cy:cy + fh, cx:cx + fw] = part

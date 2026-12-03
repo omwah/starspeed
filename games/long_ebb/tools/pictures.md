@@ -75,8 +75,9 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
-| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `sesh`, `warden` |
+| `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
+| `scenes/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 
@@ -130,7 +131,6 @@ The three peoples are told apart by what they build:
 | `slag` | the ore ground from low over it: heaps of slag still running, forge-faces on their shoulders with smoke leaning one way, the dull red sun between them, and the old ice in a sheet and in shards in front |
 | `shepherd` | no world: a comet held in a Sesh riding-ring (three hoops, tents and lamps round the outer), its tail going off in one long loop round the green sun, and the herd's other comets, rings and looped tails behind |
 | `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
-| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `orrow`, `sesh` |
 | `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
@@ -177,7 +177,7 @@ place's edge. The cables that feed it come down from the ceiling in the terrain'
 | 10, 11 | grave: the head bowed, the lids low and slanted, eyes and lamp dimmed; silent, then speaking |
 | 12 | looking away to the window and the dust |
 | 13, 14 | hurried: bent to the desk, both hands at the keys, the lids hard |
-| 15 | the hand-over: both hands open, palms up, the head lifted |
+| 15 | the hand-over: both hands open, palms up, the head raised |
 | 16, 17 | relieved: the sleeved hand laid on the lamp, the head back and tilted, the lamp at its brightest |
 
 A flip-book scene has one loop, which a conversation cannot steer, so `LOOP` is one long turn through all of these
@@ -215,8 +215,73 @@ and the smith who stands at the anvil, seen from the hips up, the body turned a 
   fist on the chest: an oath, or grudging respect), 6 `count` (a finger raised over the tally cord: bargaining),
   7 `wronged` (leaning over the anvil with a fist on it, the brow down, the seams hot). The scene's form shows one
   loop whatever is said, so `LOOP` goes through 0 to 6 and leaves 7 in the sheet unused. `pictures.py` reads the
-  frames, the loop and the pace from `orrow.py`; the other speakers keep four frames in a row.
+  frames, the loop and the pace from `orrow.py`, as it does from `vellid.py` and `sesh.py`.
 - No colour of the two cycled runs is in a frame, so the smith does not flicker when the fire's colours turn.
+
+## The Vellid's scene (`tools/vellid.py`)
+
+The Vellid's speaker is a keeper of the archive at its reading desk, not a paper emblem. `vellid.py` builds both: the
+terrain `lectern` (the stacks: cases standing across the hall with their ends to the aisle, every shelf filled cell by
+cell with scrolls seen end on, books and boxes; a railed gallery along the ends of the cases, ladders, ribs over the
+aisle, paper lanterns on cords, a runner down the floor, an instrument of brass rings, a cart of scrolls, and at the
+far end the tall slit of a window with the dust's cold light and motes in it; in front, the desk) and the keeper who
+stands at the desk, seen from the waist up, the body turned a little and the head looking back.
+
+- **The body.** A moth grown to a person's height and set upright: a furred head between two great faceted eyes, a
+  dark crest, combed antennae that prick up, lie back or go one each way, two furred palps that hang over a dark
+  mouth and part over a coiled tongue when it speaks, a ruff of pale locks laid row over row round the neck and down
+  the chest, and four thin arms with spurred forearms and hands of three long clawed fingers and a thumb. The wings
+  hang from the back like a mantle, barred, scalloped and eyed (the colours are painted point by point on the mesh),
+  veined, and thin enough for the window's light to come through.
+- **What it wears and holds.** A keeper's tabard with short sleeves bound in gold; a brass gorget with a lens set in
+  it; sealed slips (written paper under a disc of wax) hung from the gorget; a stole down each side of the chest
+  whose rows of studs count one to eight, for the clauses it speaks in; a twice-wound cord for a belt. The lower hands
+  work: one lies on the ledger's page, the other holds a stylus. The upper hands talk, and one keeps a reading glass
+  on a chain.
+- **The desk.** Part of the terrain, so that it hides the keeper below the waist: a sloped top on carved ends, with
+  the open ledger, a tide chart half unrolled with dividers on it, ink, styluses, a seal and its wax, marked books,
+  an hourglass and a shaded lamp.
+- **Light.** The desk lamp from below at the left, the window's cold light from behind (through the wings), a
+  lantern's over the other shoulder, and a low fill from the front. As in the Orrow's scene, the terrain is rendered
+  with the keeper standing in it unseen, and each frame with the hall unseen and holding out what stands before it.
+- **Frames** (`FRAMES` in `vellid.py`, in the sheet's order): 0 `idle`, 1 `breath` (the wings and antennae raised a
+  little), 2 `speak` (one finger raised: the first clause), 3 `speak_wide` (two fingers, the palps wide, the tongue
+  down), 4 `read` (the head bent to the ledger, the glass at its eye, the stylus moved along the line), 5 `bow` (bent
+  forward, both upper hands on the breast, the antennae laid back), 6 `offer` (both upper hands open: its terms),
+  7 `affront` (drawn up and back, the wings wide open, the palms out, the antennae flat), 8 `listen` (the head tilted,
+  a hand at the chin, one antenna up). `LOOP` goes through all but 7, which stays in the sheet for a state the talk
+  may name.
+- No colour of the two cycled runs is in a frame, so the keeper does not flicker when the lanterns' colours turn.
+- `pictures.py` takes some of the colour out of the brightest parts of the keeper's frames and the Sesh rider's
+  (`calm` in `SPEAKERS`), so that pale fur or skin under a warm lamp stays on its own ramp and is not written in the
+  lamps' yellows.
+
+## The Sesh's scene (`tools/sesh.py`)
+
+The Sesh's speaker is a rider sitting in its tent, not an emblem. `sesh.py` builds both: the terrain `shepherd` (a
+herders' tent of bone hoops, lashed purlins and patched cloth panels, some rolled back to the dust; masts with
+lanterns, guy ropes and strings of pennants; a rack of crooks, crates of parts taken in toll, cushions, nets of ice,
+bead curtains, coiled wake lines; the door's flaps tied open on the comet and its tail; the gaming drum in front with
+cup, knucklebones, tokens, a shard of ice and a part) and the rider behind the drum, seen from the waist up.
+
+- **The body.** A swimmer's: a long banded neck carried in a curve; a flat wedge head whose whole muzzle opens, with
+  teeth, upturned mouth corners, gold slit-pupilled eyes under lids and a barbel at each lip; a fan of spines across
+  the skull and a frill at each cheek, raised or laid back by mood; a mane of kelp fronds with beads of light from
+  skull, nape and shoulders; mottled sea-green skin, pale on the throat and the belly's plates; long arms with a
+  forearm fin, three webbed fingers and a thumb.
+- **What it wears and holds.** A crossed harness through a brass ring, a strand of winnings (tokens, ice beads, a
+  coil, a gear), a sash, a short cape of patched sailcloth, bracelets; a herder's crook with a lantern in one hand;
+  the other hand talks and throws the bones.
+- **Light.** A warm lantern key from the front right, the comet's cold light from behind at the left, a glow from
+  above and low front fills. The terrain is rendered with the rider unseen but casting its shadow; each frame is clear
+  wherever the tent shows or the drum stands in front.
+- **Frames** (`FRAMES` in `sesh.py`, in the sheet's order): 0 `idle`, 1 `breath`, 2 `speak`, 3 `grin`, 4 `toss` (the
+  knucklebones in the air over the open hand), 5 `toll` (leaning in, the cupped hand held out), 6 `laugh` (the head
+  thrown back, crest and frills flared), 7 `sly` (leaning low, one eye winked, the hand under the chin), 8 `sulk`
+  (the head turned away, the crest flat). `LOOP` goes through 0 to 7 and leaves 8 in the sheet for a state the talk
+  may name.
+- Nothing on the rider is of the two cycled runs, so it does not flicker when the lanterns' and the comet's colours
+  turn.
 
 ## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)
 
