@@ -583,7 +583,7 @@ TEST(long_ebb_rules, the_conversations_see_the_day_the_place_and_what_the_tug_ho
     auto& actions = game.service<games::hooks::talk_actions>();
     // The day is the game's own variable; as a conversation opens, the graphs' copy follows it.
     vars["mod.long-ebb.day"] = 14;
-    actions.opened(view, 5);
+    actions.refresh(view, vars);
     EXPECT_EQ(vars["ebb.day"], 14);
     EXPECT_EQ(vars["ebb.place"], 1) << "a new game starts at Harbour, the system numbered 0";
     EXPECT_EQ(vars["ebb.drowned"], 0);
