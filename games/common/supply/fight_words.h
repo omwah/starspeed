@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,6 +23,12 @@ struct demand_lines {
     std::string refused, first_half, second_half, met;
 };
 
+/// What a hailable fleet's cockpit says as the fleet comes near on a journey: `closing` while it
+/// bears down on the ship (a key hails it), `passing` while it goes by without attacking.
+struct hail_lines {
+    std::string closing, passing;
+};
+
 /// Content a game does not have is empty.
 struct fight_words {
     /// The approach as a game says it whose lines begin at the hail, and as one says it whose
@@ -32,6 +39,9 @@ struct fight_words {
     std::string pod_needs_home; ///< what the pod key says when there is no home base to go to
     std::string detail_level, frame_rate;
     std::string probe_launched, probe_no_reply; ///< the probe key's lines
+    /// What each hailable species' cockpit says as it is met on a journey, by the species' name in
+    /// `species.json`.
+    std::map<std::string, hail_lines> hails;
     std::string former_name, new_name;          ///< the words of a taken system's name
     std::vector<std::uint8_t> salvage;          ///< eight items for each species, from species 2
 };

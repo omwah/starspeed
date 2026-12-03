@@ -11,7 +11,7 @@ namespace starspeed::games::long_ebb {
 
 /// The variable that says a talk is with a fleet met on a journey: the code that opens such a talk
 /// sets it to 1 before and clears it after, and `ebb:where` then gives the talk no place.
-inline constexpr const char* meeting_variable = "mod.long-ebb.meeting";
+inline constexpr const char* meeting_variable = hooks::journey_meeting_variable;
 /// The variable that counts the days (the script's `day`).
 inline constexpr const char* day_variable = "mod.long-ebb.day";
 

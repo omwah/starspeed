@@ -1,0 +1,37 @@
+{
+  "from_the_hail": {
+    "lines": [
+      "A fleet is closing. Hail it, pay it or fight it.",
+      "They have opened fire.",
+      "They are bound to you by treaty. The lance stays cold.",
+      "They do not fight, and you will not fire on them."
+    ],
+    "second_refusal": "No. The lance stays cold."
+  },
+  "demand": {
+    "refused": "You keep your parts. They come on.",
+    "first_half": "They demand",
+    "second_half": "or they open fire.",
+    "met": "Paid in parts. The fleet turns away."
+  },
+  "surrender": "You strike your colours. They take what they want.",
+  "fleet_gone": "The fleet has gone.",
+  "fleet_destroyed": "The fleet is broken.",
+  "pod_needs_home": "The pod has nowhere to go.",
+  "probe_launched": "Hail buoy away.",
+  "probe_no_reply": "No reply to the hail buoy.",
+  "hails": {
+    "vellid": {
+      "closing": "Vellid kites hold off your bow. Press a key to hail them.",
+      "passing": "Vellid kites hold off your bow. Press a key to hail them."
+    },
+    "orrow": {
+      "closing": "Orrow hammers come on. Press a key to hail them before they fire.",
+      "passing": "An Orrow patrol runs beside you. Press a key to hail it."
+    },
+    "sesh": {
+      "closing": "Sesh skiffs wheel in for their toll. Press a key to hail them.",
+      "passing": "Sesh skiffs wheel past. Press a key to hail them."
+    }
+  }
+}

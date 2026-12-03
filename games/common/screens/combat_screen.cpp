@@ -364,12 +364,12 @@ void combat_screen::come_out_of_drive() {
     cues_.push_back(cues::drive_slowing);
 }
 
-void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout) {
-    passing_ = passing_frames;
+void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout, int frames) {
+    passing_ = frames;
     passed_key_ = std::move(on_key);
     passed_by_ = std::move(on_timeout);
     banner_ = std::move(line);
-    banner_clock_ = 4 * 15;
+    banner_clock_ = std::max(4 * 15, frames);
     auto& own = world_.objects[0];
     own.speed = passing_speed;
     own.top_speed = passing_top_speed;

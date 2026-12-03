@@ -50,11 +50,24 @@ ss.on("trade_completed", function(e)
 end)
 
 -- A fight won against a people whose loan is held wrongs that people (the ending reads it).
+-- The wake line that the gauntlet itself gave (the program sets `gauntlet_paid` as it puts it in the hold) wrongs no
+-- one: it is counted once, and only a wake line held before the fight does.
 ss.on("fight_ended", function(e)
   if not e.won then return end
   if e.species == people.orrow and ss.hold.count("keel_weld") > 0 then ss.vars.add("fought_orrow", 1) end
-  if e.species == people.sesh and ss.hold.count("wake_line") > 0 then ss.vars.add("fought_sesh", 1) end
+  if e.species == people.sesh then
+    if ss.vars.get("gauntlet_paid") ~= 0 then
+      ss.vars.set("gauntlet_paid", 0)
+    elseif ss.hold.count("wake_line") > 0 then
+      ss.vars.add("fought_sesh", 1)
+    end
+  end
 end)
+
+-- Whether the gauntlet is waiting: the Sesh were asked to run it and the skiffs have not been broken.
+local function gauntlet_waits()
+  return ss.vars.get("ebb.gauntlet") == 1 and ss.vars.get("ebb.skiffs_beaten") == 0
+end
 
 -- The Log, under the pause menu.
 local log = require("log")
@@ -107,6 +120,11 @@ ss.override("travel.roll_encounter", function(_, a)
     { low = numbers.orrow_to, high = numbers.vellid_to, species = 2 },
   }
   local out = { species = -1, level = 0, forced = a.forced }
+  -- The gauntlet: two skiffs, the small size, meet the next leg and each one after it until they are broken.
+  if gauntlet_waits() then
+    out.species, out.level = people.sesh, 0
+    return out
+  end
   if ss.random(numbers.meet_one_in) ~= 0 then return out end
   if a.forced ~= 0 then
     out.species, out.forced = a.forced, 0
@@ -156,6 +174,7 @@ end
 
 ss.override("travel.attacks", function(_, a)
   if not fights_written then return { attacks = false } end
+  if a.species == people.sesh and gauntlet_waits() then return { attacks = true } end
   return would_attack(a)
 end)
 

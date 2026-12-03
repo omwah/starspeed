@@ -470,6 +470,7 @@ void campaign::take_stock_after_fight(int species, int level) {
         count_fight(bytes, species, level, counts);
         if (current_cluster_ == 1) { // (the first cluster's species take stock)
             auto seen = view();
+            species_service().after_fight(seen, vars, species, level);
             species_service().take_stock(seen, vars);
         } else if (counts) {
             auto seen = view();

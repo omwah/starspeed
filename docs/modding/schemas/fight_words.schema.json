@@ -80,6 +80,21 @@
     "probe_no_reply": {
       "type": "string"
     },
+    "hails": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "closing": {
+            "type": "string"
+          },
+          "passing": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "former_name": {
       "type": "string"
     },

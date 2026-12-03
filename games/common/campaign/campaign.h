@@ -588,6 +588,10 @@ private:
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
+    /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
+    /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on.
+    std::unique_ptr<ui::screen> hail_fleet(int species, int level,
+                                           std::function<std::unique_ptr<ui::screen>()> fight);
     void begin_journey(entt::entity to);
     std::string emergency_refusal(const combat::ship_model& ship) const;
     /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,

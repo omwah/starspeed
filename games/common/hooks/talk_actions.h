@@ -12,6 +12,10 @@
 
 namespace starspeed::games::hooks {
 
+/// The variable that is 1 while a conversation is with a fleet hailed on a journey (the ship is at
+/// no system): the campaign sets it before the talk opens and clears it when it ends.
+inline constexpr const char* journey_meeting_variable = "talk.on_journey";
+
 /// One action a conversation graph asks for.
 struct talk_call {
     species_number species = no_species; ///< who is spoken to

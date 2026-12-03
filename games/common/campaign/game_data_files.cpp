@@ -222,6 +222,8 @@ void read_species(const json& entry, hooks::species_traits& s,
             s.revised_ai = true_or_false(value, key);
         else if (key == "never_met_on_journeys")
             s.never_met_on_journeys = true_or_false(value, key);
+        else if (key == "hailable")
+            s.hailable = true_or_false(value, key);
         else if (key == "refuses_combat") {
             static constexpr std::pair<const char*, combat::refusal> ways[] = {
                 {"no", combat::refusal::no},
@@ -1064,7 +1066,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!data.traits(number))
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
+            only(entry, {"never_met_on_journeys", "hailable", "attacks", "refuses_combat", "holds_target",
                          "fought_unseen", "view_tipped", "fading_ships_hold_target", "hits",
                          "presentation", "revised_ai", "starting_record", "flagless_in_clusters",
                          "contact_count", "talk_insert", "aftermath", "spared_base", "stock",

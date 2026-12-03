@@ -27,9 +27,10 @@ namespace starspeed::games::supply {
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(approach_lines, lines, second_refusal)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_half, met)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(hail_lines, closing, passing)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
-                                   frame_rate, probe_launched, probe_no_reply, former_name,
+                                   frame_rate, probe_launched, probe_no_reply, hails, former_name,
                                    new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
@@ -134,6 +135,13 @@ core::result<void> check(const json& base, const json& patch, const std::string&
     if (patch.is_object())
         for (const auto& [key, value] : patch.items()) {
             const auto at = path.empty() ? key : path + "." + key;
+            // (A map of the hail lines has a key for each species; each is checked as one entry.)
+            if (name == "hails") {
+                static const json entry = {{"closing", ""}, {"passing", ""}};
+                if (auto ok = check(entry, value, where, at, key); !ok)
+                    return ok;
+                continue;
+            }
             if (!base.contains(key))
                 return core::fail(core::errc::invalid,
                                   where + ": there is nothing called '" + at + "'");

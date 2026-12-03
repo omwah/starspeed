@@ -947,6 +947,40 @@ std::unique_ptr<ui::screen> out_of_drive(std::unique_ptr<ui::screen> next) {
 }
 } // namespace
 
+// A fleet met on a journey is hailed: its conversation opens with no system to be at, and its end
+// decides. The talk's `hostile` variable is 2 when the fleet attacks (the fight is made by `fight`);
+// otherwise the fleet lets the ship go and the journey goes on.
+std::unique_ptr<ui::screen> campaign::hail_fleet(int species, int level,
+                                                 std::function<std::unique_ptr<ui::screen>()> fight) {
+    (void)level;
+    const auto player = ensure_player(world_);
+    auto& vars = world_.get<variables>(player).values;
+    vars["hostile"] = 0;
+    vars[hooks::journey_meeting_variable] = 1;
+    talks_part().teleported = false;
+    auto contact = make_conversation(species, 1, false);
+    if (!contact) {
+        vars[hooks::journey_meeting_variable] = 0;
+        return fight();
+    }
+    return std::make_unique<then_screen>(
+        std::move(contact), [this, species, fight = std::move(fight)]() -> std::unique_ptr<ui::screen> {
+            const auto who = ensure_player(world_);
+            auto& talked = world_.get<variables>(who).values;
+            talked[hooks::journey_meeting_variable] = 0;
+            const bool attacks = std::exchange(talked["hostile"], 0) == 2;
+            hooks::flow_event event;
+            event.what = hooks::flow_event::kind::talk_ended;
+            event.cluster = current_cluster_;
+            event.species = species;
+            if (auto elsewhere = follow_flow(event)) {
+                travelling().journey().active = false;
+                return elsewhere;
+            }
+            return attacks ? fight() : fly_on();
+        });
+}
+
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
 std::unique_ptr<ui::screen> campaign::fly_on() {
@@ -1082,6 +1116,27 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 cockpit->say(attack_words(species));
             return fight;
         };
+        // A species that may be hailed holds the ship in its cockpit for a while, whether it attacks
+        // or not: a key hails it (its conversation decides between a fight and flying on), and
+        // if the moment passes it attacks, or the journey goes on.
+        if (const auto* const traits = data().traits(species); traits && traits->hailable) {
+            const auto words = content_->fight().hails.find(traits->name);
+            const auto none = supply::hail_lines{};
+            const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+            if (auto near = stays_after_win(make_combat(species, level, false))) {
+                if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
+                    cockpit->pass_by(
+                        attacks ? lines.closing : lines.passing,
+                        [this, species, level, announce] {
+                            return hail_fleet(species, level, announce);
+                        },
+                        attacks ? screens::combat_screen::next_fn(announce)
+                                : [this] { return fly_on(); },
+                        screens::combat_screen::hail_frames);
+                    return near;
+                }
+            }
+        }
         if (!attacks) {
             // A species that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.

@@ -15,6 +15,7 @@
 #include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_fights.h"
+#include "games/long_ebb/long_ebb_gauntlet.h"
 #include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/long_ebb_talk.h"
 
@@ -122,6 +123,10 @@ public:
                 vars[view.data().layout.variable(s.number, static_cast<unsigned>(offset))] = value;
     }
     void take_stock(hooks::campaign_view&, hooks::variable_map&) override {}
+    void after_fight(hooks::campaign_view& view, hooks::variable_map& vars,
+                     hooks::species_number species, int) override {
+        gauntlet::won(view, vars, species);
+    }
     void settle_tally(hooks::campaign_view&, hooks::variable_map&, hooks::species_number) override {
     }
 };

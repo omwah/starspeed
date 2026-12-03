@@ -53,6 +53,10 @@ struct species_traits : combat::fight_traits { // (the base: what a fight asks)
 
     // Journeys.
     bool never_met_on_journeys = false;
+    /// A fleet of it met on a journey may be hailed: the ship is held in the cockpit for a while
+    /// (whether the fleet attacks or not) and a key opens a conversation with it, whose end decides
+    /// between a fight and flying on.
+    bool hailable = false;
     std::map<int, attack_rule> attacks; ///< by cluster
 
     // Conquest and what follows a fight (the names are of handlers a module registers).
