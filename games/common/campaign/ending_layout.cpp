@@ -2,7 +2,6 @@
 
 #include "games/common/sequence/front_json.h"
 
-#include <type_traits>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -10,6 +9,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
