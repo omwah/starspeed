@@ -50,24 +50,26 @@ ss.on("trade_completed", function(e)
 end)
 
 -- A fight won against a people whose loan is held wrongs that people (the ending reads it).
--- The wake line that the gauntlet itself gave (the program sets `gauntlet_paid` as it puts it in the hold) wrongs no
--- one: it is counted once, and only a wake line held before the fight does.
-ss.on("fight_ended", function(e)
-  if not e.won then return end
-  if e.species == people.orrow and ss.hold.count("keel_weld") > 0 then ss.vars.add("fought_orrow", 1) end
-  if e.species == people.sesh then
-    if ss.vars.get("gauntlet_paid") ~= 0 then
-      ss.vars.set("gauntlet_paid", 0)
-    elseif ss.hold.count("wake_line") > 0 then
-      ss.vars.add("fought_sesh", 1)
-    end
-  end
-end)
-
 -- Whether the gauntlet is waiting: the Sesh were asked to run it and the skiffs have not been broken.
 local function gauntlet_waits()
   return ss.vars.get("ebb.gauntlet") == 1 and ss.vars.get("ebb.skiffs_beaten") == 0
 end
+
+-- Whether the fight now on is the gauntlet's (told as it begins: the program puts the wake line in the hold as it ends,
+-- and that wake line wrongs no one).
+local in_gauntlet = false
+ss.on("fight_started", function(e)
+  in_gauntlet = e.species == people.sesh and gauntlet_waits()
+end)
+
+ss.on("fight_ended", function(e)
+  if not e.won then return end
+  if e.species == people.orrow and ss.hold.count("keel_weld") > 0 then ss.vars.add("fought_orrow", 1) end
+  if e.species == people.sesh and not in_gauntlet and ss.hold.count("wake_line") > 0 then
+    ss.vars.add("fought_sesh", 1)
+  end
+  in_gauntlet = false
+end)
 
 -- The Log, under the pause menu.
 local log = require("log")
@@ -125,11 +127,13 @@ ss.override("travel.roll_encounter", function(_, a)
     out.species, out.level = people.sesh, 0
     return out
   end
-  if ss.random(numbers.meet_one_in) ~= 0 then return out end
+  -- A species that has set out to find the ship does, whatever the roll would say.
   if a.forced ~= 0 then
     out.species, out.forced = a.forced, 0
+    out.level = day() < numbers.small_fleets_until and 0 or 1
     return out
   end
+  if ss.random(numbers.meet_one_in) ~= 0 then return out end
   local pick = ss.random(numbers.pick_modulus)
   local species = -1
   for _, r in ipairs(ranges) do

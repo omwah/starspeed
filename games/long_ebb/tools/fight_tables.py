@@ -22,6 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 SCALE = 24
+# The enemy fleets' ships are drawn and boxed this many times as large as a model's own size, so that a fleet is
+# readable across the view from the distance a fight begins at.
+ENEMY = 1.5
 
 with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
     SHIPS = json.load(f)["ships"]
@@ -66,12 +69,12 @@ def to_fight(point):
     return [point[0], point[2], point[1]]
 
 
-def boxes_of(model):
+def boxes_of(model, fraction=1.0):
     out = []
     for box in SHIPS[model]["boxes"]:
         a, b = to_fight(box["min"]), to_fight(box["max"])
-        low = [min(a[i], b[i]) * SCALE for i in range(3)]
-        high = [max(a[i], b[i]) * SCALE for i in range(3)]
+        low = [min(a[i], b[i]) * SCALE * fraction for i in range(3)]
+        high = [max(a[i], b[i]) * SCALE * fraction for i in range(3)]
         out.append({"from": [round(v) for v in low], "size": [round(high[i] - low[i]) for i in range(3)]})
     return out
 
@@ -80,7 +83,7 @@ def files():
     out = {}
     out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE]}
     for fleet, models in FLEETS.items():
-        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, 1.0) for m in models]}
+        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models]}
     # The player's side's boxes: a box of the craft that are flown or launched, none for the rest.
     player = [[] for _ in PLAYER_SIDE]
     for number, (_, model, fraction) in enumerate(PLAYER_SIDE):
@@ -89,7 +92,7 @@ def files():
                                "size": [round(v * fraction) for v in b["size"]]} for b in boxes_of(model)]
     species = [[] for _ in range(max(SPECIES) + 1)]
     for number, fleet in SPECIES.items():
-        species[number] = [boxes_of(model) for model in FLEETS[fleet]]
+        species[number] = [boxes_of(model, ENEMY) for model in FLEETS[fleet]]
     out["content/hit_boxes.json"] = {"player": player, "species": species}
     return out
 

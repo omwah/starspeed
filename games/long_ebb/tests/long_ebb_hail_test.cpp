@@ -1,0 +1,390 @@
+// A fleet met on a journey in The Long Ebb: the cockpit holds the ship, a key hails the fleet, and the talk
+// decides between a fight and flying on (paying, a bluff, or leaving); a fight against each fleet can be won, the
+// gauntlet pays a wake line, and the cockpit's stars and names are in place.
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/game_internal.h"
+#include "games/common/combat/world.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/trade/item_table.h"
+#include "games/common/replay.h"
+#include "games/common/screens/chart_screen.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/common/supply/cockpit_content_json.h"
+#include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_talk.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <sstream>
+#include <string>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+using nlohmann::json;
+
+/// The game, started to a new game on its chart, and what is needed to send the tug on a leg and meet a fleet.
+struct hail_game {
+    explicit hail_game(const char* saves) : run(fresh_dir(saves)) {}
+
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
+            !leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
+            return ::testing::AssertionFailure() << "a new game does not open the chart";
+        return ::testing::AssertionSuccess();
+    }
+
+    entt::entity player() const {
+        for (const auto e : run.game->world().view<games::player_tag>())
+            return e;
+        return entt::null;
+    }
+    entt::entity system(int index) const {
+        for (const auto e : run.game->world().view<games::star_system_info>())
+            if (run.game->world().get<games::star_system_info>(e).index == index)
+                return e;
+        return entt::null;
+    }
+    auto& vars() { return run.game->world().get<games::variables>(player()).values; }
+    std::int64_t var(const std::string& name) {
+        const auto found = vars().find(name);
+        return found == vars().end() ? 0 : found->second;
+    }
+    long long held(const char* id) const { return run.game->hold_count_of(id).value_or(-1); }
+
+    /// Sets the tug off for the system at `index`, with `species` set out to find it.
+    ::testing::AssertionResult depart(int index, int species) {
+        games::common::campaign_view_adapter(*run.game).meet_by_force(species);
+        auto chart = run.game->make_named("chart", {});
+        auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+        if (!map)
+            return ::testing::AssertionFailure() << "there is no chart";
+        run.session->screens().push(std::move(chart));
+        walk->run_ticks(2);
+        if (!map->select(system(index)))
+            return ::testing::AssertionFailure() << "the chart does not have system " << index;
+        if (!press(*walk, "key:return"))
+            return ::testing::AssertionFailure() << "the drive does not start";
+        return ::testing::AssertionSuccess();
+    }
+
+    /// The cockpit that holds the ship while a fleet is met, if that is what is on top.
+    games::screens::combat_screen* holding() {
+        auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        return cockpit && cockpit->passing() ? cockpit : nullptr;
+    }
+    /// The cockpit of a fight that has begun, if that is what is on top.
+    games::screens::combat_screen* fighting() {
+        auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        return cockpit && !cockpit->passing() && cockpit->world().phase == 2 ? cockpit : nullptr;
+    }
+    /// The talk on top, which a hail wraps.
+    games::screens::conversation_screen* talk() {
+        auto* top = run.session->screens().top();
+        if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
+            top = wrapped->inner();
+        return dynamic_cast<games::screens::conversation_screen*>(top);
+    }
+    /// Runs until `done` or the ticks are spent.
+    template <class Done> bool until(int ticks, Done done) {
+        for (int t = 0; t < ticks; t += 5) {
+            if (done())
+                return true;
+            if (!walk->run_ticks(5))
+                return false;
+        }
+        return done();
+    }
+    /// Runs until a fleet holds the ship (the journey meets it on its first leg).
+    bool meets() {
+        return until(3000, [&] { return holding() != nullptr; });
+    }
+    /// Runs until the tug is at the system at `index`, on its page or the chart.
+    bool arrives(int index) {
+        return until(6000, [&] {
+            const auto name = walk->screen_name();
+            return run.game->world().get<games::location>(player()).system == system(index) &&
+                   (name == "system_view" || name == "chart");
+        });
+    }
+    /// Presses the line of the talk called `label` (its words are the speaker's file); false if it is not offered.
+    bool say(const char* speaker, const std::string& label) {
+        auto* const t = talk();
+        if (!t || !t->runner().current())
+            return false;
+        std::ifstream in(game_dir + "/words/" + speaker + ".json");
+        std::ostringstream text;
+        text << in.rdbuf();
+        const auto words = json::parse(text.str());
+        const auto& state = *t->runner().current();
+        if (!state.continue_to.empty())
+            return label == "Go on" && (t->pick(0), walk->run_ticks(30));
+        const auto& lines = t->runner().lines();
+        for (std::size_t k = 0; k < lines.size(); ++k)
+            if (words.at("labels").at(static_cast<std::size_t>(state.list.at(lines[k]).text)) ==
+                label) {
+                t->pick(k);
+                return walk->run_ticks(30);
+            }
+        const auto& right = words.at("nodes").at(static_cast<std::size_t>(state.node)).at("right");
+        for (std::size_t b = 0; b < right.size(); ++b)
+            if (right[b] == label) {
+                t->pick(lines.size() + b);
+                return walk->run_ticks(30);
+            }
+        return false;
+    }
+
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+/// How many ships of `species` the fight's table holds.
+int ships_of(const games::screens::combat_screen& screen, int species) {
+    int found = 0;
+    const auto& world = screen.world();
+    for (int i = 2; i < world.count; ++i)
+        if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
+            world.objects[static_cast<std::size_t>(i)].owner == species)
+            ++found;
+    return found;
+}
+
+/// Destroys every ship of `species` the fight holds, the way a lance that hit them would.
+void destroy_fleet(games::screens::combat_screen& screen, int species) {
+    auto& world = const_cast<games::combat::world&>(screen.world());
+    for (int i = 2; i < world.count; ++i) {
+        const auto& o = world.objects[static_cast<std::size_t>(i)];
+        if (o.category == 5 && o.owner == species && o.state() != 0)
+            world.remove(i);
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_hail, an_orrow_patrol_is_hailed_and_told_the_ark_is_dying_and_the_journey_goes_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets()) << "the cockpit holds the ship while the patrol is near";
+    EXPECT_EQ(ships_of(*game.holding(), 3), 2) << "the patrol is in the cockpit's table";
+    ASSERT_TRUE(press(*game.walk, "key:return")) << "any key hails";
+    ASSERT_NE(game.talk(), nullptr) << "the hail opens the Orrow's talk";
+    EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1) << "the talk is at no system";
+    ASSERT_TRUE(game.say("orrow", "My ark is dying."));
+    ASSERT_TRUE(game.say("orrow", "Leave"));
+    EXPECT_EQ(game.talk(), nullptr);
+    EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 0);
+    EXPECT_EQ(game.fighting(), nullptr) << "no shot is fired";
+    EXPECT_TRUE(game.arrives(3)) << "the journey goes on to the system it was bound for";
+    EXPECT_EQ(game.var("species.3.standing"), 15) << "the answer is what the talk costs the Orrow";
+}
+
+TEST(long_ebb_hail, the_orrow_who_are_left_unanswered_attack_and_the_fight_is_won) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow_fight");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }))
+        << "the moment passes and the patrol opens fire";
+    auto* const fight = game.fighting();
+    EXPECT_EQ(ships_of(*fight, 3), 2);
+    destroy_fleet(*fight, 3);
+    game.walk->run_ticks(240);
+    EXPECT_TRUE(fight->won());
+}
+
+TEST(long_ebb_hail, a_hail_that_ends_in_an_attack_opens_the_fight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_refuse");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_TRUE(game.say("orrow", "I owe the forge nothing."));
+    ASSERT_TRUE(game.say("orrow", "Then I will go."));
+    ASSERT_TRUE(game.until(400, [&] { return game.fighting() != nullptr; }))
+        << "the talk ended with the patrol attacking";
+    EXPECT_EQ(game.var("species.3.standing"), 19);
+}
+
+TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_never_fire) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_vellid");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    EXPECT_EQ(ships_of(*game.holding(), 2), 2);
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_TRUE(game.say("vellid", "Go on"));
+    ASSERT_TRUE(game.say("vellid", "Leave"));
+    EXPECT_EQ(game.fighting(), nullptr);
+    EXPECT_TRUE(game.arrives(3));
+}
+
+TEST(long_ebb_hail, a_fleet_that_is_not_hailed_and_does_not_attack_is_passed_and_the_journey_goes_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_passed");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    EXPECT_TRUE(game.arrives(3)) << "the moment passes and nothing is fired";
+    EXPECT_EQ(game.var("species.2.met"), 0);
+}
+
+TEST(long_ebb_hail, the_sesh_toll_is_paid_in_ice_and_the_gauntlet_is_put_off) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_toll");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("ballast_ice"), 1);
+    ASSERT_TRUE(game.depart(3, 0)) << "the gauntlet waits: the skiffs meet the next leg, and attack";
+    ASSERT_TRUE(game.meets());
+    EXPECT_EQ(ships_of(*game.holding(), 4), 2) << "two skiffs: the small size";
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_TRUE(game.say("sesh", "One ice."));
+    ASSERT_TRUE(game.say("sesh", "Go on"));
+    EXPECT_EQ(game.held("ballast_ice"), 0) << "the toll is taken";
+    EXPECT_EQ(game.var("ebb.toll_paid"), 1);
+    EXPECT_EQ(game.fighting(), nullptr) << "paid: no fight";
+    EXPECT_EQ(game.held("wake_line"), 0);
+}
+
+TEST(long_ebb_hail, a_wager_is_won_with_respect_and_the_sesh_let_the_ship_go) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_wager");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    game.vars()["ebb.respect"] = 1;
+    ASSERT_TRUE(game.depart(3, 0));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(game.say("sesh", "I wager I reach the dark before you."));
+    ASSERT_TRUE(game.say("sesh", "Go on"));
+    EXPECT_EQ(game.fighting(), nullptr) << "the bluff holds";
+    EXPECT_EQ(game.var("mod.long-ebb.wagers_won"), 1);
+}
+
+TEST(long_ebb_hail, a_wager_without_respect_is_lost_and_the_skiffs_attack) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_wager_lost");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    ASSERT_TRUE(game.depart(3, 0));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(game.say("sesh", "I wager I reach the dark before you."));
+    ASSERT_TRUE(game.say("sesh", "Go on"));
+    ASSERT_TRUE(game.until(400, [&] { return game.fighting() != nullptr; }));
+    EXPECT_EQ(game.var("species.4.standing"), 14) << "the grievance a lost wager adds";
+}
+
+TEST(long_ebb_hail, the_gauntlet_won_puts_a_wake_line_in_the_hold_and_wrongs_no_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_gauntlet");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    ASSERT_TRUE(game.depart(3, 0));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }))
+        << "left unhailed the skiffs attack";
+    auto* const fight = game.fighting();
+    EXPECT_EQ(ships_of(*fight, 4), 2);
+    EXPECT_EQ(game.held("wake_line"), 0);
+    destroy_fleet(*fight, 4);
+    game.walk->run_ticks(240);
+    ASSERT_TRUE(fight->won());
+    // (Leaving the won cockpit ends the fight, which is when the hold is changed.)
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(60);
+    EXPECT_EQ(game.held("wake_line"), 1) << "the wake line is the gauntlet's wage";
+    EXPECT_EQ(game.var("ebb.skiffs_beaten"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.loan_sesh"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.fought_sesh"), 0) << "the wage is not a wrong";
+}
+
+TEST(long_ebb_hail, the_hammer_comes_on_the_skiffs_circle_and_each_fleet_hits_as_its_people_do) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_hits");
+    ASSERT_TRUE(game.begin());
+    EXPECT_EQ(game.run.host->data().traits(3)->hits, games::combat::hit_effect::breaks);
+    EXPECT_EQ(game.run.host->data().traits(4)->hits, games::combat::hit_effect::upsets);
+    // The hammer ships close on a tug that sits still, until they are at its side.
+    auto screen = game.run.game->make_combat(3, 1, false);
+    auto* const fight = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    ASSERT_NE(fight, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(10);
+    auto gap_to_hammer = [&] {
+        const auto& w = fight->world();
+        int least = 1 << 20;
+        for (int i = 2; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.category == 5 && o.owner == 3 && o.radius > 1000) {
+                const int dx = o.x - w.objects[0].x, dy = o.y - w.objects[0].y,
+                          dz = o.z - w.objects[0].z;
+                least = std::min(least, static_cast<int>(std::sqrt(static_cast<double>(dx) * dx +
+                                                                   static_cast<double>(dy) * dy +
+                                                                   static_cast<double>(dz) * dz)));
+            }
+        }
+        return least;
+    };
+    const int start = gap_to_hammer();
+    game.walk->run_ticks(1500);
+    EXPECT_LT(gap_to_hammer(), start - 500) << "the hammer rams its way in";
+}
+
+TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::ifstream in(game_dir + "/content/cockpit.json");
+    std::ostringstream text;
+    text << in.rdbuf();
+    const auto content = games::supply::read_cockpit_content_json(text.str(), "content/cockpit.json");
+    ASSERT_TRUE(content) << content.error().message;
+    ASSERT_TRUE(content->stars.has_value());
+    EXPECT_GT(content->stars->colours[4], content->stars->colours[0]) << "stars have more than one brightness";
+    EXPECT_NE(content->stars->speeds[8], 0) << "a moving ship pushes the stars";
+    ASSERT_EQ(content->system_names.size(), 5u) << "one name for each of the ship's bays";
+    EXPECT_EQ(content->system_names[0], "Drive");
+    // The stars are drawn: the top corner of the view, where no ship is, is not all black.
+    hail_game game("starspeed_long_ebb_hail_stars");
+    ASSERT_TRUE(game.begin());
+    auto screen = game.run.game->make_combat(2, 0, true);
+    ASSERT_NE(screen.get(), nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(30);
+    const auto& picture = game.walk->picture();
+    int lit = 0;
+    for (int y = 40; y < 300; ++y)
+        for (int x = 160; x < 700; ++x) {
+            const auto* const at =
+                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) * 4];
+            lit += (at[0] | at[1] | at[2]) > 20;
+        }
+    EXPECT_GT(lit, 10) << "stars are drawn in the view";
+}

@@ -11,12 +11,15 @@
 -- its fleet's list: `0x100` is the first, `0x101` the second.
 local ss = starspeed
 
--- The ships' numbers: hull (a ship is gone when it has taken twice its hull), size, speed, how fast it turns.
+-- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the lance does 90 to 270 a hit, a bolt
+-- every 24 to 60 ticks of the 70 a second, so a hammer takes some twenty hits, the sparks and skiffs three to five
+-- each: a fight lasts twenty to sixty seconds), size, speed, how fast it turns. The sizes are those of the models
+-- (`models/fleet.*.json`).
 local ships = {
-  kite = { hull = 500, radius = 500, top_speed = 0, turn_rate = 0x0300, model = 0x100 },
-  hammer = { hull = 1400, radius = 1200, top_speed = 70, turn_rate = 0x0240, model = 0x100 },
-  spark = { hull = 300, radius = 210, top_speed = 130, turn_rate = 0x0700, model = 0x101 },
-  skiff = { hull = 220, radius = 260, top_speed = 140, turn_rate = 0x0900, model = 0x100 },
+  kite = { hull = 600, radius = 750, top_speed = 0, turn_rate = 0x0300, model = 0x100 },
+  hammer = { hull = 2600, radius = 1800, top_speed = 70, turn_rate = 0x0240, model = 0x100 },
+  spark = { hull = 450, radius = 300, top_speed = 130, turn_rate = 0x0700, model = 0x101 },
+  skiff = { hull = 360, radius = 390, top_speed = 140, turn_rate = 0x0900, model = 0x100 },
 }
 
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
@@ -94,8 +97,8 @@ end
 -- The Vellid's kites: two of them, a little way off and a little apart.
 ss.species_maker("ebb_kites", {
   spawn = function(_, _)
-    ship_at("kite", 2, -900, 2600, 250, 0x8000)
-    ship_at("kite", 2, 800, 3000, -200, 0x8000)
+    ship_at("kite", 2, -900, 2000, 250, 0x8000)
+    ship_at("kite", 2, 900, 2400, -200, 0x8000)
   end,
   think = function(_, i, _)
     local s = fight.object(i)
@@ -110,9 +113,9 @@ local hammers = { leader = -1 }
 ss.species_maker("ebb_hammers", {
   spawn = function(_, level)
     hammers.leader = -1
-    if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 3400, 0, 0x8000) end
-    ship_at("spark", 3, -1100, 2900, 300, 0x8000)
-    ship_at("spark", 3, 1100, 2900, -300, 0x8000)
+    if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 3300, 0, 0x8000) end
+    ship_at("spark", 3, -1600, 2600, 300, 0x8000)
+    ship_at("spark", 3, 1600, 2600, -300, 0x8000)
   end,
   think = function(_, i, _)
     local s = fight.object(i)
@@ -168,8 +171,8 @@ ss.species_maker("ebb_skiffs", {
     local count = level >= 1 and 3 or 2
     for k = 1, count do
       local angle = (k - 1) * 0x5555
-      local x = (k == 2 and 1500 or (k == 3 and -1500 or 0))
-      local n = ship_at("skiff", 4, x, 2900 + 200 * (k - 1), 150 * (k - 2), 0x8000)
+      local x = (k == 2 and 1400 or (k == 3 and -1400 or 0))
+      local n = ship_at("skiff", 4, x, 2200 + 200 * (k - 1), 150 * (k - 2), 0x8000)
       fight.object(n).mode = 0
       skiffs.size = skiffs.size + 1
     end

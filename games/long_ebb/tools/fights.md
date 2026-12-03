@@ -24,3 +24,19 @@ The fleets:
   upset the tug's controls with a hit.
 
 A bolt's damage is in points, and the tug's ship rules take a part for each 40 of them.
+
+Meeting a fleet on a journey (all three species are `hailable`):
+
+- The cockpit holds the tug for ten seconds with the fleet in sight. Any key hails it: the fleet's talk opens (the variable
+  `talk.on_journey` makes `ebb:where` give it no place), and its end decides. The talks set `ebb.parley`: 1 is peace (the tug
+  flies on), 2 is an attack. The Sesh's toll is paid with a ballast ice or a loose part, or bluffed with a wager (won with
+  respect or a wake line); the Orrow are answered at their challenge; the Vellid are only left.
+- If no key is pressed the Orrow and (by the attack rule) the Sesh open their fight; the Vellid let the tug go.
+- The gauntlet: once asked for (`ebb.gauntlet`), every leg meets two skiffs, the small size, until they are broken, and they
+  attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
+  (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.
+- Words: `content/fight_words.json` (`hails` for what the cockpit says; the rest is the approach, the demand and the probe's lines).
+- The cockpit's stars and system names are in `content/cockpit.json`. Its panel lights and dark bars are not: the engine's
+  bars table holds bytes (places up to 255), too small for this cockpit's panel, and the lights paint over cells of one colour
+  in the cockpit picture, which the picture does not yet have.
+- The ships of the fleets are drawn one and a half times the size of their models (`ENEMY` in `fight_tables.py`).

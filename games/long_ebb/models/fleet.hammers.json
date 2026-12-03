@@ -3,14 +3,14 @@
   {
    "name": "hammer",
    "file": "hammer.glb",
-   "scale": 24.0,
-   "radius": 1200
+   "scale": 36.0,
+   "radius": 1800
   },
   {
    "name": "spark",
    "file": "spark.glb",
-   "scale": 24.0,
-   "radius": 199
+   "scale": 36.0,
+   "radius": 299
   }
  ]
 }

@@ -1,1 +1,10 @@
-{"picture": "cockpit", "bracket_picture": "hornet_panel", "glow_shades": [64, 66, 68, 70, 72]}
+{
+  "picture": "cockpit",
+  "bracket_picture": "hornet_panel",
+  "stars": {
+    "colours": [4, 7, 10, 13, 16],
+    "speeds": [0, 16, 12, 10, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]
+  },
+  "system_names": ["Drive", "Lance", "Screens", "Power", "Eyes"],
+  "glow_shades": [64, 66, 68, 70, 72]
+}

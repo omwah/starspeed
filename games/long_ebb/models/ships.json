@@ -4,13 +4,13 @@
    "name": "hornet",
    "file": "hornet.glb",
    "scale": 24.0,
-   "radius": 88
+   "radius": 91
   },
   {
    "name": "tug",
    "file": "hornet.glb",
    "scale": 24.0,
-   "radius": 88
+   "radius": 91
   },
   {
    "name": "missile",
@@ -100,7 +100,7 @@
    "name": "hornet_flown",
    "file": "hornet.glb",
    "scale": 24.0,
-   "radius": 88
+   "radius": 91
   },
   {
    "name": "heavy_bolt",

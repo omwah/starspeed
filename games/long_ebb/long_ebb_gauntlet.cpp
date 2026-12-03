@@ -29,7 +29,6 @@ void won(hooks::campaign_view& view, hooks::variable_map& vars, hooks::species_n
     view.cargo().add(wake_line, 1);
     story::note_loan(view, "wake_line");
     vars["ebb.skiffs_beaten"] = 1;
-    vars[paid_variable] = 1;
 }
 
 } // namespace starspeed::games::long_ebb::gauntlet

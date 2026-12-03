@@ -106,6 +106,17 @@ A fight asks these of a species:
 | `fading_ships_hold_target` | true or false | the choice of target stays while the third object is one of its fading ships |
 | `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |
 
+`hailable` (true or false, default false) is read with `never_met_on_journeys`, not by the fight: a fleet of the species met on a
+journey holds the ship in its cockpit for ten seconds, whether it attacks or not, and any key hails it. The hail opens the
+species' conversation with no system to be at (the variable `talk.on_journey` is 1 while it is open); when the talk ends, a
+`hostile` of 2 (set by a talk's actions) opens the fight, anything else lets the ship go on. If the moment passes unused, an
+attacking fleet opens its fight and one that does not attack lets the ship go. What the cockpit says while it waits is in
+`content/fight_words.json` under `hails`, by the species' name: `{"hails": {"sesh": {"closing": "...", "passing": "..."}}}`
+(`closing` for a fleet that attacks, `passing` for one that does not).
+
+A game's species rules may also answer `after_fight(view, vars, species, level)`, run when a fight won against a species
+has been counted and before the species take stock; the originals' answer does nothing.
+
 `starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
 the standing) or by the field's name: `{"starting_record": {"1": 12, "treaty": 1}}`. It is replaced as a whole. A game
 with [its own species' fields](packs.md#species-and-their-fields) names the fields and gives each a value within its range.
