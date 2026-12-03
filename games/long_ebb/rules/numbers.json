@@ -2,6 +2,6 @@
   "tank": 360,
   "craft_store": 6,
   "component_places": 6,
-  "resource_places": 4,
+  "resource_places": 8,
   "starting_pods": 0
 }

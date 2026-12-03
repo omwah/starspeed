@@ -97,7 +97,7 @@ def trade():
     record = {
         "space": [1920, 1080],
         "shape": "square",
-        "tables": ["ship"],
+        "tables": ["ship", "cargo"],
         "values_view": False,
         "pictures": {"sheet": "trade_sheet", "backdrop": "trade_back"},
         "fonts": {"labels": {"name": "body", "index": 1}, "buttons": {"name": "body", "index": 1}},

@@ -104,26 +104,26 @@
     },
     {
       "id": "tide_chart",
-      "family": "ship",
-      "kind": "fitted",
+      "family": "cargo",
+      "kind": "carried",
       "name": "Tide chart"
     },
     {
       "id": "keel_weld",
-      "family": "ship",
-      "kind": "fitted",
+      "family": "cargo",
+      "kind": "carried",
       "name": "Keel weld"
     },
     {
       "id": "wake_line",
-      "family": "ship",
-      "kind": "fitted",
+      "family": "cargo",
+      "kind": "carried",
       "name": "Wake line"
     },
     {
       "id": "ballast_ice",
-      "family": "ship",
-      "kind": "fitted",
+      "family": "cargo",
+      "kind": "carried",
       "name": "Ballast ice"
     }
   ]

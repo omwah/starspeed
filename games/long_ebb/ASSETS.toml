@@ -249,14 +249,14 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "8e1c6c1a195b2f4032ae9f79c793c70ab555455d77085aff1cc9c6753653c58d"
+sha256 = "53cd839c54625e21568ad3cc406bb8cf1fd1549ac1838f7ef1a3154dbd6a23ad"
 licence = "CC0-1.0"
 
 [[file]]
 path = "layouts/trade.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "355d4f49d30208e2311d8612292f4d18107d5764409d8ee90521cac4f30de24a"
+sha256 = "5695707ae98be2d69214dad8d03ea4d1ac6955f9acbbebbc6baa6bdbe8f4c5b7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -576,13 +576,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/items.json"
 generator = "hand-written"
-sha256 = "64fdfacaefbe146d467504ddb52014191afe2c0364138ae8f249870cd46498f4"
+sha256 = "1fe70f3faf60fc1fb9dbfec792d33dec2c237cea624bc51c3261fc4c7445ccc7"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rules/numbers.json"
 generator = "hand-written"
-sha256 = "2e1beca4892034345e58f827732e85c3ac479f140d0f4f29a3fd92c18493144e"
+sha256 = "29efc0d44c1bfd34564adebd48cd4f29f9e29f0ac466eed4e5d216cf9abb0cbb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -774,7 +774,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "talk_prices.json"
 generator = "hand-written"
-sha256 = "e1797d445711f17d5a81e72a2f9366c30ebde0560ba28a4ec54bdfc872495df1"
+sha256 = "c9f5f6de1cac0f202741653b414241495f7a4f4738414062a011ce2ffb18e8ec"
 licence = "CC0-1.0"
 
 [[file]]
@@ -786,7 +786,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "7e7b95326ba1352140640f2987d2fbb5d5ee55998dd6a08fe323a4ab0952b40b"
+sha256 = "020ba23c7b6af9b7c7725833c23060bc71d2986b5c2cddb1f3007e4a48e6bae4"
 licence = "MIT"
 
 [[file]]
@@ -912,7 +912,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "2c0f19989849fca8e91361aaf316a030b5bfca9d87e2c358deb0bb1a8d511430"
+sha256 = "0e614b49366c126a663e839efccb4fa596edd3d54985e6fbb21d9f4361dcb522"
 licence = "MIT"
 
 [[file]]
@@ -1017,7 +1017,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "62a90712d8e461b59939219ff01e790c136f6f8f51b4bd787735c7b3300a52fc"
+sha256 = "f1d92db7d55650744536d5e2ddddbdf42ceb1c24cc7ee05f45a6c221f27387f8"
 licence = "MIT"
 
 [[file]]

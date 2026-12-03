@@ -5,27 +5,30 @@
     "tide_chart": 9
    },
    "buys": {
-    "star_compass": 10,
-    "range_eye": 8
-   }
+    "star_compass": 5,
+    "range_eye": 5
+   },
+   "one_table": true
   },
   "orrow_weld": {
    "sells": {
     "keel_weld": 9
    },
    "buys": {
-    "lance_emitter": 8,
-    "lance_lens": 6
-   }
+    "lance_emitter": 4,
+    "lance_lens": 3
+   },
+   "one_table": true
   },
   "sesh_wake": {
    "sells": {
     "wake_line": 7
    },
    "buys": {
-    "spin_coil": 6,
-    "thrust_bell": 6
-   }
+    "spin_coil": 3,
+    "thrust_bell": 3
+   },
+   "one_table": true
   }
  }
 }
