@@ -24,6 +24,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tal
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hail_test.cpp) # a fleet met on a journey: hail, pay, bluff, fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)

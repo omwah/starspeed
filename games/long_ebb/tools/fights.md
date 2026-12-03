@@ -40,3 +40,20 @@ Meeting a fleet on a journey (all three species are `hailable`):
   bars table holds bytes (places up to 255), too small for this cockpit's panel, and the lights paint over cells of one colour
   in the cockpit picture, which the picture does not yet have.
 - The ships of the fleets are drawn one and a half times the size of their models (`ENEMY` in `fight_tables.py`).
+
+How long a fight lasts (flown by `tests/long_ebb_pacing_test.cpp`, which steers the starting tug through the real cockpit
+with the keys: it stands still, turns to the ship nearest its sights, leads it and fires; the seed sets its reaction
+time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the table written there):
+
+| Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
+|---|---|---|---|
+| two sparks (the Orrow's small size) | 20 to 22 | 2 | they stop 1000 units short and fire now and then |
+| hammer and two sparks | 36 | 4 (up to 6) | the hammer closes on the tug and bumps it; the hard one |
+| two skiffs (the gauntlet) | 24 to 39 | 1 | they dart in one at a time and run when the first is lost |
+| three skiffs | 26 to 41 | 2 to 4 | the nuisance: their hits upset the controls |
+| kites | none | none | they never fire, and a fight cannot be opened against them |
+
+The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in
+`scripts/fights.lua`, and `gun_life_ticks` (how far the tug's gun carries), `heavy_hit` (the least damage that hurts a big
+hull: the bare gun's 90 is enough) and `player_struck_radius` (how big the tug is to a bolt) in `rules/fight.json`. An enemy
+bolt keeps its owner's side alive, so a fight is not over until the last one has flown its life: keep it under four seconds.
