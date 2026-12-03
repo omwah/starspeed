@@ -61,9 +61,28 @@ protected:
             stop_for_inherited_rule()(service_);
     }
 
+    /// Called first by a rule that has a refusal to give instead of an answer (a fight's rules, a
+    /// page): in a game with its own rules that has not replaced it, writes once, naming the
+    /// service, that the rule is refused; the caller then gives its refusal (no rules, no page) and
+    /// the game goes on. False for the originals' own games.
+    bool refuses() const {
+        if (!own_rules_)
+            return false;
+        if (!told_) {
+            told_ = true;
+            std::fprintf(stderr,
+                         "warning: the game has its own rules, but has not replaced the rule "
+                         "\"%.*s\" of the original games; it is refused (nothing is shown or "
+                         "fought) wherever the game reaches it\n",
+                         static_cast<int>(service_.size()), service_.data());
+        }
+        return true;
+    }
+
 private:
     std::string_view service_;
     bool own_rules_;
+    mutable bool told_ = false;
 };
 
 class original_travel_rules final : public hooks::travel_rules, public original_rule {
@@ -190,7 +209,8 @@ public:
         : original_rule("fight_rules", own_rules), makers_(std::move(makers)) {}
     std::shared_ptr<const combat::enemy_species>
     species(hooks::species_number number, const hooks::fight_data& data) const override {
-        reached();
+        if (refuses())
+            return nullptr; // (the fight does not open: the player stays where the journey was)
         const auto* traits = data.traits ? data.traits(number) : nullptr;
         if (!traits || traits->fight.empty())
             return nullptr;
@@ -405,13 +425,15 @@ class original_game_pages final : public hooks::game_pages, public original_rule
 public:
     explicit original_game_pages(bool own_rules = false) : original_rule("game_pages", own_rules) {}
     std::unique_ptr<ui::screen> status_page(hooks::campaign_view& view) override {
-        reached();
+        if (refuses())
+            return nullptr;
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_status_page() : nullptr;
     }
     std::unique_ptr<ui::screen> ending(hooks::campaign_view& view,
                                        const hooks::ending_outcome& outcome) override {
-        reached();
+        if (refuses())
+            return nullptr;
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_ending(outcome) : nullptr;
     }

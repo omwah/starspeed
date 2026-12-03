@@ -569,6 +569,22 @@ TEST(own_rules, a_rule_of_the_originals_that_is_reached_stops_the_program_naming
               "mining_rules");
 }
 
+TEST(own_rules, a_fights_rules_and_the_pages_of_the_originals_are_refused_not_a_stop) {
+    throwing_stop stop;
+    const auto services = common::default_rules({}, nullptr, nullptr, true);
+    // No rules for the species and no page: the caller shows nothing, and the program goes on.
+    const combat::stats_book book;
+    const std::map<std::string, core::byte_vector> files;
+    const hooks::fight_data data{book, files, [](int) { return nullptr; }};
+    std::shared_ptr<const combat::enemy_species> rules;
+    EXPECT_EQ(
+        reached([&] { rules = ext::service_ref<hooks::fight_rules>(*services)->species(3, data); }),
+        "");
+    EXPECT_EQ(rules, nullptr);
+    const auto listed = common::inherited_rules(*services);
+    EXPECT_NE(std::find(listed.begin(), listed.end(), "fight_rules"), listed.end());
+}
+
 TEST(own_rules, a_module_that_replaces_a_rule_never_reaches_the_original) {
     throwing_stop stop;
     const auto services = common::default_rules(
