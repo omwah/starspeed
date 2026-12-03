@@ -92,3 +92,39 @@ inputs = ["tools/ships_colours.json"]
 seed = 0
 sha256 = "d5851d94957b88a5b6ef03ef599f3b23979551374ae532b1e82e3ea5d65c66cd"
 licence = "CC0-1.0"
+
+[[file]]
+path = "models/ships.json"
+generator = "tools/fight_tables.py"
+command = "python3 tools/fight_tables.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "a6687269c29ef1cb8d89dd1b3d40c1f0ffc8d0a1886ce947b108bfce9980c641"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.kites.json"
+generator = "tools/fight_tables.py"
+command = "python3 tools/fight_tables.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "6d380e0ea131662adfa182105ba985b6a032867ad7f7da7036e2610fbf5867f8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.hammers.json"
+generator = "tools/fight_tables.py"
+command = "python3 tools/fight_tables.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "c5f65c85c2851a78b78ff2f78d0e33d74ed6446f5e1935055b37dc22a6037255"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.skiffs.json"
+generator = "tools/fight_tables.py"
+command = "python3 tools/fight_tables.py"
+inputs = ["tools/ships_colours.json"]
+seed = 0
+sha256 = "d511e10f8b4ee5605fe68f3230ac1d77d5030a5ddae27649a702ebf917fd5cf7"
+licence = "CC0-1.0"

@@ -328,7 +328,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "77214c39cb722da2358732751f4f72d3260f28677c16d1b525dca91bc59097d0"
+sha256 = "fce050093ee3276fbf8b3af0fc986cbb3ecd4a5de69578dc03e5e7a8d2840e06"
 licence = "CC0-1.0"
 
 [[file]]
@@ -437,7 +437,8 @@ licence = "CC0-1.0"
 path = "models/fleet.hammers.json"
 generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
-inputs = ["content/ships.json"]
+inputs = ["tools/ships_colours.json"]
+seed = 0
 sha256 = "c5f65c85c2851a78b78ff2f78d0e33d74ed6446f5e1935055b37dc22a6037255"
 licence = "CC0-1.0"
 
@@ -445,7 +446,8 @@ licence = "CC0-1.0"
 path = "models/fleet.kites.json"
 generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
-inputs = ["content/ships.json"]
+inputs = ["tools/ships_colours.json"]
+seed = 0
 sha256 = "6d380e0ea131662adfa182105ba985b6a032867ad7f7da7036e2610fbf5867f8"
 licence = "CC0-1.0"
 
@@ -453,7 +455,8 @@ licence = "CC0-1.0"
 path = "models/fleet.skiffs.json"
 generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
-inputs = ["content/ships.json"]
+inputs = ["tools/ships_colours.json"]
+seed = 0
 sha256 = "d511e10f8b4ee5605fe68f3230ac1d77d5030a5ddae27649a702ebf917fd5cf7"
 licence = "CC0-1.0"
 
@@ -515,7 +518,8 @@ licence = "CC0-1.0"
 path = "models/ships.json"
 generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
-inputs = ["content/ships.json"]
+inputs = ["tools/ships_colours.json"]
+seed = 0
 sha256 = "a6687269c29ef1cb8d89dd1b3d40c1f0ffc8d0a1886ce947b108bfce9980c641"
 licence = "CC0-1.0"
 
@@ -1196,7 +1200,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/models_ledger.py"
 generator = "hand-written"
-sha256 = "4e1c70bd512db5345cb9ad972b9e60715248b895431722aa9f127dc879fae28c"
+sha256 = "c9c19e32a81ee2975a9c675e464d5a531cd907bf9cbfd58bf880fd4dc0fba9b4"
 licence = "MIT"
 
 [[file]]
