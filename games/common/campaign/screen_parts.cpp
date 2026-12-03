@@ -3,6 +3,7 @@
 #include "games/common/campaign/ending_text.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -63,15 +64,42 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
         return core::fail(core::errc::invalid,
                           "the ending's fonts '" + layout.fonts + "' are too few for its layout");
     parts.fonts = std::move(*fonts);
-    // (The planet is cut from the picture: the cut must lie in it.)
-    const auto& cut = layout.planet;
-    if (cut.cut_x < 0 || cut.cut_y < 0 || cut.width < 0 || cut.height < 0 ||
-        cut.cut_x + cut.width > parts.picture->width ||
-        cut.cut_y + cut.height > parts.picture->height || !parts.picture->valid() ||
-        parts.picture->format != content::pixel_format::indexed8)
+    // (The planet is cut from the picture: the cut must lie in it, and so must each outcome's own.)
+    if (!parts.picture->valid() || parts.picture->format != content::pixel_format::indexed8)
         return core::fail(core::errc::invalid,
                           "the ending's planet is not cut from inside its picture");
+    const auto inside = [&](int x, int y, int width, int height) {
+        return x >= 0 && y >= 0 && width >= 0 && height >= 0 && x + width <= parts.picture->width &&
+               y + height <= parts.picture->height;
+    };
+    const auto& cut = layout.planet;
+    if (!inside(cut.cut_x, cut.cut_y, cut.width, cut.height))
+        return core::fail(core::errc::invalid,
+                          "the ending's planet is not cut from inside its picture");
+    for (std::size_t o = 0; o < layout.outcomes.size(); ++o)
+        if (const auto& own = layout.outcomes[o].cut;
+            own && !inside((*own)[0], (*own)[1], (*own)[2], (*own)[3]))
+            return core::fail(core::errc::invalid, "the ending's outcome " + std::to_string(o) +
+                                                       " is not cut from inside its picture");
     return parts;
+}
+
+content::image ending_planet_of(const content::image& picture, const ending_layout& layout,
+                                int variant) {
+    std::array<int, 4> cut{layout.planet.cut_x, layout.planet.cut_y, layout.planet.width,
+                           layout.planet.height};
+    if (variant >= 0 && static_cast<std::size_t>(variant) < layout.outcomes.size())
+        if (const auto& own = layout.outcomes[static_cast<std::size_t>(variant)].cut)
+            cut = *own;
+    content::image planet;
+    planet.width = cut[2], planet.height = cut[3];
+    planet.pixels.resize(static_cast<std::size_t>(planet.width) *
+                         static_cast<std::size_t>(planet.height));
+    for (int y = 0; y < planet.height; ++y)
+        for (int x = 0; x < planet.width; ++x)
+            planet.pixels[static_cast<std::size_t>(y * planet.width + x)] =
+                picture.pixels[static_cast<std::size_t>((cut[1] + y) * picture.width + cut[0] + x)];
+    return planet;
 }
 
 } // namespace starspeed::games::common

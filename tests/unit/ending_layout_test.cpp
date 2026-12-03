@@ -165,8 +165,12 @@ struct run {
     games::session session{block_font(), games::ui::default_bindings()};
     ending_screen* screen = nullptr;
 
-    explicit run(const ending_layout& l, core::shared_rng chance = core::shared_rng(7)) {
-        auto made = std::make_unique<ending_screen>(assets_for(l), std::move(chance));
+    explicit run(const ending_layout& l, core::shared_rng chance = core::shared_rng(7))
+        : run(assets_for(l), std::move(chance)) {}
+    /// The ending made from `a`.
+    run(ending_screen::assets a, core::shared_rng chance) {
+        const auto l = a.layout;
+        auto made = std::make_unique<ending_screen>(std::move(a), std::move(chance));
         screen = made.get();
         session.screens().push(std::make_unique<ending_screen>(assets_for(l), core::shared_rng(1)));
         session.screens().push(std::move(made));
@@ -507,7 +511,14 @@ TEST(ending_layout, the_schema_names_the_keys_the_reader_knows) {
         return out;
     };
     const auto record = original_json();
-    EXPECT_EQ(keys(schema["properties"]), keys(record));
+    // (The page's heading and ground are a record's to give or not: the originals have neither.)
+    auto top = keys(record);
+    top.insert("page_heading"), top.insert("page_panel");
+    EXPECT_EQ(keys(schema["properties"]), top);
+    EXPECT_EQ(keys(schema["properties"]["page_panel"]["properties"]),
+              (std::set<std::string>{"rect", "colour", "edge", "foot"}));
+    EXPECT_EQ(keys(schema["properties"]["outcomes"]["items"]["oneOf"][1]["properties"]),
+              (std::set<std::string>{"name", "passes", "paragraphs", "prompt", "scene", "cut"}));
     EXPECT_EQ(keys(schema["properties"]["stars"]["properties"]), keys(record["stars"]));
     EXPECT_EQ(keys(schema["properties"]["planet"]["properties"]), keys(record["planet"]));
     EXPECT_EQ(keys(schema["$defs"]["text"]["properties"]), keys(record["page"]));
@@ -571,6 +582,7 @@ public:
     bool picture_ = true, layout_ = true, words_ = true, scene_ = true;
     int fonts_ = 9;           ///< how many fonts the record's fonts are (the original asks for 9)
     int picture_width_ = 320; ///< the picture's width (the planet is cut from it)
+    std::optional<std::array<int, 4>> own_cut_; ///< the last outcome's own cut, if it has one
     std::size_t program_words_ = common::ending_words::program_count;
 
     const content::string_table& strings() const override { return strings_; }
@@ -582,6 +594,8 @@ public:
     const supply::ending_content& ending() const override {
         ending_.picture = picture_ ? "planet" : "";
         ending_.layout = layout_ ? std::optional(original()) : std::nullopt;
+        if (ending_.layout && own_cut_)
+            ending_.layout->outcomes.back().cut = own_cut_;
         ending_.words.assign(program_words_, "WORD");
         return ending_;
     }
@@ -674,6 +688,198 @@ TEST(ending_layout, the_catalogue_offers_the_ending_only_if_it_could_be_made) {
     ASSERT_TRUE(parts) << parts.error().message;
     EXPECT_EQ(parts->fonts.size(), 9u);
     EXPECT_EQ(parts->picture->width, 320);
+}
+
+// --------------------------------------------------------------- the page's heading and ground
+
+TEST(ending_layout, a_page_has_a_heading_and_a_ground_only_where_the_record_gives_them) {
+    const auto plain = common::read_ending_layout(original_json().dump(), "layouts/ending.json");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->page_heading);
+    EXPECT_FALSE(plain->page_panel);
+    auto in = original_json();
+    in["page_heading"] = {30, 8};
+    in["page_panel"] = {{"rect", {10, 4, 200, 150}}, {"colour", 3}, {"edge", 2}};
+    const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->page_heading && read->page_panel);
+    EXPECT_EQ(*read->page_heading, (ending_layout::place{30, 8}));
+    EXPECT_EQ(*read->page_panel, (ending_layout::ground{10, 4, 200, 150, 3, 2, -1}));
+    in["page_panel"].erase("edge");
+    in["page_panel"]["foot"] = 6;
+    const auto bare = common::read_ending_layout(in.dump(), "layouts/ending.json");
+    ASSERT_TRUE(bare) << bare.error().message;
+    EXPECT_EQ(bare->page_panel->edge, 0) << "a ground without an edge has no frame";
+    EXPECT_EQ(bare->page_panel->foot, 6);
+    // What is wrong is refused, naming the file and the place.
+    const auto refused = [&](const char* pointer, const nlohmann::json& value) {
+        auto bad = in;
+        bad[nlohmann::json::json_pointer(pointer)] = value;
+        const auto got = common::read_ending_layout(bad.dump(), "layouts/ending.json");
+        return got ? std::string() : got.error().message;
+    };
+    const auto has = [](const std::string& text, const char* part) {
+        return text.find(part) != std::string::npos;
+    };
+    EXPECT_TRUE(has(refused("/page_heading", nlohmann::json::array({1})),
+                    "layouts/ending.json: 'page_heading' must be 2 whole numbers"));
+    EXPECT_TRUE(has(refused("/page_panel/rect", nlohmann::json::array({0, 0, 0, 5})),
+                    "page_panel: 'rect' must be at least a unit across and down"));
+    EXPECT_TRUE(has(refused("/page_panel/colour", 256),
+                    "page_panel: 'colour' must be a whole number from 0 to 255"));
+    EXPECT_TRUE(has(refused("/page_panel/edge", 17),
+                    "page_panel: 'edge' must be a whole number from 0 to 16"));
+    EXPECT_TRUE(has(refused("/page_panel/foot", -1),
+                    "page_panel: 'foot' must be a whole number from 0 to 4096"));
+    EXPECT_TRUE(
+        has(refused("/page_panel/shade", 1), "page_panel: there is nothing called 'shade'"));
+    auto no_colour = in;
+    no_colour["page_panel"].erase("colour");
+    EXPECT_FALSE(common::read_ending_layout(no_colour.dump(), "layouts/ending.json"));
+}
+
+TEST(ending_layout, the_page_is_drawn_on_its_ground_under_its_heading) {
+    auto l = moved();
+    l.page_heading = ending_layout::place{40, 12};
+    l.page_panel = ending_layout::ground{8, 6, 300, 180, 33, 2, -1};
+    run with(l), without(moved());
+    render::indexed_renderer r;
+    const int width = 320;
+    const auto at = [&](const content::image& image, int x, int y) {
+        return image.pixels[static_cast<std::size_t>(y * width + x)];
+    };
+    // Over the scene there is neither.
+    {
+        const auto& image = with.drawn(r);
+        EXPECT_FALSE(bounds(image.pixels, width, 33));
+    }
+    ASSERT_TRUE(with.until(phase::page_wait));
+    ASSERT_TRUE(without.until(phase::page_wait));
+    {
+        const auto& image = with.drawn(r);
+        // The ground fills its rectangle, inside a frame two units wide in the words' colour.
+        const auto ground = bounds(image.pixels, width, 33);
+        ASSERT_TRUE(ground);
+        EXPECT_EQ(ground->left, 8 + 2);
+        EXPECT_EQ(ground->top, 6 + 2);
+        EXPECT_EQ(ground->right, 8 + 300 - 1 - 2);
+        EXPECT_EQ(ground->bottom, 6 + 180 - 1 - 2);
+        for (const auto& [x, y] : {std::pair{8, 6}, std::pair{9, 100}, std::pair{307, 185},
+                                   std::pair{150, 7}, std::pair{150, 184}, std::pair{306, 50}})
+            EXPECT_EQ(at(image, x, y), 77) << "the frame at " << x << "," << y;
+        EXPECT_NE(at(image, 7, 100), 77);
+        EXPECT_NE(at(image, 308, 100), 77);
+        EXPECT_NE(at(image, 150, 5), 77);
+        EXPECT_NE(at(image, 150, 186), 77);
+        // The heading: the title's four letters, from its place.
+        for (int x = 40; x < 40 + 16; ++x)
+            for (int y = 12; y < 12 + 5; ++y)
+                EXPECT_EQ(at(image, x, y), 77) << x << "," << y;
+        EXPECT_EQ(at(image, 39, 12), 33);
+        EXPECT_EQ(at(image, 56, 12), 33);
+        EXPECT_EQ(at(image, 40, 11), 33);
+        // The words lie on the ground, where the record puts the page.
+        EXPECT_EQ(at(image, 17, 23), 77);
+        EXPECT_EQ(at(image, 16, 23), 33);
+    }
+    {
+        // A record without them draws the page as it was: no ground, no heading.
+        const auto& image = without.drawn(r);
+        EXPECT_FALSE(bounds(image.pixels, width, 33));
+        EXPECT_NE(at(image, 40, 12), 77);
+        const auto words = bounds(image.pixels, width, 77);
+        ASSERT_TRUE(words);
+        EXPECT_EQ(words->left, 17);
+        EXPECT_EQ(words->top, 23);
+    }
+    // A page with no title has no heading.
+    {
+        auto a = assets_for(l);
+        a.page.closing_title.clear();
+        run untitled(std::move(a), core::shared_rng(7));
+        ASSERT_TRUE(untitled.until(phase::page_wait));
+        const auto& image = untitled.drawn(r);
+        EXPECT_EQ(at(image, 40, 12), 33);
+        EXPECT_EQ(at(image, 17, 23), 77);
+    }
+    // A ground with a foot ends that far under the page's last line: the page is at row 23, and
+    // its four lines and two blank ones are 5 units each, so the last line ends before row 53.
+    {
+        auto footed = l;
+        footed.page_panel->foot = 4;
+        run shorter(footed);
+        ASSERT_TRUE(shorter.until(phase::page_wait));
+        ASSERT_EQ(shorter.screen->lines().size(), 4u);
+        const auto& image = shorter.drawn(r);
+        const auto ground = bounds(image.pixels, width, 33);
+        ASSERT_TRUE(ground);
+        EXPECT_EQ(ground->top, 6 + 2);
+        EXPECT_EQ(ground->bottom, 53 + 4 - 1 - 2);
+        EXPECT_EQ(at(image, 150, 53 + 4 - 1), 77) << "the frame's foot";
+        EXPECT_NE(at(image, 150, 53 + 4), 77);
+        // ... but never under its own bottom.
+        footed.page_panel->foot = 4000;
+        run tall(footed);
+        ASSERT_TRUE(tall.until(phase::page_wait));
+        const auto whole = bounds(tall.drawn(r).pixels, width, 33);
+        ASSERT_TRUE(whole);
+        EXPECT_EQ(whole->bottom, 6 + 180 - 1 - 2);
+    }
+    // Once the page is gone, so are they.
+    with.session.tap("key:return");
+    ASSERT_TRUE(with.until(phase::planet_in));
+    EXPECT_FALSE(bounds(with.drawn(r).pixels, width, 33));
+}
+
+TEST(ending_layout, an_outcome_with_a_cut_of_its_own_rises_instead_of_the_planet) {
+    auto in = original_json();
+    in["outcomes"][1]["cut"] = {2, 1, 3, 2};
+    const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->outcomes[0].cut);
+    ASSERT_TRUE(read->outcomes[1].cut);
+    EXPECT_EQ(*read->outcomes[1].cut, (std::array<int, 4>{2, 1, 3, 2}));
+    in["outcomes"][1]["cut"] = {2, 1, 0, 2};
+    const auto none = common::read_ending_layout(in.dump(), "layouts/ending.json");
+    ASSERT_FALSE(none);
+    EXPECT_NE(none.error().message.find("outcome 1: 'cut' must be at least a unit"),
+              std::string::npos)
+        << none.error().message;
+    in["outcomes"][1]["cut"] = {2, 1, 3};
+    EXPECT_FALSE(common::read_ending_layout(in.dump(), "layouts/ending.json"));
+
+    // A picture whose every unit says where it is: 10 across, 6 down.
+    content::image picture;
+    picture.width = 10, picture.height = 6;
+    for (int i = 0; i < 60; ++i)
+        picture.pixels.push_back(static_cast<std::uint8_t>(i + 1));
+    auto l = original();
+    l.planet.cut_x = 1, l.planet.cut_y = 0, l.planet.width = 4, l.planet.height = 5;
+    l.outcomes[1].cut = std::array<int, 4>{2, 1, 3, 2};
+    const auto planet = common::ending_planet_of(picture, l, 0);
+    EXPECT_EQ(planet.width, 4);
+    EXPECT_EQ(planet.height, 5);
+    EXPECT_EQ(planet.pixels.front(), 2);
+    EXPECT_EQ(planet.pixels.back(), 4 * 10 + 4 + 1);
+    const auto own = common::ending_planet_of(picture, l, 1);
+    EXPECT_EQ(own.width, 3);
+    EXPECT_EQ(own.height, 2);
+    EXPECT_EQ(own.pixels, (std::vector<std::uint8_t>{13, 14, 15, 23, 24, 25}));
+    EXPECT_EQ(common::ending_planet_of(picture, l, 7).width, 4) << "past the list: the planet's";
+
+    // The catalogue does not offer an ending one of whose outcomes is cut from outside its picture.
+    ending_parts fits;
+    fits.own_cut_ = std::array<int, 4>{300, 190, 20, 10};
+    EXPECT_TRUE(common::ending_parts_of(fits));
+    EXPECT_TRUE(pack::content_makes(fits, "ending"));
+    ending_parts outside;
+    outside.own_cut_ = std::array<int, 4>{300, 190, 21, 10};
+    const auto parts = common::ending_parts_of(outside);
+    ASSERT_FALSE(parts);
+    EXPECT_NE(parts.error().message.find("outcome 2 is not cut from inside its picture"),
+              std::string::npos)
+        << parts.error().message;
+    EXPECT_FALSE(pack::content_makes(outside, "ending"));
 }
 
 // ------------------------------------------------------------------- outcomes declared by name

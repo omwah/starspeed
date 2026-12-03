@@ -474,9 +474,33 @@ void ending_screen::draw(ui::screen_context& ctx) {
         r.draw_text({}, assets_.font, style, l.closing_line.x, l.closing_line.y,
                     assets_.page.closing_line);
     }
-    if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out)
+    if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out) {
+        if (l.page_panel) {
+            // The ground the words are read on, and its frame in their colour.
+            const auto& g = *l.page_panel;
+            // (With a foot, it ends that far under the last line, if that is above its bottom.)
+            int height = g.height;
+            if (g.foot >= 0 && !line_y_.empty())
+                height = std::clamp(l.page.at.y + line_y_.back() + assets_.font.rows_in_units() +
+                                        g.foot - g.y,
+                                    1, g.height);
+            r.fill_rect({}, {static_cast<render::color_index>(g.colour)},
+                        {g.x, g.y, g.width, height});
+            const int e = std::min({g.edge, g.width / 2, height / 2});
+            if (e > 0) {
+                const render::pen ink{style.fg};
+                r.fill_rect({}, ink, {g.x, g.y, g.width, e});
+                r.fill_rect({}, ink, {g.x, g.y + height - e, g.width, e});
+                r.fill_rect({}, ink, {g.x, g.y + e, e, height - 2 * e});
+                r.fill_rect({}, ink, {g.x + g.width - e, g.y + e, e, height - 2 * e});
+            }
+        }
+        if (l.page_heading && !assets_.page.closing_title.empty())
+            r.draw_text({}, assets_.title_font, style, l.page_heading->x, l.page_heading->y,
+                        assets_.page.closing_title);
         for (std::size_t i = 0; i < lines_.size(); ++i)
             r.draw_text({}, assets_.font, style, l.page.at.x, l.page.at.y + line_y_[i], lines_[i]);
+    }
 }
 
 } // namespace starspeed::games::common

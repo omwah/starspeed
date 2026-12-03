@@ -154,7 +154,6 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     }
     const auto& pic = parts->picture;
     const auto* const fonts = &parts->fonts;
-    const auto& cut = layout.planet;
     ending_screen::assets a;
     a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)
@@ -166,12 +165,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
         for (int i = pic->pal_first; i <= pic->pal_last && i < 256; ++i)
             a.palette_picture.pal->colors[static_cast<std::size_t>(i)] =
                 pic->pal->colors[static_cast<std::size_t>(i)];
-    a.planet.width = cut.width, a.planet.height = cut.height;
-    a.planet.pixels.resize(static_cast<std::size_t>(a.planet.width * a.planet.height));
-    for (int y = 0; y < a.planet.height; ++y)
-        for (int x = 0; x < a.planet.width; ++x)
-            a.planet.pixels[static_cast<std::size_t>(y * a.planet.width + x)] =
-                pic->pixels[static_cast<std::size_t>((cut.cut_y + y) * pic->width + cut.cut_x + x)];
+    a.planet = ending_planet_of(*pic, layout, variant);
     a.font = (*fonts)[static_cast<std::size_t>(layout.text_font)];
     a.title_font = (*fonts)[static_cast<std::size_t>(layout.title_font)];
     if (!page.closing_scene.empty())

@@ -37,6 +37,8 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `page` | the page of the outcome: the top left of its first line (`at`), and the `width` its lines are broken to fit |
 | `narration` | the same for the words set over the scene (a game whose page has none ignores it) |
 | `closing_title`, `closing_line` | the top left of the closing words, where a game has them |
+| `page_heading` | optional: the top left of the page's heading, which is the outcome's closing title in the title's font; without it, or for a page with no title, there is no heading |
+| `page_panel` | optional: a ground under the page for its words to be read on. `rect` (x, y, width, height) is filled with the palette entry `colour`, and a frame `edge` units wide (0 to 16, default 0: none) is drawn inside it in the words' colour, so it fades in and out with them. With `foot` (0 to 4096) it ends that many units under the page's last line, where that is above the bottom of `rect`, so a short page has a short ground. It is there only while the page is |
 | `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
 | `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from |
 | `fades` | the colour fades (1 to 64): while one runs, the last entry of its `colours` goes from `from` to `to` in 64 steps, and the entries between its first and last are a gradient |
@@ -48,7 +50,7 @@ An outcome is two lists of fades (the original games' three are written so), or 
 
     {"name": "stranded", "passes": [[0], [1]],
      "paragraphs": ["The ship is lost.", "You are home, and it is over."], "prompt": "Press a key",
-     "scene": "stranded"}
+     "scene": "stranded", "cut": [0, 200, 238, 198]}
 
 `passes` is needed. `name` (a plain name, unique) is what a game's rules or a talk ask the outcome by: the rules'
 `ending_outcome` carries `name` (an outcome with no name is asked for by its number, `variant`, kept within the list),
@@ -56,13 +58,15 @@ and a talk that ends the game says `{"follow_up": "ending", "follow_args": {"out
 name the record does not declare is refused when it is asked for, and the ending is not shown. `paragraphs` (1 to 32,
 of at most 1000 bytes) is the page of its words, and `prompt` the line that asks for a key; an outcome without them has
 the page the game's rules make for it (the original games', their sentence plan). `scene` is the animation it plays
-instead of the ending's own; without it the ending's own plays. The original games declare `foothold`, `safe_haven`
-and `supremacy`.
+instead of the ending's own; without it the ending's own plays. `cut` (x, y, width, height) is its own part of the
+ending's picture, which rises in the planet's place and along the planet's path; without it the planet's `cut` does.
+It must lie in the picture, or the ending is not offered. The original games declare `foothold`, `safe_haven` and
+`supremacy`.
 
 A game with `own_rules` must declare each outcome as an object with a `name`: it may not inherit the original games'
 three, which are numbered.
 
-Every key is needed but `shape` and `stars.spread`. A key the record does not have, a value of another kind or out
+Every key is needed but `shape`, `stars.spread`, `page_heading` and `page_panel`. A key the record does not have, a value of another kind or out
 of range, a planet that does not rise, or an outcome that names a fade not in the list stops the launcher, which names
 the file and the place in it.
 

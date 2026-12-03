@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,9 @@ struct ending_outcome_record {
     std::vector<std::string> paragraphs; ///< its page, a paragraph to each (none: the game's rules)
     std::string prompt;                  ///< the line that asks for a key, with the page
     std::string scene;                   ///< the animation it plays (empty: the ending's own)
+    /// Its own part of the ending's picture to rise instead of the planet's `cut` (x, y, width and
+    /// height; none: the planet's).
+    std::optional<std::array<int, 4>> cut;
 
     friend bool operator==(const ending_outcome_record&, const ending_outcome_record&) = default;
 };
@@ -65,6 +69,18 @@ struct ending_layout {
         friend bool operator==(const planet_path&, const planet_path&) = default;
     };
 
+    /// A ground painted under the page's words for them to be read on: `colour` fills it, and a
+    /// frame `edge` units wide (0 for none) is drawn inside it in the words' colour, fading with
+    /// them. With a `foot` (0 or more; -1 for none) it ends that many units under the page's last
+    /// line, where that is above its own bottom: a short page has a short ground.
+    struct ground {
+        int x = 0, y = 0, width = 0, height = 0;
+        int colour = 0;
+        int edge = 0;
+        int foot = -1;
+        friend bool operator==(const ground&, const ground&) = default;
+    };
+
     core::layout_space space;
     int text_colour = 0;               ///< the palette entry the words are drawn in
     std::array<int, 3> text_shade{};   ///< its colour once faded in (VGA 6-bit values)
@@ -74,6 +90,10 @@ struct ending_layout {
     place scene;                ///< where the corner of the scenes' pictures goes
     text_block page, narration; ///< the page of the outcome; the words over the scene
     place closing_title, closing_line;
+    /// Where the outcome's title heads its page, in the title's font (none: the page has no
+    /// heading), and the ground under the page (none: the words lie on the scene).
+    std::optional<place> page_heading;
+    std::optional<ground> page_panel;
     planet_path planet;
     int glow_first = 0, glow_last = 0; ///< the colours that start black as the planet comes in
     std::vector<ending_fade> fades;    ///< the colour fades
@@ -91,8 +111,9 @@ struct ending_layout {
 };
 
 /// Reads a layout record from its JSON (`file` names it in what is said of a mistake). Every key
-/// is needed but `shape` and `stars.spread`; an outcome is two lists of fades, or an object with
-/// `passes` and, if it has them, `name`, `paragraphs`, `prompt` and `scene`; a key it does not
+/// is needed but `shape`, `stars.spread`, `page_heading` and `page_panel`; an outcome is two lists
+/// of fades, or an object with `passes` and, if it has them, `name`, `paragraphs`, `prompt`,
+/// `scene` and `cut`; a key it does not
 /// know, a value of the wrong kind or out of range is refused, naming the file and the place.
 core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file);
 

@@ -29,4 +29,10 @@ struct ending_parts {
 /// and fonts that fit the record. A failure says what is missing or wrong.
 core::result<ending_parts> ending_parts_of(const supply::content_source& content);
 
+/// What rises at the end of the outcome at `variant` of the layout's list: the outcome's own part
+/// of the ending's `picture` if it declares one, or else the planet's (the part must lie in the
+/// picture, as `ending_parts_of` has checked).
+content::image ending_planet_of(const content::image& picture, const ending_layout& layout,
+                                int variant);
+
 } // namespace starspeed::games::common

@@ -34,7 +34,8 @@ public:
         if (!in_.keys(top,
                       {"space", "shape", "text_colour", "text_shade", "fonts", "text_font",
                        "title_font", "stars", "scene", "page", "narration", "closing_title",
-                       "closing_line", "planet", "glow", "fades", "outcomes"},
+                       "closing_line", "page_heading", "page_panel", "planet", "glow", "fades",
+                       "outcomes"},
                       "") ||
             !needs(top, {"space"}, "") || !in_.space(top, out.space, "") ||
             !in_.number(top, "text_colour", 0, 255, out.text_colour, "", true) ||
@@ -45,8 +46,9 @@ public:
             !stars(top, out.stars) || !at(top, "scene", out.scene, "") ||
             !text(top, "page", out.page) || !text(top, "narration", out.narration) ||
             !at(top, "closing_title", out.closing_title, "") ||
-            !at(top, "closing_line", out.closing_line, "") || !planet(top, out.planet) ||
-            !glow(top, out) || !fades(top, out.fades) || !outcomes(top, out))
+            !at(top, "closing_line", out.closing_line, "") || !heading(top, out) ||
+            !panel(top, out) || !planet(top, out.planet) || !glow(top, out) ||
+            !fades(top, out.fades) || !outcomes(top, out))
             return std::unexpected(in_.error());
         return out;
     }
@@ -95,6 +97,48 @@ private:
         const auto& in = top.at(key);
         return in_.keys(in, {"at", "width"}, key) && at(in, "at", out.at, key) &&
                in_.number(in, "width", 1, reach, out.width, key, true);
+    }
+
+    /// The page's heading, `[x, y]`, if the record has one.
+    bool heading(const json& top, ending_layout& out) {
+        if (!top.contains("page_heading"))
+            return true;
+        out.page_heading.emplace();
+        return at(top, "page_heading", *out.page_heading, "");
+    }
+
+    /// The ground under the page, `{"rect": [x, y, width, height], "colour": c, "edge": e,
+    /// "foot": f}`, if the record has one.
+    bool panel(const json& top, ending_layout& out) {
+        if (!top.contains("page_panel"))
+            return true;
+        const auto& in = top.at("page_panel");
+        std::array<int, 4> rect{};
+        ending_layout::ground made;
+        if (!in_.keys(in, {"rect", "colour", "edge", "foot"}, "page_panel") ||
+            !numbers(in, "rect", rect, -reach, reach, "page_panel") ||
+            !in_.number(in, "colour", 0, 255, made.colour, "page_panel", true) ||
+            !in_.number(in, "edge", 0, 16, made.edge, "page_panel") ||
+            !in_.number(in, "foot", 0, reach, made.foot, "page_panel"))
+            return false;
+        if (rect[2] < 1 || rect[3] < 1)
+            return in_.fail("page_panel", "'rect' must be at least a unit across and down");
+        made.x = rect[0], made.y = rect[1], made.width = rect[2], made.height = rect[3];
+        out.page_panel = made;
+        return true;
+    }
+
+    /// An outcome's own part of the picture, `[x, y, width, height]`, if it has one.
+    bool own_cut(const json& in, const std::string& where, ending_outcome_record& out) {
+        if (!in.contains("cut"))
+            return true;
+        std::array<int, 4> cut{};
+        if (!numbers(in, "cut", cut, 0, reach, where))
+            return false;
+        if (cut[2] < 1 || cut[3] < 1)
+            return in_.fail(where, "'cut' must be at least a unit across and down");
+        out.cut = cut;
+        return true;
     }
 
     bool stars(const json& top, ending_layout::star_field& out) {
@@ -219,13 +263,14 @@ private:
                     return false;
                 continue;
             }
-            if (!in_.keys(list[o], {"name", "passes", "paragraphs", "prompt", "scene"}, where) ||
+            if (!in_.keys(list[o], {"name", "passes", "paragraphs", "prompt", "scene", "cut"},
+                          where) ||
                 !needs(list[o], {"passes"}, where) ||
                 !passes(list[o].at("passes"), where, count, made) ||
                 !in_.words(list[o], "name", made.name, where, false, true) ||
                 !in_.words(list[o], "prompt", made.prompt, where) ||
                 !in_.words(list[o], "scene", made.scene, where, false, true) ||
-                !paragraphs(list[o], where, made))
+                !paragraphs(list[o], where, made) || !own_cut(list[o], where, made))
                 return false;
             if (!made.name.empty())
                 for (std::size_t other = 0; other < o; ++other)
