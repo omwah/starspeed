@@ -53,7 +53,9 @@ lower case>.png` of the pack: an indexed PNG on the game's palette (index 0 show
 the page's words and frame lie over it, at the size of its own pixels (so a picture meant to fill the rectangle is made
 `width` by `height` units' worth of pixels). `folder` is one plain name (letters, digits, `.`, `-`, `_`). A system whose
 file is not there (or whose name is not a plain file name) is drawn without a picture, and the game says so once on its
-error output. The rectangle must lie inside the space; the layout does not keep the words off the picture, so a game
+error output. The picture's palette is installed before the page is drawn (the toolkit's last sixteen entries stay the
+toolkit's, unless the picture carries them), so a page of a game whose colours are its own is drawn in them whichever screen
+was drawn before it; name those entries in `colours`, not the toolkit's, which a picture's palette can leave black. The rectangle must lie inside the space; the layout does not keep the words off the picture, so a game
 places the two apart.
 
 **The description.** With `description` the page writes, under the places above, the line the game's words give for the

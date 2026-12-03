@@ -345,6 +345,10 @@ void system_screen::draw(screen_context& ctx) {
     const auto at = [&](const system_view_layout::place& p, std::string_view text,
                         render::color_index colour) { draw_in(p.x, p.y, text, colour); };
 
+    // (A page with a picture is in the picture's colours, whichever screen was drawn before it: a
+    // page that opens first, such as a loaded game's, would otherwise be drawn in black.)
+    if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
+        ui::install_image_palette(r, *picture_);
     r.clear(0, c.background);
     // (A picture is drawn first, so that nothing the layout puts over it is hidden.)
     if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)

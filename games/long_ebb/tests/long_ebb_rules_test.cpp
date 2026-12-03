@@ -974,6 +974,8 @@ TEST(long_ebb_rules,
         hold_of(game).pods = 1;
         mine_once(game, *page);
         game.walk->run_ticks(1);
+        // (The page is drawn once with its picture, which sets the colours the page is drawn in.)
+        game.run.session->draw();
         // The words and the menu are drawn without a picture: nothing of them is in its place.
         page->set_picture(nullptr);
         const auto& picture_less = game.run.session->draw();

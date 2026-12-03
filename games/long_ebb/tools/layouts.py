@@ -254,8 +254,8 @@ def system_view():
     """The system page, in 1920 x 1080 units (places.py gives them in 960 x 540): the name across the
     top, at the left the frame of what is known of the place (owner, kind, position, the deposits in one
     column, what mining said, the game's description of the system), at the right the system's picture
-    and the menu under it. The page is drawn by the program's toolkit in the
-    toolkit's palette entries (the chart's)."""
+    and the menu under it. The page is drawn by the program's toolkit in the game's own palette entries
+    (the toolkit's last sixteen entries, which the chart's picture leaves black, would hide every word)."""
     s = places.SYSTEM
     x, y, w, h = s["frame"]
     mx, my, mw, mstep = s["menu"]
@@ -275,7 +275,8 @@ def system_view():
         "message": {"x": d(s["words_x"]), "y": d(s["message_y"])},
         "menu": {"x": d(mx), "y": d(my), "width": d(mw), "step": d(mstep)},
         "pointer": True,
-        "colours": {"text": 250, "highlight": 252, "frame": 247},
+        "colours": {"background": BLACK, "text": TEXT, "dim": DIM, "highlight": MARK,
+                    "highlight_text": BLACK, "frame": SIGNAL},
         "picture": {"x": s["picture"][0], "y": s["picture"][1], "width": s["picture"][2],
                     "height": s["picture"][3], "folder": s["picture_folder"]},
         "description": {"x": d(dx), "y": d(dy), "width": d(dw), "lines": dl, "step": d(dstep)},

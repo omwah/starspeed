@@ -54,9 +54,12 @@
  },
  "pointer": true,
  "colours": {
-  "text": 250,
-  "highlight": 252,
-  "frame": 247
+  "background": 1,
+  "text": 14,
+  "dim": 9,
+  "highlight": 224,
+  "highlight_text": 1,
+  "frame": 168
  },
  "picture": {
   "x": 960,
