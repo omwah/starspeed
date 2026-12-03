@@ -273,6 +273,11 @@ def system_view():
         "menu": {"x": d(mx), "y": d(my), "width": d(mw), "step": d(mstep)},
         "pointer": True,
         "colours": {"text": 250, "highlight": 252, "frame": 247},
+    }
+
+
+
+
 # The conversations' terrains, in the order of the numbers the layout gives them (scenes/<name>.json).
 TERRAINS = ["lectern", "anvil", "shepherd", "bridge"]
 
