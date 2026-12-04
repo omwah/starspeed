@@ -723,7 +723,7 @@ void combat_screen::apply_sky_colours(render::renderer& r) const {
     }
 }
 
-bool combat_screen::is_enemy_ship(const combat::object& o) const {
+bool combat_screen::is_enemy_ship(const combat::sim_object& o) const {
     // Ships, fighters and carriers of the enemy species (kinds 3 to 6), not the parts riding on them.
     return o.category >= 3 && o.category <= 6 && (o.owner & 0x7F) == assets_.species->number();
 }
@@ -1919,8 +1919,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_text(ctx, p.text_x, p.banner_y, banner_, palette_.highlight);
     ui::draw_frame(r, {}, {0, p.view_h, p.view_w, l.space.height - p.view_h}, palette_.frame);
     int enemies = 0;
-    for (int i = 2; i < dos_world().count; ++i) {
-        const auto& o = dos_world().objects[static_cast<std::size_t>(i)];
+    for (int i = 2; i < sim_->count(); ++i) {
+        const auto o = sim_->at(i);
         if (o.state() != 0 && is_enemy_ship(o) && !(o.owner & 0x80))
             ++enemies;
     }

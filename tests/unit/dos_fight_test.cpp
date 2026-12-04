@@ -227,13 +227,10 @@ std::vector<frame_record> run_through_sim(bool approach = false, int count = fra
     std::vector<frame_record> records;
     for (int f = 0; f < count; ++f) {
         order_through_sim(sim, f, approach);
-        const auto status = sim.status();
         frame_input in;
         in.shield_front = shield_front_at(f), in.shield_back = shield_back_at(f);
         in.fifth_group_third = third_at(f);
         in.power = sim.at(0).speed != 0;
-        in.noticed.player_firing = status.alarm_frames != 0;
-        in.noticed.may_dodge = status.fired_now;
         sim.step(in, &toy);
         frame_record rec;
         for (const auto& e : sim.events())

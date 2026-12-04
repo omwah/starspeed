@@ -951,9 +951,20 @@ private:
     assets assets_;
     core::shared_rng rng_;
     std::unique_ptr<combat::fight_sim> sim_;
-    /// The original games' world, for the parts that draw from it.
-    combat::world& dos_world() { return sim_->dos()->world_ref(); }
-    const combat::world& dos_world() const { return sim_->dos()->world_ref(); }
+    /// The original games' world, for the parts that draw from it; throws `std::logic_error` when
+    /// the fight is of another kind.
+    combat::world& dos_world() {
+        auto* const dos = sim_->dos();
+        if (!dos)
+            throw std::logic_error("the fight is not the original games'");
+        return dos->world_ref();
+    }
+    const combat::world& dos_world() const {
+        const auto* const dos = sim_->dos();
+        if (!dos)
+            throw std::logic_error("the fight is not the original games'");
+        return dos->world_ref();
+    }
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
@@ -1076,7 +1087,7 @@ private:
     }
     void choose_next_target();
     std::string target_text() const;
-    bool is_enemy_ship(const combat::object& o) const;
+    bool is_enemy_ship(const combat::sim_object& o) const;
     void launch(int type);
     /// The spares of the ship's item `item`, or null where the ship has no such list (or no item).
     int* spares_of(int item);

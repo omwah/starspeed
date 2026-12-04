@@ -103,6 +103,75 @@ vec64 support(const box_local& b, const pose& p, const vec& direction, int towar
     return {c.x + off.x, c.y + off.y, c.z + off.z};
 }
 
+/// Whether the bounding spheres of the two shapes, each widened by half of `margin`, are apart,
+/// by squared distance in whole numbers (a distance past the reach on any axis is apart already,
+/// so no square overflows). A `margin` is held within 0 to 2^28.
+bool spheres_apart(const shape& a, const pose& pa, const shape& b, const pose& pb, i64 margin) {
+    const i64 reach = std::min<i64>(std::max<i64>(a.bound, 0) + std::max<i64>(b.bound, 0) +
+                                        clamp64(margin, 0, i64{1} << 28),
+                                    i64{1} << 30);
+    const i64 dx = static_cast<i64>(pa.at.x) - pb.at.x, dy = static_cast<i64>(pa.at.y) - pb.at.y,
+              dz = static_cast<i64>(pa.at.z) - pb.at.z;
+    if (abs64(dx) > reach || abs64(dy) > reach || abs64(dz) > reach)
+        return true;
+    return dx * dx + dy * dy + dz * dz > reach * reach;
+}
+
+/// Where the contact of a face hit is: the box `ref` (at `pr`) owns the face axis `ka` (0 to 2) the
+/// normal `n` runs along, and `inc` (at `pi`) is the other box. `deep_ref` and `deep_inc` are the
+/// two boxes' deepest points into each other. Along the two sides of the face the point is held
+/// within the stretch where the boxes' extents overlap: a face lying flat on the other (no corner
+/// of `inc` is the deepest) takes the middle of that stretch and the middle of the two deepest
+/// planes along the normal, so that swapping the two boxes gives the same point; a corner or an
+/// edge keeps its place, held within the stretch. The sums are about the reference box's middle, so
+/// that the Q30 rounding stays under a unit.
+vec64 face_point(const box_local& ref, const pose& pr, int ka, const box_local& inc, const pose& pi,
+                 const vec& n, const vec64& deep_ref, const vec64& deep_inc, const vec64& deep_pt) {
+    const vec64 o = world_centre(ref, pr);
+    const vec64 ci = world_centre(inc, pi);
+    const vec64 off_i{ci.x - o.x, ci.y - o.y, ci.z - o.z};
+    const std::array<i64, 3> href{ref.half.x, ref.half.y, ref.half.z};
+    const std::array<i64, 3> hinc{inc.half.x, inc.half.y, inc.half.z};
+    const vec64 local = unrotate(pi.facing, widen(n));
+    constexpr i64 square = i64{1} << 22;
+    const int slanted =
+        (abs64(local.x) >= square) + (abs64(local.y) >= square) + (abs64(local.z) >= square);
+    const bool flat = slanted == 1;
+
+    const vec64 e_n = column(pr.facing, ka);
+    std::array<i64, 3> coord{}; // the point along the reference box's three axes
+    const vec64 rel{deep_pt.x - o.x, deep_pt.y - o.y, deep_pt.z - o.z};
+    for (int k = 0; k < 3; ++k) {
+        const vec64 e = column(pr.facing, k);
+        i64 c = dot30(rel, e);
+        if (k != ka) {
+            // The incident box's reach along this axis: its middle and the sum of its half sides.
+            const i64 mid = dot30(off_i, e);
+            i64 reach = 0;
+            for (int m = 0; m < 3; ++m)
+                reach +=
+                    mul30(hinc[static_cast<std::size_t>(m)], abs64(dot30(e, column(pi.facing, m))));
+            const i64 lo = std::max(-href[static_cast<std::size_t>(k)], mid - reach);
+            const i64 hi = std::min(href[static_cast<std::size_t>(k)], mid + reach);
+            c = flat ? round_div(lo + hi, 2) : clamp64(c, std::min(lo, hi), std::max(lo, hi));
+        } else if (flat) {
+            // The middle of the two deepest planes, along the normal `n`.
+            const vec64 a1{deep_ref.x - o.x, deep_ref.y - o.y, deep_ref.z - o.z};
+            const vec64 a2{deep_inc.x - o.x, deep_inc.y - o.y, deep_inc.z - o.z};
+            const i64 along_n = round_div(dot30(a1, widen(n)) + dot30(a2, widen(n)), 2);
+            c = dot30(widen(n), e_n) >= 0 ? along_n : -along_n;
+        }
+        coord[static_cast<std::size_t>(k)] = c;
+    }
+    vec64 point = o;
+    for (int k = 0; k < 3; ++k) {
+        const vec64 e = column(pr.facing, k);
+        const i64 c = coord[static_cast<std::size_t>(k)];
+        point.x += mul30(c, e.x), point.y += mul30(c, e.y), point.z += mul30(c, e.z);
+    }
+    return point;
+}
+
 } // namespace
 
 /// Widens the flat world's boxes to fine units and works out the numbers of the whole shape.
@@ -133,7 +202,7 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
     const std::size_t count = std::min<std::size_t>(s.boxes.size(), weight.size());
     for (std::size_t i = 0; i < count; ++i) {
         const auto& h = s.boxes[i].half;
-        weight[i] = static_cast<i64>(h.x / 64) * (h.y / 64) * (h.z / 64);
+        weight[i] = abs64(h.x / 64) * abs64(h.y / 64) * abs64(h.z / 64);
         widest = std::max(widest, weight[i]);
     }
     int shift = 0;
@@ -148,7 +217,8 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
         total += w;
         moment += w * (cx * cx + cy * cy + cz * cz + (sx * sx + sy * sy + sz * sz) / 12);
     }
-    const i64 mean = total > 0 ? moment / total : 0;
+    // (A box of no size, or a list of nothing but such boxes, still gives a radius of 1.)
+    const i64 mean = total > 0 ? std::max<i64>(moment, 0) / total : 0;
     s.gyration =
         std::max<i64>(1, static_cast<i64>(isqrt64(static_cast<std::uint64_t>(mean * 32768 / 3))));
     return s;
@@ -263,9 +333,9 @@ overlap sat(const box_local& a, const pose& pa, const box_local& b, const pose& 
     const vec64 into_b = support(a, pa, {-n.x, -n.y, -n.z}, 1);
     const vec64 into_a = support(b, pb, n, 1);
     if (axis < 3) {
-        point = into_a;
+        point = face_point(a, pa, axis, b, pb, n, into_b, into_a, into_a);
     } else if (axis < 6) {
-        point = into_b;
+        point = face_point(b, pb, axis - 3, a, pa, n, into_a, into_b, into_b);
     } else {
         point = {round_div(into_a.x + into_b.x, 2), round_div(into_a.y + into_b.y, 2),
                  round_div(into_a.z + into_b.z, 2)};
@@ -280,9 +350,7 @@ overlap sat(const box_local& a, const pose& pa, const box_local& b, const pose& 
 /// All pairs of boxes, the deepest kept.
 overlap touch(const shape& a, const pose& pa, const shape& b, const pose& pb) {
     overlap best;
-    const vec64 gap{static_cast<i64>(pa.at.x) - pb.at.x, static_cast<i64>(pa.at.y) - pb.at.y,
-                    static_cast<i64>(pa.at.z) - pb.at.z};
-    if (length(gap) > a.bound + b.bound)
+    if (spheres_apart(a, pa, b, pb, 0))
         return best;
     for (std::size_t i = 0; i < a.boxes.size(); ++i) {
         for (std::size_t j = 0; j < b.boxes.size(); ++j) {
@@ -372,9 +440,22 @@ int substeps(std::int64_t relative_travel, std::int64_t thin, int most) {
         return 1;
     if (thin <= 0)
         return most;
-    const i64 travel = abs64(std::min(relative_travel, i64{1} << 60));
-    const i64 parts = (2 * travel + thin - 1) / thin;
+    const i64 travel = abs64(clamp64(relative_travel, -(i64{1} << 60), i64{1} << 60));
+    // (Ceiling by quotient and remainder: `thin` may be anything up to the top of 64 bits.)
+    const i64 parts = 2 * travel / thin + (2 * travel % thin != 0 ? 1 : 0);
     return static_cast<int>(clamp64(parts, 1, most));
+}
+
+/// The far point's arc: bound * angle (in radians), rounded up.
+std::int64_t tip_travel(angle per_frame, std::int64_t bound) {
+    const i64 turned = abs64(static_cast<i64>(static_cast<std::int32_t>(per_frame)));
+    const i64 reach = clamp64(bound, 0, i64{1} << 30);
+    return (reach * turned + turn_units_per_radian - 1) / turn_units_per_radian;
+}
+
+/// Whether the two shapes' bounding spheres are within `margin` of touching.
+bool near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin) {
+    return !spheres_apart(a, pa, b, pb, margin);
 }
 
 /// The impulse of a bump and what comes of it.
@@ -434,10 +515,14 @@ response resolve(const overlap& o, const motion& a, const motion& b, const conta
                             static_cast<i64>(o.point.z) - m.where.at.z};
             const vec64 moment = cross(arm, widen(dv));
             const i64 k = clamp64(m.gyration, 1, i64{1} << 26);
+            // The turn is c * scale * units / (1000 * k * k). The product goes first so that a
+            // small kick is not rounded away: c = q * k + r, and q (held to 2^32, a size that
+            // is past any cap) and r times the factor fit in 64 bits.
+            const i64 factor =
+                round_div(clamp64(n.spin_scale, 0, 1000) * turn_units_per_radian, 1000);
             const auto turn = [&](i64 c) {
-                const i64 per_k = clamp64(round_div(c, k), -(i64{1} << 32), i64{1} << 32);
-                return round_div(
-                    per_k * clamp64(n.spin_scale, 0, 1000) / 1000 * turn_units_per_radian, k);
+                const i64 q = clamp64(c / k, -(i64{1} << 32), i64{1} << 32), r = c % k;
+                return round_div(q * factor + round_div(r * factor, k), k);
             };
             const vec64 world{turn(moment.x), turn(moment.y), turn(moment.z)};
             const vec64 body = unrotate(m.where.facing, world);

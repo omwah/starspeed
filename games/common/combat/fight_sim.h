@@ -51,9 +51,6 @@ struct frame_input {
     int shield_front = 0, shield_back = 0;
     std::uint8_t fifth_group_third = 0;
     bool power = true; ///< the ship moves (the approach warns only a moving ship)
-    /// Not read: `step` works out what the enemy ships notice of the main gun itself (from the
-    /// alarm and the shot of this frame).
-    senses noticed;
 };
 
 /// What the screen reads of the fight as a whole.

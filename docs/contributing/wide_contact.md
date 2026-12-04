@@ -21,6 +21,21 @@ What it holds:
 Every number of a bump (restitution, friction, spin scale, spin cap, scrape speed, the damage numbers)
 is in `contact_numbers`, so that a pack can set them. A spin cap of 0 gives no spin.
 
+Units of `contact_numbers`: restitution, friction and spin scale are per mille; `spin_cap` is in units
+of 2^32 to the turn a frame (the units of a body's spin, at most 2^31 - 1); `scrape_speed`, the damage
+reference speed and the damage floor speed are in fine units a frame (as velocities are); the damage
+numbers are points and a mass. `scrape` is set whenever the pair slides faster than `scrape_speed`,
+closing or not (a body drawn along a hull while moving off still scrapes it); only a closing pair gets
+an impulse.
+
+For the point of a face hit: where one face lies flat on the other it is the middle of the stretch
+where the two faces overlap and of the two deepest planes, so it is the same whichever body is `a`; a
+corner or an edge keeps its place, held within the other box's face.
+
+To cut a frame into parts, `tip_travel(spin, bound)` gives the arc the far point of a turning body
+travels in a frame; add it to the bodies' linear travel for `substeps`. `near` is the cheap
+bounding-sphere test to run before `touch` (false means the shapes cannot touch).
+
 The ranges each function works within are in the header; inside them nothing overflows 64 bits.
 
 ## The tests

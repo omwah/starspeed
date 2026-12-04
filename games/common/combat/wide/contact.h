@@ -64,7 +64,10 @@ struct overlap {
 overlap sat(const box_local& a, const pose& pa, const box_local& b, const pose& pb);
 
 /// The deepest overlap over all pairs of boxes of `a` and `b` (the first of equal depth), with the
-/// indices of the two boxes; no hit if the bounding spheres are apart.
+/// indices of the two boxes; no hit if the bounding spheres are apart. Where one face lies flat on
+/// the other, `point` is the middle of the stretch where the two faces overlap and of the two
+/// deepest planes, so that it is the same whichever body is `a`; a corner or an edge keeps its
+/// place, held within the reference face's extents.
 overlap touch(const shape& a, const pose& pa, const shape& b, const pose& pb);
 
 /// Where a segment first meets a body: `t` is how far along the segment, in 65536ths
@@ -89,6 +92,17 @@ sweep_hit segment(const vec& from, const vec& to, std::int32_t radius, const sha
 /// within 1 to `most`. A `thin` of 0 or less gives `most`.
 int substeps(std::int64_t relative_travel, std::int64_t thin, int most);
 
+/// The arc the farthest point of a body (at distance `bound` from its origin, fine units) travels
+/// in a frame that turns it by `per_frame` (a signed turn of 2^32 to the turn, about any one
+/// axis), rounded up, in fine units. Add it to the linear travel of the two bodies for the
+/// `relative_travel` of `substeps`. `bound` is held within 0 to 2^30.
+std::int64_t tip_travel(angle per_frame, std::int64_t bound);
+
+/// A cheap sphere test before `touch`: whether the bounding spheres of the two shapes (at the two
+/// poses) are within `margin` fine units (0 to 2^28) of touching. False means the shapes cannot
+/// touch; true means only that they might.
+bool near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin);
+
 /// A body as the contact sees it. `velocity` is in fine units a frame (world axes); `spin` is a
 /// turn a frame in the body's own axes (x pitch, y roll, z yaw, as `turned` takes them); `mass` is
 /// 1 to 65535; `gyration` is the radius of gyration in fine units (at least 1, at most 2^26).
@@ -101,9 +115,10 @@ struct motion {
 };
 
 /// The numbers of a bump, all of them pack data. Restitution, friction and spin scale are per
-/// mille. `spin_cap` is the most a bump may turn a body about one axis, in 2^32 turn units a frame;
-/// 0 means a bump gives no spin. `scrape_speed` is the sliding speed (fine units a frame) above
-/// which a bump scrapes. Damage: `damage_ref` points for two bodies of the reference mass
+/// mille. `spin_cap` is the most a bump may turn a body about one axis, in units of 2^32 to the
+/// turn a frame (the units of `motion::spin`; at most 2^31 - 1); 0 means a bump gives no spin.
+/// `scrape_speed` is the sliding speed (fine units a frame, as velocities are) above which a bump
+/// scrapes. Damage: `damage_ref` points for two bodies of the reference mass
 /// `damage_ref_mass` closing at `damage_ref_speed`; it grows with the square of the speed and in
 /// proportion to the reduced mass, up to `damage_cap`; no damage below `damage_floor_speed`. Meant
 /// for `damage_ref` up to 2^15 and `damage_ref_mass` of at least 1.
@@ -120,7 +135,9 @@ struct contact_numbers {
 /// the depth and one fine unit more (or the depth alone when the shares tie; never more than the
 /// depth plus 3 with the rounding of the vectors). `impulse` is the size of the whole impulse (mass
 /// times fine units a frame); `closing` is how fast the two were closing along the normal (fine
-/// units a frame), 0 if they were not.
+/// units a frame), 0 if they were not. `scrape` says the two slide along each other faster than
+/// `scrape_speed` whether or not they close: a body drawn along a hull while moving apart still
+/// scrapes it (only a closing pair also gets an impulse).
 struct response {
     vec dv_a, dv_b, dspin_a, dspin_b, push_a, push_b;
     std::int64_t impulse = 0;

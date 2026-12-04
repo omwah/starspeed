@@ -113,24 +113,6 @@ TEST(fight_sim_reads, without_an_eye_the_two_aims_are_the_same) {
     EXPECT_EQ(sim.aim_from_eye(0, 2).yaw_error, sim.aim(0, 2).yaw_error);
 }
 
-TEST(fight_sim_reads, a_frame_does_not_need_to_be_told_what_the_enemy_notices) {
-    rig a, b;
-    const lone_ship species;
-    dos_fight left(a.env()), right(b.env());
-    left.begin({}, &species);
-    right.begin({}, &species);
-    for (auto* sim : {&left, &right})
-        if (sim->weapon_chosen(3))
-            sim->fire_main_gun(60);
-    for (int f = 0; f < 20; ++f) {
-        frame_input in;
-        right.step(in, &species);
-        in.noticed.player_firing = true, in.noticed.may_dodge = true;
-        left.step(in, &species);
-        EXPECT_EQ(left.hash(), right.hash()) << "frame " << f;
-    }
-}
-
 TEST(fight_sim_reads, a_cockpit_holds_one_fight_that_sim_and_world_both_show) {
     auto a = test::cockpit_assets(games::screens::original_cockpit_layout());
     games::screens::combat_screen screen(std::move(a), core::shared_rng(5));

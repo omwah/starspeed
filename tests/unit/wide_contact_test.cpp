@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <limits>
@@ -850,5 +851,198 @@ TEST(wide_contact, a_thousand_scripted_bumps_come_out_the_same_on_every_compiler
         fold(h, static_cast<std::uint64_t>(
                     wide::ram_damage(r.closing, k.a.mass, k.b.mass, worked_numbers())));
     }
-    EXPECT_EQ(h, 0xd1bf021090451682ull) << std::hex << h;
+    EXPECT_EQ(h, 0x84ac169773089759ull) << std::hex << h;
+}
+
+namespace {
+
+/// The tug's cube (half side 10 units) and the hammer's flat slab (half sides 400, 100 and 100
+/// units).
+struct cube_and_slab {
+    wide::shape cube, slab;
+    cube_and_slab() {
+        const std::array<combat::hit_box, 1> c{combat::hit_box{-10, -10, -10, 20, 20, 20}};
+        const std::array<combat::hit_box, 1> s{combat::hit_box{-400, -100, -100, 800, 200, 200}};
+        cube = wide::shape_of(c, 1);
+        slab = wide::shape_of(s, 1);
+    }
+    /// The cube's pose when it sits `x` units along the slab's face and a little way into it.
+    static wide::pose cube_at(int x) {
+        wide::pose p;
+        p.at = {x * 256, -(100 + 10) * 256 + 512, 0}; // 2 units into the slab's near face
+        return p;
+    }
+};
+
+} // namespace
+
+TEST(wide_contact, a_flat_hit_is_where_the_faces_overlap_whichever_body_is_a) {
+    cube_and_slab w;
+    for (const int x : {-300, 0, 300}) {
+        const auto cube_pose = cube_and_slab::cube_at(x);
+        const wide::pose slab_pose;
+        const auto one = wide::touch(w.cube, cube_pose, w.slab, slab_pose);
+        const auto two = wide::touch(w.slab, slab_pose, w.cube, cube_pose);
+        ASSERT_TRUE(one.hit) << x;
+        ASSERT_TRUE(two.hit) << x;
+        EXPECT_EQ(one.point, two.point) << "x " << x;
+        EXPECT_EQ(one.point.x, x * 256) << x;
+        EXPECT_EQ(one.point.z, 0) << x;
+        // Along the normal, between the cube's far face and the slab's near face.
+        EXPECT_GE(one.point.y, -100 * 256 - 512);
+        EXPECT_LE(one.point.y, -100 * 256 + 512);
+        EXPECT_EQ(one.normal.y, -two.normal.y);
+    }
+}
+
+TEST(wide_contact,
+     a_flat_hit_at_the_hammers_middle_gives_no_yaw_to_either_and_off_middle_the_right_sign) {
+    cube_and_slab w;
+    wide::contact_numbers n;
+    n.spin_cap = 1000000000;
+    n.restitution = 300;
+    const auto yaw_of = [&](int x, bool cube_first) {
+        wide::motion tug, hammer;
+        tug.mass = 512, hammer.mass = 3200;
+        tug.gyration = hammer.gyration = 307 * 256;
+        tug.where.at = cube_and_slab::cube_at(x).at;
+        tug.velocity = {0, 6 * 4096, 0}; // charging into the slab's near face
+        const auto o = cube_first ? wide::touch(w.cube, tug.where, w.slab, hammer.where)
+                                  : wide::touch(w.slab, hammer.where, w.cube, tug.where);
+        EXPECT_TRUE(o.hit);
+        const auto r =
+            cube_first ? wide::resolve(o, tug, hammer, n) : wide::resolve(o, hammer, tug, n);
+        return cube_first ? std::pair{r.dspin_a.z, r.dspin_b.z}
+                          : std::pair{r.dspin_b.z, r.dspin_a.z};
+    };
+    for (const bool first : {true, false}) {
+        const auto centre = yaw_of(0, first);
+        EXPECT_EQ(centre.first, 0) << first;
+        EXPECT_EQ(centre.second, 0) << first;
+        // Off the middle the cube is still hit where it sits (no yaw for it: the arm is along the
+        // force), and the slab turns, one way for one side and the other for the other.
+        const auto right = yaw_of(300, first), left = yaw_of(-300, first);
+        EXPECT_EQ(right.first, 0) << first;
+        EXPECT_EQ(left.first, 0) << first;
+        EXPECT_LT(right.second, 0) << first;
+        EXPECT_GT(left.second, 0) << first;
+        EXPECT_EQ(right.second, -left.second) << first;
+        EXPECT_LT(std::abs(right.second), 1000000000) << "at the cap, where a wrong point hides";
+    }
+}
+
+TEST(wide_contact, a_corner_hit_stays_on_the_slab_and_a_segment_through_a_thin_box_is_found) {
+    cube_and_slab w;
+    wide::pose tilted = cube_and_slab::cube_at(0);
+    tilted.facing = wide::from_angles(0x2000'0000u, 0, 0x2000'0000u);
+    tilted.at.y = -(100 + 16) * 256 + 256;
+    const auto o = wide::touch(w.cube, tilted, w.slab, wide::pose{});
+    ASSERT_TRUE(o.hit);
+    EXPECT_LE(std::abs(o.point.x), 400 * 256);
+    // A thin box (2 units) crossed by a segment far longer than the box and than 32 bits.
+    const std::array<combat::hit_box, 1> sheet{combat::hit_box{-1, -50, -50, 2, 100, 100}};
+    const auto thin = wide::shape_of(sheet, 1);
+    const auto hit = wide::segment({-2000000000, 0, 0}, {2000000000, 0, 0}, 0, thin, wide::pose{});
+    ASSERT_TRUE(hit.hit);
+    EXPECT_NEAR(static_cast<double>(hit.t), 32768.0, 2.0);
+    EXPECT_EQ(hit.normal, (wide::vec{-wide::one, 0, 0}));
+    // Bodies a whole 32-bit range apart do not overflow the sphere check.
+    wide::pose far_a, far_b;
+    far_a.at.x = std::numeric_limits<std::int32_t>::max();
+    far_b.at.x = std::numeric_limits<std::int32_t>::min();
+    EXPECT_FALSE(wide::touch(thin, far_a, thin, far_b).hit);
+    EXPECT_FALSE(wide::near(thin, far_a, thin, far_b, 1 << 28));
+}
+
+TEST(wide_contact, substeps_saturate_at_the_ends_of_the_whole_numbers) {
+    constexpr i64 lowest = std::numeric_limits<i64>::min(), top = std::numeric_limits<i64>::max();
+    EXPECT_EQ(wide::substeps(lowest, 1000, 8), 8);
+    EXPECT_EQ(wide::substeps(lowest + 1, 1000, 8), 8);
+    EXPECT_EQ(wide::substeps(-(i64{1} << 62), 1000, 8), 8);
+    EXPECT_EQ(wide::substeps(top, 1000, 8), 8);
+    EXPECT_EQ(wide::substeps(top, top, 8), 1); // (travel held to 2^60: under the thin side)
+    EXPECT_EQ(wide::substeps(1, top, 8), 1);
+    EXPECT_EQ(wide::substeps(0, top, 8), 1);
+    EXPECT_EQ(wide::substeps(i64{1} << 60, top - 1, 8), 1);
+    EXPECT_EQ(wide::substeps(1000, 1000, 8), 2);
+}
+
+TEST(wide_contact, a_box_of_no_size_or_a_backwards_one_still_gives_a_radius_of_at_least_one) {
+    const std::array<combat::hit_box, 2> none{combat::hit_box{0, 0, 0, 0, 0, 0},
+                                              combat::hit_box{0, 0, 0, 0, 0, 0}};
+    EXPECT_GE(wide::shape_of(none, 1).gyration, 1);
+    EXPECT_GE(wide::shape_of(none, 1).thin, 1);
+    const std::array<combat::hit_box, 2> back{combat::hit_box{0, 0, 0, -10, 4, 4},
+                                              combat::hit_box{0, 0, 0, 10, -4, 4}};
+    const auto s = wide::shape_of(back, 1);
+    EXPECT_GE(s.gyration, 1);
+    EXPECT_LE(s.gyration, i64{1} << 30);
+}
+
+TEST(wide_contact, a_sliding_pair_that_is_moving_apart_scrapes_and_gets_no_impulse) {
+    wide::motion a, b;
+    a.mass = b.mass = 100;
+    a.gyration = b.gyration = 1000;
+    wide::overlap o;
+    o.hit = true;
+    o.depth = 10;
+    o.normal = {0, -wide::one, 0};
+    a.velocity = {50000, -10, 0}; // sliding fast along x, drifting off along -y
+    wide::contact_numbers n;
+    n.scrape_speed = 1000;
+    const auto r = wide::resolve(o, a, b, n);
+    EXPECT_TRUE(r.scrape);
+    EXPECT_EQ(r.closing, 0);
+    EXPECT_EQ(r.impulse, 0);
+    EXPECT_EQ(r.dv_a, wide::vec{});
+    wide::motion still = a;
+    still.velocity = {500, -10, 0};
+    EXPECT_FALSE(wide::resolve(o, still, b, n).scrape);
+}
+
+TEST(wide_contact, a_small_kick_keeps_its_spin_where_the_exact_value_is_above_half_a_unit) {
+    wide::motion a, b;
+    a.mass = b.mass = 100;
+    a.gyration = b.gyration = i64{1} << 26;
+    wide::overlap o;
+    o.hit = true;
+    o.depth = 1;
+    o.normal = {0, -wide::one, 0};
+    o.point = {10000, 0, 0}; // to the side of a, at the origin
+    a.velocity = {0, 4096, 0};
+    b.where.at = {0, 5000, 0};
+    wide::contact_numbers n;
+    n.spin_cap = 2000000000;
+    n.spin_scale = 250;
+    const auto r = wide::resolve(o, a, b, n);
+    ASSERT_NE(r.dv_a.y, 0);
+    // The exact turn in 2^32 units: arm * dv / k^2 * scale * units a radian.
+    const long double k = static_cast<long double>(i64{1} << 26);
+    const long double exact =
+        10000.0L * static_cast<long double>(r.dv_a.y) / (k * k) * 0.25L * 683565276.0L;
+    ASSERT_GT(std::fabs(static_cast<double>(exact)), 0.5);
+    EXPECT_NE(r.dspin_a.z, 0);
+    EXPECT_NEAR(static_cast<double>(-r.dspin_a.z), static_cast<double>(exact), 1.01);
+}
+
+TEST(wide_contact, the_tip_of_a_turning_body_travels_its_arc_and_near_is_a_sphere_check) {
+    EXPECT_EQ(wide::tip_travel(0, 100000), 0);
+    // A quarter turn of a body 1000 out is an arc of 1570.8.
+    EXPECT_EQ(wide::tip_travel(1u << 30, 1000), 1571);
+    EXPECT_EQ(wide::tip_travel(static_cast<wide::angle>(-(1 << 30)), 1000), 1571);
+    EXPECT_EQ(wide::tip_travel(1u << 30, -5), 0);
+    EXPECT_GT(wide::tip_travel(0x7FFFFFFFu, i64{1} << 40), 0); // held, not overflowed
+    const auto cube = wide::shape_of({}, 10);
+    wide::pose a, b;
+    b.at = {20000, 0, 0};
+    EXPECT_FALSE(wide::near(cube, a, cube, b, 0));
+    EXPECT_TRUE(wide::near(cube, a, cube, b, 20000));
+    b.at = {5000, 0, 0};
+    EXPECT_TRUE(wide::near(cube, a, cube, b, 0));
+    // What `touch` finds, `near` never rules out.
+    for (int x = 0; x < 12000; x += 500) {
+        b.at = {x, 300, 100};
+        if (wide::touch(cube, a, cube, b).hit)
+            EXPECT_TRUE(wide::near(cube, a, cube, b, 0)) << x;
+    }
 }
