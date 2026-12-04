@@ -84,6 +84,133 @@
   "travel": 100,
   "line_colour": 224
  },
+ "lights": {
+  "fill": true,
+  "colours": [
+   1,
+   164,
+   213,
+   220
+  ]
+ },
+ "bars": [
+  {
+   "area": {
+    "x": 686,
+    "y": 384,
+    "w": 50,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "power",
+   "full": 80,
+   "colour": 173,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 686,
+    "y": 393,
+    "w": 50,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "drive",
+   "full": 4,
+   "colour": 212,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 686,
+    "y": 402,
+    "w": 50,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "shield_front",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 686,
+    "y": 411,
+    "w": 50,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "shield_back",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 686,
+    "y": 420,
+    "w": 50,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "item",
+   "full": 8,
+   "colour": 44,
+   "back": 2,
+   "frame": 8,
+   "item": "plating"
+  },
+  {
+   "area": {
+    "x": 692,
+    "y": 484,
+    "w": 36,
+    "h": 6
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "gnat",
+   "full": 6,
+   "colour": 213,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 692,
+    "y": 491,
+    "w": 36,
+    "h": 6
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "hornet",
+   "full": 6,
+   "colour": 29,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 692,
+    "y": 498,
+    "w": 36,
+    "h": 6
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "maul",
+   "full": 6,
+   "colour": 220,
+   "back": 2,
+   "frame": 8
+  }
+ ],
  "glow_first": 64,
  "sight_colour": 224,
  "glare_colour": 14,

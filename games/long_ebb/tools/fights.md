@@ -9,8 +9,8 @@ What a fight of The Long Ebb is made of, and which tool writes which file.
 | `content/hit_boxes.json` | the boxes shots are tested against, from each model's size: the tug's are its model's five (hull, two keels, stern, cabin), so a bolt hits the tug where a launched craft sees it | `tools/fight_tables.py` |
 | `rules/fight.json`, `rules/fight_shape.json` | the numbers of a fight and the kinds of craft the tug launches | by hand |
 | `scripts/fights.lua` | how each fleet is set up and how its ships think (`ebb_kites`, `ebb_hammers`, `ebb_skiffs`) | by hand |
-| `layouts/cockpit.json` | the cockpit: the view, the lance's meter, the crosses, the slider and fuel gauge, the radar, the displays and the hornet's panel | `tools/layouts.py` |
-| `content/cockpit.json` | the names of the cockpit's pictures | by hand |
+| `layouts/cockpit.json` | the cockpit: the view, the lance's meter, the crosses, the slider and fuel gauge, the radar, the displays, the lights, the bars and the hornet's panel | `tools/layouts.py` |
+| `content/cockpit.json` | the names of the cockpit's pictures, its stars, and the places of its panel lights | by hand, the lights by `tools/layouts.py` |
 
 `python3 tools/fight_tables.py` writes the lists and the boxes from `content/ships.json`; `--check` exits 1 if the files
 differ from what it would write. After a model changes, run `tools/models_ledger.py`, then `tools/assets_ledger.py`.
@@ -36,9 +36,13 @@ Meeting a fleet on a journey (all three species are `hailable`):
   attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
   (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.
 - Words: `content/fight_words.json` (`hails` for what the cockpit says; the rest is the approach, the demand and the probe's lines).
-- The cockpit's stars and system names are in `content/cockpit.json`. Its panel lights and dark bars are not: the engine's
-  bars table holds bytes (places up to 255), too small for this cockpit's panel, and the lights paint over cells of one colour
-  in the cockpit picture, which the picture does not yet have.
+- The cockpit's stars and system names are in `content/cockpit.json`, and so are the places of its 28 panel lights (one for each
+  socket of the tug's bays, a column of the dash's keypad to a bay: `tools/layouts.py` writes them from `tools/places.py`). The
+  lights and the eight bars (power, drive, the two screens, plating, and the gnats, hornets and mauls aboard) are not in the cockpit's
+  picture: `layouts/cockpit.json`'s `lights` (`fill`, and the four colours: nothing, fitted but idle, working, hit) and `bars` paint
+  them over it as fills of palette colours, from the tug's state as the fight changes it (see
+  [the cockpit's layout](../../../docs/modding/experimental/layouts-cockpit.md)).
+- The target's display and the view from a launched craft draw the ships' meshes; the display looks down on the chosen target.
 - The ships of the fleets are drawn one and a half times the size of their models (`ENEMY` in `fight_tables.py`).
 
 How long a fight lasts (flown by `tests/long_ebb_pacing_test.cpp`, which steers the starting tug through the real cockpit

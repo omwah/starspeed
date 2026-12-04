@@ -1,0 +1,540 @@
+// The instruments of The Long Ebb's fight cockpit, flown through the game as a player has it: the
+// panel's lights show each socket of the tug and its bars the tug's power, drive, screens, plating
+// and craft as they change; the target's display and the view of a craft that has been launched are
+// drawn with the meshes of the ships they show. Set EBB_COCKPIT_SHOTS to a folder to have the
+// pictures the tests look at written there (960 x 540).
+#include "content/content.h"
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/combat/ship_model.h"
+#include "games/common/combat/world.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// The game started to a new game on its chart, and fights opened from it.
+struct cockpit_game {
+    explicit cockpit_game(const char* saves) : run(fresh_dir(saves)) {}
+
+    /// Starts the game, takes the first talk to its end, and leaves the chart on top.
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
+            !leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
+            return ::testing::AssertionFailure() << "a new game does not open the chart";
+        return ::testing::AssertionSuccess();
+    }
+
+    /// Opens a fight against `species` at `level` and runs `ticks` of it; null if it does not open.
+    games::screens::combat_screen* fight(int species, int level, int ticks) {
+        auto screen = run.game->make_combat(species, level, false);
+        auto* const combat = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        if (!combat)
+            return nullptr;
+        run.session->screens().push(std::move(screen));
+        walk->run_ticks(static_cast<std::uint64_t>(ticks));
+        return combat;
+    }
+
+    /// The tug as the fight holds it, to be changed as a fight would change it.
+    static games::combat::ship_model& tug(games::screens::combat_screen& screen) {
+        return const_cast<games::combat::ship_model&>(screen.ship_model());
+    }
+    /// The fight's world, to be changed as a fight would change it.
+    static games::combat::world& world_of(games::screens::combat_screen& screen) {
+        return const_cast<games::combat::world&>(screen.world());
+    }
+    /// The number of a game's item.
+    int item(const char* id) const { return run.host->data().items->find(id); }
+
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+/// A colour of the picture.
+struct rgb {
+    int r = 0, g = 0, b = 0;
+    bool operator==(const rgb&) const = default;
+};
+
+/// The game's palette: the colour of each entry, as the pictures show it.
+std::vector<rgb> palette() {
+    std::vector<rgb> out;
+    for (const auto& c : json_of("tools/palette.json").at("colours"))
+        out.push_back({c[0].get<int>(), c[1].get<int>(), c[2].get<int>()});
+    return out;
+}
+
+/// The colour of a pixel of the picture shown (two to a unit of the 960 x 540 space).
+rgb at(const content::image& picture, int x, int y) {
+    const auto* const p =
+        &picture.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                         static_cast<std::size_t>(x)) *
+                        4];
+    return {p[0], p[1], p[2]};
+}
+
+/// How many pixels of the part of the space (x, y, w, h in units) are exactly `colour`.
+int count_of(const content::image& picture, int x, int y, int w, int h, const rgb& colour) {
+    int found = 0;
+    for (int j = 2 * y; j < 2 * (y + h); ++j)
+        for (int i = 2 * x; i < 2 * (x + w); ++i)
+            found += at(picture, i, j) == colour;
+    return found;
+}
+
+/// The places of the cockpit's record that the tests read.
+struct places {
+    json lights = json_of("content/cockpit.json").at("lights");
+    json layout = json_of("layouts/cockpit.json");
+    std::vector<rgb> colours = palette();
+
+    /// The colour the light of socket number `index` (bay by bay) shows in the middle.
+    rgb light(const content::image& picture, int index) const {
+        const auto& l = lights.at(static_cast<std::size_t>(index));
+        return at(picture, 2 * (l.at("x").get<int>() + l.at("width").get<int>() / 2),
+                  2 * (l.at("y").get<int>() + l.at("height").get<int>() / 2));
+    }
+    /// The colour of palette entry `entry`.
+    rgb entry(int number) const { return colours.at(static_cast<std::size_t>(number)); }
+    /// The palette entries of a light that holds nothing, one that is fitted and does not work, one
+    /// that works and one that was hit.
+    std::array<int, 4> light_entries() const {
+        const auto& c = layout.at("lights").at("colours");
+        return {c[0].get<int>(), c[1].get<int>(), c[2].get<int>(), c[3].get<int>()};
+    }
+    /// Whether the picture is where the layout puts it: a frame's corners are where its first bar's
+    /// are. (A hit or a bump shakes the picture for a while, which moves every light and bar.)
+    bool unshaken(const content::image& picture) const {
+        const auto& bar = layout.at("bars").at(0);
+        const auto& a = bar.at("area");
+        const auto frame = entry(bar.at("frame").get<int>());
+        const int x = 2 * a.at("x").get<int>(), y = 2 * a.at("y").get<int>();
+        const int right = 2 * (a.at("x").get<int>() + a.at("w").get<int>()) - 1,
+                  bottom = 2 * (a.at("y").get<int>() + a.at("h").get<int>()) - 1;
+        return at(picture, x, y) == frame && at(picture, right, bottom) == frame &&
+               at(picture, x, bottom) == frame && at(picture, right, y) == frame;
+    }
+    /// How long bar `index` is for a reading: the reading's share of its inside across.
+    int expected_length(std::size_t index, int reading) const {
+        const auto& bar = layout.at("bars").at(index);
+        const int length = bar.at("area").at("w").get<int>() - 2;
+        const int full = bar.at("full").get<int>();
+        return reading <= 0 ? 0 : reading >= full ? length : std::max(1, length * reading / full);
+    }
+    /// How many units of bar `index` are lit (its colour; a bar's inside is its area less a frame).
+    int lit(const content::image& picture, std::size_t index) const {
+        const auto& bar = layout.at("bars").at(index);
+        const auto& a = bar.at("area");
+        const int border = bar.contains("frame") ? 1 : 0;
+        const int x = a.at("x").get<int>() + border, y = a.at("y").get<int>() + border;
+        const int w = a.at("w").get<int>() - 2 * border, h = a.at("h").get<int>() - 2 * border;
+        // (A unit is two pixels each way: the pixels of the colour are four to a unit.)
+        const int pixels = count_of(picture, x, y, w, h, entry(bar.at("colour").get<int>()));
+        return pixels / 4 / h;
+    }
+};
+
+/// Writes the picture now, halved to 960 x 540, to `name` in the folder EBB_COCKPIT_SHOTS (nothing
+/// when it is not set).
+void shoot(const content::image& picture, const std::string& name) {
+    const char* const folder = std::getenv("EBB_COCKPIT_SHOTS");
+    if (!folder || picture.format != content::pixel_format::rgba8 || picture.width != 1920)
+        return;
+    content::image small;
+    small.width = 960, small.height = 540;
+    small.format = content::pixel_format::rgba8;
+    small.pixels.resize(960 * 540 * 4);
+    for (int y = 0; y < 540; ++y)
+        for (int x = 0; x < 960; ++x)
+            for (int c = 0; c < 4; ++c) {
+                int sum = 0;
+                for (int j = 0; j < 2; ++j)
+                    for (int i = 0; i < 2; ++i)
+                        sum += picture.pixels[(static_cast<std::size_t>(2 * y + j) * 1920 +
+                                               static_cast<std::size_t>(2 * x + i)) *
+                                                  4 +
+                                              static_cast<std::size_t>(c)];
+                small.pixels[(static_cast<std::size_t>(y) * 960 + static_cast<std::size_t>(x)) * 4 +
+                             static_cast<std::size_t>(c)] = static_cast<std::uint8_t>(sum / 4);
+            }
+    std::filesystem::create_directories(folder);
+    if (const auto png = formats::encode_png(small))
+        std::ofstream(std::filesystem::path(folder) / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+}
+
+/// The prefix of the colours the models of a fleet's ships are made of.
+const char* fleet_prefix(int species) {
+    return species == 2 ? "vellid_" : species == 3 ? "orrow_" : "sesh_";
+}
+
+/// How much of each colour a colour is (so that a shaded colour is the same as a lit one).
+using chroma = std::array<double, 3>;
+chroma chroma_of(const rgb& c) {
+    const double sum = std::max(1, c.r + c.g + c.b);
+    return {c.r / sum, c.g / sum, c.b / sum};
+}
+
+/// The colours the ships of a fleet are made of (their models' flat colours).
+std::vector<chroma> fleet_chromas(const char* prefix) {
+    std::vector<chroma> out;
+    for (const auto& [name, value] : json_of("tools/ships_colours.json").at("colours").items()) {
+        if (name.rfind(prefix, 0) != 0)
+            continue;
+        const auto text = value.get<std::string>();
+        out.push_back(chroma_of({std::stoi(text.substr(1, 2), nullptr, 16),
+                                 std::stoi(text.substr(3, 2), nullptr, 16),
+                                 std::stoi(text.substr(5, 2), nullptr, 16)}));
+    }
+    return out;
+}
+
+/// How many lit pixels of a part of the picture are of a colour of a fleet's (shaded or not), and
+/// how many of the other fleets' colours that are not the fleet's.
+struct fleet_pixels {
+    int own = 0, strange = 0;
+};
+fleet_pixels fleet_pixels_in(const content::image& picture, int left, int top, int right,
+                             int bottom, int species) {
+    const auto own = fleet_chromas(fleet_prefix(species));
+    std::vector<chroma> others;
+    for (const int other : {2, 3, 4})
+        if (other != species)
+            for (const auto& c : fleet_chromas(fleet_prefix(other)))
+                others.push_back(c);
+    const auto near = [](const chroma& a, const std::vector<chroma>& list) {
+        return std::ranges::any_of(list, [&](const chroma& b) {
+            return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 0.08;
+        });
+    };
+    fleet_pixels out;
+    for (int y = top; y < bottom; ++y)
+        for (int x = left; x < right; ++x) {
+            const auto c = at(picture, x, y);
+            if (c.r + c.g + c.b < 120)
+                continue; // (dark: the black of the display, the sky)
+            const auto shade = chroma_of(c);
+            if (near(shade, own))
+                ++out.own;
+            else if (near(shade, others))
+                ++out.strange;
+        }
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, a_lights_colour_follows_its_socket_as_the_ship_changes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_lights");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    const places p;
+    const auto entries = p.light_entries();
+    const rgb empty = p.entry(entries[0]), dim = p.entry(entries[1]), working = p.entry(entries[2]),
+              hit = p.entry(entries[3]);
+    ASSERT_EQ(p.lights.size(), 28u) << "a light for each socket of the tug's five bays";
+    EXPECT_EQ(std::set<int>(entries.begin(), entries.end()).size(), 4u);
+    const auto shown = [&](int light) {
+        game.walk->run_ticks(6);
+        return p.light(game.walk->picture(), light);
+    };
+    auto& bays = *cockpit_game::tug(*screen).declared();
+    // The tug starts with six of the drive's eight sockets fitted, all of them working.
+    EXPECT_EQ(shown(0), working);
+    EXPECT_EQ(shown(5), working);
+    EXPECT_EQ(shown(6), empty) << "the drive's seventh socket holds nothing";
+    EXPECT_EQ(shown(7), empty);
+    // A part is lost from the first socket: its light is the colour of nothing.
+    bays.bays[0][0].part = -1;
+    bays.refresh();
+    EXPECT_EQ(shown(0), empty);
+    EXPECT_EQ(shown(1), working) << "the others are as they were";
+    // A part is knocked out of the second: the colour of a hit.
+    bays.bays[0][1].part = -1;
+    bays.bays[0][1].hit = true;
+    bays.refresh();
+    EXPECT_EQ(shown(1), hit);
+    // A part is fitted and does not work: the dim colour.
+    bays.bays[0][2].working = false;
+    EXPECT_EQ(shown(2), dim);
+    // A light of another bay follows its own socket (the lance's first is the ninth light).
+    EXPECT_EQ(shown(8), working);
+    bays.bays[1][0].part = -1;
+    bays.refresh();
+    EXPECT_EQ(shown(8), empty);
+    EXPECT_EQ(shown(9), working);
+    // The last light is the eyes' last socket.
+    EXPECT_EQ(shown(27), working);
+    bays.bays[4][3].part = -1;
+    bays.bays[4][3].hit = true;
+    bays.refresh();
+    EXPECT_EQ(shown(27), hit);
+    shoot(game.walk->picture(), "lights_changed.png");
+}
+
+TEST(long_ebb_cockpit, each_bar_is_as_long_as_the_tugs_reading_of_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_bars");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    const places p;
+    const auto& bars = p.layout.at("bars");
+    ASSERT_EQ(bars.size(), 8u) << "power, drive, two screens, plating and three kinds of craft";
+    auto& ship = cockpit_game::tug(*screen);
+    auto& declared = *ship.declared();
+    const auto expected = [&](std::size_t index, int reading) {
+        return p.expected_length(index, reading);
+    };
+    const auto lengths = [&] {
+        game.walk->run_ticks(6);
+        std::vector<int> out;
+        for (std::size_t i = 0; i < bars.size(); ++i)
+            out.push_back(p.lit(game.walk->picture(), i));
+        return out;
+    };
+    const auto plating = static_cast<std::size_t>(game.item("plating")),
+               gnat = static_cast<std::size_t>(game.item("gnat")),
+               hornet = static_cast<std::size_t>(game.item("hornet")),
+               maul = static_cast<std::size_t>(game.item("maul"));
+    // The tug as the game gives it: three cells of the four, three coils and three bells, both
+    // screens in full, six plates, four gnats, a hornet and a maul.
+    EXPECT_EQ(declared.spares[plating], 6);
+    EXPECT_EQ(declared.spares[gnat], 4);
+    EXPECT_EQ(declared.spares[hornet], 1);
+    const auto first = lengths();
+    EXPECT_EQ(first,
+              (std::vector<int>{expected(0, 60), expected(1, 3), expected(2, 4), expected(3, 4),
+                                expected(4, 6), expected(5, 4), expected(6, 1), expected(7, 1)}));
+    // A cell is lost: the power bar shortens. A fore screen is lost: the fore bar halves while the
+    // aft one stays.
+    declared.bays[3][0].part = -1;
+    declared.bays[2][0].part = -1;
+    declared.refresh();
+    auto after = lengths();
+    EXPECT_EQ(after[0], expected(0, 40));
+    EXPECT_LT(after[0], first[0]);
+    EXPECT_EQ(after[2], expected(2, 2));
+    EXPECT_LT(after[2], first[2]);
+    EXPECT_EQ(after[3], first[3]);
+    // The drive: a coil lost.
+    declared.bays[0][0].part = -1;
+    declared.refresh();
+    after = lengths();
+    EXPECT_EQ(after[1], expected(1, 2));
+    // The plates are spent, and craft are taken aboard and spent.
+    ship.add_spare(static_cast<int>(plating), -4);
+    ship.add_spare(static_cast<int>(hornet), 3);
+    ship.add_spare(static_cast<int>(maul), -1);
+    after = lengths();
+    EXPECT_EQ(after[4], expected(4, 2));
+    EXPECT_EQ(after[6], expected(6, 4));
+    EXPECT_EQ(after[7], 0) << "none of a kind aboard: an empty bar";
+    EXPECT_EQ(after[5], first[5]);
+    shoot(game.walk->picture(), "bars_changed.png");
+}
+
+TEST(long_ebb_cockpit, the_target_display_shows_the_mesh_of_the_ship_it_follows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The kites, the hammer's fleet and the skiffs, each in its own colours.
+    for (const int species : {2, 3, 4}) {
+        cockpit_game game("starspeed_long_ebb_cockpit_display");
+        ASSERT_TRUE(game.begin());
+        auto* const screen = game.fight(species, 1, 40);
+        ASSERT_NE(screen, nullptr) << species;
+        ASSERT_GE(screen->target(), 0) << "a ship of the fleet is the target";
+        const auto d = json_of("layouts/cockpit.json").at("display");
+        const int x = 2 * d.at("x").get<int>(), y = 2 * d.at("y").get<int>(),
+                  w = 2 * d.at("w").get<int>(), h = 2 * d.at("h").get<int>();
+        const auto& picture = game.walk->picture();
+        const auto found = fleet_pixels_in(picture, x, y, x + w, y + h, species);
+        EXPECT_GT(found.own, 150) << "the display has the colours of fleet " << species;
+        EXPECT_LT(found.strange, found.own / 8 + 1) << "and not those of another's";
+        shoot(picture, "display_" + std::to_string(species) + ".png");
+        // The fleet is gone: the display is empty again.
+        auto& world = cockpit_game::world_of(*screen);
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
+                world.objects[static_cast<std::size_t>(i)].owner == species)
+                world.remove(i);
+        game.walk->run_ticks(30);
+        const auto gone = fleet_pixels_in(game.walk->picture(), x, y, x + w, y + h, species);
+        EXPECT_LT(gone.own, 20) << "no ship, no mesh in the display";
+    }
+}
+
+TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_ships_it_sees) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const int species : {2, 3, 4}) {
+        cockpit_game game("starspeed_long_ebb_cockpit_craft");
+        ASSERT_TRUE(game.begin());
+        auto* const screen = game.fight(species, 1, 4);
+        ASSERT_NE(screen, nullptr) << species;
+        auto& world = cockpit_game::world_of(*screen);
+        ASSERT_TRUE(press(*game.walk, "key:f"));
+        game.walk->run_ticks(8);
+        const int craft = world.viewpoint;
+        ASSERT_GE(craft, 2) << "the launched craft is flown";
+        // The tug, which the craft would see among the rest, is put out of its way.
+        const auto& me = world.objects[static_cast<std::size_t>(craft)];
+        auto& tug = world.objects[0];
+        tug.x = tug.previous_x = me.x;
+        tug.y = tug.previous_y = static_cast<std::int16_t>(me.y - 5000);
+        tug.z = tug.previous_z = me.z;
+        tug.speed = 0;
+        const auto in_view = [&] {
+            game.walk->run_ticks(
+                12); // (a frame of the fight has to run for the view to be taken again)
+            return fleet_pixels_in(game.walk->picture(), 150, 40, 1770, 640, species);
+        };
+        const auto seen = in_view();
+        shoot(game.walk->picture(), "craft_" + std::to_string(species) + ".png");
+        EXPECT_GT(seen.own, 300) << "the view has the colours of fleet " << species;
+        EXPECT_LT(seen.strange, seen.own / 8 + 1) << "and not those of another's";
+        // The fleet's ships are gone: so are their colours.
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
+                world.objects[static_cast<std::size_t>(i)].owner == species)
+                world.remove(i);
+        const auto after = in_view();
+        shoot(game.walk->picture(), "craft_gone_" + std::to_string(species) + ".png");
+        EXPECT_LT(after.own * 10, seen.own) << "hardly any of them with no ship to see";
+    }
+}
+
+namespace {
+
+/// How many lights show each of the four states, or how many sockets of the ship are in each.
+struct light_counts {
+    int empty = 0, dim = 0, working = 0, hit = 0;
+    bool operator==(const light_counts&) const = default;
+};
+light_counts lights_shown(const places& p, const content::image& picture) {
+    const auto entries = p.light_entries();
+    light_counts out;
+    for (std::size_t i = 0; i < p.lights.size(); ++i) {
+        const auto c = p.light(picture, static_cast<int>(i));
+        out.empty += c == p.entry(entries[0]);
+        out.dim += c == p.entry(entries[1]);
+        out.working += c == p.entry(entries[2]);
+        out.hit += c == p.entry(entries[3]);
+    }
+    return out;
+}
+light_counts lights_held(const games::combat::ship_model& ship) {
+    light_counts out;
+    for (int bay = 0; bay < ship.bay_count(); ++bay)
+        for (int socket = 0; socket < ship.socket_count(bay); ++socket) {
+            if (ship.was_hit(bay, socket))
+                ++out.hit;
+            else if (!ship.is_fitted(bay, socket))
+                ++out.empty;
+            else if (ship.is_working(bay, socket))
+                ++out.working;
+            else
+                ++out.dim;
+        }
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit,
+     the_pilot_flying_each_fleet_sees_the_lights_and_bars_keep_step_with_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    struct fleet {
+        int species, level;
+    };
+    for (const auto& f : {fleet{2, 1}, fleet{3, 0}, fleet{3, 1}, fleet{4, 0}, fleet{4, 1}}) {
+        cockpit_game game("starspeed_long_ebb_cockpit_pilot");
+        ASSERT_TRUE(game.begin());
+        game.run.host->random().seed(7);
+        auto screen = game.run.game->make_combat(f.species, f.level, false);
+        auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        ASSERT_NE(cockpit, nullptr);
+        const auto watching = cockpit->watch();
+        game.run.session->screens().push(std::move(screen));
+        const places p;
+        const std::string name = "pilot_" + std::to_string(f.species) + std::to_string(f.level);
+        int checks = 0, wrong = 0, last_change = 0;
+        light_counts last_held = lights_held(cockpit->ship_model());
+        bool shot_flying = false, shot_lost = false;
+        const int working_at_start = working_parts(cockpit->ship_model());
+        const auto before_tick = [&](int tick) {
+            if (watching.expired())
+                return;
+            // (The kites are never fought: a few seconds of looking at them is enough.)
+            if (f.species == 2 && tick == 420)
+                game.run.session->screens().pop();
+            if (watching.expired())
+                return;
+            const auto& ship = cockpit->ship_model();
+            // (A look is taken a few frames after the tug last changed: the lights are painted as
+            // the fight's frames come, not between them; nor while a hit or a bump shakes the
+            // picture.)
+            if (const auto held = lights_held(ship); held != last_held) {
+                last_held = held;
+                last_change = tick;
+            }
+            if (tick % 30 != 10 || tick - last_change < 12)
+                return;
+            const auto& picture = game.walk->picture();
+            if (!p.unshaken(picture))
+                return;
+            ++checks;
+            wrong += lights_shown(p, picture) != lights_held(ship);
+            // The power and drive bars are as long as the ship's rules read them.
+            wrong += p.lit(picture, 0) != p.expected_length(0, ship.power_capacity());
+            wrong += p.lit(picture, 1) != p.expected_length(1, ship.drive_working());
+            if (!shot_flying && tick >= 400) {
+                shot_flying = true;
+                shoot(picture, name + "_flying.png");
+            }
+            if (!shot_lost && working_at_start - working_parts(ship) > 0) {
+                shot_lost = true;
+                shoot(picture, name + "_parts_lost.png");
+            }
+        };
+        const auto out = fly_cockpit(*game.walk, cockpit, f.species, f.level, 7, before_tick);
+        EXPECT_GT(checks, 3) << name;
+        EXPECT_EQ(wrong, 0) << name << ": the lights and bars were out of step with the tug "
+                            << wrong << " times in " << checks << " looks";
+        if (f.species != 2)
+            EXPECT_TRUE(out.won) << name;
+        if (f.species == 3 && f.level == 1)
+            EXPECT_GT(out.parts_lost, 0) << "the hammer's fight costs the tug parts";
+        game.walk->run_ticks(240);
+        if (!watching.expired())
+            game.run.session->screens().pop();
+    }
+}

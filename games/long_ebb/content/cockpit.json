@@ -1,10 +1,37 @@
 {
   "picture": "cockpit",
   "bracket_picture": "hornet_panel",
-  "stars": {
-    "colours": [4, 7, 10, 13, 16],
-    "speeds": [0, 16, 12, 10, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]
-  },
+  "stars": {"colours": [4, 7, 10, 13, 16], "speeds": [0, 16, 12, 10, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]},
   "system_names": ["Drive", "Lance", "Screens", "Power", "Eyes"],
-  "glow_shades": [64, 66, 68, 70, 72]
+  "glow_shades": [64, 66, 68, 70, 72],
+  "lights": [
+    {"x": 424, "y": 419, "width": 9, "height": 9},
+    {"x": 434, "y": 419, "width": 9, "height": 9},
+    {"x": 424, "y": 429, "width": 9, "height": 9},
+    {"x": 434, "y": 429, "width": 9, "height": 9},
+    {"x": 424, "y": 439, "width": 9, "height": 9},
+    {"x": 434, "y": 439, "width": 9, "height": 9},
+    {"x": 424, "y": 449, "width": 9, "height": 9},
+    {"x": 434, "y": 449, "width": 9, "height": 9},
+    {"x": 447, "y": 419, "width": 9, "height": 9},
+    {"x": 457, "y": 419, "width": 9, "height": 9},
+    {"x": 447, "y": 429, "width": 9, "height": 9},
+    {"x": 457, "y": 429, "width": 9, "height": 9},
+    {"x": 447, "y": 439, "width": 9, "height": 9},
+    {"x": 457, "y": 439, "width": 9, "height": 9},
+    {"x": 470, "y": 419, "width": 9, "height": 9},
+    {"x": 480, "y": 419, "width": 9, "height": 9},
+    {"x": 470, "y": 429, "width": 9, "height": 9},
+    {"x": 480, "y": 429, "width": 9, "height": 9},
+    {"x": 470, "y": 439, "width": 9, "height": 9},
+    {"x": 480, "y": 439, "width": 9, "height": 9},
+    {"x": 493, "y": 419, "width": 9, "height": 9},
+    {"x": 503, "y": 419, "width": 9, "height": 9},
+    {"x": 493, "y": 429, "width": 9, "height": 9},
+    {"x": 503, "y": 429, "width": 9, "height": 9},
+    {"x": 516, "y": 419, "width": 9, "height": 9},
+    {"x": 526, "y": 419, "width": 9, "height": 9},
+    {"x": 516, "y": 429, "width": 9, "height": 9},
+    {"x": 526, "y": 429, "width": 9, "height": 9}
+  ]
 }

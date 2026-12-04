@@ -448,6 +448,43 @@ def talk():
     }
 
 
+# The colours of a light that holds nothing, one that is fitted but does not work, one that works and one that was
+# hit; and the bars' back and frame.
+PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
+BAR_BACK, BAR_FRAME = 2, 8
+
+
+def panel_bars():
+    """The bars of the cockpit's panel: what the tug's power, drive, screens and plating are, and the craft it carries
+    (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar."""
+    vent = (("power", {}, 20 * 4, 173), ("drive", {}, 4, 212), ("shield_front", {}, 4, 169),
+            ("shield_back", {}, 4, 169), ("item", {"item": "plating"}, 8, 44))
+    out = []
+    for (x, y, w, h), (source, extra, full, colour) in zip(places.VENT_BARS, vent):
+        out.append(dict({"area": {"x": x, "y": y, "w": w, "h": h}, "grows": "right", "source": source, "full": full,
+                         "colour": colour, "back": BAR_BACK, "frame": BAR_FRAME}, **extra))
+    for (x, y, w, h), (item, colour) in zip(places.CRAFT_BARS, (("gnat", 213), ("hornet", 29), ("maul", 220))):
+        out.append({"area": {"x": x, "y": y, "w": w, "h": h}, "grows": "right", "source": "item", "item": item,
+                    "full": 6, "colour": colour, "back": BAR_BACK, "frame": BAR_FRAME})
+    return out
+
+
+def cockpit_lights():
+    """The rectangles of content/cockpit.json's `lights`: one for each socket of the ship, bay by bay."""
+    return [{"x": x, "y": y, "width": w, "height": h} for x, y, w, h in places.PANEL_LIGHTS]
+
+
+def cockpit_content_text(content):
+    """content/cockpit.json as text: a line to each key, and a line to each of the lights."""
+    lines = []
+    for key, value in content.items():
+        if key == "lights":
+            lines.append('  "lights": [\n' + ",\n".join("    " + json.dumps(light) for light in value) + "\n  ]")
+        else:
+            lines.append("  %s: %s" % (json.dumps(key), json.dumps(value)))
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
 def cockpit():
     """The cockpit: the canopy picture's window, the lance's meter, the missiles' crosses, the speed slider and fuel
     gauge, the target's display and radar, and the hornet's panel (what is flown away from the tug)."""
@@ -477,6 +514,8 @@ def cockpit():
         "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
+        "lights": {"fill": True, "colours": list(PANEL_LIGHT_COLOURS)},
+        "bars": panel_bars(),
         "glow_first": 64,
         "sight_colour": MARK,
         "glare_colour": TEXT,
@@ -549,6 +588,16 @@ def main():
                 bad = True
         else:
             open(path, "w").write(text)
+    # (The cockpit's content names the places of the lights the layout paints.)
+    path = os.path.join(ROOT, "content", "cockpit.json")
+    content = json.load(open(path))
+    if check:
+        if content.get("lights") != cockpit_lights():
+            print("content/cockpit.json's lights differ from what layouts.py writes")
+            bad = True
+    elif content.get("lights") != cockpit_lights():
+        content["lights"] = cockpit_lights()
+        open(path, "w").write(cockpit_content_text(content))
     sys.exit(1 if bad else 0)
 
 

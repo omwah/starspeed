@@ -21,6 +21,16 @@ COCKPIT = {
     "slider_piece": (936, 384, 24, 120),
 }
 
+# The cockpit's ship lights and bars are laid over its picture as fills of palette colours (no art is made
+# for them, so they are not in `as_dict`). The lights are the sockets of the five bays, one column of the
+# dash's keypad for each bay (the keys are 19 wide, 23 apart, from x 424), two to a row and 10 down a row, from
+# y 419; the bars are the vent's five (power, the drive, the fore and aft screens and the plating, 50 wide, from
+# x 686) and the three craft the tug carries (36 wide, from x 692, on the stick's plate).
+PANEL_LIGHTS = tuple((424 + 23 * bay + 10 * (socket % 2), 419 + 10 * (socket // 2), 9, 9)
+                     for bay, count in enumerate((8, 6, 6, 4, 4)) for socket in range(count))
+VENT_BARS = tuple((686, 384 + 9 * k, 50, 7) for k in range(5))
+CRAFT_BARS = tuple((692, 484 + 7 * k, 36, 6) for k in range(3))
+
 HORNET = {
     "view_h": 330,
     "radar": (430, 424, 100, 75),
