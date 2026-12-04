@@ -67,8 +67,8 @@ How two bodies bump:
 | `friction` | how much of a bump's push along the hull is lost to sliding (per mille) | 0 to 1000 | 100 |
 | `scrape_speed` | sliding faster than this scrapes (speed units) | 0 to 32767 | 90 |
 | `spin_scale` | how much a bump off the centre turns a body (per mille) | 0 to 1000 | 250 |
-| `spin_cap` | the most a bump turns a body about one axis, in 16-bit angle units a frame; 160 is about 0.88 degrees a frame. 0: bumps give no spin | 0 to 32767 | 160 |
-| `spin_decay_frames` | a spin dies away with this time constant | 1 to 10000 | 17 |
+| `spin_cap` | the most a bump turns a body about one axis, in 16-bit angle units a frame; 160 is about 0.88 degrees a frame. 0: bumps give no spin (there is no setting for a bump with no cap: the cap also holds the total spin a body can have about an axis, so that a body that is struck again and again, with the decay off, stays within it) | 0 to 32767 | 160 |
+| `spin_decay_frames` | a spin dies away with this time constant, in frames. 0: it never dies away, and a spinning body keeps its angular rate and axis until something bumps it (an exact integer rate, so it does not drift: see `spin_cap` for the one limit) | 0 to 10000 | 17 |
 
 Inertia:
 
@@ -104,6 +104,17 @@ What a bump sounds like:
 | `heavy_sound` | the sound of a bump whose impulse is above `heavy_impulse` (-1: the bump's own sound) | -1 to 255 | -1 |
 | `scrape_sound` | the sound of a scrape (a number of the species' sounds), at most once in eight frames while it lasts; -1: none | -1 to 255 | -1 |
 | `heavy_impulse` | what makes a bump heavy (mass times fine units a frame) | 0 to 1000000000 | 0 |
+
+Shots and blasts (both off by default):
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `shots_inherit_velocity` | 1: a bolt or missile fired from a ship starts with the shooter's velocity (its nose times its speed, plus its drift) added to its own, so that it moves at the shooter's velocity plus its muzzle velocity in the world's axes, and keeps that drift for its whole life (a shot is never thrust-cancelled or decayed). 0: a shot moves at its own speed alone | 0 to 1 | 0 |
+| `explosion_keeps_velocity` | 1: the blast of a destroyed body goes on with the body's velocity for its whole life (never cancelled or decayed). 0: it stops where the body was | 0 to 1 | 0 |
+
+A ship that flies along its nose fires along its nose with `shots_inherit_velocity` on, so the sights are as true as
+before; a ship that is drifting (after a bump, say) fires shots that go on along the drift as well, and the sights, which
+point the nose at the target's place, do not lead for it.
 
 What a bump throws off. A bump that costs something, or whose impulse is above `heavy_impulse` (when that is more
 than 0), throws sparks, once in the pair's rest window:

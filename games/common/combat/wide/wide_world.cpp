@@ -189,6 +189,24 @@ void wide_world::remove(int index) {
         remove(index + 1);
 }
 
+/// A body's velocity in fine units a frame: its nose times its speed, plus its drift (held to 32
+/// bits as a drift is).
+vec wide_world::velocity_of(const body& o) const {
+    const i64 sp = static_cast<i64>(o.speed) * to_fine_speed(1);
+    return {narrow(mul30(sp, o.facing[1]) + o.drift.x), narrow(mul30(sp, o.facing[4]) + o.drift.y),
+            narrow(mul30(sp, o.facing[7]) + o.drift.z)};
+}
+
+/// Whether a body's drift is left alone at the end of a frame (no thrust cancelling, no decay):
+/// a shot in flight when `shots_inherit_velocity` is on (it carries its shooter's velocity for its
+/// life), and a blast when `explosion_keeps_velocity` is on. A spark (a shot that struck and
+/// tumbles away) is not a shot here.
+bool wide_world::keeps_drift(const body& o) const {
+    if ((o.owner & 0x80) == 0 && (o.category == 1 || o.category == 2))
+        return numbers_.shots_inherit_velocity != 0;
+    return o.category == 0 && (o.owner & 0x80) != 0 && numbers_.explosion_keeps_velocity != 0;
+}
+
 /// An explosion where the victim was (its two angles from the fight's generator, as the flat
 /// world's).
 void wide_world::explode(int victim) {
@@ -201,6 +219,10 @@ void wide_world::explode(int victim) {
     e.timer = env_.numbers.explosion_life;
     e.cooldown = 0;
     e.speed = 0;
+    // The blast goes on with the victim's velocity when the pack asks (then it is kept, see
+    // `keeps_drift`); else it stops where the victim was.
+    if (numbers_.explosion_keeps_velocity != 0)
+        e.drift = velocity_of(v);
     const auto heading = static_cast<angle>(env_.rng->next15() << 1) << 16;
     const auto pitch = static_cast<angle>(env_.rng->next15() << 1) << 16;
     e.set_angles(heading, pitch, 0);
@@ -825,16 +847,19 @@ void wide_world::move_all() {
         // craft whose engines are gone. It takes the larger of the two decays.)
         const bool thrusting = o.speed != 0 || o.want_speed != 0;
         const bool unpowered = o.top_speed <= 0;
-        if (thrusting)
+        if (keeps_drift(o)) {
+            // (a shot or blast that carries its launcher's or victim's velocity)
+        } else if (thrusting)
             shrink(o.drift, numbers_.thrust_cancel);
         else if (unpowered)
             shrink(o.drift, std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
             shrink(o.drift, numbers_.drift_decay);
+        // (A decay of 0 frames is no decay: the spin stays, with its rate and axis.)
         const int decay = numbers_.spin_decay_frames;
         auto dying = [decay](i32 s) -> i32 {
             if (decay <= 0)
-                return 0;
+                return s;
             const i32 left = s - s / decay;
             return std::abs(left) < 64 ? 0 : left;
         };
@@ -1246,6 +1271,8 @@ int wide_world::launch_missile(int type, int target) {
         m.model = 2;
         m.hull = env_.numbers.armed_missile_hull;
     }
+    if (numbers_.shots_inherit_velocity != 0)
+        m.drift = velocity_of(p);
     m.target = target;
     m.turn_rate = env_.numbers.missile_turn_rate;
     m.timer = -1;
@@ -1362,6 +1389,8 @@ int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, s
     const i64 ox = (side & 2) == 0 ? lateral : 0, oz = (side & 2) == 0 ? 0 : lateral;
     s.at = s.previous = placed(p, ox, 0, oz);
     s.set_facing(p.facing);
+    if (numbers_.shots_inherit_velocity != 0)
+        s.drift = velocity_of(p);
     range = std::min(range, env_.numbers.bolt_range);
     // The way from the barrel to the point `range` ahead, in the craft's axes.
     const i64 tx = -ox, ty = range, tz = -oz;

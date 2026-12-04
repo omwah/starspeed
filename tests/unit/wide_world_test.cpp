@@ -2185,3 +2185,129 @@ TEST(wide_world, a_slide_faster_than_the_scrape_speed_scrapes_in_the_event_and_t
         EXPECT_EQ(record_bit, scrape_speed == 10) << "scrape_speed " << scrape_speed;
     }
 }
+
+// ---- shots and blasts that carry a velocity, and a spin that stays ---------------------------
+
+namespace {
+/// How far a body moved in one frame (fine units, per axis).
+wide::vec moved_by(wide::wide_world& w, int index) {
+    const auto before = w.bodies[static_cast<std::size_t>(index)].at;
+    frame(w);
+    const auto after = w.bodies[static_cast<std::size_t>(index)].at;
+    return {after.x - before.x, after.y - before.y, after.z - before.z};
+}
+
+/// A fight with a ship of the player's side flying along +y at `speed` with a drift along x (fine
+/// units a frame) and a bolt fired from it; `inherit` is the pack's `shots_inherit_velocity`.
+struct shooter_rig {
+    rig r{toy_lists()};
+    std::unique_ptr<wide::wide_world> w;
+    int ship = 0, bolt = 0;
+    shooter_rig(int inherit, int speed, std::int32_t drift_x) {
+        fight_world numbers;
+        numbers.shots_inherit_velocity = inherit;
+        w = make_world(r, numbers);
+        ship = ship_at(*w, 2, 0, 0, 3000, 1);
+        auto& o = w->bodies[static_cast<std::size_t>(ship)];
+        o.speed = speed;
+        o.drift = {drift_x, 0, 0};
+        bolt = w->fire_bolt(ship, 0, 500, 5, 20);
+    }
+};
+} // namespace
+
+TEST(wide_world, a_shot_from_a_moving_ship_moves_at_the_ships_velocity_plus_the_muzzle) {
+    // The same bolt from a ship that holds still, to measure the muzzle velocity alone.
+    shooter_rig still(1, 0, 0), moving(1, 300, 500);
+    const auto muzzle = moved_by(*still.w, still.bolt);
+    const auto ship = moved_by(*moving.w, moving.ship);
+    const auto shot = moved_by(*moving.w, moving.bolt);
+    EXPECT_NE(muzzle.y, 0);
+    EXPECT_NE(ship.x, 0) << "the ship drifts across";
+    EXPECT_EQ(shot.x, ship.x + muzzle.x);
+    EXPECT_EQ(shot.y, ship.y + muzzle.y);
+    EXPECT_EQ(shot.z, ship.z + muzzle.z);
+}
+
+TEST(wide_world, a_drifting_ships_bolt_keeps_the_drift_all_its_life) {
+    shooter_rig on(1, 300, 500);
+    const auto first = moved_by(*on.w, on.bolt);
+    const auto drift = on.w->bodies[static_cast<std::size_t>(on.bolt)].drift;
+    EXPECT_NE(drift.x, 0);
+    for (int f = 0; f < 15; ++f)
+        EXPECT_EQ(moved_by(*on.w, on.bolt), first)
+            << f << ": the bolt is neither cancelled nor decayed";
+    EXPECT_EQ(on.w->bodies[static_cast<std::size_t>(on.bolt)].drift, drift);
+    // Off, the bolt starts at its muzzle speed alone and has no drift.
+    shooter_rig off(0, 300, 500);
+    EXPECT_EQ(off.w->bodies[static_cast<std::size_t>(off.bolt)].drift, (wide::vec{}));
+}
+
+TEST(wide_world, a_missile_launched_from_the_ship_carries_its_velocity_too) {
+    for (const int inherit : {0, 1}) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.shots_inherit_velocity = inherit;
+        auto w = make_world(r, numbers);
+        w->bodies[0].speed = 200;
+        w->bodies[0].drift = {300, 0, 0};
+        const int m = w->launch_missile(0, -1);
+        ASSERT_GT(m, 1);
+        const auto want = inherit ? w->velocity_of(w->bodies[0]) : wide::vec{};
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want);
+        for (int f = 0; f < 6; ++f)
+            frame(*w);
+        if (inherit)
+            EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want) << "kept";
+    }
+}
+
+TEST(wide_world, a_blast_keeps_the_victims_velocity) {
+    for (const int keeps : {0, 1}) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.explosion_keeps_velocity = keeps;
+        auto w = make_world(r, numbers);
+        const int n = ship_at(*w, 2, 0, 1000, 0);
+        auto& v = w->bodies[static_cast<std::size_t>(n)];
+        v.speed = 120;
+        v.drift = {400, 0, 100};
+        const auto velocity = w->velocity_of(v);
+        w->explode(n);
+        const int e = w->count - 1;
+        ASSERT_EQ(w->bodies[static_cast<std::size_t>(e)].state(), 0x8000);
+        w->remove(n);
+        const auto start = w->bodies[static_cast<std::size_t>(e)].at;
+        for (int f = 1; f <= 6; ++f) {
+            frame(*w);
+            const auto at = w->bodies[static_cast<std::size_t>(e)].at;
+            if (keeps)
+                EXPECT_EQ(at.x - start.x, velocity.x * f) << f;
+            else
+                EXPECT_EQ(at, start) << f << ": a blast stops where its victim was";
+        }
+    }
+}
+
+TEST(wide_world, a_spin_with_no_decay_keeps_its_rate_and_axis) {
+    // Ten thousand frames: the spin vector is untouched, so its length and its axis are exactly
+    // what they were (no drift at all, in the vector's own units).
+    rig r(toy_lists());
+    fight_world numbers;
+    numbers.spin_decay_frames = 0;
+    auto w = make_world(r, numbers);
+    const int n = ship_at(*w, 2, 0, 20000, 0);
+    const wide::vec spin{300000, -123457, 80001};
+    w->bodies[static_cast<std::size_t>(n)].spin = spin;
+    for (int f = 0; f < 10000; ++f) {
+        frame(*w);
+        ASSERT_EQ(w->bodies[static_cast<std::size_t>(n)].spin, spin) << f;
+    }
+    // With the default, the same spin dies away.
+    auto d = make_world(r, fight_world{});
+    const int m = ship_at(*d, 2, 0, 20000, 0);
+    d->bodies[static_cast<std::size_t>(m)].spin = spin;
+    for (int f = 0; f < 400; ++f)
+        frame(*d);
+    EXPECT_EQ(d->bodies[static_cast<std::size_t>(m)].spin, (wide::vec{}));
+}

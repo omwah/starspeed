@@ -125,6 +125,11 @@ public:
     bool side_alive(int owner) const;
     /// A destroyed body is replaced by an explosion at its place.
     void explode(int victim);
+    /// A body's velocity in fine units a frame (its nose times its speed, plus its drift).
+    vec velocity_of(const body& o) const;
+    /// Whether a body's drift is exempt from the end-of-frame decays (an inheriting shot, a blast
+    /// that keeps its victim's velocity).
+    bool keeps_drift(const body& o) const;
     /// The model to draw for an explosion's next frame (6 plus the frame counter); advances it.
     std::uint16_t next_explosion_model(int index);
 

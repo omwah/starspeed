@@ -31,7 +31,9 @@ struct fight_world {
     /// The most a bump turns a body about one axis, in 16-bit angle units a frame: 160 is about
     /// 0.88 degrees a frame, 15 degrees a second at 17.5 frames a second. 0: bumps give no spin.
     int spin_cap = 0x00A0;
-    int spin_decay_frames = 17; ///< a spin dies away with this time constant, in frames
+    /// A spin dies away with this time constant, in frames. 0: it never does (a body keeps its
+    /// angular rate and its axis until something bumps it).
+    int spin_decay_frames = 17;
 
     // Inertia (see `wide_world.h` for the model): drift is the part of a body's velocity that is
     // not along its nose. It starts from bumps and lasts until the body thrusts.
@@ -71,6 +73,16 @@ struct fight_world {
     int debris_most = 0, debris_life = 15, debris_speed = 300, debris_model = 5;
     int bump_sound = 10, heavy_sound = -1, scrape_sound = -1, heavy_impulse = 0;
     int shake_least = 4, shake_most = 24, shake_frames = 8;
+
+    // Shots and blasts (both off by default: a shot starts at its muzzle speed alone and a blast
+    // stops dead where its victim was).
+    /// 1: a bolt or missile fired from a ship starts with the shooter's velocity (its nose times
+    /// its speed, plus its drift) added to its own, and keeps the drift for its whole life: a shot
+    /// is never thrust-cancelled or decayed. 0: a shot's drift is 0.
+    int shots_inherit_velocity = 0;
+    /// 1: the blast of a destroyed body carries the body's velocity for its whole life (it is
+    /// never thrust-cancelled or decayed) instead of stopping where the body was. 0: it stops.
+    int explosion_keeps_velocity = 0;
 
     /// Which numbers the game gave in its file (the loader's concern).
     unsigned given = 0;

@@ -648,7 +648,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"scrape_speed", &fight_world::scrape_speed, 0, 32767},
         {"spin_scale", &fight_world::spin_scale, 0, 1000},
         {"spin_cap", &fight_world::spin_cap, 0, 0x7FFF},
-        {"spin_decay_frames", &fight_world::spin_decay_frames, 1, 10000},
+        {"spin_decay_frames", &fight_world::spin_decay_frames, 0, 10000},
         {"thrust_cancel", &fight_world::thrust_cancel, 0, 1000000},
         {"drift_decay", &fight_world::drift_decay, 0, 1000000},
         {"unpowered_drift_decay", &fight_world::unpowered_drift_decay, 0, 1000000},
@@ -671,6 +671,8 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"shake_least", &fight_world::shake_least, 0, 255},
         {"shake_most", &fight_world::shake_most, 0, 255},
         {"shake_frames", &fight_world::shake_frames, 0, 100},
+        {"shots_inherit_velocity", &fight_world::shots_inherit_velocity, 0, 1},
+        {"explosion_keeps_velocity", &fight_world::explosion_keeps_velocity, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

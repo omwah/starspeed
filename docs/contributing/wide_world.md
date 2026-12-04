@@ -119,6 +119,16 @@ slows them to a stop: intended, it keeps them from flying off for ever.
 
 ## Shots
 
+With `shots_inherit_velocity` 1 a bolt or missile fired from a ship starts with the shooter's velocity (nose
+times speed, plus drift: `velocity_of`) as its `drift`, so in world axes it moves at the shooter's velocity
+plus its muzzle velocity, and `keeps_drift` leaves that drift out of the end-of-frame thrust cancelling and
+decays for the shot's life (a bolt has a speed, so it would otherwise count as thrusting and lose it at once).
+`explosion_keeps_velocity` 1 does the same for the blast of a destroyed body, which starts with the body's
+velocity. A spark (a shot that struck and tumbles) is not a shot here. Both are 0 by default and then add
+nothing to a fight or its hash. `spin_decay_frames` 0 turns the dying away of spin off. The tests are
+`a_shot_from_a_moving_ship_moves_at_the_ships_velocity_plus_the_muzzle`, `a_drifting_ships_bolt_keeps_the_drift_all_its_life`,
+`a_blast_keeps_the_victims_velocity` and `a_spin_with_no_decay_keeps_its_rate_and_axis`.
+
 A shot is not solid. In `think_all` its path of the frame, taken as seen from what it may hit (where it
 started relative to the target's start, set at the target's place now), is tested against the target's
 boxes as a segment thickened by the shot's radius (`contact::segment`). However fast the shot goes it
@@ -224,5 +234,5 @@ worst case, an extra 4 milliseconds at most for a frame in the crowd. No change 
 | boxes | 64 to a model, 128 models, 64 species; a box's corner -32768 to 32767 units and size 0 to 32767 | refused by the loader. A side counts for at least one unit (256 fine units) in the cut of a frame, so a box of no thickness costs no more than a thin one |
 | substeps | `substeps_most`, 1 to 256 (default 32) parts a frame; a part moves a pair by at most half the thinner shape's thinnest side | a pair that would need more is swept (below); its travel past that the parts leave to the sweep |
 | pair sweep | `pair_steps_most`, 1 to 65536 (default 4096) places in a frame, for each such pair | a pair that would need more can still pass through. The cost of a frame is at most the pairs that need it times this, so a fight that is meant to have very fast ships in a crowd should keep it low |
-| spin | a bump gives at most `spin_cap` (0 to 32767 angle units) a frame about an axis | clamped |
+| spin | a bump gives at most `spin_cap` (0 to 32767 angle units) a frame about an axis, and a body's spin is held to it about each axis; `spin_decay_frames` 0 turns the dying away off | clamped |
 | turn | `turn_rate` is in 16-bit angle units; the most a body turns in one frame is `turn_rate` over `frame_ticks` (15 in the usual timing, so a `turn_rate` of 0x1000 is 26 degrees a second), and a frame's turn is held to 2^31 - 1 (in 2^32 to the turn) | clamped |

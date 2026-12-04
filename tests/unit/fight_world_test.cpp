@@ -152,7 +152,11 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "substeps_most": 0})", "substeps_most"},
         {R"({"world": "wide", "substeps_most": 257})", "substeps_most"},
         {R"({"world": "wide", "pair_steps_most": 65537})", "pair_steps_most"},
-        {R"({"world": "wide", "spin_decay_frames": 0})", "spin_decay_frames"},
+        {R"({"world": "wide", "spin_decay_frames": -1})", "spin_decay_frames"},
+        {R"({"world": "wide", "spin_decay_frames": 10001})", "spin_decay_frames"},
+        {R"({"world": "wide", "shots_inherit_velocity": 2})", "shots_inherit_velocity"},
+        {R"({"world": "wide", "shots_inherit_velocity": -1})", "shots_inherit_velocity"},
+        {R"({"world": "wide", "explosion_keeps_velocity": 2})", "explosion_keeps_velocity"},
         {R"({"world": "wide", "ship_ship": 2})", "ship_ship"},
         {R"({"world": "wide", "unpowered_drift_decay": -1})", "unpowered_drift_decay"},
         {R"({"world": "wide", "spin_scale": 1001})", "spin_scale"},
@@ -199,14 +203,15 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "player_mass": 512, "ship_ship": 1, "debris_most": 0, "debris_life": 15,
             "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
             "scrape_sound": -1, "heavy_impulse": 0, "shake_least": 4, "shake_most": 24,
-            "shake_frames": 8})";
+            "shake_frames": 8, "shots_inherit_velocity": 0,
+            "explosion_keeps_velocity": 0})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1u << 30) - 1); // (30 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, 0xFFFFFFFFu); // (32 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {
