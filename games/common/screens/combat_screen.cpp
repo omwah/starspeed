@@ -135,7 +135,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     if (!assets_.stars)
         stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
     {
-        // (The pilot's eye, where the layout has it: the view, the sights and the gun go from there.)
+        // (The pilot's eye, where the layout has it: the view, the sights and the gun go from
+        // there.)
         combat::fight_setup setup;
         setup.eye = {static_cast<std::int16_t>(assets_.layout.eye.x),
                      static_cast<std::int16_t>(assets_.layout.eye.y),
@@ -147,7 +148,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         setup.treaty = assets_.treaty;
         setup.salvage = assets_.salvage;
         setup.approach = assets_.approach;
-        setup.empty = assets_.empty; // (an empty cockpit has nothing hostile: the drive works in it)
+        setup.empty =
+            assets_.empty; // (an empty cockpit has nothing hostile: the drive works in it)
         sim_->begin(setup, assets_.species.get());
     }
     if (sim_->status().fade_stretch == 64 && assets_.cloak_palette) {
@@ -1003,8 +1005,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         } else {
             palette_.restore(ctx.renderer);
             end_fight();
-            auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_,
-                                                         rng_, *this)
+            auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_,
+                                                         missiles_, rng_, *this)
                                   : assets_.on_spindrive(*ship_, missiles_);
             if (next)
                 return screen_action::replace(std::move(next));
@@ -1022,9 +1024,9 @@ screen_action combat_screen::step(screen_context& ctx) {
             return screen_action::none();
         palette_.restore(ctx.renderer);
         end_fight();
-        auto next =
-            emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_, rng_, *this)
-                      : assets_.on_spindrive(*ship_, missiles_);
+        auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_,
+                                                     rng_, *this)
+                              : assets_.on_spindrive(*ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));
         if (!drive_hits_.empty())
@@ -1213,8 +1215,8 @@ void combat_screen::pod_frame() {
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     const bool unseen = !assets_.empty && assets_.traits.fought_unseen;
-    draw_sight(r, {}, mx, my, sight_shows_box(sim_->in_sight(eye).gap, range, unseen),
-               frames_, assets_.layout.sight_colour);
+    draw_sight(r, {}, mx, my, sight_shows_box(sim_->in_sight(eye).gap, range, unseen), frames_,
+               assets_.layout.sight_colour);
 }
 
 void combat_screen::refresh_lights() {
@@ -1350,8 +1352,7 @@ space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attit
 }
 
 bool combat_screen::shows_missile_scene() const {
-    return assets_.cockpit && assets_.missile_panel &&
-           (sim_->viewpoint() != 0 || flash_clock_ > 0);
+    return assets_.cockpit && assets_.missile_panel && (sim_->viewpoint() != 0 || flash_clock_ > 0);
 }
 
 std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
@@ -1647,8 +1648,7 @@ void combat_screen::fire_turret() {
         const bool heavy = assets_.options.heavy_cannon_from_fitting &&
                            turret.barrels[static_cast<std::size_t>(k)].heavy;
         sim_->fire_cannon(
-            1, slot, std::min<int>(sim_->in_sight(1).reach, assets_.numbers.bolt_range),
-            heavy);
+            1, slot, std::min<int>(sim_->in_sight(1).reach, assets_.numbers.bolt_range), heavy);
     };
     if (mode == 1) {
         shoot(gun_++ & 3);
@@ -1742,9 +1742,7 @@ int combat_screen::slider_speed() const {
     // (While the ship surges out of the bay the original leaves the slider where it was.)
     const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
                          arrival_updates_ < (58 + 53) * 700000 / 182065;
-    return surging
-               ? 0
-               : std::clamp<int>(sim_->at(0).speed, 0, cockpit_compositor::speed_range);
+    return surging ? 0 : std::clamp<int>(sim_->at(0).speed, 0, cockpit_compositor::speed_range);
 }
 
 instrument_readings combat_screen::instruments() const {
@@ -1830,8 +1828,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (std::exchange(covered_, false))
         palette_.restore(r);
     apply_palettes(ctx);
-    if (assets_.cockpit && assets_.missile_panel &&
-        (sim_->viewpoint() != 0 || flash_clock_ > 0)) {
+    if (assets_.cockpit && assets_.missile_panel && (sim_->viewpoint() != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);
         return;
     }
@@ -1929,9 +1926,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
     }
     draw_text(ctx, p.text_x, p.view_h + p.lines[0],
               "SPEED " + std::to_string(me.speed) + "  SHIELD " +
-                  std::to_string(status.shield_front) + "/" + std::to_string(status.shield_back) + "  SYSTEMS " +
-                  std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name + " " +
-                  std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
+                  std::to_string(status.shield_front) + "/" + std::to_string(status.shield_back) +
+                  "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name +
+                  " " + std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
               palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
               "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
@@ -1939,7 +1936,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
                   status.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
                   : status.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
-                                           : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
+                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
                   palette_.text);
     else
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
