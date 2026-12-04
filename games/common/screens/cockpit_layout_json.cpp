@@ -279,7 +279,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                       "stars",         "radar_ranges",
                       "blink_entries", "missiles_per_row",
                       "star_spread",   "lights",
-                      "bars"},
+                      "bars",          "streak"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -305,6 +305,12 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         !in.number(at, "star_spread", 1, most_star_spread, l.star_spread, "") ||
         !in.number(at, "missiles_per_row", 1, most_missiles_per_row, l.missiles_per_row, ""))
         return false;
+    if (const auto streak = at.find("streak"); streak != at.end()) {
+        if (!in.keys(*streak, {"sublight", "light"}, "streak") ||
+            !in.number(*streak, "sublight", 0, 100, l.streak_sublight, "streak") ||
+            !in.number(*streak, "light", 0, 100, l.streak_light, "streak"))
+            return false;
+    }
     if (const auto r = at.find("radar_ranges"); r != at.end()) {
         std::array<int, 3> ranges{};
         if (!r->is_array() || r->size() != 3)
@@ -547,6 +553,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["missiles_per_row"] = l.missiles_per_row;
     out["stars"] = l.stars;
     out["star_spread"] = l.star_spread;
+    if (l.streak_sublight != 100 || l.streak_light != 100)
+        out["streak"] = {{"sublight", l.streak_sublight}, {"light", l.streak_light}};
     if (l.radar_ranges)
         out["radar_ranges"] = *l.radar_ranges;
     out["blink_entries"] = {

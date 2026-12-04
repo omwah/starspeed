@@ -16,6 +16,10 @@
  ],
  "stars": 48,
  "star_spread": 1,
+ "streak": {
+  "sublight": 8,
+  "light": 100
+ },
  "radar": {
   "x": 560,
   "y": 404,

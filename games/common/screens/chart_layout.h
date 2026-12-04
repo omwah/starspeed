@@ -138,6 +138,16 @@ struct chart_layout {
         };
         std::optional<name_marks> names;
         std::optional<int> title_colour, help_colour;
+        /// A pointer that roams the whole map: the system nearest it, within `reach` units of the
+        /// view, is marked and described by a tip; a click chooses it and a click on the chosen
+        /// one goes. The pointer is drawn as a cross `size` units each way, in `colour` (the
+        /// screen's highlight colour where it is left out). A map without it chooses by keys only.
+        struct free_pointer {
+            std::optional<int> colour;
+            int reach = 64, size = 12;
+            friend bool operator==(const free_pointer&, const free_pointer&) = default;
+        };
+        std::optional<free_pointer> pointer;
         friend bool operator==(const map_look&, const map_look&) = default;
     };
     std::optional<map_look> map;

@@ -129,7 +129,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "1f285bfb10f5daa54682c82500c836b535ff1ef07de98b99159ceeaadbc8491e"
+sha256 = "8c5d156a33f8bfb57861ce379029afcbb66c33f8961eed490453260babb99b11"
 licence = "CC0-1.0"
 
 [[file]]
@@ -310,14 +310,14 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "8c9b03906206624d0a8da4830e88aabfd2214eca93703126d7fbf67d97d3d036"
+sha256 = "a26b651d190a190b267ecb6425ba3e6b472fa1ad128797e6dff626339f9211f6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "973d1e7350c8d493c6e7d1bd39ebdea56ca12db74653eb949d40679aff2a107e"
+sha256 = "f86bd063f1bced2340c8ef2903c4e062d5e0efc1b140cd152196674b98612314"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1131,6 +1131,12 @@ licence = "MIT"
 path = "tests/long_ebb_fights_test.cpp"
 generator = "hand-written"
 sha256 = "c1ee98d33927e84bf7d9d41427b1c21e0254765eac58d3f1101b084d5c24a660"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_flow_test.cpp"
+generator = "hand-written"
+sha256 = "b20976b2f057b095c19ddf0d44e8ed574157d38b213c2063899660ff05ba14c5"
 licence = "MIT"
 
 [[file]]

@@ -70,6 +70,13 @@ in the view: centred `dx` units across from it and `dy` down (either may be nega
 in `chosen_colour`. The words are set in the game's body font. A picture that shows the systems is made for a view that
 keeps still: `"steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0}`. On a map whose `key_turn` is 0
 the turning keys choose the next system (right, down) or the one before (left, up), as the next and previous keys do.
+With `"pointer": {"colour": 224, "reach": 80, "size": 14}` (all three optional) the pointer roams the whole map: it is
+drawn as a cross `size` units each way, the system nearest it within `reach` units of its place in the view is boxed,
+and a tip beside the pointer gives that system's name, how far it is from the ship (the word before the distance is the
+fifth of the chart's `labels` in the words file, `Distance: ` if left out) and the fuel the journey takes. A click
+chooses the system under the pointer, a click on the chosen system goes (as Enter does), and a click away from every
+system does nothing; the mouse no longer steers the view, and the keys work as before. Without `pointer` the map
+chooses by keys only.
 The map has no information page. A game whose picture is not there is told so once on its error output and is shown
 the chart as it would be without `map`.
 

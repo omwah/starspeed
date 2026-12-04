@@ -178,7 +178,7 @@ void cockpit_compositor::draw_bars(std::span<const int> readings) {
 }
 
 void cockpit_compositor::streaking_stars(const flight::starfield& stars, int left, int top,
-                                         int width, int height) {
+                                         int width, int height, int percent) {
     // (The middle of the view is one column and row short of the window's.)
     const int mx = (width - 1) / 2, my = (height - 1) / 2;
     const auto plot = [&](int x, int y, int colour) {
@@ -189,7 +189,13 @@ void cockpit_compositor::streaking_stars(const flight::starfield& stars, int lef
     const int spread = layout_.star_spread;
     for (int i = 0; i < stars.size(); ++i) {
         const auto s = stars.at(i);
-        const auto l = stars.streak_of(i);
+        auto l = stars.streak_of(i);
+        if (percent < 100) {
+            // (Only the end of the push that is drawn: the line is shortened from its start.)
+            const int share = std::max(percent, 0);
+            l.x0 = l.x1 - (l.x1 - l.x0) * share / 100;
+            l.y0 = l.y1 - (l.y1 - l.y0) * share / 100;
+        }
         if (l.x0 == l.x1 && l.y0 == l.y1) {
             plot(mx + s.x * spread, my + s.y * spread, s.colour);
             continue;

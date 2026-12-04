@@ -76,8 +76,11 @@ public:
     /// the part of its length that the reading is of its full one.
     void draw_bars(std::span<const int> readings);
 
-    /// The stars in `window`, each pushed one as the line of its push.
-    void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height);
+    /// The stars in `window`, each pushed one as the line of its push; `percent` of the line is
+    /// drawn (all of it by default, as the original games do; at 0 each is a point where the push
+    /// ended).
+    void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height,
+                         int percent = 100);
     /// The stars as points over the top `view_h` rows of the whole width.
     void points(const flight::starfield& stars, int view_h);
 

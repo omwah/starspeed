@@ -678,6 +678,12 @@ public:
         std::function<std::unique_ptr<screen>()> probe_system;
         /// Tried first: a screen to go over the cockpit (the chart's information), or null.
         std::function<std::unique_ptr<screen>()> probe_chart;
+        /// Tried before that, while nothing is hostile: the page the game's flow gives the system the
+        /// probe reached (a screen to go over the cockpit), or null.
+        std::function<std::unique_ptr<screen>()> probe_page;
+        /// Whether a probe launched now costs no item: the system's probe is out already (the game's
+        /// say). Without it a launch spends one of the probe item, if the game counts them.
+        std::function<bool()> probe_free;
         /// Why the pod cannot be launched (empty if it can).
         std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
@@ -754,6 +760,9 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// How much of each star's push is drawn as a line now, in per cent (see
+    /// `cockpit_layout::streak_sublight`).
+    int streak_percent() const;
     /// Makes this cockpit the meeting with a fleet that does not attack, as the drive brings the ship near it:
     /// `line` is up for a few frames while the ship slows and takes no orders. The view has only the stars (the fleet
     /// is known by the target's display; there is no sight or radar). A key leads to `on_key`, and the passing of the

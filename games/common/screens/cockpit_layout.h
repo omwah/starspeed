@@ -79,6 +79,12 @@ struct cockpit_layout {
     /// How many times as far from the view's middle each star is drawn (1 in the original games):
     /// the field itself is at most 511 units each way, so a larger window spreads it.
     int star_spread = 1;
+    /// How much of each star's push is drawn as a line, in per cent (100 in the original games,
+    /// which draw all of it): at the ship's own speed (`streak_sublight`) and in the spindrive
+    /// between systems
+    /// (`streak_light`). At 0 a star moves as a point; coming out of the drive takes the one to the
+    /// other.
+    int streak_sublight = 100, streak_light = 100;
     /// How far the radar sees at its three levels, nearest first, where the game says so; none: the
     /// ranges of the cockpit's own data (3800, 6400 and 16384 in the original games).
     std::optional<std::array<int, 3>> radar_ranges;

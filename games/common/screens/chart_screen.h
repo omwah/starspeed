@@ -62,6 +62,8 @@ public:
         std::shared_ptr<const content::image> picture; ///< the map, on the game's palette
         std::shared_ptr<const flight::flight_math> math;
         std::string fuel_required, fuel_onboard; ///< what stands before the two fuel numbers
+        std::string distance =
+            "Distance: "; ///< what stands before the distance, in the tip of a roaming pointer
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -79,8 +81,15 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    bool captures_mouse() const override { return true; }
-
+    /// The pointer steers the view, except on a map with a roaming pointer: there it is free.
+    bool captures_mouse() const override { return !roams(); }
+    /// Whether the chart is a map whose pointer roams the whole of it.
+    bool roams() const { return is_map() && layout_.map && layout_.map->pointer.has_value(); }
+    /// The system the roaming pointer is over (its index among the chart's systems), if any is in
+    /// reach.
+    std::optional<std::size_t> hovered() const { return hover_; }
+    /// The tip the roaming pointer shows over the system it is on (empty when it is on none).
+    std::string tip() const;
 
     /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
     /// system on arrival), or null with a `refusal` (shown in the bar) when the ship cannot go, or
@@ -155,6 +164,13 @@ private:
     void step_system(int direction);
     state current_state() const;
     int cost_of_selected() const;
+    /// The roaming pointer: marks the system nearest it, and a click chooses it or, on the chosen
+    /// one, goes.
+    /// @return true when the pointer's click asks to go.
+    bool roam(const input::input_state& in);
+    void draw_pointer(screen_context& ctx);
+    /// The drive's answer for the chosen system: the journey it leads to, or the page it opens.
+    std::optional<screen_action> drive(bool emergency);
 
     environment env_;
     chart_layout layout_;
@@ -183,6 +199,8 @@ private:
     bool flash_ = false; ///< this time round the loop the chosen body is hidden
     std::string status_;
     int status_ticks_ = 0;
+    std::optional<std::size_t> hover_;  ///< the system the roaming pointer is over
+    int pointer_x_ = 0, pointer_y_ = 0; ///< where the roaming pointer is, in the chart's units
     int motion_x_ = 0, motion_y_ = 0; ///< how far the pointer has moved since the last time round the loop
     // What the keys asked for since the last time round the loop.
     struct wants {

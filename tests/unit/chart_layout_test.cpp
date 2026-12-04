@@ -574,6 +574,28 @@ TEST(chart_layout, a_file_gives_every_field_and_keeps_the_originals_where_it_say
     EXPECT_EQ(*some, expected);
 }
 
+TEST(chart_layout, a_maps_pointer_is_read_with_its_defaults_and_refused_when_out_of_range) {
+    auto read = supply::read_chart_layout(
+        R"({"map": {"picture": "table", "pointer": {"colour": 9, "reach": 40}}})", "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->map && read->map->pointer);
+    EXPECT_EQ(read->map->pointer->colour, 9);
+    EXPECT_EQ(read->map->pointer->reach, 40);
+    EXPECT_EQ(read->map->pointer->size, 12) << "a size left out is the default";
+    read = supply::read_chart_layout(R"({"map": {"picture": "table", "pointer": {}}})", "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->map->pointer->colour) << "a colour left out is the screen's own";
+    read = supply::read_chart_layout(R"({"map": {"picture": "table"}})", "x.json");
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(read->map->pointer) << "no pointer key, no roaming pointer";
+    for (const char* bad :
+         {R"({"reach": 0})", R"({"size": 5000})", R"({"colour": 300})", R"({"speed": 1})"}) {
+        const auto refused = supply::read_chart_layout(
+            std::string(R"({"map": {"picture": "table", "pointer": )") + bad + "}}", "x.json");
+        EXPECT_FALSE(refused) << bad;
+    }
+}
+
 TEST(chart_layout, a_file_with_an_unknown_key_a_wrong_kind_or_a_place_outside_is_refused_by_name) {
     for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
              {R"({"colour": 3})", "'colour'"},

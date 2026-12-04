@@ -77,6 +77,11 @@
    "chosen_colour": 224
   },
   "title_colour": 89,
-  "help_colour": 28
+  "help_colour": 28,
+  "pointer": {
+   "colour": 224,
+   "reach": 80,
+   "size": 14
+  }
  }
 }

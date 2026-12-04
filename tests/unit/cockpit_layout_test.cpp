@@ -205,6 +205,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     const auto schema = nlohmann::json::parse(text.str());
     auto moved = moved_layout();
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
+    moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
     moved.lights.fill = true;                  // (and so are the lights and the bars)
     moved.lights.colours = {{1, 2, 3, 4}};
     moved.bars[0].area = {1, 2, 3, 4};
@@ -1091,6 +1092,43 @@ TEST(cockpit_layout, star_spread_is_read_written_and_kept_to_its_range) {
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("'star_spread'"), std::string::npos) << bad;
     }
+}
+
+TEST(cockpit_layout, streak_is_read_written_kept_to_its_range_and_shortens_the_lines_drawn) {
+    EXPECT_EQ(games::screens::read_cockpit_layout("{}", "c.json")->streak_sublight, 100);
+    EXPECT_EQ(games::screens::read_cockpit_layout("{}", "c.json")->streak_light, 100);
+    auto varied = moved_layout();
+    varied.streak_sublight = 10, varied.streak_light = 90;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->streak_sublight, 10);
+    EXPECT_EQ(back->streak_light, 90);
+    for (const char* bad : {R"({"streak": {"sublight": 101}})", R"({"streak": {"light": -1}})",
+                            R"({"streak": {"fast": 1}})"})
+        EXPECT_FALSE(games::screens::read_cockpit_layout(bad, "c.json")) << bad;
+    // A star pushed out along a row of twenty pixels is drawn all of it, half of it, or as a point.
+    auto l = moved_layout();
+    flight::starfield stars;
+    stars.set_size(1);
+    stars.x[0] = static_cast<std::int16_t>(30 * 64);
+    stars.from_x[0] = static_cast<std::int16_t>(10 * 64);
+    stars.to_x[0] = static_cast<std::int16_t>(30 * 64);
+    stars.colour[0] = 77;
+    const auto drawn = [&](int percent) {
+        cockpit_compositor c(l);
+        c.clear();
+        c.streaking_stars(stars, 0, 0, c.width(), 150, percent);
+        const int mx = (c.width() - 1) / 2, my = (150 - 1) / 2;
+        int count = 0;
+        for (int x = 0; x < c.width(); ++x)
+            count += c.at(x, my) == 77;
+        return std::pair{count, c.at(mx + 30, my) == 77};
+    };
+    EXPECT_EQ(drawn(100).first, 21);
+    EXPECT_EQ(drawn(50).first, 11);
+    EXPECT_EQ(drawn(0).first, 1) << "a point where the push ended";
+    EXPECT_TRUE(drawn(0).second);
 }
 
 // ---- The ship's lights and bars ----

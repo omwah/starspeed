@@ -441,6 +441,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             const auto& words = chart_part().chart_text;
             if (words.size() >= 2)
                 map.fuel_required = words[0], map.fuel_onboard = words[1];
+            if (words.size() >= 5 && !words[4].empty())
+                map.distance = words[4];
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;
@@ -1077,8 +1079,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 event.what = hooks::flow_event::kind::arrived;
                 event.cluster = current_cluster_;
                 event.system = travelling().journey().to;
+                // (A cockpit it names shows the ship coming out of the drive, as the arrival below
+                // does.)
                 if (auto elsewhere = follow_flow(event))
-                    return elsewhere;
+                    return out_of_drive(std::move(elsewhere));
             }
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.

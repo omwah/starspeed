@@ -325,7 +325,9 @@ bool combat_screen::can_pause() const {
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
-    if (assets_.probe_chart)
+    if (assets_.probe_page && world_.phase == 0)
+        probe_chart_ = assets_.probe_page();
+    if (!probe_chart_ && assets_.probe_chart)
         probe_chart_ = assets_.probe_chart();
     if (!probe_chart_ && assets_.probe_system && world_.phase == 0)
         probe_next_ = assets_.probe_system();
@@ -586,6 +588,18 @@ void combat_screen::frame() {
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).
     move_stars();
+}
+
+// How much of each star's push is drawn as a line: the layout's share at the ship's own speed, the
+// layout's share for light between the systems while the drive spins up and down, in step with its
+// speed.
+int combat_screen::streak_percent() const {
+    const auto& l = assets_.layout;
+    if (l.streak_sublight == l.streak_light ||
+        (drive_left_ <= 0 && coming_in_ <= 0 && pod_phase_ < 0))
+        return l.streak_sublight;
+    const int speed = std::clamp(static_cast<int>(world_.objects[0].speed), 0, coming_in_speed);
+    return l.streak_sublight + (l.streak_light - l.streak_sublight) * speed / coming_in_speed;
 }
 
 void combat_screen::move_stars() {
@@ -861,8 +875,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         // (A game that counts its probes launches one only while the ship holds one, and spends
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
-        if ((!buoys || *buoys > 0) && world_.launch_probe() >= 0) {
-            if (buoys)
+        const bool free = assets_.probe_free && assets_.probe_free();
+        if ((free || !buoys || *buoys > 0) && world_.launch_probe() >= 0) {
+            if (buoys && !free)
                 --*buoys;
             if (!assets_.probe_launched.empty()) {
                 banner_ = assets_.probe_launched;
@@ -1557,7 +1572,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
     if (leaving) {
-        compositor_.streaking_stars(missile_stars_, 0, 0, across, view_h);
+        compositor_.streaking_stars(missile_stars_, 0, 0, across, view_h, streak_percent());
     } else if (flying) {
         compositor_.points(missile_stars_, view_h);
         const space3d::view_window whole{
@@ -1696,7 +1711,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             compositor_.draw_bars(bar_values_);
         }
         // The stars, before the ships.
-        compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h);
+        compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h, streak_percent());
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the

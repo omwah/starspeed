@@ -75,7 +75,7 @@ refused, naming the file and the bar.
 
 ## What stays as it is
 
-- `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `radar_ranges` (three whole numbers,
+- `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `streak` (`{"sublight": 100, "light": 100}` in the original games) is how much of each star's push, in per cent, is drawn as a line: `sublight` at the ship's own speed, `light` in the spindrive between systems. While the drive spins up the share rises from the first to the second with the ship's speed, and falls with it as the ship comes out, so that at `{"sublight": 0, "light": 100}` the stars are points in a system and streak only at light speed; `radar_ranges` (three whole numbers,
   each further than the last; left out, the cockpit's own data gives them) is how far the radar sees at its three levels;
   `blink_entries` (`flash`, `pulse`, `amber`, `blue`; 13, 16, 17 and 18 in the original games) names the four palette
   entries that blink, which must differ; `missiles_per_row` (5 in the original games, at most 16) is how many missiles

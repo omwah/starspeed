@@ -380,7 +380,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     if (const auto map = in.find("map"); map != in.end()) {
         const std::string w = "map";
         auto& m = l.map.emplace();
-        if (!r.keys(*map, {"picture", "x", "y", "names", "title_colour", "help_colour"}, w) ||
+        if (!r.keys(*map, {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer"},
+                    w) ||
             !r.words(*map, "picture", m.picture, w, true, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
             !r.number(*map, "y", 0, most - 1, m.at.y, w))
@@ -403,6 +404,20 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
                 !r.number(*names, "colour", 0, 255, n.colour, here, true) ||
                 !r.number(*names, "chosen_colour", 0, 255, n.chosen_colour, here, true))
                 return failed();
+        }
+        if (const auto pointer = map->find("pointer"); pointer != map->end()) {
+            const std::string here = w + ".pointer";
+            auto& p = m.pointer.emplace();
+            if (!r.keys(*pointer, {"colour", "reach", "size"}, here) ||
+                !r.number(*pointer, "reach", 1, most, p.reach, here) ||
+                !r.number(*pointer, "size", 1, most, p.size, here))
+                return failed();
+            if (pointer->contains("colour")) {
+                int entry = 0;
+                if (!c.colour(*pointer, "colour", entry, here))
+                    return failed();
+                p.colour = entry;
+            }
         }
     }
     if (!check_places(l, r))

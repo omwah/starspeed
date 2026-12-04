@@ -334,7 +334,8 @@ def chart():
                 "at": list(eye["at"])},
         "map": {"picture": "chart_table",
                 "names": {"dx": 0, "dy": -c["name_rise"], "colour": name, "chosen_colour": chosen},
-                "title_colour": 89, "help_colour": 28},
+                "title_colour": 89, "help_colour": 28,
+                "pointer": {"colour": MARK, "reach": 80, "size": 14}},
     }
 
 
@@ -500,6 +501,8 @@ def cockpit():
         "star_field": [511, c["window"][3] - 1],
         "stars": 48,
         "star_spread": 1,
+        # (The stars are all but points at the tug's own speed and streak only at light speed.)
+        "streak": {"sublight": 8, "light": 100},
         "radar": dict(zip("xywh", c["radar"])),
         "display": dict(zip("xywh", c["display"])),
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,

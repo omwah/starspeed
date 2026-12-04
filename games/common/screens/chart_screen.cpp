@@ -345,7 +345,9 @@ screen_action starmap_screen::update(screen_context& ctx) {
     } else {
         if (in.pressed("chart.next"))
             step_system(1);
-        if (in.pressed("chart.previous"))
+        // (The mouse's button is bound to the previous system; on a map whose pointer roams it is a
+        // click.)
+        if (in.pressed("chart.previous") && !(roams() && in.code_pressed("mouse:left")))
             step_system(-1);
         // (A map whose layout gives the turning keys nothing to turn chooses with them too.)
         if (is_map() && layout_.key_turn == 0) {
@@ -360,21 +362,10 @@ screen_action starmap_screen::update(screen_context& ctx) {
             if (order_[i] == 0)
                 choose(i);
     }
-    if (in.pressed("chart.drive") && !systems_.empty() && open_) {
-        const auto& asked = in.down("chart.alt") && emergency_ ? emergency_ : travel_;
-        if (asked) {
-            status_.clear();
-            if (auto journey = asked(systems_[selected_], status_)) {
-                return screen_action::push(std::move(journey));
-            }
-            if (!status_.empty()) {
-                status_ticks_ = message_seconds * 70;
-                return screen_action::none();
-            }
-        }
-        if (auto next = open_(systems_[selected_]))
-            return screen_action::push(std::move(next));
-    }
+    const bool clicked_go = roams() && !informing_ && roam(in);
+    if ((in.pressed("chart.drive") || clicked_go) && !systems_.empty() && open_)
+        if (auto action = drive(in.down("chart.alt") && emergency_))
+            return std::move(*action);
     // The turning keys are asked for each time round the loop (and one tapped between two is kept).
     if (!informing_) {
         wants_.left |= in.down("chart.left");
@@ -395,6 +386,94 @@ screen_action starmap_screen::update(screen_context& ctx) {
         loop();
     }
     return action;
+}
+
+std::optional<screen_action> starmap_screen::drive(bool emergency) {
+    const auto& asked = emergency ? emergency_ : travel_;
+    if (asked) {
+        status_.clear();
+        if (auto journey = asked(systems_[selected_], status_))
+            return screen_action::push(std::move(journey));
+        if (!status_.empty()) {
+            status_ticks_ = message_seconds * 70;
+            return screen_action::none();
+        }
+    }
+    if (auto next = open_(systems_[selected_]))
+        return screen_action::push(std::move(next));
+    return std::nullopt;
+}
+
+bool starmap_screen::roam(const input::input_state& in) {
+    const auto& free = *layout_.map->pointer;
+    pointer_x_ = in.pointer_x(), pointer_y_ = in.pointer_y();
+    // The system nearest the pointer (as the view shows them), if one is within reach of it.
+    hover_.reset();
+    long long best = static_cast<long long>(free.reach) * free.reach + 1;
+    for (std::size_t i = 0; i < systems_.size(); ++i) {
+        const auto at = shown_at(systems_[i]);
+        if (!at || !at->visible)
+            continue;
+        const long long dx = pointer_x_ - (layout_.view.x + at->x),
+                        dy = pointer_y_ - (layout_.view.y + at->y);
+        if (dx * dx + dy * dy < best)
+            best = dx * dx + dy * dy, hover_ = i;
+    }
+    if (!in.code_pressed("mouse:left") || !hover_)
+        return false;
+    // A click on the chosen system goes; on another, chooses it.
+    if (*hover_ == selected_)
+        return true;
+    for (std::size_t p = 0; p < order_.size(); ++p)
+        if (order_[p] == *hover_) {
+            choose(p);
+            break;
+        }
+    return false;
+}
+
+std::string starmap_screen::tip() const {
+    if (!hover_ || !map_)
+        return {};
+    const auto entity = systems_[*hover_];
+    const auto& s = env_.world.get<star_system_info>(entity);
+    const auto from = current_state().ship;
+    std::string out = s.name + "  " + map_->distance + std::to_string(distance_between(s, from));
+    if (fuel_cost_)
+        out += "  " + map_->fuel_required + std::to_string(fuel_cost_(entity));
+    return out;
+}
+
+void starmap_screen::draw_pointer(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& free = *layout_.map->pointer;
+    const render::color_index colour =
+        free.colour ? static_cast<render::color_index>(*free.colour) : ctx.colors.highlight;
+    if (hover_) {
+        // A ring of four corners round the system the pointer is over.
+        const auto at = *shown_at(systems_[*hover_]);
+        const int x = layout_.view.x + at.x, y = layout_.view.y + at.y, h = layout_.box_half + 8;
+        for (const auto& [x0, y0, x1, y1] :
+             {std::array{x - h, y - h, x + h, y - h}, std::array{x + h, y - h, x + h, y + h},
+              std::array{x + h, y + h, x - h, y + h}, std::array{x - h, y + h, x - h, y - h}})
+            r.line({}, {colour, render::color_op::replace}, x0, y0, x1, y1);
+    }
+    const int s = free.size;
+    r.line({}, {colour, render::color_op::replace}, pointer_x_ - s, pointer_y_, pointer_x_ + s,
+           pointer_y_);
+    r.line({}, {colour, render::color_op::replace}, pointer_x_, pointer_y_ - s, pointer_x_,
+           pointer_y_ + s);
+    if (const auto words = tip(); !words.empty()) {
+        render::text_style style;
+        style.fg = colour;
+        const int w = r.text_width(ctx.font, words);
+        const int tx = std::clamp(pointer_x_ + s, 0, std::max(0, layout_.space.width - w)),
+                  ty = std::clamp(pointer_y_ + s, 0, std::max(0, layout_.space.height - 24));
+        r.fill_rect(
+            {}, {static_cast<render::color_index>(layout_.clear_colour), render::color_op::replace},
+            {tx - 8, ty - 4, w + 16, 40});
+        r.draw_text({}, ctx.font, style, tx, ty, words);
+    }
 }
 
 std::string starmap_screen::name_of_selected() const {
@@ -652,6 +731,8 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!plain.help_words.empty())
         text(plain.help.x, plain.help.y, plain.help_words,
              look.help_colour ? entry(*look.help_colour) : ctx.colors.dim);
+    if (look.pointer)
+        draw_pointer(ctx);
 }
 
 void starmap_screen::draw(screen_context& ctx) {
