@@ -37,8 +37,8 @@ const flight::flight_math& math() {
     return table;
 }
 
-/// The Long Ebb's sky.
-flight::sky long_sky() {
+/// A dense sky with a band across it.
+flight::sky dense_sky() {
     flight::sky s;
     s.scatter({.stars = 1536, .seed = 7, .bright = 4, .band = 10, .levels = 5});
     return s;
@@ -93,15 +93,15 @@ void expect_covered(const flight::sky& sky, int w, int h, int focal) {
 } // namespace
 
 TEST(sky, the_cockpits_view_is_covered_at_every_heading) {
-    expect_covered(long_sky(), 832, 330, 832);
+    expect_covered(dense_sky(), 832, 330, 832);
 }
 
 TEST(sky, the_crafts_view_is_covered_at_every_heading) {
-    expect_covered(long_sky(), 960, 330, 960);
+    expect_covered(dense_sky(), 960, 330, 960);
 }
 
 TEST(sky, a_sky_is_the_same_each_time_and_of_its_own_seed) {
-    const auto a = long_sky(), b = long_sky();
+    const auto a = dense_sky(), b = dense_sky();
     ASSERT_EQ(a.size(), 1536 + 153);
     for (int i = 0; i < a.size(); ++i) {
         const auto k = static_cast<std::size_t>(i);
@@ -123,7 +123,7 @@ TEST(sky, a_sky_is_the_same_each_time_and_of_its_own_seed) {
 }
 
 TEST(sky, a_turn_moves_a_star_as_it_moves_a_far_object_in_the_same_direction) {
-    const auto sky = long_sky();
+    const auto sky = dense_sky();
     for (const int focal : {832, 960}) {
         std::vector<flight::sky::mark> one, two;
         sky.project(camera_at(0x1000, 0, 0), focal, one);
@@ -153,7 +153,7 @@ TEST(sky, a_turn_moves_a_star_as_it_moves_a_far_object_in_the_same_direction) {
 }
 
 TEST(sky, after_a_full_turn_the_sky_is_as_it_was) {
-    const auto sky = long_sky();
+    const auto sky = dense_sky();
     std::vector<flight::sky::mark> first, last;
     sky.project(camera_at(0x0400, 0x0100, 0), 832, first);
     unsigned heading = 0x0400;
@@ -172,7 +172,7 @@ TEST(sky, no_sky_has_no_stars_and_a_sky_draws_points_until_the_drive_streaks_it)
     none.project(camera_at(0, 0, 0), 832, marks);
     EXPECT_TRUE(marks.empty());
 
-    const auto sky = long_sky();
+    const auto sky = dense_sky();
     sky.project(camera_at(0x3000, 0x0200, 0), 832, marks);
     ASSERT_GT(marks.size(), 50u);
     const std::array<std::uint8_t, 5> colours{200, 201, 202, 203, 204};

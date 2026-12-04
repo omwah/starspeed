@@ -1154,7 +1154,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
-sha256 = "29510625ebbb3495cc332f8c6db7a718648db55cdb9fb9cd6dd7d8966ea01302"
+sha256 = "159c92dc44307085be1fa7a2a4f63c63d4cad21ec5dfd08e067c2d2e6f339b8f"
 licence = "MIT"
 
 [[file]]
@@ -1172,7 +1172,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "19cfbb498f57ccaffd3b637a8aa96496e4421a36b5051d291002bdbc2d5bbce2"
+sha256 = "173035425a3dd0751e148fc73ca39adc661123d1a8d22285e147d388d76cb55a"
 licence = "MIT"
 
 [[file]]

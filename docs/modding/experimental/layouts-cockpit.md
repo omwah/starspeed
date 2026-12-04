@@ -102,7 +102,8 @@ draws the field as the original games do.
   sky is still and streaks only as `streak` rises with the drive. Give `streak.sublight` as 0 with a sky.
 - `dust`: `count` (0 to 512) specks lie in a cube of half-side `box` (a power of two from 64 to 4096, world units)
   round the eye, still in the world: as the ship goes they stream out of the point it flies toward, the nearer faster,
-  and they stand still when it does. A speck nearer than `near` (8 to 1024, less than `box`) is not drawn; one that
+  and they stand still when it does. They go by too in a fleet's pass-by and on the way in from the drive, where the ship's speed is shown
+  though it does not move. A speck nearer than `near` (8 to 1024, less than `box`) is not drawn; one that
   leaves the cube comes in at the other side. `trail` (0 to 100 per cent) draws that share of a frame's movement as a
   line, never more than 24 pixels. `drive_speed` (100 to 2000 per cent, default 100) is how much faster the dust goes
   in the spindrive, in step with `streak`. The craft's view has dust too, so that it reads as flying. A few dozen
@@ -113,8 +114,9 @@ draws the field as the original games do.
   the sight is on, and the main gun's bolt (which starts `gun_ahead` ahead of the eye along the sight line) all go from
   the eye, so nothing looks displaced. What touches what is still tested on the ships' own boxes, unchanged: a ship's
   nose box reaches the eye's place, and a hull that touches it is at the window. Put the eye in the cockpit's own box.
-- `colours` (1 to 8 palette entries, dim to bright for the sky, far to near for the dust; the dust takes the sky's, and
-  the sky the star tables', when left out) and `rgb` (a colour for each, put in those entries while the cockpit is up).
+- `colours` (1 to 8 palette entries, dim to bright for the sky, far to near for the dust; the dust takes the sky's when
+  left out; a sky with stars, or dust with no sky's to take, that has none is refused, as the star tables' colours are
+  the original games' entries) and `rgb` (a colour for each, put in those entries while the cockpit picture is up).
   Use entries the cockpit's pictures and the ships do not use, and not the ones `blink_entries` and `glow_first` animate,
   or the stars will flash.
 - The fight's random numbers are not touched: the stars' field is still stepped, only not drawn.

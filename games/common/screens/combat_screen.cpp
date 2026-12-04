@@ -407,7 +407,7 @@ void combat_screen::passing_frame() {
     flight::accelerate(ship, throttle_.target, ticks_per_frame);
     engine_sound(own.speed, ship.speed);
     own.speed = ship.speed;
-    move_stars();
+    move_stars(true);
     --passing_;
 }
 
@@ -421,7 +421,7 @@ void combat_screen::frame() {
         // the last frame leaves it standing.
         ++frames_;
         view_stale_ = true;
-        move_stars();
+        move_stars(true);
         flight::space_object ship;
         ship.speed = world_.objects[0].speed;
         ship.top_speed = coming_in_speed;
@@ -609,7 +609,7 @@ int combat_screen::streak_percent() const {
     return l.streak_sublight + (l.streak_light - l.streak_sublight) * speed / coming_in_speed;
 }
 
-void combat_screen::move_stars() {
+void combat_screen::move_stars(bool glide) {
     flight::starfield::motion m;
     m.yaw = static_cast<std::int16_t>(turned_yaw_);
     m.pitch = static_cast<std::int16_t>(turned_pitch_);
@@ -624,7 +624,7 @@ void combat_screen::move_stars() {
         missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.space.width - 1,
                             view_height() - 1);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
-    move_dust();
+    move_dust(glide);
 }
 
 // The sky and the dust of the layout, if it has them: scattered once from seeds of their own (the
@@ -656,8 +656,10 @@ void combat_screen::setup_sky() {
 }
 
 // The dust goes by as the eye of the view moves: by how far its object has gone since the last
-// frame (the spindrive moves it the faster, in step with the streaks).
-void combat_screen::move_dust() {
+// frame (the spindrive moves it the faster, in step with the streaks). Where the ship goes by
+// without its object moving (`glide`: the pass-by and the way in from the drive), the dust goes by
+// the distance the speed would have taken it along the heading.
+void combat_screen::move_dust(bool glide) {
     const auto& l = assets_.layout;
     if (l.dust.count <= 0)
         return;
@@ -671,8 +673,21 @@ void combat_screen::move_dust() {
             pace += (l.dust.drive_speed - 100) * ramp / (l.streak_light - l.streak_sublight);
         }
         // (The positions are 16 bits and come round: the difference is taken in 16 bits.)
+        std::array<int, 3> glided{};
+        if (glide && world_.viewpoint == 0) {
+            using M = flight::flight_math;
+            const auto& own = world_.objects[0];
+            const auto step =
+                static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::int16_t>(
+                                              own.speed * ticks_per_frame)) >>
+                                          5);
+            const auto level = M::mul(step, assets_.math->cos(own.pitch));
+            glided = {M::mul(level, assets_.math->sin(own.heading)),
+                      M::mul(level, assets_.math->cos(own.heading)),
+                      M::mul(step, assets_.math->sin(own.pitch))};
+        }
         const auto moved = [&](std::size_t k) {
-            return static_cast<std::int16_t>(now[k] - dust_at_[k]) * pace / 100;
+            return (static_cast<std::int16_t>(now[k] - dust_at_[k]) + glided[k]) * pace / 100;
         };
         auto& dust = world_.viewpoint == 0 ? dust_ : missile_dust_;
         dust.advance(moved(0), moved(1), moved(2));
@@ -724,7 +739,7 @@ bool combat_screen::is_enemy_ship(const combat::object& o) const {
 std::string combat_screen::target_text() const {
     if (target_ < 0)
         return "NOTHING TARGETED";
-    const auto& me = world_.objects[0];
+    const auto me = world_.eye_of(0); // (the ship's eye: the cue is for the view it is read in)
     const auto& t = world_.objects[static_cast<std::size_t>(target_)];
     const auto a = combat::aim_at(me, t);
     // Which way to turn to face it (turning right is a positive yaw), and how far away it is.

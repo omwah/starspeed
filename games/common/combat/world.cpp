@@ -738,8 +738,11 @@ int world::fire_main_gun(int damage) {
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
     // (The bolt starts ahead of the eye, in the sight line.)
-    const auto off = rotate_offset(matrix, eye_offset[0], w(eye_offset[1] + env_.numbers.gun_ahead),
-                                   eye_offset[2]);
+    // (An eye far ahead and a long reach would wrap round to behind the ship: they stop at the
+    // farthest a place can be.)
+    const auto ahead =
+        static_cast<i16>(std::clamp(eye_offset[1] + env_.numbers.gun_ahead, -32768, 32767));
+    const auto off = rotate_offset(matrix, eye_offset[0], ahead, eye_offset[2]);
     b.x = b.previous_x = w(p.x + off.x);
     b.y = b.previous_y = w(p.y + off.y);
     b.z = b.previous_z = w(p.z + off.z);

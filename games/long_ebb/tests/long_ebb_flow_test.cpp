@@ -138,6 +138,35 @@ TEST(long_ebb_flow, a_click_on_a_system_a_key_chose_away_from_chooses_it_and_doe
     EXPECT_EQ(game.walk->screen_name(), "chart") << "and does not go";
 }
 
+TEST(long_ebb_flow,
+     a_pointer_resting_over_a_system_as_the_chart_opens_chooses_nothing_and_goes_nowhere) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_resting");
+    ASSERT_TRUE(game.begin());
+    ASSERT_NE(chart_of(game), nullptr);
+    // The pointer rests on system 2 and a key has moved the choice off it; a second chart (which
+    // begins with the choice the first has) then opens, and a click comes in its first update.
+    over_system(game, 2);
+    ASSERT_TRUE(press(*game.walk, "key:right"));
+    const auto first = chart_of(game)->selected();
+    ASSERT_NE(first, game.system(2));
+    for (const bool with_click : {false, true}) {
+        auto chart = game.run.game->make_named("chart", {});
+        auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+        ASSERT_NE(map, nullptr);
+        game.run.session->screens().push(std::move(chart));
+        if (with_click)
+            game.walk->feed(key("mouse:left", true));
+        game.walk->run_ticks(1);
+        if (with_click)
+            game.walk->feed(key("mouse:left", false));
+        game.walk->run_ticks(2);
+        EXPECT_EQ(game.walk->screen_name(), "chart") << "the click did not set out";
+        EXPECT_EQ(map->selected(), first) << "a resting pointer chooses nothing";
+        game.run.session->screens().pop();
+    }
+}
+
 TEST(long_ebb_flow, the_keys_choose_and_go_as_before_the_pointer_was_free) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_keys");

@@ -534,6 +534,17 @@ TEST(combat, an_eye_off_the_ships_centre_turns_with_the_ship_and_the_gun_and_sig
     EXPECT_NEAR(f.w.in_sight(0).reach, std::hypot(1000 - 468, 152), 4);
 }
 
+TEST(combat, a_bolt_from_an_eye_far_ahead_with_a_long_reach_does_not_start_behind_the_ship) {
+    fixture f;
+    f.env.numbers.gun_ahead = 30000;
+    f.w = world{f.env};
+    spawn_player(f.w);
+    f.w.eye_offset = {0, 8192, 0};
+    const int n = f.w.fire_main_gun(150);
+    ASSERT_GT(n, 1);
+    EXPECT_GT(f.w.objects[static_cast<std::size_t>(n)].y, 0) << "the sum 38192 must not wrap";
+}
+
 TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
     fixture f;
     const int n = f.w.fire_main_gun(150);

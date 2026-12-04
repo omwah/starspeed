@@ -4,6 +4,7 @@
 
 #include "render/gpu_surface.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -12,12 +13,12 @@
 namespace starspeed::games::present {
 
 /// Why the software painter is in use, in a few words, from what went wrong in making the GPU: no
-/// message or one that names no Vulkan device is "no vulkan device", any other "device creation
-/// failed".
+/// message is "unknown", one that names no Vulkan device "no vulkan device", any other "device
+/// creation failed".
 std::string software_reason(std::string_view creation_error);
 
 /// Whether the software path is forced: by the command-line flag, or by an environment variable
-/// that is set to something other than empty or "0".
+/// that is set to something other than empty, "0", "false", "no" or "off" (in any case).
 bool software_forced(bool flag, const char* environment_value);
 
 /// The path as the log and the settings menu tell it: "vulkan, <device>, <driver>" with a working
@@ -27,6 +28,10 @@ std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_s
 
 /// "graphics: " and the path.
 std::string graphics_line(const render::gpu_surface* gpu, std::string_view why_software);
+
+/// `text` cut to at most `most` characters, with "..." in place of what is cut (a `most` under 3
+/// just cuts it).
+std::string ellipsize(std::string_view text, std::size_t most);
 
 /// The times of the frames of the last second, for the readout.
 class frame_meter {

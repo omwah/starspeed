@@ -1,12 +1,16 @@
 #include "games/common/present/graphics_report.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
+#include <string>
 
 namespace starspeed::games::present {
 
 std::string software_reason(std::string_view creation_error) {
-    if (creation_error.empty() || creation_error.find("no Vulkan device") != std::string_view::npos)
+    if (creation_error.empty())
+        return "unknown";
+    if (creation_error.find("no Vulkan device") != std::string_view::npos)
         return "no vulkan device";
     return "device creation failed";
 }
@@ -14,8 +18,18 @@ std::string software_reason(std::string_view creation_error) {
 bool software_forced(bool flag, const char* environment_value) {
     if (flag)
         return true;
-    const std::string_view v = environment_value ? environment_value : "";
-    return !v.empty() && v != "0";
+    std::string v = environment_value ? environment_value : "";
+    for (auto& ch : v)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return !v.empty() && v != "0" && v != "false" && v != "no" && v != "off";
+}
+
+std::string ellipsize(std::string_view text, std::size_t most) {
+    if (text.size() <= most)
+        return std::string(text);
+    if (most < 3)
+        return std::string(text.substr(0, most));
+    return std::string(text.substr(0, most - 3)) + "...";
 }
 
 std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_software) {

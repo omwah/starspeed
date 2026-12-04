@@ -1428,6 +1428,68 @@ TEST(cockpit_layout, the_reader_refuses_a_sky_and_dust_out_of_range_naming_the_p
         EXPECT_NE(refused(bad).find("sky"), std::string::npos) << bad;
 }
 
+TEST(cockpit_layout, a_sky_or_dust_with_no_colours_to_draw_in_is_refused) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "c.json");
+        return read ? std::string() : read.error().message;
+    };
+    EXPECT_NE(refused(R"({"sky": {"stars": 100}})").find("colours"), std::string::npos);
+    EXPECT_NE(refused(R"({"dust": {"count": 10}})").find("colours"), std::string::npos);
+    EXPECT_EQ(refused(R"({"sky": {"stars": 100, "colours": [200]}, "dust": {"count": 10}})"), "")
+        << "the dust takes the sky's";
+    EXPECT_EQ(refused(R"({"dust": {"count": 10, "colours": [200]}})"), "");
+}
+
+namespace {
+
+/// How far (in the cube's units, summed over the specks) the ship's dust has moved while `frames`
+/// updates of `c` are run.
+int dust_travel(drawn_cockpit& c, int frames) {
+    render::indexed_renderer scratch(games::screens::original_cockpit_layout().space);
+    games::ui::screen_context ctx{scratch, c.input, c.font, c.theme};
+    const auto before = c.screen->ship_dust().specks();
+    for (int i = 0; i < frames; ++i)
+        (void)c.screen->update(ctx);
+    const auto& after = c.screen->ship_dust().specks();
+    int sum = 0;
+    for (std::size_t i = 0; i < after.size(); ++i)
+        sum += std::abs(after[i].x - before[i].x) + std::abs(after[i].y - before[i].y) +
+               std::abs(after[i].z - before[i].z);
+    return sum;
+}
+
+games::screens::cockpit_layout dusty_layout(int drive_speed) {
+    auto l = games::screens::original_cockpit_layout();
+    l.dust.count = 64, l.dust.colours.count = 1, l.dust.colours.entries[0] = 200;
+    l.dust.drive_speed = drive_speed;
+    l.streak_sublight = 0, l.streak_light = 100;
+    return l;
+}
+
+} // namespace
+
+TEST(cockpit_layout, the_dust_goes_by_in_a_pass_by_though_the_ship_does_not_move) {
+    auto c = cockpit_of(dusty_layout(100), 0, 0);
+    c->screen->pass_by("A fleet goes by", {}, {});
+    EXPECT_GT(dust_travel(*c, 24), 0);
+}
+
+TEST(cockpit_layout, the_dust_goes_by_on_the_way_in_from_the_drive_the_faster_for_the_drive_speed) {
+    auto slow = cockpit_of(dusty_layout(100), 0, 0), fast = cockpit_of(dusty_layout(400), 0, 0);
+    slow->screen->come_out_of_drive();
+    fast->screen->come_out_of_drive();
+    const int a = dust_travel(*slow, 12), b = dust_travel(*fast, 12);
+    EXPECT_GT(a, 0);
+    EXPECT_GT(b, a * 2) << "the drive speed counts, in step with the streaks";
+}
+
+TEST(cockpit_layout, the_originals_cockpit_has_no_dust_to_move_in_a_pass_by) {
+    auto c = cockpit_of(games::screens::original_cockpit_layout(), 0, 0);
+    c->screen->pass_by("A fleet goes by", {}, {});
+    EXPECT_EQ(dust_travel(*c, 24), 0);
+    EXPECT_EQ(c->screen->ship_dust().size(), 0);
+}
+
 TEST(cockpit_layout, a_sky_fills_the_view_and_leaves_the_stars_field_and_its_numbers_as_they_were) {
     auto plain = games::screens::original_cockpit_layout();
     auto with_sky = plain;

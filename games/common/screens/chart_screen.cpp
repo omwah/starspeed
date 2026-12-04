@@ -423,8 +423,11 @@ std::optional<screen_action> starmap_screen::drive(bool emergency) {
 // away from every system, or a pointer over none, changes nothing.
 bool starmap_screen::roam(const input::input_state& in) {
     const auto& free = *layout_.map->pointer;
-    const bool moved =
-        in.pointer_x() != pointer_x_ || in.pointer_y() != pointer_y_ || !pointer_seen_;
+    // (Where the pointer rests when the chart opens is recorded, not taken for a move or a click: a
+    // pointer left over a system chooses nothing and the click that opened the chart sets nothing
+    // out.)
+    const bool first = !pointer_seen_;
+    const bool moved = !first && (in.pointer_x() != pointer_x_ || in.pointer_y() != pointer_y_);
     pointer_seen_ = true;
     pointer_x_ = in.pointer_x(), pointer_y_ = in.pointer_y();
     hover_.reset();
@@ -438,7 +441,7 @@ bool starmap_screen::roam(const input::input_state& in) {
         if (dx * dx + dy * dy < best)
             best = dx * dx + dy * dy, hover_ = i;
     }
-    if (!hover_)
+    if (!hover_ || first)
         return false;
     const bool clicked = in.code_pressed("mouse:left");
     if (*hover_ != selected_ && (moved || clicked)) {

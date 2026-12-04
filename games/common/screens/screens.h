@@ -840,6 +840,8 @@ public:
 
     const combat::world& world() const { return world_; }
     const flight::starfield& stars() const { return stars_; }
+    /// The specks of dust round the ship.
+    const flight::dust& ship_dust() const { return dust_; }
     /// How many game frames the fight has run.
     int frames() const { return frames_; }
     /// The ship of the original games, as the fight holds it. A ship of another shape has none:
@@ -1008,8 +1010,10 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
-    /// Moves the dust by how far the eye has gone since the last frame.
-    void move_dust();
+    /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
+    /// distance the ship's speed covers along its heading (for the frames in which the ship's
+    /// object stands still).
+    void move_dust(bool glide);
     /// Scatters the sky and the dust the layout asks for.
     void setup_sky();
     /// Puts the sky's and the dust's colours, where the layout gives them, in the palette.
@@ -1024,8 +1028,8 @@ private:
     int dust_eye_ = -1;            ///< whose movement the dust last followed
     std::array<int, 3> dust_at_{}; ///< where that eye was
     int dust_launches_ = 0;        ///< how many times a craft's dust has been scattered
-    void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned
-                         ///< and its speed
+    void move_stars(bool glide = false); ///< the stars' step of one game frame, by what the flown
+                                         ///< craft has turned and its speed
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)

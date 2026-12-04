@@ -331,6 +331,13 @@ bool read_sky_and_dust(reader& in, const json& at, cockpit_layout& l) {
             !read_layer_colours(in, *dust, d.colours, "dust"))
             return false;
     }
+    // (The star tables' colours are the original games' own entries and mean nothing in a pack's
+    // palette: a sky, or dust with no sky to take them from, must say which entries it draws in.)
+    if (l.sky.stars > 0 && l.sky.colours.count == 0)
+        return in.fail("sky",
+                       "a sky with stars needs 'colours': the palette entries it is drawn in");
+    if (l.dust.count > 0 && l.dust.colours.count == 0 && l.sky.colours.count == 0)
+        return in.fail("dust", "dust needs 'colours' (or a sky with 'colours' to take them from)");
     return true;
 }
 

@@ -31,4 +31,10 @@ endif()
 add_subdirectory(tools)
 
 # Just the game and the importer it needs: `cmake --build <dir> --target starspeed_play`.
-add_custom_target(starspeed_play DEPENDS starspeed starspeed-import)
+# (Without SDL3 the game is still built, and runs headless.)
+add_custom_target(starspeed_play)
+foreach(play_target starspeed starspeed-import)
+  if(TARGET ${play_target})
+    add_dependencies(starspeed_play ${play_target})
+  endif()
+endforeach()

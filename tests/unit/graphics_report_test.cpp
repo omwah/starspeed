@@ -52,7 +52,7 @@ TEST(GraphicsReport, LostGpuIsSoftware) {
 }
 
 TEST(GraphicsReport, ReasonFromTheCreationError) {
-    EXPECT_EQ(software_reason(""), "no vulkan device");
+    EXPECT_EQ(software_reason(""), "unknown");
     EXPECT_EQ(software_reason("gpu: no Vulkan device: nothing"), "no vulkan device");
     EXPECT_EQ(software_reason("gpu: the mesh shaders: failed"), "device creation failed");
 }
@@ -64,6 +64,18 @@ TEST(GraphicsReport, SoftwareIsForcedByTheFlagOrTheEnvironment) {
     EXPECT_FALSE(software_forced(false, nullptr));
     EXPECT_FALSE(software_forced(false, ""));
     EXPECT_FALSE(software_forced(false, "0"));
+    for (const char* off : {"false", "False", "NO", "off", "Off"})
+        EXPECT_FALSE(software_forced(false, off)) << off;
+    EXPECT_TRUE(software_forced(false, "on"));
+    EXPECT_TRUE(software_forced(true, "off")) << "the flag wins";
+}
+
+TEST(GraphicsReport, LongLinesAreCutToTheWidthWithDots) {
+    EXPECT_EQ(ellipsize("short", 10), "short");
+    EXPECT_EQ(ellipsize("exactly10!", 10), "exactly10!");
+    EXPECT_EQ(ellipsize("a rather long device name", 10), "a rathe...");
+    EXPECT_EQ(ellipsize("abcdef", 2), "ab");
+    EXPECT_EQ(ellipsize("", 0), "");
 }
 
 TEST(FrameMeter, AveragesAndWorstOverTheLastSecond) {

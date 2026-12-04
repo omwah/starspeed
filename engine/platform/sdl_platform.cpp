@@ -59,18 +59,22 @@ struct sdl_platform::impl {
         return renderer != nullptr;
     }
 
-    /// The readout's lines, over the picture's top left corner, in the picture's pixels.
+    /// The readout's lines, over the picture's top left corner (the bottom left on a small
+    /// picture, whose top rows are the game's own readouts), in the picture's pixels.
     void draw_overlay() {
         constexpr float cell = 8; // (SDL's debug font)
         float width = 0;
         for (const auto& line : overlay)
             width = std::max(width, static_cast<float>(line.size()) * cell);
-        const SDL_FRect box{2, 2, width + 4, static_cast<float>(overlay.size()) * (cell + 2) + 4};
+        const float high = static_cast<float>(overlay.size()) * (cell + 2) + 4;
+        constexpr int small_picture = 300;
+        const float top = picture_h < small_picture ? static_cast<float>(picture_h) - high - 2 : 2;
+        const SDL_FRect box{2, top, width + 4, high};
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
         SDL_RenderFillRect(renderer, &box);
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-        float y = 4;
+        float y = top + 2;
         for (const auto& line : overlay) {
             SDL_RenderDebugText(renderer, 4, y, line.c_str());
             y += cell + 2;

@@ -898,10 +898,15 @@ int launch(int argc, char** argv) {
             std::vector<std::string> lines;
             const auto text =
                 meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+            // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
+            const std::size_t across =
+                frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
             for (std::size_t from = 0; from < text.size();) {
                 const auto to = text.find('\n', from);
-                lines.push_back(
-                    text.substr(from, to == std::string::npos ? std::string::npos : to - from));
+                lines.push_back(games::present::ellipsize(
+                    std::string_view(text).substr(from, to == std::string::npos ? std::string::npos
+                                                                                : to - from),
+                    across));
                 from = to == std::string::npos ? text.size() : to + 1;
             }
             (*plat)->set_overlay(std::move(lines));

@@ -96,9 +96,9 @@ void sky::scatter(const options& o) {
     const double fx = ny * ez - nz * ey, fy = nz * ex - nx * ez, fz = nx * ey - ny * ex;
     for (int i = 0; i < on_band; ++i) {
         const double phi = chance(rng) * 2.0 * pi;
-        const double lift = (chance(rng) + chance(rng) - 1.0) * (15.0 * pi / 180.0);
-        const double c = std::cos(phi) * std::cos(lift), s2 = std::sin(phi) * std::cos(lift),
-                     u = std::sin(lift);
+        const double rise = (chance(rng) + chance(rng) - 1.0) * (15.0 * pi / 180.0);
+        const double c = std::cos(phi) * std::cos(rise), s2 = std::sin(phi) * std::cos(rise),
+                     u = std::sin(rise);
         star s;
         s.x = scaled(c * ex + s2 * fx + u * nx);
         s.y = scaled(c * ey + s2 * fy + u * ny);
@@ -109,7 +109,7 @@ void sky::scatter(const options& o) {
 }
 
 void sky::project(const matrix& camera, int focal, std::vector<mark>& out) const {
-    // A star more than about 64 degrees off the line of sight is outside any picture this wide
+    // A star more than about 69 degrees off the line of sight is outside any picture this wide
     // (the picture plane shows 90 degrees across); it is left out before the divide.
     const std::int64_t least = std::int64_t{magnitude} * 36 / 100;
     for (const auto& s : stars_) {
