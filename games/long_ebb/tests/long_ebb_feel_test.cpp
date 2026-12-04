@@ -7,6 +7,7 @@
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/replay.h"
@@ -662,6 +663,8 @@ struct thrust_ram {
     int bump_frame = -1; ///< the frame the two met (-1: never)
     int closing = 0;     ///< how fast they closed the frame before (speed units)
     int cost = 0;        ///< what the tug was struck for in the frame they met
+    int sound = -1;      ///< the sound the bump asked for (-1: none)
+    int impact = 0;      ///< the bits of the `impact` event of the bump
 };
 
 /// The tug heading up the field at `tug_speed` (held), and the ship at `ship` (its nose
@@ -688,6 +691,10 @@ thrust_ram ram_thrusting(wide_world& world, int ship, int ship_nose, int ship_sp
             for (const auto& e : world.events)
                 if (e.what == games::combat::event::kind::player_struck)
                     out.cost += e.value;
+                else if (e.what == games::combat::event::kind::sound)
+                    out.sound = e.value;
+                else if (e.what == games::combat::event::kind::impact)
+                    out.impact = e.value;
         }
     }
     world.events.clear();
@@ -705,10 +712,11 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
     // metres a second above is what a coasting hammer would do, not what it does. Against a still
     // tug and against one under full throttle toward it:
     struct met {
-        int closing = 0, cost = 0;
+        int closing = 0, cost = 0, sound = -1, impact = 0;
     };
     std::array<met, 2> rams{};
     int tug_top = 0;
+    games::combat::fight_world numbers;
     for (std::size_t k = 0; k < 2; ++k) {
         auto* const screen = game.fight(3, 1, 4);
         ASSERT_NE(screen, nullptr);
@@ -723,7 +731,8 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
         ASSERT_GE(hammer, 2);
         const auto r = ram_thrusting(world, hammer, 1125, hammer_top, k == 0 ? 0 : tug_top);
         ASSERT_GE(r.bump_frame, 0) << k;
-        rams[k] = {r.closing, r.cost};
+        rams[k] = {r.closing, r.cost, r.sound, r.impact};
+        numbers = world.numbers();
         game.run.session->screens().pop();
     }
     if (std::getenv("EBB_FEEL_REPORT"))
@@ -742,6 +751,19 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
     EXPECT_LE(rams[0].cost, 13);
     EXPECT_GE(rams[1].cost, rams[0].cost);
     EXPECT_LE(rams[1].cost, 18);
+    // The ram is heavy (the heavy sound, and the sparks that go with it) and shakes the picture
+    // clearly: an amplitude of about 1.5 percent of the 960 pixels of the layout's width (at least
+    // 1.2 percent), announced so that the screen shakes.
+    const auto layout_width = 960;
+    for (const auto& r : rams) {
+        EXPECT_EQ(r.sound, numbers.heavy_sound);
+        EXPECT_NE(r.impact & 0x400, 0) << "announced";
+        const int strength = r.impact & 0xFF;
+        const int amplitude =
+            numbers.shake_least + (numbers.shake_most - numbers.shake_least) * strength / 255;
+        EXPECT_GE(amplitude * 1000, layout_width * 12) << "pixels of shake";
+        EXPECT_LE(amplitude * 1000, layout_width * 20) << "pixels of shake";
+    }
 }
 
 namespace {

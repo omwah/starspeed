@@ -492,15 +492,19 @@ void combat_screen::frame() {
         --impact_shake_.left, ++impact_shake_.step;
     if (scrape_gap_ > 0)
         --scrape_gap_;
-    // The wide world's blows shake the picture on both axes (`take_impact`), and a ram's cost is
-    // not shaken for a second time as a hit by a beam is.
+    // The wide world's blows shake the picture on both axes (`take_impact`). A ram's cost is told
+    // as a hit on the ship, followed at once by `rammed`: that hit is not shaken for a second time
+    // as a hit by a beam is, and a beam's hit in the same frame as a ram shakes by the larger of
+    // the two, once.
     const bool blows_shake = sim_->wide() && assets_.world_numbers.shake_frames > 0;
     const bool ram_this_frame =
-        blows_shake && std::any_of(sim_->events().begin(), sim_->events().end(), [](const auto& e) {
-            return e.what == combat::event::kind::rammed;
-        });
+        blows_shake && sim_->viewpoint() == 0 &&
+        std::any_of(sim_->events().begin(), sim_->events().end(),
+                    [](const auto& e) { return e.what == combat::event::kind::rammed; });
     std::size_t blows_seen = 0;
-    for (const auto& e : sim_->events()) {
+    const auto events = sim_->events();
+    for (std::size_t at = 0; at < events.size(); ++at) {
+        const auto& e = events[at];
         switch (e.what) {
         case combat::event::kind::impact: {
             const auto blows = sim_->impacts();
@@ -534,15 +538,21 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::rammed:
             ship_->break_panel(rng_);
-            if (!blows_shake)
+            // (With the ship flown, the wide world's ram is shaken by its impact; with a craft
+            // flown the blow is not felt by the view, so the ram shakes as it always has.)
+            if (!blows_shake || sim_->viewpoint() != 0)
                 blink_.shake(shake_ticks);
             break;
         case combat::event::kind::systems_hit:
         case combat::event::kind::player_hit:
             // Heard and felt from the ship and its turret.
             if (sim_->viewpoint() < 2) {
+                const bool of_ram =
+                    at + 1 < events.size() && events[at + 1].what == combat::event::kind::rammed;
                 if (!ram_this_frame)
                     blink_.shake(shake_ticks);
+                else if (!of_ram)
+                    start_shake(assets_.world_numbers.shake_least, 1, 1);
                 cues_.push_back(cues::hit);
             }
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
@@ -1861,15 +1871,27 @@ void combat_screen::take_impact(int bits, const combat::impact* blow) {
     const auto& n = assets_.world_numbers;
     const int strength = bits & 0xFF;
     const bool scrape = (bits & 0x100) != 0;
+    const bool announced = (bits & 0x400) != 0;
     // A scrape sounds at most once in eight frames for as long as it lasts (a sound of -1 is none).
     if (scrape && n.scrape_sound >= 0 && scrape_gap_ == 0) {
         cues_.push_back(n.scrape_sound);
         scrape_gap_ = 8;
     }
-    // A scrape along a hull is felt in the sound only; a blow shakes the picture.
-    if (n.shake_frames <= 0 || (scrape && strength == 0))
+    // A scrape along a hull is felt in the sound only; a blow shakes the picture. So is a contact
+    // the world did not announce (a hull that is pushed against goes on touching every frame), and
+    // a closing slower than the speed below which a ram costs nothing.
+    if (n.shake_frames <= 0 || !announced || (scrape && strength == 0))
         return;
-    const int amplitude = n.shake_least + (n.shake_most - n.shake_least) * strength / 255;
+    if (blow && blow->strength < n.damage_floor_speed)
+        return;
+    // The first jolt goes away from the blow: a blow from the right throws the view to the left,
+    // one from above throws it down (with no side to it the pattern starts one way).
+    start_shake(n.shake_least + (n.shake_most - n.shake_least) * strength / 255,
+                blow && blow->direction[0] > 0 ? -1 : 1, blow && blow->direction[2] > 0 ? 1 : -1);
+}
+
+void combat_screen::start_shake(int amplitude, int sign_x, int sign_y) {
+    const auto& n = assets_.world_numbers;
     auto& s = impact_shake_;
     // What is left of a shake under way is not cut short by a weaker blow.
     if (s.left > 0 && s.amplitude * s.left / std::max(1, s.total) >= amplitude)
@@ -1877,10 +1899,8 @@ void combat_screen::take_impact(int bits, const combat::impact* blow) {
     s.left = s.total = n.shake_frames;
     s.amplitude = amplitude;
     s.step = 0;
-    // The first jolt goes away from the blow: a blow from the right throws the view to the left,
-    // one from above throws it down (with no side to it the pattern starts one way).
-    s.sign_x = blow && blow->direction[0] > 0 ? -1 : 1;
-    s.sign_y = blow && blow->direction[2] > 0 ? 1 : -1;
+    s.sign_x = sign_x;
+    s.sign_y = sign_y;
 }
 
 void combat_screen::shake_screen(render::renderer& r, int pixels) {

@@ -593,7 +593,8 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         }
         emit(event::kind::impact,
              strength | (r.scrape ? 0x100 : 0) |
-                 (bodies[static_cast<std::size_t>(flown)].last_bump.damaging ? 0x200 : 0));
+                 (bodies[static_cast<std::size_t>(flown)].last_bump.damaging ? 0x200 : 0) |
+                 (announce ? 0x400 : 0));
         combat::impact blow;
         blow.object = flown;
         blow.other = other;
@@ -636,7 +637,9 @@ void wide_world::spawn_debris() {
                 return narrow(static_cast<i64>(v) + r * reach / 0x4000);
             };
             d.drift = {spread(base.x), spread(base.y), spread(base.z)};
-            d.timer = std::max(1, numbers_.debris_life - 5 + env_.rng->below(11));
+            // (One more than the life: the frame that makes a spark counts one off it, so that it
+            // is seen for its whole life, a life of 1 as well.)
+            d.timer = std::max(1, numbers_.debris_life - 5 + env_.rng->below(11)) + 1;
             const auto h = static_cast<angle>(env_.rng->next15() << 1) << 16;
             const auto p = static_cast<angle>(env_.rng->next15() << 1) << 16;
             const auto r = static_cast<angle>(env_.rng->next15() << 1) << 16;

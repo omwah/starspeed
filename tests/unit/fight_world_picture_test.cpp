@@ -591,3 +591,145 @@ TEST(fight_world_picture, a_scrape_sounds_at_most_every_eight_frames) {
     EXPECT_TRUE(f.screen->impact_shake_offset() == std::make_pair(0, 0))
         << "a scrape alone does not shake the picture";
 }
+
+namespace {
+/// Runs the screen until one more frame of the fight has been run.
+void one_frame(flown& f) {
+    const int before = f.screen->frames();
+    for (int i = 0; i < 8 && f.screen->frames() == before; ++i)
+        f.frames(1);
+}
+
+/// Tells the screen of a blow as the world does: an `impact` event of `bits`, and the blow with
+/// the side it came from (x right, z up, in the struck ship's own axes).
+void blow_from(flown& f, int bits, int x, int z, int closing = 500) {
+    f.world().events.push_back({combat::event::kind::impact, bits});
+    combat::impact b;
+    b.object = 0, b.other = 2, b.strength = closing;
+    b.direction = {x, 0, z};
+    f.world().impacts.push_back(b);
+}
+} // namespace
+
+TEST(fight_world_picture, a_ship_pushing_on_a_hull_shakes_once_in_a_window_and_the_pattern_moves) {
+    // The ship is driven into the other every frame (above the closing that costs nothing): the
+    // world tells of a bump at each frame and announces the first of each window only.
+    flown f({{0, 300, 0}}, 60, 0, 0, true, true, shaking_numbers());
+    f.frames(2);
+    std::vector<std::pair<int, int>> offsets;
+    int last_frame = f.screen->frames();
+    for (int i = 0; i < 200 && offsets.size() < 40; ++i) {
+        f.world().bodies[2].drift = {0, -9000, 0};
+        f.frames(1);
+        if (f.screen->frames() == last_frame)
+            continue;
+        last_frame = f.screen->frames();
+        offsets.push_back(f.screen->impact_shake_offset());
+    }
+    ASSERT_GE(f.world().bumps, 10) << "the push goes on touching";
+    int starts = 0, longest_still = 0, run = 0;
+    bool was_moved = false, returned = false;
+    for (std::size_t k = 0; k < offsets.size(); ++k) {
+        const bool moved = offsets[k] != std::make_pair(0, 0);
+        starts += moved && !was_moved;
+        returned = returned || (was_moved && !moved);
+        run = k > 0 && moved && offsets[k] == offsets[k - 1] ? run + 1 : 0;
+        longest_still = std::max(longest_still, run);
+        was_moved = moved;
+    }
+    EXPECT_GE(starts, 1) << "the first bump shakes";
+    EXPECT_LE(starts, 2) << "a shake for each rest window, not for each frame";
+    EXPECT_TRUE(returned) << "the picture is back in its place between the shakes";
+    EXPECT_EQ(longest_still, 0) << "the picture never sits at one offset: the pattern moves on";
+    std::set<std::pair<int, int>> distinct(offsets.begin(), offsets.end());
+    EXPECT_GE(distinct.size(), 4u);
+}
+
+TEST(fight_world_picture, a_weaker_announced_blow_does_not_cut_a_harder_shake_short) {
+    flown f({}, 60, 0, 0, true, true, shaking_numbers());
+    f.frames(2);
+    blow_from(f, 255 | 0x400, 0, 0);
+    one_frame(f);
+    blow_from(f, 10 | 0x400, 0, 0, 500); // the weakest shake: 2 pixels, the hardest 10
+    int most = 0;
+    for (int i = 0; i < 3; ++i) {
+        one_frame(f);
+        const auto [x, y] = f.screen->impact_shake_offset();
+        most = std::max({most, std::abs(x), std::abs(y)});
+    }
+    EXPECT_GE(most, 4) << "the harder shake goes on at its own size";
+}
+
+TEST(fight_world_picture, a_bump_the_world_did_not_announce_or_a_slow_one_does_not_shake) {
+    flown f({}, 60, 0, 0, true, true, shaking_numbers());
+    f.frames(2);
+    blow_from(f, 200, 0, 0); // not announced
+    one_frame(f);
+    EXPECT_TRUE(f.screen->impact_shake_offset() == std::make_pair(0, 0));
+    blow_from(f, 200 | 0x400, 0, 0, 100); // announced, closing under the floor of 220
+    one_frame(f);
+    EXPECT_TRUE(f.screen->impact_shake_offset() == std::make_pair(0, 0));
+    blow_from(f, 200 | 0x400, 0, 0, 300);
+    one_frame(f);
+    EXPECT_TRUE(f.screen->impact_shake_offset() != std::make_pair(0, 0));
+}
+
+TEST(fight_world_picture, the_first_jolt_goes_away_from_the_blow) {
+    // A blow from the right throws the view to the left, one from the left to the right; one from
+    // above throws it down, one from below up.
+    for (const int side : {1, -1}) {
+        flown f({}, 60, 0, 0, true, true, shaking_numbers());
+        f.frames(2);
+        blow_from(f, 255 | 0x400, side * 100, 0);
+        one_frame(f);
+        const auto [x, y] = f.screen->impact_shake_offset();
+        EXPECT_EQ(x < 0, side > 0) << side;
+        EXPECT_NE(x, 0);
+        EXPECT_NE(y, 0);
+    }
+    for (const int side : {1, -1}) {
+        flown f({}, 60, 0, 0, true, true, shaking_numbers());
+        f.frames(2);
+        blow_from(f, 255 | 0x400, 0, side * 100);
+        one_frame(f);
+        const auto [x, y] = f.screen->impact_shake_offset();
+        EXPECT_EQ(y > 0, side > 0) << side;
+    }
+}
+
+TEST(fight_world_picture, a_beam_hit_in_the_frame_of_a_ram_shakes_once_by_the_larger) {
+    flown g({}, 60, 0, 0, true, true, shaking_numbers());
+    g.frames(2);
+    blow_from(g, 255 | 0x400 | 0x200, 100, 0);
+    g.world().events.push_back({combat::event::kind::player_hit, 20}); // (the ram's own cost)
+    g.world().events.push_back({combat::event::kind::rammed, 0});
+    g.world().events.push_back({combat::event::kind::systems_hit, 3}); // (a beam's hit)
+    one_frame(g);
+    int largest = 0;
+    for (int i = 0; i < 4; ++i) {
+        const auto [x, y] = g.screen->impact_shake_offset();
+        largest = std::max({largest, std::abs(x), std::abs(y)});
+        one_frame(g);
+    }
+    EXPECT_GE(largest, 6) << "the ram's size, not the lightest";
+}
+
+namespace {
+/// A hash of the whole picture after one frame in which the fight is told of a ram (or not), with
+/// the view from `viewpoint`.
+std::uint64_t picture_after(bool rammed, int viewpoint) {
+    flown f({}, 60, 0, 0, true, true, shaking_numbers());
+    f.frames(2);
+    f.world().viewpoint = viewpoint;
+    if (rammed)
+        f.world().events.push_back({combat::event::kind::rammed, 0});
+    one_frame(f);
+    f.frames(1);
+    const screens::cockpit_rect all{0, 0, f.layout.space.width, f.layout.space.height};
+    return hash_of(f.picture(), all);
+}
+} // namespace
+
+TEST(fight_world_picture, a_ram_on_the_ship_seen_from_the_craft_shakes_the_rows_as_it_always_did) {
+    EXPECT_NE(picture_after(true, 2), picture_after(false, 2));
+}

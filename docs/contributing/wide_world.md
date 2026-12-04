@@ -101,7 +101,8 @@ the body's `mass` otherwise, or its hull if that is 0.
 
 The events a bump makes for what is flown: `bumped` and a sound once per rest window (and once more for a ram that costs after earlier bumps of the window that did not), and `impact` for
 every closing or scraping bump: bits 0 to 7 are the strength (0 to 255: the closing speed against twice
-`damage_ref_speed`), bit 8 says the two slid along each other, bit 9 that it cost something. The blows
+`damage_ref_speed`), bit 8 says the two slid along each other, bit 9 that it cost something, bit 10 that the bump was announced
+(the same bumps that make `bumped` and the sound: the screen shakes the picture only for those). The blows
 are also kept in `wide_world::impacts` (with where they came from in the struck body's own axes), and
 each body remembers its last bump (`impact_of`), with the scrape flag.
 
@@ -112,7 +113,9 @@ spark (state 0x8001, model `debris_model`, no speed, drift = the velocity of bod
 spread). The generator is drawn per piece in this order: spread x, y, z, life (`below(11)`, life is
 `debris_life - 5 + that`, at least 1), then the three angles. Pieces go only into free places, and only
 while more than 8 places are free before the piece (so 8 or more stay free). `debris_most` 0 queues
-nothing and draws nothing.
+nothing and draws nothing. A piece's timer is its life plus one, as the frame that makes it counts one
+off, so that it is drawn for its whole life. The sparks have no top speed, so `unpowered_drift_decay`
+slows them to a stop: intended, it keeps them from flying off for ever.
 
 ## Shots
 

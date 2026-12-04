@@ -2020,14 +2020,63 @@ TEST(wide_world, debris_lives_its_life_plus_or_minus_five_frames_and_is_then_gon
     ASSERT_GE(sparks.size(), 2u);
     int least = 100, most = 0;
     for (const int i : sparks) {
-        // (The frame that made a piece has already counted one off.)
-        const int t = w->bodies[static_cast<std::size_t>(i)].timer + 1;
+        // (The frame that made a piece has already counted one off, and the piece is seen for the
+        // frames that are left, this one included.)
+        const int t = w->bodies[static_cast<std::size_t>(i)].timer;
         least = std::min(least, t);
         most = std::max(most, t);
     }
     EXPECT_GE(least, 15 - 5);
     EXPECT_LE(most, 15 + 5);
     for (int f = 0; f < 30; ++f)
+        frame(*w);
+    EXPECT_TRUE(sparks_of(*w).empty());
+}
+
+TEST(wide_world, debris_is_thrown_only_by_announced_bumps) {
+    // Every bump counts as heavy (above an impulse of 1), the push goes on, the ship coming at the
+    // tug again and again: the first bump of the window is announced and throws sparks, the ones
+    // that follow it in the same window are heard of by the screen but throw nothing.
+    rig r(toy_lists());
+    auto numbers = debris_numbers(8);
+    numbers.heavy_impulse = 1;
+    numbers.bump_rest_frames = 200;
+    auto w = make_world(r, numbers);
+    ASSERT_TRUE(ram_until_bump(*w));
+    ASSERT_FALSE(sparks_of(*w).empty());
+    const auto first_bumps = w->bumps;
+    for (const int i : sparks_of(*w))
+        w->remove(i);
+    int more = 0, unannounced = 0;
+    for (int f = 0; f < 60; ++f) {
+        // The tug is held where it was and the ship sent at it again every twelve frames.
+        w->bodies[0].at = w->bodies[0].previous = {0, 0, 0};
+        w->bodies[0].drift = {0, 0, 0};
+        if (f % 12 == 0) {
+            aim_along(*w, 2, {0, 1700 * 256, 0}, {0, 0, 0}, 740);
+            w->bodies[2].drift = {0, 0, 0};
+        }
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events)
+            if (e.what == event::kind::impact && !(e.value & 0x400))
+                ++unannounced;
+        more += static_cast<int>(sparks_of(*w).size());
+    }
+    EXPECT_GT(w->bumps, first_bumps + 3) << "the push goes on bumping";
+    EXPECT_GT(unannounced, 3) << "and the bumps are not announced";
+    EXPECT_EQ(more, 0) << "sparks seen after bumps that were not announced";
+}
+
+TEST(wide_world, a_spark_is_seen_for_its_whole_life_even_a_life_of_one_frame) {
+    rig r(toy_lists());
+    auto numbers = debris_numbers(30);
+    numbers.debris_life = 1;
+    auto w = make_world(r, numbers);
+    ASSERT_TRUE(ram_until_bump(*w));
+    // (A ram of 740 throws 1 + 29 * 127 / 255, 15 pieces, each with a life of 1 to 6 frames.)
+    EXPECT_EQ(sparks_of(*w).size(), 15u) << "the frame that makes a spark leaves it standing";
+    for (int f = 0; f < 12; ++f)
         frame(*w);
     EXPECT_TRUE(sparks_of(*w).empty());
 }

@@ -957,8 +957,12 @@ private:
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     /// A blow of the wide world: the shake it starts (never one that is weaker than what is left
-    /// of the one under way) and the sound of a scrape.
+    /// of the one under way, and none for a contact the world did not announce or a closing under
+    /// the damage floor) and the sound of a scrape.
     void take_impact(int bits, const combat::impact* blow);
+    /// Starts a shake of `amplitude` pixels whose first jolt goes the way the signs say, unless
+    /// what is left of the one under way is as large.
+    void start_shake(int amplitude, int sign_x, int sign_y);
     /// What is left of the shake a blow in the wide world gave: `left` frames of `total`, from
     /// an amplitude of `amplitude` pixels; the signs follow the side the blow came from and `step`
     /// counts the frames so that the pattern moves on without any random number.

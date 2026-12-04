@@ -115,30 +115,40 @@ than 0), throws sparks, once in the pair's rest window:
 | `debris_model` | the model of a spark (an object of the game's own models) | 0 to 127 | 5 |
 
 A spark is a free-flying object with no weight in the fight: it hits nothing and costs nothing. Sparks are made only
-into free places of the table of 64, and only while at least 8 places stay free afterwards, so that a spark never
+into free places of the fight's table (`objects` of `rules/fight_shape.json`, at most 64), and only while at least 8 places stay free afterwards, so that a spark never
 takes the place of a ship. With `debris_most` 0 (the default) a fight draws no random numbers for debris and is as it
 would be without the keys.
 
 A scrape is a sliding contact faster than `scrape_speed`: the `impact` event then has bit 8 set (and the body's last
-bump says so). A pack's sound for it is `scrape_sound`.
+bump says so). A pack's sound for it is `scrape_sound`, played at most once in eight frames while the scrape lasts
+(-1: none).
 
-A scrape (two hulls sliding along each other) plays `scrape_sound` at most once in eight frames while it lasts (-1:
-none).
+The `impact` event is sent for every frame the player's ship or craft is in contact with something. Its bits 0 to 7
+are the strength (0 to 255), bit 8 says the two slid along each other, bit 9 that the bump cost something, and bit 10
+that the world announced the bump: the first of the pair's rest window, or a ram that costs after earlier bumps of the
+window that did not. The sounds, the sparks and the picture's shake follow the announced bumps; a ship that thrusts
+against a hull sends an impact each frame and none of them is announced after the first.
+
+A spark is seen for its whole life: `debris_life` frames, give or take 5, at least 1. The sparks slow to a stop by
+`unpowered_drift_decay`, as they cannot thrust (their top speed is 0), when a pack gives that number.
 
 What a blow does to the picture, when the player's ship or craft is struck:
 
 | Key | Meaning | Range | Default |
 |---|---|---|---|
-| `shake_least` | the amplitude of the shake of the lightest blow, in pixels of the screen's space | 0 to 255 | 4 |
-| `shake_most` | the amplitude of the shake of the hardest blow, in pixels (not below `shake_least`) | 0 to 255 | 24 |
+| `shake_least` | the amplitude of the shake of the lightest blow, in pixels of the screen's own space (the layout's `space`: 320 by 200 for the original games' cockpit, whatever size a pack's layout gives) | 0 to 255 | 4 |
+| `shake_most` | the amplitude of the shake of the hardest blow, in pixels of the same space (not below `shake_least`) | 0 to 255 | 24 |
 | `shake_frames` | how many frames a shake lasts (0: a blow does not shake the picture, and the original games' shake along the rows is kept for rams and bumps) | 0 to 100 | 8 |
 
 The whole screen moves, on both axes, by an amplitude of `shake_least + (shake_most - shake_least) * strength / 255`
 pixels, where the strength is the closing speed over twice `damage_ref_speed` (at most 255). The amplitude falls in a
 straight line to nothing over `shake_frames` frames. The picture goes to and fro on each axis by a fixed pattern
 counted in frames (the two axes have different beats, so it does not run along a line); the first jolt goes away from
-the blow, to the left of a blow from the right and down from a blow from above. A harder blow replaces a weaker shake
-under way, a weaker one does not cut a harder one short. A scrape alone only makes its sound. The edge the picture
+the blow, to the left of a blow from the right and down from a blow from above. Only an announced bump (bit 10 of
+the `impact` event) with a closing speed of at least `damage_floor_speed` starts a shake, so that a ship pushing
+against a hull gives one shake in each rest window and not one at every frame. A harder blow replaces a weaker shake
+under way, a weaker one does not cut a harder one short. A scrape alone only makes its sound. A hit by a beam in the
+same frame as a ram shakes by the larger of the two, once. The edge the picture
 leaves open is black. A ram's cost is shown by the panels and the hull bar, as before, and the shake is not repeated by
 the hit.
 
