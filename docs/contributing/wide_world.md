@@ -114,8 +114,8 @@ spread). The generator is drawn per piece in this order: spread x, y, z, life (`
 `debris_life - 5 + that`, at least 1), then the three angles. Pieces go only into free places, and only
 while more than 8 places are free before the piece (so 8 or more stay free). `debris_most` 0 queues
 nothing and draws nothing. A piece's timer is its life plus one, as the frame that makes it counts one
-off, so that it is drawn for its whole life. The sparks have no top speed, so `unpowered_drift_decay`
-slows them to a stop: intended, it keeps them from flying off for ever.
+off, so that it is drawn for its whole life. The sparks have no top speed, so a pack that sets
+`unpowered_drift_decay` slows them to a stop; without it they go on with the velocity they were given until their life ends.
 
 ## Shots
 

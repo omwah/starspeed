@@ -435,7 +435,7 @@ double drift_of(const wide_world& world, int i) {
 
 } // namespace
 
-TEST(long_ebb_feel, a_rammed_kite_comes_to_a_stop_and_does_not_drift_off_for_ever) {
+TEST(long_ebb_feel, a_rammed_kite_drifts_on_at_the_speed_it_was_thrown) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_kite_stops");
     ASSERT_TRUE(game.begin());
@@ -462,24 +462,23 @@ TEST(long_ebb_feel, a_rammed_kite_comes_to_a_stop_and_does_not_drift_off_for_eve
     game.walk->run_ticks(4);
     const double thrown = drift_of(world, kite);
     EXPECT_GT(thrown, 1) << "metres a second the ram threw the kite";
-    int stopped = -1;
-    for (int f = 0; f < 140 && stopped < 0; ++f) {
+    // A body keeps its velocity until something acts on it (the world's drift_decay is 0), and a
+    // kite has no engine to act: it goes on at the speed it was thrown, for ever. 600 frames on
+    // (some 34 seconds) the drift is the same to the unit and the kite has moved on.
+    const auto drift = world.bodies[static_cast<std::size_t>(kite)].drift;
+    const auto start = world.bodies[static_cast<std::size_t>(kite)].at;
+    for (int f = 0; f < 600; ++f)
         run_frame(game, world, 0, true);
-        if (world.bodies[static_cast<std::size_t>(kite)].drift == games::combat::wide::vec{})
-            stopped = f;
-    }
+    EXPECT_EQ(world.bodies[static_cast<std::size_t>(kite)].drift, drift)
+        << "the rammed kite is neither slowed nor stopped";
     if (std::getenv("EBB_FEEL_REPORT"))
-        std::fprintf(stderr, "rammed kite: thrown at %.1f m/s, stopped after %.1f s\n", thrown,
-                     stopped / 17.5);
-    ASSERT_GE(stopped, 0) << "the kite is still drifting after eight seconds";
-    EXPECT_LE(stopped / 17.5, 5) << "seconds the kite drifts";
-    // And it stays where it stopped.
-    const auto at = world.bodies[static_cast<std::size_t>(kite)].at;
-    game.walk->run_ticks(40);
-    EXPECT_EQ(world.bodies[static_cast<std::size_t>(kite)].at, at);
+        std::fprintf(stderr, "rammed kite: thrown at %.1f m/s, still at it after 600 frames\n",
+                     thrown);
+    EXPECT_NE(world.bodies[static_cast<std::size_t>(kite)].at, start) << "it has moved on";
 }
 
-TEST(long_ebb_feel, an_unpowered_tug_stops_drifting_and_a_powered_one_drifts_until_it_thrusts) {
+TEST(long_ebb_feel,
+     a_tug_with_engines_cancels_its_drift_by_thrusting_and_one_without_drifts_for_ever) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_engineless");
     ASSERT_TRUE(game.begin());
@@ -507,7 +506,7 @@ TEST(long_ebb_feel, an_unpowered_tug_stops_drifting_and_a_powered_one_drifts_unt
     EXPECT_GT(powered.bodies[0].speed, 0);
     game.run.session->screens().pop();
     // The engines have no power (every cell of the power bay is gone): the tug has no top speed
-    // and cannot thrust, and its drift dies away by itself.
+    // and cannot thrust, so nothing takes its drift away: it drifts on at the speed it was thrown.
     auto& ship = games::common::campaign_view_adapter(*game.run.game).player_model();
     const int power = 3; // (the bays: drive, lance, screens, power, eyes)
     for (int socket = 0; socket < ship.socket_count(power); ++socket)
@@ -521,19 +520,18 @@ TEST(long_ebb_feel, an_unpowered_tug_stops_drifting_and_a_powered_one_drifts_unt
     fly_tug(world, 0, -3000, 0);
     world.bodies[0].drift = thrown;
     ASSERT_TRUE(press(*game.walk, "key:+")); // (the throttle does nothing now)
-    int stopped = -1;
-    for (int f = 0; f < 140 && stopped < 0; ++f) {
+    const auto start = world.bodies[0].at;
+    for (int f = 0; f < 600; ++f) {
         game.walk->run_ticks(4);
-        if (world.bodies[0].drift == games::combat::wide::vec{})
-            stopped = f;
+        ASSERT_EQ(world.bodies[0].drift, thrown) << "frame " << f;
     }
+    EXPECT_EQ(world.bodies[0].speed, 0) << "the throttle gives nothing";
+    EXPECT_NE(world.bodies[0].at, start) << "it has moved on";
     if (std::getenv("EBB_FEEL_REPORT"))
         std::fprintf(stderr,
                      "drift of 5.7 m/s: cancelled by thrust in %.1f s, without engines "
-                     "stopped in %.1f s\n",
-                     cancelled / 17.5, stopped / 17.5);
-    ASSERT_GE(stopped, 0) << "the engineless tug is still drifting after eight seconds";
-    EXPECT_LE(stopped / 17.5, 3) << "seconds the engineless tug drifts";
+                     "unchanged after 600 frames\n",
+                     cancelled / 17.5);
 }
 
 namespace {
@@ -673,6 +671,65 @@ TEST(long_ebb_feel, a_glancing_bump_keeps_most_of_the_tugs_way) {
         EXPECT_LE(f.overlap, 5);
 }
 
+TEST(long_ebb_feel, a_shallow_glance_is_neither_heavy_nor_costly_and_a_square_ram_is_both) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_glance_weight");
+    ASSERT_TRUE(game.begin());
+    // The tug coasts at 735 (67 metres a second) at the still hammer's flank, 8 degrees off the
+    // flank's own line, and then squarely (90 degrees off it). Its closing speed along the flank's
+    // normal is 735 * sin 8 = 102 in the glance, well under the 220 below which a bump costs
+    // nothing, so it neither costs nor is heavy: it takes the bump's own sound. Squarely it is the
+    // 735 of a charge: 120 points (held to the cap), heavy, and shaking.
+    games::combat::fight_world numbers;
+    struct bump {
+        int cost = 0, sound = -1, impact = 0;
+    };
+    std::array<bump, 2> seen{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        auto* const screen = game.fight(3, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = wide_world_of(*screen);
+        numbers = world.numbers();
+        const int hammer = lone_ship(world, 1000, 1 << 20);
+        ASSERT_GE(hammer, 2);
+        put_body(world, hammer, 0, 4000, 0);
+        turn_body(world, hammer, 0, 0, 0);
+        const double a = (k == 0 ? 8 : 90) * std::acos(-1.0) / 180;
+        // Gliding: the tug starts 285 units off the flank, far enough back down the field that the
+        // 8 degrees bring its bow to the flank half way along it. Squarely: it lies beside the
+        // flank with its nose to it (90 degrees left of up the field).
+        put_body(world, 0, k == 0 ? 850 : 1700, k == 0 ? 2000 : 4000, 0);
+        turn_body(world, 0, k == 0 ? -1456 : -16384, 0, 0);
+        world.bodies[0].speed = 0;
+        world.bodies[0].drift = {
+            static_cast<std::int32_t>(std::lround(-fine_of_speed(735) * std::sin(a))),
+            static_cast<std::int32_t>(std::lround(fine_of_speed(735) * std::cos(a))), 0};
+        if (k == 1)
+            world.bodies[0].drift = {static_cast<std::int32_t>(-fine_of_speed(735)), 0, 0};
+        world.bumped_by = -1;
+        world.events.clear();
+        for (int frame = 0; frame < 60 && world.bumped_by != hammer; ++frame) {
+            world.events.clear();
+            step_world(world);
+            if (world.bumped_by == hammer)
+                for (const auto& e : world.events) {
+                    if (e.what == games::combat::event::kind::player_struck)
+                        seen[k].cost += e.value;
+                    else if (e.what == games::combat::event::kind::sound)
+                        seen[k].sound = e.value;
+                    else if (e.what == games::combat::event::kind::impact)
+                        seen[k].impact = e.value;
+                }
+        }
+        ASSERT_EQ(world.bumped_by, hammer) << k;
+        game.run.session->screens().pop();
+    }
+    EXPECT_EQ(seen[0].cost, 0) << "a glance costs nothing";
+    EXPECT_NE(seen[0].sound, numbers.heavy_sound) << "a glance is not heavy";
+    EXPECT_EQ(seen[1].cost, 120) << "a square ram at a charge is held to the cap";
+    EXPECT_EQ(seen[1].sound, numbers.heavy_sound) << "and is heavy";
+}
+
 TEST(long_ebb_feel, a_hull_that_touches_the_tugs_nose_is_at_its_window) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_eye");
@@ -717,9 +774,10 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_cost");
     ASSERT_TRUE(game.begin());
-    // The hammer coasts into the tug at a crawl, at about 36 metres a second and at the 67 of its
-    // charge: what a ram costs goes with the square of the closing speed (80 points at the
-    // reference speed of 740 for a hammer, the tug's shields left out), and nothing below 220.
+    // The hammer coasts into the tug at a crawl (200, 18 metres a second), at 260 (24) and at the
+    // 735 (67) of its charge: what a ram costs goes with the square of the closing speed (80 points
+    // at the reference speed of 330 for a hammer, the tug's shields left out), is held to 120, and
+    // is nothing below 220.
     std::array<int, 3> cost{};
     for (std::size_t k = 0; k < 3; ++k) {
         auto* const screen = game.fight(3, 1, 4);
@@ -727,30 +785,30 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
         auto& world = wide_world_of(*screen);
         const int hammer = lone_ship(world, 1000, 1 << 20);
         ASSERT_GE(hammer, 2);
-        const auto met = ram(world, hammer, 1125, std::array{200, 400, 735}[k]);
+        const auto met = ram(world, hammer, 1125, std::array{200, 260, 735}[k]);
         ASSERT_GE(met.bump_frame, 0) << k;
         cost[k] = met.cost;
         game.run.session->screens().pop();
     }
-    // A kite is under a third of the hammer's mass, and the same ram by it costs less.
+    // A kite is under a third of the hammer's mass, and the same ram by it costs less (compared at
+    // 260, as the charge's cost is held to the cap for both).
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);
     auto& world = wide_world_of(*screen);
     const int kite = lone_ship(world, 0, 1 << 20);
     ASSERT_GE(kite, 2);
-    // (A kite has no top speed, and the drift of a ship that cannot thrust dies away: this one is
-    // given engines, idle, so that it coasts in as the hammer does.)
-    world.bodies[static_cast<std::size_t>(kite)].top_speed = 1;
-    const auto by_kite = ram(world, kite, 516, 735);
+    const auto by_kite = ram(world, kite, 516, 260);
     ASSERT_GE(by_kite.bump_frame, 0);
     if (std::getenv("EBB_FEEL_REPORT"))
         std::fprintf(stderr, "ram costs: hammer %d %d %d, kite %d\n", cost[0], cost[1], cost[2],
                      by_kite.cost);
     EXPECT_EQ(cost[0], 0) << "a crawl costs nothing";
-    EXPECT_NEAR(cost[2], 80, 4) << "the hammer's charge";
-    EXPECT_NEAR(cost[1], cost[2] * (400.0 / 735) * (400.0 / 735), 3);
+    // 80 * (735 / 330)^2 is 397: the charge is held to the cap of 120.
+    EXPECT_EQ(cost[2], 120) << "the hammer's charge, held to the cap";
+    // 80 * (260 / 330)^2 is 49.7 for the hammer's reduced mass of 441.
+    EXPECT_NEAR(cost[1], 80 * (260.0 / 330) * (260.0 / 330), 3);
     // (The reduced masses: 512 with 900 is 326, with 3200 is 441.)
-    EXPECT_NEAR(by_kite.cost, cost[2] * 326.0 / 441, 4);
+    EXPECT_NEAR(by_kite.cost, cost[1] * 326.0 / 441, 3);
 }
 
 namespace {
@@ -800,7 +858,9 @@ thrust_ram ram_thrusting(wide_world& world, int ship, int ship_nose, int ship_sp
 
 } // namespace
 
-TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_points) {
+TEST(
+    long_ebb_feel,
+    a_hammer_ramming_at_its_top_speed_in_play_costs_a_part_and_a_half_to_two_and_shakes_the_screen) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_ram_in_play");
     ASSERT_TRUE(game.begin());
@@ -843,16 +903,19 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
     // The closing speed is the hammer's own (and the tug's when it thrusts toward it).
     EXPECT_NEAR(rams[0].closing, 280, 10);
     EXPECT_NEAR(rams[1].closing, 280 + tug_top, 10);
-    // What it costs goes with the square: 80 * (280 / 740)^2 is 11.5 points against a still tug,
-    // and some 13 to 17 against one that flies at it; well under the 80 of the coasting charge
-    // and under one part (40).
-    EXPECT_GE(rams[0].cost, 10);
-    EXPECT_LE(rams[0].cost, 13);
-    EXPECT_GE(rams[1].cost, rams[0].cost);
-    EXPECT_LE(rams[1].cost, 18);
+    // What it costs goes with the square of the closing speed: 80 * (280 / 330)^2 is 57.6 points
+    // against a still tug, and 80 * (340 / 330)^2 is 84.9 against one that flies at it: one and a
+    // half to two parts (40 points each), under the 120 of the coasting charge. The tug's own
+    // shields are left out of both.
+    EXPECT_GE(rams[0].cost, 55);
+    EXPECT_LE(rams[0].cost, 60);
+    EXPECT_GE(rams[1].cost, 82);
+    EXPECT_LE(rams[1].cost, 88);
     // The ram is heavy (the heavy sound, and the sparks that go with it) and shakes the picture
-    // clearly: an amplitude of about 1.5 percent of the 960 pixels of the layout's width (at least
-    // 1.2 percent), announced so that the screen shakes.
+    // clearly: the strength is the closing speed over twice 330 (108 and 131 of 255), which with
+    // shake_least 4 and shake_most 26 is 13.3 and 15.3 pixels, 1.4 and 1.6 percent of the 960
+    // pixels of the layout's width (between 1.2 and 2 percent), announced so that the screen
+    // shakes.
     const auto layout_width = 960;
     for (const auto& r : rams) {
         EXPECT_EQ(r.sound, numbers.heavy_sound);

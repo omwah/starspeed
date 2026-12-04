@@ -63,6 +63,17 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 
 (Five seeds of each, as the table's runs flew them: the numbers are not a promise of any one fight.)
 
+A ram costs a good deal now (`damage_ref_speed` 330: a hammer at its top speed on a still tug costs 58 points, on a tug
+flying at it 85, one and a half to two parts) and a struck ship that cannot thrust (a kite, or the tug once its power cells
+are gone) drifts on for ever at the speed it was thrown, as it should: there is no timeout and no automatic brake. The
+pacing pilot, which keeps the hammer's passes clear of the tug, has almost no contact (0 to 0.2 bumps a fight), so the
+lengths, parts lost and first hits of the table above did not move at all (the hammer fleet 36.2 to 56 seconds, 8.2 parts
+on the mean, the first hit 5.8 to 10.3 seconds; the skiffs 19.9 to 23.7 seconds). A tug that holds still or turns on the
+spot meets more rams than the pacing pilot does, and loses more parts to them: in 120 seconds a still tug lost 8.4 parts
+to the hammer fleet before and 10.2 now (4 to 13 before, 3 to 15 now), 8.0 and 7.1 to the small skiff fleet, 8.6 and 9.5 to
+the full one (a skiff that circles a still tug bumps it often: some 260 bumps in 120 seconds, most of them below the 220 under
+which a bump costs nothing); a tug turning in place lost 3.4 and 3.6 (hammers), 4.9 and 4.5, 7.2 and 7.2.
+
 A bolt or a missile leaves with the velocity of the ship that fired it plus its own (`shots_inherit_velocity` is 1 in
 `rules/fight_world.json`), so a bolt from a ship under way flies faster over the field than 1000 a second: a hammer's
 (speed 280) at 1280 along its nose, a skiff's (575) at 1575. That brought the skiffs' first hit down to 5.2 seconds, under

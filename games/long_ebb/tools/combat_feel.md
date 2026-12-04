@@ -83,11 +83,13 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   `spin_decay_frames` 40 (about 2.3 seconds; a ram by the hammer turns the tug some 12 degrees in all). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
   it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
-  could never cancel its drift that way and would drift off for ever after a ram; its drift dies away by
-  `unpowered_drift_decay` 100 (about 5 metres a second each second) instead: a 5.7 m/s throw stops in 1.3 seconds, a
-  28 m/s one in under six. A tug with engines keeps its true inertia.
-- A ram costs `damage_ref` 80 (two parts) at a closing speed of 740 (67 metres a second) between the tug and a hammer,
-  with the square of the speed and in proportion to the two masses' reduced mass, at most 120, nothing below 220 (20 m/s);
+  cannot cancel its drift, and nothing else takes it away: after a ram it drifts on for ever at the speed it was thrown
+  (`unpowered_drift_decay`, which brought such a ship to a stop in a few seconds, is not set for this game, though the
+  key stays for other packs). A tug that has lost its engines can only wait for the fight to end; there is no timeout and
+  no automatic brake, by the owner's decision, so a fight against a drifting tug is a matter of physics.
+- A ram costs `damage_ref` 80 (two parts) at a closing speed of 330 (30 metres a second) between the tug and a hammer,
+  with the square of the speed and in proportion to the two masses' reduced mass, at most 120 (reached at 404, 37 m/s),
+  nothing below 220 (20 m/s);
   one costly ram a pair in `bump_rest_frames` 30. (`rules/fight.json` has a `bump_rest_frames` of its own, the original
   world's, which a wide fight does not read; it is 30 too, so that the two files agree.)
 - The blast of a destroyed ship goes on with the ship's velocity (`explosion_keeps_velocity` 1) instead of stopping
@@ -103,16 +105,19 @@ What the feel test measures: the hammer coasting into the still tug head on at 6
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 91 percent of the tug's way along its path while the tug turns away (the velocity of its centre
 still points into the flank for a while, as a rigid body's does when its corner is struck off-centre; momentum is kept and no
 energy is made);
-rams cost 0, 23 and 79 at 18, 36 and 67 m/s by the hammer, 58 at 67 by a kite; a tug flown into the hammer at full
+rams cost 0, 50 and 120 (the cap) at 18, 24 and 67 m/s by the hammer; a shallow glance costs nothing and a square ram is heavy; a tug flown into the hammer at full
 throttle meets it and every bump sends the two apart, and no frame leaves two hulls more than 5 units inside each other; a
 bolt across the tug's nose or stern, 480 units from its middle, hits it.
 
 The hammer's own speed is 280 (25 metres a second). A thrusting hammer that meets the still tug at that speed closes at 280
-(25.5 m/s) and the ram costs 11 points; against a tug at its top speed of 60 flying at it, at 340 (31 m/s), 17. Both are
-well under one part (40), so a ram is a shove and a fright, not a wound (`the_hammer_rams_at_its_top_speed_in_play_and_
-costs_a_few_points`, which sets the meeting up by hand). In a fight the hammer does not charge into the tug: see below.
-If rams are to matter at that speed, `damage_ref_speed` would have to come down to about 330: the two rams would then cost
-about 58 and 85 points (one and a half and two parts). It is left at 740; changing it is the owner's call.
+(25.5 m/s) and the ram costs 58 points; against a tug at its top speed of 60 flying at it, at 340 (31 m/s), 85: one and a
+half and two parts (40 each). The owner chose this on 2026-12-04: `damage_ref_speed` was 740, at which the same two rams cost
+11 and 17, a shove and a fright; at 330 a ram is a wound that matters. The shake of a bump goes with the closing speed over
+twice `damage_ref_speed`, so with 330 `shake_most` was brought down from 52 to 26 to keep a hammer's ram at about 1.4
+percent of the layout's width (13 pixels of 960; 1.6 percent against a tug flying at it), and `heavy_impulse` is left
+(a costly ram is heavy anyway; a glance is below it). The test is `a_hammer_ramming_at_its_top_speed_in_play_costs_a_part_and_a_half_to_two_and_shakes_the_screen`,
+which sets the meeting up by hand. In a fight the hammer does not charge into the tug: see below. A tug that holds still, or
+one that drifts after a ram, is a target the hammer's passes can now hit, and a ram that comes costs more: see `fights.md`.
 
 ## How the enemies fly
 

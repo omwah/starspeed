@@ -17,6 +17,9 @@
 -- turn and its turn rate limits it (a frame's turn is the rate over fifteen: a hammer's 0x1000 is some 26 degrees a second
 -- and takes it seven seconds to come half round; a skiff's 0x3000 is 79 and takes it two and a quarter). It leans into a turn (`bank_gain`, `bank_limit`). A bump
 -- gives it a drift and a small spin, and every ship reads `fight.impact(i)` and, after a ram, turns away for a while.
+-- A ram by a hammer at its own top speed costs the tug 58 points on a still tug and 85 on one flying at it (one and a half
+-- to two of its parts: `damage_ref_speed` 330 in `rules/fight_world.json`), and a ship that cannot thrust (a kite, a tug with
+-- no power cells) that is rammed drifts on for ever at the speed it was thrown: the fights keep no timeout and no brake.
 -- Nothing here wraps: the fleets start six to nine thousand units off, and come in at their own speeds. A bolt leaves with the
 -- velocity of the ship that fires it plus its own `BOLT_SPEED` (`shots_inherit_velocity`), so the skiffs, which fly fastest, start
 -- farther off than they did to keep the first hit past five and a half seconds. A ship fires with its nose on the tug and its
