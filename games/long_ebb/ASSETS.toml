@@ -869,7 +869,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "3212b7bd026174c5d32b908043b0b6f618a801ba022fdbfbb9dd3530da1be9c3"
+sha256 = "5f79fd6eae19fdc6c5c18e4df9e4458adb4bbf3bdfec845f9df4221663d23d37"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1196,7 +1196,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "e139b0192bf8de20090e751c4cab0c443a03e4d209f27236d07405d6282a2f16"
+sha256 = "a6d763ba2eefa6935cabd172a82c3a26c59d1b43f4e44d8e4c3480454c9f0772"
 licence = "MIT"
 
 [[file]]
