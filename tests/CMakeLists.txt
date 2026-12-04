@@ -38,6 +38,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pla
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
+target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pins_test.cpp) # its fights flown with a fixed script, their objects and pictures hashed
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)

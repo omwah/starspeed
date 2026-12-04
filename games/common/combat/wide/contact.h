@@ -1,0 +1,148 @@
+#pragma once
+
+#include "games/common/combat/combat.h"
+#include "games/common/combat/wide/wide_math.h"
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+/// How two bodies of the wide world touch: where their boxes overlap, where a shot's path crosses a
+/// body, and what a bump does to the two of them (a push apart, a change of velocity, a spin, the
+/// damage). Whole numbers only, so that every compiler and machine comes out with the same numbers.
+///
+/// Lengths are in fine units (1/256 of the flat world's unit); velocities in fine units a frame;
+/// angles as in `wide_math.h`. The ranges each function works within are stated with it; inside
+/// them no sum or product overflows 64 bits. Everything is deterministic: no random numbers, and
+/// ties go to the lower index.
+namespace starspeed::games::combat::wide {
+
+/// One solid box of a body's shape: its middle and its half extents in the body's own frame (x
+/// right, y ahead, z up), in fine units. Meant for numbers within +-2^26.
+struct box_local {
+    vec centre, half;
+};
+
+/// A body's collision shape: boxes, and the numbers worked out from them.
+struct shape {
+    std::vector<box_local> boxes;
+    std::int64_t bound = 0; ///< a sphere about the body's origin that holds every box
+    std::int64_t thin = 0;  ///< the shortest side of the thinnest box (at least 1)
+    std::int64_t gyration =
+        0; ///< the radius of gyration of the boxes taken as solid, about any axis
+};
+
+/// The shape of a model's `boxes` (the flat world's lists, whole units, `x y z` the corner and
+/// `dx dy dz` the size), each box widened to fine units. With no boxes, one cube of half side
+/// `radius` units about the origin. At most 64 boxes.
+shape shape_of(std::span<const hit_box> boxes, std::int32_t radius);
+
+/// Where a body is and how it faces: a position in fine units and the attitude of `wide_math.h`.
+struct pose {
+    vec at;
+    mat facing = identity();
+};
+
+/// Two boxes seen to overlap, or not. `normal` is a unit vector (Q30) along the way to push `a` out
+/// of `b`, that is from `b` toward `a`; `depth` is how far in (fine units, 1 or more when `hit`);
+/// `point` is a place on the contact (in the world, fine units).
+struct overlap {
+    bool hit = false;
+    std::int64_t depth = 0;
+    vec normal;
+    vec point;
+    int box_a = -1, box_b = -1;
+};
+
+/// Do the box `a` (at pose `pa`) and the box `b` overlap? Tests all fifteen separating axes in
+/// 64-bit whole numbers (the method of Gottschalk, with 1 added to every entry of the absolute
+/// rotation so that rounding never makes a touching pair look apart; axes of two nearly parallel
+/// edges are left out as that method does). When they overlap, the axis of least depth gives
+/// `normal` and `depth` (a cross axis wins only if it is more than 1 fine unit shallower than every
+/// face axis). Range: the boxes' numbers within +-2^26, the attitudes rotation matrices, bodies'
+/// positions anywhere in 32 bits.
+overlap sat(const box_local& a, const pose& pa, const box_local& b, const pose& pb);
+
+/// The deepest overlap over all pairs of boxes of `a` and `b` (the first of equal depth), with the
+/// indices of the two boxes; no hit if the bounding spheres are apart.
+overlap touch(const shape& a, const pose& pa, const shape& b, const pose& pb);
+
+/// Where a segment first meets a body: `t` is how far along the segment, in 65536ths
+/// of the segment (0 to 65536), `box` the box struck, `normal` (Q30, world) the outward direction
+/// of the face crossed. A segment that starts inside a box hits at 0, with the normal against its
+/// direction. The segment is thickened by `radius` (fine units, at least 0) on every side.
+struct sweep_hit {
+    bool hit = false;
+    std::uint32_t t = 0;
+    int box = -1;
+    vec normal;
+};
+
+/// The slab test of the segment `from` to `to` (world, fine units) against every box of `s` at pose
+/// `p`; the earliest hit, the first box of equal times. Range: points and the pose's position in
+/// 32 bits, the boxes within +-2^26, `radius` within 2^26.
+sweep_hit segment(const vec& from, const vec& to, std::int32_t radius, const shape& s,
+                  const pose& p);
+
+/// How many parts to cut a frame into so that no body goes through another: the least number
+/// that keeps a step to half of `thin`, which is `2 * relative_travel / thin` rounded up, held
+/// within 1 to `most`. A `thin` of 0 or less gives `most`.
+int substeps(std::int64_t relative_travel, std::int64_t thin, int most);
+
+/// A body as the contact sees it. `velocity` is in fine units a frame (world axes); `spin` is a
+/// turn a frame in the body's own axes (x pitch, y roll, z yaw, as `turned` takes them); `mass` is
+/// 1 to 65535; `gyration` is the radius of gyration in fine units (at least 1, at most 2^26).
+struct motion {
+    vec velocity;
+    vec spin;
+    std::int32_t mass = 1;
+    std::int64_t gyration = 1;
+    pose where;
+};
+
+/// The numbers of a bump, all of them pack data. Restitution, friction and spin scale are per
+/// mille. `spin_cap` is the most a bump may turn a body about one axis, in 2^32 turn units a frame;
+/// 0 means a bump gives no spin. `scrape_speed` is the sliding speed (fine units a frame) above
+/// which a bump scrapes. Damage: `damage_ref` points for two bodies of the reference mass
+/// `damage_ref_mass` closing at `damage_ref_speed`; it grows with the square of the speed and in
+/// proportion to the reduced mass, up to `damage_cap`; no damage below `damage_floor_speed`. Meant
+/// for `damage_ref` up to 2^15 and `damage_ref_mass` of at least 1.
+struct contact_numbers {
+    int restitution = 300, friction = 200, spin_scale = 250;
+    angle spin_cap = 0;
+    std::int32_t scrape_speed = 0;
+    std::int32_t damage_ref_speed = 1, damage_ref = 0, damage_cap = 0, damage_floor_speed = 0;
+    std::int32_t damage_ref_mass = 1;
+};
+
+/// What a bump does. `dv_*` are changes of velocity (world), `dspin_*` changes of spin (body axes),
+/// `push_*` moves apart (fine units, world) which together separate the pair along the normal by
+/// the depth and one fine unit more (or the depth alone when the shares tie; never more than the
+/// depth plus 3 with the rounding of the vectors). `impulse` is the size of the whole impulse (mass
+/// times fine units a frame); `closing` is how fast the two were closing along the normal (fine
+/// units a frame), 0 if they were not.
+struct response {
+    vec dv_a, dv_b, dspin_a, dspin_b, push_a, push_b;
+    std::int64_t impulse = 0;
+    std::int32_t closing = 0;
+    bool scrape = false;
+};
+
+/// The bump of `a` and `b` where `o` says they overlap (no overlap, no response). Only a closing
+/// pair gets an impulse: the normal part of the impulse is `(1 + e) * mu * v_n` for the reduced
+/// mass `mu`, the sliding part is a Coulomb friction cut off where it would stop the sliding, and
+/// the spin is the impulse's moment about the contact point over the body's mass and radius of
+/// gyration, scaled and held to the cap. The push applies whenever the boxes overlap, split by the
+/// masses (the lighter body moves more). Both bodies take the same impulse the other way, so the
+/// call is symmetrical: swapping the two bodies (and turning the normal about) swaps the two halves
+/// of the response. Momentum is kept to within `mass_a + mass_b` on each axis. Range: velocities
+/// are held to 2^24 on each axis first; the contact point within 2^28 of each body.
+response resolve(const overlap& o, const motion& a, const motion& b, const contact_numbers& n);
+
+/// The damage points of a ram at `closing_speed` (fine units a frame) between bodies of the two
+/// masses: `damage_ref * (speed / damage_ref_speed)^2 * (mu / damage_ref_mass)`, 0 below
+/// `damage_floor_speed`, at most `damage_cap`. Symmetrical in the two masses.
+int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mass_b,
+               const contact_numbers& n);
+
+} // namespace starspeed::games::combat::wide
