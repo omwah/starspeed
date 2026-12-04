@@ -12,19 +12,22 @@
 local ss = starspeed
 
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
--- two lenses and a shot comes every 0.35 seconds, so a hammer takes some thirty hits, a skiff twenty-three and a spark
--- fifteen), size, speed, how fast it turns, and its mass (what a bump weighs it at: the tug is 512). The sizes are those of the models (`models/fleet.*.json`). The tug's
--- gun carries about 1000 units, and a ship asked to turn is steered by a small part of what it is asked each
--- frame, so a ship that must come round quickly asks for several times the angle (`urge`). With these numbers a
--- tug that sits and shoots, turning to the ship in its sights, wins in some twenty seconds against two sparks, thirty-five
--- against the hammer and its sparks and against two or three skiffs (the three take nearer a minute), and loses a quarter
--- of its parts to the hammer, a tenth to the sparks and more to three skiffs (`tests/long_ebb_pacing_test.cpp` flies it
--- and checks).
+-- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
+-- fifteen), size, speed, how fast it turns, and its mass (what a bump weighs it at: the tug is 512). The mass is kept
+-- apart from the hull: a skiff is as heavy in a bump as it was when its hull was 1700. The sizes are those of the models
+-- (`models/fleet.*.json`). The tug's gun carries about 1000 units, and a ship asked to turn is steered by a small part
+-- of what it is asked each frame, so a ship that must come round quickly asks for several times the angle (`urge`).
+-- A bolt of the tug's hits a ship's own boxes (the fight is flown in the wide world), so a small, quick ship is not hit
+-- as often as a sphere round it would be, and it takes more shots to break than its hull alone says. With these numbers a
+-- tug that sits and shoots, turning to the ship in its sights, wins in some twenty-five seconds against two sparks,
+-- forty against the hammer and its sparks and twenty to thirty-five against two or three skiffs (they run when the
+-- first is lost), and loses some six of its 22 parts to the hammer and two to the sparks or the skiffs
+-- (`tests/long_ebb_pacing_test.cpp` flies it and checks).
 local ships = {
   kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100, mass = 900 },
   hammer = { hull = 3200, radius = 1812, top_speed = 280, turn_rate = 0x0C00, model = 0x100, mass = 3200 },
   spark = { hull = 1100, radius = 338, top_speed = 225, turn_rate = 0x1800, model = 0x101, mass = 1100 },
-  skiff = { hull = 1700, radius = 410, top_speed = 575, turn_rate = 0x3000, model = 0x100, mass = 1700 },
+  skiff = { hull = 1250, radius = 410, top_speed = 575, turn_rate = 0x3000, model = 0x100, mass = 1700 },
 }
 
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
@@ -32,7 +35,7 @@ local ships = {
 local bolts = {
   heavy = { damage = 80, life = 60, model = 0x11, cooldown = 30 },
   light = { damage = 40, life = 60, model = 3, cooldown = 90 },
-  dart = { damage = 40, life = 60, model = 3, cooldown = 6 },
+  dart = { damage = 40, life = 60, model = 3, cooldown = 10 },
 }
 
 -- How fast a bolt flies (units a second: 125 a frame), and how far the ships rush in from where the fleets start.
@@ -152,8 +155,10 @@ ss.species_maker("ebb_hammers", {
   think = function(_, i, _)
     local s = fight.object(i)
     if i == hammers.leader then
-      -- The hammer rushes in, then flies straight at the tug and fires its heavy bolts from a long way off. When it
-      -- runs into the tug (the hulls' boxes touch: the tug is thrown back and hurt) it draws off for a while.
+      -- The hammer rushes in, then flies straight at the tug at its own top speed (280, 25 metres a second, from 6000
+      -- units in) and fires its heavy bolts from a long way off. When it runs into the tug (the hulls' boxes touch:
+      -- the two close at 25 to 31 metres a second, the tug is thrown back and loses 11 to 17 points, under one part)
+      -- it draws off for a while. It often passes close by a tug that holds still without touching it.
       local a = face(i, 0, 4)
       cool(s)
       if s.timer > 0 then
@@ -209,8 +214,9 @@ ss.species_maker("ebb_skiffs", {
   spawn = function(_, level)
     skiffs.size, skiffs.darter, skiffs.wait = 0, -1, 45
     local count = level >= 1 and 3 or 2
-    -- Two come in from either side, ahead; a third is behind the tug.
-    local places = { { -3750, 7000, 0x8000 }, { 3750, 7000, 0x8000 }, { 0, -5000, 0 } }
+    -- Two come in from either side, ahead; a third from off to the left and behind, so that it takes a few
+    -- seconds to come round to the tug (from straight behind it was on the tug in three and a half).
+    local places = { { -3750, 7000, 0x8000 }, { 3750, 7000, 0x8000 }, { -7000, -3000, 0 } }
     for k = 1, count do
       local place = places[k]
       local n = ship_at("skiff", 4, place[1], place[2], 0, place[3])

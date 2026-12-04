@@ -148,7 +148,8 @@ const shared_flights& five_seeds_of_each_fleet(pacing_game& game) {
 
 } // namespace
 
-TEST(long_ebb_pacing, a_fight_with_each_fleet_lasts_twenty_to_sixty_seconds_and_can_be_won) {
+TEST(long_ebb_pacing,
+     every_fight_is_won_in_twelve_to_sixty_five_seconds_and_under_fifty_five_on_the_mean) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing");
     ASSERT_TRUE(game.begin());
@@ -165,18 +166,16 @@ TEST(long_ebb_pacing, a_fight_with_each_fleet_lasts_twenty_to_sixty_seconds_and_
         if (fights.empty())
             continue;
         const auto& first = fights.front();
-        // (In the wide world a bolt hits the tug's whole hull and bumps throw the ships about, and
-        // the full fleet of skiffs takes longer to break: 27 to 76 seconds over the five seeds, 57
-        // on the mean. The bounds were 65 for one fight and 55 for the mean; they stay wider until
-        // the flight is tuned again for the wide world.)
+        // (Measured over the five seeds: the sparks 19 to 27 seconds, 24 on the mean; the hammer
+        // 36 to 53, 41; two skiffs 20 to 35, 29; three skiffs 20 to 32, 23.)
         for (const auto& f : fights) {
             EXPECT_TRUE(f.won) << "the starting tug cannot win: " << line_of(f);
             EXPECT_GE(f.seconds(), 12) << line_of(f);
-            EXPECT_LE(f.seconds(), 80) << line_of(f);
+            EXPECT_LE(f.seconds(), 65) << line_of(f);
         }
         const double seconds = mean_of(fights, [](const auto& f) { return f.seconds(); });
         EXPECT_GE(seconds, 18) << "species " << first.species << " level " << first.level;
-        EXPECT_LE(seconds, 60) << "species " << first.species << " level " << first.level;
+        EXPECT_LE(seconds, 55) << "species " << first.species << " level " << first.level;
     }
 }
 
@@ -195,14 +194,13 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     // tug), in the wide world:
     //   sparks   1.8 and 4;   closest 1497;   72 hits;   3.2 shots
     //   hammers  6.4 and 8;   closest  180;  272 hits;  10.0 shots
-    //   gauntlet 3.6 and 7;   closest   82;  232 hits;  12.0 shots
-    //   skiffs   8.8 and 11;  closest   91;  896 hits;  41.4 shots
-    // The hammers cost the tug more of its parts than the sparks do, and not so many that it
-    // cannot go on. (That the hammers cost more than the skiffs is expected of the design but is
-    // not so now: in the original world they came out level, 5.8 and 6.0, and in the wide world,
-    // where a bolt hits the tug's whole hull, the skiffs cost more, so it is not checked until
-    // the pacing is tuned again.)
+    //   gauntlet 2.0 and 4;   closest   82;   96 hits;   5.2 shots
+    //   skiffs   1.6 and 3;   closest   96;  104 hits;   8.0 shots
+    // The hammers cost the tug more of its parts than the sparks and the skiffs do, and not so
+    // many that it cannot go on.
     EXPECT_GT(mean_of(hammers, lost), mean_of(sparks, lost));
+    EXPECT_GT(mean_of(hammers, lost), mean_of(skiffs, lost));
+    EXPECT_GT(mean_of(hammers, lost), mean_of(gauntlet, lost));
     EXPECT_GE(mean_of(hammers, lost), 3);
     for (const auto& f : hammers)
         EXPECT_LE(f.parts_lost, 14) << line_of(f);

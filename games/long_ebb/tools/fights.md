@@ -51,13 +51,17 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 
 | Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
 |---|---|---|---|
-| two sparks (the Orrow's small size) | 19 to 22 | 0 to 3 | they start 11000 units off, rush in and stop 1500 short and fire now and then |
-| hammer and two sparks | 35 to 51 | 4 to 9 | the hammer starts 14000 off, rushes in and runs into the tug (the bump), then draws off; the hard one |
-| two skiffs (the gauntlet) | 32 to 51 | 1 to 6 | they start 7000 off and dart in one at a time and run when the first is lost |
-| three skiffs | 28 to 40 | 3 to 8 | the nuisance: their hits upset the controls |
+| two sparks (the Orrow's small size) | 19 to 27 | 0 to 4 | they start 11000 units off, rush in and stop 1500 short and fire now and then; the first hit comes at about 15 seconds |
+| hammer and two sparks | 36 to 53 | 4 to 8 | the hammer starts 14000 off, rushes in, then flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts; it passes close by a tug that holds still, and rams one that flies into its way (at 25 to 31 m/s, for 11 to 17 points: under one part), then draws off; the hard one |
+| two skiffs (the gauntlet) | 20 to 35 | 0 to 4 | they start 7000 off and dart in one at a time, firing every 10 frames, and run when the first is lost; the first hit at about 6 seconds |
+| three skiffs | 20 to 32 | 0 to 3 | the third comes in from 7000 off to the left and behind; the nuisance: their hits upset the controls |
 | kites | none | none | they never fire, and a fight cannot be opened against them |
 
 The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in
-`scripts/fights.lua`, and `gun_life_ticks` (how far the tug's gun carries), `heavy_hit` (the least damage that hurts a big
-hull: the bare gun's 90 is enough) and `player_struck_radius` (how big the tug is to a bolt) in `rules/fight.json`. An enemy
-bolt keeps its owner's side alive, so a fight is not over until the last one has flown its life: keep it under four seconds.
+`scripts/fights.lua`, and `gun_life_ticks` (how far the tug's gun carries) and `heavy_hit` (the least damage that hurts a
+big hull: the bare gun's 90 is enough) in `rules/fight.json`. The fights are flown in the wide world, where a bolt meets
+the boxes of the hull it is fired at (the tug's whole hull, and a ship's own boxes, not a sphere round it):
+`player_struck_radius` in `rules/fight.json` is the original world's number and is not read. That is why the skiffs' hull
+is 1250 where it was 1700: many of the tug's bolts that met the sphere of 410 round a skiff miss its boxes, and it took
+the tug one and a half to two times the shots to break one (the skiffs' bolts do as much as they did). An enemy bolt
+keeps its owner's side alive, so a fight is not over until the last one has flown its life: keep it under four seconds.
