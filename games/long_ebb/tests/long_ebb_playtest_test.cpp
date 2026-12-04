@@ -262,3 +262,46 @@ TEST(long_ebb_playtest,
     EXPECT_EQ(flight->world().system_number, game.info(0).index)
         << "the cockpit is at the tug's system, not at the page's";
 }
+
+namespace {
+
+/// How many separate bands of lit rows the picture has between two heights, inside the columns
+/// from `left` to `right` (the words of a prompt, the frame's sides being outside them).
+int bands_of_text(const content::image& image, int left, int right, int top, int bottom) {
+    int bands = 0;
+    bool in_band = false;
+    const auto ground = colour_at(image, left, top);
+    for (int y = top; y < bottom; ++y) {
+        bool lit = false;
+        for (int x = left; x < right && !lit; ++x)
+            lit = colour_at(image, x, y) != ground;
+        bands += lit && !in_band;
+        in_band = lit;
+    }
+    return bands;
+}
+
+} // namespace
+
+TEST(long_ebb_playtest, the_two_lines_of_the_main_menu_prompt_do_not_run_into_each_other) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_playtest_prompts");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "pause_menu");
+    // (Resume, Save game, Load game, Settings, then Main menu.)
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(press(*game.walk, "key:down"));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    game.walk->run_ticks(10);
+    const auto& asked = game.walk->picture();
+    keep(asked, "prompt_main_menu");
+    // The words stand in the middle of the screen between the frame's sides: a gap of rows
+    // without ink lies between the heading and the line under it.
+    const int middle = asked.width / 2, half = asked.height / 2;
+    EXPECT_EQ(bands_of_text(asked, middle - 200, middle + 200, half - 55, half + 55), 2)
+        << "two lines of words with room between them";
+}

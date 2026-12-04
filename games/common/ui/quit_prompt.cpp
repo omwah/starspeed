@@ -71,8 +71,14 @@ void confirm_prompt::draw(screen_context& ctx) {
     };
     const int width = std::max(inked(question_), below_.empty() ? 0 : inked(below_));
     const int top = inked_rows(font, question_).first;
+    // The second line is a step below the first: the screen's line height, or more where the font's
+    // letters are taller than that (the one line must not run into the other).
+    int step = ctx.line_height;
+    if (!below_.empty())
+        step =
+            std::max(step, inked_rows(font, question_).second - inked_rows(font, below_).first + 1);
     const int bottom = below_.empty() ? inked_rows(font, question_).second
-                                      : ctx.line_height + inked_rows(font, below_).second;
+                                      : step + inked_rows(font, below_).second;
     const int margin = place_.margin; // (the frame's line and what is clear inside it)
     const int height = bottom - top + 2 * margin;
     const render::rect box{(ctx.layout.width - width) / 2 - place_.side,
@@ -87,7 +93,7 @@ void confirm_prompt::draw(screen_context& ctx) {
         if (!line->empty())
             r.draw_text({}, font, style, box.x + (box.w - inked(*line)) / 2, y, *line,
                         render::clip_all);
-        y += ctx.line_height;
+        y += step;
     }
 }
 
