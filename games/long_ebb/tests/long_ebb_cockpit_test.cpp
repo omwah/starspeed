@@ -236,12 +236,18 @@ fleet_pixels fleet_pixels_in(const content::image& picture, int left, int top, i
             return std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) < 0.08;
         });
     };
+    // (The sky's own colours, which the stars and the dust are drawn in, are not a ship's.)
+    std::vector<rgb> stars;
+    for (const auto& c : json_of("layouts/cockpit.json").at("sky").at("rgb"))
+        stars.push_back({c[0].get<int>(), c[1].get<int>(), c[2].get<int>()});
     fleet_pixels out;
     for (int y = top; y < bottom; ++y)
         for (int x = left; x < right; ++x) {
             const auto c = at(picture, x, y);
             if (c.r + c.g + c.b < 120)
                 continue; // (dark: the black of the display, the sky)
+            if (std::ranges::find(stars, c) != stars.end())
+                continue;
             const auto shade = chroma_of(c);
             if (near(shade, own))
                 ++out.own;
@@ -571,6 +577,36 @@ TEST(long_ebb_cockpit, nothing_the_cockpit_draws_is_in_a_colour_the_engine_anima
     for (const auto& bar : layout.at("bars")) {
         for (const char* const key : {"colour", "back", "frame"})
             EXPECT_EQ(animated.count(bar.at(key).get<int>()), 0u) << key;
+    }
+}
+
+TEST(long_ebb_cockpit, the_sky_and_the_dust_are_drawn_in_entries_nothing_else_uses) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The stars and the dust have palette entries of their own, past the game's own 224 colours and
+    // the nine the engine animates (225 to 233), so that they cannot flash with the lights.
+    const auto layout = json_of("layouts/cockpit.json");
+    const auto& sky = layout.at("sky");
+    EXPECT_EQ(layout.at("streak").at("sublight").get<int>(), 0) << "the sky is still at sublight";
+    EXPECT_GT(sky.at("stars").get<int>(), 0);
+    EXPECT_GT(layout.at("dust").at("count").get<int>(), 0);
+    ASSERT_EQ(sky.at("colours").size(), sky.at("rgb").size());
+    std::set<int> mine;
+    for (const auto& entry : sky.at("colours"))
+        mine.insert(entry.get<int>());
+    for (const auto& entry : layout.at("dust").at("colours"))
+        mine.insert(entry.get<int>());
+    for (const int entry : mine) {
+        EXPECT_GE(entry, 234) << "an entry of the game's colours or the engine's animation";
+        EXPECT_LE(entry, 239) << "an entry the toolkit keeps";
+    }
+    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png"}) {
+        const auto bytes = text_of(file);
+        const auto picture = formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        ASSERT_TRUE(picture) << file;
+        const std::set<int> used(picture->pixels.begin(), picture->pixels.end());
+        for (const int entry : mine)
+            EXPECT_EQ(used.count(entry), 0u) << file << " is drawn in entry " << entry;
     }
 }
 
