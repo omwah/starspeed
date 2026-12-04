@@ -58,6 +58,9 @@ struct weapon_stats {
         guidance{}; ///< 0 flies straight, anything else homes on a target
     std::array<std::uint8_t, types> speed{};
     int count = types; ///< how many of the three kinds the game has
+    /// Where each kind starts relative to the ship (x across, y ahead, z up, in units), where a
+    /// game gives it; a kind without one leaves from under the ship.
+    std::array<std::optional<std::array<int, 3>>, types> launch_at{};
     explicit weapon_stats(core::byte_view data);
     /// The kinds a game gives (at most three).
     explicit weapon_stats(std::span<const launch_type> given);

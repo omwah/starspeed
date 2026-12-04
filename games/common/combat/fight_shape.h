@@ -3,8 +3,10 @@
 /// what the craft the player launches are. A game gives it in `rules/fight_shape.json`; a game that
 /// gives none has the original games' shape, which is what the members hold until a file changes
 /// them.
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -23,6 +25,10 @@ struct launch_type {
     /// the ship's spares, and with none the craft is not launched (empty: the ship's one store of
     /// craft serves it, as in the original games).
     std::string item;
+    /// Where the craft starts, relative to the ship's centre in the ship's own axes and the fight's
+    /// units (x across, y ahead, z up), instead of the one place under the ship that every kind
+    /// leaves from. A game takes it from the bay the craft leaves from. Not given: the one place.
+    std::optional<std::array<int, 3>> launch_at;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 
@@ -32,6 +38,8 @@ struct fight_shape {
     /// The most and the fewest places a table may have (the fewest keeps the places the species'
     /// fights read.)
     static constexpr int least_objects = 3, most_objects = 64;
+    /// The farthest a craft's place may be from the ship's centre along an axis, in units.
+    static constexpr int most_launch_reach = 4000;
     /// The most kinds of launched craft: the ship's stores and the keys that choose them are three.
     static constexpr int most_launch_types = 3;
 

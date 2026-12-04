@@ -4,6 +4,7 @@
 #include "games/common/world/world_fields.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdint>
 #include <nlohmann/json.hpp>
@@ -641,13 +642,24 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
         std::vector<combat::launch_type> kinds;
         for (const auto& kind : list) {
             fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
-                      {"item"});
-            kinds.push_back(
-                {whole(kind.at("damage"), "damage", 0, 32767),
-                 whole(kind.at("parts"), "parts", 0, 255),
-                 whole(kind.at("guidance"), "guidance", 0, 255),
-                 whole(kind.at("speed"), "speed", 0, 255),
-                 kind.contains("item") ? item_id_of(kind.at("item"), "item") : std::string()});
+                      {"item", "launch_at"});
+            combat::launch_type made{whole(kind.at("damage"), "damage", 0, 32767),
+                                     whole(kind.at("parts"), "parts", 0, 255),
+                                     whole(kind.at("guidance"), "guidance", 0, 255),
+                                     whole(kind.at("speed"), "speed", 0, 255),
+                                     kind.contains("item") ? item_id_of(kind.at("item"), "item")
+                                                           : std::string(),
+                                     {}};
+            if (kind.contains("launch_at")) {
+                const auto& at = kind.at("launch_at");
+                if (!at.is_array() || at.size() != 3)
+                    throw std::runtime_error("\"launch_at\" must be a list of three whole numbers");
+                const int reach = combat::fight_shape::most_launch_reach;
+                made.launch_at = std::array<int, 3>{whole(at[0], "launch_at", -reach, reach),
+                                                    whole(at[1], "launch_at", -reach, reach),
+                                                    whole(at[2], "launch_at", -reach, reach)};
+            }
+            kinds.push_back(std::move(made));
         }
         shape.launch_types = std::move(kinds);
         shape.given |= 2;

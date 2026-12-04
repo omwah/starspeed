@@ -751,3 +751,63 @@ TEST(fight_shape, a_pack_with_own_rules_gives_the_whole_shape_or_none) {
     EXPECT_TRUE(all.first) << all.first.error().message;
     EXPECT_TRUE(all.second.complete());
 }
+
+TEST(fight_shape, a_kind_of_craft_may_give_the_place_it_leaves_from_and_the_reader_bounds_it) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(
+        data, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 300, "parts": 0, "guidance": 0, "speed": 90, "launch_at": [-156, 445, -102]},
+                              {"damage": 0, "parts": 2, "guidance": 1, "speed": 120}]})"));
+    ASSERT_EQ(data.fight_shape.launch_types.size(), 2u);
+    ASSERT_TRUE(data.fight_shape.launch_types[0].launch_at);
+    EXPECT_EQ(*data.fight_shape.launch_types[0].launch_at, (std::array<int, 3>{-156, 445, -102}));
+    EXPECT_FALSE(data.fight_shape.launch_types[1].launch_at) << "a kind that gives none has none";
+    const auto refused = [](const std::string& at) {
+        hooks::game_data other;
+        return !common::add_game_data(
+            other, common::fight_shape_file,
+            R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1, "launch_at": )" +
+                at + "}]}");
+    };
+    EXPECT_TRUE(refused("[1, 2]"));
+    EXPECT_TRUE(refused("[1, 2, 3, 4]"));
+    EXPECT_TRUE(refused("[1, 2, 4001]"));
+    EXPECT_TRUE(refused("[1, -4001, 3]"));
+    EXPECT_TRUE(refused("[1, 2.5, 3]"));
+    EXPECT_TRUE(refused("\"under\""));
+    EXPECT_FALSE(refused("[4000, -4000, 0]"));
+}
+
+TEST(fight_shape, a_craft_starts_at_its_own_place_turned_with_the_ship_and_the_others_under_it) {
+    std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
+    kinds[0].launch_at = std::array<int, 3>{-156, 445, -102};
+    kinds[2].launch_at = std::array<int, 3>{30, 0, -100};
+    const combat::weapon_stats weapons(kinds);
+    flight::flight_math math{sine_table()};
+    core::msc_lcg rng{1};
+    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::spawn_player(w);
+    const auto at = [&](int kind) -> const combat::object& {
+        const int n = w.launch_missile(kind, 5);
+        EXPECT_GE(n, 2);
+        return w.objects[static_cast<std::size_t>(n)];
+    };
+    const auto& maul = at(0);
+    EXPECT_EQ(maul.x, w.objects[0].x - 156);
+    EXPECT_EQ(maul.y, w.objects[0].y + 445);
+    EXPECT_EQ(maul.z, w.objects[0].z - 102);
+    EXPECT_EQ(maul.previous_x, maul.x) << "it starts there, not moving to there";
+    const auto& gnat = at(1);
+    EXPECT_EQ(gnat.x, w.objects[0].x) << "a kind without a place leaves from under the ship";
+    EXPECT_EQ(gnat.y, w.objects[0].y);
+    EXPECT_EQ(gnat.z, w.objects[0].z - 0x32);
+    const auto& hornet = at(2);
+    EXPECT_EQ(hornet.x, w.objects[0].x + 30);
+    EXPECT_EQ(hornet.z, w.objects[0].z - 100);
+    // Its place is turned with the ship: a quarter turn takes what was ahead to the side.
+    w.objects[0].heading = 0x4000;
+    const auto& turned = at(0);
+    EXPECT_NEAR(std::abs(turned.x - w.objects[0].x), 445, 2);
+    EXPECT_NEAR(std::abs(turned.y - w.objects[0].y), 156, 2);
+    EXPECT_EQ(turned.z, w.objects[0].z - 102);
+}

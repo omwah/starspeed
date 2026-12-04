@@ -36,6 +36,7 @@ weapon_stats::weapon_stats(std::span<const launch_type> given) {
         parts[n] = static_cast<std::uint8_t>(given[n].parts);
         guidance[n] = static_cast<std::uint8_t>(given[n].guidance);
         speed[n] = static_cast<std::uint8_t>(given[n].speed);
+        launch_at[n] = given[n].launch_at;
     }
 }
 
@@ -494,7 +495,10 @@ int world::launch_missile(int type, int target) {
             : w(-(env_.move_ticks * env_.numbers.launch_drop_per_tick + env_.numbers.launch_drop));
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
-    const auto off = rotate_offset(matrix, 0, 0, down);
+    // (A game that gives the kind a place of its own has it start there.)
+    const auto& at = ws.launch_at[t];
+    const auto off = at ? rotate_offset(matrix, w((*at)[0]), w((*at)[1]), w((*at)[2]))
+                        : rotate_offset(matrix, 0, 0, down);
     m.x = m.previous_x = w(p.x + off.x);
     m.y = m.previous_y = w(p.y + off.y);
     m.z = m.previous_z = w(p.z + off.z);

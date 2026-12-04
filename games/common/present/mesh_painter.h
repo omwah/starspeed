@@ -61,6 +61,12 @@ struct mesh_placement {
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans
     /// n to n + 1), and its depth; nothing if it is nearer than the original draws.
     std::optional<std::array<double, 3>> project(const std::array<float, 3>& point) const;
+    /// `point` (model space) in the camera's space, whether or not it is nearer than the original
+    /// draws.
+    std::array<double, 3> camera_of(const std::array<float, 3>& point) const;
+    /// Where a point of the camera's space (not nearer than the original draws) lands on the
+    /// picture, as `project` gives it.
+    std::array<double, 3> on_picture(const std::array<double, 3>& camera) const;
 };
 
 /// Where `object` goes in `view`, on a picture `width` x `height` pixels at `per_unit` to a unit.

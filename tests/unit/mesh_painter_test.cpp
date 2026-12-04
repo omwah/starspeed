@@ -180,6 +180,27 @@ TEST(mesh_painter, software_keeps_the_nearer_surface_whichever_comes_first) {
     }
 }
 
+TEST(mesh_painter, software_draws_the_part_of_a_triangle_that_is_in_front_of_the_camera) {
+    const auto view = test::straight_view(64, 40);
+    // One big triangle reaching from behind the camera to well in front of it (whichever of the
+    // model's axes the depth runs along), and a copy wholly behind it.
+    present::mesh_model across;
+    across.parts.push_back(
+        test::solid({{-60, -200, -200}, {60, -200, -200}, {0, 200, 200}}, {0, 1, 2}, {1, 0, 0, 1}));
+    rgba_canvas canvas(64, 40, 1);
+    paint(canvas, across, view, 0, 100, 0);
+    int covered = 0;
+    for (int y = 0; y < canvas.height; ++y)
+        for (int x = 0; x < canvas.width; ++x)
+            covered += canvas.drawn(x, y) ? 1 : 0;
+    EXPECT_GT(covered, 30) << "the part in front is drawn, not the whole triangle left out";
+    rgba_canvas none(64, 40, 1);
+    paint(none, across, view, 0, -400, 0);
+    for (int y = 0; y < none.height; ++y)
+        for (int x = 0; x < none.width; ++x)
+            EXPECT_FALSE(none.drawn(x, y)) << "a triangle wholly behind the camera is left out";
+}
+
 TEST(mesh_painter, software_draws_only_inside_the_views_window) {
     auto view = test::straight_view(64, 40);
     view.window.left = 30, view.window.right = 40, view.window.top = 10, view.window.bottom = 15;

@@ -116,15 +116,22 @@ The pod's round hatch is in the starboard side forward; the crew's lock (2.1 m h
 it in the port side, with a step. Hatches are shut; only the cradle is open. The model has no craft in it (`preview.py` seats the
 hornet's own model in the cradle for `tug_cradle.png`).
 
-**Where craft leave from.** The fight puts a launched craft straight below the tug's centre of mass (the model's
-origin), with the tug's heading: the hornet and the maul 100 units down (`launch_drop` and four ticks of
-`launch_drop_per_tick` in `rules/fight.json`; 4.17 m at 24 units to a metre), a gnat 50 units down (`homing_drop`,
-2.08 m). `ships.py` builds the cradle about the first of these (`LAUNCH_DROP`), so the hornet appears seated in its
-cradle and flies out of the tunnel's mouth; if those rules change, change `LAUNCH_DROP` and `HOMING_DROP` to match
-and rebuild. The fight has one place for all three kinds, so a gnat appears under the tunnel's roof above the cradle
-and the maul in the cradle, not at their bays on the keels. `content/ships.json` gives these places for the tug as
-`marks` (metres, the model's frame): `cradle` (0, -4.16, 0), `homing_drop` (0, -2.08, 0), `gnat_magazine`,
-`maul_bay` and `pod_hatch`.
+**Where craft leave from.** Each kind of craft leaves from its own bay, by `launch_at` of its kind in
+`rules/fight_shape.json`: a place relative to the tug's centre of mass (the model's origin) in the fight's axes and units
+(x across, y ahead, z up, 24 to a metre), turned with the tug's heading. They are the `content/ships.json` marks
+(metres, the model's frame) with y and z exchanged: `python3 tools/fight_tables.py --check` fails if they differ.
+
+| Craft | Mark | `launch_at` |
+|---|---|---|
+| hornet | `cradle` (0, -4.1667, 0): 100 units straight under the centre, as the fight dropped every craft before, so the hornet appears seated in the cradle and flies out of the tunnel's mouth (`ships.py` builds the cradle about it: `LAUNCH_DROP`) | 0, 0, -100 |
+| gnat | `gnat_magazine` (6.5, -4.2638, 16.6347): the port keel's nose, the gnat's centre 2.15 m ahead of the keel's tip so the whole 3.5 m of it is clear of the keel | 156, 399, -102 |
+| maul | `maul_bay` (-6.5, -4.2638, 19.0347): the starboard keel's nose, the maul's centre 3.35 m ahead of the tip (its box lies mostly ahead of its centre) | -156, 457, -102 |
+
+Each mark lies ahead of the bay's tip, not inside the keel: a craft must not start inside a box of the tug
+(`long_ebb_fights.each_craft_starts_clear_of_the_tug_at_the_bay_it_leaves_from` checks each craft's own boxes against the
+tug's). The hornet at the cradle is 3 units under the hull's box. `homing_drop` (0, -2.0833, 0) is the place of the
+fight's old single drop for a homing craft (50 units) and is no longer used. A launched craft keeps the tug's heading
+and its view, only its start differs.
 
 **Its centre of mass** is kept where the first model of the tug had it (`TUG_CENTRE` in `ships.py`: 4.09 m below the deck and
 22.23 m aft of the bow), because the boxes and the launch

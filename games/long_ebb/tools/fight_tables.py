@@ -5,7 +5,8 @@
     content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes
 
     python3 tools/fight_tables.py            # writes the files
-    python3 tools/fight_tables.py --check    # exits 1 if the files differ from what this would write
+    python3 tools/fight_tables.py --check    # exits 1 if the files differ from what this would write, or if the
+                                             # places of rules/fight_shape.json differ from the tug's marks
 
 A metre of a model is `SCALE` units of the fight, so the tug (43 m, 1,040 units) is as long as the ship the fight
 code gives the player (a radius of 512). The meshes keep the glTF's axes of the models (+Y up, +Z the nose); the boxes
@@ -98,9 +99,28 @@ def files():
     return out
 
 
+# The tug's mark each kind of launched craft leaves from, in the order of rules/fight_shape.json's launch_types.
+LAUNCH_MARKS = ["maul_bay", "gnat_magazine", "cradle"]
+
+
+def launch_places():
+    """Where each launched craft starts, as rules/fight_shape.json's launch_at: its mark in the fight's axes and units."""
+    marks = SHIPS["tug"]["marks"]
+    return [[round(v * SCALE) for v in to_fight(marks[name])] for name in LAUNCH_MARKS]
+
+
+def check_launch_places():
+    with open(os.path.join(ROOT, "rules", "fight_shape.json"), encoding="utf-8") as f:
+        kinds = json.load(f)["launch_types"]
+    return [k.get("launch_at") for k in kinds] == launch_places()
+
+
 def main():
     check = "--check" in sys.argv
     bad = False
+    if check and not check_launch_places():
+        print("rules/fight_shape.json's launch_at differs from the tug's marks: " + json.dumps(launch_places()))
+        bad = True
     for path, record in files().items():
         text = json.dumps(record, indent=1) + "\n"
         full = os.path.join(ROOT, path)

@@ -138,7 +138,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "0b99cd850922e68ede1cb1fff4d133b18dacd14dfeba97ab56883a7f7700d86f"
+sha256 = "6d6f077e981bc5e69abe94905c092dec44ca7cde05c31d8df34d723b3d25cea4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "5bb4d943205728f80267df9e3d8e9d1558abb97f8b08fb74538bd79b8f01767f"
+sha256 = "c5e7cfe8615c8a45273560911a80f7c5a33e42ab35fb11ade8f6e993e8027b29"
 licence = "CC0-1.0"
 
 [[file]]
@@ -857,7 +857,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
-sha256 = "b4fec6b0918208c11213e15a1dbe822f9fd007efabbfc6b078a046e2c83a3c3f"
+sha256 = "fa1c9b18cdb096840b44f8788658ad5f5ae13df6d0ad3ee7cdfc4cb710f5a03d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1130,7 +1130,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_fights_test.cpp"
 generator = "hand-written"
-sha256 = "e200fdc289bee724f4be63d4e61e0758f75f40ae29c00f34ce3b8becb5ecd346"
+sha256 = "c1ee98d33927e84bf7d9d41427b1c21e0254765eac58d3f1101b084d5c24a660"
 licence = "MIT"
 
 [[file]]
@@ -1352,7 +1352,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fight_tables.py"
 generator = "hand-written"
-sha256 = "3ae1619bbd56fbf75341b802cae05d5755014b069a479f5a80cdce06a8d0afe9"
+sha256 = "a3eb7c2a4abf2b3a8b8035a3a0889d0b7ed2b9eed4ff21fd10767ecaa5ec0848"
 licence = "MIT"
 
 [[file]]
@@ -1406,7 +1406,7 @@ licence = "MIT"
 [[file]]
 path = "tools/models.md"
 generator = "hand-written"
-sha256 = "6032db0d3c994d56d5e70768e457a9461d6b78cfaf220d3b034e43b395911e0a"
+sha256 = "da4ec8f40aef35a50fd7ca070a498bc52386d3f9efdbf9cf9a8376f9489b6398"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1503,7 +1503,7 @@ licence = "MIT"
 [[file]]
 path = "tools/ships.py"
 generator = "hand-written"
-sha256 = "945d1b007ebb6f47634ee3dc0e2c032a3d92334710bc48e94712209d8f216a09"
+sha256 = "f3f527d398fbaf5fd70266c1d197f2bee3185bdc8ce93dd6253bdc1a2698e743"
 licence = "MIT"
 
 [[file]]

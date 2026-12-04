@@ -1027,7 +1027,7 @@ def tug():
     m.pair(box((4.42, -5.7, z0 + 0.3), (0.16, 0.5, 9.0)), hazard, "keel_left", "keel_right")
     m.pair(box((4.3, -1.45, z0 + 4.4), (0.3, 0.3, 0.3)), lamp, "hull")
     m.marks = {"cradle": (0.0, y0, z0), "homing_drop": (0.0, TUG_CENTRE[0] - HOMING_DROP, z0),
-               "gnat_magazine": (6.5, -3.65, 14.25), "maul_bay": (-6.5, -3.65, 15.2),
+               "gnat_magazine": (6.5, -3.65, 16.4), "maul_bay": (-6.5, -3.65, 18.8),
                "pod_hatch": (-8.82, 1.6, 13.2)}
 
     # Ballast inside the hull, unseen, trims the centre of mass to where the cradle was built about.

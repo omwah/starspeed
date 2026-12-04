@@ -187,25 +187,19 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
         if (!well_formed(part))
             continue;
         for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
-            std::array<screen_point, 3> on{};
+            std::array<std::array<double, 3>, 3> cam{};
             std::array<std::array<double, 3>, 3> at{};
             std::array<double, 3> facing{};
-            bool seen = true;
-            for (std::size_t n = 0; n < 3 && seen; ++n) {
+            bool behind = false, ahead = false;
+            for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
-                const auto where = place.project({p.x, p.y, p.z});
-                if (!where) {
-                    seen = false;
-                    break;
-                }
-                const double z = (*where)[2];
-                on[n] = {(*where)[0], (*where)[1],
-                         (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
+                cam[n] = place.camera_of({p.x, p.y, p.z});
+                (cam[n][2] < near_depth ? behind : ahead) = true;
                 at[n] = {p.x, p.y, p.z};
                 facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
             }
-            if (!seen)
-                continue; // (a triangle reaching nearer than the original draws is left out)
+            if (!ahead)
+                continue; // (a triangle wholly nearer than the original draws is left out)
             float shade = 1.0f;
             if (lit) {
                 auto normal =
@@ -229,7 +223,36 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             for (std::size_t ch = 0; ch < 3; ++ch)
                 colour[ch] = static_cast<std::uint8_t>(
                     std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
-            fill_triangle(on[0], on[1], on[2], colour, target, cut, depth);
+            // (A triangle reaching nearer than the original draws is cut at that depth, so that
+            // what is in front of it is still drawn.)
+            std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
+            std::size_t sides = 3;
+            if (behind) {
+                std::array<std::array<double, 3>, 4> kept{};
+                sides = 0;
+                for (std::size_t n = 0; n < 3; ++n) {
+                    const auto& from = cam[n];
+                    const auto& to = cam[(n + 1) % 3];
+                    const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
+                    if (from_in)
+                        kept[sides++] = from;
+                    if (from_in != to_in) {
+                        const double k = (near_depth - from[2]) / (to[2] - from[2]);
+                        kept[sides++] = {from[0] + k * (to[0] - from[0]),
+                                         from[1] + k * (to[1] - from[1]), near_depth};
+                    }
+                }
+                poly = kept;
+            }
+            std::array<screen_point, 4> corners{};
+            for (std::size_t n = 0; n < sides; ++n) {
+                const auto where = place.on_picture(poly[n]);
+                const double z = where[2];
+                corners[n] = {where[0], where[1],
+                              (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
+            }
+            for (std::size_t n = 2; n < sides; ++n)
+                fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
         }
     }
 }
@@ -508,16 +531,25 @@ private:
 
 } // namespace
 
-std::optional<std::array<double, 3>>
-mesh_placement::project(const std::array<float, 3>& point) const {
+std::array<double, 3> mesh_placement::camera_of(const std::array<float, 3>& point) const {
     std::array<double, 3> c = centre;
     for (std::size_t col = 0; col < 3; ++col)
         for (std::size_t r = 0; r < 3; ++r)
             c[col] += point[r] * axes[r][col];
+    return c;
+}
+
+std::array<double, 3> mesh_placement::on_picture(const std::array<double, 3>& c) const {
+    return {per_unit * (centre_x + 256.0 * c[0] / c[2]),
+            per_unit * (centre_y + 256.0 * c[1] / c[2]), c[2]};
+}
+
+std::optional<std::array<double, 3>>
+mesh_placement::project(const std::array<float, 3>& point) const {
+    const auto c = camera_of(point);
     if (c[2] < near_depth)
         return std::nullopt;
-    return std::array<double, 3>{per_unit * (centre_x + 256.0 * c[0] / c[2]),
-                                 per_unit * (centre_y + 256.0 * c[1] / c[2]), c[2]};
+    return on_picture(c);
 }
 
 mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,

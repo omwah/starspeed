@@ -19,6 +19,8 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
 #include <vector>
 
 namespace {
@@ -298,4 +300,132 @@ TEST(long_ebb_fights, a_launched_craft_that_looks_back_sees_the_tug) {
     const int astern = place_tug(-2600);
     EXPECT_GT(ahead, astern + 3000) << "the tug's hull fills part of the view when it is ahead";
     EXPECT_LT(astern, 200) << "and none of it when it is astern";
+}
+
+namespace {
+
+/// A box of the game's collision tables: its corner and size, in the fight's units.
+struct unit_box {
+    std::array<int, 3> from{}, size{};
+};
+
+/// The boxes of the player's model `number` in the game's own `content/hit_boxes.json`.
+std::vector<unit_box> player_boxes(int number) {
+    std::ifstream in(game_dir + "/content/hit_boxes.json");
+    const auto tables = nlohmann::json::parse(in);
+    std::vector<unit_box> boxes;
+    for (const auto& b : tables.at("player").at(static_cast<std::size_t>(number))) {
+        unit_box box;
+        for (std::size_t i = 0; i < 3; ++i) {
+            box.from[i] = b.at("from").at(i).get<int>();
+            box.size[i] = b.at("size").at(i).get<int>();
+        }
+        boxes.push_back(box);
+    }
+    return boxes;
+}
+
+/// The places the game's three kinds of craft leave from, `launch_at` of `rules/fight_shape.json`,
+/// in the order of the kinds (the ram, the homing craft, the flown craft).
+std::vector<std::array<int, 3>> launch_places() {
+    std::ifstream in(game_dir + "/rules/fight_shape.json");
+    const auto shape = nlohmann::json::parse(in);
+    std::vector<std::array<int, 3>> places;
+    for (const auto& kind : shape.at("launch_types")) {
+        EXPECT_TRUE(kind.contains("launch_at"));
+        const auto& at = kind.at("launch_at");
+        places.push_back({at.at(0).get<int>(), at.at(1).get<int>(), at.at(2).get<int>()});
+    }
+    return places;
+}
+
+/// Whether two boxes, the second moved by `at`, share any space.
+bool overlap(const unit_box& a, const unit_box& b, const std::array<int, 3>& at) {
+    for (std::size_t i = 0; i < 3; ++i)
+        if (a.from[i] + a.size[i] <= b.from[i] + at[i] ||
+            b.from[i] + at[i] + b.size[i] <= a.from[i])
+            return false;
+    return true;
+}
+
+} // namespace
+
+TEST(long_ebb_fights, each_craft_starts_clear_of_the_tug_at_the_bay_it_leaves_from) {
+    // The models of the craft in the player's table (the ram, the homing craft, the flown craft),
+    // and the marks of the tug's model that they leave from, in metres of the model's own frame.
+    const auto places = launch_places();
+    ASSERT_EQ(places.size(), 3u);
+    std::ifstream in(game_dir + "/content/ships.json");
+    const auto marks = nlohmann::json::parse(in).at("ships").at("tug").at("marks");
+    const char* const names[3] = {"maul_bay", "gnat_magazine", "cradle"};
+    const int models[3] = {14, 15, 16};
+    const auto tug = player_boxes(1);
+    ASSERT_EQ(tug.size(), 5u);
+    for (std::size_t kind = 0; kind < 3; ++kind) {
+        // (A mark's axes are the model's: x across, y up, z ahead; the fight's are x, z, y.)
+        const auto& mark = marks.at(names[kind]);
+        EXPECT_NEAR(places[kind][0], mark.at(0).get<double>() * 24, 1.0) << names[kind];
+        EXPECT_NEAR(places[kind][1], mark.at(2).get<double>() * 24, 1.0) << names[kind];
+        EXPECT_NEAR(places[kind][2], mark.at(1).get<double>() * 24, 1.0) << names[kind];
+        const auto craft = player_boxes(models[kind]);
+        ASSERT_FALSE(craft.empty());
+        for (const auto& mine : craft)
+            for (const auto& hull : tug)
+                EXPECT_FALSE(overlap(hull, mine, places[kind]))
+                    << names[kind] << ": the craft does not start inside the tug's boxes";
+    }
+    // The three bays are told apart: the homing craft's on the port side forward, the ram's on the
+    // starboard side further forward, the flown craft's on the centre line amidships.
+    EXPECT_GT(places[1][0], 100);
+    EXPECT_LT(places[0][0], -100);
+    EXPECT_GT(places[0][1], places[1][1]);
+    EXPECT_GT(places[1][1], 300);
+    EXPECT_EQ(places[2][0], 0);
+}
+
+TEST(long_ebb_fights, a_launched_craft_starts_within_a_unit_of_its_bay_and_keeps_the_heading) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_bays");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    const auto places = launch_places();
+    ASSERT_EQ(places.size(), 3u);
+    for (int kind = 0; kind < 3; ++kind) {
+        const auto& tug = world.objects[0];
+        const int made = world.launch_missile(kind, -1);
+        ASSERT_GE(made, 2) << "kind " << kind;
+        const auto& craft = world.objects[static_cast<std::size_t>(made)];
+        const auto k = static_cast<std::size_t>(kind);
+        EXPECT_NEAR(craft.x - tug.x, places[k][0], 1) << "kind " << kind;
+        EXPECT_NEAR(craft.y - tug.y, places[k][1], 1) << "kind " << kind;
+        EXPECT_NEAR(craft.z - tug.z, places[k][2], 1) << "kind " << kind;
+        EXPECT_EQ(craft.heading, tug.heading);
+        EXPECT_EQ(craft.pitch, tug.pitch);
+        EXPECT_EQ(craft.previous_x, craft.x) << "it appears there";
+    }
+}
+
+TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_previews) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_bay_views");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    // The flown craft leaves from the cradle and looks out of the tunnel's mouth.
+    ASSERT_TRUE(press(*game.walk, "key:f"));
+    game.walk->run_ticks(1);
+    ASSERT_GE(world.viewpoint, 2);
+    EXPECT_GT(game.walk->picture().width, 0);
+    preview(*game.walk, "EBB_HORNET_LAUNCH_PREVIEW");
+    // A homing craft leaves from the magazine on the port keel, ahead of the flown craft.
+    const int gnat = world.launch_missile(1, -1);
+    ASSERT_GE(gnat, 2);
+    // (The flown craft is held still and the gnat is left to fly a frame, so that the gnat is seen
+    // just out of its tube.)
+    world.objects[static_cast<std::size_t>(world.viewpoint)].speed = 0;
+    game.walk->run_ticks(1);
+    preview(*game.walk, "EBB_GNAT_LAUNCH_PREVIEW");
 }
