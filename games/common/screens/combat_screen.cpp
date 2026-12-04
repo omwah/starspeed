@@ -463,38 +463,27 @@ void combat_screen::frame() {
     }
 
     if (pod_phase_ >= 0) {
-        dos_world().clear_lights(); // (nothing thinks in the pod's frames)
+        sim_->clear_lights(); // (nothing thinks in the pod's frames)
         pod_frame();
     } else {
-        dos_world().shield_front = ship_->shield_front();
-        dos_world().shield_back = ship_->shield_back();
-        dos_world().fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         // (the word the original tests is the ship's speed: the enemy warns only a ship that
-        // moves.)
-        dos_world().approach.power = dos_world().objects[0].speed != 0;
-        dos_world().approach_step();
-        dos_world().advance_beat();
-        dos_world().move_all();
-
-        // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
-        combat::senses senses;
-        senses.player_firing = dos_world().alarm_frames != 0;
-        senses.may_dodge = dos_world().fired_now;
-        dos_world().enemy_ai = [this, senses](combat::world& w, int i) {
-            assets_.species->think(w, i, senses);
-        };
-        dos_world().think_all();
-        dos_world().end_frame();
+        // moves. What the enemy notices of the main gun, the fight works out itself.)
+        combat::frame_input in;
+        in.shield_front = ship_->shield_front();
+        in.shield_back = ship_->shield_back();
+        in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
+        in.power = sim_->at(0).speed != 0;
+        sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
-            const auto& o = dos_world().objects[static_cast<std::size_t>(target_)];
+            const auto o = sim_->at(target_);
             if (o.state() == 0 || o.owner == 1 || o.category <= 2)
                 choose_next_target();
         }
 
     if (system_name_clock_ > 0)
         --system_name_clock_;
-    for (const auto& e : dos_world().events) {
+    for (const auto& e : sim_->events()) {
         switch (e.what) {
         case combat::event::kind::sound:
             cues_.push_back(e.value);
@@ -503,8 +492,7 @@ void combat_screen::frame() {
             // The pod's time is up: a rush with the sounds of the leaving.
             pod_phase_ = 0, pod_frames_ = 0;
             cues_.push_back(cues::pod_rush);
-            dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].speed =
-                static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
+            sim_->set_speed(sim_->viewpoint(), assets_.numbers.pod_rush_speed);
             missile_throttle_.target = static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
             break;
         case combat::event::kind::probe_ready:
@@ -515,7 +503,7 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::missile_struck:
             // The missile hit something: a white-out over the view, a shake, and back to the ship.
-            flash_object_ = dos_world().last_struck;
+            flash_object_ = sim_->status().last_struck;
             cues_.push_back(cues::hit);
             leave_missile(false); // (the ship's own sounds come back when the white-out is over)
             flash_clock_ = flash_ticks;
@@ -528,7 +516,7 @@ void combat_screen::frame() {
         case combat::event::kind::systems_hit:
         case combat::event::kind::player_hit:
             // Heard and felt from the ship and its turret.
-            if (dos_world().viewpoint < 2) {
+            if (sim_->viewpoint() < 2) {
                 blink_.shake(shake_ticks);
                 cues_.push_back(cues::hit);
             }
@@ -543,7 +531,7 @@ void combat_screen::frame() {
                 const int left = assets_.systems_hit
                                      ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
                                      : ship_->hit(effect, amount, rng_);
-                dos_world().absorbed += amount - left;
+                sim_->absorb(amount - left);
             }
             system_name_clock_ = 3 * timing.rate;
             break;
@@ -566,7 +554,7 @@ void combat_screen::frame() {
             won_ = true;
             break;
         case combat::event::kind::halted:
-            (dos_world().viewpoint == 0 ? throttle_ : missile_throttle_).target = 0;
+            (sim_->viewpoint() == 0 ? throttle_ : missile_throttle_).target = 0;
             break;
         case combat::event::kind::bumped:
             blink_.shake(bump_ticks);
@@ -577,7 +565,7 @@ void combat_screen::frame() {
             // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
             if (e.value >= 8 && e.value <= 10) {
                 ends_with_banner_ = true;
-                if (dos_world().viewpoint != 0 && pod_phase_ < 0)
+                if (sim_->viewpoint() != 0 && pod_phase_ < 0)
                     leave_missile(); // (the view goes back to the ship)
             }
             break;
@@ -585,13 +573,13 @@ void combat_screen::frame() {
             break;
         }
     }
-    dos_world().events.clear();
+    sim_->clear_events();
     settle_win();
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
         missiles_returned_ = true;
         std::array<int, combat::weapon_stats::types> back{};
-        dos_world().take_back_unguided(&back);
+        sim_->take_back_unguided(&back);
         for (int type = 0; type < combat::weapon_stats::types; ++type)
             take_aboard(type, back[static_cast<std::size_t>(type)]);
     }
