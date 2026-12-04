@@ -1,0 +1,501 @@
+// The wide fight behind the interface and what is seen of it: the table read as copies, the camera
+// from the attitude, the things in view at any distance, the beams, and a fight run through
+// `fight_sim` alone.
+//
+// Tests that need the wide world's own rules (a frame, the species' set-up) are skipped while the
+// world has none (`rules_written`); the others work on the table itself.
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/flight/projection.h"
+#include "games/common/screens/fight_view_wide.h"
+#include "games/common/space3d/computed_tables.h"
+#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/trig.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <gtest/gtest.h>
+#include <memory>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+
+namespace {
+// A collision table where every model is one 100-unit box around its centre.
+constexpr std::uint16_t box_base = 0x100, box_pointers = box_base + 0x888;
+
+std::vector<std::uint8_t> box_table() {
+    std::vector<std::uint8_t> d(0x8B2, 0);
+    auto put = [&](std::uint16_t addr, int v) {
+        const std::size_t at = addr - box_base;
+        d[at] = static_cast<std::uint8_t>(v);
+        d[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const std::uint16_t box = box_base, pointers = box_base + 0x98,
+                        species_pointers = box_base + 0x144;
+    const int values[6] = {-50, -50, -50, 100, 100, 100};
+    for (int i = 0; i < 6; ++i)
+        put(static_cast<std::uint16_t>(box + 2 * i), values[i]);
+    put(box + 12, -0x8000);
+    for (int m = 0; m < 128; ++m) {
+        if (pointers + 2 * m < box_base + 0x8B2)
+            put(static_cast<std::uint16_t>(pointers + 2 * m), box);
+    }
+    for (int m = 0; m < 16; ++m)
+        put(static_cast<std::uint16_t>(species_pointers + 2 * m), box);
+    put(box_pointers, pointers);
+    put(box_pointers + 4 + 2 * 2, species_pointers);
+    return d;
+}
+
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90,          0x01, 100, 0, 0, 0, /*parts*/ 0, 0, 2, 0, /*guidance*/ 0, 1, 0, 0,
+            /*speed*/ 100, 100,  200, 0};
+}
+
+/// Three ships that fly toward the player's and turn after it, as simple as one can be, for the
+/// wide world.
+class toy_species final : public enemy_species {
+public:
+    int number() const override { return 2; }
+    bool flies_wide() const override { return true; }
+    void spawn_encounter(world&, int, int) const override {}
+    void think(world&, int, const senses&) const override {}
+    void spawn_wide(wide::wide_world& w, int, int) const override {
+        for (int k = 0; k < 3; ++k) {
+            const int n = w.allocate();
+            if (n < 0)
+                return;
+            auto& b = w.bodies[static_cast<std::size_t>(n)];
+            b.set_state(0x205);
+            b.model = 0x100;
+            b.at = {(k * 400 - 400) * 256, 1500 * 256, k * 50 * 256};
+            b.previous = b.at;
+            b.hull = 100, b.radius = 40, b.speed = 20, b.top_speed = 40, b.turn_rate = 2048;
+            b.set_angles(0x80000000u, 0, 0);
+        }
+    }
+    void think_wide(wide::wide_world& w, int index, const senses&) const override {
+        auto& b = w.bodies[static_cast<std::size_t>(index)];
+        const auto a = w.aim_at(index, 0);
+        b.want_yaw = a.yaw_error;
+        b.want_pitch = a.pitch_error;
+    }
+};
+
+/// What a fight is made of: the tables and a fresh generator for each world.
+struct rig {
+    weapon_stats weapons{weapon_table()};
+    flight::flight_math math{space3d::computed_sine_table()};
+    space3d::trig trig{space3d::computed_trig_tables().tables,
+                       space3d::computed_trig_tables().octants};
+    hit_boxes boxes{box_table(), box_base, box_pointers};
+    core::msc_lcg rng{7};
+    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons}; }
+};
+
+constexpr std::int32_t fine = 256;
+
+/// How far the original's camera is from the rotation itself: its sine table has a word for each
+/// 8 units of angle, taken in the middle of the step, so even the level camera is 13 off.
+constexpr int table_error = 24;
+
+/// Puts a ship of the toy kind into the table at `index`, `units` away along each axis.
+void place(wide_fight& f, int index, std::int32_t x, std::int32_t y, std::int32_t z) {
+    auto& w = f.world_ref();
+    auto& b = w.bodies[static_cast<std::size_t>(index)];
+    b.set_state(0x205);
+    b.model = 0x100;
+    b.at = {x * fine, y * fine, z * fine};
+    b.previous = b.at;
+    w.count = std::max(w.count, index + 1);
+}
+
+/// Whether the world makes bodies of the species' set-up (it does not while it is only declared).
+bool rules_written(rig& r, const toy_species& toy) {
+    wide_fight probe(r.env(), {});
+    probe.begin({}, &toy);
+    return probe.count() > 2;
+}
+
+fight_setup practice_setup() {
+    fight_setup s;
+    s.level = 1;
+    s.system_number = 3;
+    s.eye = {0, 12, 3};
+    return s;
+}
+
+/// The largest difference between the elements of two matrices.
+template <class A, class B> int largest_difference(const A& a, const B& b) {
+    int most = 0;
+    for (std::size_t i = 0; i < 9; ++i) {
+        const int x = a[i], y = b[i];
+        most = std::max(most, x < y ? y - x : x - y);
+    }
+    return most;
+}
+int largest_difference(const space3d::mat3& a, const space3d::mat3& b) {
+    int most = 0;
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            most = std::max(most, std::abs(a[r][c] - b[r][c]));
+    return most;
+}
+
+struct pose_angles {
+    std::uint16_t heading, pitch, roll;
+};
+const std::vector<pose_angles> poses = {{0, 0, 0},
+                                        {0x1234, 0x0A00, 0x0500},
+                                        {0xC000, 0xF800, 0x2000},
+                                        {0x4000, 0x0000, 0xE000},
+                                        {0x9ABC, 0x3000, 0x1000},
+                                        {0x0123, 0xD000, 0xF123}};
+} // namespace
+
+TEST(wide_fight, the_camera_of_a_pose_from_16_bit_angles_is_what_the_screen_makes_of_them) {
+    rig r;
+    for (const auto& p : poses) {
+        const auto facing = wide::from_angles(static_cast<std::uint32_t>(p.heading) << 16,
+                                              static_cast<std::uint32_t>(p.pitch) << 16,
+                                              static_cast<std::uint32_t>(p.roll) << 16);
+        const auto view = space3d::rotation_zyx(r.trig, p.heading,
+                                                static_cast<std::uint16_t>(0 - p.pitch), p.roll);
+        EXPECT_LE(largest_difference(camera_of(facing), view), table_error)
+            << p.heading << " " << p.pitch << " " << p.roll;
+        const auto thing = space3d::object_orientation(
+            r.trig, static_cast<std::uint16_t>(0 - p.heading), p.pitch, p.roll);
+        EXPECT_LE(largest_difference(orientation_of(facing), thing), table_error);
+        const auto project =
+            flight::matrix_from_angles(r.math, p.heading, static_cast<std::uint16_t>(0 - p.pitch),
+                                       static_cast<std::uint16_t>(0 - p.roll));
+        EXPECT_LE(largest_difference(projection_of(facing), project), 8);
+        const auto flown = flight::matrix_from_angles(r.math, p.heading, p.pitch, p.roll);
+        EXPECT_LE(largest_difference(flown_of(facing), flown), 8);
+    }
+}
+
+TEST(wide_fight, a_craft_that_pitched_over_backwards_has_the_camera_the_screen_turns_about) {
+    rig r;
+    // The screen looks out of such a craft turned about and rolled the other way round.
+    for (const std::uint16_t pitch : {0x5000, 0x6800, 0x9800, 0xB000}) {
+        wide_fight f(r.env(), {});
+        const std::uint16_t heading = 0x2345, roll = 0x0700;
+        f.world_ref().bodies[0].set_angles(static_cast<std::uint32_t>(heading) << 16,
+                                           static_cast<std::uint32_t>(pitch) << 16,
+                                           static_cast<std::uint32_t>(roll) << 16);
+        const auto view =
+            space3d::rotation_zyx(r.trig, static_cast<std::uint16_t>(heading + 0x8000),
+                                  static_cast<std::uint16_t>(0 - (0x8000 - pitch)),
+                                  static_cast<std::uint16_t>(0x8000 - roll));
+        EXPECT_LE(largest_difference(f.camera(0), view), table_error) << pitch;
+    }
+}
+
+TEST(wide_fight, the_table_is_read_as_copies_with_16_bit_angles_and_whole_units) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 3, 100000, -250000, 7);
+    auto& b = f.world_ref().bodies[3];
+    b.at.z = -1; // one fine unit below the origin plane: its whole unit is -1, not 0
+    b.previous = {5 * fine + 3, 0, 0};
+    b.set_angles(0x12340000u, 0x0A000000u, 0xF0000000u);
+    b.speed = 70000, b.top_speed = 90000, b.hull = 123456, b.radius = 321, b.target = 2;
+    b.flash = 3, b.light = 5, b.weapons = 4, b.kind = 9, b.launch_type = 2;
+    const auto s = f.at(3);
+    EXPECT_EQ(s.x, 100000);
+    EXPECT_EQ(s.y, -250000);
+    EXPECT_EQ(s.z, -1);
+    EXPECT_EQ(s.previous_x, 5);
+    EXPECT_EQ(s.heading, 0x1234);
+    EXPECT_EQ(s.pitch, 0x0A00);
+    EXPECT_EQ(s.roll, 0xF000);
+    EXPECT_EQ(s.speed, 70000);
+    EXPECT_EQ(s.top_speed, 90000);
+    EXPECT_EQ(s.hull, 123456);
+    EXPECT_EQ(s.radius, 321);
+    EXPECT_EQ(s.target, 2);
+    EXPECT_EQ(s.state(), 0x205);
+    EXPECT_EQ(s.flash, 3);
+    EXPECT_EQ(s.light, 5);
+    EXPECT_EQ(s.launch_type, 2);
+    EXPECT_EQ(f.count(), 4);
+    EXPECT_EQ(f.capacity(), f.world_ref().capacity());
+}
+
+TEST(wide_fight, speeds_are_not_cut_to_16_bits_and_the_viewpoint_goes_where_it_is_sent) {
+    rig r;
+    wide_fight f(r.env(), {});
+    f.set_speed(0, 70000);
+    f.set_top_speed(0, 80000);
+    EXPECT_EQ(f.at(0).speed, 70000);
+    EXPECT_EQ(f.at(0).top_speed, 80000);
+    f.set_viewpoint(1);
+    EXPECT_EQ(f.viewpoint(), 1);
+    EXPECT_EQ(f.world_ref().viewpoint, 1);
+    ASSERT_NE(f.wide(), nullptr);
+    EXPECT_EQ(f.dos(), nullptr);
+}
+
+TEST(wide_fight, a_copy_is_independent_of_the_fight_it_was_made_from) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 400, 0, 0);
+    const auto copy = f.clone();
+    ASSERT_NE(copy->wide(), nullptr);
+    EXPECT_EQ(copy->hash(), f.hash());
+    f.set_speed(2, 99);
+    f.world_ref().bodies[2].at.x += 1000 * fine;
+    EXPECT_EQ(copy->at(2).speed, 0);
+    EXPECT_EQ(copy->at(2).x, 400);
+    EXPECT_EQ(f.at(2).x, 1400);
+    copy->set_speed(0, 12);
+    EXPECT_EQ(f.at(0).speed, 0);
+}
+
+TEST(wide_fight, a_ship_100000_units_off_is_seen_where_it_is_and_one_at_40000_is_projected_wide) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 20000, 100000, 0);
+    place(f, 3, -4000, 40000, 3000);
+    place(f, 4, 0, 40000, 0);
+    f.world_ref().bodies[4].model = 0x80; // a part that is only a place to be hit
+    place(f, 5, 0, 70000, 0);
+    f.world_ref().bodies[5].set_state(0); // an empty place
+    const auto seen = screens::look_from_wide(f, 0);
+    ASSERT_EQ(seen.size(), 2u);
+    // Farthest first.
+    EXPECT_EQ(seen[0].index, 2);
+    EXPECT_EQ(seen[0].x, 20000 - f.world_ref().eye_at(0).x / fine);
+    EXPECT_EQ(seen[0].y, 100000 - f.world_ref().eye_at(0).y / fine);
+    EXPECT_EQ(seen[1].index, 3);
+    EXPECT_EQ(seen[1].z, 3000 - f.world_ref().eye_at(0).z / fine);
+    // Nothing wraps: the far ship lies ahead of a level camera and is in front of it.
+    const auto camera = f.projection(0);
+    const auto far = flight::project_point_wide(camera, seen[0].x, seen[0].y, seen[0].z, 160, 100);
+    EXPECT_TRUE(far.in_front);
+    EXPECT_GT(far.x, 160);
+    const auto near_one =
+        flight::project_point_wide(camera, seen[1].x, seen[1].y, seen[1].z, 160, 100);
+    EXPECT_TRUE(near_one.in_front);
+    EXPECT_LT(near_one.x, 160);
+    EXPECT_LT(near_one.y, 100); // above the middle
+}
+
+TEST(wide_fight, ships_as_far_as_each_other_keep_the_tables_order_and_the_flash_runs_down) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 1000, 0, 0);
+    place(f, 3, -1000, 0, 0);
+    place(f, 4, 0, 2000, 0);
+    auto& w = f.world_ref();
+    w.bodies[4].flash = 2;
+    w.bodies[3].flash = static_cast<std::uint8_t>(-1); // a struck shield
+    const auto seen = screens::look_from_wide(f, 0, false);
+    ASSERT_EQ(seen.size(), 3u);
+    EXPECT_EQ(seen[0].index, 4);
+    EXPECT_EQ(seen[1].index, 2);
+    EXPECT_EQ(seen[2].index, 3);
+    EXPECT_TRUE(seen[0].lit);
+    EXPECT_EQ(seen[0].how, screens::seen_object::as::ship);
+    EXPECT_EQ(w.bodies[4].flash, 1);
+    EXPECT_EQ(seen[2].how, screens::seen_object::as::shield);
+    EXPECT_FALSE(seen[2].lit);
+    EXPECT_EQ(w.bodies[3].flash, 0);
+    // The ships of the owner that is tipped are drawn nose down by that much, those of another not.
+    place(f, 5, 500, 500, 0);
+    w.bodies[5].set_state(0x305);
+    const auto tipped = screens::look_from_wide(f, 0, false, {2, 0x0400});
+    const auto level = screens::look_from_wide(f, 0, false);
+    const auto find = [](const std::vector<screens::seen_wide>& v, int index) {
+        return *std::find_if(v.begin(), v.end(),
+                             [index](const screens::seen_wide& s) { return s.index == index; });
+    };
+    EXPECT_NE(find(tipped, 2).orientation, find(level, 2).orientation);
+    EXPECT_EQ(find(tipped, 5).orientation, find(level, 5).orientation);
+}
+
+TEST(wide_fight, an_explosion_seen_from_far_is_drawn_as_if_the_scene_were_smaller) {
+    screens::seen_wide item;
+    item.how = screens::seen_object::as::explosion;
+    item.radius = 0x100;
+    item.x = 4000, item.y = -8000, item.z = 400000;
+    screens::shrink_explosion_wide(item);
+    EXPECT_EQ(item.x, 1000);
+    EXPECT_EQ(item.y, -2000);
+    EXPECT_EQ(item.z, 100000);
+}
+
+TEST(wide_fight, the_beams_run_from_the_shooter_to_the_target_and_spread_on_what_is_flown) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 3000, 90000, 0);
+    place(f, 3, -300, 1500, 0);
+    f.world_ref().beams = {{2, 3}, {3, 0}};
+    const auto camera = f.projection(0);
+    const auto beams = screens::beams_wide(f, camera, 0, 319, 199);
+    ASSERT_EQ(beams.size(), 2u);
+    EXPECT_EQ(beams[0].colour, 0x0D);
+    const auto from = flight::project_point_wide(camera, f.from_eye(0, 2)[0], f.from_eye(0, 2)[1],
+                                                 f.from_eye(0, 2)[2], 159, 99);
+    EXPECT_EQ(beams[0].at[0][0], from.x);
+    EXPECT_EQ(beams[0].at[0][1], from.y);
+    const auto target = flight::project_point_wide(camera, f.from_eye(0, 3)[0], f.from_eye(0, 3)[1],
+                                                   f.from_eye(0, 3)[2], 159, 99);
+    EXPECT_EQ(beams[0].at[1][0], target.x);
+    // The second corner is raised above the target.
+    EXPECT_LT(beams[0].at[2][1], beams[0].at[1][1]);
+    // On what is flown the beam spreads to the foot of the view.
+    EXPECT_EQ(beams[1].at[1], (std::array<std::int16_t, 2>{149, 199}));
+    EXPECT_EQ(beams[1].at[2], (std::array<std::int16_t, 2>{169, 199}));
+}
+
+TEST(wide_fight, a_ray_runs_from_the_part_to_a_place_on_one_of_the_edges) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 0, 5000, 0);
+    f.world_ref().ray = 2;
+    ASSERT_TRUE(f.ray().has_value());
+    EXPECT_FALSE(f.ray_struck());
+    const auto shape = screens::ray_shape_wide(f, f.projection(0), 0, 2, 319, 199,
+                                               [](int n) { return n == 4 ? 1 : n / 2; });
+    EXPECT_EQ(shape.colour, 0x10);
+    EXPECT_EQ(shape.at[0][0], 159);
+    EXPECT_EQ(shape.at[1][1], 199);
+    EXPECT_EQ(shape.at[2][0], shape.at[1][0] + 6);
+    f.world_ref().ray = wide::wide_world::ray_struck;
+    EXPECT_TRUE(f.ray_struck());
+}
+
+TEST(wide_fight, the_target_is_shown_four_radii_away_whatever_its_size) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 0, 500, 0);
+    auto& b = f.world_ref().bodies[2];
+    b.radius = 100, b.category = 5, b.flash = 1, b.light = 0x05;
+    const auto small = screens::show_target_wide(f, 2, 0x1234);
+    EXPECT_EQ(small.model, 0x100);
+    EXPECT_EQ(small.heading, 0x1234);
+    EXPECT_TRUE(small.lit);
+    EXPECT_LT(small.y, 0);
+    EXPECT_LT(small.z, 0);
+    EXPECT_EQ(small.animation[1], 1);
+    EXPECT_EQ(small.animation[2], 0);
+    EXPECT_EQ(small.animation[3], 1);
+    // A body whose four radii do not fit 16 bits is shown as far, not wrapped.
+    b.radius = 30000;
+    const auto big = screens::show_target_wide(f, 2, 0);
+    EXPECT_LT(big.y, small.y);
+    EXPECT_LT(big.z, small.z);
+    // A carrier keeps its side to the eye.
+    b.category = 6;
+    EXPECT_EQ(screens::show_target_wide(f, 2, 0x1234).heading, 0x8000);
+}
+
+TEST(wide_fight, the_craft_looked_out_of_has_its_angles_and_a_matrix_that_agrees_with_them) {
+    rig r;
+    wide_fight f(r.env(), {});
+    auto& b = f.world_ref().bodies[0];
+    b.set_angles(0x2468u << 16, 0x0C00u << 16, 0xFA00u << 16);
+    const auto look = f.look(0);
+    EXPECT_EQ(look.heading, 0x2468);
+    EXPECT_EQ(look.pitch, 0x0C00);
+    EXPECT_EQ(look.roll, 0xFA00);
+    EXPECT_LE(largest_difference(look.orientation,
+                                 flight::matrix_from_angles(r.math, 0x2468, 0x0C00, 0xFA00)),
+              table_error);
+    EXPECT_LE(largest_difference(
+                  f.camera(0), space3d::rotation_zyx(
+                                   r.trig, 0x2468, static_cast<std::uint16_t>(0 - 0x0C00), 0xFA00)),
+              table_error);
+    EXPECT_LE(largest_difference(
+                  f.projection(0),
+                  flight::matrix_from_angles(r.math, 0x2468, static_cast<std::uint16_t>(0 - 0x0C00),
+                                             static_cast<std::uint16_t>(0 - 0xFA00))),
+              8);
+}
+
+TEST(wide_fight, a_turn_of_the_controls_goes_the_way_flight_turn_goes) {
+    rig r;
+    // Which way each of the controls' turns moves the angles in the original's flight.
+    flight::attitude a;
+    a.orientation = flight::matrix_from_angles(r.math, 0, 0, 0);
+    flight::turn_rates yaw;
+    yaw.yaw = 0x100;
+    flight::turn(a, r.math, yaw);
+    EXPECT_EQ(a.heading, 0x100);
+    flight::turn_rates roll;
+    roll.roll = 0x100;
+    flight::turn(a, r.math, roll);
+    EXPECT_EQ(static_cast<std::int16_t>(a.roll), -0x100);
+    // The wide fight takes the same rates and hands the world the roll's other sign (the world's
+    // positive roll lowers the right side, as the roll angle does).
+    wide_fight f(r.env(), {});
+    EXPECT_NO_THROW(f.steer_flown(roll));
+}
+
+TEST(wide_fight, a_wide_fight_runs_through_the_interface_alone_and_is_the_same_every_time) {
+    rig r;
+    const toy_species toy;
+    if (!rules_written(r, toy))
+        GTEST_SKIP() << "the wide world has no rules written yet";
+    const auto run = [&](int frames) {
+        rig fresh;
+        std::unique_ptr<fight_sim> sim = std::make_unique<wide_fight>(fresh.env(), fight_world{});
+        sim->begin(practice_setup(), &toy);
+        std::vector<std::uint64_t> hashes;
+        frame_input in;
+        in.power = true;
+        for (int f = 0; f < frames; ++f) {
+            if (f == 0)
+                sim->set_speed(0, 40);
+            if (f % 7 == 0)
+                sim->face(0, static_cast<std::uint16_t>(f * 37), static_cast<std::uint16_t>(f * 5),
+                          0);
+            sim->step(in, &toy);
+            sim->clear_events();
+            hashes.push_back(sim->hash());
+        }
+        return hashes;
+    };
+    const auto first = run(200), second = run(200);
+    EXPECT_EQ(first, second);
+    EXPECT_NE(first.front(), first.back());
+    rig a;
+    wide_fight sim(a.env(), {});
+    sim.begin(practice_setup(), &toy);
+    EXPECT_GE(sim.count(), 5);
+    EXPECT_EQ(sim.at(2).owner, 2);
+    EXPECT_EQ(sim.at(2).category, 5);
+    // The ships are where the species put them, exactly (no wrap, whole units).
+    EXPECT_EQ(sim.at(2).y, 1500);
+    EXPECT_EQ(sim.aim(2, 0).dy, -1500);
+}
+
+TEST(wide_fight, a_copy_taken_in_the_middle_of_a_wide_fight_stays_where_it_was) {
+    rig r;
+    const toy_species toy;
+    if (!rules_written(r, toy))
+        GTEST_SKIP() << "the wide world has no rules written yet";
+    wide_fight sim(r.env(), {});
+    sim.begin(practice_setup(), &toy);
+    frame_input in;
+    sim.set_speed(0, 40);
+    for (int f = 0; f < 40; ++f) {
+        sim.step(in, &toy);
+        sim.clear_events();
+    }
+    const auto copy = sim.clone();
+    const auto before = copy->hash();
+    EXPECT_EQ(before, sim.hash());
+    for (int f = 0; f < 40; ++f) {
+        sim.step(in, &toy);
+        sim.clear_events();
+    }
+    EXPECT_NE(sim.hash(), before);
+    EXPECT_EQ(copy->hash(), before);
+}

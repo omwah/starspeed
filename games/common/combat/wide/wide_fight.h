@@ -1,0 +1,131 @@
+#pragma once
+
+#include "games/common/combat/wide/wide_world.h"
+#include "games/common/flight/attitude.h"
+#include "games/common/space3d/matrix.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+
+/// The wide world as the combat screen sees a fight: every `fight_sim` call forwarded to a
+/// `wide_world`, the table read as copies with 16-bit angles from the attitudes, and what only a
+/// wide fight can say (exact offsets, the camera from the attitude, the flown craft's turns).
+namespace starspeed::games::combat {
+
+class wide_fight final : public fight_sim {
+public:
+    wide_fight(environment env, fight_world numbers) : w_(env, numbers) {}
+
+    /// The world itself, for the parts of the screen that draw from it.
+    wide::wide_world& world_ref() { return w_; }
+    const wide::wide_world& world_ref() const { return w_; }
+
+    std::unique_ptr<fight_sim> clone() const override;
+    wide_fight* wide() override { return this; }
+    const wide_fight* wide() const override { return this; }
+
+    void begin(const fight_setup& setup, const enemy_species* species) override;
+
+    int count() const override { return w_.count; }
+    int capacity() const override { return w_.capacity(); }
+    sim_object at(int index) const override;
+    sim_aim aim(int from, int to) const override;
+    sim_aim aim_from_eye(int from, int to) const override;
+    world::sighting in_sight(int eye) const override { return w_.in_sight(eye); }
+    int next_target(int current, const fight_traits& traits, int species) const override {
+        return w_.next_target(current, traits, species);
+    }
+    bool target_held(const fight_traits& traits, int species) const override {
+        return w_.target_held(traits, species);
+    }
+    std::span<const int> unguided() const override { return w_.unguided; }
+    fight_status status() const override;
+
+    int viewpoint() const override { return w_.viewpoint; }
+    void set_viewpoint(int index) override { w_.viewpoint = index; }
+    void set_speed(int index, int speed) override;
+    void set_top_speed(int index, int top) override;
+    void face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll) override {
+        w_.face(index, heading, pitch, roll);
+    }
+    void to_origin(int index) override { w_.to_origin(index); }
+    int matching_speed(int craft, int target) const override {
+        return w_.matching_speed(craft, target);
+    }
+
+    void step(const frame_input& in, const enemy_species* species) override {
+        w_.step(in, species);
+    }
+    void clear_lights() override { w_.clear_lights(); }
+    std::span<const event> events() const override { return w_.events; }
+    void clear_events() override { w_.events.clear(); }
+    std::span<const impact> impacts() const override { return w_.impacts; }
+    void clear_impacts() override { w_.impacts.clear(); }
+
+    bool weapon_chosen(int weapon) override { return w_.weapon_chosen(weapon); }
+    int fire_main_gun(int damage) override { return w_.fire_main_gun(damage); }
+    void fire_cannon(int index, int side, int range, bool heavy) override {
+        w_.fire_cannon(index, side, range, heavy);
+    }
+    void fire_blasters(int index, int count, int range) override {
+        w_.fire_blasters(index, count, range);
+    }
+    int launch_missile(int type, int target) override { return w_.launch_missile(type, target); }
+    int launch_pod() override { return w_.launch_pod(); }
+    int launch_probe() override { return w_.launch_probe(); }
+    bool give_up(int craft) override { return w_.give_up(craft); }
+    int surrender() override { return w_.surrender(); }
+    int take_back_unguided(std::array<int, weapon_stats::types>* by_type) override {
+        return w_.take_back_unguided(by_type);
+    }
+    void absorb(int amount) override { w_.absorbed += amount; }
+
+    std::uint64_t hash() const override { return w_.hash(); }
+
+    // ---- what only a wide fight has -------------------------------------------------------
+
+    /// This frame's turn of the flown craft (what the controls asked, as `flight::turn` takes
+    /// it): the world applies it in the frame's parts together with the craft's own turns, and
+    /// forgets it. A positive yaw turns right, a positive pitch up, a positive roll rolls as
+    /// `flight::turn` rolls.
+    void steer_flown(const flight::turn_rates& rates);
+
+    /// Where the body at `eye` points, as the screen keeps what it flies: the three 16-bit angles
+    /// and the attitude's matrix in Q15 as `flight::matrix_from_angles` makes it.
+    flight::attitude look(int eye) const;
+    /// The camera of `eye`, as `combat_screen::view_of` makes it from the angles (Q15), turned
+    /// about for a craft pitched over backwards.
+    space3d::mat3 camera(int eye) const;
+    /// The camera of `eye` in the form `flight::project_point` takes.
+    flight::matrix projection(int eye) const;
+    /// Where the body `to` is from the eye of `eye` (whole units, floored; exact, no wrap).
+    std::array<std::int32_t, 3> from_eye(int eye, int to) const;
+    /// The offset from `from` to `to` in whole units (exact; no wrap).
+    std::array<std::int32_t, 3> offset(int from, int to) const { return w_.offset(from, to); }
+    /// The units the body moved in the last frame, per axis (what the dust follows).
+    std::array<std::int32_t, 3> moved(int index) const { return w_.moved(index); }
+    /// The body a ray is drawn from this frame, if any.
+    std::optional<int> ray() const { return w_.ray; }
+    /// Whether the ray of this frame struck the ship flown (the glare).
+    bool ray_struck() const { return w_.ray == wide::wide_world::ray_struck; }
+
+private:
+    wide::wide_world w_;
+};
+
+/// The attitude `m` as the camera that `combat_screen::view_of` makes from the same angles (Q15,
+/// each element rounded to nearest).
+space3d::mat3 camera_of(const wide::mat& m);
+/// The attitude `m` as the matrix `flight::project_point` takes (what
+/// `flight::matrix_from_angles(heading, -pitch, -roll)` makes for the same angles).
+flight::matrix projection_of(const wide::mat& m);
+/// The attitude `m` as the matrix `flight::matrix_from_angles(heading, pitch, roll)` makes.
+flight::matrix flown_of(const wide::mat& m);
+/// The attitude `m` of a thing drawn, as `space3d::object_orientation` makes it from the same
+/// angles (Q15).
+space3d::mat3 orientation_of(const wide::mat& m);
+
+} // namespace starspeed::games::combat

@@ -43,11 +43,11 @@ target_include_directories(starspeed_game_controls PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_controls PUBLIC starspeed::input starspeed::game_flight)
 
 add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/mod_page.cpp common/screens/credits_screen.cpp common/screens/file_dialog.cpp common/screens/cockpit_panel.cpp common/screens/cockpit_instruments.cpp
-  common/screens/fight_view.cpp common/screens/combat_screen.cpp common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/opening_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/trade_page_record.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp
+  common/screens/fight_view.cpp common/screens/fight_view_wide.cpp common/screens/combat_screen.cpp common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/opening_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/trade_page_record.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp
   common/screens/engine_room_layout.cpp common/screens/cockpit_layout.cpp common/screens/cockpit_compositor.cpp common/screens/window_backdrop.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_present starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::formats starspeed::game_sequence)
+target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_present starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_combat_wide starspeed::game_opening starspeed::formats starspeed::game_sequence)
 
 add_library(starspeed_game_session STATIC common/session.cpp common/preferences.cpp common/replay.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)
@@ -228,7 +228,7 @@ target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
-add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/wide_world.cpp)
+add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)
 add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
 target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)

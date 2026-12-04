@@ -1,0 +1,53 @@
+#pragma once
+
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/screens/fight_view.h"
+
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+/// What is seen of a wide fight, as `fight_view.h` says it of the original games': places that do
+/// not wrap, drawn with the wide projection. The shapes drawn over the view (`beam_shape`) and
+/// `fill_shape` are the same.
+namespace starspeed::games::screens {
+
+/// One thing in view from the eye of a wide fight, in the order it is drawn.
+struct seen_wide {
+    seen_object::as how = seen_object::as::ship;
+    int index = 0;
+    std::uint16_t model = 0;
+    std::int32_t x = 0, y = 0, z = 0; ///< units from the eye, along the world's axes
+    space3d::mat3 orientation{};      ///< as it is turned for drawing
+    bool lit = false;                 ///< drawn all in the one bright colour: it has just been hit
+    std::int32_t radius = 0;          ///< of an explosion
+    std::uint8_t light = 0;           ///< which of its optional surfaces show
+    bool parts_shown = false;         ///< `light` counts (not for shots and craft)
+};
+
+/// What is seen of the fight from body `eye` in a frame now being drawn, farthest first (the
+/// distances compared exactly). Parts that are only places to be hit are not seen. As
+/// `look_from`, this is a frame passing for what is seen: the flashes of things struck run down
+/// and the explosions go on to their next picture. `lit` is whether the last thing drawn before
+/// was lit.
+std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
+                                      tipped_ships tipped = {});
+
+/// An explosion seen from `eye` is drawn as if the whole scene were smaller: where it is then.
+void shrink_explosion_wide(seen_wide& item);
+
+/// The beams of the frame as seen from `eye` looking through `camera` (what
+/// `combat::wide_fight::projection` gives), over a view whose last column and row are `max_x` and
+/// `max_y`.
+std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight::matrix& camera,
+                                   int eye, int max_x, int max_y);
+
+/// The ray `from` an enemy part on what is being flown: it runs from the part to a place by chance
+/// on one of the view's edges (`chance(n)` gives 0 to n - 1).
+beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
+                          int from, int max_x, int max_y, const std::function<int(int)>& chance);
+
+/// The chosen target as the cockpit's display shows it (see `show_target`).
+shown_target show_target_wide(combat::wide_fight& fight, int target, std::uint16_t spin);
+
+} // namespace starspeed::games::screens

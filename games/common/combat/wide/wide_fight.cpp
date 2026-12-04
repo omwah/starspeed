@@ -1,0 +1,183 @@
+#include "games/common/combat/wide/wide_fight.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+
+namespace starspeed::games::combat {
+
+namespace {
+/// A Q30 number as a Q15 one, to the nearest, held to what 16 bits can say.
+std::int16_t q15_of(std::int32_t v) {
+    const std::int32_t r = (v + 0x4000) >> 15;
+    return static_cast<std::int16_t>(std::clamp(r, -32767, 32767));
+}
+
+/// The entry of `m` at (row, column).
+std::int16_t at_of(const wide::mat& m, int row, int column) {
+    return q15_of(m[static_cast<std::size_t>(3 * row + column)]);
+}
+
+/// A place in fine units as whole units, rounded down.
+std::int32_t whole(std::int32_t fine) {
+    return fine >> 8;
+}
+
+/// A turn rate (an unsigned 16-bit word that is a signed number) as a signed whole number.
+std::int32_t signed_of(std::uint16_t rate) {
+    return static_cast<std::int16_t>(rate);
+}
+
+/// The body at `index`, which the caller keeps inside the table.
+const wide::body& body_at(const wide::wide_world& w, int index) {
+    return w.bodies.at(static_cast<std::size_t>(index));
+}
+wide::body& body_at(wide::wide_world& w, int index) {
+    return w.bodies.at(static_cast<std::size_t>(index));
+}
+
+/// The aim of the wide world as the interface says it.
+sim_aim narrowed(const wide::wide_aim& a) {
+    return {a.dx, a.dy, a.dz, a.yaw_error, a.pitch_error, a.gap};
+}
+} // namespace
+
+/// The attitude as the view's camera: the world's x, z and y against the camera's right, up and
+/// ahead, with the depth's sign the way `rotation_zyx` has it.
+space3d::mat3 camera_of(const wide::mat& m) {
+    const auto f = [&m](int row, int column) { return at_of(m, row, column); };
+    const auto n = [&m](int row, int column) {
+        return static_cast<std::int16_t>(-at_of(m, row, column));
+    };
+    return {
+        {{f(0, 0), f(0, 2), n(0, 1)}, {f(2, 0), f(2, 2), n(2, 1)}, {n(1, 0), n(1, 2), f(1, 1)}}};
+}
+
+/// The same rotation as the matrix the projection takes: rows are the world's x, z and y, columns
+/// the camera's right, up and ahead.
+flight::matrix projection_of(const wide::mat& m) {
+    const auto f = [&m](int row, int column) { return at_of(m, row, column); };
+    return {f(0, 0), f(0, 2), f(0, 1), f(2, 0), f(2, 2), f(2, 1), f(1, 0), f(1, 2), f(1, 1)};
+}
+
+/// The matrix a flown craft keeps beside its angles.
+flight::matrix flown_of(const wide::mat& m) {
+    const auto f = [&m](int row, int column) { return at_of(m, row, column); };
+    const auto n = [&m](int row, int column) {
+        return static_cast<std::int16_t>(-at_of(m, row, column));
+    };
+    return {f(0, 0), n(0, 2), f(0, 1), n(2, 0), f(2, 2), n(2, 1), f(1, 0), n(1, 2), f(1, 1)};
+}
+
+/// A drawn thing's orientation is the transpose of the camera made from its own angles.
+space3d::mat3 orientation_of(const wide::mat& m) {
+    return space3d::transpose(camera_of(m));
+}
+
+/// A copy of the whole world (its hooks capture no pointer into this fight).
+std::unique_ptr<fight_sim> wide_fight::clone() const {
+    return std::make_unique<wide_fight>(*this);
+}
+
+/// The player's eye, then what the world does at the start of a fight.
+void wide_fight::begin(const fight_setup& setup, const enemy_species* species) {
+    w_.eye_offset = {setup.eye[0], setup.eye[1], setup.eye[2]};
+    w_.begin(setup, species);
+}
+
+/// A copy of the fields the screen reads; the angles are the attitude's, in 16 bits.
+sim_object wide_fight::at(int index) const {
+    const auto& b = body_at(w_, index);
+    sim_object s;
+    s.model = b.model;
+    s.category = b.category, s.owner = b.owner, s.kind = b.kind;
+    s.flash = b.flash, s.light = b.light, s.weapons = b.weapons;
+    s.launch_type = b.launch_type;
+    s.speed = b.speed, s.top_speed = b.top_speed, s.hull = b.hull;
+    s.damage_taken = b.damage_taken, s.radius = b.radius;
+    s.x = whole(b.at.x), s.y = whole(b.at.y), s.z = whole(b.at.z);
+    s.previous_x = whole(b.previous.x), s.previous_y = whole(b.previous.y),
+    s.previous_z = whole(b.previous.z);
+    s.step = b.step;
+    s.target = static_cast<std::int16_t>(b.target);
+    s.heading = b.heading16(), s.pitch = b.pitch16(), s.roll = b.roll16();
+    return s;
+}
+
+/// The world's aim of the two bodies: exact, nothing wraps.
+sim_aim wide_fight::aim(int from, int to) const {
+    return narrowed(w_.aim_at(from, to));
+}
+
+/// The world's aim from the eye of `from`.
+sim_aim wide_fight::aim_from_eye(int from, int to) const {
+    return narrowed(w_.aim_from_eye(from, to));
+}
+
+/// The world's fields as the screen reads them.
+fight_status wide_fight::status() const {
+    fight_status s;
+    s.phase = w_.phase, s.level = w_.level, s.score = w_.score, s.absorbed = w_.absorbed;
+    s.last_struck = w_.last_struck, s.system_number = w_.system_number;
+    s.shield_front = w_.shield_front, s.shield_back = w_.shield_back;
+    s.alarm_frames = w_.alarm_frames, s.fade_stretch = w_.fade_stretch;
+    s.fade_level = w_.fade_level;
+    s.beat = w_.beat;
+    s.held = w_.held, s.over = w_.over, s.fired_now = w_.fired_now, s.probe_out = w_.probe_out;
+    return s;
+}
+
+/// Sets the speed (a whole number: it is not cut to 16 bits).
+void wide_fight::set_speed(int index, int speed) {
+    body_at(w_, index).speed = speed;
+}
+
+/// Sets the top speed.
+void wide_fight::set_top_speed(int index, int top) {
+    body_at(w_, index).top_speed = top;
+}
+
+/// Hands the frame's turn to the world. A roll of `flight::turn` makes the roll angle smaller, a
+/// roll of the world's makes it bigger, so it goes in with its sign turned.
+void wide_fight::steer_flown(const flight::turn_rates& rates) {
+    wide::turn_asked asked;
+    asked.yaw = signed_of(rates.yaw);
+    asked.pitch = signed_of(rates.pitch);
+    asked.roll = -signed_of(rates.roll);
+    w_.set_turning(w_.viewpoint, asked);
+}
+
+/// The angles and the matrix the screen keeps of what it flies.
+flight::attitude wide_fight::look(int eye) const {
+    const auto& b = body_at(w_, eye);
+    flight::attitude a;
+    a.orientation = flown_of(b.facing);
+    a.heading = b.heading16(), a.pitch = b.pitch16(), a.roll = b.roll16();
+    return a;
+}
+
+/// The view's camera from the body's attitude.
+space3d::mat3 wide_fight::camera(int eye) const {
+    const auto& b = body_at(w_, eye);
+    // A craft that has pitched over backwards is looked out of the right way up: turned about,
+    // and rolled the other way round (as the screen does it from the 16-bit angles).
+    if (const int tilt = static_cast<std::int16_t>(b.pitch16()); tilt > 0x4000 || tilt < -0x4000)
+        return camera_of(wide::from_angles(b.heading + 0x80000000u, 0x80000000u - b.pitch,
+                                           0x80000000u - b.roll));
+    return camera_of(b.facing);
+}
+
+/// The matrix the projection takes, from the body's attitude.
+flight::matrix wide_fight::projection(int eye) const {
+    return projection_of(body_at(w_, eye).facing);
+}
+
+/// From the eye's own place (a ship's eye is not its centre) to the body `to`, in whole units.
+std::array<std::int32_t, 3> wide_fight::from_eye(int eye, int to) const {
+    const auto from = w_.eye_at(eye);
+    const auto& at = body_at(w_, to).at;
+    // (Differences of two places fit 32 bits: the world is held to +-2^30.)
+    return {whole(at.x - from.x), whole(at.y - from.y), whole(at.z - from.z)};
+}
+
+} // namespace starspeed::games::combat
