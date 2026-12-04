@@ -80,6 +80,39 @@ well over 140 degrees through a flat picture, and whatever is near the edge is s
 give it a longer `focal` (832 for a window 832 across keeps the 90 degrees). The meshes' painter and the target's
 bracket read it; a craft's view, which fills the whole space, takes it made longer in proportion to its width.
 
+## A sky and dust
+
+Two optional keys replace the stars' field with something nearer to what a ship in space sees. A layout without them
+draws the field as the original games do.
+
+```json
+"sky":  {"stars": 1536, "seed": 7, "bright": 4, "band": 10, "stretch": 45,
+         "colours": [234, 235, 236, 237, 238], "rgb": [[40,44,60], [80,86,110], [130,138,160], [190,196,215], [250,250,255]]},
+"dust": {"count": 192, "box": 512, "near": 40, "trail": 50, "drive_speed": 400}
+```
+
+- `sky`: `stars` (0 to 4096; 0 is no sky) are fixed directions on a sphere round the ship, an even lattice moved a little
+  by chance, projected through the camera the ships, the bracket and the beams use. They turn with whatever is far off,
+  by the same number of pixels, show no movement when the ship goes forward, fill the whole view (and the craft's view)
+  at any heading, and are the same after a full turn. `seed` (0 to 65535) is the sky's own, never the fight's.
+  `bright` (0 to 20 per cent) are drawn as a plus in the brightest colour; the rest are points, most of them dim, each
+  brightness about half as many as the one below. `band` (0 to 100) is how many more, per cent of `stars`, lie within 15 degrees of a great
+  circle, which tells the pilot which way is which. `stretch` (0 to 100 per cent, default 40): in the spindrive each
+  star is drawn as a line from that share, times `streak`'s, of the way to the view's middle out to where it is, so the
+  sky is still and streaks only as `streak` rises with the drive. Give `streak.sublight` as 0 with a sky.
+- `dust`: `count` (0 to 512) specks lie in a cube of half-side `box` (a power of two from 64 to 4096, world units)
+  round the eye, still in the world: as the ship goes they stream out of the point it flies toward, the nearer faster,
+  and they stand still when it does. A speck nearer than `near` (8 to 1024, less than `box`) is not drawn; one that
+  leaves the cube comes in at the other side. `trail` (0 to 100 per cent) draws that share of a frame's movement as a
+  line, never more than 24 pixels. `drive_speed` (100 to 2000 per cent, default 100) is how much faster the dust goes
+  in the spindrive, in step with `streak`. The craft's view has dust too, so that it reads as flying. A few dozen
+  specks in view read as dust; too many read as snow.
+- `colours` (1 to 8 palette entries, dim to bright for the sky, far to near for the dust; the dust takes the sky's, and
+  the sky the star tables', when left out) and `rgb` (a colour for each, put in those entries while the cockpit is up).
+  Use entries the cockpit's pictures and the ships do not use, and not the ones `blink_entries` and `glow_first` animate,
+  or the stars will flash.
+- The fight's random numbers are not touched: the stars' field is still stepped, only not drawn.
+
 ## What stays as it is
 
 - `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `streak` (`{"sublight": 100, "light": 100}` in the original games) is how much of each star's push, in per cent, is drawn as a line: `sublight` at the ship's own speed, `light` in the spindrive between systems. While the drive spins up the share rises from the first to the second with the ship's speed, and falls with it as the ship comes out, so that at `{"sublight": 0, "light": 100}` the stars are points in a system and streak only at light speed; `radar_ranges` (three whole numbers,

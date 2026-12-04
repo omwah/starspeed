@@ -16,6 +16,7 @@
 #include "games/common/flight/motion.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/radar.h"
+#include "games/common/flight/sky.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
@@ -1002,6 +1003,27 @@ private:
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
     void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
+    /// Draws the layout's sky (in place of the stars' field) and dust over the view `left`, `top`,
+    /// `w`, `h` as seen from `look` through a picture plane `focal` away; `dust` is the dust of the
+    /// eye that looks.
+    void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
+                  int focal);
+    /// Moves the dust by how far the eye has gone since the last frame.
+    void move_dust();
+    /// Scatters the sky and the dust the layout asks for.
+    void setup_sky();
+    /// Puts the sky's and the dust's colours, where the layout gives them, in the palette.
+    void apply_sky_colours(render::renderer& r) const;
+    bool sky_on() const { return sky_.size() > 0; }
+    flight::sky sky_;
+    flight::dust dust_, missile_dust_; ///< the specks round the ship and round the craft flown
+    std::vector<flight::sky::mark> sky_marks_;
+    std::vector<flight::dust::speck> dust_specks_;
+    std::array<std::uint8_t, layer_colours::most> sky_entries_{}, dust_entries_{};
+    int sky_entry_count_ = 0, dust_entry_count_ = 0;
+    int dust_eye_ = -1;            ///< whose movement the dust last followed
+    std::array<int, 3> dust_at_{}; ///< where that eye was
+    int dust_launches_ = 0;        ///< how many times a craft's dust has been scattered
     void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned
                          ///< and its speed
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay

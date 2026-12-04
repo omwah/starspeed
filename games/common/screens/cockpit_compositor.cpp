@@ -219,6 +219,79 @@ void cockpit_compositor::streaking_stars(const flight::starfield& stars, int lef
     }
 }
 
+namespace {
+/// Calls `plot(x, y)` along the line from (x0, y0) to (x1, y1), both ends included.
+template <class Plot> void walk_line(int x0, int y0, int x1, int y1, Plot&& plot) {
+    const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1,
+              sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (int guard = 0; guard < 4000; ++guard) {
+        plot(x0, y0);
+        if (x0 == x1 && y0 == y1)
+            break;
+        const int e2 = 2 * err;
+        if (e2 >= dy)
+            err += dy, x0 += sx;
+        if (e2 <= dx)
+            err += dx, y0 += sy;
+    }
+}
+} // namespace
+
+void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
+                                   std::span<const std::uint8_t> colours, int left, int top,
+                                   int width, int height, int drawn_out) {
+    if (colours.empty())
+        return;
+    const int mx = (width - 1) / 2, my = (height - 1) / 2;
+    const auto entry = [&](int level) {
+        return colours[static_cast<std::size_t>(
+            std::clamp(level, 0, static_cast<int>(colours.size()) - 1))];
+    };
+    for (const auto& m : marks) {
+        const auto plot = [&](int x, int y, std::uint8_t colour) {
+            if (x >= 0 && x < width && y >= 0 && y < height)
+                at(left + x, top + y) = colour;
+        };
+        const int x1 = mx + m.x, y1 = my + m.y;
+        // (A star beyond the picture by more than a plus's arm, and not drawn in, is not seen.)
+        if (drawn_out <= 0 && (x1 < -1 || x1 > width || y1 < -1 || y1 > height))
+            continue;
+        const auto colour = entry(m.level);
+        if (drawn_out > 0) {
+            const int x0 = mx + m.x - m.x * drawn_out / 10000,
+                      y0 = my + m.y - m.y * drawn_out / 10000;
+            walk_line(x0, y0, x1, y1, [&](int x, int y) { plot(x, y, colour); });
+        }
+        plot(x1, y1, colour);
+        if (m.plus) {
+            const auto arm = entry(m.level - 1);
+            plot(x1 - 1, y1, arm), plot(x1 + 1, y1, arm), plot(x1, y1 - 1, arm),
+                plot(x1, y1 + 1, arm);
+        }
+    }
+}
+
+void cockpit_compositor::dust_specks(std::span<const flight::dust::speck> specks,
+                                     std::span<const std::uint8_t> colours, int left, int top,
+                                     int width, int height) {
+    if (colours.empty())
+        return;
+    const int mx = (width - 1) / 2, my = (height - 1) / 2;
+    for (const auto& s : specks) {
+        const auto colour = colours[static_cast<std::size_t>(
+            std::clamp(s.level, 0, static_cast<int>(colours.size()) - 1))];
+        const auto plot = [&](int x, int y) {
+            if (x >= 0 && x < width && y >= 0 && y < height)
+                at(left + x, top + y) = colour;
+        };
+        if (s.tx == s.x && s.ty == s.y)
+            plot(mx + s.x, my + s.y);
+        else
+            walk_line(mx + s.tx, my + s.ty, mx + s.x, my + s.y, plot);
+    }
+}
+
 void cockpit_compositor::disc(const content::image& picture, int radius, int x, int y, int left,
                               int top, int width, int height) {
     if (radius < 1 || picture.format != content::pixel_format::indexed8 || picture.width < 1 ||

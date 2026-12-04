@@ -1,0 +1,239 @@
+// The sky of stars and the dust near the ship: the whole view is covered at any heading, the stars
+// turn with whatever is far off and not with the ship's movement, and the dust has the parallax of
+// near things.
+#include "games/common/flight/attitude.h"
+#include "games/common/flight/flight_math.h"
+#include "games/common/flight/projection.h"
+#include "games/common/flight/sky.h"
+#include "games/common/screens/cockpit_compositor.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <gtest/gtest.h>
+#include <numbers>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+
+namespace {
+
+/// A sine table like the game's, computed rather than read from its program file.
+const flight::flight_math& math() {
+    static const flight::flight_math table = [] {
+        std::vector<std::uint8_t> bytes;
+        for (std::size_t i = 0; i < flight::flight_math::table_entries; ++i) {
+            const auto v = static_cast<std::int16_t>(std::lround(
+                32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
+            bytes.push_back(static_cast<std::uint8_t>(v & 0xFF));
+            bytes.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
+        }
+        return flight::flight_math(bytes);
+    }();
+    return table;
+}
+
+/// The Long Ebb's sky.
+flight::sky long_sky() {
+    flight::sky s;
+    s.scatter({.stars = 1536, .seed = 7, .bright = 4, .band = 10, .levels = 5});
+    return s;
+}
+
+flight::matrix camera_at(unsigned heading, unsigned pitch, unsigned roll) {
+    return flight::matrix_from_angles(math(), static_cast<std::uint16_t>(heading),
+                                      static_cast<std::uint16_t>(pitch),
+                                      static_cast<std::uint16_t>(roll));
+}
+
+/// 256 headings, pitches and rolls that are the same on every run.
+std::vector<std::array<unsigned, 3>> headings() {
+    std::vector<std::array<unsigned, 3>> out;
+    std::uint32_t state = 12345;
+    const auto next = [&] {
+        state = state * 1664525u + 1013904223u;
+        return (state >> 8) & 0xFFFFu;
+    };
+    for (int i = 0; i < 256; ++i) {
+        const unsigned heading = next();
+        // (Pitch within a quarter turn either way, as a ship's is.)
+        const unsigned pitch = (next() % 0x8000u + 0xC000u) & 0xFFFFu;
+        out.push_back({heading, pitch, next()});
+    }
+    return out;
+}
+
+/// Whether every cell of a grid of 8 x 4 over a view `w` x `h` holds a star at every heading, and
+/// no band of a fifth of the width at either side is empty.
+void expect_covered(const flight::sky& sky, int w, int h, int focal) {
+    for (const auto& [heading, pitch, roll] : headings()) {
+        std::vector<flight::sky::mark> marks;
+        sky.project(camera_at(heading, pitch, roll), focal, marks);
+        std::array<int, 32> cells{};
+        int left = 0, right = 0;
+        for (const auto& m : marks) {
+            const int x = (w - 1) / 2 + m.x, y = (h - 1) / 2 + m.y;
+            if (x < 0 || x >= w || y < 0 || y >= h)
+                continue;
+            ++cells[static_cast<std::size_t>(y * 4 / h * 8 + x * 8 / w)];
+            left += x < w / 5, right += x >= w - w / 5;
+        }
+        for (int c = 0; c < 32; ++c)
+            EXPECT_GT(cells[static_cast<std::size_t>(c)], 0)
+                << "cell " << c << " at " << heading << " " << pitch << " " << roll;
+        EXPECT_GT(left, 0);
+        EXPECT_GT(right, 0);
+    }
+}
+
+} // namespace
+
+TEST(sky, the_cockpits_view_is_covered_at_every_heading) {
+    expect_covered(long_sky(), 832, 330, 832);
+}
+
+TEST(sky, the_crafts_view_is_covered_at_every_heading) {
+    expect_covered(long_sky(), 960, 330, 960);
+}
+
+TEST(sky, a_sky_is_the_same_each_time_and_of_its_own_seed) {
+    const auto a = long_sky(), b = long_sky();
+    ASSERT_EQ(a.size(), 1536 + 153);
+    for (int i = 0; i < a.size(); ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        EXPECT_EQ(a.stars()[k].x, b.stars()[k].x);
+        EXPECT_EQ(a.stars()[k].z, b.stars()[k].z);
+    }
+    flight::sky other;
+    other.scatter({.stars = 1536, .seed = 8, .bright = 4, .band = 10, .levels = 5});
+    EXPECT_NE(a.stars()[10].x, other.stars()[10].x);
+    // Most are dim, a few are bright, and the plus is a few of them.
+    int plus = 0, dim = 0;
+    for (const auto& s : a.stars()) {
+        plus += s.plus;
+        dim += s.level <= 1;
+    }
+    EXPECT_GT(plus, 10);
+    EXPECT_LT(plus, 90);
+    EXPECT_GT(dim, 512);
+}
+
+TEST(sky, a_turn_moves_a_star_as_it_moves_a_far_object_in_the_same_direction) {
+    const auto sky = long_sky();
+    for (const int focal : {832, 960}) {
+        std::vector<flight::sky::mark> one, two;
+        sky.project(camera_at(0x1000, 0, 0), focal, one);
+        sky.project(camera_at(0x1400, 0, 0), focal, two);
+        const auto near_to = [](const std::vector<flight::sky::mark>& marks, int x, int y) {
+            return std::ranges::any_of(marks, [&](const auto& m) {
+                return std::abs(m.x - x) <= 1 && std::abs(m.y - y) <= 1;
+            });
+        };
+        int matched = 0;
+        for (const auto& s : sky.stars()) {
+            // An object in the star's direction.
+            const auto far = [&](unsigned heading) {
+                return flight::project_point(camera_at(heading, 0, 0), s.x, s.y, s.z, 0, 0, focal);
+            };
+            const auto a = far(0x1000), b = far(0x1400);
+            if (!a.in_front || !b.in_front || std::abs(a.x) > 400 || std::abs(a.y) > 150 ||
+                std::abs(b.x) > 400 || std::abs(b.y) > 150)
+                continue;
+            // The star went where the far object went, within a pixel.
+            EXPECT_TRUE(near_to(one, a.x, a.y));
+            EXPECT_TRUE(near_to(two, b.x, b.y));
+            ++matched;
+        }
+        EXPECT_GT(matched, 20);
+    }
+}
+
+TEST(sky, after_a_full_turn_the_sky_is_as_it_was) {
+    const auto sky = long_sky();
+    std::vector<flight::sky::mark> first, last;
+    sky.project(camera_at(0x0400, 0x0100, 0), 832, first);
+    unsigned heading = 0x0400;
+    for (int i = 0; i < 64; ++i)
+        heading = (heading + 0x0400) & 0xFFFF;
+    sky.project(camera_at(heading, 0x0100, 0), 832, last);
+    ASSERT_EQ(first.size(), last.size());
+    for (std::size_t i = 0; i < first.size(); ++i)
+        EXPECT_TRUE(first[i].x == last[i].x && first[i].y == last[i].y);
+}
+
+TEST(sky, no_sky_has_no_stars_and_a_sky_draws_points_until_the_drive_streaks_it) {
+    flight::sky none;
+    none.scatter({.stars = 0});
+    std::vector<flight::sky::mark> marks;
+    none.project(camera_at(0, 0, 0), 832, marks);
+    EXPECT_TRUE(marks.empty());
+
+    const auto sky = long_sky();
+    sky.project(camera_at(0x3000, 0x0200, 0), 832, marks);
+    ASSERT_GT(marks.size(), 50u);
+    const std::array<std::uint8_t, 5> colours{200, 201, 202, 203, 204};
+    screens::cockpit_layout layout;
+    layout.space = {960, 540, core::layout_space::pixel_shape::square};
+    const auto drawn = [&](int drawn_out) {
+        screens::cockpit_compositor c(layout);
+        c.clear();
+        c.sky_stars(marks, colours, 64, 12, 832, 330, drawn_out);
+        return std::ranges::count_if(c.picture(), [](std::uint8_t b) { return b >= 200; });
+    };
+    // At sublight a star is a point (a plus has four arms more): no streak.
+    const auto points = drawn(0);
+    const auto plus = std::ranges::count_if(marks, [](const auto& m) { return m.plus; });
+    EXPECT_LE(points, static_cast<long>(marks.size()) + 4 * plus);
+    // Drawn out, more of the picture is lit, the more the further.
+    EXPECT_LT(points, drawn(1500));
+    EXPECT_LT(drawn(1500), drawn(4500));
+    EXPECT_EQ(drawn(0), points);
+}
+
+TEST(dust, specks_stand_still_with_the_ship_and_stream_past_when_it_flies) {
+    flight::dust dust;
+    dust.scatter({.count = 192, .seed = 3, .box = 512, .near = 40, .trail = 100, .levels = 3});
+    const auto camera = camera_at(0, 0, 0);
+    std::vector<flight::dust::speck> still, moving;
+    dust.advance(0, 0, 0);
+    dust.project(camera, 960, still);
+    ASSERT_GT(still.size(), 5u);
+    for (const auto& s : still)
+        EXPECT_TRUE(s.tx == s.x && s.ty == s.y);
+    // Flying along the line of sight at the craft's speed (31 units a frame).
+    const int fx = camera[2] * 31 / 32767, fy = camera[8] * 31 / 32767, fz = camera[5] * 31 / 32767;
+    ASSERT_GT(std::abs(fx) + std::abs(fy) + std::abs(fz), 20);
+    dust.advance(fx, fy, fz);
+    dust.project(camera, 960, moving);
+    int fast = 0;
+    for (const auto& s : moving) {
+        EXPECT_LE(std::max(std::abs(s.tx - s.x), std::abs(s.ty - s.y)),
+                  flight::dust::longest_trail);
+        // The trail starts nearer the middle than the speck: it flows out of the point flown
+        // toward.
+        EXPECT_LE(s.tx * s.tx + s.ty * s.ty, s.x * s.x + s.y * s.y + 4);
+        fast += std::max(std::abs(s.tx - s.x), std::abs(s.ty - s.y)) >= 3;
+    }
+    EXPECT_GE(fast, 5);
+}
+
+TEST(dust, a_speck_that_leaves_the_cube_comes_in_at_the_other_side_and_none_is_near) {
+    flight::dust dust;
+    dust.scatter({.count = 100, .seed = 9, .box = 128, .near = 20, .trail = 0, .levels = 3});
+    for (int i = 0; i < 50; ++i)
+        dust.advance(37, -11, 5);
+    for (const auto& p : dust.specks()) {
+        EXPECT_GE(p.x, -128);
+        EXPECT_LT(p.x, 128);
+        EXPECT_GE(p.z, -128);
+        EXPECT_LT(p.z, 128);
+    }
+    std::vector<flight::dust::speck> out;
+    dust.project(camera_at(0x2000, 0, 0), 832, out);
+    for (const auto& s : out)
+        EXPECT_LT(std::abs(s.x), 5000);
+}

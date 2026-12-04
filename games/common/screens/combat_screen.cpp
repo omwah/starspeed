@@ -104,6 +104,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     radar_ = flight::radar(with_layout_ranges(assets_.layout, assets_.radar_tables));
     stars_.set_size(assets_.layout.stars);
     missile_stars_.set_size(assets_.layout.stars);
+    setup_sky();
     radar_.set_field(assets_.layout.radar.w, assets_.layout.radar.h);
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
@@ -619,6 +620,96 @@ void combat_screen::move_stars() {
         missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.space.width - 1,
                             view_height() - 1);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
+    move_dust();
+}
+
+// The sky and the dust of the layout, if it has them: scattered once from seeds of their own (the
+// fight's generator is not used, so that the fights are as they were), with the colours they draw
+// in.
+void combat_screen::setup_sky() {
+    const auto& l = assets_.layout;
+    const auto resolve = [&](const layer_colours& own,
+                             std::array<std::uint8_t, layer_colours::most>& to, int& count) {
+        if (own.count > 0) {
+            to = own.entries, count = own.count;
+            return;
+        }
+        count = static_cast<int>(assets_.star_tables.colours.size());
+        for (int i = 0; i < count; ++i)
+            to[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(
+                assets_.star_tables.colours[static_cast<std::size_t>(i)] & 0xFF);
+    };
+    resolve(l.sky.colours, sky_entries_, sky_entry_count_);
+    if (l.dust.colours.count > 0)
+        resolve(l.dust.colours, dust_entries_, dust_entry_count_);
+    else
+        dust_entries_ = sky_entries_, dust_entry_count_ = sky_entry_count_;
+    if (l.sky.stars > 0)
+        sky_.scatter({l.sky.stars, l.sky.seed, l.sky.bright, l.sky.band, sky_entry_count_});
+    if (l.dust.count > 0)
+        dust_.scatter({l.dust.count, l.sky.seed + 1, l.dust.box, l.dust.near, l.dust.trail,
+                       dust_entry_count_});
+}
+
+// The dust goes by as the eye of the view moves: by how far its object has gone since the last
+// frame (the spindrive moves it the faster, in step with the streaks).
+void combat_screen::move_dust() {
+    const auto& l = assets_.layout;
+    if (l.dust.count <= 0)
+        return;
+    const auto& eye = world_.objects[static_cast<std::size_t>(world_.viewpoint)];
+    const std::array<int, 3> now{eye.x, eye.y, eye.z};
+    if (dust_eye_ == world_.viewpoint) {
+        int pace = 100;
+        if (l.streak_light > l.streak_sublight && l.dust.drive_speed > 100) {
+            const int ramp = std::clamp(streak_percent() - l.streak_sublight, 0,
+                                        l.streak_light - l.streak_sublight);
+            pace += (l.dust.drive_speed - 100) * ramp / (l.streak_light - l.streak_sublight);
+        }
+        // (The positions are 16 bits and come round: the difference is taken in 16 bits.)
+        const auto moved = [&](std::size_t k) {
+            return static_cast<std::int16_t>(now[k] - dust_at_[k]) * pace / 100;
+        };
+        auto& dust = world_.viewpoint == 0 ? dust_ : missile_dust_;
+        dust.advance(moved(0), moved(1), moved(2));
+    }
+    dust_eye_ = world_.viewpoint, dust_at_ = now;
+}
+
+// The sky and the dust as seen from `look`, through the camera the ships are drawn through.
+void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top,
+                             int w, int h, int focal) {
+    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
+    const auto camera =
+        flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch), neg(look.roll));
+    const auto& l = assets_.layout;
+    if (sky_on()) {
+        sky_marks_.clear();
+        sky_.project(camera, focal, sky_marks_);
+        // (The share of the push that is drawn, of the stretch the layout gives a star.)
+        compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
+                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch);
+    }
+    if (dust.size() > 0) {
+        dust_specks_.clear();
+        dust.project(camera, focal, dust_specks_);
+        compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
+                                left, top, w, h);
+    }
+}
+
+// Where the layout gives the sky's and the dust's colours as values, they are put in their entries.
+void combat_screen::apply_sky_colours(render::renderer& r) const {
+    const auto& l = assets_.layout;
+    for (const auto* layer : {&l.sky.colours, &l.dust.colours}) {
+        if (!layer->has_rgb)
+            continue;
+        for (int i = 0; i < layer->count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            const content::rgb colour{layer->rgb[k][0], layer->rgb[k][1], layer->rgb[k][2]};
+            r.set_palette(layer->entries[k], std::span<const content::rgb>(&colour, 1));
+        }
+    }
 }
 
 bool combat_screen::is_enemy_ship(const combat::object& o) const {
@@ -1426,6 +1517,12 @@ void combat_screen::fly_missile(int index) {
     missile_throttle_.target = m.speed;
     fire_ready_ = false; // the fire key has to be let go and pressed again
     missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
+    if (assets_.layout.dust.count > 0) {
+        // (The craft has dust of its own, from a seed that is not the fight's generator.)
+        const auto& l = assets_.layout;
+        missile_dust_.scatter({l.dust.count, l.sky.seed + 101 + dust_launches_++, l.dust.box,
+                               l.dust.near, l.dust.trail, dust_entry_count_});
+    }
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     view_sound();
 }
@@ -1584,10 +1681,21 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     const bool flying = world_.viewpoint != 0;
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
+    const bool layers = l.dust.count > 0;
+    const int focal = focal_across(across);
     if (leaving) {
-        compositor_.streaking_stars(missile_stars_, 0, 0, across, view_h, streak_percent());
+        if (sky_on())
+            draw_sky(missile_attitude_, missile_dust_, 0, 0, across, view_h, focal);
+        else
+            compositor_.streaking_stars(missile_stars_, 0, 0, across, view_h, streak_percent());
     } else if (flying) {
-        compositor_.points(missile_stars_, view_h);
+        if (sky_on())
+            draw_sky(missile_attitude_, missile_dust_, 0, 0, across, view_h, focal);
+        else {
+            compositor_.points(missile_stars_, view_h);
+            if (layers)
+                draw_sky(missile_attitude_, missile_dust_, 0, 0, across, view_h, focal);
+        }
         const space3d::view_window whole{
             0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal_across(across)};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
@@ -1684,6 +1792,7 @@ void combat_screen::apply_palettes(screen_context& ctx) {
             const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
             r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
         }
+        apply_sky_colours(r);
     }
 }
 
@@ -1724,7 +1833,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
             compositor_.draw_bars(bar_values_);
         }
         // The stars, before the ships.
-        compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h, streak_percent());
+        if (sky_on())
+            draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
+        else {
+            compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h, streak_percent());
+            if (l.dust.count > 0)
+                draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
+        }
         // The far-off body of the system, which grows from a speck as the ship comes out of the
         // drive (it is not there while the drive runs).
         if (assets_.scenery && assets_.scenery_radius > 0 && drive_left_ <= 0) {

@@ -4,6 +4,7 @@
 // and how it is shown.
 
 #include "content/content.h"
+#include "games/common/flight/sky.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "render/renderer.h"
@@ -81,6 +82,17 @@ public:
     /// ended).
     void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height,
                          int percent = 100);
+    /// The stars of a sky in the view `left`, `top`, `width`, `height` (`marks` are from its
+    /// middle), each in the entry of `colours` for its brightness; a plus is a cross with arms of
+    /// the next dimmer entry. With `drawn_out` above 0 (in hundredths of a per cent) each is a line
+    /// from that much of the way to the middle out to where it is.
+    void sky_stars(std::span<const flight::sky::mark> marks, std::span<const std::uint8_t> colours,
+                   int left, int top, int width, int height, int drawn_out = 0);
+    /// The specks of dust in the same view, each a point or the line of its trail, in the entry of
+    /// `colours` for its distance.
+    void dust_specks(std::span<const flight::dust::speck> specks,
+                     std::span<const std::uint8_t> colours, int left, int top, int width,
+                     int height);
     /// The picture (indexed, its colour 0 clear) as a disc of `radius` pixels with its middle at
     /// (`x`, `y`) of the view `left`, `top`, `width`, `height`: the picture's middle square is
     /// shown, scaled to the disc, and what lies outside the view is not drawn.

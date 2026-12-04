@@ -21,6 +21,8 @@ constexpr int most_units = 4096;
 /// The stars' field is kept in 64ths of a unit in 16 bits: at most this many units each way.
 constexpr int most_star_field = 511;
 constexpr int most_star_spread = 8; ///< the most times as far from the middle a star is drawn
+constexpr int most_sky_stars = 4096,
+              most_dust = 512; ///< the most stars of a sky and specks of dust
 /// The most stars a view may have (the starfield's capacity), missiles to a row of the crosses, and
 /// the farthest the radar may see.
 constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_range = 32767;
@@ -267,6 +269,70 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
     return true;
 }
 
+/// The `colours` (palette entries) and `rgb` (a colour for each) of a layer at `at`.
+bool read_layer_colours(reader& in, const json& at, layer_colours& out, const std::string& where) {
+    if (const auto c = at.find("colours"); c != at.end()) {
+        if (!c->is_array() || c->empty() ||
+            c->size() > static_cast<std::size_t>(layer_colours::most))
+            return in.fail(where, "'colours' must be from 1 to " +
+                                      std::to_string(layer_colours::most) +
+                                      " palette entries, as an array");
+        out.count = 0;
+        for (const auto& entry : *c) {
+            if (!entry.is_number_integer() || entry.get<long long>() < 0 ||
+                entry.get<long long>() > 255)
+                return in.fail(where, "'colours' must be palette entries from 0 to 255");
+            out.entries[static_cast<std::size_t>(out.count++)] = entry.get<std::uint8_t>();
+        }
+    }
+    if (const auto c = at.find("rgb"); c != at.end()) {
+        if (out.count == 0 || !c->is_array() || c->size() != static_cast<std::size_t>(out.count))
+            return in.fail(where, "'rgb' must be one [red, green, blue] for each of 'colours'");
+        for (std::size_t i = 0; i < c->size(); ++i) {
+            const auto& one = (*c)[i];
+            if (!one.is_array() || one.size() != 3)
+                return in.fail(where, "'rgb' must be one [red, green, blue] for each of 'colours'");
+            for (std::size_t k = 0; k < 3; ++k) {
+                if (!one[k].is_number_integer() || one[k].get<long long>() < 0 ||
+                    one[k].get<long long>() > 255)
+                    return in.fail(where, "'rgb' values must be whole numbers from 0 to 255");
+                out.rgb[i][k] = one[k].get<std::uint8_t>();
+            }
+        }
+        out.has_rgb = true;
+    }
+    return true;
+}
+
+/// The sky and the dust, where the record has them.
+bool read_sky_and_dust(reader& in, const json& at, cockpit_layout& l) {
+    if (const auto sky = at.find("sky"); sky != at.end()) {
+        auto& s = l.sky;
+        if (!in.keys(*sky, {"stars", "seed", "bright", "band", "stretch", "colours", "rgb"},
+                     "sky") ||
+            !in.number(*sky, "stars", 0, most_sky_stars, s.stars, "sky") ||
+            !in.number(*sky, "seed", 0, 65535, s.seed, "sky") ||
+            !in.number(*sky, "bright", 0, 20, s.bright, "sky") ||
+            !in.number(*sky, "band", 0, 100, s.band, "sky") ||
+            !in.number(*sky, "stretch", 0, 100, s.stretch, "sky") ||
+            !read_layer_colours(in, *sky, s.colours, "sky"))
+            return false;
+    }
+    if (const auto dust = at.find("dust"); dust != at.end()) {
+        auto& d = l.dust;
+        if (!in.keys(*dust, {"count", "box", "near", "trail", "drive_speed", "colours", "rgb"},
+                     "dust") ||
+            !in.number(*dust, "count", 0, most_dust, d.count, "dust") ||
+            !in.number(*dust, "box", 64, 4096, d.box, "dust") ||
+            !in.number(*dust, "near", 8, 1024, d.near, "dust") ||
+            !in.number(*dust, "trail", 0, 100, d.trail, "dust") ||
+            !in.number(*dust, "drive_speed", 100, 2000, d.drive_speed, "dust") ||
+            !read_layer_colours(in, *dust, d.colours, "dust"))
+            return false;
+    }
+    return true;
+}
+
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (!in.keys(at, {"space",         "shape",
                       "window",        "star_field",
@@ -281,7 +347,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                       "blink_entries", "missiles_per_row",
                       "star_spread",   "focal",
                       "lights",        "bars",
-                      "streak"},
+                      "streak",        "sky",
+                      "dust"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -314,6 +381,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             !in.number(*streak, "light", 0, 100, l.streak_light, "streak"))
             return false;
     }
+    if (!read_sky_and_dust(in, at, l))
+        return false;
     if (const auto r = at.find("radar_ranges"); r != at.end()) {
         std::array<int, 3> ranges{};
         if (!r->is_array() || r->size() != 3)
@@ -448,6 +517,10 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return "'star_spread' must be from 1 to " + std::to_string(most_star_spread);
     if (l.stars < 1 || l.stars > starfield_capacity)
         return "'stars' must be from 1 to " + std::to_string(starfield_capacity);
+    if (l.dust.box < 64 || l.dust.box > 4096 || (l.dust.box & (l.dust.box - 1)) != 0)
+        return "'dust.box' must be a power of two from 64 to 4096";
+    if (l.dust.near >= l.dust.box)
+        return "'dust.near' must be less than 'dust.box'";
     if (l.radar_ranges && !((*l.radar_ranges)[0] < (*l.radar_ranges)[1] &&
                             (*l.radar_ranges)[1] < (*l.radar_ranges)[2]))
         return "'radar_ranges' must each be further than the last";
@@ -559,6 +632,35 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     if (l.streak_sublight != 100 || l.streak_light != 100)
         out["streak"] = {{"sublight", l.streak_sublight}, {"light", l.streak_light}};
     out["focal"] = l.focal;
+    const auto layer_json = [](json& into, const layer_colours& c) {
+        if (c.count == 0)
+            return;
+        json entries = json::array(), rgb = json::array();
+        for (int i = 0; i < c.count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            entries.push_back(c.entries[k]);
+            rgb.push_back(json::array({c.rgb[k][0], c.rgb[k][1], c.rgb[k][2]}));
+        }
+        into["colours"] = entries;
+        if (c.has_rgb)
+            into["rgb"] = rgb;
+    };
+    if (!(l.sky == sky_layout{})) {
+        out["sky"] = {{"stars", l.sky.stars},
+                      {"seed", l.sky.seed},
+                      {"bright", l.sky.bright},
+                      {"band", l.sky.band},
+                      {"stretch", l.sky.stretch}};
+        layer_json(out["sky"], l.sky.colours);
+    }
+    if (!(l.dust == dust_layout{})) {
+        out["dust"] = {{"count", l.dust.count},
+                       {"box", l.dust.box},
+                       {"near", l.dust.near},
+                       {"trail", l.dust.trail},
+                       {"drive_speed", l.dust.drive_speed}};
+        layer_json(out["dust"], l.dust.colours);
+    }
     if (l.radar_ranges)
         out["radar_ranges"] = *l.radar_ranges;
     out["blink_entries"] = {

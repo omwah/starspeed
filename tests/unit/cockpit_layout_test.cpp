@@ -206,6 +206,10 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     auto moved = moved_layout();
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
     moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
+    moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
+    moved.sky.colours.entries = {{200, 201}};
+    moved.dust.count = 20, moved.dust.colours.count = 1,
+    moved.dust.colours.has_rgb = true;         // (and so are the sky and the dust)
     moved.lights.fill = true;                  // (and so are the lights and the bars)
     moved.lights.colours = {{1, 2, 3, 4}};
     moved.bars[0].area = {1, 2, 3, 4};
@@ -1347,4 +1351,91 @@ TEST(cockpit_layout, a_bar_fills_by_its_reading_from_the_end_the_layout_names) {
         EXPECT_EQ(count_in(over, across, {10, 110, 20, 4}, 100), 20 * 4);
         EXPECT_EQ(count_in(over, across, {40, 100, 6, 22}, 100), 6 * 22);
     }
+}
+
+// ---- The sky and the dust ----
+
+TEST(cockpit_layout, the_original_cockpit_has_no_sky_and_no_dust_and_writes_neither) {
+    const auto& l = games::screens::original_cockpit_layout();
+    EXPECT_EQ(l.sky.stars, 0);
+    EXPECT_EQ(l.dust.count, 0);
+    const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(l));
+    EXPECT_FALSE(written.contains("sky"));
+    EXPECT_FALSE(written.contains("dust"));
+    const auto read = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(read);
+    EXPECT_EQ(read->sky, games::screens::sky_layout{});
+    EXPECT_EQ(read->dust, games::screens::dust_layout{});
+}
+
+TEST(cockpit_layout, a_sky_and_dust_read_and_write_back_as_they_were) {
+    const auto read = games::screens::read_cockpit_layout(
+        R"({"sky": {"stars": 1024, "seed": 7, "bright": 4, "band": 25, "stretch": 45,
+             "colours": [234, 235], "rgb": [[1, 2, 3], [4, 5, 6]]},
+            "dust": {"count": 192, "box": 512, "near": 40, "trail": 50, "drive_speed": 400}})",
+        "c.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->sky.stars, 1024);
+    EXPECT_EQ(read->sky.colours.count, 2);
+    EXPECT_TRUE(read->sky.colours.has_rgb);
+    EXPECT_EQ(read->sky.colours.rgb[1][2], 6);
+    EXPECT_EQ(read->dust.drive_speed, 400);
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*read), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, *read);
+}
+
+TEST(cockpit_layout, the_reader_refuses_a_sky_and_dust_out_of_range_naming_the_place) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "c.json");
+        return read ? std::string() : read.error().message;
+    };
+    for (const char* bad : {R"({"sky": {"stars": 4097}})", R"({"sky": {"seed": 65536}})",
+                            R"({"sky": {"bright": 21}})", R"({"sky": {"band": 101}})",
+                            R"({"sky": {"stretch": -1}})", R"({"sky": {"flash": 1}})"})
+        EXPECT_NE(refused(bad).find("sky"), std::string::npos) << bad;
+    for (const char* bad :
+         {R"({"dust": {"count": 513}})", R"({"dust": {"box": 100}})", R"({"dust": {"box": 8192}})",
+          R"({"dust": {"near": 7}})", R"({"dust": {"trail": 101}})",
+          R"({"dust": {"drive_speed": 99}})", R"({"dust": {"box": 64, "near": 64}})"})
+        EXPECT_NE(refused(bad).find("dust"), std::string::npos) << bad;
+    for (const char* bad : {R"({"sky": {"colours": []}})", R"({"sky": {"colours": [256]}})",
+                            R"({"sky": {"colours": [1, 2, 3, 4, 5, 6, 7, 8, 9]}})",
+                            R"({"sky": {"colours": [1, 2], "rgb": [[1, 2, 3]]}})",
+                            R"({"sky": {"colours": [1], "rgb": [[1, 2, 256]]}})"})
+        EXPECT_NE(refused(bad).find("sky"), std::string::npos) << bad;
+}
+
+TEST(cockpit_layout, a_sky_fills_the_view_and_leaves_the_stars_field_and_its_numbers_as_they_were) {
+    auto plain = games::screens::original_cockpit_layout();
+    auto with_sky = plain;
+    with_sky.sky.stars = 1024;
+    with_sky.sky.band = 25;
+    with_sky.sky.colours.count = 5;
+    with_sky.sky.colours.entries = {{200, 201, 202, 203, 204}};
+    with_sky.dust.count = 100;
+    auto a = cockpit_of(plain, 3, 30), b = cockpit_of(with_sky, 3, 30);
+    // The old field is stepped as ever (it draws from the fight's generator), though it is not
+    // drawn.
+    for (int i = 0; i < games::flight::starfield::capacity; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        EXPECT_EQ(a->screen->stars().x[k], b->screen->stars().x[k]);
+        EXPECT_EQ(a->screen->stars().y[k], b->screen->stars().y[k]);
+    }
+    render::indexed_renderer ra(plain.space), rb(with_sky.space);
+    const auto fa = frame_of(*a, ra), fb = frame_of(*b, rb);
+    const auto lit = [&](const content::image& f, int from, int to) {
+        int n = 0;
+        for (int y = plain.window.y; y < plain.window.y + plain.window.h; ++y)
+            for (int x = from; x < to; ++x)
+                n += pixel(f, x, y) >= 200 && pixel(f, x, y) <= 204;
+        return n;
+    };
+    const auto& w = plain.window;
+    EXPECT_EQ(lit(fa, w.x, w.x + w.w), 0);
+    EXPECT_GT(lit(fb, w.x, w.x + w.w), 20);
+    // Both edges of the view have stars.
+    EXPECT_GT(lit(fb, w.x, w.x + w.w / 5), 0);
+    EXPECT_GT(lit(fb, w.x + w.w - w.w / 5, w.x + w.w), 0);
 }

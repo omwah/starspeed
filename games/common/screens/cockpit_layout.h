@@ -21,6 +21,39 @@ struct cockpit_rect {
     friend constexpr bool operator==(const cockpit_rect&, const cockpit_rect&) = default;
 };
 
+/// The palette entries a layer of the view draws in, dim to bright (or far to near), and the
+/// colours to put in them where a layout gives them.
+struct layer_colours {
+    static constexpr int most = 8;
+    int count = 0; ///< how many entries (0: the layer takes the stars' own)
+    std::array<std::uint8_t, most> entries{};
+    bool has_rgb = false; ///< `rgb` holds a colour for each entry
+    std::array<std::array<std::uint8_t, 3>, most> rgb{};
+    friend constexpr bool operator==(const layer_colours&, const layer_colours&) = default;
+};
+
+/// A sky of stars at fixed directions, in place of the stars' field.
+struct sky_layout {
+    int stars = 0;    ///< how many (0: no sky)
+    int seed = 1;     ///< the sky's own random seed
+    int bright = 4;   ///< per cent of the stars that are drawn as a plus
+    int band = 0;     ///< per cent of the stars that lie along a band across the sky
+    int stretch = 40; ///< per cent of the way to the middle a star is drawn out at `streak` 100
+    layer_colours colours;
+    friend constexpr bool operator==(const sky_layout&, const sky_layout&) = default;
+};
+
+/// Specks of dust in a cube round the eye, which show how fast the ship goes.
+struct dust_layout {
+    int count = 0;         ///< how many (0: none)
+    int box = 512;         ///< half the cube's side, in the world's units (a power of two)
+    int near = 32;         ///< a speck nearer than this is not drawn
+    int trail = 0;         ///< per cent of a frame's movement drawn as a line
+    int drive_speed = 100; ///< per cent of the ship's speed the dust moves at in the spindrive
+    layer_colours colours;
+    friend constexpr bool operator==(const dust_layout&, const dust_layout&) = default;
+};
+
 /// A piece cut from a picture (at `cut_x`, `cut_y`) and put at `x` across.
 struct cockpit_cut {
     int cut_x = 0, cut_y = 0, x = 0;
@@ -91,6 +124,10 @@ struct cockpit_layout {
     /// (`streak_light`). At 0 a star moves as a point; coming out of the drive takes the one to the
     /// other.
     int streak_sublight = 100, streak_light = 100;
+    /// A sky in place of the stars' field, and specks of dust near the ship (neither in the
+    /// original games: `stars` and `count` are 0, which leaves the field as it is).
+    sky_layout sky;
+    dust_layout dust;
     /// How far the radar sees at its three levels, nearest first, where the game says so; none: the
     /// ranges of the cockpit's own data (3800, 6400 and 16384 in the original games).
     std::optional<std::array<int, 3>> radar_ranges;

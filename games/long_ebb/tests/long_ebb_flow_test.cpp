@@ -169,7 +169,7 @@ void set_out_by_clicks(play& game, int index) {
 
 } // namespace
 
-TEST(long_ebb_flow, the_stars_streak_only_at_light_speed_between_the_systems) {
+TEST(long_ebb_flow, the_stars_streak_only_at_drive_speed_between_the_systems) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_streaks");
     ASSERT_TRUE(game.begin());
