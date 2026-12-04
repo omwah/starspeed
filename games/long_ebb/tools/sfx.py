@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Writes the game's nine sound effects into audio/*.wav: 22,050 Hz, mono, 16 bit.
+"""Writes the game's sound effects into audio/*.wav: 22,050 Hz, mono, 16 bit.
 
     python3 tools/sfx.py [name ...] [--out directory]
 
 Each is built from sines and from noise of a fixed seed, shaped by envelopes and simple
-filters, then set to a peak of -6 dB of full scale with short fades at both ends. Needs
-numpy. The same bytes come out on every run.
+filters, then set to a peak of -6 dB of full scale with short fades at both ends. The four
+sounds of the drive (its spin-up, its steady note, its spin-down, and the first two in one
+file) are made together and share one gain, so that they join without a step. Needs numpy.
+The same bytes come out on every run.
 """
 import math
 import os
@@ -167,6 +169,118 @@ def deal():
         + bell(t, 0.30, D6, 0.70)
 
 
+# --- The drive -------------------------------------------------------------------------
+# One steady note, and the way up to it and down from it. The note is D3 as near as whole
+# frames allow (150 frames a cycle: 147 Hz) with a quieter D2 under it, so every cycle is
+# alike and the steady note's loop holds a whole number of everything in it.
+
+DRIVE_CYCLE = 150                       # frames in a cycle of the steady note
+DRIVE_HZ = RATE / DRIVE_CYCLE           # 147 Hz
+DRIVE_LOOP = 240 * DRIVE_CYCLE          # 36,000 frames: 1.633 s
+DRIVE_UP = 3 * RATE                     # 66,150 frames: 3.000 s (a whole count of ms)
+DRIVE_DOWN = int(1.8 * RATE)            # 39,690 frames: 1.800 s
+DRIVE_PULSES = 8                        # swells of loudness in the loop (4.9 a second)
+DRIVE_PARTIALS = (1.0, 0.55, 0.38, 0.20, 0.14, 0.08, 0.05, 0.03)
+DRIVE_SUB = 0.5                         # the octave below
+DRIVE_SECOND = 0.25                     # a second voice, one cycle a loop sharper (7 cents)
+DRIVE_BREATH = 0.05                     # noise about 900 Hz
+DRIVE_SEED = 61
+
+_drive = {}
+
+
+def drive_breath():
+    """The loop's noise: filtered twice round, so that its end runs into its start."""
+    raw = noise(DRIVE_LOOP, DRIVE_SEED)
+    twice = filtered(np.concatenate((raw, raw)), 900.0, 1.5, "band")
+    return twice[DRIVE_LOOP:]
+
+
+def drive_tone(cycles, place, level, bright, pulse_turns, pulse_depth, breath):
+    """The drive's sound. `cycles` is how many cycles of the note have gone by at each frame
+    and `place` the frame's number counted from the loop's start (below zero before it), which
+    carries what must stay in step with the loop: the second voice's lead and the noise.
+    `bright` (0 to 1) lets the upper partials in; `pulse_turns` counts the swells gone by."""
+    turn = 2.0 * np.pi * cycles
+    lead = 2.0 * np.pi * place / DRIVE_LOOP
+    out = DRIVE_SUB * np.sin(0.5 * turn)
+    for k, amount in enumerate(DRIVE_PARTIALS, start=1):
+        share = amount * bright ** (k - 1)
+        out = out + share * (np.sin(k * turn)
+                             + DRIVE_SECOND * np.sin(k * (turn + lead) + 0.9 * k * k))
+    out = out + DRIVE_BREATH * bright * bright * breath[np.mod(place, DRIVE_LOOP)]
+    swell = 1.0 - pulse_depth * (0.5 - 0.5 * np.cos(2.0 * np.pi * pulse_turns))
+    return out * swell * level
+
+
+def drive_parts():
+    """The three sounds before their gain: the way up, the loop and the way down."""
+    if _drive:
+        return _drive
+    breath = drive_breath()
+    pulse_hz = DRIVE_PULSES * RATE / DRIVE_LOOP
+
+    # The steady note: a whole number of cycles of every part of it.
+    place = np.arange(DRIVE_LOOP)
+    _drive["drive_loop"] = drive_tone(place / DRIVE_CYCLE, place, 1.0, 1.0,
+                                      DRIVE_PULSES * place / DRIVE_LOOP, 0.07, breath)
+
+    # The way up: from 49 Hz (an octave and a fifth below) the pitch rises fast and settles at
+    # 2.58 s, wavering by up to 1.2 per cent at 5.5 Hz on the way; the loudness and the
+    # brightness rise with it, and the swells quicken from 2.2 a second and grow shallow. A
+    # soft drum stroke starts it. The last 0.42 s is the steady note. Cycles and swells are
+    # counted back from the end, so that what follows the last frame is the loop's first.
+    t = np.arange(DRIVE_UP) / RATE
+    x = np.minimum(1.0, t / 2.58)
+    rise = 1.0 - (1.0 - x) ** 2.2
+    waver = 0.012 * np.sin(2.0 * np.pi * 5.5 * t) * np.sin(np.pi * x) ** 0.5 * (x < 1.0)
+    hz = DRIVE_HZ * 2.0 ** (-1.585 * (1.0 - rise)) * (1.0 + waver)
+    cycles = -(np.cumsum(hz[::-1])[::-1]) / RATE
+    swells_hz = 2.2 + (pulse_hz - 2.2) * rise
+    pulse_turns = -(np.cumsum(swells_hz[::-1])[::-1]) / RATE
+    level = (1.0 - np.exp(-t / 0.05)) * (0.30 + 0.70 * (x * x * (3.0 - 2.0 * x)))
+    level = np.where(x < 1.0, level, 1.0)
+    up = drive_tone(cycles, np.arange(DRIVE_UP) - DRIVE_UP, level, 0.35 + 0.65 * rise,
+                    pulse_turns, 0.07 + 0.33 * (1.0 - rise), breath)
+    stroke = np.sin(2.0 * np.pi * np.cumsum(45.0 + 30.0 * np.exp(-t / 0.08)) / RATE) \
+        * decay(t, 0.9) * (1.0 - np.exp(-t / 0.004))
+    _drive["drive_spin_up"] = up + 0.8 * stroke
+
+    # The way down, from the loop's first frame: the pitch falls to 56 Hz, slowly at first, the
+    # upper partials go, the swells slow to 2 a second and deepen, and the loudness falls away.
+    t = np.arange(DRIVE_DOWN) / RATE
+    x = t / (DRIVE_DOWN / RATE)
+    hz = DRIVE_HZ * 2.0 ** (-1.4 * x ** 1.6)
+    cycles = (np.cumsum(hz) - hz[0]) / RATE
+    swells_hz = pulse_hz + (2.0 - pulse_hz) * x
+    pulse_turns = (np.cumsum(swells_hz) - swells_hz[0]) / RATE
+    _drive["drive_spin_down"] = drive_tone(cycles, np.arange(DRIVE_DOWN),
+                                           np.cos(0.5 * np.pi * x) ** 1.6, 1.0 - 0.7 * x ** 0.7,
+                                           pulse_turns, 0.07 + 0.25 * x, breath)
+    return _drive
+
+
+def drive_frames(name):
+    """One of the drive's sounds as frames: all share the gain that sets the loudest of them
+    to the peak. The way up fades in over 2 ms, the way down ends on zero, and the joins (the
+    way up's end, the loop's two ends, the way down's start) are left as they are."""
+    parts = drive_parts()
+    gain = 10.0 ** (PEAK_DB / 20.0) / max(np.max(np.abs(part)) for part in parts.values())
+    fade = int(FADE_IN * RATE)
+    up = parts["drive_spin_up"].copy()
+    up[:fade] *= np.arange(fade) / fade
+    down = parts["drive_spin_down"].copy()
+    fade = int(FADE_OUT * RATE)
+    down[-fade:] *= np.arange(fade, 0, -1) / fade
+    down[-1] = 0.0
+    signal = {"drive_spin_up": up, "drive_loop": parts["drive_loop"], "drive_spin_down": down,
+              "drive_run": np.concatenate((up, parts["drive_loop"]))}[name]
+    return np.round(signal * gain * 32767.0).astype("<i2").tobytes()
+
+
+DRIVE = ("drive_spin_up", "drive_loop", "drive_spin_down", "drive_run")
+
+
 EFFECTS = {
     "lance": lance,
     "hit_taken": hit_taken,
@@ -199,10 +313,10 @@ def main(argv):
         at = arguments.index("--out")
         out = arguments[at + 1]
         del arguments[at:at + 2]
-    names = arguments or list(EFFECTS)
+    names = arguments or list(EFFECTS) + list(DRIVE)
     os.makedirs(out, exist_ok=True)
     for name in names:
-        data = finished(EFFECTS[name]())
+        data = drive_frames(name) if name in DRIVE else finished(EFFECTS[name]())
         path = os.path.join(out, name + ".wav")
         with wave.open(path, "wb") as f:
             f.setnchannels(1)

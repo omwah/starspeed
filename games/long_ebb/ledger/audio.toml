@@ -79,6 +79,42 @@ sha256 = "fbfeff42cefccf5f92513d83273d14654f56249acb5a4b700a0334d33d7c9091"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/drive_spin_up.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_spin_up"
+inputs = []
+seed = 61
+sha256 = "6a66f1ed5aa277d214004c33148b82fb1523f602d7c5a52af8be7aa31542a334"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_loop.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_loop"
+inputs = []
+seed = 61
+sha256 = "5e4d4ddaac8bd656a16d8791a54287c9312371338cbfc45e066e48a89490c6d6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_spin_down.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_spin_down"
+inputs = []
+seed = 61
+sha256 = "306994dd2b96f3c879a40d5ad4d76e181c14f03afda2ef8ca2924b994a94be21"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_run.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_run"
+inputs = []
+seed = 61
+sha256 = "47655a2ef9ed6425958343dba49c5df6e3ea73fbcf8e36e1c90384029c4cc227"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/ebb.wav"
 generator = "tools/tune.py"
 command = "python3 tools/tune.py --render"

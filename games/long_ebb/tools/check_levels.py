@@ -3,14 +3,27 @@
 
     python3 tools/check_levels.py [--table] [directory]
 
-For each file: length, peak and mean level (RMS) in dB of full scale, the loudest 50 ms,
-frames at full scale, silence at the start and at the end (below -60 dB), the centre of
-its spectrum, and its first and last frames. It fails if a file is not 22,050 Hz mono
-16 bit, is clipped, starts or ends off zero (a click), has silence around it, or sits at
-the wrong level: effects peak at -6 dB, the tune at -12 dB, and no effect is quieter in
-its loudest moment than the tune is in its. `--table` prints the table of the notes
-file. Needs numpy.
+For each file: length, peak and mean level (RMS) in dB of full scale, the mean level as the
+ear weighs it (A-weighted), the loudest 50 ms, frames at full scale, silence at the start
+and at the end (below -60 dB), the centre of its spectrum, and its first and last frames.
+It fails if a file is not 22,050 Hz mono 16 bit, is clipped, starts or ends off zero (a
+click), has silence around it, or sits at the wrong level: effects peak at -6 dB, the tune
+at -12 dB, and no effect is quieter in its loudest moment than the tune is in its. (The
+drive's four sounds share one gain: the loudest of them peaks at -6 dB and none of the
+others more than 3 dB below it.)
+
+The drive's sounds join one another, so an end that is a join is not held to zero: it is
+checked against what follows it instead (the loop's end against its own start, the spin-up's
+end against the loop's start, the loop's end against the spin-down's start). A join passes
+if the step across it, and the change of step, are no larger than the largest inside the
+loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
+spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
+where the loop starts in it.
+
+`--table` prints the table of the notes file. Needs numpy (a run without it exits 77, which
+ctest reads as skipped, and so does a run on Git LFS pointers that have not been fetched).
 """
+import json
 import math
 import os
 import sys
@@ -18,10 +31,16 @@ import sys
 sys.dont_write_bytecode = True
 import wave
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    print("numpy is not installed: skipped", file=sys.stderr)
+    sys.exit(77)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIR = os.path.join(HERE, "..", "audio")
+CUES = os.path.join(HERE, "cues.fragment.json")
+POINTER = b"version https://git-lfs"
 
 RATE = 22050
 TUNES = {"ebb.wav"}
@@ -35,9 +54,29 @@ MOST_EDGE = 0.01             # the first and last frames, of full scale
 EFFECT_LOUDEST_DB = (-22.0, -8.0)   # where an effect's loudest 50 ms may lie
 WINDOW = RATE // 20
 
+# The drive's sounds. An end that is a join (what is played next, without a gap) is not held to
+# zero; LENGTHS are the bounds in seconds; JOINS are (the file that ends, the file that follows).
+UP, LOOP, DOWN, RUN = ("drive_spin_up.wav", "drive_loop.wav", "drive_spin_down.wav",
+                       "drive_run.wav")
+OPEN_START = {LOOP, DOWN}
+OPEN_END = {UP, LOOP, RUN}
+LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0)}
+JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
+RUN_CUE = "effect.drive.run"
+SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
+SHARED_BELOW_DB = 3.0                 # and none of the others more than this below it
+
 
 def db(value):
     return 20.0 * math.log10(value) if value > 0.0 else -200.0
+
+
+def a_weight(frequencies):
+    """The A-weighting's gain (as a share of power) at each frequency."""
+    f2 = frequencies.astype(float) ** 2
+    gain = (12194.0 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2))
+                                       * (f2 + 12194.0 ** 2))
+    return (gain * 10.0 ** (2.0 / 20.0)) ** 2
 
 
 def measure(path):
@@ -56,11 +95,14 @@ def measure(path):
     loudest = np.max(squares[window:] - squares[:-window]) / window
     spectrum = np.abs(np.fft.rfft(x)) ** 2
     frequencies = np.fft.rfftfreq(len(x), 1.0 / form[0])
+    weighed = np.sum(spectrum * a_weight(frequencies)) / np.sum(spectrum) * float(np.mean(x * x))
     return {
         "form": form,
+        "frames": x,
         "seconds": len(x) / form[0],
         "peak_db": db(float(np.max(np.abs(x)))),
         "rms_db": db(math.sqrt(float(np.mean(x * x)))),
+        "weighed_db": db(math.sqrt(float(weighed))),
         "loudest_db": db(math.sqrt(float(loudest))),
         "clipped": int(np.sum((frames >= 32767) | (frames <= -32768))),
         "lead_ms": 1000.0 * (loud[0] if len(loud) else len(x)) / form[0],
@@ -78,14 +120,22 @@ def faults_of(name, m):
         return [f"{name}: is {m['form']}, not {RATE} Hz mono 16 bit"]
     tune = name in TUNES
     wanted = TUNE_PEAK_DB if tune else EFFECT_PEAK_DB
-    if abs(m["peak_db"] - wanted) > PEAK_TOLERANCE_DB:
+    if name in SHARED_GAIN:
+        if not wanted - SHARED_BELOW_DB <= m["peak_db"] <= wanted + PEAK_TOLERANCE_DB:
+            faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not within "
+                          f"{SHARED_BELOW_DB:.0f} dB below {wanted:.0f}")
+    elif abs(m["peak_db"] - wanted) > PEAK_TOLERANCE_DB:
         faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not {wanted:.0f}")
     if m["clipped"]:
         faults.append(f"{name}: {m['clipped']} frames at full scale")
-    if abs(m["first"]) > MOST_EDGE or abs(m["last"]) > MOST_EDGE:
+    if (name not in OPEN_START and abs(m["first"]) > MOST_EDGE) \
+            or (name not in OPEN_END and abs(m["last"]) > MOST_EDGE):
         faults.append(f"{name}: starts at {m['first']:.4f} and ends at {m['last']:.4f}")
     if abs(m["mean"]) > 0.002:
         faults.append(f"{name}: its mean is {m['mean']:.4f}, off zero")
+    if name in LENGTHS and not LENGTHS[name][0] <= m["seconds"] <= LENGTHS[name][1]:
+        faults.append(f"{name}: lasts {m['seconds']:.3f} s, outside {LENGTHS[name][0]} to "
+                      f"{LENGTHS[name][1]}")
     if not tune:
         if m["lead_ms"] > MOST_LEAD_MS:
             faults.append(f"{name}: {m['lead_ms']:.1f} ms of silence before it")
@@ -98,6 +148,55 @@ def faults_of(name, m):
     return faults
 
 
+def join_of(before, after, loop):
+    """The step across a join and the change of step there, each as a share of the largest
+    inside the loop (1 or less: the join cannot be told from the loop's own frames)."""
+    most_step = float(np.max(np.abs(np.diff(loop))))
+    most_bend = float(np.max(np.abs(np.diff(loop, 2))))
+    across = np.concatenate((before[-2:], after[:2]))
+    step = abs(across[2] - across[1]) / most_step
+    bend = float(np.max(np.abs(np.diff(across, 2)))) / most_bend
+    return step, bend
+
+
+def drive_faults(measured, cues_path):
+    """The joins of the drive's sounds, the file that holds two of them, and its cue."""
+    faults = []
+    have = {name for name in (UP, LOOP, DOWN, RUN) if "frames" in measured.get(name, {})}
+    if not have:
+        return faults, []
+    for name in (UP, LOOP, DOWN, RUN):
+        if name not in have:
+            faults.append(f"{name}: is missing, and the drive's other sounds are here")
+    if faults:
+        return faults, []
+    frames = {name: measured[name]["frames"] for name in have}
+    loudest = max(measured[name]["peak_db"] for name in have)
+    if abs(loudest - EFFECT_PEAK_DB) > PEAK_TOLERANCE_DB:
+        faults.append(f"the drive's sounds: the loudest peaks at {loudest:.2f} dB, not "
+                      f"{EFFECT_PEAK_DB:.0f}")
+    joins = []
+    for before, after in JOINS:
+        step, bend = join_of(frames[before], frames[after], frames[LOOP])
+        joins.append((before, after, step, bend))
+        if step > 1.0 or bend > 1.0:
+            faults.append(f"{before} into {after}: a step of {step:.2f} and a change of step of "
+                          f"{bend:.2f} of the largest inside the loop")
+    if not np.array_equal(frames[RUN], np.concatenate((frames[UP], frames[LOOP]))):
+        faults.append(f"{RUN}: is not {UP} followed by {LOOP}")
+    start_ms = len(frames[UP]) * 1000.0 / RATE
+    if start_ms != int(start_ms):
+        faults.append(f"{UP}: its length, {start_ms} ms, is not a whole number of ms")
+    if cues_path:
+        with open(cues_path, encoding="utf-8") as f:
+            cue = json.load(f)["cues"].get(RUN_CUE)
+        source = cue["sources"][0] if cue else {}
+        if source.get("recording") != "audio/" + RUN or not source.get("loop") \
+                or source.get("loop_start_ms") != start_ms:
+            faults.append(f"cues: {RUN_CUE} does not loop audio/{RUN} from {start_ms:.0f} ms")
+    return faults, joins
+
+
 def main(argv):
     arguments = [a for a in argv[1:] if a != "--table"]
     table = "--table" in argv
@@ -106,6 +205,11 @@ def main(argv):
     if not names:
         print("no recordings found", file=sys.stderr)
         return 1
+    for name in names:
+        with open(os.path.join(directory, name), "rb") as f:
+            if f.read(len(POINTER)) == POINTER:
+                print(f"{name}: a Git LFS pointer (run `git lfs pull`): skipped", file=sys.stderr)
+                return 77
     measured = {name: measure(os.path.join(directory, name)) for name in names}
     faults = []
     for name in names:
@@ -115,22 +219,33 @@ def main(argv):
         for name in effects:
             if measured[name]["loudest_db"] < measured[tune]["loudest_db"]:
                 faults.append(f"{name}: quieter at its loudest than {tune} at its loudest")
+    more, joins = drive_faults(measured, None if arguments else CUES)
+    faults += more
     if table:
-        print("| File | Length s | Peak dB | RMS dB | Loudest 50 ms dB | Clipped | "
+        print("| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | "
               "Silence before ms | Silence after ms | Centre Hz | First | Last |")
-        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name in names:
         m = measured[name]
         if "seconds" not in m:
             continue
         cells = (name, f"{m['seconds']:.3f}", f"{m['peak_db']:.2f}", f"{m['rms_db']:.1f}",
-                 f"{m['loudest_db']:.1f}", str(m["clipped"]), f"{m['lead_ms']:.1f}",
-                 f"{m['trail_ms']:.1f}", f"{m['centroid_hz']:.0f}", f"{m['first']:.4f}",
-                 f"{m['last']:.4f}")
+                 f"{m['weighed_db']:.1f}", f"{m['loudest_db']:.1f}", str(m["clipped"]),
+                 f"{m['lead_ms']:.1f}", f"{m['trail_ms']:.1f}", f"{m['centroid_hz']:.0f}",
+                 f"{m['first']:.4f}", f"{m['last']:.4f}")
         if table:
             print("| " + " | ".join(cells) + " |")
         else:
             print("  ".join(cells))
+    if table and joins:
+        print()
+        print("| Join | Step | Change of step |")
+        print("|---|---|---|")
+    for before, after, step, bend in joins:
+        if table:
+            print(f"| {before} into {after} | {step:.2f} | {bend:.2f} |")
+        else:
+            print(f"{before} into {after}: step {step:.2f}, change of step {bend:.2f}")
     for fault in faults:
         print("FAULT: " + fault, file=sys.stderr)
     if not faults and not table:

@@ -114,6 +114,7 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
 | `hit_taken.wav` | `effect.cockpit.system_damaged` | the same, and also `effect.cockpit.hit` (a little quieter) |
 | `launch.wav`, `menu_confirm.wav` | `effect.cockpit.launch`, `effect.ui.confirm` | the same |
+| `drive_run.wav`, `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav` | `effect.drive.run`, `effect.drive.spin_up`, `effect.drive.loop`, `effect.drive.spin_down` | the same: the program does not ask for them yet (see *The drive* in the [sound notes](tools/audio.md)) |
 | `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |
 
 `numbers` in `cues.json` are the program's own sound numbers (5 launch, 6 main gun, 9 explosion, 10 hit, 15 system

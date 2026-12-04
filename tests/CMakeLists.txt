@@ -118,6 +118,15 @@ if(UNIX)
   set_tests_properties(long_ebb.compass_pictures PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+# The Long Ebb's recordings: each of the pack's form, not clipped, at its level and starting and ending on
+# zero, and the drive's sounds within their lengths and joining one another (the loop's end and its start
+# among them) with no step larger than those inside the loop. Needs python3 with numpy; skipped without
+# numpy and while the recordings are LFS pointers.
+if(UNIX)
+  add_test(NAME long_ebb.sound_levels COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_levels.py)
+  set_tests_properties(long_ebb.sound_levels PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 # The wide world's tables are what the script that computes them writes (needs python3).
 if(UNIX)
   add_test(NAME wide_tables_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/tools/wide_tables.py --check)

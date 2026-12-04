@@ -7,20 +7,22 @@ sampled or taken from elsewhere. All of it is CC0 1.0. The files and their hashe
 
 From this game's directory:
 
-    python3 tools/sfx.py                  # audio/<effect>.wav, the nine effects (or name the ones wanted)
+    python3 tools/sfx.py                  # audio/<effect>.wav, the nine effects and the drive's four sounds
+                                          # (or name the ones wanted)
     python3 tools/bank.py                 # music/ebb.sf2
     python3 tools/tune.py                 # music/ebb.mid
     python3 tools/tune.py --render        # audio/ebb.wav
     python3 tools/tune.py --check         # the tune's rules and note counts
     python3 tools/bank.py --check         # the bank against a careful reader's rules
-    python3 tools/check_levels.py         # measures audio/*.wav and checks form and loudness
+    python3 tools/check_levels.py         # measures audio/*.wav and checks form, loudness and the drive's joins
     python3 tools/check_ledger_audio.py   # hashes, unlisted files, the cues fragment's paths
 
 `bank.py` and the MIDI file of `tune.py` need only Python's standard library; `sfx.py`, `tune.py --render` and
 `check_levels.py` need numpy. Each script writes the same bytes on every run (the noise is a mixing of the frame's
 number with a fixed seed, not a library's generator). Another machine's mathematics library could differ in a last
 bit of a sine; if a rebuilt file's hash differs there, compare by ear and by `check_levels.py` before trusting it.
-After changing an output, run `python3 tools/check_ledger_audio.py --update`.
+After changing an output, run `python3 tools/check_ledger_audio.py --update`. The test `long_ebb.sound_levels`
+runs `check_levels.py`.
 
 ## The effects (`audio/*.wav`, 22,050 Hz, mono, 16 bit, peak -6 dB)
 
@@ -35,9 +37,68 @@ After changing an output, run `python3 tools/check_ledger_audio.py --update`.
 | `menu_move.wav` | moving along a menu | one tick on E5 |
 | `menu_confirm.wav` | choosing | D5 then A5 |
 | `deal.wav` | a deal struck | D5 F5 A5 D6, struck in turn and left to ring |
+| `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav`, `drive_run.wav` | the drive | see *The drive* below (seed 61) |
 
 The pitched effects use notes of D dorian, the tune's key. Each effect has a 2 ms fade in and a 12 ms fade out, its
 mean taken off, and starts and ends on zero.
+
+## The drive (`audio/drive_*.wav`)
+
+A low hum that climbs to a steady note, the note itself, and its fall: warm and round, a drum's hum more than a
+beam. All of it is one voice, `drive_tone` in `sfx.py`: the note's eight partials (each weaker than the last), the
+octave below it, a second voice 7 cents sharp that makes the whole swell slowly, eight shallow swells of loudness
+to the loop, and a little noise about 900 Hz (seed 61).
+
+| File | Length | What it is |
+|---|---|---|
+| `drive_spin_up.wav` | 3.000 s (66,150 frames) | a soft drum stroke, then the pitch climbs from 49 Hz to 147 Hz (D3) in 2.58 s, fast at first, wavering by up to 1.2 per cent; the upper partials come in and the swells quicken from 2.2 to 4.9 a second and grow shallow; the last 0.42 s is the steady note |
+| `drive_loop.wav` | 1.633 s (36,000 frames) | the steady note: 240 cycles of 150 frames, with a whole number of cycles of everything in it, so its end runs into its start |
+| `drive_spin_down.wav` | 1.800 s (39,690 frames) | the pitch falls to 56 Hz, slowly at first; the upper partials go, the swells slow and deepen and the loudness falls to nothing |
+| `drive_run.wav` | 4.633 s (102,150 frames) | the spin-up and the loop in one file, to be looped from 3,000 ms: one cue then plays the whole of the drive's start and its steady note with no join to time |
+
+**The joins.** The spin-up's cycles and swells are counted back from its end, so the frame after its last is the
+loop's first; the spin-down starts as the loop's first frame. So the spin-up runs into the loop, the loop into
+itself and the loop's end into the spin-down with no step: `check_levels.py` measures each join against the largest
+step inside the loop. The four share one gain (the loudest, the loop, peaks at -6 dB), so there is no step of
+loudness either. The spin-up fades in over 2 ms and the spin-down ends on zero; the joined ends are not faded.
+
+**The loudness.** The files are at the effects' peak (-6 dB), but a held note is far louder in the mean than a
+short effect: the loop's RMS is -12.9 dB against -18 to -25 dB for the effects and -22.5 dB for the tune. Most of
+it is low, so as the ear weighs it (A-weighted) the loop is at -22.3 dB against the tune's -27.6 dB. The cues
+therefore play the drive at a volume of 0.5 (6 dB down): -18.9 dB RMS and -28.3 dB A-weighted, level with the tune
+at its cue's 0.9 (-28.5 dB A-weighted) and under every effect's loudest moment.
+
+### For the programmer: when each plays
+
+The cues are in `cues.json` under the game's own names. The program asks for none of them yet, so nothing is
+heard until they are wired; nothing in the program was changed for them.
+
+| Event | Ask for | What plays |
+|---|---|---|
+| the drive is started (the stars begin to streak) | `effect.drive.run` | `drive_run.wav`: the 3 s spin-up, then the loop from 3,000 ms until stopped |
+| the drive is running and the spin-up was not heard (a game loaded in the drive, or the sound switched on) | `effect.drive.loop` | `drive_loop.wav`, looping from its start |
+| the drive ends: the ship comes out at its destination (where the program asks for `effect.cockpit.drive_slowing`) | stop the voice of `effect.drive.run` (or `.loop`), and ask for `effect.drive.spin_down` in the same tick | `drive_spin_down.wav`, once |
+| the drive is refused (no fuel, a fight under way) | nothing of the drive's: no drive sound may start. The game has no sound for a refusal yet (`effect.ui.refused` is not in its cues) | |
+| the drive is cut short after it started | as the drive's end | |
+
+- **Stopping the loop.** The mixer can stop every recording (`control.stop`) but not one effect's voice, and a
+  looping effect is not stopped by anything else. Wiring needs a way to stop the voice a cue started (or a control
+  cue that stops the effects of a named cue). Until there is one, `effect.drive.run` must not be asked for: it
+  would never end.
+- **The join at the end.** The spin-down starts as the loop's first frame. Stopped at any other moment, the loop
+  and the spin-down differ by a part of a cycle; a cross-fade of 20 to 40 ms from the one to the other hides it.
+  Without a cross-fade the stop can click.
+- **A drive shorter than the spin-up.** The spin-up takes 3 s. If the drive ends before that, the same stop and
+  spin-down apply; the spin-down then starts higher than what was playing, which the cross-fade softens.
+- **`effect.drive.spin_up`** is the spin-up alone, once, for a program that would rather start the loop itself. The
+  loop must then start exactly 66,150 frames (at 22,050 Hz) after it, to the frame; a start timed by the game's
+  ticks will not do. `effect.drive.run` needs no such timing and is the one to use.
+- **Volume and priority.** All four cues have a volume of 0.5 and a priority of 5 (with the blow on the tug; only
+  the explosion is higher), so that a busy fight does not take the drive's voice. They must keep the same volume as
+  one another, or the joins step.
+- **To wire the end with no change to the program's code**, `tools/cues_merge.py` could give `effect.drive.spin_down`
+  the program's name `effect.cockpit.drive_slowing` in `RENAMES`. It is not done: a fall with no hum before it
+  has not been heard.
 
 ## The tune (`music/ebb.mid`, `audio/ebb.wav`)
 
@@ -76,20 +137,35 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 
 ## Measurements
 
-`python3 tools/check_levels.py --table`, on the committed files (dB of full scale; "silence" is below -60 dB):
+`python3 tools/check_levels.py --table`, on the committed files (dB of full scale; "silence" is below -60 dB;
+"A-weighted" is the RMS with each frequency weighed as the ear hears it):
 
-| File | Length s | Peak dB | RMS dB | Loudest 50 ms dB | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
-|---|---|---|---|---|---|---|---|---|---|---|
-| deal.wav | 1.000 | -6.00 | -19.5 | -13.8 | 0 | 0.2 | 11.9 | 888 | 0.0000 | 0.0000 |
-| ebb.wav | 69.984 | -12.00 | -22.5 | -18.2 | 0 | 0.3 | 306.3 | 414 | 0.0000 | 0.0000 |
-| explosion.wav | 1.600 | -6.00 | -23.9 | -13.9 | 0 | 0.4 | 7.1 | 1677 | 0.0000 | 0.0000 |
-| hail.wav | 0.420 | -6.00 | -18.2 | -12.3 | 0 | 0.1 | 13.4 | 1174 | 0.0000 | 0.0000 |
-| hit_given.wav | 0.220 | -6.00 | -24.2 | -18.1 | 0 | 0.0 | 8.0 | 2541 | 0.0000 | 0.0000 |
-| hit_taken.wav | 0.460 | -6.00 | -24.7 | -15.6 | 0 | 0.0 | 10.4 | 256 | 0.0000 | 0.0000 |
-| lance.wav | 0.340 | -6.00 | -21.4 | -14.1 | 0 | 0.2 | 5.2 | 1936 | 0.0000 | 0.0000 |
-| launch.wav | 0.800 | -6.00 | -20.3 | -15.4 | 0 | 0.9 | 5.7 | 2026 | 0.0000 | 0.0000 |
-| menu_confirm.wav | 0.220 | -6.00 | -18.7 | -14.2 | 0 | 0.1 | 10.4 | 797 | 0.0000 | 0.0000 |
-| menu_move.wav | 0.070 | -6.00 | -18.1 | -16.7 | 0 | 0.1 | 6.6 | 680 | 0.0000 | 0.0000 |
+| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| deal.wav | 1.000 | -6.00 | -19.5 | -20.2 | -13.8 | 0 | 0.2 | 11.9 | 888 | 0.0000 | 0.0000 |
+| drive_loop.wav | 1.633 | -6.00 | -12.9 | -22.3 | -11.5 | 0 | 0.0 | 0.0 | 208 | 0.0706 | 0.0107 |
+| drive_run.wav | 4.633 | -6.00 | -14.5 | -24.3 | -11.5 | 0 | 0.5 | 0.0 | 196 | 0.0000 | 0.0107 |
+| drive_spin_down.wav | 1.800 | -7.63 | -18.2 | -30.4 | -12.5 | 0 | 0.0 | 33.4 | 155 | 0.0706 | 0.0000 |
+| drive_spin_up.wav | 3.000 | -6.16 | -15.6 | -26.0 | -11.5 | 0 | 0.5 | 0.0 | 183 | 0.0000 | 0.0107 |
+| ebb.wav | 69.984 | -12.00 | -22.5 | -27.6 | -18.2 | 0 | 0.3 | 306.3 | 414 | 0.0000 | 0.0000 |
+| explosion.wav | 1.600 | -6.00 | -23.9 | -26.5 | -13.9 | 0 | 0.4 | 7.1 | 1677 | 0.0000 | 0.0000 |
+| hail.wav | 0.420 | -6.00 | -18.2 | -17.9 | -12.3 | 0 | 0.1 | 13.4 | 1174 | 0.0000 | 0.0000 |
+| hit_given.wav | 0.220 | -6.00 | -24.2 | -23.5 | -18.1 | 0 | 0.0 | 8.0 | 2541 | 0.0000 | 0.0000 |
+| hit_taken.wav | 0.460 | -6.00 | -24.7 | -32.7 | -15.6 | 0 | 0.0 | 10.4 | 256 | 0.0000 | 0.0000 |
+| lance.wav | 0.340 | -6.00 | -21.4 | -20.5 | -14.1 | 0 | 0.2 | 5.2 | 1936 | 0.0000 | 0.0000 |
+| launch.wav | 0.800 | -6.00 | -20.3 | -20.5 | -15.4 | 0 | 0.9 | 5.7 | 2026 | 0.0000 | 0.0000 |
+| menu_confirm.wav | 0.220 | -6.00 | -18.7 | -19.6 | -14.2 | 0 | 0.1 | 10.4 | 797 | 0.0000 | 0.0000 |
+| menu_move.wav | 0.070 | -6.00 | -18.1 | -19.7 | -16.7 | 0 | 0.1 | 6.6 | 680 | 0.0000 | 0.0000 |
+
+| Join | Step | Change of step |
+|---|---|---|
+| drive_loop.wav into drive_loop.wav | 0.87 | 0.19 |
+| drive_spin_up.wav into drive_loop.wav | 0.87 | 0.19 |
+| drive_loop.wav into drive_spin_down.wav | 0.87 | 0.19 |
+| drive_run.wav into drive_loop.wav | 0.87 | 0.19 |
+
+A join's step and change of step are shares of the largest inside the loop: 1 or less cannot be told from the
+loop's own frames.
 
 The MIDI file played on the bank, measured when these files were made:
 
@@ -114,13 +190,19 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   the tug), `effect.fight.hit_given`, `effect.fight.explosion`, `effect.cockpit.launch`, `effect.fight.hail`,
   `effect.ui.move`, `effect.ui.confirm`, `effect.trade.deal`. The menu sounds are turned down (0.4 and 0.6) since
   they come often; the explosion and the blow on the tug have the highest priority.
+- The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`,
+  `effect.drive.loop` (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
 - `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
   this game's own choice; fight code may as well ask by name.
 
 ## Choices made here
 
 - Effect file names: `lance`, `hit_taken`, `hit_given`, `explosion`, `launch`, `hail`, `menu_move`, `menu_confirm`,
-  `deal`.
+  `deal`, and `drive_spin_up`, `drive_loop`, `drive_spin_down`, `drive_run`.
+- The drive's note is 147 Hz, not D3's 146.83 Hz (1.9 cents sharp), so that a cycle is 150 whole frames and the
+  loop needs no cross-fade.
+- `drive_run.wav` repeats the other two files' frames (204 kB): the mixer has no way to start one recording at
+  the frame another ends, and a loop start within one file does that.
 - `audio/ebb.wav` is 22,050 Hz mono like the effects (3.1 MB), not stereo at 44,100 Hz (12 MB).
 - Three time, not four: 48 bars in about 70 s is 1.46 s a bar, which is slow with one chord a bar and three beats.
 - The ledger check is `tools/check_ledger_audio.py`, named for its area so that it does not collide with another
@@ -133,3 +215,7 @@ buzzing, and that the glass does not click at each note's start; that the tune h
 its join is not felt as a stumble; that the middle voice's off-beat figure does not turn it into a waltz; that the
 lance is not shrill when fired many times a second; that the blow on the tug can be heard on small speakers (most
 of its energy is below 300 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
+Of the drive: that it is warm and not a buzz, that its rise reads as a drive spinning up and the drum stroke at
+its start is not a thump too many, that the loop's slow swell (once in 1.6 s) is not felt as a repeat over a long
+journey, that it can be heard on small speakers (most of it is below 300 Hz), and that 0.5 is the right volume
+beside the fight's sounds.
