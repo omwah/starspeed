@@ -44,6 +44,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -862,6 +863,9 @@ public:
     const flight::dust& ship_dust() const { return dust_; }
     /// How many game frames the fight has run.
     int frames() const { return frames_; }
+    /// How far the picture is moved now by a blow in the wide world, in pixels to the right and
+    /// down ((0, 0): not moved).
+    std::pair<int, int> impact_shake_offset() const;
     /// The ship of the original games, as the fight holds it. A ship of another shape has none:
     /// asking for it throws `std::logic_error` (ask `ship_model`).
     const combat::ship_systems& ship() const {
@@ -952,6 +956,17 @@ private:
     int engines_ = -1; ///< what `apply_engines` last gave
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
+    /// A blow of the wide world: the shake it starts (never one that is weaker than what is left
+    /// of the one under way) and the sound of a scrape.
+    void take_impact(int bits, const combat::impact* blow);
+    /// What is left of the shake a blow in the wide world gave: `left` frames of `total`, from
+    /// an amplitude of `amplitude` pixels; the signs follow the side the blow came from and `step`
+    /// counts the frames so that the pattern moves on without any random number.
+    struct impact_shake {
+        int left = 0, total = 0, amplitude = 0, step = 0, sign_x = 1, sign_y = 1;
+    };
+    impact_shake impact_shake_;
+    int scrape_gap_ = 0; ///< frames until a scrape may sound again
     void draw_radar(render::renderer& r, int eye, int x0, int y0);
     void refresh_lights();
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the

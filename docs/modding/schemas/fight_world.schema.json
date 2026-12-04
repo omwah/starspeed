@@ -31,11 +31,11 @@
     "debris_model": {"description": "The model of a spark.", "type": "integer", "minimum": 0, "maximum": 127, "default": 5},
     "bump_sound": {"description": "The sound of a bump (-1: none).", "type": "integer", "minimum": -1, "maximum": 255, "default": 10},
     "heavy_sound": {"description": "The sound of a bump whose impulse is above `heavy_impulse` (-1: the bump's own sound).", "type": "integer", "minimum": -1, "maximum": 255, "default": -1},
-    "scrape_sound": {"description": "Read, not used yet: the sound of a scrape (-1: none).", "type": "integer", "minimum": -1, "maximum": 255, "default": -1},
+    "scrape_sound": {"description": "The sound of a scrape, at most once in eight frames while it lasts (-1: none).", "type": "integer", "minimum": -1, "maximum": 255, "default": -1},
     "heavy_impulse": {"description": "The impulse above which a bump is heavy.", "type": "integer", "minimum": 0, "maximum": 1000000000, "default": 0},
-    "shake_least": {"description": "Read, not used yet: the least a bump shakes the picture. Not above `shake_most`.", "type": "integer", "minimum": 0, "maximum": 255, "default": 4},
-    "shake_most": {"description": "Read, not used yet: the most a bump shakes the picture.", "type": "integer", "minimum": 0, "maximum": 255, "default": 24},
-    "shake_frames": {"description": "Read, not used yet: how many frames a shake lasts.", "type": "integer", "minimum": 0, "maximum": 100, "default": 8}
+    "shake_least": {"description": "The amplitude in pixels of the shake of the lightest blow. Not above `shake_most`.", "type": "integer", "minimum": 0, "maximum": 255, "default": 4},
+    "shake_most": {"description": "The amplitude in pixels of the shake of the hardest blow.", "type": "integer", "minimum": 0, "maximum": 255, "default": 24},
+    "shake_frames": {"description": "How many frames a shake lasts (0: a blow does not shake the picture).", "type": "integer", "minimum": 0, "maximum": 100, "default": 8}
   },
   "additionalProperties": false
 }

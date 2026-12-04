@@ -123,6 +123,10 @@ public:
     /// The whole screen read from `pixels` further on, as a run of memory: the end of a row is the
     /// start of the next, and the last row runs out into black.
     static void shake(render::renderer& r, const core::layout_space& space, int pixels);
+    /// The whole screen moved by (`dx`, `dy`) pixels, either way and on both axes: what is
+    /// pushed off one edge is lost and the strip that is left open on the other is black. Only
+    /// the wide world's blows use it; the original games' shake is `shake`.
+    static void shake2d(render::renderer& r, const core::layout_space& space, int dx, int dy);
 
 private:
     void put(const content::image& from, int cut_x, int cut_y, int w, int h, int x, int y,

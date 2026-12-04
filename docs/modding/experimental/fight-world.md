@@ -122,9 +122,25 @@ would be without the keys.
 A scrape is a sliding contact faster than `scrape_speed`: the `impact` event then has bit 8 set (and the body's last
 bump says so). A pack's sound for it is `scrape_sound`.
 
-These are read and kept, but nothing uses them yet (they are for the picture's shake and for the sound of a scrape,
-which come later): `scrape_sound` (-1 to 255, -1), `shake_least` (0 to 255, 4), `shake_most` (0 to 255, 24) and
-`shake_frames` (0 to 100, 8).
+A scrape (two hulls sliding along each other) plays `scrape_sound` at most once in eight frames while it lasts (-1:
+none).
+
+What a blow does to the picture, when the player's ship or craft is struck:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `shake_least` | the amplitude of the shake of the lightest blow, in pixels of the screen's space | 0 to 255 | 4 |
+| `shake_most` | the amplitude of the shake of the hardest blow, in pixels (not below `shake_least`) | 0 to 255 | 24 |
+| `shake_frames` | how many frames a shake lasts (0: a blow does not shake the picture, and the original games' shake along the rows is kept for rams and bumps) | 0 to 100 | 8 |
+
+The whole screen moves, on both axes, by an amplitude of `shake_least + (shake_most - shake_least) * strength / 255`
+pixels, where the strength is the closing speed over twice `damage_ref_speed` (at most 255). The amplitude falls in a
+straight line to nothing over `shake_frames` frames. The picture goes to and fro on each axis by a fixed pattern
+counted in frames (the two axes have different beats, so it does not run along a line); the first jolt goes away from
+the blow, to the left of a blow from the right and down from a blow from above. A harder blow replaces a weaker shake
+under way, a weaker one does not cut a harder one short. A scrape alone only makes its sound. The edge the picture
+leaves open is black. A ram's cost is shown by the panels and the hull bar, as before, and the shake is not repeated by
+the hit.
 
 ## How contacts resolve
 

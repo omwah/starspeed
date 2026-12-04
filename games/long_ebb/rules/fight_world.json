@@ -18,5 +18,12 @@
  "debris_most": 4,
  "debris_life": 8,
  "debris_speed": 120,
- "debris_model": 5
+ "debris_model": 5,
+ "bump_sound": 10,
+ "heavy_sound": 15,
+ "heavy_impulse": 8000000,
+ "scrape_sound": -1,
+ "shake_least": 2,
+ "shake_most": 7,
+ "shake_frames": 7
 }

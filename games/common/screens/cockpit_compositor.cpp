@@ -386,4 +386,21 @@ void cockpit_compositor::shake(render::renderer& r, const core::layout_space& sp
     r.destroy_page(scratch);
 }
 
+void cockpit_compositor::shake2d(render::renderer& r, const core::layout_space& space, int dx,
+                                 int dy) {
+    const int w = space.width, h = space.height;
+    if (dx == 0 && dy == 0)
+        return;
+    // The part of the screen that stays on it after the move, read from where it was.
+    const int from_x = std::max(0, -dx), to_x = std::min(w, w - dx);
+    const int from_y = std::max(0, -dy), to_y = std::min(h, h - dy);
+    const auto scratch = r.create_page();
+    r.copy_rect({}, 0, 0, w, h, {scratch}, 0, 0);
+    r.fill_rect({}, {0, render::color_op::replace}, {0, 0, w, h});
+    if (from_x < to_x && from_y < to_y)
+        r.copy_rect({scratch}, from_x, from_y, to_x - from_x, to_y - from_y, {}, from_x + dx,
+                    from_y + dy);
+    r.destroy_page(scratch);
+}
+
 } // namespace starspeed::games::screens

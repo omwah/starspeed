@@ -7,6 +7,8 @@
 // palette a ramp.
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
+#include "engine/audio/cue_map.h"
+#include "engine/audio/sound_driver.h"
 #include "formats/original/model.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
@@ -19,8 +21,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -113,7 +117,8 @@ struct flown {
     std::unique_ptr<ui::screen_context> ctx;
 
     explicit flown(std::vector<place> places, int sky_stars = 300, int dust = 64,
-                   int drive_frames = 0, bool is_wide = true, bool models = true) {
+                   int drive_frames = 0, bool is_wide = true, bool models = true,
+                   const fight_world& numbers = {}) {
         layout = screens::original_cockpit_layout();
         layout.sky.stars = sky_stars;
         layout.sky.seed = 7;
@@ -129,6 +134,7 @@ struct flown {
                                                                   : formats::model_catalog{});
         a.species = std::make_shared<sentries>(std::move(places));
         a.approach = true;
+        a.world_numbers = numbers;
         if (is_wide)
             a.world_numbers.world = fight_world::kind::wide;
         a.drive_frames = drive_frames;
@@ -140,6 +146,22 @@ struct flown {
         r = std::make_unique<render::indexed_renderer>(layout.space);
         input = std::make_unique<input::input_state>(bindings);
         ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);
+    }
+    /// What the screen asks the sound driver to play (effect numbers, in order) once `listen` is
+    /// called.
+    struct note_driver final : audio::sound_driver {
+        void play(int effect, int) override { heard.push_back(effect); }
+        void stop() override {}
+        void tick() override {}
+        std::vector<int> heard;
+    };
+    note_driver driver;
+    std::unique_ptr<audio::cue_map> cues;
+    std::unique_ptr<audio::cue_player> player;
+    void listen() {
+        cues = std::make_unique<audio::cue_map>(audio::cue_map::parse(R"({"cues": {}})").value());
+        player = std::make_unique<audio::cue_player>(*cues, driver);
+        ctx->sound = player.get();
     }
     /// Runs `n` frames, drawing each.
     void frames(int n) {
@@ -428,4 +450,144 @@ TEST(fight_world_picture, the_sky_turns_against_the_ship) {
     }
     EXPECT_GT(shifted[0], 0) << "a left turn moves the sky to the right";
     EXPECT_LT(shifted[1], 0) << "a right turn moves it to the left";
+}
+
+namespace {
+
+/// The numbers of a game that shakes on a blow: 2 to 10 pixels over 8 frames, a bump sound of 10, a
+/// heavy one of 15 above an impulse of a million, and a scrape sound of 11.
+fight_world shaking_numbers() {
+    fight_world n;
+    n.shake_least = 2, n.shake_most = 10, n.shake_frames = 8;
+    n.bump_sound = 10, n.heavy_sound = 15, n.heavy_impulse = 1000000, n.scrape_sound = 11;
+    n.bump_rest_frames = 30;
+    return n;
+}
+
+/// What a ship sent at the player's ship did to the picture: how it was moved in each of the frames
+/// of the shake, the sounds asked for and a hash of every picture.
+struct blow {
+    std::vector<std::pair<int, int>> offsets;
+    std::vector<int> heard;
+    std::vector<std::uint64_t> pictures;
+};
+blow ram_with(int closing, const fight_world& numbers) {
+    flown f({{0, 300, 0}}, 60, 0, 0, true, true, numbers);
+    f.listen();
+    f.frames(2);
+    f.world().bodies[2].drift = {0, -closing, 0};
+    blow out;
+    bool begun = false;
+    const screens::cockpit_rect all{0, 0, f.layout.space.width, f.layout.space.height};
+    // (A frame of the fight is four updates; the offset is noted once for each.)
+    int last_frame = f.screen->frames();
+    for (int i = 0; i < 200; ++i) {
+        f.frames(1);
+        out.pictures.push_back(hash_of(f.picture(), all));
+        if (f.screen->frames() == last_frame)
+            continue;
+        last_frame = f.screen->frames();
+        const auto off = f.screen->impact_shake_offset();
+        begun = begun || off.first != 0 || off.second != 0;
+        if (begun && (off.first != 0 || off.second != 0))
+            out.offsets.push_back(off);
+    }
+    out.heard = f.driver.heard;
+    return out;
+}
+
+int largest(const blow& b) {
+    int most = 0;
+    for (const auto& [x, y] : b.offsets)
+        most = std::max({most, std::abs(x), std::abs(y)});
+    return most;
+}
+
+} // namespace
+
+TEST(fight_world_picture, a_ram_shakes_the_picture_on_both_axes_and_it_ends_within_its_frames) {
+    const auto b = ram_with(24000, shaking_numbers());
+    ASSERT_FALSE(b.offsets.empty()) << "the ram shook nothing";
+    EXPECT_LE(b.offsets.size(), 8u);
+    bool x_moved = false, y_moved = false;
+    for (const auto& [x, y] : b.offsets)
+        x_moved = x_moved || x != 0, y_moved = y_moved || y != 0;
+    EXPECT_TRUE(x_moved);
+    EXPECT_TRUE(y_moved);
+    EXPECT_GE(largest(b), 6) << "a hard ram is near the most";
+    EXPECT_LE(largest(b), 10);
+    // It dies away: the last offset is smaller than the first.
+    EXPECT_LT(std::abs(b.offsets.back().first) + std::abs(b.offsets.back().second),
+              std::abs(b.offsets.front().first) + std::abs(b.offsets.front().second));
+}
+
+TEST(fight_world_picture, a_glance_shakes_less_than_a_ram) {
+    const auto ram = ram_with(24000, shaking_numbers());
+    const auto glance = ram_with(9000, shaking_numbers());
+    ASSERT_FALSE(glance.offsets.empty());
+    EXPECT_LT(largest(glance), largest(ram));
+    EXPECT_GE(largest(glance), 1);
+}
+
+TEST(fight_world_picture, the_shaken_picture_differs_from_the_still_one_and_comes_back) {
+    const auto b = ram_with(24000, shaking_numbers());
+    ASSERT_FALSE(b.pictures.empty());
+    // Once the shake is over the last pictures are the same one again, as nothing else moves.
+    EXPECT_EQ(b.pictures[b.pictures.size() - 1], b.pictures[b.pictures.size() - 2]);
+    EXPECT_NE(std::set<std::uint64_t>(b.pictures.begin(), b.pictures.end()).size(), 1u);
+}
+
+TEST(fight_world_picture, a_blow_shakes_by_the_same_pictures_every_time) {
+    const auto a = ram_with(24000, shaking_numbers());
+    const auto b = ram_with(24000, shaking_numbers());
+    EXPECT_EQ(a.pictures, b.pictures);
+    EXPECT_EQ(a.offsets, b.offsets);
+    EXPECT_EQ(a.heard, b.heard);
+}
+
+TEST(fight_world_picture, no_shake_frames_leave_the_picture_still) {
+    auto n = shaking_numbers();
+    n.shake_frames = 0;
+    EXPECT_TRUE(ram_with(24000, n).offsets.empty());
+}
+
+TEST(fight_world_picture, a_hard_ram_sounds_the_heavy_sound_and_a_light_one_the_bump_sound) {
+    const auto hard = ram_with(24000, shaking_numbers());
+    const auto light = ram_with(3000, shaking_numbers());
+    EXPECT_NE(std::find(hard.heard.begin(), hard.heard.end(), 15), hard.heard.end());
+    EXPECT_EQ(std::find(hard.heard.begin(), hard.heard.end(), 10), hard.heard.end());
+    EXPECT_NE(std::find(light.heard.begin(), light.heard.end(), 10), light.heard.end());
+    EXPECT_EQ(std::find(light.heard.begin(), light.heard.end(), 15), light.heard.end());
+}
+
+TEST(fight_world_picture, a_sound_of_minus_one_says_nothing) {
+    auto n = shaking_numbers();
+    n.bump_sound = -1, n.heavy_sound = -1, n.scrape_sound = -1;
+    for (const int closing : {24000, 3000}) {
+        const auto b = ram_with(closing, n);
+        for (const int s : b.heard)
+            EXPECT_TRUE(s != 10 && s != 15 && s != 11) << s;
+    }
+}
+
+TEST(fight_world_picture, a_scrape_sounds_at_most_every_eight_frames) {
+    // The fight is told of a hull rubbing along the player's ship at every update for many frames
+    // (a real scrape is over too soon to count), the way the world tells it.
+    flown f({}, 60, 0, 0, true, true, shaking_numbers());
+    f.listen();
+    f.frames(2);
+    std::vector<int> frames_of_sound;
+    for (int i = 0; i < 400; ++i) {
+        f.world().events.push_back({combat::event::kind::impact, 0x100});
+        const auto before = f.driver.heard.size();
+        f.frames(1);
+        for (auto k = before; k < f.driver.heard.size(); ++k)
+            if (f.driver.heard[k] == 11)
+                frames_of_sound.push_back(f.screen->frames());
+    }
+    ASSERT_GE(frames_of_sound.size(), 5u) << "a long scrape sounds more than once";
+    for (std::size_t k = 1; k < frames_of_sound.size(); ++k)
+        EXPECT_GE(frames_of_sound[k] - frames_of_sound[k - 1], 8);
+    EXPECT_TRUE(f.screen->impact_shake_offset() == std::make_pair(0, 0))
+        << "a scrape alone does not shake the picture";
 }
