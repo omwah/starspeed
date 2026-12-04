@@ -1,13 +1,21 @@
 // What a screen or a pilot reads of a fight through the interface: where things are and how they
 // move, how the eye of the ship sees a target, and that a frame works out what the enemy notices
 // by itself.
+#include "cockpit_test_assets.h"
+#include "core/rng.h"
 #include "games/common/combat/dos_fight.h"
+#include "games/common/combat/fight_hash.h"
 #include "games/common/combat/fight_sim.h"
+#include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/screens.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <memory>
 #include <numbers>
 #include <vector>
 
@@ -120,5 +128,33 @@ TEST(fight_sim_reads, a_frame_does_not_need_to_be_told_what_the_enemy_notices) {
         in.noticed.player_firing = true, in.noticed.may_dodge = true;
         left.step(in, &species);
         EXPECT_EQ(left.hash(), right.hash()) << "frame " << f;
+    }
+}
+
+TEST(fight_sim_reads, a_cockpit_holds_one_fight_that_sim_and_world_both_show) {
+    auto a = test::cockpit_assets(games::screens::original_cockpit_layout());
+    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    const auto font = test::block_font();
+    ui::theme theme;
+    input::bindings bindings = ui::default_bindings();
+    input::input_state input{bindings};
+    render::indexed_renderer r(games::screens::original_cockpit_layout().space);
+    ui::screen_context ctx{r, input, font, theme};
+    for (int i = 0; i < 30; ++i) {
+        (void)screen.update(ctx);
+        screen.draw(ctx);
+        const auto& world = screen.world();
+        const auto& sim = screen.sim();
+        ASSERT_EQ(sim.count(), world.count);
+        EXPECT_EQ(sim.viewpoint(), world.viewpoint);
+        EXPECT_EQ(sim.status().phase, world.phase);
+        for (int k = 0; k < world.count; ++k) {
+            const auto& o = world.objects[static_cast<std::size_t>(k)];
+            const auto s = sim.at(k);
+            EXPECT_EQ(s.x, o.x);
+            EXPECT_EQ(s.speed, o.speed);
+            EXPECT_EQ(s.state(), o.state());
+        }
+        EXPECT_EQ(sim.hash(), combat::hash_of(world));
     }
 }
