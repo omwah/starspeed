@@ -199,8 +199,10 @@ def title(src, game):
 # The light that stays lit in what rises at the end, for each outcome (ending_art.py renders such a
 # light in its BEACON colour when the ark is rendered alone): an entry outside the glow's range.
 ENDING_LIGHTS = {"winter": ramp("paint", 15), "cast": ramp("ice", 15), "fair": ramp("vellid", 15)}
-# The ramps each of the ending's scenes is kept to, so that each is of one light.
-ENDING_RAMPS = {"winter": ["grey", "steel", "warden", "ice", "paint", "glow"],
+# The ramps each of the ending's scenes is kept to, so that each is of one light. The wintering's has
+# no grey: its shadows are the Ebb's cold dark, and none of it is the black that is made clear (no
+# star shows through the ark or beside the dark the words stand on).
+ENDING_RAMPS = {"winter": ["steel", "warden", "ice", "paint", "glow"],
                 "cast": ["grey", "steel", "warden", "ice", "paint", "glow", "orrow"],
                 "fair": ["grey", "steel", "paint", "dust", "glow", "orrow", "signal"]}
 

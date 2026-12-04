@@ -377,7 +377,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "0b911b40abde2c17a6851424aac91694f6c528752101c927992e33fc41d3f0ee"
+sha256 = "2aa7e7c752085528a1f7d6731a202e1b0530101888ed2388f250512aadd1d1e3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -669,7 +669,7 @@ path = "pictures/ending.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair_sail,ending_cast_sail,ending_winter_sail tools/build && python3 tools/pictures.py tools/build . ending"
 inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "0ac10f6c0f1c0df84ec815b856660ef3d8e1a7c924fe711fa9f870aeb469e101"
+sha256 = "545c96e51262a8f01a9e08cf5e4585c43382c5a1bab2bfaedd23760a4d9e4af7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -980,7 +980,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_winter tools/build && python3 tools/pictures.py tools/build . ending_scene"
 inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1389
-sha256 = "a7416622001fedb6b0c5b531e7b8bbd14011c07cbc869478c8a1d641f86a7d1b"
+sha256 = "6dcb91b75c8fbea358ea4da2a8ed87e23061984abe238aac1918f9bf59147b42"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1196,7 +1196,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "ad57c6296d4c51b90a79640e0e6689058ff71cf779d459dea21582ab1aca89c1"
+sha256 = "cd1a4441707f7a3cebfb4334d5a3bdcb9bd4956ea4a866ee6fee9ee1d951b24a"
 licence = "MIT"
 
 [[file]]
@@ -1328,7 +1328,7 @@ licence = "MIT"
 [[file]]
 path = "tools/ending_art.py"
 generator = "hand-written"
-sha256 = "e00e7a336e6a4c9b54b970ca481886f6c9b60f574c478c91b90c06a4e91578ef"
+sha256 = "3f64c8db8c52a0a3e26e98dd0c2f18784b155b5ead2c2e2063513cb1ab40069d"
 licence = "MIT"
 
 [[file]]
@@ -1431,13 +1431,13 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "0c220340d4001573e494b262210a44a63dc4d1ccd3da02df1fac8a7b405ae6f9"
+sha256 = "c6a6a55b519267c1561f3208b6e676f034cb96b696bb13b417623c92ffd64482"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "23263f01093665fccc1004c974c26770f6181898cd354006ab7d72e5cbacb4e4"
+sha256 = "1f3f4bdfb4fb67f15c2ef8b17573bde7605eb2f02c9a447b4a4938f0f1381acb"
 licence = "MIT"
 
 [[file]]
@@ -1529,7 +1529,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/systems.py"
 generator = "hand-written"
-sha256 = "5cf2d2ad0299b2d2b2ac31b0b9a490c6f089d1707ab281974ec703d24f750d05"
+sha256 = "64e8a8ddf45bfdbd1c71574b49b800bcb5f404c5e3c9d567b6cc259bc561fdbd"
 licence = "MIT"
 
 [[file]]

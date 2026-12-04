@@ -6,8 +6,8 @@ all in code. rooms.py runs these (through views.py) under six names:
 `ending_<outcome>` is the outcome's scene, the ark before the Shoal's sky; `ending_<outcome>_sail` is
 the ark alone and clear around, from which pictures.py makes what rises at the end. The three are
 `fair` (the sail unfurled and full of her sun's light, the tug beside her), `cast` (the same sail
-seen from astern, going away under a cold sky, nobody by) and `winter` (the ark small and dark, the
-sail furled, one window lit).
+seen from astern, going away under a cold sky, nobody by) and `winter` (the ark lying still under
+the Ebb in a cold light, the sail furled, one window lit, the tug beside her with her drive out).
 
 Every frame is 1920 x 1080 and composed the same way: the ark stands in the right-hand third
 (`places.ENDING["sail"]` is the part of the frame she is kept inside), and the left is left to the
@@ -230,15 +230,23 @@ def cast(alone=False):
 
 
 def winter(alone=False):
-    """Wintering: the ark small and far in the dark, her sail furled, the wound open, one window lit."""
+    """Wintering: the Ebb come over the Shoal, the ark lying still in its cold light with her sail
+    furled, the wound open and one window lit, and the tug beside her with her drive out."""
+    sun_dir = (0.2, 1.0, 0.13)
     if alone:
         dark_sky()
     else:
-        # the Ebb is all the sky there is: cold folds with no star in them
-        B.world((0, 0, 0), 0.55, dust=pal("steel", 1), dust2=pal("warden", 2), scale=1.2, seed=5.0)
-    ark(stand(1540, 560, 44.0), 1.0, (R(6), R(-4), R(22)), sail=None, lit=None, mended=False, beacon=alone)
-    S.light_from((0.7, -0.4, 0.6), 1.1, pal("warden", 10), 0.05)
-    S.light_from((-0.6, -0.6, -0.3), 0.2, pal("steel", 8), 0.3)
+        # the last of the Shoal's dust and stars behind her, pale and cold, and the Ebb's front across it
+        S.sky(sun_dir, ("ice", (0, 1, 3, 6, 11)), S.c("steel", 1), S.c("steel", 3), S.c("warden", 4), 5.0, scale=1.5,
+              glow=0.4, wide=300.0, stars=5.0, strength=1.1, ebb=((-0.6, 1.0, -0.35), 0.665, 0.06),
+              murk=(S.c("steel", 0), S.c("steel", 2), S.c("steel", 4)))
+    ark(stand(1530, 600, 14.0), 1.0, (R(6), R(-4), R(22)), sail=None, lit=None, mended=False, beacon=alone)
+    if not alone:
+        tug = S.tug(stand(1290, 800, 8.0), 0.9, rot=(0, R(-26), R(43)), beam=2.5, burning=False)
+        S.no_shadow(tug)
+    S.light_from((-0.55, -0.7, 0.5), 5.0, pal("ice", 13), 0.03)  # the key: cold, from over the eye's left shoulder
+    S.light_from((0.35, 0.6, 0.75), 8.0, pal("ice", 15), 0.02)  # the rim: from behind her, along her back
+    S.light_from((0.3, -0.5, -0.8), 0.5, pal("warden", 10), 0.3)  # what comes back from the Ebb under her
     return shot(alone)
 
 

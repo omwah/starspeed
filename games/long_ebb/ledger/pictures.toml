@@ -142,7 +142,7 @@ path = "pictures/ending.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair_sail,ending_cast_sail,ending_winter_sail tools/build && python3 tools/pictures.py tools/build . ending"
 inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "0ac10f6c0f1c0df84ec815b856660ef3d8e1a7c924fe711fa9f870aeb469e101"
+sha256 = "545c96e51262a8f01a9e08cf5e4585c43382c5a1bab2bfaedd23760a4d9e4af7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -151,7 +151,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_winter tools/build && python3 tools/pictures.py tools/build . ending_scene"
 inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1389
-sha256 = "a7416622001fedb6b0c5b531e7b8bbd14011c07cbc869478c8a1d641f86a7d1b"
+sha256 = "6dcb91b75c8fbea358ea4da2a8ed87e23061984abe238aac1918f9bf59147b42"
 licence = "CC0-1.0"
 
 [[file]]

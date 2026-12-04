@@ -134,11 +134,12 @@ def new_tree(owner):
 
 
 def sky(sun_dir, sun, base, dust, dust2, seed, scale=1.5, glow=1.0, stars=1.0, strength=1.0, ebb=None,
-        wide=5.0):
+        wide=5.0, murk=None):
     """Folds of dust lit by the place's sun, stars behind them, and the Ebb. `sun` is (ramp, steps): five
     steps of one ramp of the palette, dark to light, that the haze round the sun runs through, so that
     the lit dust is of the sun's own colour and nothing between. `ebb` is (direction, edge, softness):
-    the sky goes cold and starless where it lies further that way than `edge`."""
+    the sky goes cold and starless where it lies further that way than `edge`, in the three colours of
+    `murk`, dark to light (None: the Ebb seen from far off, near black)."""
     w = bpy.data.worlds.new("sky")
     bpy.context.scene.world = w
     nt = new_tree(w)
@@ -171,8 +172,8 @@ def sky(sun_dir, sun, base, dust, dust2, seed, scale=1.5, glow=1.0, stars=1.0, s
         rolls = tex(nt, moved(nt, way, (seed * 2.1, 3.0, seed)), 1.3, 9.0, 0.66, 0.5)
         far = calc(nt, "ADD", dot(nt, way, unit(direction)), calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", rolls, 0.5), 0.42))
         under = step(nt, far, edge - soft, edge + soft)
-        murk = ramp(nt, tex(nt, moved(nt, way, (4.0, seed, 9.0)), 3.0, 8.0, 0.7, 2.0),
-                    [(0.3, c("steel", 0, 0.4)), (0.6, c("warden", 0)), (0.85, c("steel", 2))])
+        low, mid, high = murk or (c("steel", 0, 0.4), c("warden", 0), c("steel", 2))
+        murk = ramp(nt, tex(nt, moved(nt, way, (4.0, seed, 9.0)), 3.0, 8.0, 0.7, 2.0), [(0.3, low), (0.6, mid), (0.85, high)])
         col = blend(nt, under, col, murk)
         # the front of the tide: a pale cold lip where the dust piles up before it
         lip = calc(nt, "MULTIPLY", under, calc(nt, "SUBTRACT", 1.0, under))
@@ -656,8 +657,8 @@ def ark(at, size, rot=(0, 0, 0)):
     return gather(before, at, rot, size, "ark")
 
 
-def tug(at, size, rot=(0, 0, 0), beam=6.0):
-    """The Marrow, burning, her lamp thrown ahead of her along +x."""
+def tug(at, size, rot=(0, 0, 0), beam=6.0, burning=True):
+    """The Marrow, her lamp thrown ahead of her along +x; her drive lit and its wake behind her if `burning`."""
     paint = B.mat("tugpaint", pal("paint", 9), 0.55, wear=pal("steel", 6), wscale=6, wamount=0.55, grain=0.3, bump=0.2)
     steel = B.mat("tugsteel", pal("steel", 7), 0.4, 0.8)
     dark = B.mat("tugdark", pal("grey", 2), 0.8)
@@ -673,10 +674,12 @@ def tug(at, size, rot=(0, 0, 0), beam=6.0):
     B.ball((0.6, 0.56, 0.1), 0.07, B.glow("tugstar", pal("go", 6), 14.0), segs=10)
     for dy in (-0.32, 0, 0.32):
         B.cyl((-1.3, dy, 0), 0.2, 0.5, steel, rot=(0, R(90), 0), r2=0.1)
-        B.cyl((-1.56, dy, 0), 0.15, 0.04, B.glow("burn", pal("signal", 13), 12.0), rot=(0, R(90), 0))
-    s = B.lin(pal("signal", 12))
-    soft_tube([(-1.58, 0, 0), (-2.6, 0, 0), (-4.2, 0, 0)], [0.34, 0.22, 0.05],
-              [(0.0, (s[0], s[1], s[2], 0.85)), (1.0, (s[0], s[1], s[2], 0.0))], 3.0, 1.4, count=20, name="wake")
+        if burning:
+            B.cyl((-1.56, dy, 0), 0.15, 0.04, B.glow("burn", pal("signal", 13), 12.0), rot=(0, R(90), 0))
+    if burning:
+        s = B.lin(pal("signal", 12))
+        soft_tube([(-1.58, 0, 0), (-2.6, 0, 0), (-4.2, 0, 0)], [0.34, 0.22, 0.05],
+                  [(0.0, (s[0], s[1], s[2], 0.85)), (1.0, (s[0], s[1], s[2], 0.0))], 3.0, 1.4, count=20, name="wake")
     # the lamp on her nose and what it throws
     B.cyl((1.68, 0, -0.18), 0.13, 0.08, dark, rot=(0, R(90), 0), verts=16)
     B.cyl((1.73, 0, -0.18), 0.1, 0.03, B.glow("tuglamp", pal("glow", 30), 30.0), rot=(0, R(90), 0), verts=16)

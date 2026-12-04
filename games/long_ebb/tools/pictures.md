@@ -94,10 +94,11 @@ its sky, and `ending_<outcome>_sail` alone and clear around.
 |---|---|---|
 | `fair` (fair wind) | the sail spread and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* at her bow | the same ark; the glow turns gold |
 | `cast` (cast off) | the same sail from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
-| `winter` (wintering) | the ark small and far in the cold folds of the Ebb, her sail furled, the wound open, one window lit | the same; the glow turns near black, and the window stays lit |
+| `winter` (wintering) | the ark lying still as the Ebb comes over the last of the dust and stars, in a cold light from a veiled sun, her sail furled, the wound open, one window lit, the *Marrow* beside her with her drive out and her lamp on the hull | the same ark; the glow turns near black, and the window stays lit |
 
 `pictures.py ending_scene` lets each scene go dark to the left of the ark (between the columns `DARK` and `LIT`),
-keeps it to a few ramps (`ENDING_RAMPS`) and makes it clear where it is black. `pictures.py ending` cuts the ark
+keeps it to a few ramps (`ENDING_RAMPS`) and makes it clear where it is black (the wintering's has no grey ramp, so
+its dark is the Ebb's own and none of it is clear). `pictures.py ending` cuts the ark
 from each `_sail` render where the scene showed her (`SAIL`), so what rises stops exactly where she stood, and
 writes it in the glow's range alone, by lightness: the ending turns that range from black to the outcome's colour,
 so the ark is not seen as she rises, only the stars she hides, and then she comes up out of the dark in that colour.

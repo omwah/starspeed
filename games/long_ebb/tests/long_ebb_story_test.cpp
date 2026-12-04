@@ -861,11 +861,11 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
                 << "no treaty with the Orrow: the plain line";
         all[static_cast<std::size_t>(o.variant)] = seen;
     }
-    // Each outcome has its own scene and its own ark to rise: the wintering's ark is small and far
-    // in an all but empty sky, the cast off's is going away, and the fair wind's is near, its sail
-    // spread.
+    // Each outcome has its own scene and its own ark to rise: the wintering's ark has her sail
+    // furled under a sky the Ebb has filled, the cast off's is going away, and the fair wind's is
+    // near, its sail spread.
     EXPECT_LT(all[0].glow_units * 2, all[1].glow_units) << "the wintering's ark is the smallest";
     EXPECT_LT(all[1].glow_units, all[2].glow_units) << "the fair wind's is the largest";
-    EXPECT_LT(all[0].scene_units, all[1].scene_units) << "the wintering's scene is the emptiest";
+    EXPECT_GT(all[0].scene_units, all[1].scene_units) << "the wintering's scene has no clear part";
     EXPECT_NE(all[1].scene_units, all[2].scene_units);
 }
