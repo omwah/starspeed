@@ -19,6 +19,9 @@ struct sim_object {
     std::uint8_t category = 0, owner = 0, kind = 0, flash = 0, light = 0, weapons = 0;
     std::int8_t launch_type = -1;
     std::int32_t speed = 0, top_speed = 0, hull = 0, damage_taken = 0, radius = 0;
+    /// Where it is, where it was a frame ago and how far it went (whole units; the original's
+    /// 16-bit words widened).
+    std::int32_t x = 0, y = 0, z = 0, previous_x = 0, previous_y = 0, previous_z = 0, step = 0;
     std::int16_t target = -1;
     std::uint16_t heading = 0, pitch = 0, roll = 0; ///< 16-bit angles
     /// `category` and `owner` as the original keeps them in one word.
@@ -48,7 +51,9 @@ struct frame_input {
     int shield_front = 0, shield_back = 0;
     std::uint8_t fifth_group_third = 0;
     bool power = true; ///< the ship moves (the approach warns only a moving ship)
-    senses noticed;    ///< what the enemy ships notice of the main gun
+    /// Not read: `step` works out what the enemy ships notice of the main gun itself (from the
+    /// alarm and the shot of this frame).
+    senses noticed;
 };
 
 /// What the screen reads of the fight as a whole.
@@ -95,6 +100,9 @@ public:
     virtual int capacity() const = 0;
     virtual sim_object at(int index) const = 0;
     virtual sim_aim aim(int from, int to) const = 0;
+    /// As `aim`, but from where the eye of `from` is (the ship's centre for all but the player's
+    /// ship, whose layout may place the eye elsewhere).
+    virtual sim_aim aim_from_eye(int from, int to) const = 0;
     virtual world::sighting in_sight(int eye) const = 0;
     virtual int next_target(int current, const fight_traits& traits, int species) const = 0;
     virtual bool target_held(const fight_traits& traits, int species) const = 0;

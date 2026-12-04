@@ -24,6 +24,7 @@ public:
     int capacity() const override { return w_.capacity(); }
     sim_object at(int index) const override;
     sim_aim aim(int from, int to) const override;
+    sim_aim aim_from_eye(int from, int to) const override;
     world::sighting in_sight(int eye) const override { return w_.in_sight(eye); }
     int next_target(int current, const fight_traits& traits, int species) const override;
     bool target_held(const fight_traits& traits, int species) const override;

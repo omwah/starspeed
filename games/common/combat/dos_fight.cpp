@@ -50,6 +50,9 @@ sim_object dos_fight::at(int index) const {
     s.launch_type = o.launch_type;
     s.speed = o.speed, s.top_speed = o.top_speed, s.hull = o.hull;
     s.damage_taken = o.damage_taken, s.radius = o.radius;
+    s.x = o.x, s.y = o.y, s.z = o.z;
+    s.previous_x = o.previous_x, s.previous_y = o.previous_y, s.previous_z = o.previous_z;
+    s.step = o.step;
     s.target = o.target;
     s.heading = o.heading, s.pitch = o.pitch, s.roll = o.roll;
     return s;
@@ -58,6 +61,12 @@ sim_object dos_fight::at(int index) const {
 /// `aim_at` of the two objects, widened.
 sim_aim dos_fight::aim(int from, int to) const {
     const auto a = aim_at(object_at(w_, from), object_at(w_, to));
+    return {a.dx, a.dy, a.dz, a.yaw_error, a.pitch_error, a.gap};
+}
+
+/// `aim_at` from the eye of `from` to the other object, widened.
+sim_aim dos_fight::aim_from_eye(int from, int to) const {
+    const auto a = aim_at(w_.eye_of(from), object_at(w_, to));
     return {a.dx, a.dy, a.dz, a.yaw_error, a.pitch_error, a.gap};
 }
 
@@ -124,7 +133,11 @@ void dos_fight::step(const frame_input& in, const enemy_species* species) {
     w_.approach_step();
     w_.advance_beat();
     w_.move_all();
-    const senses noticed = in.noticed;
+    // (What the enemy notices: the main gun alarms it; the shot of this frame may make it swerve.
+    // Both only change in the gun's firing and at the frame's end, so they are read here.)
+    senses noticed;
+    noticed.player_firing = w_.alarm_frames != 0;
+    noticed.may_dodge = w_.fired_now;
     w_.enemy_ai = [species, noticed](world& w, int i) {
         if (species)
             species->think(w, i, noticed);

@@ -19,6 +19,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a sc
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 target_sources(starspeed_unit_tests PRIVATE unit/dos_fight_test.cpp) # the fight behind an interface: the original world driven through it
+target_sources(starspeed_unit_tests PRIVATE unit/fight_sim_reads_test.cpp) # what a fight is read for through the interface
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
