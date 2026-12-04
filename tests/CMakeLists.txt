@@ -4,7 +4,7 @@ add_executable(starspeed_unit_tests
   original_names_environment.cpp
   smoke/boot_smoke_test.cpp
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
-  unit/species_makers_test.cpp unit/species_registration_test.cpp unit/world_fields_test.cpp unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/mt32_synth_test.cpp unit/sound_switch_test.cpp unit/save_test.cpp unit/save_description_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp unit/conversation_graphs_test.cpp unit/png_read_test.cpp unit/audio_read_test.cpp unit/gltf_read_test.cpp unit/midi_read_test.cpp
+  unit/species_makers_test.cpp unit/species_registration_test.cpp unit/world_fields_test.cpp unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/mt32_synth_test.cpp unit/sound_switch_test.cpp unit/save_test.cpp unit/save_description_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/fight_hash_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp unit/conversation_graphs_test.cpp unit/png_read_test.cpp unit/audio_read_test.cpp unit/gltf_read_test.cpp unit/midi_read_test.cpp
   unit/game_data_list_test.cpp unit/old_names_test.cpp unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
   unit/hooks_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/pack_test.cpp unit/fight_numbers_test.cpp unit/ship_model_test.cpp unit/rule_numbers_test.cpp unit/item_table_test.cpp unit/species_layout_test.cpp unit/system_layout_test.cpp unit/campaign_subsystem_test.cpp unit/subsystem_absence_test.cpp unit/save_points_test.cpp unit/save_sections_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp unit/mesh_painter_test.cpp unit/graphics_report_test.cpp unit/fine_font_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/pack_front_end_test.cpp unit/trade_layout_test.cpp unit/engine_room_layout_test.cpp unit/cockpit_layout_test.cpp unit/sky_test.cpp unit/window_pages_test.cpp unit/ending_layout_test.cpp unit/talk_layout_test.cpp unit/display_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -34,6 +34,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smo
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pins_test.cpp) # its fights flown with a fixed script, their objects and pictures hashed
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
@@ -63,7 +64,7 @@ target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation st
 starspeed_copy_runtime_dlls(starspeed_asset_tests)
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
 
-add_executable(starspeed_slice_tests original_names_environment.cpp assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp)
+add_executable(starspeed_slice_tests original_names_environment.cpp assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp assets/fight_pins_test.cpp)
 target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_sound_data starspeed::ext starspeed::vfs starspeed::formats GTest::gtest_main)
 target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_include_directories(starspeed_slice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

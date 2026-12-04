@@ -6,6 +6,7 @@
 #   4. The word for the games' peoples is "species": the earlier word appears only where old saved games are
 #      converted and old mods refused, and in the notes on the original's file formats.
 #   5. The shared code (games/common, engine, app) names no species of the original games (tools/lint_species.sh).
+#   6. The wide simulation (games/common/combat/wide, games/common/flight/wide) uses no floating point.
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -64,6 +65,16 @@ fi
 
 # (The shared code names no species of the original games: what they do is in games/originals and the games' modules.)
 if ! hits=$(tools/lint_species.sh .); then
+    echo "$hits"
+    status=1
+fi
+
+# (The wide simulation is whole numbers only, so that it comes out the same on every compiler and machine: no float, no
+# double and none of <cmath>'s functions. The directories may not exist yet; then there is nothing to find.)
+hits=$(git grep --untracked -nIE '\b(float|double)\b|<cmath>|<math\.h>|std::(sqrt|sin|cos|tan|atan2?|asin|acos|pow|exp|log|floor|ceil|round|lround|hypot|fabs|fmod)\b' -- \
+           games/common/combat/wide games/common/flight/wide)
+if [ -n "$hits" ]; then
+    echo "lint: floating point in the wide simulation:"
     echo "$hits"
     status=1
 fi

@@ -1188,6 +1188,12 @@ sha256 = "c07928f6177da3fe224523aa2036f2add9fc141bceca439e04b0ee424419164a"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_pins_test.cpp"
+generator = "hand-written"
+sha256 = "2fa88bd65c8d9299186d701b806fb8e489b9e8d017a3e958cbbf0ea1ebd0be3c"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_play.h"
 generator = "hand-written"
 sha256 = "03b700b19fd598a17684753b1e43fcc74557e6f0f45342c17de7cf2323a7b10a"
