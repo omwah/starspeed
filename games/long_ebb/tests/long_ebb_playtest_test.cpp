@@ -160,12 +160,12 @@ TEST(long_ebb_playtest, a_place_not_yet_visited_shows_only_where_it_lies_and_has
     EXPECT_EQ(deposits_of(hidden), 0) << "no deposits are given";
     EXPECT_GE(lit_pixels(hidden, 100, 560, 880, 640), 200) << "the not-yet-surveyed word is";
     keep(hidden, "system_before_travel");
-    // Nothing of what is there can be reached with the keys: the cursor stays off the talk,
-    // trade and mine lines whichever way it is moved.
+    // Nothing of what is there can be reached with the keys: the cursor stays on the leaving
+    // line, the only one there is, whichever way it is moved.
     for (const char* code : {"key:up", "key:up", "key:down", "key:down", "key:down", "key:up"}) {
         ASSERT_TRUE(press(*game.walk, code));
         ASSERT_NE(page_of(game), nullptr);
-        EXPECT_GE(page_of(game)->chosen_line(), 3) << code;
+        EXPECT_EQ(page_of(game)->chosen_action(), 5) << code;
     }
     // (Return on the line it is on takes no talk, trade or ship page.)
     ASSERT_TRUE(press(*game.walk, "key:return"));
@@ -178,34 +178,42 @@ TEST(long_ebb_playtest, a_place_not_yet_visited_shows_only_where_it_lies_and_has
     game.walk->run_ticks(2);
     ASSERT_TRUE(game.fly_to(1));
     EXPECT_NE(game.info(1).trailer[1], 0) << "arriving marks the place as visited";
-    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the arrival opens no page";
+    ASSERT_TRUE(game.probe());
     ASSERT_NE(page_of(game), nullptr);
     game.walk->run_ticks(2);
     const auto& known = game.walk->picture();
-    keep(known, "system_after_travel");
     EXPECT_GE(owner_of(known), 200) << "the owner and kind are shown once the tug has been";
-    EXPECT_GE(deposits_of(known), 200) << "and the deposits";
+    EXPECT_EQ(game.info(1).trailer[2], 0) << "the deposits wait for a scan";
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.probe());
+    EXPECT_NE(game.info(1).trailer[2], 0) << "a second probe scans";
+    game.walk->run_ticks(2);
+    const auto& scanned = game.walk->picture();
+    keep(scanned, "system_after_travel");
+    EXPECT_GE(deposits_of(scanned), 200) << "and the deposits after a second probe";
     EXPECT_EQ(page_of(game)->chosen_line(), 0) << "the page opens on the talk line";
     ASSERT_TRUE(press(*game.walk, "key:return"));
     EXPECT_NE(game.talk(), nullptr) << "the talk opens from the page of a place that was visited";
 }
 
-TEST(long_ebb_playtest, a_page_of_a_system_has_no_line_for_the_ship_and_flying_opens_the_cockpit) {
+TEST(long_ebb_playtest, a_page_of_a_system_has_talk_mine_and_leave_and_leaving_opens_the_cockpit) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_playtest_fly");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.scan_here());
     ASSERT_NE(page_of(game), nullptr);
-    // Five lines: talk, trade, mine, fly and leave (looking at the ship is not one of them).
-    for (int step = 0; step < 4; ++step)
+    // Three lines: talk, mine and leave (there is no trade, fly or ship line: the ship is flown
+    // from the cockpit, and goods change hands in the talk).
+    for (int step = 0; step < 2; ++step)
         ASSERT_TRUE(press(*game.walk, "key:down"));
-    EXPECT_EQ(page_of(game)->chosen_line(), 4);
+    EXPECT_EQ(page_of(game)->chosen_action(), 5);
     ASSERT_TRUE(press(*game.walk, "key:down"));
-    EXPECT_EQ(page_of(game)->chosen_line(), 0) << "the cursor goes round after the fifth line";
+    EXPECT_EQ(page_of(game)->chosen_action(), 0) << "the cursor goes round after the third line";
     ASSERT_TRUE(press(*game.walk, "key:up"));
-    // Fly is the line above the last.
-    ASSERT_TRUE(press(*game.walk, "key:up"));
-    ASSERT_EQ(page_of(game)->chosen_line(), 3);
+    ASSERT_EQ(page_of(game)->chosen_action(), 5);
     ASSERT_TRUE(press(*game.walk, "key:return"));
     game.walk->run_ticks(10);
     // (It is the cockpit, with the ship in it, and not a flight view with nothing in it.)

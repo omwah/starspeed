@@ -13,7 +13,7 @@ the title to the ending through the real screens, and adds up what each part wou
 | Talk | the letters of each node shown, at 15 letters a second |
 | Choices | 6 s for each line said or button pressed (the options are read, then one chosen) |
 | Trading | 40 s for each trade page (parts taken off the board, offers made) |
-| Charting | 20 s for each journey planned (the chart, a system page, fuel and days) |
+| Charting | 20 s for each journey planned (the chart, a probe's system page, fuel and days) |
 | Engine room | 30 s a look; mining a deposit 45 s |
 | Journeys | the ticks waited through after the drive is started (the game plays no drive scene: it is about a second a trip) |
 | Meetings | measured: the hold before an attack (10 s), the fight as the pilot flew it, a hail 2 s plus its talk |

@@ -74,6 +74,7 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
     // The tug is at Lowwater, which has deposits.
     world.get<games::location>(game.player()).system = game.system(6);
     world.get<games::star_system_info>(game.system(6)).trailer[1] = 1;
+    world.get<games::star_system_info>(game.system(6)).trailer[2] = 1; // (a probe has scanned it)
     EXPECT_EQ(game.held("scoop_pod"), 0);
     // A pod is bought with a cell stack (three each way).
     ASSERT_TRUE(game.deal(2, "", {"cell_stack"}, {"scoop_pod"}));
@@ -84,9 +85,9 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
     game.run.session->screens().push(std::move(screen));
     game.walk->run_ticks(2);
     const auto mine = [&] {
-        for (int i = 0; i < 6 && page->chosen_line() != 2; ++i)
+        for (int i = 0; i < 6 && page->chosen_action() != 2; ++i)
             press(*game.walk, "key:down");
-        ASSERT_EQ(page->chosen_line(), 2);
+        ASSERT_EQ(page->chosen_action(), 2);
         ASSERT_TRUE(press(*game.walk, "key:return"));
     };
     mine();

@@ -105,6 +105,14 @@
       "description": "true: a system the ship has not been to shows only its name, its position and the not-yet-surveyed word, and offers no talking, trading or mining. Default false (the original games').",
       "type": "boolean"
     },
+    "hide_unscanned": {
+      "description": "true: a system whose deposits have not been scanned (a scan sets the system's third trailer byte) shows the page's `unscanned` word where its deposits would be, and its mining line is closed. Default false.",
+      "type": "boolean"
+    },
+    "leave_by_flow": {
+      "description": "true: the page's leaving line, and the end of a conversation opened from it, take the page's place with the screen the game's flow names for the `fly` event (a page brought up by the probe has nothing under it to go back to). Default false.",
+      "type": "boolean"
+    },
     "font": {
       "description": "Which of the game's body fonts the page is set in: `large` (the original games') or `small` (the lettering of the cockpit's messages).",
       "type": "object",

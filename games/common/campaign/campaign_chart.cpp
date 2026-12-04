@@ -739,6 +739,75 @@ void campaign::tell_mined(entt::entity system, int type) const {
     publish(hooks::deposit_mined{{world_.get<star_system_info>(system).index}, type});
 }
 
+std::unique_ptr<ui::screen> campaign::make_system_cockpit(entt::entity system) {
+    if (system == entt::null || !world_.valid(system) || !world_.all_of<star_system_info>(system))
+        return make_cockpit(entt::null);
+    const auto& info = world_.get<star_system_info>(system);
+    if (info.species != player_species)
+        fights_part().greeting = arrival_words(system);
+    if (is_alien(info.species) && info.trailer[3] == 0)
+        if (auto near = make_combat(info.species, fleet_level(info), true, system))
+            return stays_after_win(std::move(near));
+    return make_cockpit(system);
+}
+
+bool campaign::flow_answers_probe(entt::entity system) {
+    hooks::flow_event event;
+    event.what = hooks::flow_event::kind::named;
+    event.name = "probe";
+    event.cluster = current_cluster_;
+    event.system = system;
+    auto seen = view();
+    return flow_service().next(seen, event).has_value();
+}
+
+bool campaign::scan_refused_by(int species) {
+    const auto& rule = data().attack_rule_of(current_cluster_, species);
+    if (rule.what != attack_rule::kind::standing)
+        return false;
+    // (A standing that would make the species attack, whatever the draw says, is a feud.)
+    auto certain = rule;
+    certain.chance.mask = 0;
+    const auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    return species_attacks(
+        certain, species,
+        [&](int of, unsigned offset) {
+            const auto name = data().layout.variable(of, offset);
+            return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
+        },
+        [] { return 0; });
+}
+
+void campaign::scan_system(entt::entity system) {
+    if (!content_ || !content_->system_view().hide_unscanned)
+        return;
+    auto& info = world_.get<star_system_info>(system);
+    auto& fields = world_.get_or_emplace<system_fields>(system).values;
+    if (fields["probed"] == 0) {
+        fields["probed"] = 1; // (the first probe reads who is there and where, no more)
+        return;
+    }
+    if (info.trailer[2] != 0)
+        return;
+    const int species = info.trailer[3] != 0 ? no_species : info.species;
+    // (A people in feud keep the scan of their home worlds from the ship; their colonies are open
+    // to it.)
+    if (is_alien(species) && info.trailer[5] == 2 && scan_refused_by(species))
+        scan_refused_ = true;
+    else
+        info.trailer[2] = 1; // (scanned: the deposits are read)
+}
+
+std::unique_ptr<ui::screen> campaign::probe_page_of(entt::entity system) {
+    if (!flow_answers_probe(system))
+        return nullptr;
+    scan_refused_ = false;
+    scan_system(system);
+    auto page = raise_flow_event("probe", system);
+    scan_refused_ = false;
+    return page;
+}
+
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     auto page = std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
@@ -754,6 +823,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     // original games' flow says nothing, and flying opens the flight view over the page.)
     page->set_fly_leaves([this, system] { return raise_flow_event("fly", system); });
     page->set_starting_pods(data().numbers.starting_pods);
+    page->set_scan_refused(scan_refused_);
     if (data().systems.declared)
         page->set_deposit_yields(deposit_yields());
     page->set_miner(

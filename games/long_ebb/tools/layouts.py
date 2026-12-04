@@ -289,7 +289,11 @@ def system_view():
         # (A place the tug has not been to shows only where it lies; the ship is looked at from the
         # cockpit's own screens, not from a place.)
         "hide_unvisited": True,
-        "menu_without": ["ship"],
+        # (The page is brought up by the probe from the cockpit: what is there is read by a second probe,
+        # nothing is traded from it, and leaving it, or a talk begun from it, goes back to the cockpit.)
+        "hide_unscanned": True,
+        "leave_by_flow": True,
+        "menu_without": ["trade", "fly", "ship"],
         "picture": {"x": s["picture"][0], "y": s["picture"][1], "width": s["picture"][2],
                     "height": s["picture"][3], "folder": s["picture_folder"]},
         "description": {"x": d(dx), "y": d(dy), "width": d(dw), "lines": dl, "step": d(dstep)},

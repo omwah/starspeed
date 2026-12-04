@@ -197,7 +197,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     };
     if (!r.keys(in,
                 {"picture", "bracket_picture", "stars", "radar", "blink", "lights", "gauge_bars",
-                 "system_names", "glow_shades"},
+                 "system_names", "glow_shades", "scenery"},
                 ""))
         return done();
     if (const auto* v = list_at(in, "picture"); v && !r.plain_name(*v, out.picture, "'picture'"))
@@ -205,6 +205,32 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     if (const auto* v = list_at(in, "bracket_picture");
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();
+    if (const auto* v = list_at(in, "scenery")) {
+        if (!r.keys(*v, {"folder", "radius", "dx", "dy"}, "'scenery'"))
+            return done();
+        const auto* folder = list_at(*v, "folder");
+        if (!folder || !r.plain_name(*folder, out.scenery.folder, "'scenery' 'folder'")) {
+            if (!folder)
+                r.fail("'scenery'", "'folder' is needed");
+            return done();
+        }
+        struct side {
+            const char* key;
+            int* at;
+            long long low, high;
+        };
+        for (const side& s :
+             {side{"radius", &out.scenery.radius, 4, 512}, side{"dx", &out.scenery.dx, -1024, 1024},
+              side{"dy", &out.scenery.dy, -1024, 1024}})
+            if (const auto* at = list_at(*v, s.key)) {
+                long long n = 0;
+                if (!r.whole(*at, s.low, s.high, n, std::string("'scenery' '") + s.key + "'"))
+                    return done();
+                *s.at = static_cast<int>(n);
+            }
+        if (out.scenery.radius == 0)
+            out.scenery.radius = 64;
+    }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))
         return done();
     if (const auto* v = list_at(in, "radar"); v && !read_radar(r, *v, out))

@@ -157,8 +157,12 @@ bool system_screen::surveyed() const {
     return !layout_.hide_unvisited || env_.world.get<star_system_info>(system_).trailer[1] != 0;
 }
 
+bool system_screen::scanned() const {
+    return !layout_.hide_unscanned || env_.world.get<star_system_info>(system_).trailer[2] != 0;
+}
+
 bool system_screen::open(int what) const {
-    return surveyed() && (what == 0 ? can_talk_ : what == 1 ? can_trade_ : can_mine_);
+    return surveyed() && (what == 0 ? can_talk_ : what == 1 ? can_trade_ : can_mine_ && scanned());
 }
 
 int system_screen::first_line() const {
@@ -293,6 +297,11 @@ screen_action system_screen::update(screen_context& ctx) {
                     return screen_action::push(std::move(next));
             }
         }
+        // (A page that was brought up over nothing goes where the game's flow sends it, as flying
+        // does.)
+        if (layout_.leave_by_flow && leave_)
+            if (auto next = leave_())
+                return screen_action::replace(std::move(next));
     }
     auto answer = ui::menu::result::none;
     bool pointed = false; // (a click took the line under the pointer)
@@ -315,6 +324,9 @@ screen_action system_screen::update(screen_context& ctx) {
         answer = menu_.handle(ctx.input);
     switch (answer) {
     case ui::menu::result::back:
+        if (layout_.leave_by_flow && leave_)
+            if (auto next = leave_())
+                return screen_action::replace(std::move(next));
         return screen_action::pop();
     case ui::menu::result::chosen: {
         const int line = menu_.selected() < static_cast<int>(lines_.size())
@@ -346,6 +358,9 @@ screen_action system_screen::update(screen_context& ctx) {
             if (auto next = ships_())
                 return screen_action::push(std::move(next));
         }
+        if (line == 5 && layout_.leave_by_flow && leave_)
+            if (auto next = leave_())
+                return screen_action::replace(std::move(next));
         if (line == 5)
             return screen_action::pop();
         return screen_action::none();
@@ -423,10 +438,17 @@ void system_screen::draw(screen_context& ctx) {
            std::to_string(s.y) + ", " + std::to_string(s.z),
        c.dim);
     at(L.deposits_heading, words_.deposits.empty() ? "DEPOSITS:" : words_.deposits, c.text);
+    if (!scanned()) {
+        // (What lies in the place is read by a scan: until then the page says so, or that it was
+        // refused.)
+        const auto& say = scan_refused_ ? word(words_.unscanned, 1, "SCAN REFUSED")
+                                        : word(words_.unscanned, 0, "NOT SCANNED");
+        at(L.nothing, say, c.dim);
+    }
     const auto& grid = L.deposits;
     const int columns = std::max(1, grid.columns);
     int row = 0;
-    for (std::size_t i = 0; i < occ.slots.size(); ++i) {
+    for (std::size_t i = 0; i < occ.slots.size() && scanned(); ++i) {
         if (occ.slots[i] == 0xFF)
             continue;
         draw_in(grid.first.x + (row % columns) * grid.across,
@@ -439,7 +461,7 @@ void system_screen::draw(screen_context& ctx) {
                 c.text);
         ++row;
     }
-    if (row == 0)
+    if (row == 0 && scanned())
         at(L.nothing, words_.nothing.empty() ? "NOTHING" : words_.nothing, c.dim);
     if (!status_.empty())
         at(L.message, status_, c.highlight);

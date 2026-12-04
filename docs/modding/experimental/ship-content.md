@@ -84,6 +84,7 @@ out is empty, and the screens that need it are withheld (the cockpit needs `pict
 | `gauge_bars` | the width of each gauge's bar, at most 64 numbers |
 | `system_names` | the ship's systems as the cockpit names them: at most 64 texts of at most 32 printable ASCII characters |
 | `glow_shades` | at most six palette entries the red glow takes its shades from |
+| `scenery` | a far-off body in the view of a system the ship is at: `{"folder": "systems", "radius": 84, "dx": 250, "dy": -30}`. The picture `pictures/<folder>/<the system's name in lower case>.png` (indexed, its colour 0 clear) is drawn as a disc of `radius` pixels (4 to 512, 64 if left out), its middle `dx` across and `dy` down from the middle of the view, after the stars and before the ships. As the ship comes out of the drive the disc grows from a speck to its size. A system with no such picture has none. A model of a system's own, `models/system_<n>.glb`, is reserved for a later renderer and is not read yet |
 
 A key that is not named, a value of the wrong kind or out of range, or a list of the wrong length stops the launcher,
 which names the file and the place in it. The file does not check that the picture exists.

@@ -62,7 +62,11 @@
   "frame": 168
  },
  "hide_unvisited": true,
+ "hide_unscanned": true,
+ "leave_by_flow": true,
  "menu_without": [
+  "trade",
+  "fly",
   "ship"
  ],
  "picture": {

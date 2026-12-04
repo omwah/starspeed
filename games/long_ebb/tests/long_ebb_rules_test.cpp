@@ -828,6 +828,8 @@ games::screens::system_screen* page_at(started_game& game, int index) {
     world.get<games::location>(player_of(game)).system = system_at(game, index);
     // (The tug is there, as a journey leaves it: the place is known.)
     world.get<games::star_system_info>(system_at(game, index)).trailer[1] = 1;
+    // (And its deposits are read: a probe has scanned it.)
+    world.get<games::star_system_info>(system_at(game, index)).trailer[2] = 1;
     auto screen = game.run.game->make_page_here();
     auto* const page = dynamic_cast<games::screens::system_screen*>(screen.get());
     if (page) {
@@ -839,9 +841,9 @@ games::screens::system_screen* page_at(started_game& game, int index) {
 
 /// The page's cursor brought to mining, and mining pressed once. The page says what came of it.
 void mine_once(started_game& game, games::screens::system_screen& page) {
-    for (int i = 0; i < 6 && page.chosen_line() != 2; ++i)
+    for (int i = 0; i < 6 && page.chosen_action() != 2; ++i)
         press(*game.walk, "key:down");
-    ASSERT_EQ(page.chosen_line(), 2);
+    ASSERT_EQ(page.chosen_action(), 2);
     ASSERT_TRUE(press(*game.walk, "key:return"));
 }
 
@@ -887,10 +889,21 @@ TEST(long_ebb_rules, a_journeys_end_shows_the_system_page_laid_out_in_the_games_
         game.view().vars()["species." + std::to_string(species) + ".standing"] = 0;
     ASSERT_TRUE(press(*game.walk, "key:."));      // (the next system out: Margin)
     ASSERT_TRUE(press(*game.walk, "key:return")); // (the drive)
+    // (The journey ends in the cockpit at the system; the page comes with the probe.)
+    for (int tick = 0; tick < 4000 && game.walk->screen_name() != "cockpit"; tick += 10)
+        ASSERT_TRUE(game.walk->run_ticks(10));
+    for (int tick = 0; tick < 2000; tick += 10) {
+        const auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+        if (cockpit && !cockpit->driving() && !cockpit->coming_in())
+            break;
+        ASSERT_TRUE(game.walk->run_ticks(10));
+    }
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     for (int tick = 0; tick < 4000 && game.walk->screen_name() != "system_view"; tick += 10)
         ASSERT_TRUE(game.walk->run_ticks(10));
     ASSERT_EQ(game.walk->screen_name(), "system_view")
-        << "the journey ends on the page of the system it reaches";
+        << "the probe brings the page of the system the journey reached";
     const auto* const page =
         dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
     ASSERT_NE(page, nullptr);

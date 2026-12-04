@@ -13,6 +13,7 @@
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/screens.h"
+#include "games/common/supply/cockpit_content.h"
 
 #include <array>
 #include <cstdint>
@@ -46,6 +47,8 @@ public:
     std::vector<std::uint8_t> salvage_table;       ///< eight items for each species, from species 2
     std::shared_ptr<const content::image> cockpit; ///< the fight's cockpit picture
     std::string cockpit_name, bracket_picture_name;
+    supply::cockpit_content::scenery_look
+        scenery; ///< the far-off body of a system (`content/cockpit.json`)
     std::shared_ptr<const content::image> bracket; ///< the target bracket, cut from a picture
     std::shared_ptr<const combat::hit_boxes> hit_boxes;
     std::uint16_t hit_box_table =

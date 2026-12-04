@@ -264,10 +264,12 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
         return core::fail(core::errc::invalid, file + ": is not JSON");
     layout l = screens::original_system_view_layout();
     const bool ok =
-        in.keys(doc,
-                {"space", "shape", "title", "frame", "owner", "status", "position",
-                 "deposits_heading", "deposits", "nothing", "message", "menu", "pointer", "colours",
-                 "picture", "description", "font", "hide_unvisited", "menu_without"},
+        in.keys(doc, {"space",       "shape",          "title",          "frame",
+                      "owner",       "status",         "position",       "deposits_heading",
+                      "deposits",    "nothing",        "message",        "menu",
+                      "pointer",     "colours",        "picture",        "description",
+                      "font",        "hide_unvisited", "hide_unscanned", "leave_by_flow",
+                      "menu_without"},
                 "") &&
         in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
         r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
@@ -276,7 +278,9 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
         r.place(doc, "nothing", l.nothing) && r.place(doc, "message", l.message) &&
         r.menu(doc, l.menu) && r.pointer(doc, l) && r.colours(doc, l.colours) &&
         r.picture(doc, l) && r.description(doc, l) && r.font(doc, l) &&
-        in.flag(doc, "hide_unvisited", l.hide_unvisited, "") && r.menu_without(doc, l) && r.fits(l);
+        in.flag(doc, "hide_unvisited", l.hide_unvisited, "") &&
+        in.flag(doc, "hide_unscanned", l.hide_unscanned, "") &&
+        in.flag(doc, "leave_by_flow", l.leave_by_flow, "") && r.menu_without(doc, l) && r.fits(l);
     if (!ok)
         return std::unexpected(in.error());
     return l;

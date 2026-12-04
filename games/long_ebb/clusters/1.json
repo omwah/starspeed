@@ -1,9 +1,9 @@
 {"systems": [
   {"name": "Harbour", "position": [120, 110, 20], "species": 5, "kind": "home", "surveyed": true, "visited": true, "deposits": [], "fields": {"drowns_on": 0, "drowned": 0}},
-  {"name": "Margin", "position": [95, 70, 10], "species": 2, "kind": "colony", "surveyed": true, "visited": false, "deposits": [], "fields": {"drowns_on": 30, "drowned": 0}},
-  {"name": "Lectern", "position": [80, 30, 35], "species": 2, "kind": "home", "surveyed": true, "visited": false, "deposits": [], "fields": {"drowns_on": 0, "drowned": 0}},
-  {"name": "Anvil", "position": [210, 60, 25], "species": 3, "kind": "home", "surveyed": true, "visited": false, "deposits": [{"type": "ice", "mined": false}], "fields": {"drowns_on": 0, "drowned": 0}},
-  {"name": "Slag", "position": [235, 105, 5], "species": 3, "kind": "colony", "surveyed": true, "visited": false, "deposits": [{"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}], "fields": {"drowns_on": 0, "drowned": 0}},
-  {"name": "Shepherd", "position": [170, 170, 30], "species": 4, "kind": "home", "surveyed": true, "visited": false, "deposits": [], "fields": {"drowns_on": 0, "drowned": 0}},
-  {"name": "Lowwater", "position": [110, 175, 15], "kind": "empty", "surveyed": true, "visited": false, "deposits": [{"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}], "fields": {"drowns_on": 16, "drowned": 0}}
+  {"name": "Margin", "position": [95, 70, 10], "species": 2, "kind": "colony", "surveyed": false, "visited": false, "deposits": [], "fields": {"drowns_on": 30, "drowned": 0}},
+  {"name": "Lectern", "position": [80, 30, 35], "species": 2, "kind": "home", "surveyed": false, "visited": false, "deposits": [], "fields": {"drowns_on": 0, "drowned": 0}},
+  {"name": "Anvil", "position": [210, 60, 25], "species": 3, "kind": "home", "surveyed": false, "visited": false, "deposits": [{"type": "ice", "mined": false}], "fields": {"drowns_on": 0, "drowned": 0}},
+  {"name": "Slag", "position": [235, 105, 5], "species": 3, "kind": "colony", "surveyed": false, "visited": false, "deposits": [{"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}], "fields": {"drowns_on": 0, "drowned": 0}},
+  {"name": "Shepherd", "position": [170, 170, 30], "species": 4, "kind": "home", "surveyed": false, "visited": false, "deposits": [], "fields": {"drowns_on": 0, "drowned": 0}},
+  {"name": "Lowwater", "position": [110, 175, 15], "kind": "empty", "surveyed": false, "visited": false, "deposits": [{"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}, {"type": "ice", "mined": false}], "fields": {"drowns_on": 16, "drowned": 0}}
 ]}

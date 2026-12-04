@@ -1273,7 +1273,8 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     EXPECT_EQ(map.at("additionalProperties"), false);
     const auto example = nlohmann::json::parse(
         R"({"picture": "m", "x": 1, "y": 2, "title_colour": 3, "help_colour": 4,
-            "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4}})");
+            "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4},
+            "pointer": {"colour": 5, "reach": 6, "size": 7}})");
     // (Every key the reader takes: the file above is read.)
     ASSERT_TRUE(supply::read_chart_layout(nlohmann::json{{"map", example}}.dump(), "x.json"));
     for (const auto& [key, value] : example.items())

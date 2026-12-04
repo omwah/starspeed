@@ -13,7 +13,7 @@ The engine room has five bays of sockets (the ship's `rules/ship.json`): DRIVE 8
 with in DRIVE 3 coils and 3 bells, LANCE 3 emitters and 2 lenses, SCREENS 2 fore and 2 aft, POWER 3 cell stacks, EYES 2
 compasses and 2 range eyes, and no spare of any of them. Every nine parts and the plating can be pointed at in the room (a
 fitted part in its socket, or a spare in the rack at the right); the other items are in the hold and are shown only on the
-trade page and in talks. The tip shows the item's name and its description, wrapped to two lines of about 100 letters each.
+trade screen a talk opens and in talks. The tip shows the item's name and its description, wrapped to two lines of about 100 letters each.
 
 How the rules count parts: only a part that is fitted and working counts. A hit of 40 points knocks out one working part
 (in the order of the sockets) of one bay drawn at random; what the struck bay has no working part left to give passes to

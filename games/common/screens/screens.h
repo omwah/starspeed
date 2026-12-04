@@ -134,6 +134,9 @@ public:
     void set_fly_leaves(leave_factory leave) { leave_ = std::move(leave); }
     /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
     void set_starting_pods(int pods) { starting_pods_ = pods; }
+    /// The scan just made at this system was refused by its people (the page says so where the
+    /// deposits would be, if its layout hides what is not scanned).
+    void set_scan_refused(bool refused) { scan_refused_ = refused; }
     /// The game's own kinds of deposit: what one pod of each gives the hold (an item's number, or
     /// -1 for nothing). Without this the screen has the original games' five kinds, which yield
     /// the hold's resources of the same number.
@@ -162,6 +165,12 @@ public:
     const std::string& message() const { return status_; }
     /// The menu's line the cursor is on, from 0.
     int chosen_line() const { return menu_.selected(); }
+    /// What the line the cursor is on is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave (-1:
+    /// none).
+    int chosen_action() const {
+        const auto at = static_cast<std::size_t>(std::max(0, menu_.selected()));
+        return at < lines_.size() ? lines_[at] : -1;
+    }
 
     /// The space of its layout record.
     core::layout_space layout() const override { return layout_.space; }
@@ -187,6 +196,7 @@ private:
     bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
+    bool scan_refused_ = false;
     int owner_ = 0;
     std::string status_;
     supply::system_page_words words_;
@@ -202,6 +212,9 @@ private:
     /// Whether the page shows this system's facts and offers its talk, trade and mining: a layout
     /// that hides what the ship has not been to hides it until the ship has arrived.
     bool surveyed() const;
+    /// Whether the deposits are shown and mined: always, unless the layout hides what is not
+    /// scanned and the system has not been (the system's third trailer byte is set by a scan).
+    bool scanned() const;
     /// Whether line `what` (0 talk, 1 trade, 2 mine) is open now.
     bool open(int what) const;
     /// The line the cursor starts on.
@@ -679,8 +692,14 @@ public:
         /// Tried first: a screen to go over the cockpit (the chart's information), or null.
         std::function<std::unique_ptr<screen>()> probe_chart;
         /// Tried before that, while nothing is hostile: the page the game's flow gives the system the
-        /// probe reached (a screen to go over the cockpit), or null.
+        /// probe reached (a screen to take the cockpit's place), or null.
         std::function<std::unique_ptr<screen>()> probe_page;
+        /// A far-off body in the view (the picture of the system the ship is at, drawn as a disc of
+        /// `scenery_radius` pixels whose middle is `scenery_dx` across and `scenery_dy` down from
+        /// the view's middle); while the ship comes out of the drive it grows from a speck to that
+        /// size. Null: none.
+        std::shared_ptr<const content::image> scenery;
+        int scenery_radius = 0, scenery_dx = 0, scenery_dy = 0;
         /// Whether a probe launched now costs no item: the system's probe is out already (the game's
         /// say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;

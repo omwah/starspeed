@@ -219,6 +219,28 @@ void cockpit_compositor::streaking_stars(const flight::starfield& stars, int lef
     }
 }
 
+void cockpit_compositor::disc(const content::image& picture, int radius, int x, int y, int left,
+                              int top, int width, int height) {
+    if (radius < 1 || picture.format != content::pixel_format::indexed8 || picture.width < 1 ||
+        picture.height < 1)
+        return;
+    // (The middle square of the picture, as wide as the picture is high, is laid over the disc.)
+    const int side = std::min(picture.width, picture.height);
+    const int from_x = (picture.width - side) / 2, from_y = (picture.height - side) / 2;
+    for (int dy = -radius; dy <= radius; ++dy)
+        for (int dx = -radius; dx <= radius; ++dx) {
+            if (dx * dx + dy * dy > radius * radius)
+                continue;
+            const int px = x + dx, py = y + dy;
+            if (px < 0 || px >= width || py < 0 || py >= height)
+                continue;
+            const int sx = from_x + (dx + radius) * side / (2 * radius + 1),
+                      sy = from_y + (dy + radius) * side / (2 * radius + 1);
+            const auto colour = picture.pixels[static_cast<std::size_t>(sy * picture.width + sx)];
+            at(left + px, top + py) = colour != 0 ? colour : at(left + px, top + py);
+        }
+}
+
 void cockpit_compositor::points(const flight::starfield& stars, int view_h) {
     const int w = width();
     const int spread = layout_.star_spread;

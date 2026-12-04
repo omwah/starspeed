@@ -16,6 +16,7 @@
     "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Fly", "Look at the ship", "Leave"],
     "messages": ["One ballast ice aboard.", "No scoop pod to mine with.", "Nothing here to mine.",
                  "Nothing can be mined here."],
+    "unscanned": ["Not scanned. A second probe would read them.", "They will not have it scanned while the quarrel stands."],
     "unvisited": ["Not yet surveyed. Fly there first.", "locals"],
     "descriptions": ["The ark lies here. Home, while it lasts.", "A Vellid copy house. It drowns on day 30.",
                      "The Vellid council and its stacks.", "The Orrow forge, in a hollowed moon.",

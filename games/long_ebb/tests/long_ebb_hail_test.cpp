@@ -119,12 +119,18 @@ struct hail_game {
     bool meets() {
         return until(3000, [&] { return holding() != nullptr; });
     }
-    /// Runs until the tug is at the system at `index`, on its page or the chart.
+    /// Whether the top screen is a cockpit that is neither in the drive nor coming out of it.
+    bool at_rest() {
+        const auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        return cockpit && !cockpit->driving() && !cockpit->coming_in();
+    }
+    /// Runs until the tug is at the system at `index`, on its page, the chart or the cockpit there.
     bool arrives(int index) {
         return until(6000, [&] {
             const auto name = walk->screen_name();
             return run.game->world().get<games::location>(player()).system == system(index) &&
-                   (name == "system_view" || name == "chart");
+                   (name == "system_view" || name == "chart" || at_rest());
         });
     }
     /// Presses the line of the talk called `label` (its words are the speaker's file); false if it

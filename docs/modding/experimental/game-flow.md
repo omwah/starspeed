@@ -31,6 +31,18 @@ chart pops it, and flying from a system page opens the flight view over the page
 - `fly`: the page of a system (`system_view`) was told to fly. `system` is that system. An answer takes the page's
   place.
 
+The campaign also asks the flow about the probe: the cockpit's probe key, pressed at a system, raises the `named`
+event `probe` (`system` is the system the ship is at) when the probe has flown its time and nothing is hostile. An answer
+takes the cockpit's place (a game answers the page of the system, `system_view`); with none the original games' probe
+is what happens. A probe launched at a system for which the flow has an answer costs no item of the ship's: it is out
+already.
+
+The screen `cockpit` takes the argument `approach` (any number): the cockpit is then the one an arrival finds at the
+system `system`, with the people whose base stands there in sight at peace (whether or not they have been spoken to)
+and the system's name as the greeting, as the original games show an arrival. Without it the cockpit is the plain one.
+A cockpit that an answer to `arrived` names shows the ship coming out of the drive: the stars' streaks fall away to
+points and the far-off body of the system (see [ship content](ship-content.md), `scenery`) grows from a speck.
+
 A flow must not change the game: it is asked, and the campaign opens the screen.
 
 A flow that answers `game_started` says where a new game begins, so the new game has no opening fight to leave the ship

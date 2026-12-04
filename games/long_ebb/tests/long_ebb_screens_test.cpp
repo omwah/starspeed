@@ -101,6 +101,13 @@ games::screens::combat_screen* holding(play& game) {
             // (The fleet is let go by: the cockpit's own time runs out.)
             continue;
         }
+        if (game.at_rest() && game.run.game->world().get<games::location>(game.player()).system ==
+                                  game.system(index)) {
+            // (The cockpit at the system: the probe brings the page.)
+            if (auto ok = game.probe(); !ok)
+                return ok;
+            game.walk->picture();
+        }
         if (game.walk->screen_name() == "system_view") {
             const auto here = game.run.game->world().get<games::location>(game.player()).system;
             if (here != game.system(index))
@@ -142,8 +149,10 @@ TEST(long_ebb_screens, the_first_journeys_of_a_new_game_never_leave_a_bare_pictu
             FAIL() << read.message();
         if (!read)
             break; // (a fleet that is not let go by attacks: the fights have tests of their own)
-        // (The page is left, to the chart, and the next journey starts from it.)
+        // (The page is left, to the cockpit, and the next journey starts from the chart.)
         ASSERT_TRUE(press(*game.walk, "key:escape"));
+        ASSERT_EQ(game.walk->screen_name(), "cockpit");
+        ASSERT_TRUE(press(*game.walk, "key:n"));
         ASSERT_EQ(game.walk->screen_name(), "chart");
     }
 }
@@ -164,11 +173,11 @@ TEST(long_ebb_screens, a_fleet_that_holds_the_ship_says_what_to_press_and_the_ha
     game.speaker = 3;
     ASSERT_TRUE(game.say("My ark is dying."));
     ASSERT_TRUE(game.say("Leave"));
-    for (int tick = 0; tick < 6000 && game.walk->screen_name() != "system_view"; tick += 10) {
+    for (int tick = 0; tick < 6000 && !game.at_rest(); tick += 10) {
         ASSERT_TRUE(game.walk->run_ticks(10));
         game.walk->picture();
     }
-    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    ASSERT_TRUE(game.probe()) << "the hail ends in the cockpit at the system";
     EXPECT_TRUE(reads_as_a_system_page(game.walk->picture()));
 }
 

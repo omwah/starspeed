@@ -91,6 +91,13 @@ struct system_view_layout {
     /// its name and position and a not-yet-surveyed word, and offers no talking, trading or
     /// mining. False (the original games'): every page shows everything.
     bool hide_unvisited = false;
+    /// Whether the page hides a system's deposits (and closes its mining) until the system has been
+    /// scanned (its third trailer byte is set), saying so where the deposits would be.
+    bool hide_unscanned = false;
+    /// Whether leaving the page, and the end of a conversation opened from it, take its place with
+    /// the screen the game's flow names for flying (the page was brought up over nothing to go back
+    /// to).
+    bool leave_by_flow = false;
     /// The menu's lines the page leaves out (and closes up), by number: 0 talking, 1 trading,
     /// 2 mining, 3 flying, 4 viewing the ship. None (the original games'): all six lines.
     std::vector<int> left_out;

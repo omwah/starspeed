@@ -242,9 +242,18 @@ entt::entity tug_system(hooks::campaign_view& view, entt::entity otherwise) {
     return otherwise;
 }
 
+/// The cockpit at a system, with the people's ships in it as an arrival finds them.
+hooks::flow_step cockpit_at(entt::entity system) {
+    hooks::flow_step step{"cockpit", {}};
+    step.args.numbers.emplace("approach", 1);
+    step.args.system = system;
+    return step;
+}
+
 /// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
-/// the tug lies) and, when that talk is over, the chart; each arrival shows the page of the system.
-/// Everything else goes where the campaign takes it.
+/// the tug lies) and, when that talk is over, the chart; an arrival shows the cockpit at the
+/// system, from which a probe brings up the system's page. Everything else goes where the campaign
+/// takes it.
 class ebb_game_flow final : public hooks::game_flow {
 public:
     std::optional<hooks::flow_step> next(hooks::campaign_view& view,
@@ -270,13 +279,17 @@ public:
         if (event.what == kind::talk_ended && (std::exchange(opening_, false) || over))
             return hooks::flow_step{over ? "ending" : "chart", {}};
         if (event.what == kind::arrived && event.system != entt::null)
-            return hooks::flow_step{over ? "ending" : "system_view", {{}, {}, event.system}};
-        // (Leaving the chart, and flying from the page of a system, go to the cockpit, which is
-        // where the tug is: the page of a place not yet reached may be open, and flying from it
-        // does not take the cockpit there.)
+            return over ? hooks::flow_step{"ending", {}} : cockpit_at(event.system);
+        // (The probe brings up the page of the system it reached.)
+        if (event.what == kind::named && event.name == "probe" && !over &&
+            event.system != entt::null)
+            return hooks::flow_step{"system_view", {{}, {}, event.system}};
+        // (Leaving the chart, flying from the page of a system, and leaving the page, go to the
+        // cockpit, which is where the tug is: the page of a place not yet reached may be open, and
+        // flying from it does not take the cockpit there.)
         if (event.what == kind::named && (event.name == "chart_left" || event.name == "fly") &&
             !over)
-            return hooks::flow_step{"cockpit", {{}, {}, tug_system(view, event.system)}};
+            return cockpit_at(tug_system(view, event.system));
         return std::nullopt;
     }
 

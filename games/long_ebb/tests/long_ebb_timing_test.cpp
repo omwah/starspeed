@@ -92,7 +92,7 @@ struct timed_run {
         const auto name = game.walk->screen_name();
         return game.run.game->world().get<games::location>(game.player()).system ==
                    game.system(index) &&
-               (name == "system_view" || name == "chart" || name == "ending");
+               (name == "system_view" || name == "chart" || name == "ending" || game.at_rest());
     }
 
     /// Sets the tug off for `index` with `species` set out to meet it, and meets it as `replies`
@@ -403,11 +403,12 @@ TEST(long_ebb_timing, a_cast_off_run_from_the_title_to_the_ending) {
                           {"keel_weld"}));
     ASSERT_TRUE(game.say("Leave"));
     ASSERT_TRUE(game.fly_to(4));
+    ASSERT_TRUE(game.scan_here());
     game.view().cargo().add(game.item("scoop_pod"), 1); // (one scoop pod aboard)
     auto* const page =
         dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
     ASSERT_NE(page, nullptr);
-    for (int i = 0; i < 6 && page->chosen_line() != 2; ++i)
+    for (int i = 0; i < 6 && page->chosen_action() != 2; ++i)
         press(*game.walk, "key:down");
     ASSERT_TRUE(press(*game.walk, "key:return"));
     ++run.deposits;

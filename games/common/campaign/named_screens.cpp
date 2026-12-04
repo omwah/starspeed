@@ -58,8 +58,10 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "ship_view") // (a cluster's ships, or the player's own)
         return args.numbers.contains("cluster") ? make_cluster_ship_view(args.number("cluster", 1))
                                                 : make_ship_view();
-    if (name == "cockpit") // (by a system, or in open space)
-        return make_cockpit(args.system);
+    if (name ==
+        "cockpit") // (by a system, or in open space; with `approach` as an arrival finds it)
+        return args.numbers.contains("approach") ? make_system_cockpit(args.system)
+                                                 : make_cockpit(args.system);
     if (name == "practice_fight")
         return make_practice(species);
     if (name ==

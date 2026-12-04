@@ -182,3 +182,123 @@ TEST(long_ebb_flow, the_stars_streak_only_at_light_speed_between_the_systems) {
     }
     EXPECT_EQ(most, 100) << "at light speed the whole push is drawn";
 }
+
+namespace {
+
+/// The page of a system on top of the screens, if one is.
+games::screens::system_screen* page_of(play& game) {
+    return dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
+}
+
+/// The index of the system called `name` (-1: none).
+int index_named(play& game, const std::string& name) {
+    for (int i = 0; i < 7; ++i)
+        if (game.info(i).name == name)
+            return i;
+    return -1;
+}
+
+/// Flies from the chart to the system at `index` by its keys and waits for the cockpit at rest
+/// there. `coming` says whether the cockpit was seen coming out of the drive. False if it never
+/// rests there.
+bool arrive_at(play& game, int index, bool& coming) {
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    if (!map)
+        return false;
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    if (!map->select(game.system(index)) || !press(*game.walk, "key:return"))
+        return false;
+    coming = false;
+    for (int tick = 0; tick < 8000; tick += 5) {
+        if (!game.walk->run_ticks(5))
+            return false;
+        const auto here = game.run.game->world().get<games::location>(game.player()).system;
+        if (here != game.system(index))
+            continue;
+        if (auto* const cockpit = cockpit_of(game); cockpit && cockpit->coming_in() && !coming) {
+            coming = true;
+            keep(game.walk->picture(), "arrival_coming_out_of_the_drive");
+        }
+        if (game.at_rest())
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(long_ebb_flow, an_arrival_is_the_cockpit_at_the_system_and_the_page_comes_only_with_a_probe) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_arrival");
+    ASSERT_TRUE(game.begin());
+    const int margin = index_named(game, "Margin");
+    ASSERT_GE(margin, 0);
+    bool coming = false;
+    ASSERT_TRUE(arrive_at(game, margin, coming)) << game.walk->screen_name();
+    EXPECT_TRUE(coming) << "the ship comes out of the drive in the cockpit, no page opens";
+    keep(game.walk->picture(), "arrival_at_rest");
+    // Nothing of the system is reachable from the cockpit but by the probe.
+    EXPECT_EQ(page_of(game), nullptr);
+    ASSERT_TRUE(game.probe());
+    ASSERT_NE(page_of(game), nullptr);
+    EXPECT_EQ(page_of(game)->chosen_line(), 0) << "the page opens on the talk line";
+    EXPECT_EQ(game.info(margin).trailer[2], 0)
+        << "a first probe reads the owner and the name, not the deposits";
+    keep(game.walk->picture(), "probe_page_before_scan");
+    // Leaving the page is back to the cockpit.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    // A second probe scans: the deposits are read.
+    ASSERT_TRUE(game.probe());
+    EXPECT_NE(game.info(margin).trailer[2], 0) << "a second probe scans the sector";
+    keep(game.walk->picture(), "probe_page_after_scan");
+}
+
+TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is_saved) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_scan");
+    ASSERT_TRUE(game.begin());
+    // The Orrow quarrel with the tug from the first day (a grievance of 16): Anvil is their home.
+    const int anvil = index_named(game, "Anvil");
+    ASSERT_GE(anvil, 0);
+    ASSERT_GE(game.var("species.3.standing"), 14);
+    ASSERT_TRUE(game.fly_to(anvil));
+    ASSERT_TRUE(game.probe());
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.probe()) << "the page is brought up again";
+    EXPECT_EQ(game.info(anvil).trailer[2], 0) << "the Orrow do not have their home scanned";
+    keep(game.walk->picture(), "scan_refused_in_feud");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    // Once the quarrel is mended the same probe scans, and the scan is kept by a save and a load.
+    game.vars()["species.3.standing"] = 0;
+    ASSERT_TRUE(game.probe());
+    EXPECT_NE(game.info(anvil).trailer[2], 0);
+    ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("scanned")));
+    game.run.game->world().get<games::star_system_info>(game.system(anvil)).trailer[2] = 0;
+    auto loaded = game.run.game->load_from(game.run.game->save_file_named("scanned"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_NE(game.info(anvil).trailer[2], 0) << "the scan is saved";
+}
+
+TEST(long_ebb_flow, leaving_a_talk_goes_back_to_the_cockpit_and_nothing_is_traded_from_the_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_talk");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.probe());
+    // (The page has no trade line: its lines are talk, mine and leave.)
+    EXPECT_NE(page_of(game)->chosen_action(), 1);
+    ASSERT_TRUE(press(*game.walk, "key:return")) << "the talk line";
+    ASSERT_NE(game.talk(), nullptr);
+    game.speaker = 2;
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
+    for (int tick = 0; tick < 400 && game.walk->screen_name() != "cockpit"; tick += 5)
+        ASSERT_TRUE(game.walk->run_ticks(5));
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the end of the talk is the cockpit";
+    keep(game.walk->picture(), "cockpit_after_the_talk");
+}

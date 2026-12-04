@@ -81,6 +81,11 @@ public:
     /// ended).
     void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height,
                          int percent = 100);
+    /// The picture (indexed, its colour 0 clear) as a disc of `radius` pixels with its middle at
+    /// (`x`, `y`) of the view `left`, `top`, `width`, `height`: the picture's middle square is
+    /// shown, scaled to the disc, and what lies outside the view is not drawn.
+    void disc(const content::image& picture, int radius, int x, int y, int left, int top, int width,
+              int height);
     /// The stars as points over the top `view_h` rows of the whole width.
     void points(const flight::starfield& stars, int view_h);
 

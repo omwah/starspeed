@@ -578,6 +578,20 @@ private:
     bool treaty_with(int species) const;
     bool takes_no_system(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
+    /// The cockpit at a system as an arrival finds it: the people whose base stands there are in
+    /// sight (at peace, as an approach is), whether or not they have been spoken to, and the
+    /// system's name is the greeting. In open space, or at a system with nobody, the plain cockpit.
+    std::unique_ptr<ui::screen> make_system_cockpit(entt::entity system);
+    /// What the probe brings up at a system: the page the game's flow names for the `probe` event
+    /// (null where it names none), after the probe's scan has been made as the page's layout asks.
+    std::unique_ptr<ui::screen> probe_page_of(entt::entity system);
+    /// Whether the game's flow gives a page for the probe at this system.
+    bool flow_answers_probe(entt::entity system);
+    /// Makes the scan a second probe makes at a system whose page hides what is not scanned: reads
+    /// its deposits unless its people refuse (`scan_refused_` says so for the page being made).
+    void scan_system(entt::entity system);
+    /// The system's people will not have it scanned: their attack rule on a standing is met now.
+    bool scan_refused_by(int species);
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
@@ -698,6 +712,7 @@ private:
     void load_talk_tables();
     void read_approach_lines();
     std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)
+    bool scan_refused_ = false; ///< the scan just tried was refused, for the page that follows to say so
     bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
 
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with

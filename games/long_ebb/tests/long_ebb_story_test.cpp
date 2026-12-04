@@ -712,15 +712,16 @@ TEST(long_ebb_story, a_cast_off_instruments_guns_and_a_chart_read_to_the_sesh_pa
     // Slag, one leg: one deposit mined, which the Orrow will not forget.
     ASSERT_TRUE(game.fly_to(4));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 14);
+    ASSERT_TRUE(game.scan_here());
     game.view().cargo().add(game.item("scoop_pod"), 1); // (one scoop pod aboard)
     auto* const page =
         dynamic_cast<games::screens::system_screen*>(game.run.session->screens().top());
     ASSERT_NE(page, nullptr);
-    for (int i = 0; i < 6 && page->chosen_line() != 2; ++i)
+    for (int i = 0; i < 6 && page->chosen_action() != 2; ++i)
         press(*game.walk, "key:down");
-    ASSERT_EQ(page->chosen_line(), 2);
+    ASSERT_EQ(page->chosen_action(), 2);
     ASSERT_TRUE(press(*game.walk, "key:return"));
-    EXPECT_EQ(game.held("ballast_ice"), 1);
+    EXPECT_EQ(game.held("ballast_ice"), 1) << page->message();
     EXPECT_EQ(game.var("mod.long-ebb.slag_mined"), 1);
     // Shepherd, two legs: the Sesh read the chart, and give the wake line for it.
     ASSERT_TRUE(game.fly_to(5));

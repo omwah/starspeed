@@ -325,11 +325,12 @@ bool combat_screen::can_pause() const {
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
+    // (The game's own page for the system takes the cockpit's place, while nothing is hostile.)
     if (assets_.probe_page && world_.phase == 0)
-        probe_chart_ = assets_.probe_page();
-    if (!probe_chart_ && assets_.probe_chart)
+        probe_next_ = assets_.probe_page();
+    if (!probe_next_ && assets_.probe_chart)
         probe_chart_ = assets_.probe_chart();
-    if (!probe_chart_ && assets_.probe_system && world_.phase == 0)
+    if (!probe_next_ && !probe_chart_ && assets_.probe_system && world_.phase == 0)
         probe_next_ = assets_.probe_system();
     if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
         if (auto line = assets_.probe_reply(); !line.empty()) {
@@ -1712,6 +1713,14 @@ void combat_screen::draw_scene(screen_context& ctx) {
         }
         // The stars, before the ships.
         compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h, streak_percent());
+        // The far-off body of the system, which grows from a speck as the ship comes out of the
+        // drive (it is not there while the drive runs).
+        if (assets_.scenery && assets_.scenery_radius > 0 && drive_left_ <= 0) {
+            const int grown = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
+            const int radius = std::max(2, assets_.scenery_radius * grown / coming_in_frames);
+            compositor_.disc(*assets_.scenery, radius, (w.w - 1) / 2 + assets_.scenery_dx,
+                             (w.h - 1) / 2 + assets_.scenery_dy, w.x, w.y, w.w, w.h);
+        }
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the

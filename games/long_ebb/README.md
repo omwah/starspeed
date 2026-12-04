@@ -19,14 +19,21 @@ true colour; the window shows it whole at any size.
 
 The star chart (`layouts/chart.json`, `pictures/chart_table.png`) is a map of the Shoal on a navigator's table: the
 seven systems as stars in their holders' colours with their names, the course to the chosen one, and the fuel it
-takes. The arrow keys (or `,` and `.`) choose a system and Enter flies there.
+takes. The pointer roams the table freely: the system nearest it is ringed and named, with its distance and fuel;
+a click chooses it and a second click (or Enter) flies there. The arrow keys (or `,` and `.`) choose a system as before.
 
-A journey ends on the page of the system it reaches (`layouts/system_view.json`, words in
-`content/screen_words.json`): who holds it, what kind of place it is, where, its deposits, and a menu to talk, trade,
-mine, fly or leave. A place the tug has not yet been to (Harbour, where it starts, excepted) shows only its name, where
-it lies and that it is not yet surveyed: its owner, deposits, picture and description are hidden and its talk, trade
-and mine lines are closed until the tug has arrived there, which is kept in the saved game. Fly, and Escape on the
-chart, go to the cockpit (its own menu, `Escape`, is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
+The journey is the cockpit: the drive spins up (the stars streak only at light speed, between systems; at the ship's
+own speed they hardly move), and at the destination the ship comes out of the drive with the far-off planet of the system
+(its picture as a disc, `content/cockpit.json` `scenery`) growing in the window and the people's ships in sight. No page
+opens. The probe key (`P`) launches a hail probe, which costs no buoy and brings up the page of the system
+(`layouts/system_view.json`, words in `content/screen_words.json`): who holds it, what kind of place it is and where,
+and a menu to talk, mine or leave. A second probe at the same place scans it, and only then are its deposits shown and
+mining open; a people in feud with the tug (a grievance at its attack level) refuse the scan of their home worlds. A
+place the tug has not yet been to (Harbour, where it starts, excepted) shows only its name, where it lies and that it
+is not yet surveyed. Both the visit and the scan are kept in the saved game. Nothing is traded from the page: goods
+change hands only in a conversation (a talk's offers open the trade screen over it). Leaving the page, or ending a
+talk begun from it, goes back to the cockpit; Escape on the chart goes to the cockpit too (its own menu, `Escape`,
+is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
 
 The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied

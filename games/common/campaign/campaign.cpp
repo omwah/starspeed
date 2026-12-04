@@ -9,8 +9,9 @@
 
 namespace starspeed::games::common {
 
-core::result<std::unique_ptr<campaign>>
-campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance) {
+core::result<std::unique_ptr<campaign>> campaign::load(const vfs::vfs& files,
+                                                       const std::filesystem::path& save_dir,
+                                                       core::shared_rng chance) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
@@ -298,7 +299,8 @@ void campaign::load_trade_page() {
                                                                    : nullptr;
     if (!a.sheet || !a.backdrop || !coloured) {
         if (std::getenv("STARSPEED_DEBUG"))
-            std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(), backdrop_name.c_str());
+            std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(),
+                         backdrop_name.c_str());
         return;
     }
     a.palette = ship_part().ship_assets ? ship_part().ship_assets->palette : *coloured->pal;
@@ -443,6 +445,7 @@ void campaign::load_ship_assets() {
     if (cockpit.radar)
         fights_part().radar_tables = *cockpit.radar;
     fights_part().bracket_picture_name = cockpit.bracket_picture;
+    fights_part().scenery = cockpit.scenery;
     refit_text_ = screen_words.refit.done;
     doors_picture_name_ = screen_words.refit.doors_picture;
     read_approach_lines();

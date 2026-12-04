@@ -24,6 +24,14 @@ struct cockpit_content {
     std::vector<int> gauge_bars;           ///< the width of each of the gauges' bars
     std::vector<std::string> system_names; ///< the ship's systems as the cockpit names them
     std::vector<int> glow_shades;          ///< palette entries
+    /// A far-off body drawn in the view of a system the ship has come to: the picture
+    /// `pictures/<folder>/<the system's name in lower case>.png` as a disc of `radius` pixels, its
+    /// middle `dx` across and `dy` down from the middle of the view. Without a `folder` there is
+    /// none.
+    struct scenery_look {
+        std::string folder;
+        int radius = 0, dx = 0, dy = 0;
+    } scenery;
 };
 
 } // namespace starspeed::games::supply

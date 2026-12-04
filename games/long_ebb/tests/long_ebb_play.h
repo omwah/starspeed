@@ -184,7 +184,7 @@ struct play {
             const auto name = walk->screen_name();
             const auto here = run.game->world().get<games::location>(player()).system;
             if (here == system(index) &&
-                (name == "system_view" || name == "chart" || name == "ending"))
+                (name == "system_view" || name == "chart" || name == "ending" || at_rest()))
                 break;
             // (A fleet met on the way is let go by: its cockpit times out, and the journey goes
             // on.)
@@ -197,6 +197,54 @@ struct play {
             return ::testing::AssertionFailure()
                    << "the tug is not at system " << index << "; screens seen: " << seen;
         return ::testing::AssertionSuccess();
+    }
+
+    /// Whether the top screen is a cockpit that is neither in the drive nor coming out of it.
+    bool at_rest() {
+        const auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        return cockpit && !cockpit->driving() && !cockpit->coming_in();
+    }
+
+    /// Launches the probe from the cockpit the tug has come to (the probe key), and waits for the
+    /// page it brings up. False, with what was on top, if none comes.
+    ::testing::AssertionResult probe() {
+        for (int wait = 0; wait < 400 && !at_rest(); ++wait)
+            if (!walk->run_ticks(5) || walk->screen_name() != "cockpit")
+                break;
+        if (!at_rest())
+            return ::testing::AssertionFailure()
+                   << "no cockpit at rest to launch from, on top: " << walk->screen_name();
+        if (!press(*walk, "key:p"))
+            return ::testing::AssertionFailure() << "the probe does not launch";
+        for (int tick = 0; tick < 4000 && walk->screen_name() != "system_view"; tick += 10)
+            if (!walk->run_ticks(10))
+                return ::testing::AssertionFailure() << "the run stopped";
+        return walk->screen_name() == "system_view" ? ::testing::AssertionSuccess()
+                                                    : ::testing::AssertionFailure()
+                                                          << "the probe brings no page, on top: "
+                                                          << walk->screen_name();
+    }
+
+    /// Scans the system the tug is at as a player does: a probe brings the page, leaving it goes
+    /// back to the cockpit, and a second probe reads the deposits and brings the page again (left
+    /// on top).
+    ::testing::AssertionResult scan_here() {
+        // (As in a flight, no one is in a mood to refuse: the feud's refusal has a test of its
+        // own.)
+        const auto orrow = var("species.3.standing"), sesh = var("species.4.standing");
+        vars()["species.3.standing"] = 0;
+        vars()["species.4.standing"] = 0;
+        auto done = probe();
+        if (done) {
+            if (!press(*walk, "key:escape") || !walk->run_ticks(10))
+                done = ::testing::AssertionFailure() << "the page does not close";
+            else
+                done = probe();
+        }
+        vars()["species.3.standing"] = orrow;
+        vars()["species.4.standing"] = sesh;
+        return done;
     }
 
     // ------------------------------------------------------------------ talks

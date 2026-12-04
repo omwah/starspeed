@@ -252,6 +252,17 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.greeting = std::exchange(fights_part().greeting, {});
     a.on_status = [this] { return make_status_page(); };
+    // (A game with scenery shows the system it has come to as a far-off disc.)
+    if (const auto& look = fights_part().scenery; !look.folder.empty() && system != entt::null &&
+                                                  world_.valid(system) &&
+                                                  world_.all_of<star_system_info>(system)) {
+        std::string name = world_.get<star_system_info>(system).name;
+        std::ranges::transform(name, name.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        a.scenery = content_->picture(look.folder + "/" + name);
+        a.scenery_radius = look.radius, a.scenery_dx = look.dx, a.scenery_dy = look.dy;
+    }
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };
@@ -292,6 +303,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.probe_reply = [this] { return probe_no_reply_text_; };
     // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).
     if (system != entt::null) {
+        // A game whose flow answers the probe has the page it names brought up by the probe; the
+        // probe is then out already, and costs no item.
+        a.probe_page = [this, system] { return probe_page_of(system); };
+        a.probe_free = [this, system] { return flow_answers_probe(system); };
         // A system with no species (or one that is taken) is read: its star and planets show on
         // the chart's information page. One with a species is met (its page).
         a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {

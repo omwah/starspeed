@@ -69,6 +69,8 @@ struct system_page_words {
     /// the facts (a game that gives none says nothing there), then what stands for the owner's
     /// name on the talking and trading lines ("?" when not given). At most 2.
     std::vector<std::string> unvisited;
+    std::vector<std::string>
+        unscanned; ///< what stands for deposits not yet scanned, then for a scan refused
     /// What the game says of each system under its facts, by the system's index (a system without
     /// one, or with an empty one, has no description). At most 256.
     std::vector<std::string> descriptions;

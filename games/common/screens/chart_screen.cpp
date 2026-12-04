@@ -211,7 +211,8 @@ int starmap_screen::cost_of_selected() const {
 }
 
 bool starmap_screen::visited_selected() const {
-    return !systems_.empty() && env_.world.get<star_system_info>(systems_[selected_]).trailer[1] != 0;
+    return !systems_.empty() &&
+           env_.world.get<star_system_info>(systems_[selected_]).trailer[1] != 0;
 }
 
 int starmap_screen::body_after(std::span<const std::uint8_t> row, int body, int direction) {
@@ -235,12 +236,23 @@ std::pair<int, bool> starmap_screen::deposit_words(int deposit) {
     // What lies there: radioactives, water, organics, metals or a place to live.
     int which = 7;
     switch (deposit & 0xF) {
-    case 4: which = 2; break;
-    case 0: which = 3; break;
-    case 2: which = 4; break;
-    case 3: which = 5; break;
-    case 1: which = 6; break;
-    default: break;
+    case 4:
+        which = 2;
+        break;
+    case 0:
+        which = 3;
+        break;
+    case 2:
+        which = 4;
+        break;
+    case 3:
+        which = 5;
+        break;
+    case 1:
+        which = 6;
+        break;
+    default:
+        break;
     }
     // (The original reads the byte as signed.)
     return {which, static_cast<std::int8_t>(deposit) > 0xF};
@@ -257,7 +269,8 @@ void starmap_screen::move_body(int direction) {
 void starmap_screen::step_system(int direction) {
     if (order_.empty())
         return;
-    choose((position_ + order_.size() + (direction > 0 ? std::size_t{1} : order_.size() - 1)) % order_.size());
+    choose((position_ + order_.size() + (direction > 0 ? std::size_t{1} : order_.size() - 1)) %
+           order_.size());
 }
 
 void starmap_screen::turn_view(int dx, int dy) {
@@ -445,6 +458,8 @@ std::string starmap_screen::tip() const {
 }
 
 void starmap_screen::draw_pointer(screen_context& ctx) {
+    if (pointer_x_ == 0 && pointer_y_ == 0)
+        return; // (the pointer has not been seen yet: no cross in the corner)
     auto& r = ctx.renderer;
     const auto& free = *layout_.map->pointer;
     const render::color_index colour =
@@ -480,8 +495,8 @@ std::string starmap_screen::name_of_selected() const {
     if (systems_.empty())
         return {};
     const auto& s = env_.world.get<star_system_info>(systems_[selected_]);
-    // A system is named once it has been visited and probed, and (for a species' own) the species has
-    // been met or the system found out.
+    // A system is named once it has been visited and probed, and (for a species' own) the species
+    // has been met or the system found out.
     const bool visited = s.trailer[1] != 0, found = s.trailer[2] != 0;
     bool met = false;
     if (state_ && is_alien(s.species)) {
