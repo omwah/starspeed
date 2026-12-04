@@ -161,7 +161,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         // The spindrive: the speed goes from 10 up to 190 by about 7 a frame and is held to the end (the way
         // into the system, or whatever else follows, slows the ship from there). The stars stream past as lines.
         drive_left_ = assets_.drive_frames;
-        dos_world().objects[0].speed = 10;
+        sim_->set_speed(0, 10);
         throttle_.target = 10;
     }
     if (!assets_.airplane_control)
@@ -280,11 +280,8 @@ void combat_screen::step_detail() {
 }
 
 void combat_screen::go_to_origin() {
-    auto& flown = dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)];
-    flown.x = flown.y = flown.z = 0;
-    flown.heading = flown.pitch = flown.roll = 0;
-    flown.speed = 0;
-    if (dos_world().viewpoint == 1)
+    sim_->to_origin(sim_->viewpoint());
+    if (sim_->viewpoint() == 1)
         turret_aim_.reset();
     auto& look = dos_world().viewpoint != 0 ? missile_attitude_ : attitude_;
     look = {};
@@ -355,13 +352,13 @@ void combat_screen::apply_engines() {
     if (power == engines_)
         return;
     engines_ = power;
-    auto& own = dos_world().objects[0];
-    own.top_speed = static_cast<std::int16_t>(power);
+    sim_->set_top_speed(0, power);
     // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
-    if (static_cast<std::uint16_t>(own.speed) > static_cast<std::uint16_t>(power)) {
-        own.speed = own.top_speed;
-        if (dos_world().viewpoint == 0)
-            throttle_.target = own.top_speed;
+    if (static_cast<std::uint16_t>(sim_->at(0).speed) > static_cast<std::uint16_t>(power)) {
+        const auto top = sim_->at(0).top_speed;
+        sim_->set_speed(0, top);
+        if (sim_->viewpoint() == 0)
+            throttle_.target = static_cast<std::int16_t>(top);
     }
 }
 
@@ -371,14 +368,14 @@ void combat_screen::apply_engines() {
 void combat_screen::recharge_weapons(int ticks) {
     blaster_charge_ = std::min(assets_.numbers.blaster_full,
                                blaster_charge_ + ticks * assets_.numbers.blaster_rise);
-    if (dos_world().beat != 0xFFFF && (dos_world().beat & 7) == 0)
+    if (const auto beat = sim_->status().beat; beat != 0xFFFF && (beat & 7) == 0)
         for (auto& heat : turret_heat_)
             heat = std::min(heat + 1, 3);
 }
 
 void combat_screen::come_out_of_drive() {
     coming_in_ = coming_in_frames;
-    dos_world().objects[0].speed = coming_in_speed;
+    sim_->set_speed(0, coming_in_speed);
     throttle_.target = 0;
     cues_.push_back(cues::drive_slowing);
 }
@@ -389,11 +386,10 @@ void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout
     passed_by_ = std::move(on_timeout);
     banner_ = std::move(line);
     banner_clock_ = std::max(4 * 15, frames);
-    auto& own = dos_world().objects[0];
-    own.speed = passing_speed;
-    own.top_speed = passing_top_speed;
+    sim_->set_speed(0, passing_speed);
+    sim_->set_top_speed(0, passing_top_speed);
     throttle_.target = passing_throttle;
-    target_ = dos_world().count > 2 ? 2 : -1;
+    target_ = sim_->count() > 2 ? 2 : -1;
     cues_.push_back(cues::pass_by);
 }
 
@@ -405,13 +401,13 @@ void combat_screen::passing_frame() {
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
-    auto& own = dos_world().objects[0];
+    const auto own = sim_->at(0);
     flight::space_object ship;
-    ship.speed = own.speed;
-    ship.top_speed = own.top_speed;
+    ship.speed = static_cast<std::int16_t>(own.speed);
+    ship.top_speed = static_cast<std::int16_t>(own.top_speed);
     flight::accelerate(ship, throttle_.target, ticks_per_frame);
     engine_sound(own.speed, ship.speed);
-    own.speed = ship.speed;
+    sim_->set_speed(0, ship.speed);
     move_stars(true);
     --passing_;
 }
@@ -428,10 +424,10 @@ void combat_screen::frame() {
         view_stale_ = true;
         move_stars(true);
         flight::space_object ship;
-        ship.speed = dos_world().objects[0].speed;
+        ship.speed = static_cast<std::int16_t>(sim_->at(0).speed);
         ship.top_speed = coming_in_speed;
         flight::accelerate(ship, coming_in_low_speed, ticks_per_frame);
-        dos_world().objects[0].speed = --coming_in_ == 0 ? std::int16_t{0} : ship.speed;
+        sim_->set_speed(0, --coming_in_ == 0 ? std::int16_t{0} : ship.speed);
         return;
     }
     apply_engines();
@@ -877,7 +873,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         const int before = frames_;
         throttle_.target = static_cast<std::int16_t>(
             std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
-        dos_world().objects[0].speed = throttle_.target;
+        sim_->set_speed(0, throttle_.target);
         run_clock(ctx);
         drive_left_ -= frames_ - before;
         if (drive_left_ <= 0) {
@@ -906,14 +902,14 @@ screen_action combat_screen::step(screen_context& ctx) {
                 cues_.push_back(cues::bay_doors_open), cues_.push_back(cues::launch);
             if (arrival_updates_ == settled_at) {
                 throttle_.target = 0; // (the surge is over: the ship stands)
-                dos_world().objects[0].speed = 0;
+                sim_->set_speed(0, 0);
                 view_sound(); // (the flight begins)
             }
             if (arrival_updates_ >= open_at && arrival_updates_ < settled_at) {
                 const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
-                dos_world().objects[0].speed = static_cast<std::int16_t>(speed);
+                sim_->set_speed(0, static_cast<std::int16_t>(speed));
             }
         }
         if (arrival_updates_ * 182065LL / 700000 < 111) {
@@ -1094,7 +1090,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     {
         const auto moves = controls_->fly(ctx.input, situation());
         flight::space_object engines;
-        engines.top_speed = dos_world().objects[static_cast<std::size_t>(flown)].top_speed;
+        engines.top_speed = static_cast<std::int16_t>(sim_->at(flown).top_speed);
         if (moves.faster == controls::throttle_move::all_the_way)
             throttle.full(engines);
         else if (moves.faster == controls::throttle_move::step)
@@ -1519,21 +1515,22 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
 void combat_screen::fly_missile(int index) {
     // The controls and the view go to the missile, which keeps the heading it was launched with
     // and goes on at its own speed.
-    auto& m = dos_world().objects[static_cast<std::size_t>(index)];
+    auto m = sim_->at(index);
     leave_turret();
     if (index == 1 && controls_->keeps_aim()) {
         controls_->take_turn(situation()); // (what was asked of the ship stays unmade)
-        if (turret_aim_)
+        if (turret_aim_) {
             m.heading = turret_aim_->heading, m.pitch = turret_aim_->pitch, m.roll = turret_aim_->roll;
+            sim_->face(index, m.heading, m.pitch, m.roll);
+        }
     }
-    dos_world().viewpoint = index;
-    dos_world().bounce.frames = 0;
+    sim_->set_viewpoint(index);
     system_name_clock_ = 0; // (a change of view takes the name down)
     missile_attitude_.heading = m.heading, missile_attitude_.pitch = m.pitch,
     missile_attitude_.roll = m.roll;
     missile_attitude_.orientation =
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
-    missile_throttle_.target = m.speed;
+    missile_throttle_.target = static_cast<std::int16_t>(m.speed);
     fire_ready_ = false; // the fire key has to be let go and pressed again
     missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
     if (assets_.layout.dust.count > 0) {
@@ -1549,11 +1546,10 @@ void combat_screen::fly_missile(int index) {
 void combat_screen::leave_missile(bool heard) {
     // Back to the ship, whose throttle is where its speed is.
     leave_turret();
-    dos_world().viewpoint = 0;
-    dos_world().bounce.frames = 0;
+    sim_->set_viewpoint(0);
     system_name_clock_ = 0;
     fire_ready_ = false;
-    throttle_.target = dos_world().objects[0].speed;
+    throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     if (heard)
         view_sound();
@@ -1569,7 +1565,7 @@ void combat_screen::leave_turret() {
 
 void combat_screen::next_view() {
     // The blaster turret, then the craft in flight in turn, oldest first, then the ship again.
-    const auto& list = dos_world().unguided;
+    const auto list = sim_->unguided();
     if (dos_world().viewpoint == 0) {
         fly_missile(1);
         return;
