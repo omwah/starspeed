@@ -119,7 +119,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return nullptr;
     // (A wide fight is flown only by a species that has rules for it; the pack's check refuses a
     // game that has another, so this is the last guard.)
-    if (data().fight_world.world == combat::fight_world::kind::wide && !rules->flies_wide())
+    if (!empty && data().fight_world.world == combat::fight_world::kind::wide &&
+        !rules->flies_wide())
         return nullptr;
     auto fleet = load_fleet(species, level);
     if (!fleet)

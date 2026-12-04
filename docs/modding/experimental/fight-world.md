@@ -66,7 +66,7 @@ How two bodies bump:
 | `restitution` | how much of the closing speed comes back (per mille) | 0 to 1000 | 300 |
 | `friction` | how much of a bump's push along the hull is lost to sliding (per mille) | 0 to 1000 | 100 |
 | `scrape_speed` | sliding faster than this scrapes (speed units) | 0 to 32767 | 90 |
-| `spin_scale` | how much a bump off the centre turns a body (per mille) | 0 to 4000 | 250 |
+| `spin_scale` | how much a bump off the centre turns a body (per mille) | 0 to 1000 | 250 |
 | `spin_cap` | the most a bump turns a body about one axis, in 16-bit angle units a frame; 160 is about 0.88 degrees a frame. 0: bumps give no spin | 0 to 32767 | 160 |
 | `spin_decay_frames` | a spin dies away with this time constant | 1 to 10000 | 17 |
 

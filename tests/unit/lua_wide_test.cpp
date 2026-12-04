@@ -2,6 +2,7 @@
 // with the wide world's exact numbers and its own fields (drift, the speed chased, mass, bank),
 // writes out of range refused with the field named, and a fight flown by a mod's functions that
 // comes out the same every time.
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/hooks/fight_rules.h"
@@ -43,12 +44,15 @@ using starspeed::games::script::lua_sources;
 /// A module's host that keeps only what a species' mod registers.
 class species_host final : public hooks::mod_host {
 public:
-    explicit species_host(ext::context& context) : context_(context) {}
+    species_host(ext::context& context, std::shared_ptr<combat::species_makers> makers)
+        : context_(context), makers_(std::move(makers)) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
     core::result<void> register_action(starspeed::games::ui::binding_entry) override { return {}; }
     void register_flight_layer(starspeed::games::controls::flight_layer_spec) override {}
-    void register_species_maker(std::string, combat::species_makers::maker) override {}
+    void register_species_maker(std::string name, combat::species_makers::maker make) override {
+        makers_->add(std::move(name), std::move(make));
+    }
     void register_species_from_files(std::string, combat::species_makers::file_maker) override {}
     core::result<void> register_ship_stats(std::string_view) override { return {}; }
     std::shared_ptr<const combat::species_makers> species_maker_catalog() const override {
@@ -67,7 +71,7 @@ public:
 
 private:
     ext::context& context_;
-    std::shared_ptr<combat::species_makers> makers_ = std::make_shared<combat::species_makers>();
+    std::shared_ptr<combat::species_makers> makers_;
 };
 
 /// A species of the original games' kind: no rules for the wide world.
@@ -178,8 +182,8 @@ protected:
         mod.dir = root_ / "m";
         lua_sources sources;
         sources.stream = stream_;
-        sources.make_host = [](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
-            return std::make_unique<species_host>(c);
+        sources.make_host = [this](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
+            return std::make_unique<species_host>(c, makers_);
         };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
@@ -223,6 +227,7 @@ protected:
     ext::module_loader modules_;
     std::shared_ptr<lua_mod_loader> loader_;
     hooks::game_data data_;
+    std::shared_ptr<combat::species_makers> makers_ = std::make_shared<combat::species_makers>();
     std::map<std::string, core::byte_vector> from_game_;
     std::vector<std::string> asked_, log_;
     rig rig_;
@@ -559,6 +564,23 @@ TEST_F(lua_wide, keep_fight_for_the_call_and_put_back_the_flat_world_after_a_wid
         << log_[2];
 }
 
+TEST_F(lua_wide, say_so_when_a_wide_only_function_kept_from_a_wide_call_is_used_in_a_flat_one) {
+    ASSERT_TRUE(load_one(R"(
+        local kept
+        starspeed.species(2, {think = function(base, i)
+            if not kept then kept = fight.distance end
+            print(pcall(kept, 0, 1))
+        end}))"));
+    auto w = world_with_a_ship();
+    combat::world flat{combat::environment{}};
+    species(2)->think_wide(*w, 2, {});
+    species(2)->think(flat, 2, {});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_EQ(log_[0].rfind("true\t", 0), 0u) << log_[0];
+    EXPECT_EQ(log_[1].rfind("false\t", 0), 0u) << log_[1];
+    EXPECT_NE(log_[1].find("only in a wide fight"), std::string::npos) << log_[1];
+}
+
 TEST(lua_wide_guide, lists_every_name_only_a_wide_fight_has) {
     std::ifstream in(fs::path(STARSPEED_SOURCE_DIR) / "docs/modding/README.md", std::ios::binary);
     const std::string page(std::istreambuf_iterator<char>(in), {});
@@ -580,4 +602,48 @@ TEST(lua_wide_guide, lists_every_name_only_a_wide_fight_has) {
     const auto all = starspeed::games::script::wide_field_names();
     for (const auto name : narrow)
         EXPECT_NE(std::find(all.begin(), all.end(), name), all.end()) << name;
+}
+
+namespace {
+
+/// A game of the wide world with a species whose fight is the maker `fight`.
+hooks::game_data wide_game_of(const std::string& fight) {
+    hooks::game_data data;
+    data.fight_world.world = combat::fight_world::kind::wide;
+    EXPECT_TRUE(starspeed::games::common::add_game_data(
+        data, "species.json",
+        R"({"species": [{"number": 2, "name": "toy", "fight": ")" + fight + R"("}]})"));
+    return data;
+}
+
+} // namespace
+
+TEST_F(lua_wide, a_wide_game_starts_with_a_species_a_mods_maker_makes_and_not_over_a_narrow_one) {
+    // The maker a mod's Lua gives is a stand-in until its functions run; the pack's check leaves
+    // it to the fight (whose last guard asks the species that is then made), so it is not refused.
+    ASSERT_TRUE(load_one(R"(starspeed.species_maker("lua_made", {
+        spawn = function(base, level, stage) end,
+        think = function(base, i, senses) end,
+    }))"));
+    ASSERT_TRUE(makers_->has("lua_made"));
+    const hooks::species_handlers handlers;
+    const combat::stats_book stats;
+    EXPECT_TRUE(starspeed::games::common::check_game_data(wide_game_of("lua_made"), *makers_, stats,
+                                                          handlers));
+    // A native species with no wide rules stays refused, and one of the program's wide rules is
+    // not (a mod's species(number, ...) over either is judged by what is underneath).
+    makers_->add("native_narrow",
+                 [](const combat::stats_book&) { return std::make_shared<narrow_enemy>(); });
+    makers_->add("native_wide", [this](const combat::stats_book&) {
+        return std::make_shared<wide_enemy>(asked_);
+    });
+    const auto refused = starspeed::games::common::check_game_data(wide_game_of("native_narrow"),
+                                                                   *makers_, stats, handlers);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("no rules for a wide fight"), std::string::npos);
+    EXPECT_TRUE(starspeed::games::common::check_game_data(wide_game_of("native_wide"), *makers_,
+                                                          stats, handlers));
+    // A name no maker has is refused for that, as in a game of the flat world.
+    EXPECT_FALSE(starspeed::games::common::check_game_data(wide_game_of("nobody"), *makers_, stats,
+                                                           handlers));
 }

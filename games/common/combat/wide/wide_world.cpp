@@ -558,7 +558,10 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         if (announce) {
             emit(event::kind::bumped);
             const bool heavy = numbers_.heavy_sound >= 0 && r.impulse > numbers_.heavy_impulse;
-            emit(event::kind::sound, heavy ? numbers_.heavy_sound : numbers_.bump_sound);
+            // (A sound of -1 is none: nothing is said.)
+            const int sound = heavy ? numbers_.heavy_sound : numbers_.bump_sound;
+            if (sound >= 0)
+                emit(event::kind::sound, sound);
         }
         emit(event::kind::impact,
              strength | (r.scrape ? 0x100 : 0) |

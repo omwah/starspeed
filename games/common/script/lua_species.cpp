@@ -140,6 +140,8 @@ bool running_wide(const std::weak_ptr<binding>& weak) {
 /// The wide world of the call now running.
 combat::wide::wide_world& wide_of(lua_State* l, const std::weak_ptr<binding>& weak) {
     const auto self = weak.lock();
+    if (self && self->world && !self->wide)
+        luaL_error(l, "this is only in a wide fight, and the call now running is in a flat one");
     if (!self || !self->wide)
         luaL_error(l, "'fight' is for the call it was given to");
     return *self->wide;

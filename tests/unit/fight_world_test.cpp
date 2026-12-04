@@ -153,6 +153,8 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "pair_steps_most": 65537})", "pair_steps_most"},
         {R"({"world": "wide", "spin_decay_frames": 0})", "spin_decay_frames"},
         {R"({"world": "wide", "ship_ship": 2})", "ship_ship"},
+        {R"({"world": "wide", "spin_scale": 1001})", "spin_scale"},
+        {R"({"world": "wide", "spin_scale": -1})", "spin_scale"},
         {R"({"world": "wide", "player_mass": 0})", "player_mass"},
         {R"({"world": "wide", "damage_ref_mass": 0})", "damage_ref_mass"},
         {R"({"world": "wide", "bump_sound": -2})", "bump_sound"},

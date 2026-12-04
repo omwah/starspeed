@@ -520,6 +520,48 @@ void a_probe_tells_of_no_fight(const char* program) {
     EXPECT_EQ(told, std::vector<std::string>{"started"});
 }
 
+// In a game of the wide world, a fight against a species with no wide rules does not open, and the
+// empty cockpit (nothing flies there, whatever species its record names) still does.
+void a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight(const char* program) {
+    const auto dir = starspeed::test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    const auto modules = (*host)->load_modules(games::builtin_modules(), ext::player_mods{});
+    ASSERT_TRUE(modules) << modules.error().message;
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_wide_empty_test";
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const game = (*host)->keep(std::move(*loaded));
+    game->use_services((*host)->services());
+    game->use_events((*host)->events());
+    auto data = (*host)->data();
+    game->use_game_data(data);
+    ASSERT_NE(game->start_new_game(1), nullptr);
+    const auto system = *game->world().view<games::star_system_info>().begin();
+    EXPECT_NE(game->make_combat(games::no_species, 2, false, system, true), nullptr)
+        << "the original's world: the empty cockpit opens";
+    EXPECT_NE(game->make_combat(2, 2), nullptr);
+
+    data.fight_world.world = games::combat::fight_world::kind::wide;
+    game->use_game_data(data);
+    EXPECT_EQ(game->make_combat(2, 2), nullptr)
+        << "a species of the original's rules cannot fly it";
+    EXPECT_NE(game->make_combat(games::no_species, 2, false, system, true), nullptr)
+        << "the empty cockpit has no species to fly";
+}
+TEST(game_host, a_wide_game_of_the_first_game_opens_the_empty_cockpit_and_not_a_narrow_fight) {
+    a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight("lightspd.exe");
+}
+TEST(game_host, a_wide_game_of_the_second_game_opens_the_empty_cockpit_and_not_a_narrow_fight) {
+    a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight("HYPER.EXE");
+}
+
 TEST(game_host, a_probe_to_a_species_of_the_first_game_is_no_fight) {
     a_probe_tells_of_no_fight("lightspd.exe");
 }

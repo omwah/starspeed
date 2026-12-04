@@ -646,7 +646,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"restitution", &fight_world::restitution, 0, 1000},
         {"friction", &fight_world::friction, 0, 1000},
         {"scrape_speed", &fight_world::scrape_speed, 0, 32767},
-        {"spin_scale", &fight_world::spin_scale, 0, 4000},
+        {"spin_scale", &fight_world::spin_scale, 0, 1000},
         {"spin_cap", &fight_world::spin_cap, 0, 0x7FFF},
         {"spin_decay_frames", &fight_world::spin_decay_frames, 1, 10000},
         {"thrust_cancel", &fight_world::thrust_cancel, 0, 1000000},
@@ -1421,9 +1421,19 @@ core::result<void> check_game_data(const hooks::game_data& data,
                     continue;
                 }
             }
-            // (A species built from the player's data files is one of the program's own, which has
-            // no rules for the wide world.)
-            if (!made || !made->flies_wide())
+            // (A maker that makes nothing is the stand-in a mod's Lua species_maker leaves: its
+            // species is made when the mod's functions run, and the fight's last guard judges it
+            // then. A species built from the player's data files is one of the program's own,
+            // which has no rules for the wide world.)
+            if (makers.has(s.fight) && !made)
+                continue;
+            if (!made)
+                return core::fail(core::errc::invalid,
+                                  std::string(fight_world_file) + ": species '" + s.name +
+                                      "' (its fight '" + s.fight +
+                                      "') is built from the player's data files, which has no "
+                                      "rules for a wide fight");
+            if (!made->flies_wide())
                 return core::fail(core::errc::invalid, std::string(fight_world_file) +
                                                            ": species '" + s.name +
                                                            "' (its fight '" + s.fight +

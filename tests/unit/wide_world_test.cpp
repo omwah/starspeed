@@ -572,6 +572,31 @@ TEST(wide_world, a_ram_costs_once_in_the_rest_window_and_tells_the_screen_what_i
     EXPECT_GT(w->impacts.front().direction[1], 0) << "the blow came from ahead";
 }
 
+TEST(wide_world, a_bump_sound_of_minus_one_says_nothing_and_does_not_send_a_sound_of_minus_one) {
+    for (const int heavy : {-1, 3}) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.bump_sound = -1;
+        numbers.heavy_sound = heavy;
+        numbers.heavy_impulse = 1 << 30; // (never heavy: the plain sound is asked for)
+        auto w = make_world(r, numbers);
+        w->shield_front = 0, w->shield_back = 0;
+        ram_the_tug(*w, 740);
+        int bumped = 0, sounds = 0;
+        for (int f = 0; f < 25; ++f) {
+            w->events.clear();
+            frame(*w);
+            for (const auto& e : w->events) {
+                bumped += e.what == event::kind::bumped;
+                sounds += e.what == event::kind::sound;
+                EXPECT_FALSE(e.what == event::kind::sound && e.value < 0) << "sound " << e.value;
+            }
+        }
+        EXPECT_EQ(bumped, 1);
+        EXPECT_EQ(sounds, 0);
+    }
+}
+
 // ---- no pass-through -------------------------------------------------------------------------
 
 namespace {

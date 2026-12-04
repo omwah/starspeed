@@ -11,7 +11,7 @@
     "restitution": {"description": "How much of the closing speed of a bump comes back, per mille.", "type": "integer", "minimum": 0, "maximum": 1000, "default": 300},
     "friction": {"description": "How much of a bump's push along the hull is lost to sliding, per mille.", "type": "integer", "minimum": 0, "maximum": 1000, "default": 100},
     "scrape_speed": {"description": "Sliding faster than this (speed units) scrapes.", "type": "integer", "minimum": 0, "maximum": 32767, "default": 90},
-    "spin_scale": {"description": "How much a bump off the centre turns a body, per mille.", "type": "integer", "minimum": 0, "maximum": 4000, "default": 250},
+    "spin_scale": {"description": "How much a bump off the centre turns a body, per mille.", "type": "integer", "minimum": 0, "maximum": 1000, "default": 250},
     "spin_cap": {"description": "The most a bump turns a body about one axis, in 16-bit angle units a frame (160 is about 0.88 degrees a frame). 0: bumps give no spin.", "type": "integer", "minimum": 0, "maximum": 32767, "default": 160},
     "spin_decay_frames": {"description": "A spin dies away with this time constant, in frames.", "type": "integer", "minimum": 1, "maximum": 10000, "default": 17},
     "thrust_cancel": {"description": "While a body thrusts (it has a speed or is asked for one) its drift is cancelled by this much each frame, in fine units a frame.", "type": "integer", "minimum": 0, "maximum": 1000000, "default": 800},
