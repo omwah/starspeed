@@ -7,6 +7,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/screens.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,6 +32,11 @@ struct cockpit_content {
     struct scenery_look {
         std::string folder;
         int radius = 0, dx = 0, dy = 0;
+        /// The pack's world directions for the body (a system takes one by its name), the
+        /// distances of its apparent size and whether it fades: see `scenery_view` of the
+        /// combat screen's assets. No directions: the fixed disc.
+        std::vector<std::array<int, 3>> directions;
+        screens::combat_screen::assets::scenery_placing view;
     } scenery;
 };
 

@@ -95,9 +95,14 @@ public:
                      int height);
     /// The picture (indexed, its colour 0 clear) as a disc of `radius` pixels with its middle at
     /// (`x`, `y`) of the view `left`, `top`, `width`, `height`: the picture's middle square is
-    /// shown, scaled to the disc, and what lies outside the view is not drawn.
+    /// shown, scaled to the disc, and what lies outside the view is not drawn. `fade` (0 to 16,
+    /// 16 the whole disc) draws only the pixels whose place in a fixed 4 x 4 ordered-dither mask
+    /// (by the pixel's place in the view, not the disc's) is under it, so a rising `fade` only ever
+    /// adds pixels and a falling one only takes them away.
     void disc(const content::image& picture, int radius, int x, int y, int left, int top, int width,
-              int height);
+              int height, int fade = fade_full);
+    /// The level of `fade` at which the whole disc is drawn.
+    static constexpr int fade_full = 16;
     /// The stars as points over the top `view_h` rows of the whole width.
     void points(const flight::starfield& stars, int view_h);
 

@@ -98,6 +98,57 @@ const json* list_at(const json& in, const char* key) {
     return at == in.end() ? nullptr : &*at;
 }
 
+/// The optional parts of a body in the view: `directions` (one to sixteen, each three whole
+/// numbers that are not all zero), `distances` (an apparent size from the distance) and `fade`.
+bool read_scenery_world(reader& r, const json& v, cockpit_content& out) {
+    auto& s = out.scenery;
+    if (const auto* d = list_at(v, "directions")) {
+        if (!d->is_array() || d->empty() || d->size() > 16)
+            return r.fail("'scenery' 'directions'", "must be a list of 1 to 16 directions");
+        for (std::size_t i = 0; i < d->size(); ++i) {
+            std::array<int, 3> at{};
+            if (!r.numbers((*d)[i], 3, -32768, 32767, at.data(),
+                           "'scenery' 'directions' " + std::to_string(i)))
+                return false;
+            if (at[0] == 0 && at[1] == 0 && at[2] == 0)
+                return r.fail("'scenery' 'directions' " + std::to_string(i),
+                              "must not be all zero");
+            s.directions.push_back(at);
+        }
+    }
+    if (const auto* d = list_at(v, "distances")) {
+        if (!r.keys(*d, {"body_radius", "resting", "arrival", "departure"},
+                    "'scenery' 'distances'"))
+            return false;
+        struct part {
+            const char* key;
+            std::int64_t* at;
+        };
+        for (const part& p :
+             {part{"body_radius", &s.view.body_radius}, part{"resting", &s.view.distance},
+              part{"arrival", &s.view.arrival}, part{"departure", &s.view.departure}}) {
+            const auto* n = list_at(*d, p.key);
+            if (!n)
+                return r.fail("'scenery' 'distances'", std::string("'") + p.key + "' is needed");
+            long long value = 0;
+            if (!r.whole(*n, 1, 1 << 24, value,
+                         std::string("'scenery' 'distances' '") + p.key + "'"))
+                return false;
+            *p.at = value;
+        }
+        if (s.view.arrival < s.view.distance)
+            return r.fail("'scenery' 'distances' 'arrival'", "must be at least 'resting'");
+        if (s.view.departure < s.view.distance)
+            return r.fail("'scenery' 'distances' 'departure'", "must be at least 'resting'");
+    }
+    if (const auto* f = list_at(v, "fade")) {
+        if (!f->is_boolean())
+            return r.fail("'scenery' 'fade'", "must be true or false");
+        s.view.fade = f->get<bool>();
+    }
+    return true;
+}
+
 bool read_stars(reader& r, const json& v, cockpit_content& out) {
     if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
         return false;
@@ -206,7 +257,8 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();
     if (const auto* v = list_at(in, "scenery")) {
-        if (!r.keys(*v, {"folder", "radius", "dx", "dy"}, "'scenery'"))
+        if (!r.keys(*v, {"folder", "radius", "dx", "dy", "directions", "distances", "fade"},
+                    "'scenery'"))
             return done();
         const auto* folder = list_at(*v, "folder");
         if (!folder || !r.plain_name(*folder, out.scenery.folder, "'scenery' 'folder'")) {
@@ -230,6 +282,8 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
             }
         if (out.scenery.radius == 0)
             out.scenery.radius = 64;
+        if (!read_scenery_world(r, *v, out))
+            return done();
     }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))
         return done();

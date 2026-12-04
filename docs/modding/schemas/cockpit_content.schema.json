@@ -55,7 +55,27 @@
         "folder": {"type": "string"},
         "radius": {"type": "integer", "minimum": 4, "maximum": 512},
         "dx": {"type": "integer", "minimum": -1024, "maximum": 1024},
-        "dy": {"type": "integer", "minimum": -1024, "maximum": 1024}
+        "dy": {"type": "integer", "minimum": -1024, "maximum": 1024},
+        "directions": {
+          "description": "One to sixteen directions in the world's axes (x across, y ahead, z up); a system takes one by its name. The disc is projected through the ship's attitude as the stars are and is hidden when behind the ship; dx and dy are then not used.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}
+        },
+        "distances": {
+          "description": "The disc's radius is body_radius * focal / distance (2 pixels at least, half the window's shorter side at most); the distance falls from arrival to resting as the ship comes out of the drive and rises to departure over the drive's rush, which is then drawn. arrival and departure are at least resting.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["body_radius", "resting", "arrival", "departure"],
+          "properties": {
+            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
+            "resting": {"type": "integer", "minimum": 1, "maximum": 16777216},
+            "arrival": {"type": "integer", "minimum": 1, "maximum": 16777216},
+            "departure": {"type": "integer", "minimum": 1, "maximum": 16777216}
+          }
+        },
+        "fade": {"description": "The disc opens over the arrival and closes over the drive's rush as an ordered dither.", "type": "boolean"}
       }
     }
   },

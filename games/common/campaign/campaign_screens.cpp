@@ -8,6 +8,8 @@
 #include "games/common/world/species_ids.h"
 #include "render/indexed_renderer.h"
 
+#include <cstdint>
+
 namespace starspeed::games::common {
 
 /// A practice fight against the first enemy species (the first species), whose ships, palette and
@@ -278,6 +280,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         });
         a.scenery = content_->picture(look.folder + "/" + name);
         a.scenery_radius = look.radius, a.scenery_dx = look.dx, a.scenery_dy = look.dy;
+        a.scenery_view = look.view;
+        if (!look.directions.empty()) {
+            // (A system's own direction: one of the pack's, by a sum of its name's letters that
+            // does not change from run to run or machine to machine.)
+            std::uint32_t sum = 2166136261u;
+            for (const unsigned char ch : name)
+                sum = (sum ^ ch) * 16777619u;
+            a.scenery_view.direction = look.directions[sum % look.directions.size()];
+            a.scenery_view.has_direction = true;
+        }
     }
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;

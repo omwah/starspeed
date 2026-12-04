@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <utility>
 
@@ -770,6 +771,71 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }
+}
+
+// The far-off body of the system. By default a fixed disc that grows from a speck as the ship comes
+// out of the drive (and is not there while the drive runs). With the pack's world direction it is
+// projected through the ship's attitude as the stars are (and left out when it is behind the ship);
+// with distances its size follows its distance, which shrinks on the way in and grows on the way
+// out, with the drive's rush drawn too; with a fade it opens and closes as a dither.
+void combat_screen::draw_scenery() {
+    const auto& v = assets_.scenery_view;
+    const bool sized = v.distance > 0 && v.body_radius > 0;
+    if (!assets_.scenery || (!sized && (assets_.scenery_radius <= 0 || drive_left_ > 0)))
+        return;
+    const auto& l = assets_.layout;
+    const auto& w = l.window;
+    int radius = 0, fade = cockpit_compositor::fade_full;
+    if (!sized) {
+        const int grown = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
+        radius = std::max(2, assets_.scenery_radius * grown / coming_in_frames);
+    } else {
+        std::int64_t distance = v.distance;
+        if (coming_in_ > 0) {
+            const int grown = coming_in_frames - coming_in_;
+            distance = v.arrival + (v.distance - v.arrival) * grown / coming_in_frames;
+            if (v.fade)
+                fade = cockpit_compositor::fade_full * (grown + 1) / coming_in_frames;
+        } else if (assets_.drive_frames > 0) {
+            // (The rush is over: the screen goes on to the next at once, and what is drawn in
+            // between is the body as far as it goes, and faded right out.)
+            const int left = std::max(0, drive_left_);
+            distance = v.distance + (v.departure - v.distance) * (assets_.drive_frames - left) /
+                                        assets_.drive_frames;
+            if (v.fade)
+                fade = cockpit_compositor::fade_full * left / assets_.drive_frames;
+        }
+        // (No nearer disc covers more than the window, and none is less than a speck.)
+        const std::int64_t apparent = v.body_radius * l.focal / std::max<std::int64_t>(1, distance);
+        radius = static_cast<int>(
+            std::clamp<std::int64_t>(apparent, 2, std::max(2, std::min(w.w, w.h) / 2)));
+    }
+    int x = (w.w - 1) / 2, y = (w.h - 1) / 2;
+    if (!v.has_direction)
+        x += assets_.scenery_dx, y += assets_.scenery_dy;
+    else {
+        // (Scaled so that the largest part is 30000: only the direction matters.)
+        const std::int64_t most = std::max(
+            {std::abs(v.direction[0]), std::abs(v.direction[1]), std::abs(v.direction[2]), 1});
+        const auto part = [&](int n) {
+            return static_cast<std::int32_t>(std::int64_t{n} * 30000 / most);
+        };
+        flight::matrix camera;
+        if (sim_->wide())
+            camera = sim_->wide()->projection(0);
+        else {
+            const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
+            camera = flight::matrix_from_angles(*assets_.math, attitude_.heading,
+                                                neg(attitude_.pitch), neg(attitude_.roll));
+        }
+        const auto at =
+            flight::project_point_wide(camera, part(v.direction[0]), part(v.direction[1]),
+                                       part(v.direction[2]), 0, 0, l.focal);
+        if (!at.in_front)
+            return;
+        x = (w.w - 1) / 2 + at.x, y = (w.h - 1) / 2 + at.y;
+    }
+    compositor_.disc(*assets_.scenery, radius, x, y, w.x, w.y, w.w, w.h, fade);
 }
 
 // Where the layout gives the sky's and the dust's colours as values, they are put in their entries.
@@ -1982,14 +2048,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             if (l.dust.count > 0)
                 draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
         }
-        // The far-off body of the system, which grows from a speck as the ship comes out of the
-        // drive (it is not there while the drive runs).
-        if (assets_.scenery && assets_.scenery_radius > 0 && drive_left_ <= 0) {
-            const int grown = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
-            const int radius = std::max(2, assets_.scenery_radius * grown / coming_in_frames);
-            compositor_.disc(*assets_.scenery, radius, (w.w - 1) / 2 + assets_.scenery_dx,
-                             (w.h - 1) / 2 + assets_.scenery_dy, w.x, w.y, w.w, w.h);
-        }
+        draw_scenery();
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the

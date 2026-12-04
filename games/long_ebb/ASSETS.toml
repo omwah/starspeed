@@ -109,7 +109,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "873e71cd62f301151252572dfbf3cbc902e64d0621fa661e902a1531e8a1faf0"
+sha256 = "9b4f6318f79418ce23e2417f601639489e1aab987229cf78733c7f6ce26b2eca"
 licence = "CC0-1.0"
 
 [[file]]

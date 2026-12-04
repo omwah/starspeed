@@ -293,9 +293,9 @@ void cockpit_compositor::dust_specks(std::span<const flight::dust::speck> specks
 }
 
 void cockpit_compositor::disc(const content::image& picture, int radius, int x, int y, int left,
-                              int top, int width, int height) {
-    if (radius < 1 || picture.format != content::pixel_format::indexed8 || picture.width < 1 ||
-        picture.height < 1)
+                              int top, int width, int height, int fade) {
+    if (fade <= 0 || radius < 1 || picture.format != content::pixel_format::indexed8 ||
+        picture.width < 1 || picture.height < 1)
         return;
     // (The middle square of the picture, as wide as the picture is high, is laid over the disc.)
     const int side = std::min(picture.width, picture.height);
@@ -306,6 +306,11 @@ void cockpit_compositor::disc(const content::image& picture, int radius, int x, 
                 continue;
             const int px = x + dx, py = y + dy;
             if (px < 0 || px >= width || py < 0 || py >= height)
+                continue;
+            // (A 4 x 4 Bayer mask: the thresholds 0 to 15 are spread so that each level adds a
+            // pixel to every cell of sixteen.)
+            static constexpr int mask[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+            if (mask[(py & 3) * 4 + (px & 3)] >= fade)
                 continue;
             const int sx = from_x + (dx + radius) * side / (2 * radius + 1),
                       sy = from_y + (dy + radius) * side / (2 * radius + 1);

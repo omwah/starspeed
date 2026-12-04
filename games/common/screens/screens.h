@@ -720,6 +720,22 @@ public:
         /// size. Null: none.
         std::shared_ptr<const content::image> scenery;
         int scenery_radius = 0, scenery_dx = 0, scenery_dy = 0;
+        /// How the body is placed and seen when a pack asks for more than the fixed disc. Each part
+        /// is off by default (and the disc is then as it always was).
+        struct scenery_placing {
+            /// A direction in the world's axes (x across, y ahead, z up; only its direction
+            /// counts): the disc is projected through the ship's attitude as the stars are, and
+            /// `scenery_dx` and `scenery_dy` are not used.
+            bool has_direction = false;
+            std::array<int, 3> direction{0, 1, 0};
+            /// Distances in world units for the apparent size `body_radius * focal / distance`
+            /// (`distance` 0: none, and `scenery_radius` is the size as it was). It is `arrival`
+            /// away as the ship comes out of the drive, `distance` after, and `departure` away when
+            /// the drive's rush has run.
+            std::int64_t body_radius = 0, distance = 0, arrival = 0, departure = 0;
+            /// Whether the disc fades in over the arrival and out over the rush (ordered dither).
+            bool fade = false;
+        } scenery_view;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1064,6 +1080,9 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
+    /// Draws the system's far-off body (`assets_.scenery`) in the view: where, how large and how
+    /// faded the assets and the ship's state say.
+    void draw_scenery();
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).
