@@ -1129,6 +1129,20 @@ TEST(cockpit_layout, streak_is_read_written_kept_to_its_range_and_shortens_the_l
     EXPECT_EQ(drawn(50).first, 11);
     EXPECT_EQ(drawn(0).first, 1) << "a point where the push ended";
     EXPECT_TRUE(drawn(0).second);
+
+TEST(cockpit_layout, focal_is_read_written_and_kept_to_its_range) {
+    auto varied = moved_layout();
+    varied.focal = 832;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->focal, 832);
+    EXPECT_EQ(games::screens::read_cockpit_layout("{}", "c.json")->focal, 256);
+    for (const char* bad : {R"({"focal": 63})", R"({"focal": 4097})", R"({"focal": "832"})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("'focal'"), std::string::npos) << bad;
+    }
 }
 
 // ---- The ship's lights and bars ----

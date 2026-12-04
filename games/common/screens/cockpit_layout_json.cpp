@@ -278,8 +278,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                       "missile",       "plain",
                       "stars",         "radar_ranges",
                       "blink_entries", "missiles_per_row",
-                      "star_spread",   "lights",
-                      "bars",          "streak"},
+                      "star_spread",   "focal",
+                      "lights",        "bars",
+                      "streak"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -303,6 +304,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         return false;
     if (!in.number(at, "stars", 1, starfield_capacity, l.stars, "") ||
         !in.number(at, "star_spread", 1, most_star_spread, l.star_spread, "") ||
+        !in.number(at, "focal", 64, 4096, l.focal, "") ||
         !in.number(at, "missiles_per_row", 1, most_missiles_per_row, l.missiles_per_row, ""))
         return false;
     if (const auto streak = at.find("streak"); streak != at.end()) {
@@ -555,6 +557,7 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["star_spread"] = l.star_spread;
     if (l.streak_sublight != 100 || l.streak_light != 100)
         out["streak"] = {{"sublight", l.streak_sublight}, {"light", l.streak_light}};
+    out["focal"] = l.focal;
     if (l.radar_ranges)
         out["radar_ranges"] = *l.radar_ranges;
     out["blink_entries"] = {

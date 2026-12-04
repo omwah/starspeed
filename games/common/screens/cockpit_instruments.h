@@ -32,8 +32,9 @@ void draw_hull_bar(
 /// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view with its
 /// centre at (cx, cy).
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
-                  const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll,
-                  std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx, int cy);
+                  const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch,
+                  std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,
+                  int cy, int focal = 256);
 
 /// The part of one of the five bars that goes dark.
 struct dark_bar {

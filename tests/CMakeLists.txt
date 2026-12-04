@@ -22,6 +22,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tes
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_feel_test.cpp) # how its fights feel: launches clear the tug, bumps rebound, ships are far
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cockpit_test.cpp) # its cockpit: lights, bars, the target display, a launched craft's view
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hail_test.cpp) # a fleet met on a journey: hail, pay, bluff, fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs

@@ -540,8 +540,8 @@ std::array<double, 3> mesh_placement::camera_of(const std::array<float, 3>& poin
 }
 
 std::array<double, 3> mesh_placement::on_picture(const std::array<double, 3>& c) const {
-    return {per_unit * (centre_x + 256.0 * c[0] / c[2]),
-            per_unit * (centre_y + 256.0 * c[1] / c[2]), c[2]};
+    return {per_unit * (centre_x + focal * c[0] / c[2]),
+            per_unit * (centre_y + focal * c[1] / c[2]), c[2]};
 }
 
 std::optional<std::array<double, 3>>
@@ -558,6 +558,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     out.per_unit = std::max(1, per_unit);
     out.centre_x = view.window.centre_x;
     out.centre_y = view.window.centre_y;
+    out.focal = std::max(1, view.window.focal);
     const auto v = view_matrix(view);
     const auto axes = space3d::multiply(object.orientation, v);
     const auto centre = space3d::products(space3d::vec3{object.x, object.y, object.z}, v);
@@ -567,14 +568,14 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     for (std::size_t c = 0; c < 3; ++c)
         out.centre[c] = centre[c];
 
-    // Clip space from the camera's: x = s(cx z + 256 x) - z, y = z - s(cy z + 256 y), the depth
+    // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 0 at the nearest the original draws to 1, and w = z.
     const double sx = 2.0 * out.per_unit / std::max(1, width),
                  sy = 2.0 * out.per_unit / std::max(1, height);
     const double depth_scale = far_depth / (far_depth - near_depth);
     const std::array<std::array<double, 4>, 4> rows = {{
-        {256.0 * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
-        {0.0, -256.0 * sy, 1.0 - sy * out.centre_y, 0.0},
+        {out.focal * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
+        {0.0, -out.focal * sy, 1.0 - sy * out.centre_y, 0.0},
         {0.0, 0.0, depth_scale, -near_depth * depth_scale},
         {0.0, 0.0, 1.0, 0.0},
     }};

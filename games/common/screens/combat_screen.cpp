@@ -8,6 +8,7 @@
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 
 namespace starspeed::games::screens {
@@ -1230,8 +1231,8 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
         return;
     const auto& me = world_.objects[0];
     const auto& t = world_.objects[static_cast<std::size_t>(target_)];
-    draw_bracket(r, window, *assets_.bracket, *world_.env().math, me.heading, me.pitch, me.roll, w16(t.x - me.x),
-                 w16(t.y - me.y), w16(t.z - me.z), cx, cy);
+    draw_bracket(r, window, *assets_.bracket, *world_.env().math, me.heading, me.pitch, me.roll,
+                 w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, assets_.layout.focal);
 }
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
@@ -1258,7 +1259,8 @@ std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
         const int view_h = view_height(), across = assets_.layout.space.width;
         return scene_eye{world_.viewpoint,
                          &missile_attitude_,
-                         {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2}};
+                         {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2,
+                          focal_across(across)}};
     }
     // (In the meeting on a journey only the stars are in the view.)
     if (passing_ != 0)
@@ -1483,7 +1485,17 @@ space3d::view_window combat_screen::scene_window() const {
             w.x + w.w - 1,
             w.y + w.h - 1,
             (w.x + w.x + w.w - 1) / 2,
-            (w.y + w.y + w.h - 1) / 2};
+            (w.y + w.y + w.h - 1) / 2,
+            l.focal};
+}
+
+int combat_screen::focal_across(int across) const {
+    // (A window as wide as the cockpit's view has the layout's focal length; a wider one has it
+    // longer, in proportion, so that it shows the same field of view.)
+    const auto& l = assets_.layout;
+    if (l.focal == 256 || l.window.w <= 0)
+        return l.focal;
+    return static_cast<int>(std::lround(static_cast<double>(l.focal) * across / l.window.w));
 }
 
 space3d::view_window combat_screen::display_window(const cockpit_layout& layout) {
@@ -1577,7 +1589,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     } else if (flying) {
         compositor_.points(missile_stars_, view_h);
         const space3d::view_window whole{
-            0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2};
+            0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal_across(across)};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
         draw_objects(world_.viewpoint, missile_attitude_, whole);
         scene_view_.window = cockpit_window;

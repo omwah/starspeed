@@ -130,6 +130,34 @@ TEST(mesh_painter, places_a_point_as_the_originals_whole_number_projection_does)
     EXPECT_FALSE(behind.project({0, 0, 0}));
 }
 
+TEST(mesh_painter, a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis) {
+    // A thing 4000 units off, 0, 30 and 60 degrees from the view's axis, lands `focal / 2 *
+    // tan(angle)` from the middle (the picture is flat: x over depth, not the angle), through the
+    // mesh placement and the target bracket alike; with the original's 256 the same thing lands
+    // where it always did.
+    for (const int focal : {256, 832}) {
+        auto view = test::straight_view(832, 330);
+        view.window.focal = focal;
+        const double pi = std::acos(-1.0);
+        for (const double angle : {0.0, 30.0, 60.0}) {
+            const double a = angle * pi / 180;
+            const auto dx = static_cast<std::int16_t>(std::lround(4000 * std::sin(a)));
+            const auto dy = static_cast<std::int16_t>(std::lround(4000 * std::cos(a)));
+            const auto place = present::place_mesh(
+                view, test::object_at(dx, dy, 0, test::identity_q15()), 832, 330, 1);
+            const auto at = place.project({0, 0, 0});
+            ASSERT_TRUE(at);
+            const double middle = view.window.centre_x;
+            EXPECT_NEAR((*at)[0] - middle, focal / 2.0 * std::tan(a), 2.0)
+                << focal << " at " << angle;
+            const auto whole = flight::project_point(
+                flight::identity(), dx, dy, 0, view.window.centre_x, view.window.centre_y, focal);
+            EXPECT_NEAR(whole.x - middle, focal / 2.0 * std::tan(a), 4.0)
+                << focal << " at " << angle;
+        }
+    }
+}
+
 TEST(mesh_painter, software_covers_the_pixels_whose_centres_the_mesh_covers) {
     for (const int k : {1, 2, 3}) {
         const auto view = test::straight_view(64, 40);

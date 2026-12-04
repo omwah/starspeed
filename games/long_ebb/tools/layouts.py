@@ -507,6 +507,7 @@ def cockpit():
         "star_spread": 1,
         # (The stars are all but points at the tug's own speed and streak only at light speed.)
         "streak": {"sublight": 8, "light": 100},
+        "focal": 832,
         "radar": dict(zip("xywh", c["radar"])),
         "display": dict(zip("xywh", c["display"])),
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,

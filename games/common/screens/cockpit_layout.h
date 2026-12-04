@@ -72,6 +72,12 @@ struct cockpit_layout {
     core::layout_space space;
     /// The 3D view out of the ship, cleared on the panel; the sight is at its middle.
     cockpit_rect window{0x20, 1, 256, 106};
+    /// How far the view's picture plane is from the eye, in the window's units (256 in the original
+    /// games, whose window is 256 across): the window's half-width over half of this is the tangent
+    /// of half the field of view (the original's 256-wide window shows 90 degrees), so a window
+    /// several times as wide wants a longer one (a flat picture of a field wider than about 100
+    /// degrees stretches whatever is at its edges).
+    int focal = 256;
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).

@@ -16,7 +16,7 @@ std::int32_t divide(std::int32_t dividend, std::int16_t divisor) {
 } // namespace
 
 screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t dy, std::int16_t dz,
-                           int centre_x, int centre_y) {
+                           int centre_x, int centre_y, int focal) {
     // Each column of the matrix takes the point as (dx, dz, dy); the products are doubled (the
     // Q15 multiply) and summed in 32 bits.
     const std::int16_t v[3] = {dx, dz, dy};
@@ -38,9 +38,14 @@ screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t d
         return {-32768, -32768, false};
     screen_point out;
     out.in_front = true;
-    out.x = static_cast<std::int16_t>(divide(x >> 8, d) + centre_x);
+    // (A longer focal length scales what is projected; the original's own 256 leaves it as it was.)
+    const auto scaled = [focal](std::int32_t v) {
+        return focal == 256 ? v
+                            : static_cast<std::int32_t>(static_cast<std::int64_t>(v) * focal / 256);
+    };
+    out.x = static_cast<std::int16_t>(scaled(divide(x >> 8, d)) + centre_x);
     const std::int32_t y24 = y >> 8;
-    out.y = static_cast<std::int16_t>(divide((y24 >> 2) - y24, d) + centre_y);
+    out.y = static_cast<std::int16_t>(scaled(divide((y24 >> 2) - y24, d)) + centre_y);
     return out;
 }
 

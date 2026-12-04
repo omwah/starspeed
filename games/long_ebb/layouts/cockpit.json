@@ -20,6 +20,7 @@
   "sublight": 8,
   "light": 100
  },
+ "focal": 832,
  "radar": {
   "x": 560,
   "y": 404,

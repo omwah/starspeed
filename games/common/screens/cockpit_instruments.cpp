@@ -54,11 +54,12 @@ void draw_hull_bar(render::renderer& r, int hull, int damage_taken,
 }
 
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
-                  const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll,
-                  std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx, int cy) {
+                  const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch,
+                  std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,
+                  int cy, int focal) {
     const auto camera = flight::matrix_from_angles(math, heading, static_cast<std::uint16_t>(0 - pitch),
                                                    static_cast<std::uint16_t>(0 - roll));
-    const auto at = flight::project_point(camera, dx, dy, dz, cx, cy);
+    const auto at = flight::project_point(camera, dx, dy, dz, cx, cy, focal);
     r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 

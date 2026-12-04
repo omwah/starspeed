@@ -770,6 +770,9 @@ public:
     /// The window the 3D view is drawn in: the cockpit's, or the plain view without a cockpit
     /// picture.
     space3d::view_window scene_window() const;
+    /// The focal length of a view `across` units wide (the whole picture's, for a craft's view):
+    /// the layout's, made longer in proportion to the width where the layout gives one of its own.
+    int focal_across(int across) const;
     /// The window the target's display is drawn in.
     static space3d::view_window display_window(const cockpit_layout& layout);
     int target() const { return target_; }

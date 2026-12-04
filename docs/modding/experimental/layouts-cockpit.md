@@ -73,6 +73,13 @@ stars keep their places in 64ths of a unit in 16 bits); in a larger window they 
 bar of source `item` must name an item of the game's own list (or of its ship, where the pack gives one), or the pack is
 refused, naming the file and the bar.
 
+`focal` (256 in the original games, 64 to 4096) is how far the view's picture plane is from the eye, in the window's
+units, and so sets the field of view: the window's half-width over half of `focal` is the tangent of half of it. The
+original games' window is 256 across, which shows 90 degrees. A window several times as wide, left at 256, shows
+well over 140 degrees through a flat picture, and whatever is near the edge is stretched out sideways like a fisheye;
+give it a longer `focal` (832 for a window 832 across keeps the 90 degrees). The meshes' painter and the target's
+bracket read it; a craft's view, which fills the whole space, takes it made longer in proportion to its width.
+
 ## What stays as it is
 
 - `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `streak` (`{"sublight": 100, "light": 100}` in the original games) is how much of each star's push, in per cent, is drawn as a line: `sublight` at the ship's own speed, `light` in the spindrive between systems. While the drive spins up the share rises from the first to the second with the ship's speed, and falls with it as the ship comes out, so that at `{"sublight": 0, "light": 100}` the stars are points in a system and streak only at light speed; `radar_ranges` (three whole numbers,

@@ -57,6 +57,8 @@ struct mesh_placement {
     std::array<float, 3> light{};
     double centre_x = 0, centre_y = 0; ///< the view's centre, in units
     int per_unit = 1;
+    int focal =
+        256; ///< the picture plane's distance from the eye, in units (256 in the original games)
 
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans
     /// n to n + 1), and its depth; nothing if it is nearer than the original draws.

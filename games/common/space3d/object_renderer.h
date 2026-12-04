@@ -21,6 +21,11 @@ struct frame_surface {
 struct view_window {
     int left = 0, top = 0, right = 319, bottom = 199;
     int centre_x = 160, centre_y = 100;
+    /// How far the picture plane is from the eye, in the units the window is told in (256 in the
+    /// original games): a point `x` to the side of the view's axis and `z` ahead lands `focal / 2 *
+    /// x / z` from the centre. A wider window wants a longer one, or the view becomes a fisheye.
+    /// Only the painter of new models (meshes) and the target bracket read it.
+    int focal = 256;
 };
 
 /// Rotation matrices from three angles, as the original builds them (the two axis orders).
