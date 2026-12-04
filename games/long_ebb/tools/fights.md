@@ -56,12 +56,22 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 | Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
 |---|---|---|---|
 | two sparks (the Orrow's small size) | 19 to 25 | 1 to 5 | they start 7000 units off, come in at 225 (20 m/s), turn at 0x2000 and ease off to 1500 short and fire every 40 frames; 6 to 8 bolts in a fight; the first hit comes at 8.6 to 12 seconds |
-| hammer and two sparks | 36 to 45 | 6 to 10 (7.6 on the mean) | the hammer starts 9000 off (its sparks behind it, 9400), flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts from 4000 off, stops charging at a gap of 1800 when the tug is within 0x2000 of its nose and goes by (the first pass a near miss, a radius off), holding off for 120 frames at most, then comes about (turn rate 0x1000: a half turn in some seven seconds); 10 to 16 bolts in a fight; the first hit at 7 to 10.5 seconds; no contact with a tug that holds still; the hard one |
-| two skiffs (the gauntlet) | 19.5 to 23 | 0 to 4 | they start 8500 off and dart in one at a time (turn rate 0x3000, at half speed until the tug is within 0x1000 of the nose), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 6 bolts in a fight; the first hit at 5.9 to 7.2 seconds |
-| three skiffs | 20 to 22 | 0 to 2 | the third comes in from 9000 off to the left and behind; the nuisance: their hits upset the controls |
+| hammer and two sparks | 36 to 45 | 6 to 10 (7.6 on the mean) | the hammer starts 9000 off (its sparks behind it, 9400), flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts from 4000 off, stops charging at a gap of 1800 when the tug is within 0x2000 of its nose and goes by (the first pass a near miss, a radius off), holding off for 120 frames at most, then comes about (turn rate 0x1000: a half turn in some seven seconds); 10 to 16 bolts in a fight; the first hit at 6.4 to 10 seconds; no contact with a tug that holds still; the hard one |
+| two skiffs (the gauntlet) | 19.5 to 23 | 0 to 4 | the first two start 8500 ahead (5000 to either side) and dart in one at a time (turn rate 0x3000, at half speed until the tug is within 0x1000 of the nose), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 6 bolts in a fight; the first hit at 5.8 to 7.1 seconds |
+| three skiffs | 20 to 21.5 | 0 to 2 | the third comes in from 9800 off to the left and behind (9300, -3000); the nuisance: their hits upset the controls |
 | kites | none | none | they never fire, and a fight cannot be opened against them |
 
 (Five seeds of each, as the table's runs flew them: the numbers are not a promise of any one fight.)
+
+A bolt or a missile leaves with the velocity of the ship that fired it plus its own (`shots_inherit_velocity` is 1 in
+`rules/fight_world.json`), so a bolt from a ship under way flies faster over the field than 1000 a second: a hammer's
+(speed 280) at 1280 along its nose, a skiff's (575) at 1575. That brought the skiffs' first hit down to 5.2 seconds, under
+the 5.5 second bound, so the first two skiffs start 8500 ahead (they started 8000) and the third 9300 behind and to the left
+(it started 8500); nothing else was changed. The ships fire only when the tug is in their sights and their drift is
+cancelled by their engines, and a ship that has been bumped draws off and does not fire: the deviation of an enemy bolt from
+the ship's nose, measured over five seeds of every fleet, is 0.2 degrees at most (about 10 units at 3000 off, against hit
+boxes of hundreds), so the enemy script does not lead by its own sideways drift. The sights and aim of the enemies stay
+geometric.
 
 The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in
 `scripts/fights.lua` (the fleets' starts and hold-off gaps too), and `gun_life_ticks` (how far the tug's gun carries) and `heavy_hit` (the least damage that hurts a

@@ -26,6 +26,6 @@
  "shake_least": 4,
  "shake_most": 52,
  "shake_frames": 7,
- "shots_inherit_velocity": 0,
+ "shots_inherit_velocity": 1,
  "explosion_keeps_velocity": 1
 }

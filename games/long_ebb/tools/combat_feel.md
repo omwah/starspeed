@@ -50,7 +50,7 @@ m) but the fleets started 2000 to 3300 units, 80 to 140 m, away, closed at 6 to 
 that carried 1200 units, 50 m. A hammer filled a tenth of the view at the start and the whole of it at its closest.
 Speeds and ranges were made two and a half times what they were (angles and turn rates stay), the tug's gun carries 800 a
 second for six ticks and enemy bolts fly 1000 a second for 6000 units. The fleets start six to nine thousand units off:
-the hammer at 9000, the sparks at 9700, the skiffs at 9000 and the third skiff 9000, the kites at 5400 to 6300 (they hold
+the hammer at 9000, the sparks at 9700, the first two skiffs at 8500 and the third skiff at 9800 (9300 off to the left and 3000 behind), the kites at 5400 to 6300 (they hold
 station). A ship comes in at its own speed (see "How the enemies fly"); nothing is rushed, because the wide world has no
 16-bit wrap to cross. The numbers are in `scripts/fights.lua`, `rules/fight.json` and `rules/fight_shape.json`; the
 pacing table is in `fights.md`.
@@ -88,11 +88,13 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   one costly ram a pair in `bump_rest_frames` 30. (`rules/fight.json` has a `bump_rest_frames` of its own, the original
   world's, which a wide fight does not read; it is 30 too, so that the two files agree.)
 - The blast of a destroyed ship goes on with the ship's velocity (`explosion_keeps_velocity` 1) instead of stopping
-  where it died. `shots_inherit_velocity` stays 0: with it on, a bolt from a moving ship moves at the ship's velocity
-  plus its own, and the first hit of three of the five-seed fights came 0.2 to 0.7 seconds sooner (the skiff and
-  hammer fights down to 5.0 to 5.5 seconds, under the 5.5 second bound) while lengths, shots, hits and parts lost did not
-  move (mean lengths 21.1, 38.6, 27.7 and 21.8 seconds in both cases). It can be turned on when the first hit's bound is
-  looked at again.
+  where it died. `shots_inherit_velocity` is 1: a bolt or a missile moves at the shooter's velocity plus its own, which is what a shot does.
+  With it the skiffs' first hit came at 5.2 to 5.4 seconds, under the 5.5 second bound, and the skiffs were
+  retuned by their starts alone (see `fights.md`). The enemy bolts of a ship flying along its nose go along
+  its nose, so the sights stay true; the tug's own shots deviate when it drifts sideways, as they should, and a guided
+  craft launched from a tug drifting sideways at 60 or less keeps its homing (measured: 15 to 17 of 18 launches reach a pinned
+  kite either way) but one launched from a tug thrown sideways at 250 does not (3 of 18), as its engine does not cancel the
+  drift it was given.
 
 What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;

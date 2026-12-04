@@ -17,7 +17,10 @@
 -- turn and its turn rate limits it (a frame's turn is the rate over fifteen: a hammer's 0x1000 is some 26 degrees a second
 -- and takes it seven seconds to come half round; a skiff's 0x3000 is 79 and takes it two and a quarter). It leans into a turn (`bank_gain`, `bank_limit`). A bump
 -- gives it a drift and a small spin, and every ship reads `fight.impact(i)` and, after a ram, turns away for a while.
--- Nothing here wraps: the fleets start six to nine thousand units off, and come in at their own speeds.
+-- Nothing here wraps: the fleets start six to nine thousand units off, and come in at their own speeds. A bolt leaves with the
+-- velocity of the ship that fires it plus its own `BOLT_SPEED` (`shots_inherit_velocity`), so the skiffs, which fly fastest, start
+-- farther off than they did to keep the first hit past five and a half seconds. A ship fires with its nose on the tug and its
+-- engines cancelling any drift, so there is no lead for its drift: measured, a bolt strays 0.2 degrees at most from the nose.
 local ss = starspeed
 
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
@@ -319,7 +322,7 @@ ss.species_maker("ebb_skiffs", {
     local count = level >= 1 and 3 or 2
     -- Two come in from either side, ahead; a third from off to the left and behind, so that it takes a few
     -- seconds to come round to the tug.
-    local places = { { -5000, 8000, 0x8000 }, { 5000, 8000, 0x8000 }, { -8500, -3000, 0 } }
+    local places = { { -5000, 8500, 0x8000 }, { 5000, 8500, 0x8000 }, { -9300, -3000, 0 } }
     for k = 1, count do
       local place = places[k]
       local n = ship_at("skiff", 4, place[1], place[2], 0, place[3])
