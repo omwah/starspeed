@@ -90,6 +90,12 @@ struct fight_world {
     /// `spin_cap` and `spin_decay_frames` still hold). 0: the scaled kick of `spin_scale`.
     int rigid_contacts = 0;
 
+    /// Where a body's attitude pivots when it turns. 0: about its origin (as the original games'
+    /// ships do). 1: its spin pivots it about its centre of mass (the shape's, from its boxes), so
+    /// that the centre of mass keeps a straight line while it spins, and a turn it is asked for
+    /// still pivots about the origin. 2: every turn pivots about the centre of mass.
+    int spin_about_centre = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

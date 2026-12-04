@@ -91,7 +91,7 @@ After every part, in index order, every pair that overlaps is bumped (`contact::
 pushed apart by the mass ratio (always, every time, so that nothing is left inside another), the
 velocities change by an impulse with restitution `restitution` and Coulomb friction `friction`, and the
 spin changes by the moment of the impulse (held to `spin_cap`; with `rigid_contacts` the contact point's velocity and the inertia about the centre of mass are used, see `wide_contact.md`). Up to four passes are made while a pair
-is still overlapping after being pushed. A pair that has bumped sounds once in
+is still overlapping after being pushed. With `spin_about_centre` (1: the spin, 2: every turn) the origin of a turning body is moved after each part by the change of `rotate(reference, c) - rotate(facing, c)` (`c` the shape's centre of mass, `reference` the attitude the turn that pivots about the origin reaches: the start of the frame for 2), so the centre of mass keeps its straight line; the shift of the frame so far is held in the frame's plan, no body field is added and the hash is unchanged. A pair that has bumped sounds once in
 `bump_rest_frames`, and what it costs is paid once in that time too, by the first ram that costs
 anything (a touch at a crawl costs nothing and leaves the cost of the window for a hard ram that
 follows, which then costs and is heard): damage is `contact::ram_damage` of the closing speed and the two masses; the

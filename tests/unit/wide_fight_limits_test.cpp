@@ -262,7 +262,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 33u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 34u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -309,7 +309,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 68u);
+    ASSERT_EQ(files.size(), 70u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));
@@ -453,6 +453,18 @@ TEST(wide_fight_limits,
     EXPECT_GT(rigid_rammed.impacts, 0);
     EXPECT_EQ(rigid_rammed.hashes, fly_random(rigid, hammers, 77, 10000).hashes);
     EXPECT_NE(rigid_rammed.hashes, rammed.hashes);
+    // And with the spin about the centre of mass, in each of its two ways: as steady, and the same
+    // fight (these toy ships have their centres of mass at their origins, so there is nothing to
+    // move; wide_centre_spin_test has the ships whose centres are off).
+    for (const int mode : {1, 2}) {
+        auto centred = rigid;
+        centred.spin_about_centre = mode;
+        const auto flown = fly_random(centred, hammers, 77, 10000);
+        EXPECT_EQ(flown.broken, "") << mode;
+        EXPECT_GT(flown.impacts, 0) << mode;
+        EXPECT_EQ(flown.hashes, fly_random(centred, hammers, 77, 10000).hashes) << mode;
+        EXPECT_EQ(flown.hashes, rigid_rammed.hashes) << mode;
+    }
 }
 
 TEST(wide_fight_limits, a_copy_taken_in_the_middle_of_a_random_fight_runs_on_to_the_same_hashes) {

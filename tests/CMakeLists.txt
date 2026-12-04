@@ -39,6 +39,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flo
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_view_test.cpp) # the far-off body: direction, size from distance, fade, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
+target_sources(starspeed_unit_tests PRIVATE unit/wide_centre_spin_test.cpp) # a spinning body turns about its centre of mass: the straight line of the centre, the attitude, the turn that is asked for, the eye
 target_sources(starspeed_unit_tests PRIVATE unit/wide_rigid_contact_test.cpp) # the rigid bump of the contacts: the contact point's velocity, the rotational effective mass, the inertia about the centre of mass; momentum, energy and mirror laws
 target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage
 target_sources(starspeed_unit_tests PRIVATE unit/wide_world_test.cpp) # the wide world: bodies, motion, inertia, bumps, shots and the rules of a fight

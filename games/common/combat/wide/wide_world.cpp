@@ -700,6 +700,27 @@ void wide_world::wound(int index, std::int32_t amount) {
     }
 }
 
+/// After part `k` of `parts` has turned the attitude of `o`, moves its origin so that its centre of
+/// mass stays where the turn that pivots about the centre (the spin; with `spin_about_centre` 2,
+/// all of it) would leave it: the centre of mass is the origin plus the shape's centre turned with
+/// the attitude, so the origin takes the difference of that offset at the attitude the turn that
+/// pivots about the origin would have reached and at the attitude reached. The offset of each part
+/// is worked out afresh from the start of the frame and only its change is applied, so the parts
+/// add up to exactly the frame's shift (the rounding of one part is not carried to the next).
+void wide_world::keep_centre(body& o, plan& p, const shape& s, int k, int parts) {
+    const mat reference =
+        numbers_.spin_about_centre >= 2
+            ? p.start
+            : orthonormal(turned(p.start, share_of(p.ask_yaw, k, parts),
+                                 share_of(p.ask_pitch, k, parts), share_of(p.ask_roll, k, parts)));
+    const vec64 c = widen(s.centre_of_mass);
+    const vec64 was = rotate(reference, c), now = rotate(o.facing, c);
+    const vec64 total{was.x - now.x, was.y - now.y, was.z - now.z};
+    o.at = held_in_world(plus(
+        widen(o.at), vec64{total.x - p.shifted.x, total.y - p.shifted.y, total.z - p.shifted.z}));
+    p.shifted = total;
+}
+
 /// Everything moves one frame: the turn and the travel of each body are cut into parts, and after
 /// each part the bodies that touch are bumped apart.
 void wide_world::move_all() {
@@ -749,6 +770,9 @@ void wide_world::move_all() {
         p.pitch = angle_of(pitch_total, o.spin.x);
         p.roll = angle_of(roll_total, o.spin.y);
         p.turns = p.yaw != 0 || p.pitch != 0 || p.roll != 0;
+        p.ask_yaw = angle_of(yaw_total, 0);
+        p.ask_pitch = angle_of(pitch_total, 0);
+        p.ask_roll = angle_of(roll_total, 0);
         p.linear = abs64(static_cast<i64>(o.speed) * fine_per_speed) + length(widen(o.drift));
         if (p.turns && !(o.category == 1 || o.category == 2)) {
             const i64 sum =
@@ -828,6 +852,8 @@ void wide_world::move_all() {
                 o.facing =
                     orthonormal(turned(p.start, share_of(p.yaw, k, parts),
                                        share_of(p.pitch, k, parts), share_of(p.roll, k, parts)));
+                if (numbers_.spin_about_centre != 0 && shape_ptr_[static_cast<std::size_t>(i)])
+                    keep_centre(o, p, *shape_ptr_[static_cast<std::size_t>(i)], k, parts);
             }
         }
         if (!deep_.empty())

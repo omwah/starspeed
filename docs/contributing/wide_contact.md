@@ -26,6 +26,9 @@ description is in `docs/modding/experimental/fight-world.md`). The method, in wh
   dense bodies (a box weighs as its volume, cut to a weight below 2^20 for the largest; the box's inertia about its
   middle plus the parallel-axis term; the tensor is taken as diagonal in the body's axes). The old isotropic
   `gyration` stays for the scaled kick.
+- The arm from the centre of mass is right only if the body turns about it: with the pack's `spin_about_centre` the
+  world moves the origin each part of a frame so that the centre of mass keeps its straight line (see
+  `wide_world.md`); without it the body turns about its origin and the centre of mass swings on a circle.
 - The contact point's velocity is `v + (spin x arm) / units_per_radian` (the arm from the centre of mass, world axes;
   the spin is turned into the world's and the yaw sign is the flat world's). The closing speed, the scrape and the
   damage use it.

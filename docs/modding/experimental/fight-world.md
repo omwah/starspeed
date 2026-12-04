@@ -75,6 +75,7 @@ Rigid bumps (see "Rigid bumps" below):
 | Key | Meaning | Range | Default |
 |---|---|---|---|
 | `rigid_contacts` | 1: a bump is that of two rigid bodies; `spin_scale` is then ignored. 0: the scaled kick above | 0 to 1 | 0 |
+| `spin_about_centre` | where a body's attitude pivots: 0 about its origin; 1 its spin pivots it about its centre of mass and a turn it is asked for about its origin; 2 every turn about its centre of mass (see "Where a body turns") | 0 to 2 | 0 |
 
 Inertia:
 
@@ -169,6 +170,22 @@ under way, a weaker one does not cut a harder one short. A scrape alone only mak
 same frame as a ram shakes by the larger of the two, once. The edge the picture
 leaves open is black. A ram's cost is shown by the panels and the hull bar, as before, and the shake is not repeated by
 the hit.
+
+## Where a body turns
+
+A body's place is its origin (where its model's axes cross), and the rigid bump takes its arm from its centre of
+mass, which is somewhere else in a lopsided ship (a tug's is about 33 units from its origin, a long hammer's about
+145). With `spin_about_centre` at 0 (the default) the attitude turns about the origin, so a spinning body's centre of
+mass moves on a circle of the radius of that offset instead of a straight line, and the velocity the bump sees is
+not the one the body has. With 1 the spin turns the body about its centre of mass: each part of a frame moves the
+origin by the difference of the centre of mass's offset (the shape's centre turned by the attitude) before and after
+the spin's share of the turn, in whole numbers, so the centre of mass keeps its straight line to the rounding of one
+rotation (a few 1/256 units) however long the spin goes on. The attitude itself is the same as with 0. A turn that
+is asked for (a pilot's controls, an AI's `want_yaw`, the bank) still pivots about the origin with 1, as it does
+for the flown ship's eye and guns, which are measured from the origin; with 2 it pivots about the centre of mass
+as well. A body whose centre of mass is its origin is not moved by either. The spin is not tracked between the parts
+of a frame at the places where a fast pair is tested between them: those use the origin's straight run, which is off
+by the shift of a part at most.
 
 ## Rigid bumps
 

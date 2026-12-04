@@ -324,7 +324,11 @@ private:
         std::int64_t linear = 0; ///< the most it travels in the frame (fine units)
         std::int64_t tip = 0;    ///< the most the farthest point of its shape travels by turning
         vec64 acc, emitted;      ///< the motion so far, summed over the parts and given out
+        /// The turn that was asked for (the frame's turn without the spin), as `yaw` and the rest.
+        std::int64_t ask_yaw = 0, ask_pitch = 0, ask_roll = 0;
+        vec64 shifted; ///< what the origin has been moved by so far, to keep the centre of mass
     };
+    void keep_centre(body& o, plan& p, const shape& s, int k, int parts);
     void part_follows(int index, int parent);
     void settle_parts();
     void test_between(int k, int parts);

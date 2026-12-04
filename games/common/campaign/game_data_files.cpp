@@ -674,6 +674,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"shots_inherit_velocity", &fight_world::shots_inherit_velocity, 0, 1},
         {"explosion_keeps_velocity", &fight_world::explosion_keeps_velocity, 0, 1},
         {"rigid_contacts", &fight_world::rigid_contacts, 0, 1},
+        {"spin_about_centre", &fight_world::spin_about_centre, 0, 2},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
