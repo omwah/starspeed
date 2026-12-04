@@ -102,6 +102,7 @@ What a bump sounds like:
 |---|---|---|---|
 | `bump_sound` | the sound of a bump (a number of the species' sounds; -1: none) | -1 to 255 | 10 |
 | `heavy_sound` | the sound of a bump whose impulse is above `heavy_impulse` (-1: the bump's own sound) | -1 to 255 | -1 |
+| `scrape_sound` | the sound of a scrape (a number of the species' sounds), at most once in eight frames while it lasts; -1: none | -1 to 255 | -1 |
 | `heavy_impulse` | what makes a bump heavy (mass times fine units a frame) | 0 to 1000000000 | 0 |
 
 What a bump throws off. A bump that costs something, or whose impulse is above `heavy_impulse` (when that is more
@@ -174,13 +175,13 @@ place. A very fast ship (a speed of thousands) among many boxes is swept along t
 
 | Thing | Limit | Beyond it |
 |---|---|---|
-| world | 4,194,304 units from the origin on each axis (+-2^30 fine units) | a ship that leaves it has fled and is removed; the player's ship stays at the edge |
+| world | 4,194,304 units from the origin on each axis (+-2^30 fine units) | a ship that leaves it is removed, and it counts as destroyed (its hull is scored and the fleet is one ship fewer: nothing tells a ship that left from one that was shot); the player's ship stays at the edge |
 | table | `objects` 3 to 64 | `allocate()` is -1 and no body is overwritten; sparks leave 8 places free |
 | boxes | 64 to a model, 128 models, a corner -32768 to 32767 and a size 0 to 32767 units | the file is refused; a side counts for at least one unit |
 | mass | 1 to 65535 | a body with none has its hull for a mass |
 | parts of a frame | `substeps_most`, 1 to 256 | a frame is never cut finer |
 | the sweep of a pair | `pair_steps_most`, 1 to 65536 places a frame | a pair that needs more can pass through (it takes a closing travel of 2,000 times the thinnest side in a frame) |
-| speed | whole 32 bits; a frame moves `speed * 32` fine units | a script's `want_speed` is held to 1048576 |
+| speed | whole 32 bits; a frame moves `speed * 32` fine units | a script's `want_speed` (or `speed`, `accel`) beyond +-1048576 is refused with a Lua error, which switches the mod off |
 
 ## How contacts resolve
 

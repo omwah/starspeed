@@ -1292,7 +1292,7 @@ licence = "MIT"
 [[file]]
 path = "tools/box_coverage.py"
 generator = "hand-written"
-sha256 = "036f2a49a79f585899b7eaa40853bf8c812b0c5da1efe1c34f4b4df4a1c431b2"
+sha256 = "960814ba08f3ebf60eb3c0a317b7c3324bbf9566bc1544c79f728a3033c1fa6f"
 licence = "MIT"
 
 [[file]]
@@ -1454,7 +1454,7 @@ licence = "MIT"
 [[file]]
 path = "tools/models.md"
 generator = "hand-written"
-sha256 = "b90682135cf52804c185e6d7a212814d4ce13c55192c5ac276bf898b1b8d19ea"
+sha256 = "5ad46a8d070e8a766b4e7e4e8322d70917af850f13058c183369f8bc8adcd73f"
 licence = "CC0-1.0"
 
 [[file]]

@@ -20,8 +20,9 @@ constexpr std::size_t viewer_longest_about = 200;
 /// Reads the viewer's list from `text` (the file named `where`):
 ///
 ///     {"pitch": 2048,
-///      "ships": [[{"model": 1, "name": "Tug", "about": "A work tug.", "distance": 600}],
-///                [{"model": 0, "name": "Kite", "about": "A Vellid scout."}]]}
+///      "ships": [[{"model": 1, "name": "Work boat", "about": "A small work boat.", "distance":
+///      600}],
+///                [{"model": 0, "name": "Scout", "about": "A fast scout."}]]}
 ///
 /// `ships` has a list for the player's own craft (models of the `ships` set), then one for each
 /// species from the second on, in order (models of that species' own set; an empty list for a

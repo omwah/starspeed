@@ -172,11 +172,11 @@ layout its fight code wants.
 Ships collide by these boxes, so a box that is mostly air stops a ship in empty space. A part's one box is cut into a
 grid by `m.slice(name, nx, ny, nz)` in its model: `nx`, `ny`, `nz` cells across, up and along, each written as a box
 `name_0`, `name_1`, ... that is the bounds of the part's triangles cut at the cell's walls (so a slanted wing becomes a
-stair of boxes, not one big box), and never under 0.1 m thick. Only the boxes change; the mesh, its origin and its ledger
+stair of boxes, not one big box), and never under 0.8 m thick (0.55 m for the fleets' small ships). Only the boxes change; the mesh, its origin and its ledger
 line do not. `python3 tools/box_coverage.py` prints, for each model that has boxes and as the fights read them
-(`content/hit_boxes.json`, whole game units), the share of the mesh's points inside the boxes and the share of the
+(`content/hit_boxes.json`, whole game units), the share of points sampled over the mesh's triangles that lie inside the boxes and the share of the
 boxes' volume that is empty (a 64 x 64 x 64 voxel fill of the mesh); `--check` (the ctest `long_ebb.box_coverage`)
-fails under 90 % of points or over 40 % empty. Every model has all its points inside. The hammer reaches 40 % empty;
+fails under 90 % of points, over 40 % empty (or its `LOOSE` figure), a box side under 20 units or over 64 boxes in a model. Every model has all its points inside (the boxes are the bounds of the triangles, so this holds by construction; it is the air and the thin sides that the check holds). The hammer reaches 40 % empty;
 the others hold thin slanted plates (the kite's and the skiff's sails, the hornet's wings, the missile's fins) that
 boxes along the axes cannot hug (even forty boxes leave about half the kite's or the hornet's volume empty), so they are
 listed in `LOOSE` in the tool with the most air they now have: they may not get looser. A box turned to fit a plate

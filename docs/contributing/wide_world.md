@@ -225,4 +225,4 @@ worst case, an extra 4 milliseconds at most for a frame in the crowd. No change 
 | substeps | `substeps_most`, 1 to 256 (default 32) parts a frame; a part moves a pair by at most half the thinner shape's thinnest side | a pair that would need more is swept (below); its travel past that the parts leave to the sweep |
 | pair sweep | `pair_steps_most`, 1 to 65536 (default 4096) places in a frame, for each such pair | a pair that would need more can still pass through. The cost of a frame is at most the pairs that need it times this, so a fight that is meant to have very fast ships in a crowd should keep it low |
 | spin | a bump gives at most `spin_cap` (0 to 32767 angle units) a frame about an axis | clamped |
-| turn | `turn_rate` is in 16-bit angle units a frame; a frame's turn is held to 2^31 - 1 (in 2^32 to the turn) | clamped |
+| turn | `turn_rate` is in 16-bit angle units; the most a body turns in one frame is `turn_rate` over `frame_ticks` (15 in the usual timing, so a `turn_rate` of 0x1000 is 26 degrees a second), and a frame's turn is held to 2^31 - 1 (in 2^32 to the turn) | clamped |
