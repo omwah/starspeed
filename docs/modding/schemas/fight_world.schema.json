@@ -16,6 +16,7 @@
     "spin_decay_frames": {"description": "A spin dies away with this time constant, in frames.", "type": "integer", "minimum": 1, "maximum": 10000, "default": 17},
     "thrust_cancel": {"description": "While a body thrusts (it has a speed or is asked for one) its drift is cancelled by this much each frame, in fine units a frame.", "type": "integer", "minimum": 0, "maximum": 1000000, "default": 800},
     "drift_decay": {"description": "While a body does not thrust, its drift shrinks by this much each frame, in fine units a frame. 0: it never does (true inertia).", "type": "integer", "minimum": 0, "maximum": 1000000, "default": 0},
+    "unpowered_drift_decay": {"description": "While a body that cannot thrust (its top speed is 0) does not thrust, its drift shrinks by this much each frame, in fine units a frame, when that is more than `drift_decay`. 0: such a body drifts like any other.", "type": "integer", "minimum": 0, "maximum": 1000000, "default": 0},
     "damage_ref_speed": {"description": "The closing speed (speed units) at which a ram of the reference masses costs `damage_ref`.", "type": "integer", "minimum": 1, "maximum": 32767, "default": 740},
     "damage_ref": {"description": "Points of damage a ram costs at `damage_ref_speed`.", "type": "integer", "minimum": 0, "maximum": 32767, "default": 80},
     "damage_cap": {"description": "The most one ram costs.", "type": "integer", "minimum": 0, "maximum": 32767, "default": 120},

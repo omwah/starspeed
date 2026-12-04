@@ -6,6 +6,7 @@
  "spin_cap": 160,
  "thrust_cancel": 800,
  "drift_decay": 0,
+ "unpowered_drift_decay": 100,
  "damage_ref_speed": 740,
  "damage_ref": 80,
  "damage_cap": 120,

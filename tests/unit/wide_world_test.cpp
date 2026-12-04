@@ -465,6 +465,47 @@ TEST(wide_world, thrust_cancels_the_drift_toward_the_nose_and_the_pack_can_make_
     EXPECT_EQ(w2->bodies[0].drift.x, 0);
 }
 
+TEST(wide_world, a_body_that_cannot_thrust_loses_its_drift_by_the_unpowered_decay) {
+    fight_world numbers;
+    numbers.unpowered_drift_decay = 100;
+    rig r(toy_lists());
+    auto w = make_world(r, numbers);
+    // A ship that holds still (top speed 0, as a station-keeper's script leaves it), drifting.
+    const int still = ship_at(*w, 0, 0, 9000, 0);
+    auto& s = w->bodies[static_cast<std::size_t>(still)];
+    s.top_speed = 0;
+    s.speed = 0;
+    s.drift = {0, 3000, 0};
+    // The player's craft with engines (a top speed) but the throttle closed, drifting too.
+    auto& tug = w->bodies[0];
+    tug.top_speed = 60;
+    tug.speed = 0;
+    tug.drift = {0, -3000, 0};
+    for (int f = 0; f < 10; ++f)
+        frame(*w);
+    EXPECT_EQ(s.drift.y, 2000) << "100 a frame comes off";
+    EXPECT_EQ(tug.drift.y, -3000) << "a craft that can thrust keeps its true inertia";
+    for (int f = 0; f < 30; ++f)
+        frame(*w);
+    EXPECT_EQ(s.drift, wide::vec{}) << "and it stops";
+    EXPECT_EQ(tug.drift.y, -3000);
+    // The craft's engines are gone (its top speed is 0): it is unpowered and slows the same way.
+    tug.top_speed = 0;
+    for (int f = 0; f < 30; ++f)
+        frame(*w);
+    EXPECT_EQ(tug.drift, wide::vec{});
+    // The larger of the two decays is taken.
+    fight_world both;
+    both.unpowered_drift_decay = 50;
+    both.drift_decay = 200;
+    rig r2(toy_lists());
+    auto w2 = make_world(r2, both);
+    w2->bodies[0].top_speed = 0;
+    w2->bodies[0].drift = {0, -1000, 0};
+    frame(*w2);
+    EXPECT_EQ(w2->bodies[0].drift.y, -800);
+}
+
 TEST(wide_world, a_head_on_ram_throws_the_tug_back_and_slows_the_hammer) {
     rig r(toy_lists());
     auto w = make_world(r);

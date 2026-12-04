@@ -76,7 +76,11 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   512 (`player_mass`), a kite 900, a spark 1100, a skiff 1700, a hammer 3200.
 - A bump changes only a ship's drift and gives it a small spin (`spin_scale` 250, at most `spin_cap` 160, about 15 degrees
   a second). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
-  it away at `thrust_cancel` 800, about 40 metres a second each second.
+  it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
+  is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
+  could never cancel its drift that way and would drift off for ever after a ram; its drift dies away by
+  `unpowered_drift_decay` 100 (about 5 metres a second each second) instead: a 5.7 m/s throw stops in 1.3 seconds, a
+  28 m/s one in under six. A tug with engines keeps its true inertia.
 - A ram costs `damage_ref` 80 (two parts) at a closing speed of 740 (67 metres a second) between the tug and a hammer,
   with the square of the speed and in proportion to the two masses' reduced mass, at most 120, nothing below 220 (20 m/s);
   one costly ram a pair in `bump_rest_frames` 30.

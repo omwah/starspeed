@@ -123,11 +123,12 @@ TEST(fight_world_file, a_game_without_the_file_flies_the_original_world_and_the_
 TEST(fight_world_file, the_numbers_it_gives_are_read_and_noted) {
     hooks::game_data data;
     ASSERT_EQ(read_says(data, R"({"world": "wide", "restitution": 450, "drift_decay": 12,
-                                  "thrust_cancel": 0, "damage_ref_mass": 600, "heavy_sound": 7})"),
+                                  "unpowered_drift_decay": 90, "thrust_cancel": 0, "damage_ref_mass": 600, "heavy_sound": 7})"),
               "");
     const auto& w = data.fight_world;
     EXPECT_EQ(w.restitution, 450);
     EXPECT_EQ(w.drift_decay, 12);
+    EXPECT_EQ(w.unpowered_drift_decay, 90);
     EXPECT_EQ(w.thrust_cancel, 0);
     EXPECT_EQ(w.damage_ref_mass, 600);
     EXPECT_EQ(w.heavy_sound, 7);
@@ -153,6 +154,7 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "pair_steps_most": 65537})", "pair_steps_most"},
         {R"({"world": "wide", "spin_decay_frames": 0})", "spin_decay_frames"},
         {R"({"world": "wide", "ship_ship": 2})", "ship_ship"},
+        {R"({"world": "wide", "unpowered_drift_decay": -1})", "unpowered_drift_decay"},
         {R"({"world": "wide", "spin_scale": 1001})", "spin_scale"},
         {R"({"world": "wide", "spin_scale": -1})", "spin_scale"},
         {R"({"world": "wide", "player_mass": 0})", "player_mass"},
@@ -192,7 +194,7 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
         R"({"world": "wide", "substeps_most": 32, "pair_steps_most": 4096, "restitution": 300,
             "friction": 100, "scrape_speed": 90, "spin_scale": 250, "spin_cap": 160,
             "spin_decay_frames": 17, "thrust_cancel": 800, "drift_decay": 0,
-            "damage_ref_speed": 740, "damage_ref": 80, "damage_cap": 120,
+            "unpowered_drift_decay": 0, "damage_ref_speed": 740, "damage_ref": 80, "damage_cap": 120,
             "damage_floor_speed": 220, "damage_ref_mass": 441, "bump_rest_frames": 30,
             "player_mass": 512, "ship_ship": 1, "debris_most": 8, "debris_life": 15,
             "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
@@ -204,7 +206,7 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1u << 29) - 1); // (29 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, (1u << 30) - 1); // (30 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

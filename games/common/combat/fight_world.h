@@ -42,6 +42,12 @@ struct fight_world {
     /// While a body does not thrust, its drift shrinks by this much each frame (fine units a
     /// frame). 0: it never does (true inertia).
     int drift_decay = 0;
+    /// While a body that cannot thrust (its top speed is 0: a ship that is never meant to move, or
+    /// a craft whose engines are gone) does not thrust, its drift shrinks by this much each frame
+    /// (fine units a frame) if that is more than `drift_decay`. 0: such a body drifts like any
+    /// other. A ship that can thrust keeps its true inertia; one that cannot is not left drifting
+    /// away for ever.
+    int unpowered_drift_decay = 0;
 
     // What a ram costs (speed units, points, and a mass).
     int damage_ref_speed =

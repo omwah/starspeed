@@ -31,8 +31,8 @@
 ///
 /// No body passes through another as long as a pair's closing travel in a frame (nose, drift and
 /// the arc the far point of a turning shape sweeps, of both) is at most `pair_steps_most` half
-/// thinnest sides, which is some 2000 times the thinnest side (about 50,000 units a frame for the
-/// thinnest box of The Long Ebb). Past that a pair can still pass through. What a bump does to a
+/// thinnest sides, which is some 2000 times the thinnest side (about 50,000 units a frame for a
+/// box 25 units thin). Past that a pair can still pass through. What a bump does to a
 /// third body mid-frame (it changes a drift, and so the rest of the frame's travel) is tested
 /// where the parts are, but the number of parts is worked out once from the frame's start.
 ///
@@ -52,7 +52,10 @@
 ///    `thrust_cancel` fine units a frame, straight toward 0, so that its velocity comes round to
 ///    its nose times its speed (the thrust counters the drift);
 ///  - while it does not thrust, its drift stays, and shrinks only by `drift_decay` a frame
-///    (0 is no decay at all: a struck ship that is left alone drifts for ever).
+///    (0 is no decay at all: a struck ship that is left alone drifts for ever);
+///  - a body that cannot thrust at all (its top speed is 0: a ship meant to hold still, a craft
+///    whose engines are gone) shrinks its drift by `unpowered_drift_decay` a frame instead when
+///    that is more, so that it is not left drifting away for ever.
 ///
 /// A ship that is rammed and then lets go of the throttle goes on drifting until it thrusts. The
 /// pack's numbers are in `fight_world`.

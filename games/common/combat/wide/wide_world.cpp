@@ -747,9 +747,14 @@ void wide_world::move_all() {
         auto& o = bodies[static_cast<std::size_t>(i)];
         if (o.state() == 0 || o.category == 7)
             continue;
+        // (A body whose top speed is 0 cannot thrust at all: a ship meant to hold still, or a
+        // craft whose engines are gone. It takes the larger of the two decays.)
         const bool thrusting = o.speed != 0 || o.want_speed != 0;
+        const bool unpowered = o.top_speed <= 0;
         if (thrusting)
             shrink(o.drift, numbers_.thrust_cancel);
+        else if (unpowered)
+            shrink(o.drift, std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
             shrink(o.drift, numbers_.drift_decay);
         const int decay = numbers_.spin_decay_frames;

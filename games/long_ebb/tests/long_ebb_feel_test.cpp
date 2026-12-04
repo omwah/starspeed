@@ -1,10 +1,12 @@
 // How the fights of The Long Ebb feel: a craft the tug launches clears the tug and is not
 // destroyed by it, the tug is bumped off what it runs into as solid bodies are (the game's fights
-// are flown in the wide world), no two hulls are left inside each other, a bolt hits the tug's
-// whole hull, and the ships are seen from far off.
+// are flown in the wide world), a struck tug drifts until it thrusts and one that cannot thrust
+// (and a rammed kite) comes to a stop, no two hulls are left inside each other, a bolt hits the
+// tug's whole hull, and the ships are seen from far off.
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/replay.h"
@@ -310,7 +312,9 @@ void step_world(wide_world& world) {
 }
 
 /// Takes every ship of the fight away but the first one whose radius is over `least` and under
-/// `most`, and gives that one's index, held still with no turn and no speed of its own.
+/// `most`, and gives that one's index, held still with no turn and no speed of its own. (It keeps
+/// its top speed: a ship that has none cannot thrust, and its drift dies away, where this one's
+/// coasts on as a ship's with its engines idle does.)
 int lone_ship(wide_world& world, int least, int most) {
     int kept = -1;
     for (int i = 2; i < world.count; ++i) {
@@ -324,7 +328,7 @@ int lone_ship(wide_world& world, int least, int most) {
     }
     if (kept >= 0) {
         auto& b = world.bodies[static_cast<std::size_t>(kept)];
-        b.speed = b.top_speed = b.turn_rate = 0;
+        b.speed = b.turn_rate = 0;
     }
     return kept;
 }
@@ -417,6 +421,117 @@ TEST(long_ebb_feel, the_tug_rebounds_from_a_ship_it_runs_into_and_does_not_stop_
     EXPECT_LE(ship - before, 15);
     // No frame carries either further than its motion and the depth it was pushed out of.
     EXPECT_LE(met.worst_jump, 5);
+}
+
+namespace {
+
+/// The drift of the body at `i`, in metres a second.
+double drift_of(const wide_world& world, int i) {
+    const auto& d = world.bodies[static_cast<std::size_t>(i)].drift;
+    return metres_a_second(length_of({double(d.x), double(d.y), double(d.z)}));
+}
+
+} // namespace
+
+TEST(long_ebb_feel, a_rammed_kite_comes_to_a_stop_and_does_not_drift_off_for_ever) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_kite_stops");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    // The kite holds still by its own script (it asks for no speed and has none to give: its top
+    // speed is 0). The tug runs into it at full throttle and then leaves.
+    int kite = -1;
+    for (int i = 2; i < world.count && kite < 0; ++i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5)
+            kite = i;
+    ASSERT_GE(kite, 2);
+    ASSERT_EQ(world.bodies[static_cast<std::size_t>(kite)].top_speed, 0);
+    put_body(world, kite, 0, 4000, 0);
+    fly_tug(world, 0, 1400, world.bodies[0].top_speed);
+    int frame = 0;
+    for (; frame < 400 && world.bumped_by != kite; ++frame)
+        run_frame(game, world, world.bodies[0].top_speed, true);
+    ASSERT_EQ(world.bumped_by, kite) << "the tug runs into the kite";
+    put_body(world, 0, 0, -8000, 0);
+    turn_body(world, 0, 0x8000, 0, 0);
+    world.bodies[0].speed = 0;
+    game.walk->run_ticks(4);
+    const double thrown = drift_of(world, kite);
+    EXPECT_GT(thrown, 1) << "metres a second the ram threw the kite";
+    int stopped = -1;
+    for (int f = 0; f < 140 && stopped < 0; ++f) {
+        run_frame(game, world, 0, true);
+        if (world.bodies[static_cast<std::size_t>(kite)].drift == games::combat::wide::vec{})
+            stopped = f;
+    }
+    if (std::getenv("EBB_FEEL_REPORT"))
+        std::fprintf(stderr, "rammed kite: thrown at %.1f m/s, stopped after %.1f s\n", thrown,
+                     stopped / 17.5);
+    ASSERT_GE(stopped, 0) << "the kite is still drifting after eight seconds";
+    EXPECT_LE(stopped / 17.5, 5) << "seconds the kite drifts";
+    // And it stays where it stopped.
+    const auto at = world.bodies[static_cast<std::size_t>(kite)].at;
+    game.walk->run_ticks(40);
+    EXPECT_EQ(world.bodies[static_cast<std::size_t>(kite)].at, at);
+}
+
+TEST(long_ebb_feel, an_unpowered_tug_stops_drifting_and_a_powered_one_drifts_until_it_thrusts) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_engineless");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& powered = wide_world_of(*screen);
+    kite_at(powered, 9000, 9000, 0);
+    // (A light ram leaves the tug drifting at about 5.7 metres a second; 2000 fine units a frame.)
+    const games::combat::wide::vec thrown{0, -2000, 0};
+    // With its engines the tug drifts on with the throttle closed, and the drift goes once it
+    // thrusts.
+    ASSERT_GT(powered.bodies[0].top_speed, 0);
+    fly_tug(powered, 0, -3000, 0);
+    powered.bodies[0].drift = thrown;
+    game.walk->run_ticks(4 * 70);
+    EXPECT_EQ(powered.bodies[0].drift, thrown) << "true inertia: four seconds on, the same drift";
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    int cancelled = -1;
+    for (int f = 0; f < 70 && cancelled < 0; ++f) {
+        game.walk->run_ticks(4);
+        if (powered.bodies[0].drift == games::combat::wide::vec{})
+            cancelled = f;
+    }
+    EXPECT_GE(cancelled, 0) << "thrust cancels the drift";
+    EXPECT_GT(powered.bodies[0].speed, 0);
+    game.run.session->screens().pop();
+    // The engines have no power (every cell of the power bay is gone): the tug has no top speed
+    // and cannot thrust, and its drift dies away by itself.
+    auto& ship = games::common::campaign_view_adapter(*game.run.game).player_model();
+    const int power = 3; // (the bays: drive, lance, screens, power, eyes)
+    for (int socket = 0; socket < ship.socket_count(power); ++socket)
+        if (ship.is_fitted(power, socket))
+            ship.take(power, socket);
+    auto* const bare = game.fight(2, 1, 4);
+    ASSERT_NE(bare, nullptr);
+    auto& world = wide_world_of(*bare);
+    kite_at(world, 9000, 9000, 0);
+    ASSERT_EQ(world.bodies[0].top_speed, 0) << "the power is gone";
+    fly_tug(world, 0, -3000, 0);
+    world.bodies[0].drift = thrown;
+    ASSERT_TRUE(press(*game.walk, "key:+")); // (the throttle does nothing now)
+    int stopped = -1;
+    for (int f = 0; f < 140 && stopped < 0; ++f) {
+        game.walk->run_ticks(4);
+        if (world.bodies[0].drift == games::combat::wide::vec{})
+            stopped = f;
+    }
+    if (std::getenv("EBB_FEEL_REPORT"))
+        std::fprintf(stderr,
+                     "drift of 5.7 m/s: cancelled by thrust in %.1f s, without engines "
+                     "stopped in %.1f s\n",
+                     cancelled / 17.5, stopped / 17.5);
+    ASSERT_GE(stopped, 0) << "the engineless tug is still drifting after eight seconds";
+    EXPECT_LE(stopped / 17.5, 3) << "seconds the engineless tug drifts";
 }
 
 TEST(long_ebb_feel, a_glancing_bump_keeps_most_of_the_tugs_way) {
@@ -525,6 +640,9 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
     auto& world = wide_world_of(*screen);
     const int kite = lone_ship(world, 0, 1 << 20);
     ASSERT_GE(kite, 2);
+    // (A kite has no top speed, and the drift of a ship that cannot thrust dies away: this one is
+    // given engines, idle, so that it coasts in as the hammer does.)
+    world.bodies[static_cast<std::size_t>(kite)].top_speed = 1;
     const auto by_kite = ram(world, kite, 516, 735);
     ASSERT_GE(by_kite.bump_frame, 0);
     if (std::getenv("EBB_FEEL_REPORT"))

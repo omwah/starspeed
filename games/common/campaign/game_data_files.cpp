@@ -651,6 +651,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"spin_decay_frames", &fight_world::spin_decay_frames, 1, 10000},
         {"thrust_cancel", &fight_world::thrust_cancel, 0, 1000000},
         {"drift_decay", &fight_world::drift_decay, 0, 1000000},
+        {"unpowered_drift_decay", &fight_world::unpowered_drift_decay, 0, 1000000},
         {"damage_ref_speed", &fight_world::damage_ref_speed, 1, 32767},
         {"damage_ref", &fight_world::damage_ref, 0, 32767},
         {"damage_cap", &fight_world::damage_cap, 0, 32767},

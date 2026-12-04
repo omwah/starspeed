@@ -30,14 +30,19 @@ A body's velocity is its nose times its speed plus its `drift`:
   about two seconds if the throttle is open.
 - While it does **not** thrust, its drift stays. It shrinks only by `drift_decay` fine units a frame,
   and 0 (the default) means it never does: a struck ship that is left alone drifts for ever.
+- A body that **cannot** thrust (its `top_speed` is 0: a ship meant to hold still, or a craft whose
+  engines are gone) takes `unpowered_drift_decay` instead when that is more. 0 (the default) leaves
+  it like any other; a pack that sets it keeps a rammed station-keeper or an engineless tug from
+  drifting away for ever without taking the inertia from a ship that can thrust.
 
 So the tug that is rammed and then closes the throttle keeps going the way it was thrown until the
-player thrusts. The numbers are `fight_world::thrust_cancel` and `fight_world::drift_decay`
-(`fight_world.h`). `thrust_cancel` is a rate in fine units a frame each frame: 3500 would be nearly
+player thrusts. The numbers are `fight_world::thrust_cancel`, `fight_world::drift_decay` and
+`fight_world::unpowered_drift_decay` (`fight_world.h`). `thrust_cancel` is a rate in fine units a frame each frame: 3500 would be nearly
 175 metres a second each second at the units above, which cancels a ram's throw in under half a second
 and is not the thruster the model means.
 The tests are `a_struck_ship_drifts_on_until_it_thrusts` and
-`thrust_cancels_the_drift_toward_the_nose_and_the_pack_can_make_it_decay`.
+`thrust_cancels_the_drift_toward_the_nose_and_the_pack_can_make_it_decay` and
+`a_body_that_cannot_thrust_loses_its_drift_by_the_unpowered_decay`.
 
 ## The frame
 

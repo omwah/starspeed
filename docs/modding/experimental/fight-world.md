@@ -76,6 +76,7 @@ Inertia:
 |---|---|---|---|
 | `thrust_cancel` | while a body thrusts, its drift is cancelled by this much each frame (fine units a frame) | 0 to 1000000 | 800 |
 | `drift_decay` | while it does not, its drift shrinks by this much each frame; 0 is true inertia: it never does | 0 to 1000000 | 0 |
+| `unpowered_drift_decay` | while a body that cannot thrust (its top speed is 0) does not, its drift shrinks by this much each frame when that is more than `drift_decay`; 0: like any other | 0 to 1000000 | 0 |
 
 What a ram costs:
 
@@ -139,6 +140,11 @@ nose or the speed: they are the engines' business. While a body thrusts (it has 
 `want_speed`) its drift is cancelled by `thrust_cancel` fine units a frame, straight toward 0, so that its velocity
 comes round to its nose times its speed. While it does not thrust the drift stays, and shrinks only by `drift_decay`
 (0: never). So a ship that is rammed and then closes its throttle goes on the way it was thrown until it thrusts.
+
+A body that cannot thrust at all, because its top speed is 0 (a ship that is meant to hold still, or the player's
+craft once its engines are gone), could never cancel its drift that way. It shrinks by `unpowered_drift_decay` instead,
+when that is more than `drift_decay`, so that a pack can bring such a body to a stop in a few seconds and still leave
+true inertia to every ship that can thrust. 0 (the default) leaves it like any other body.
 
 800 fine units a frame is about 40 metres a second each second at 24 units to the metre and 17.5 frames a second.
 
