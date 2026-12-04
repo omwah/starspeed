@@ -67,7 +67,7 @@ struct draw_object {
     model_ref model;
     const formats::model_object* original =
         nullptr;                      ///< the model as an original catalogue holds it
-    std::int16_t x = 0, y = 0, z = 0; ///< where, from the camera
+    std::int32_t x = 0, y = 0, z = 0; ///< where, from the camera (a wide fight's are not 16 bits)
     space3d::mat3 orientation{};
     std::span<const std::int16_t> animation; ///< moving parts and optional surfaces, by slot
     bool lit = false;                        ///< filled in the colour that flashes

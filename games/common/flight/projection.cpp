@@ -1,5 +1,8 @@
 #include "games/common/flight/projection.h"
 
+#include <algorithm>
+#include <cstdint>
+
 namespace starspeed::games::flight {
 
 namespace {
@@ -46,6 +49,35 @@ screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t d
     out.x = static_cast<std::int16_t>(scaled(divide(x >> 8, d)) + centre_x);
     const std::int32_t y24 = y >> 8;
     out.y = static_cast<std::int16_t>(scaled(divide((y24 >> 2) - y24, d)) + centre_y);
+    return out;
+}
+
+screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int32_t dy,
+                                std::int32_t dz, int centre_x, int centre_y, int focal) {
+    // The same sums as `project_point`'s (the camera's columns take the point as (dx, dz, dy)),
+    // but each product is kept whole: Q15 camera times offset, doubled, as a 64-bit number.
+    const std::int64_t v[3] = {dx, dz, dy};
+    std::int64_t p[3];
+    for (int c = 0; c < 3; ++c) {
+        std::int64_t sum = 0;
+        for (int r = 0; r < 3; ++r)
+            sum += v[r] * camera[static_cast<std::size_t>(3 * r + c)] * 2;
+        p[c] = sum;
+    }
+    if (p[2] < 0x10000)
+        return {-1000, -1000, false};
+    // The depth in whole units, doubled for the pixels taller than wide.
+    const std::int64_t d = (p[2] >> 16) << 1;
+    const auto fit = [](std::int64_t v) {
+        return static_cast<std::int16_t>(std::clamp<std::int64_t>(v, -32767, 32767));
+    };
+    const std::int64_t x = (p[0] >> 8) * focal / 256;
+    const std::int64_t y24 = p[1] >> 8;
+    const std::int64_t y = ((y24 >> 2) - y24) * focal / 256;
+    screen_point out;
+    out.in_front = true;
+    out.x = fit(x / d + centre_x);
+    out.y = fit(y / d + centre_y);
     return out;
 }
 

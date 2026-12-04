@@ -170,6 +170,29 @@ TEST(projection, what_is_straight_ahead_lands_in_the_middle_and_what_is_behind_i
     EXPECT_EQ(behind.x, -1000);
 }
 
+TEST(projection, the_wide_projection_agrees_with_the_narrow_one_and_has_no_cap) {
+    const auto camera = identity();
+    for (const auto& p :
+         {std::array<int, 3>{0, 1000, 0}, {500, 1000, 0}, {-300, 2000, 700}, {4000, 9000, -1500}}) {
+        const auto narrow =
+            project_point(camera, static_cast<std::int16_t>(p[0]), static_cast<std::int16_t>(p[1]),
+                          static_cast<std::int16_t>(p[2]), 128, 53);
+        const auto wide = project_point_wide(camera, p[0], p[1], p[2], 128, 53);
+        EXPECT_TRUE(wide.in_front);
+        EXPECT_NEAR(wide.x, narrow.x, 1);
+        EXPECT_NEAR(wide.y, narrow.y, 1);
+    }
+    // 100,000 units ahead and 10,000 aside is where the line of sight puts it, not wrapped.
+    const auto far = project_point_wide(camera, 10000, 100000, 0, 128, 53);
+    EXPECT_TRUE(far.in_front);
+    EXPECT_NEAR(far.x, 128 + 10000 * 256 / 200000, 2);
+    EXPECT_FALSE(project_point_wide(camera, 0, -100000, 0, 128, 53).in_front);
+    // A point a million units ahead, off to one side, is held to the screen's numbers.
+    const auto edge = project_point_wide(camera, 2000000, 1000, 0, 128, 53);
+    EXPECT_TRUE(edge.in_front);
+    EXPECT_EQ(edge.x, 32767);
+}
+
 TEST(starfield, forward_flight_pushes_stars_out_and_turning_slides_them) {
     // The sine table, and a push table that is flat apart from standing still.
     std::vector<std::uint8_t> table(flight_math::table_bytes);
@@ -318,6 +341,30 @@ TEST(radar, rings_are_drawn_and_what_is_out_of_range_is_not_marked) {
     r.draw_contact(marks, math, identity(), near_by);
     EXPECT_EQ(marks.plots, 3); // a ship of this kind is three pixels and a stalk
     EXPECT_EQ(marks.lines, 1);
+}
+
+TEST(radar, a_wide_contact_is_drawn_as_a_narrow_one_and_one_beyond_the_range_is_not) {
+    std::vector<std::uint8_t> table(flight_math::table_bytes);
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF),
+                  table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    const flight_math math(table);
+    radar r;
+    counting_canvas narrow, wide, none;
+    radar::contact c;
+    c.dy = 1000, c.category = 5;
+    r.draw_contact(narrow, math, identity(), c);
+    r.draw_contact_wide(wide, math, identity(), {0, 1000, 0, 5, false});
+    EXPECT_EQ(wide.plots, narrow.plots);
+    EXPECT_EQ(wide.lines, narrow.lines);
+    EXPECT_GT(wide.plots, 0);
+    // 65,536 + 1000 would narrow to 1000: it must not be drawn.
+    r.draw_contact_wide(none, math, identity(), {0, 65536 + 1000, 0, 5, false});
+    r.draw_contact_wide(none, math, identity(), {-2000000000, 0, 0, 5, false});
+    EXPECT_EQ(none.plots + none.lines, 0);
 }
 
 TEST(palette_cycle, the_first_entry_takes_a_shade_and_the_rest_move_along) {

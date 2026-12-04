@@ -1,6 +1,7 @@
 #include "games/common/flight/radar.h"
 
 #include <cmath>
+#include <cstdlib>
 
 namespace starspeed::games::flight {
 
@@ -91,6 +92,18 @@ void radar::draw_rings(radar_canvas& out) const {
         ellipse(out, 0x18, 6, cx, cy + 2);
     }
     out.plot(cx, cy, ring_colour);
+}
+
+void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,
+                              const contact_wide& c) const {
+    // A thing past the range on any axis is out of sight, whatever its distance (a distance is
+    // never shorter than its longest side), so only offsets that fit are narrowed.
+    const std::int32_t range = tables_.range[static_cast<std::size_t>(level_ - lowest_level)];
+    if (std::abs(c.dx) > range || std::abs(c.dy) > range || std::abs(c.dz) > range)
+        return;
+    draw_contact(out, math, camera,
+                 {static_cast<i16>(c.dx), static_cast<i16>(c.dy), static_cast<i16>(c.dz),
+                  c.category, c.chosen});
 }
 
 void radar::draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,

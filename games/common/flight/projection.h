@@ -21,4 +21,11 @@ struct screen_point {
 screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t dy, std::int16_t dz,
                            int centre_x, int centre_y, int focal = 256);
 
+/// `project_point` for a point of any 32-bit offset: the sums are taken in 64 bits and there is no
+/// cap at 16,383 units. A point whose depth is under a unit or behind the camera is not in front;
+/// one that projects off by more than the 16-bit screen coordinates is held to them. For a point
+/// that `project_point` takes, the two agree to a pixel.
+screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int32_t dy,
+                                std::int32_t dz, int centre_x, int centre_y, int focal = 256);
+
 } // namespace starspeed::games::flight

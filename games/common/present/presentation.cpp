@@ -27,7 +27,8 @@ public:
             return;
         renderer_.set_lit(object.lit);
         renderer_.set_plain(object.plain);
-        renderer_.draw(target_.indexed(), *object.original, object.x, object.y, object.z,
+        renderer_.draw(target_.indexed(), *object.original, static_cast<std::int16_t>(object.x),
+                       static_cast<std::int16_t>(object.y), static_cast<std::int16_t>(object.z),
                        object.orientation, object.animation);
     }
 

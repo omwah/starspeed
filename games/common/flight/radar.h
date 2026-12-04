@@ -39,6 +39,13 @@ public:
         bool chosen = false;
     };
 
+    /// A thing as a wide world places it: offsets of any 32-bit size, in whole units.
+    struct contact_wide {
+        std::int32_t dx = 0, dy = 0, dz = 0;
+        int category = 0;
+        bool chosen = false;
+    };
+
     radar() = default;
     explicit radar(tables t) : tables_(t) {}
     /// The field the marks go on: its middle is the ship's place.
@@ -56,6 +63,11 @@ public:
     /// One thing, seen through `camera` (the matrix the view uses).
     void draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
                       const contact& c) const;
+
+    /// One thing with wide offsets: one beyond the radar's range on any axis is out of sight (it is
+    /// not drawn); the others are narrowed and drawn as `draw_contact` does.
+    void draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,
+                           const contact_wide& c) const;
 
 private:
     void ellipse(radar_canvas& out, int a, int b, int cx, int cy) const;

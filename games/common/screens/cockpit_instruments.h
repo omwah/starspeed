@@ -36,6 +36,13 @@ void draw_bracket(render::renderer& r, const render::view& window, const content
                   std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,
                   int cy, int focal = 256);
 
+/// `draw_bracket` for a target of any distance (offsets of 32 bits, no cap).
+void draw_bracket_wide(render::renderer& r, const render::view& window,
+                       const content::image& bracket, const flight::flight_math& math,
+                       std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll,
+                       std::int32_t dx, std::int32_t dy, std::int32_t dz, int cx, int cy,
+                       int focal = 256);
+
 /// The part of one of the five bars that goes dark.
 struct dark_bar {
     int x = 0, y = 0, w = 0, h = 0;

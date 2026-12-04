@@ -279,7 +279,8 @@ public:
             return;
         renderer_.set_lit(object.lit);
         renderer_.set_plain(object.plain);
-        renderer_.draw(target_.indexed(), *object.original, object.x, object.y, object.z,
+        renderer_.draw(target_.indexed(), *object.original, static_cast<std::int16_t>(object.x),
+                       static_cast<std::int16_t>(object.y), static_cast<std::int16_t>(object.z),
                        object.orientation, object.animation);
     }
 
@@ -561,7 +562,12 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     out.focal = std::max(1, view.window.focal);
     const auto v = view_matrix(view);
     const auto axes = space3d::multiply(object.orientation, v);
-    const auto centre = space3d::products(space3d::vec3{object.x, object.y, object.z}, v);
+    // (The point's coordinates may be wider than 16 bits: the sums are taken in 64.)
+    const std::array<std::int64_t, 3> from{object.x, object.y, object.z};
+    std::array<std::int64_t, 3> centre{};
+    for (std::size_t c = 0; c < 3; ++c)
+        for (std::size_t r = 0; r < 3; ++r)
+            centre[c] += from[r] * v[r][c];
     for (std::size_t r = 0; r < 3; ++r)
         for (std::size_t c = 0; c < 3; ++c)
             out.axes[r][c] = axes[r][c];
