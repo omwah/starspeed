@@ -799,17 +799,17 @@ void combat_screen::launch(int type) {
     // the one store.)
     if (spares ? *spares <= 0 : missiles_ <= 0)
         return;
-    if (!dos_world().weapon_chosen(type))
+    if (!sim_->weapon_chosen(type))
         return;
     if (type == 1 && target_ < 0)
         return; // a homing missile needs something to follow
-    if (const int made = dos_world().launch_missile(type, target_); made >= 0) {
+    if (const int made = sim_->launch_missile(type, target_); made >= 0) {
         if (spares)
             --*spares;
         else
             --missiles_;
         // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
-        if (dos_world().objects[static_cast<std::size_t>(made)].kind == 0)
+        if (sim_->at(made).kind == 0)
             fly_missile(made);
     }
 }
@@ -950,7 +950,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (!refusal.empty()) {
             banner_ = refusal;
             banner_clock_ = banner_seconds * 15;
-        } else if (const int pod = dos_world().launch_pod(); pod >= 0) {
+        } else if (const int pod = sim_->launch_pod(); pod >= 0) {
             fly_missile(pod);
         }
     }
@@ -985,7 +985,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
         const bool free = assets_.probe_free && assets_.probe_free();
-        if ((free || !buoys || *buoys > 0) && dos_world().launch_probe() >= 0) {
+        if ((free || !buoys || *buoys > 0) && sim_->launch_probe() >= 0) {
             if (buoys && !free)
                 --*buoys;
             if (!assets_.probe_launched.empty()) {
@@ -1107,14 +1107,14 @@ screen_action combat_screen::step(screen_context& ctx) {
             next_view();
         if (flown >= 2 && asked.match_speed) {
             // As fast as what is in the sights, but no faster than the craft can go.
-            if (const auto s = dos_world().in_sight(flown); s.index != 0)
+            if (const auto s = sim_->in_sight(flown); s.index != 0)
                 missile_throttle_.target =
-                    static_cast<std::int16_t>(dos_world().matching_speed(flown, s.index));
+                    static_cast<std::int16_t>(sim_->matching_speed(flown, s.index));
         }
         // Giving the missile up: it is gone, and goes back in the store.
         if (flown >= 2 && asked.return_chassis) {
-            const int type = dos_world().objects[static_cast<std::size_t>(flown)].launch_type;
-            if (dos_world().give_up(flown))
+            const int type = sim_->at(flown).launch_type;
+            if (sim_->give_up(flown))
                 take_aboard(type, 1);
         }
         if (asked.go_to_origin)
@@ -1143,29 +1143,29 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     const bool firing = asked.fire && fire_ready_;
     if (firing && flown == 0 && fire_clock_ == 0) {
-        if (dos_world().weapon_chosen(3))
-            dos_world().fire_main_gun(ship_->main_gun_damage());
+        if (sim_->weapon_chosen(3))
+            sim_->fire_main_gun(ship_->main_gun_damage());
         fire_clock_ = ship_->main_gun_delay();
     }
     // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
-    if (firing && flown != 0 && dos_world().weapon_chosen(3) && blaster_clock_ == 0) {
+    if (firing && flown != 0 && sim_->weapon_chosen(3) && blaster_clock_ == 0) {
         blaster_clock_ = assets_.numbers.blaster_delay;
         if (flown == 1) {
             fire_turret();
         } else {
             // A craft with blasters (a fighter) fires them in bursts the charge allows.
-            const auto& craft = dos_world().objects[static_cast<std::size_t>(flown)];
+            const auto craft = sim_->at(flown);
             if (craft.weapons != 0 && blaster_charge_ > assets_.numbers.blaster_least) {
                 blaster_charge_ -= assets_.numbers.blaster_cost;
-                dos_world().fire_blasters(
+                sim_->fire_blasters(
                     flown, craft.weapons,
-                    std::min<int>(dos_world().in_sight(flown).reach, assets_.numbers.bolt_range));
+                    std::min<int>(sim_->in_sight(flown).reach, assets_.numbers.bolt_range));
             }
         }
     }
     {
         if (asked.jettison)
-            dos_world().surrender();
+            sim_->surrender();
         if (asked.next_target)
             choose_next_target();
         if (asked.radar_out)
@@ -1220,7 +1220,7 @@ void combat_screen::pod_frame() {
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     const bool unseen = !assets_.empty && assets_.traits.fought_unseen;
-    draw_sight(r, {}, mx, my, sight_shows_box(dos_world().in_sight(eye).gap, range, unseen),
+    draw_sight(r, {}, mx, my, sight_shows_box(sim_->in_sight(eye).gap, range, unseen),
                frames_, assets_.layout.sight_colour);
 }
 
@@ -1653,8 +1653,8 @@ void combat_screen::fire_turret() {
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
         const bool heavy = assets_.options.heavy_cannon_from_fitting &&
                            turret.barrels[static_cast<std::size_t>(k)].heavy;
-        dos_world().fire_cannon(
-            1, slot, std::min<int>(dos_world().in_sight(1).reach, assets_.numbers.bolt_range),
+        sim_->fire_cannon(
+            1, slot, std::min<int>(sim_->in_sight(1).reach, assets_.numbers.bolt_range),
             heavy);
     };
     if (mode == 1) {
