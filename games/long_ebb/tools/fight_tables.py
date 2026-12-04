@@ -14,6 +14,7 @@ are given in the fight's own axes (x across, y ahead, z up), so a box is a box o
 exchanged.
 """
 import json
+import math
 import os
 import sys
 
@@ -76,7 +77,9 @@ def boxes_of(model, fraction=1.0):
         a, b = to_fight(box["min"]), to_fight(box["max"])
         low = [min(a[i], b[i]) * SCALE * fraction for i in range(3)]
         high = [max(a[i], b[i]) * SCALE * fraction for i in range(3)]
-        out.append({"from": [round(v) for v in low], "size": [round(high[i] - low[i]) for i in range(3)]})
+        # Rounded outward, so that a point of the model on a box's face is never left outside it by the rounding.
+        low = [math.floor(v + 1e-6) for v in low]
+        out.append({"from": low, "size": [max(1, math.ceil(high[i] - 1e-6) - low[i]) for i in range(3)]})
     return out
 
 

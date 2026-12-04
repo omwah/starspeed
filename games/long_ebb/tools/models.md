@@ -167,6 +167,22 @@ box is the bounds of the pieces that make up that part of the ship, so every poi
 least one of its boxes, and the boxes of one model may overlap. The game turns these into whatever units and
 layout its fight code wants.
 
+### How closely the boxes hug the models
+
+Ships collide by these boxes, so a box that is mostly air stops a ship in empty space. A part's one box is cut into a
+grid by `m.slice(name, nx, ny, nz)` in its model: `nx`, `ny`, `nz` cells across, up and along, each written as a box
+`name_0`, `name_1`, ... that is the bounds of the part's triangles cut at the cell's walls (so a slanted wing becomes a
+stair of boxes, not one big box), and never under 0.1 m thick. Only the boxes change; the mesh, its origin and its ledger
+line do not. `python3 tools/box_coverage.py` prints, for each model that has boxes and as the fights read them
+(`content/hit_boxes.json`, whole game units), the share of the mesh's points inside the boxes and the share of the
+boxes' volume that is empty (a 64 x 64 x 64 voxel fill of the mesh); `--check` (the ctest `long_ebb.box_coverage`)
+fails under 90 % of points or over 40 % empty. Every model has all its points inside. The hammer reaches 40 % empty;
+the others hold thin slanted plates (the kite's and the skiff's sails, the hornet's wings, the missile's fins) that
+boxes along the axes cannot hug (even forty boxes leave about half the kite's or the hornet's volume empty), so they are
+listed in `LOOSE` in the tool with the most air they now have: they may not get looser. A box turned to fit a plate
+would do better; the fights have none. The fights reject more than 64 boxes to a model; a model has between 3 and 14.
+The tug's five boxes are not cut: its cabin box holds the eye of the view (`eye` of `layouts/cockpit.json`).
+
 ## Choices made where nothing was laid down
 
 - The sizes above.

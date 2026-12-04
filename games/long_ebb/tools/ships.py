@@ -259,9 +259,16 @@ class Model:
         self.about = about
         self.parts = []  # (shape, colour, box name, bevel width)
         self.marks = {}  # places worth naming (where craft leave from), written beside the boxes
+        self.slices = {}  # box name -> cells along x, y, z: a box that would hold too much air is cut into cells
 
     def add(self, shape, colour, box_name, bevel=0.0):
         self.parts.append((shape, colour, box_name, bevel))
+
+    def slice(self, box_name, nx=1, ny=1, nz=1, least=0.8):
+        """Writes the box of that name as a grid of boxes, one for each cell of its bounds that holds some of its
+        parts, each as tight as the part's own triangles inside the cell (cut where they cross it) and at least
+        `least` metres thick (a thinner box lets a fast ship through it: the world steps by the thinnest side)."""
+        self.slices[box_name] = ((nx, ny, nz), least)
 
     def pair(self, shape, colour, box_left, box_right=None, bevel=0.0):
         """The shape (made on the +x side, which is the left looking forward) and its mirror image."""
@@ -347,6 +354,9 @@ def hammer():
         m.pair(box((8.15, 0, z), (0.5, 5.0, 0.7)), "orrow_iron", "stern")
     m.pair(roll(plate([(-28.5, -5.0), (-36.0, -5.0), (-39.5, -10.5), (-33.0, -10.5)], 0.7, plane="zy", at=4.5), 20,
                 (4.5, -5.0)), "orrow_iron", "stern")
+    m.slice("head", 1, 6, 1, least=0.55)
+    m.slice("shaft", 1, 1, 3, least=0.55)
+    m.slice("stern", 1, 1, 4, least=0.55)
     return m
 
 
@@ -397,6 +407,9 @@ def spark():
     m.pair(drooped(lathe(6, [(-7.3, 0.36, 0.36, 5.4, 0), (-6.6, 0.52, 0.52, 5.4, 0), (-3.6, 0.52, 0.52, 5.4, 0),
                              (-2.7, 0, 0, 5.4, 0)])), "orrow_iron", "fins")
     m.pair(drooped(lathe(6, [(-7.45, 0.28, 0.28, 5.4, 0), (-7.25, 0.28, 0.28, 5.4, 0)])), "orrow_ember", "fins")
+    m.slice("body", 1, 1, 6, least=0.55)
+    m.slice("bar", 1, 6, 1, least=0.55)
+    m.slice("fins", 2, 1, 1, least=0.55)
     return m
 
 
@@ -457,6 +470,10 @@ def skiff():
         m.pair(beam((3.2, 1.2, z), (5.4, -0.1, z), 0.28), "sesh_hull", "float_left", "float_right")
     m.pair(roll(plate([(1.0, 1.5), (3.2, 1.5), (3.2, -2.3), (1.0, -2.3)], 0.1, at=0.6), 15.3, (1.0, 0.6)), "sesh_sail",
            "float_left", "float_right")
+    m.slice("hull", 1, 3, 1, least=0.55)
+    m.slice("sail", 1, 3, 1, least=0.55)
+    m.slice("float_left", 3, 1, 1, least=0.55)
+    m.slice("float_right", 3, 1, 1, least=0.55)
     return m
 
 
@@ -550,6 +567,9 @@ def kite():
         m.add(lathe(6, [(z - 0.16 * r, 1.08 * r, 1.08 * r, 0, y), (z + 0.16 * r, 1.08 * r, 1.08 * r, 0, y)],
                     start=up), "vellid_frame", "tail")
     m.add(gem((0, -1.52, -21.2), 0.4, 0.7), "vellid_eye", "tail")
+    m.slice("body", 1, 1, 3, least=0.55)
+    m.slice("wing_left", 1, 2, 2, least=0.55)
+    m.slice("wing_right", 1, 2, 2, least=0.55)
     return m
 
 
@@ -582,6 +602,7 @@ def gnat():
         m.add(roll(fin, 45 + 90 * k), "human_grey", "body")
         m.add(roll(tip, 45 + 90 * k), "human_hazard", "body")
         m.add(roll(vane, 90 * k), "human_dark", "body")
+    m.slice("body", 1, 1, 3)
     return m
 
 
@@ -703,6 +724,8 @@ def hornet():
            "human_dark", "wings")
     m.pair(dropped(plate([(-2.5, 0.24), (-2.87, 0.24), (-2.9, 0.36), (-2.6, 0.36)], 0.1, plane="zy", at=2.5)),
            "human_hazard", "wings")
+    m.slice("body", 1, 5, 2)
+    m.slice("wings", 1, 2, 1)
     return m
 
 
@@ -721,6 +744,8 @@ def maul():
                   "human_grey", "body")
             m.add(lathe(6, [(-2.6, 0.28, 0.28, x, y), (-2.45, 0.28, 0.28, x, y)]), "human_lamp", "body")
             m.add(beam((x * 1.05, y * 1.05, -0.6), (x * 1.5, y * 1.5, 0.9), 0.16), "human_grey", "head")
+    m.slice("head", 1, 1, 4)
+    m.slice("body", 1, 1, 2)
     return m
 
 
@@ -1195,6 +1220,59 @@ def settle(path):
         f.write(struct.pack("<II", len(out), 0x004E4942) + bytes(out))
 
 
+def clip_to_cell(triangle, lo, hi):
+    """The corners of a triangle cut to the cell between `lo` and `hi` (none if it lies outside)."""
+    poly = list(triangle)
+    for axis in range(3):
+        for keep_high, edge in ((False, lo[axis]), (True, hi[axis])):
+            out = []
+            for i, a in enumerate(poly):
+                b = poly[(i + 1) % len(poly)]
+                da = (edge - a[axis]) if not keep_high else (a[axis] - edge)
+                db = (edge - b[axis]) if not keep_high else (b[axis] - edge)
+                if da <= 0:
+                    out.append(a)
+                if (da < 0 < db) or (db < 0 < da):
+                    t = da / (da - db)
+                    out.append(tuple(a[i] + t * (b[i] - a[i]) for i in range(3)))
+            poly = out
+            if not poly:
+                return []
+    return poly
+
+
+def cell_boxes(triangles, cells, least=0.8):
+    """The boxes of a grid of `cells` cells over the bounds of the triangles: for each cell holding some of them,
+    the bounds of what is inside it, at least `least` thick (made so within the bounds of the triangles)."""
+    lo = [min(p[i] for t in triangles for p in t) for i in range(3)]
+    hi = [max(p[i] for t in triangles for p in t) for i in range(3)]
+    out = []
+    for ix in range(cells[0]):
+        for iy in range(cells[1]):
+            for iz in range(cells[2]):
+                k = (ix, iy, iz)
+                cl = [lo[i] + (hi[i] - lo[i]) * k[i] / cells[i] for i in range(3)]
+                ch = [lo[i] + (hi[i] - lo[i]) * (k[i] + 1) / cells[i] for i in range(3)]
+                blo, bhi = [math.inf] * 3, [-math.inf] * 3
+                for t in triangles:
+                    for p in clip_to_cell(t, cl, ch):
+                        for i in range(3):
+                            blo[i] = min(blo[i], p[i])
+                            bhi[i] = max(bhi[i], p[i])
+                if blo[0] == math.inf:
+                    continue
+                for i in range(3):
+                    if bhi[i] - blo[i] < least:
+                        mid = (bhi[i] + blo[i]) / 2
+                        blo[i], bhi[i] = mid - least / 2, mid + least / 2
+                        if blo[i] < lo[i]:
+                            blo[i], bhi[i] = lo[i], min(hi[i], lo[i] + least)
+                        elif bhi[i] > hi[i]:
+                            blo[i], bhi[i] = max(lo[i], hi[i] - least), hi[i]
+                out.append((blo, bhi))
+    return out
+
+
 def r4(v):
     return [round(float(c) + 0.0, 4) + 0.0 for c in v]
 
@@ -1221,6 +1299,7 @@ def build(model, colours, folder):
             names.append(colour)
     all_points, all_faces, face_colour = [], [], []
     boxes = {}
+    cut = {}  # for the names that are sliced: their triangles
     for points, faces, colour, box_name in parts:
         base = len(all_points)
         for p in points:
@@ -1234,6 +1313,19 @@ def build(model, colours, folder):
         for f in faces:
             all_faces.append(tuple(base + i for i in f))
             face_colour.append(names.index(colour))
+            if box_name in model.slices:
+                cut.setdefault(box_name, []).append(
+                    [tuple(points[i][k] - centre[k] for k in range(3)) for i in f])
+    if cut:
+        # A sliced name is written as its cells (box_name_0, box_name_1, ...), in the place of the one box.
+        named = {}
+        for name, b in boxes.items():
+            if name in cut:
+                for n, (blo, bhi) in enumerate(cell_boxes(cut[name], *model.slices[name])):
+                    named["%s_%d" % (name, n)] = (blo, bhi)
+            else:
+                named[name] = b
+        boxes = named
 
     mesh = bpy.data.meshes.new(model.name)
     mesh.from_pydata(all_points, [], all_faces)
