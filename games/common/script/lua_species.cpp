@@ -3,11 +3,13 @@
 #include "games/common/combat/combat.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/species_kit.h"
+#include "games/common/combat/wide/wide_world.h"
 #include "games/common/combat/world.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/script/lua_values.h"
+#include "games/common/script/lua_wide_fields.h"
 #include "script/lua_runtime.h"
 
 #include <array>
@@ -90,6 +92,7 @@ public:
     int base = 0;                                      ///< the `base` of the call now running
     int fight = 0;                                     ///< the userdata `fight` names during a call
     combat::world* world = nullptr;                    ///< of the call now running
+    combat::wide::wide_world* wide = nullptr;          ///< of the call now running, in a wide fight
     std::function<int(lua_State*)>* serving = nullptr; ///< what `base` does in it
 
     bool usable() const { return !there.expired() && mod.active(); }
@@ -99,9 +102,24 @@ public:
     /// itself, which runs once where the function does not ask for it and fails.
     void run(combat::world& w, int function, const std::function<int(lua_State*)>& push,
              const std::function<std::function<void()>(lua_State*)>& asked,
-             const std::function<void()>& below);
+             const std::function<void()>& below) {
+        run_in(&w, nullptr, function, push, asked, below);
+    }
+    /// The same in a fight of the wide world.
+    void run(combat::wide::wide_world& w, int function, const std::function<int(lua_State*)>& push,
+             const std::function<std::function<void()>(lua_State*)>& asked,
+             const std::function<void()>& below) {
+        run_in(nullptr, &w, function, push, asked, below);
+    }
 
     static void make(const std::shared_ptr<binding>& self);
+
+private:
+    /// `run` in the one of the two worlds that is given.
+    void run_in(combat::world* narrow, combat::wide::wide_world* in_wide, int function,
+                const std::function<int(lua_State*)>& push,
+                const std::function<std::function<void()>(lua_State*)>& asked,
+                const std::function<void()>& below);
 };
 
 /// The world of the call now running.
@@ -112,6 +130,21 @@ combat::world& world_of(lua_State* l, const std::weak_ptr<binding>& weak) {
     return *self->world;
 }
 
+/// Whether the call now running is in a fight of the wide world (no call: it is not, and the flat
+/// world's functions say so).
+bool running_wide(const std::weak_ptr<binding>& weak) {
+    const auto self = weak.lock();
+    return self && !self->world && self->wide;
+}
+
+/// The wide world of the call now running.
+combat::wide::wide_world& wide_of(lua_State* l, const std::weak_ptr<binding>& weak) {
+    const auto self = weak.lock();
+    if (!self || !self->wide)
+        luaL_error(l, "'fight' is for the call it was given to");
+    return *self->wide;
+}
+
 /// The argument at `at` as a whole number from `low` to `high`.
 int number_in(lua_State* l, int at, int low, int high, const char* what) {
     const lua_Integer n = luaL_checkinteger(l, at);
@@ -120,6 +153,9 @@ int number_in(lua_State* l, int at, int low, int high, const char* what) {
     return static_cast<int>(n);
 }
 int index_at(lua_State* l, const combat::world& w, int at, int lowest = 0) {
+    return number_in(l, at, lowest, w.capacity() - 1, "an object's number");
+}
+int index_at(lua_State* l, const combat::wide::wide_world& w, int at, int lowest = 0) {
     return number_in(l, at, lowest, w.capacity() - 1, "an object's number");
 }
 std::int16_t word_at(lua_State* l, int at, const char* what) {
@@ -201,18 +237,160 @@ void push_proxy(lua_State* l, int read, int write) {
 struct fight_value {
     const char* name;
     int (*of)(const combat::world& w);
+    int (*of_wide)(const combat::wide::wide_world& w); ///< the same in a wide fight
 };
 const fight_value fight_values[] = {
-    {"count", [](const combat::world& w) -> int { return w.count; }},
-    {"phase", [](const combat::world& w) -> int { return w.phase; }},
-    {"level", [](const combat::world& w) -> int { return w.level; }},
-    {"size", [](const combat::world& w) -> int { return w.capacity(); }},
+    {"count", [](const combat::world& w) -> int { return w.count; },
+     [](const combat::wide::wide_world& w) -> int { return w.count; }},
+    {"phase", [](const combat::world& w) -> int { return w.phase; },
+     [](const combat::wide::wide_world& w) -> int { return w.phase; }},
+    {"level", [](const combat::world& w) -> int { return w.level; },
+     [](const combat::wide::wide_world& w) -> int { return w.level; }},
+    {"size", [](const combat::world& w) -> int { return w.capacity(); },
+     [](const combat::wide::wide_world& w) -> int { return w.capacity(); }},
 };
 
 /// A function of `fight`'s. `objects` is where the table of the objects' proxies is.
+using fight_call = int (*)(lua_State* s, const std::weak_ptr<binding>& weak, int objects);
 struct fight_function {
     const char* name;
-    int (*call)(lua_State* s, const std::weak_ptr<binding>& weak, int objects);
+    fight_call call;
+    fight_call call_wide = nullptr; ///< what it does in a wide fight
+};
+
+// What `fight`'s functions do in a fight of the wide world: the same as in the flat world, with
+// the wide world's exact numbers.
+
+/// A whole number of 32 bits at `at`.
+std::int32_t long_at(lua_State* l, int at, const char* what) {
+    return number_in(l, at, std::numeric_limits<std::int32_t>::min(),
+                     std::numeric_limits<std::int32_t>::max(), what);
+}
+
+/// `fight.object(i)`: the proxy of object `i`.
+int wide_object(lua_State* s, const std::weak_ptr<binding>& weak, int objects) {
+    const auto& w = wide_of(s, weak);
+    const int i = index_at(s, w, 1);
+    if (i >= combat::fight_shape::most_objects)
+        return luaL_error(s, "the fight has no object %d", i);
+    lua_rawgeti(s, LUA_REGISTRYINDEX, objects);
+    lua_rawgeti(s, -1, i + 1);
+    return 1;
+}
+/// `fight.aim_at(i, j)`: how `i` sees `j`.
+int wide_aim_at(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    const auto& w = wide_of(s, weak);
+    const int from = index_at(s, w, 1);
+    const int to = index_at(s, w, 2);
+    const auto a = w.aim_at(from, to);
+    lua_createtable(s, 0, 6);
+    const std::pair<const char*, std::int32_t> values[] = {{"dx", a.dx},
+                                                           {"dy", a.dy},
+                                                           {"dz", a.dz},
+                                                           {"yaw_error", a.yaw_error},
+                                                           {"pitch_error", a.pitch_error},
+                                                           {"gap", a.gap}};
+    for (const auto& [name, value] : values) {
+        lua_pushinteger(s, value);
+        lua_setfield(s, -2, name);
+    }
+    return 1;
+}
+/// `fight.gap_to_player(i)`: the room between `i` and the player's ship.
+int wide_gap_to_player(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    const auto& w = wide_of(s, weak);
+    lua_pushinteger(s, w.aim_at(index_at(s, w, 1), 0).gap);
+    return 1;
+}
+/// `fight.paths_cross(i, j)`: whether their paths of the frame came near each other.
+int wide_paths_cross_of(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    const auto& w = wide_of(s, weak);
+    const int a = index_at(s, w, 1);
+    const int b = index_at(s, w, 2);
+    lua_pushboolean(s, wide_paths_cross(w, a, b));
+    return 1;
+}
+/// `fight.flee(i, gap)`.
+int wide_flee(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    auto& w = wide_of(s, weak);
+    const int i = index_at(s, w, 1, 2);
+    w.flee(i, long_at(s, 2, "the gap"));
+    return 0;
+}
+/// `fight.retarget_nearest(i, gap)`.
+int wide_retarget_nearest(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    auto& w = wide_of(s, weak);
+    const int i = index_at(s, w, 1);
+    w.retarget_nearest(i, long_at(s, 2, "the gap"));
+    return 0;
+}
+/// `fight.bumped(i)`: whether `i` ran into the player's ship in this frame or the two before.
+int wide_bumped(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    const auto& w = wide_of(s, weak);
+    const int i = index_at(s, w, 1);
+    lua_pushboolean(s, w.bumped_by == i && w.bumped_frames <= 2);
+    return 1;
+}
+/// `fight.fire_bolt(i, side, range, damage, life)`.
+int wide_fire_bolt(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    auto& w = wide_of(s, weak);
+    const int i = index_at(s, w, 1);
+    const int side = number_in(s, 2, 0, 3, "the side");
+    const int range = number_in(s, 3, 0, 0x7FFF, "the range");
+    const auto damage = word_at(s, 4, "the damage");
+    const auto life = word_at(s, 5, "the life");
+    lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
+    return 1;
+}
+/// `fight.allocate()`: a free place, -1 when the table is full.
+int wide_allocate(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    lua_pushinteger(s, wide_of(s, weak).allocate());
+    return 1;
+}
+/// `fight.remove(i)`.
+int wide_remove(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    auto& w = wide_of(s, weak);
+    w.remove(index_at(s, w, 1, 2));
+    return 0;
+}
+/// `fight.sound(n)` or `fight.sound(name)`.
+int wide_sound(lua_State* s, const std::weak_ptr<binding>& weak, int) {
+    auto& w = wide_of(s, weak);
+    if (lua_type(s, 1) != LUA_TSTRING) {
+        w.emit(combat::event::kind::sound, number_in(s, 1, 0, 255, "a sound"));
+        return 0;
+    }
+    std::size_t size = 0;
+    const char* const name = lua_tolstring(s, 1, &size);
+    if (const auto effect = weak.lock()->sounds({name, size}))
+        w.emit(combat::event::kind::sound, *effect);
+    return 0;
+}
+
+/// The functions only a wide fight has.
+const fight_function wide_only_functions[] = {
+    {"impact", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         const auto& w = wide_of(s, weak);
+         push_wide_impact(s, w, index_at(s, w, 1));
+         return 1;
+     }},
+    {"distance", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         const auto& w = wide_of(s, weak);
+         const int a = index_at(s, w, 1);
+         const int b = index_at(s, w, 2);
+         lua_pushinteger(s, w.distance(a, b));
+         return 1;
+     }},
+    {"closing", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         const auto& w = wide_of(s, weak);
+         const int a = index_at(s, w, 1);
+         const int b = index_at(s, w, 2);
+         lua_pushinteger(s, w.closing(a, b));
+         return 1;
+     }},
 };
 const fight_function fight_functions[] = {
     {"object",
@@ -223,7 +401,8 @@ const fight_function fight_functions[] = {
          lua_rawgeti(s, LUA_REGISTRYINDEX, objects);
          lua_rawgeti(s, -1, i + 1);
          return 1;
-     }},
+     },
+     wide_object},
     {"aim_at",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -242,7 +421,8 @@ const fight_function fight_functions[] = {
              lua_setfield(s, -2, name);
          }
          return 1;
-     }},
+     },
+     wide_aim_at},
     {"gap_to_player",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -251,7 +431,8 @@ const fight_function fight_functions[] = {
                          combat::gap_between(w.objects[static_cast<std::size_t>(index_at(s, w, 1))],
                                              w.objects[0]));
          return 1;
-     }},
+     },
+     wide_gap_to_player},
     {"paths_cross",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -260,7 +441,8 @@ const fight_function fight_functions[] = {
              s, combat::paths_cross(w.objects[static_cast<std::size_t>(index_at(s, w, 1))],
                                     w.objects[static_cast<std::size_t>(index_at(s, w, 2))]));
          return 1;
-     }},
+     },
+     wide_paths_cross_of},
     // (The player's two objects are not taken from the fight by a species.)
     {"flee",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
@@ -269,7 +451,8 @@ const fight_function fight_functions[] = {
          const int i = index_at(s, w, 1, 2);
          w.flee(i, word_at(s, 2, "the gap"));
          return 0;
-     }},
+     },
+     wide_flee},
     {"retarget_nearest",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -277,7 +460,8 @@ const fight_function fight_functions[] = {
          const int i = index_at(s, w, 1);
          w.retarget_nearest(i, word_at(s, 2, "the gap"));
          return 0;
-     }},
+     },
+     wide_retarget_nearest},
     {"bumped",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -285,7 +469,8 @@ const fight_function fight_functions[] = {
          const int i = index_at(s, w, 1);
          lua_pushboolean(s, w.bumped_by == i && w.bumped_frames <= 2);
          return 1;
-     }},
+     },
+     wide_bumped},
     {"fire_bolt",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -299,20 +484,23 @@ const fight_function fight_functions[] = {
          const auto life = word_at(s, 5, "the life");
          lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
          return 1;
-     }},
+     },
+     wide_fire_bolt},
     {"allocate",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          lua_pushinteger(s, world_of(s, weak).allocate());
          return 1;
-     }},
+     },
+     wide_allocate},
     {"remove",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          auto& w = world_of(s, weak);
          w.remove(index_at(s, w, 1, 2));
          return 0;
-     }},
+     },
+     wide_remove},
     {"sound",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
@@ -326,7 +514,8 @@ const fight_function fight_functions[] = {
          if (const auto effect = weak.lock()->sounds({name, size}))
              w.emit(combat::event::kind::sound, *effect);
          return 0;
-     }},
+     },
+     wide_sound},
 };
 
 void binding::make(const std::shared_ptr<binding>& self) {
@@ -347,18 +536,32 @@ void binding::make(const std::shared_ptr<binding>& self) {
     const int objects = lua_gettop(l);
     for (int i = 0; i < combat::fight_shape::most_objects; ++i) {
         const int read = mod.make_function([weak, i](lua_State* s) {
-            const auto& w = world_of(s, weak);
+            if (!running_wide(weak)) {
+                const auto& w = world_of(s, weak);
+                if (i >= w.capacity())
+                    return luaL_error(s, "the fight has no object %d", i);
+                read_field(s, w.objects[static_cast<std::size_t>(i)], field_named(s, 2));
+                return 1;
+            }
+            const auto& w = wide_of(s, weak);
             if (i >= w.capacity())
                 return luaL_error(s, "the fight has no object %d", i);
-            read_field(s, w.objects[static_cast<std::size_t>(i)], field_named(s, 2));
+            read_wide_field(s, w, i, 2);
             return 1;
         });
         const int write = mod.make_function([weak, i](lua_State* s) {
-            auto& w = world_of(s, weak);
+            if (!running_wide(weak)) {
+                auto& w = world_of(s, weak);
+                if (i >= w.capacity())
+                    return luaL_error(s, "the fight has no object %d", i);
+                write_field(s, 3, w.objects[static_cast<std::size_t>(i)], field_named(s, 2),
+                            w.capacity());
+                return 0;
+            }
+            auto& w = wide_of(s, weak);
             if (i >= w.capacity())
                 return luaL_error(s, "the fight has no object %d", i);
-            write_field(s, 3, w.objects[static_cast<std::size_t>(i)], field_named(s, 2),
-                        w.capacity());
+            write_wide_field(s, w, i, 2, 3);
             return 0;
         });
         push_proxy(l, read, write);
@@ -368,27 +571,61 @@ void binding::make(const std::shared_ptr<binding>& self) {
     }
     const int objects_ref = luaL_ref(l, LUA_REGISTRYINDEX);
 
+    // (Each function does what it does in the world of the call it is called in.)
     lua_createtable(l, 0, static_cast<int>(std::size(fight_functions)));
     const int functions = lua_gettop(l);
     for (const auto& function : fight_functions) {
-        const int ref = mod.make_function([weak, call = function.call, objects_ref](lua_State* s) {
-            return call(s, weak, objects_ref);
-        });
+        const int ref =
+            mod.make_function([weak, call = function.call, call_wide = function.call_wide,
+                               objects_ref](lua_State* s) {
+                return running_wide(weak) ? call_wide(s, weak, objects_ref)
+                                          : call(s, weak, objects_ref);
+            });
         lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
         lua_setfield(l, functions, function.name);
         luaL_unref(l, LUA_REGISTRYINDEX, ref);
     }
     const int functions_ref = luaL_ref(l, LUA_REGISTRYINDEX);
 
-    const int read = mod.make_function([weak, functions_ref](lua_State* s) {
-        const auto& w = world_of(s, weak);
+    // The functions only a wide fight has (the flat world's `fight` has no such names).
+    lua_createtable(l, 0, static_cast<int>(std::size(wide_only_functions)));
+    const int wide_functions = lua_gettop(l);
+    for (const auto& function : wide_only_functions) {
+        const int ref = mod.make_function([weak, call = function.call_wide, objects_ref](
+                                              lua_State* s) { return call(s, weak, objects_ref); });
+        lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
+        lua_setfield(l, wide_functions, function.name);
+        luaL_unref(l, LUA_REGISTRYINDEX, ref);
+    }
+    const int wide_functions_ref = luaL_ref(l, LUA_REGISTRYINDEX);
+
+    const int read = mod.make_function([weak, functions_ref, wide_functions_ref](lua_State* s) {
+        if (!running_wide(weak)) {
+            const auto& w = world_of(s, weak);
+            const char* const name = luaL_checkstring(s, 2);
+            for (const auto& value : fight_values)
+                if (std::strcmp(name, value.name) == 0) {
+                    lua_pushinteger(s, value.of(w));
+                    return 1;
+                }
+            lua_rawgeti(s, LUA_REGISTRYINDEX, functions_ref);
+            lua_pushvalue(s, 2);
+            if (lua_rawget(s, -2) == LUA_TNIL)
+                return luaL_error(s, "'fight' has no '%s'", name);
+            return 1;
+        }
+        const auto& w = wide_of(s, weak);
         const char* const name = luaL_checkstring(s, 2);
         for (const auto& value : fight_values)
             if (std::strcmp(name, value.name) == 0) {
-                lua_pushinteger(s, value.of(w));
+                lua_pushinteger(s, value.of_wide(w));
                 return 1;
             }
         lua_rawgeti(s, LUA_REGISTRYINDEX, functions_ref);
+        lua_pushvalue(s, 2);
+        if (lua_rawget(s, -2) != LUA_TNIL)
+            return 1;
+        lua_rawgeti(s, LUA_REGISTRYINDEX, wide_functions_ref);
         lua_pushvalue(s, 2);
         if (lua_rawget(s, -2) == LUA_TNIL)
             return luaL_error(s, "'fight' has no '%s'", name);
@@ -412,9 +649,10 @@ void set_fight(lua_State* l) {
     lua_pop(l, 2);
 }
 
-void binding::run(combat::world& w, int function, const std::function<int(lua_State*)>& push,
-                  const std::function<std::function<void()>(lua_State*)>& asked,
-                  const std::function<void()>& below) {
+void binding::run_in(combat::world* narrow, combat::wide::wide_world* in_wide, int function,
+                     const std::function<int(lua_State*)>& push,
+                     const std::function<std::function<void()>(lua_State*)>& asked,
+                     const std::function<void()>& below) {
     bool ran = false;
     std::exception_ptr failed_below;
     std::function<int(lua_State*)> serve = [&](lua_State* s) {
@@ -445,17 +683,20 @@ void binding::run(combat::world& w, int function, const std::function<int(lua_St
     struct running {
         binding& of;
         combat::world* world;
+        combat::wide::wide_world* wide;
         std::function<int(lua_State*)>* serving;
         int before;
         ~running() {
             of.world = world;
+            of.wide = wide;
             of.serving = serving;
             lua_State* const s = of.mod.state();
             lua_rawgeti(s, LUA_REGISTRYINDEX, before); // (nil where there was none)
             set_fight(s);
             luaL_unref(s, LUA_REGISTRYINDEX, before);
         }
-    } now{*this, std::exchange(world, &w), std::exchange(serving, &serve), before};
+    } now{*this, std::exchange(world, narrow), std::exchange(wide, in_wide),
+          std::exchange(serving, &serve), before};
     lua_rawgeti(l, LUA_REGISTRYINDEX, fight);
     set_fight(l);
     lua_rawgeti(l, LUA_REGISTRYINDEX, function);
@@ -546,6 +787,79 @@ public:
             below_->before_remove(w, index);
     }
 
+    /// The mod's functions fly a wide fight as well; the species underneath must too, if there is
+    /// one (what the mod leaves to it, or all of it once the mod is switched off).
+    bool flies_wide() const override {
+        if (!mine_->usable())
+            return below_ && below_->flies_wide();
+        return !below_ || below_->flies_wide();
+    }
+
+    /// `spawn_encounter` in a wide fight, with the same `base`.
+    void spawn_wide(combat::wide::wide_world& w, int level, int stage) const override {
+        const auto beneath = [&](int at_level, int at_stage) {
+            if (below_)
+                below_->spawn_wide(w, at_level, at_stage);
+        };
+        if (!mine_->usable() || mine_->spawn == LUA_NOREF)
+            return beneath(level, stage);
+        mine_->run(
+            w, mine_->spawn,
+            [&](lua_State* l) {
+                lua_pushinteger(l, level);
+                lua_pushinteger(l, stage);
+                return 2;
+            },
+            [&](lua_State* l) -> std::function<void()> {
+                const int given_level =
+                    lua_isnoneornil(l, 1) ? level : number_in(l, 1, 0, 3, "the level");
+                const int given_stage = lua_isnoneornil(l, 2) ? stage : word_at(l, 2, "the stage");
+                return [&beneath, given_level, given_stage] { beneath(given_level, given_stage); };
+            },
+            [&] { beneath(level, stage); });
+    }
+
+    /// `think` in a wide fight, with the same `base`.
+    void think_wide(combat::wide::wide_world& w, int index,
+                    const combat::senses& s) const override {
+        const auto beneath = [&](int at, const combat::senses& noticed) {
+            if (below_)
+                below_->think_wide(w, at, noticed);
+        };
+        if (!mine_->usable() || mine_->think == LUA_NOREF)
+            return beneath(index, s);
+        mine_->run(
+            w, mine_->think,
+            [&](lua_State* l) {
+                lua_pushinteger(l, index);
+                lua_createtable(l, 0, 2);
+                lua_pushboolean(l, s.player_firing);
+                lua_setfield(l, -2, "player_firing");
+                lua_pushboolean(l, s.may_dodge);
+                lua_setfield(l, -2, "may_dodge");
+                return 2;
+            },
+            [&](lua_State* l) -> std::function<void()> {
+                const int at = lua_isnoneornil(l, 1) ? index : index_at(l, w, 1);
+                combat::senses noticed = s;
+                if (!lua_isnoneornil(l, 2)) {
+                    luaL_checktype(l, 2, LUA_TTABLE);
+                    lua_getfield(l, 2, "player_firing");
+                    noticed.player_firing = lua_toboolean(l, -1) != 0;
+                    lua_getfield(l, 2, "may_dodge");
+                    noticed.may_dodge = lua_toboolean(l, -1) != 0;
+                    lua_pop(l, 2);
+                }
+                return [&beneath, at, noticed] { beneath(at, noticed); };
+            },
+            [&] { beneath(index, s); });
+    }
+
+    void before_remove_wide(combat::wide::wide_world& w, int index) const override {
+        if (below_)
+            below_->before_remove_wide(w, index);
+    }
+
 private:
     std::shared_ptr<binding> mine_;
     std::shared_ptr<const combat::enemy_species> below_;
@@ -586,6 +900,13 @@ std::vector<std::string_view> fight_names() {
     for (const auto& value : fight_values)
         names.push_back(value.name);
     for (const auto& function : fight_functions)
+        names.push_back(function.name);
+    return names;
+}
+
+std::vector<std::string_view> wide_fight_names() {
+    std::vector<std::string_view> names;
+    for (const auto& function : wide_only_functions)
         names.push_back(function.name);
     return names;
 }

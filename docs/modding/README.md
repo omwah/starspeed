@@ -307,6 +307,42 @@ round. `target` is an object's index or -1; `fight.remove` and `fight.flee` take
 A species' functions that raise an error, go over a limit or give a value out of range switch the mod off, and the
 species underneath flies on.
 
+#### Experimental: ships in a wide fight
+
+**Experimental: this may change from release to release.** A game can fly its fights in the wide world (places
+that cannot wrap, an attitude that can point anywhere, ships that keep drifting after a bump, solid hulls) instead of
+the original games' world. The same `think` and `spawn` fly a species there, with `fight` and its objects as above:
+every name above is there, with the same meaning, and positions in the same whole units. A species flies a wide
+fight only if there is no species underneath it or that one flies wide as well. In a wide fight:
+
+- Numbers are 32 bits and nothing wraps: `x`, `y`, `z`, `previous_*` and `part_offset` are -4194304 to 4194303 (the
+  world's edge), `speed`, `top_speed` -1048576 to 1048576, `hull`, `damage_taken`, `damage_dealt` -16777216 to
+  16777216, `radius` -262144 to 262144, `want_yaw`, `want_pitch`, `turn_rate` -32768 to 32767, `timer`, `cooldown`
+  and `step` any 32-bit number. A write out of range raises an error that names the field.
+- `heading`, `pitch` and `roll` are read from the attitude as 65536 to a turn; writing one sets the attitude from the
+  three angles and stops any spin a bump gave the ship.
+- `fight.allocate()` gives -1 when the table is full; `fight.flee` and `fight.retarget_nearest` take 32-bit gaps;
+  `fight.paths_cross(i, j)` says whether the boxes around their paths of the frame (each widened by the sphere
+  around the ship's hull) overlap; `fight.gap_to_player(i)` is exact.
+
+An object also has:
+
+| Name | What it is |
+|---|---|
+| `x_fine`, `y_fine`, `z_fine` | the place in fine units, 256 to a whole unit (-1073741824 to 1073741823) |
+| `vx`, `vy`, `vz` | the drift: velocity apart from the nose's, fine units a frame (-16777216 to 16777216); a bump changes it, thrust cancels it |
+| `want_speed`, `accel` | the speed the ship chases, by `accel` a frame (0 to 1048576); an `accel` of 0 leaves `speed` as set |
+| `mass` | 0 to 65535; 0 takes the hull's |
+| `bank_gain`, `bank_limit`, `bank` | the ship rolls into its turns: toward `bank_gain` times the yaw turned in a frame, held to `bank_limit`; `bank` is the roll it has banked now (each -32768 to 32767) |
+
+and `fight` also has:
+
+| Name | What it is |
+|---|---|
+| `fight.impact(i)` | nil, or what the last bump did to `i`: `strength` (0 to 255), `frames` since, `scrape`, `damaging`, `other` (what struck it, -1: nothing), `nx`, `ny`, `nz` (the way it was pushed, 65536 to a whole length) |
+| `fight.distance(i, j)` | the distance between their centres in whole units, exact |
+| `fight.closing(i, j)` | how fast they are coming together, in speed units; negative while they draw apart |
+
 ### Events
 
 A handler is given a table of what happened. Species are numbers, as in `species.json`.
