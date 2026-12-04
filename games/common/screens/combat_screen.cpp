@@ -44,11 +44,11 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 
 void combat_screen::fade_enemy_colours() {
     for (int k = 0; k < 2; ++k) {
-        const int level = world_.fade_level[static_cast<std::size_t>(k)];
-        const int first = 192 + k * world_.fade_stretch;
-        if (level < 0 || first + world_.fade_stretch > 256)
+        const int level = dos_world().fade_level[static_cast<std::size_t>(k)];
+        const int first = 192 + k * dos_world().fade_stretch;
+        if (level < 0 || first + dos_world().fade_stretch > 256)
             continue;
-        for (int i = 0; i < world_.fade_stretch; ++i) {
+        for (int i = 0; i < dos_world().fade_stretch; ++i) {
             // (From the first stretch's own colours, in the display's six bits a channel.)
             const auto& from = assets_.enemy_palette.colors[static_cast<std::size_t>(192 + i)];
             auto scaled = [level](std::uint8_t v) { return static_cast<std::uint8_t>(((v >> 2) * level) >> 8); };
@@ -60,17 +60,18 @@ void combat_screen::fade_enemy_colours() {
 
 combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
-      world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks,
-              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options, assets_.shape,
-              assets_.numbers}),
+      sim_(std::make_unique<combat::dos_fight>(
+          combat::environment{assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(),
+                              &rng_, assets_.empty ? 0 : assets_.species->number(), timing.rate,
+                              timing.ticks, assets_.weapons.get(), assets_.traits.revised_ai,
+                              assets_.options, assets_.shape, assets_.numbers})),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
     // (The pilot's eye, where the layout has it: the view, the sights and the gun go from there.)
-    world_.eye_offset = {static_cast<std::int16_t>(assets_.layout.eye.x),
-                         static_cast<std::int16_t>(assets_.layout.eye.y),
-                         static_cast<std::int16_t>(assets_.layout.eye.z)};
+    dos_world().eye_offset = {static_cast<std::int16_t>(assets_.layout.eye.x),
+                              static_cast<std::int16_t>(assets_.layout.eye.y),
+                              static_cast<std::int16_t>(assets_.layout.eye.z)};
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -79,9 +80,9 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         assets_.cockpit.reset();
         compositor_ = cockpit_compositor(assets_.layout, false);
     }
-    world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
+    dos_world().damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
     if (assets_.approach_rules_given)
-        world_.approach_answer = *assets_.approach_rules_given;
+        dos_world().approach_answer = *assets_.approach_rules_given;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
@@ -139,16 +140,16 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     }
     if (!assets_.stars)
         stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
-    combat::spawn_player(world_);
-    world_.system_number = assets_.system_number;
-    world_.level = assets_.level;
-    world_.approach.treaty = assets_.treaty;
-    world_.salvage = assets_.salvage;
+    combat::spawn_player(dos_world());
+    dos_world().system_number = assets_.system_number;
+    dos_world().level = assets_.level;
+    dos_world().approach.treaty = assets_.treaty;
+    dos_world().salvage = assets_.salvage;
     if (assets_.approach || assets_.empty)
-        world_.phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
+        dos_world().phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
     if (!assets_.empty)
-        assets_.species->spawn_encounter(world_, assets_.level);
-    if (world_.fade_stretch == 64 && assets_.cloak_palette) {
+        assets_.species->spawn_encounter(dos_world(), assets_.level);
+    if (dos_world().fade_stretch == 64 && assets_.cloak_palette) {
         assets_.enemy_palette = *assets_.cloak_palette;
         for (int i = 192; i < 256; ++i)
             palette_colours_.colors[static_cast<std::size_t>(i)] =
@@ -159,7 +160,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         // The spindrive: the speed goes from 10 up to 190 by about 7 a frame and is held to the end (the way
         // into the system, or whatever else follows, slows the ship from there). The stars stream past as lines.
         drive_left_ = assets_.drive_frames;
-        world_.objects[0].speed = 10;
+        dos_world().objects[0].speed = 10;
         throttle_.target = 10;
     }
     if (!assets_.airplane_control)
@@ -203,7 +204,7 @@ screen_action combat_screen::drive_hit_step(screen_context& ctx) {
     const auto& hit = drive_hits_[drive_hit_++];
     ship_ = hit.ship;
     refresh_lights();
-    world_
+    dos_world()
         .clear_lights(); // (no frame is thought here, so the last one's beams and ray are put out)
     view_stale_ = true;
     banner_ = hit.line;
@@ -223,14 +224,15 @@ void combat_screen::say(std::string line) {
 
 void combat_screen::view_sound() {
     const auto heard = flight::cues_of_view(
-        world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed, world_.viewpoint);
+        dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].speed,
+        dos_world().viewpoint);
     cues_.push_back(heard.quiet);
     if (!heard.hum.empty())
         cues_.push_back(heard.hum);
 }
 
 void combat_screen::engine_sound(int before, int after) {
-    if (const auto cue = flight::engine_cue(before, after, world_.viewpoint); !cue.empty())
+    if (const auto cue = flight::engine_cue(before, after, dos_world().viewpoint); !cue.empty())
         cues_.push_back(cue);
 }
 
@@ -255,9 +257,9 @@ void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates&
 void combat_screen::steer() {
     const auto now = situation();
     const auto asked = controls_->take_turn(now);
-    if (world_.held)
+    if (dos_world().held)
         return; // (a beam holds what is flown as it is)
-    auto& look = world_.viewpoint != 0 ? missile_attitude_ : attitude_;
+    auto& look = dos_world().viewpoint != 0 ? missile_attitude_ : attitude_;
     if (controls_->basis() == controls::turn_basis::whole_frame) {
         constexpr std::uint16_t most_a_frame = 0x2000; // (45 degrees)
         turn_flown(look, flight::frame_turn(asked, most_a_frame));
@@ -277,13 +279,13 @@ void combat_screen::step_detail() {
 }
 
 void combat_screen::go_to_origin() {
-    auto& flown = world_.objects[static_cast<std::size_t>(world_.viewpoint)];
+    auto& flown = dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)];
     flown.x = flown.y = flown.z = 0;
     flown.heading = flown.pitch = flown.roll = 0;
     flown.speed = 0;
-    if (world_.viewpoint == 1)
+    if (dos_world().viewpoint == 1)
         turret_aim_.reset();
-    auto& look = world_.viewpoint != 0 ? missile_attitude_ : attitude_;
+    auto& look = dos_world().viewpoint != 0 ? missile_attitude_ : attitude_;
     look = {};
     look.orientation = flight::matrix_from_angles(*assets_.math, 0, 0, 0);
     view_stale_ = true;
@@ -307,7 +309,7 @@ void combat_screen::settle_win() {
 
 void combat_screen::tell_of_hostilities() {
     // (A fight won has had its shooting, whatever the state of the world is by now.)
-    if (assets_.on_hostilities && (world_.phase >= 2 || won_))
+    if (assets_.on_hostilities && (dos_world().phase >= 2 || won_))
         std::exchange(assets_.on_hostilities, {})();
 }
 
@@ -320,7 +322,9 @@ void combat_screen::end_fight() {
     settled_ = settled_ || won_;
 }
 
-bool combat_screen::save_refused() const { return world_.phase != 0; }
+bool combat_screen::save_refused() const {
+    return dos_world().phase != 0;
+}
 
 bool combat_screen::can_pause() const {
     return assets_.on_pause && drive_hits_.empty() && passing_ == 0 && coming_in_ == 0 && drive_left_ <= 0 &&
@@ -332,11 +336,11 @@ bool combat_screen::can_pause() const {
 void combat_screen::probe_arrives() {
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
     // (The game's own page for the system takes the cockpit's place, while nothing is hostile.)
-    if (assets_.probe_page && world_.phase == 0)
+    if (assets_.probe_page && dos_world().phase == 0)
         probe_next_ = assets_.probe_page();
     if (!probe_next_ && assets_.probe_chart)
         probe_chart_ = assets_.probe_chart();
-    if (!probe_next_ && !probe_chart_ && assets_.probe_system && world_.phase == 0)
+    if (!probe_next_ && !probe_chart_ && assets_.probe_system && dos_world().phase == 0)
         probe_next_ = assets_.probe_system();
     if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
         if (auto line = assets_.probe_reply(); !line.empty()) {
@@ -350,12 +354,12 @@ void combat_screen::apply_engines() {
     if (power == engines_)
         return;
     engines_ = power;
-    auto& own = world_.objects[0];
+    auto& own = dos_world().objects[0];
     own.top_speed = static_cast<std::int16_t>(power);
     // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
     if (static_cast<std::uint16_t>(own.speed) > static_cast<std::uint16_t>(power)) {
         own.speed = own.top_speed;
-        if (world_.viewpoint == 0)
+        if (dos_world().viewpoint == 0)
             throttle_.target = own.top_speed;
     }
 }
@@ -366,14 +370,14 @@ void combat_screen::apply_engines() {
 void combat_screen::recharge_weapons(int ticks) {
     blaster_charge_ = std::min(assets_.numbers.blaster_full,
                                blaster_charge_ + ticks * assets_.numbers.blaster_rise);
-    if (world_.beat != 0xFFFF && (world_.beat & 7) == 0)
+    if (dos_world().beat != 0xFFFF && (dos_world().beat & 7) == 0)
         for (auto& heat : turret_heat_)
             heat = std::min(heat + 1, 3);
 }
 
 void combat_screen::come_out_of_drive() {
     coming_in_ = coming_in_frames;
-    world_.objects[0].speed = coming_in_speed;
+    dos_world().objects[0].speed = coming_in_speed;
     throttle_.target = 0;
     cues_.push_back(cues::drive_slowing);
 }
@@ -384,11 +388,11 @@ void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout
     passed_by_ = std::move(on_timeout);
     banner_ = std::move(line);
     banner_clock_ = std::max(4 * 15, frames);
-    auto& own = world_.objects[0];
+    auto& own = dos_world().objects[0];
     own.speed = passing_speed;
     own.top_speed = passing_top_speed;
     throttle_.target = passing_throttle;
-    target_ = world_.count > 2 ? 2 : -1;
+    target_ = dos_world().count > 2 ? 2 : -1;
     cues_.push_back(cues::pass_by);
 }
 
@@ -400,7 +404,7 @@ void combat_screen::passing_frame() {
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
-    auto& own = world_.objects[0];
+    auto& own = dos_world().objects[0];
     flight::space_object ship;
     ship.speed = own.speed;
     ship.top_speed = own.top_speed;
@@ -423,10 +427,10 @@ void combat_screen::frame() {
         view_stale_ = true;
         move_stars(true);
         flight::space_object ship;
-        ship.speed = world_.objects[0].speed;
+        ship.speed = dos_world().objects[0].speed;
         ship.top_speed = coming_in_speed;
         flight::accelerate(ship, coming_in_low_speed, ticks_per_frame);
-        world_.objects[0].speed = --coming_in_ == 0 ? std::int16_t{0} : ship.speed;
+        dos_world().objects[0].speed = --coming_in_ == 0 ? std::int16_t{0} : ship.speed;
         return;
     }
     apply_engines();
@@ -442,14 +446,15 @@ void combat_screen::frame() {
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
     // heading from the turns. (The ship, when not flown, goes on at the speed it has.)
     {
-        auto& flown = world_.objects[static_cast<std::size_t>(world_.viewpoint)];
-        const auto& look = world_.viewpoint == 0 ? attitude_ : missile_attitude_;
+        auto& flown = dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)];
+        const auto& look = dos_world().viewpoint == 0 ? attitude_ : missile_attitude_;
         flight::space_object ship;
         ship.speed = flown.speed;
         ship.top_speed = flown.top_speed;
         // (The turret is part of the ship and goes at the ship's speed whatever the throttle says.)
-        if (world_.viewpoint != 1)
-            flight::accelerate(ship, (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target,
+        if (dos_world().viewpoint != 1)
+            flight::accelerate(ship,
+                               (dos_world().viewpoint == 0 ? throttle_ : missile_throttle_).target,
                                ticks_per_frame);
         engine_sound(flown.speed, ship.speed);
         flown.speed = ship.speed;
@@ -457,38 +462,38 @@ void combat_screen::frame() {
     }
 
     if (pod_phase_ >= 0) {
-        world_.clear_lights(); // (nothing thinks in the pod's frames)
+        dos_world().clear_lights(); // (nothing thinks in the pod's frames)
         pod_frame();
     } else {
-        world_.shield_front = ship_->shield_front();
-        world_.shield_back = ship_->shield_back();
-        world_.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
+        dos_world().shield_front = ship_->shield_front();
+        dos_world().shield_back = ship_->shield_back();
+        dos_world().fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         // (the word the original tests is the ship's speed: the enemy warns only a ship that
         // moves.)
-        world_.approach.power = world_.objects[0].speed != 0;
-        world_.approach_step();
-        world_.advance_beat();
-        world_.move_all();
+        dos_world().approach.power = dos_world().objects[0].speed != 0;
+        dos_world().approach_step();
+        dos_world().advance_beat();
+        dos_world().move_all();
 
         // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
         combat::senses senses;
-        senses.player_firing = world_.alarm_frames != 0;
-        senses.may_dodge = world_.fired_now;
-        world_.enemy_ai = [this, senses](combat::world& w, int i) {
+        senses.player_firing = dos_world().alarm_frames != 0;
+        senses.may_dodge = dos_world().fired_now;
+        dos_world().enemy_ai = [this, senses](combat::world& w, int i) {
             assets_.species->think(w, i, senses);
         };
-        world_.think_all();
-        world_.end_frame();
+        dos_world().think_all();
+        dos_world().end_frame();
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
-            const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+            const auto& o = dos_world().objects[static_cast<std::size_t>(target_)];
             if (o.state() == 0 || o.owner == 1 || o.category <= 2)
                 choose_next_target();
         }
 
     if (system_name_clock_ > 0)
         --system_name_clock_;
-    for (const auto& e : world_.events) {
+    for (const auto& e : dos_world().events) {
         switch (e.what) {
         case combat::event::kind::sound:
             cues_.push_back(e.value);
@@ -497,7 +502,7 @@ void combat_screen::frame() {
             // The pod's time is up: a rush with the sounds of the leaving.
             pod_phase_ = 0, pod_frames_ = 0;
             cues_.push_back(cues::pod_rush);
-            world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed =
+            dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].speed =
                 static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
             missile_throttle_.target = static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
             break;
@@ -509,7 +514,7 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::missile_struck:
             // The missile hit something: a white-out over the view, a shake, and back to the ship.
-            flash_object_ = world_.last_struck;
+            flash_object_ = dos_world().last_struck;
             cues_.push_back(cues::hit);
             leave_missile(false); // (the ship's own sounds come back when the white-out is over)
             flash_clock_ = flash_ticks;
@@ -522,7 +527,7 @@ void combat_screen::frame() {
         case combat::event::kind::systems_hit:
         case combat::event::kind::player_hit:
             // Heard and felt from the ship and its turret.
-            if (world_.viewpoint < 2) {
+            if (dos_world().viewpoint < 2) {
                 blink_.shake(shake_ticks);
                 cues_.push_back(cues::hit);
             }
@@ -537,7 +542,7 @@ void combat_screen::frame() {
                 const int left = assets_.systems_hit
                                      ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
                                      : ship_->hit(effect, amount, rng_);
-                world_.absorbed += amount - left;
+                dos_world().absorbed += amount - left;
             }
             system_name_clock_ = 3 * timing.rate;
             break;
@@ -560,7 +565,7 @@ void combat_screen::frame() {
             won_ = true;
             break;
         case combat::event::kind::halted:
-            (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target = 0;
+            (dos_world().viewpoint == 0 ? throttle_ : missile_throttle_).target = 0;
             break;
         case combat::event::kind::bumped:
             blink_.shake(bump_ticks);
@@ -571,7 +576,7 @@ void combat_screen::frame() {
             // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
             if (e.value >= 8 && e.value <= 10) {
                 ends_with_banner_ = true;
-                if (world_.viewpoint != 0 && pod_phase_ < 0)
+                if (dos_world().viewpoint != 0 && pod_phase_ < 0)
                     leave_missile(); // (the view goes back to the ship)
             }
             break;
@@ -579,13 +584,13 @@ void combat_screen::frame() {
             break;
         }
     }
-    world_.events.clear();
+    dos_world().events.clear();
     settle_win();
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
         missiles_returned_ = true;
         std::array<int, combat::weapon_stats::types> back{};
-        world_.take_back_unguided(&back);
+        dos_world().take_back_unguided(&back);
         for (int type = 0; type < combat::weapon_stats::types; ++type)
             take_aboard(type, back[static_cast<std::size_t>(type)]);
     }
@@ -605,7 +610,8 @@ int combat_screen::streak_percent() const {
     if (l.streak_sublight == l.streak_light ||
         (drive_left_ <= 0 && coming_in_ <= 0 && pod_phase_ < 0))
         return l.streak_sublight;
-    const int speed = std::clamp(static_cast<int>(world_.objects[0].speed), 0, coming_in_speed);
+    const int speed =
+        std::clamp(static_cast<int>(dos_world().objects[0].speed), 0, coming_in_speed);
     return l.streak_sublight + (l.streak_light - l.streak_sublight) * speed / coming_in_speed;
 }
 
@@ -614,11 +620,11 @@ void combat_screen::move_stars(bool glide) {
     m.yaw = static_cast<std::int16_t>(turned_yaw_);
     m.pitch = static_cast<std::int16_t>(turned_pitch_);
     m.roll = static_cast<std::int16_t>(turned_roll_);
-    m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
+    m.speed = dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].speed;
     m.frame_ticks = timing.rate;
     const auto& l = assets_.layout;
     m.field_width = l.star_field_w, m.field_height = l.star_field_h;
-    if (world_.viewpoint == 0)
+    if (dos_world().viewpoint == 0)
         stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.window.w - 1, l.window.h - 1);
     else
         missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.space.width - 1,
@@ -663,9 +669,9 @@ void combat_screen::move_dust(bool glide) {
     const auto& l = assets_.layout;
     if (l.dust.count <= 0)
         return;
-    const auto eye = world_.eye_of(world_.viewpoint);
+    const auto eye = dos_world().eye_of(dos_world().viewpoint);
     const std::array<int, 3> now{eye.x, eye.y, eye.z};
-    if (dust_eye_ == world_.viewpoint) {
+    if (dust_eye_ == dos_world().viewpoint) {
         int pace = 100;
         if (l.streak_light > l.streak_sublight && l.dust.drive_speed > 100) {
             const int ramp = std::clamp(streak_percent() - l.streak_sublight, 0,
@@ -674,9 +680,9 @@ void combat_screen::move_dust(bool glide) {
         }
         // (The positions are 16 bits and come round: the difference is taken in 16 bits.)
         std::array<int, 3> glided{};
-        if (glide && world_.viewpoint == 0) {
+        if (glide && dos_world().viewpoint == 0) {
             using M = flight::flight_math;
-            const auto& own = world_.objects[0];
+            const auto& own = dos_world().objects[0];
             const auto step =
                 static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::int16_t>(
                                               own.speed * ticks_per_frame)) >>
@@ -689,10 +695,10 @@ void combat_screen::move_dust(bool glide) {
         const auto moved = [&](std::size_t k) {
             return (static_cast<std::int16_t>(now[k] - dust_at_[k]) + glided[k]) * pace / 100;
         };
-        auto& dust = world_.viewpoint == 0 ? dust_ : missile_dust_;
+        auto& dust = dos_world().viewpoint == 0 ? dust_ : missile_dust_;
         dust.advance(moved(0), moved(1), moved(2));
     }
-    dust_eye_ = world_.viewpoint, dust_at_ = now;
+    dust_eye_ = dos_world().viewpoint, dust_at_ = now;
 }
 
 // The sky and the dust as seen from `look`, through the camera the ships are drawn through.
@@ -739,8 +745,9 @@ bool combat_screen::is_enemy_ship(const combat::object& o) const {
 std::string combat_screen::target_text() const {
     if (target_ < 0)
         return "NOTHING TARGETED";
-    const auto me = world_.eye_of(0); // (the ship's eye: the cue is for the view it is read in)
-    const auto& t = world_.objects[static_cast<std::size_t>(target_)];
+    const auto me =
+        dos_world().eye_of(0); // (the ship's eye: the cue is for the view it is read in)
+    const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
     const auto a = combat::aim_at(me, t);
     // Which way to turn to face it (turning right is a positive yaw), and how far away it is.
     const int yaw = static_cast<std::int16_t>(a.yaw_error),
@@ -762,9 +769,9 @@ void combat_screen::choose_next_target() {
     still_target_.reset();
     const int species = assets_.species ? assets_.species->number() : 0;
     const auto traits = assets_.empty ? combat::fight_traits{} : assets_.traits; // (no enemy: none)
-    const bool held = combat::target_held(world_.objects, traits, species);
-    target_ = combat::next_target(world_.objects, world_.count, target_, traits, species);
-    if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
+    const bool held = combat::target_held(dos_world().objects, traits, species);
+    target_ = combat::next_target(dos_world().objects, dos_world().count, target_, traits, species);
+    if (target_ >= 0 && dos_world().objects[static_cast<std::size_t>(target_)].state() == 0)
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
     if (!held && target_ >= 0)
@@ -803,17 +810,17 @@ void combat_screen::launch(int type) {
     // the one store.)
     if (spares ? *spares <= 0 : missiles_ <= 0)
         return;
-    if (!world_.weapon_chosen(type))
+    if (!dos_world().weapon_chosen(type))
         return;
     if (type == 1 && target_ < 0)
         return; // a homing missile needs something to follow
-    if (const int made = world_.launch_missile(type, target_); made >= 0) {
+    if (const int made = dos_world().launch_missile(type, target_); made >= 0) {
         if (spares)
             --*spares;
         else
             --missiles_;
         // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
-        if (world_.objects[static_cast<std::size_t>(made)].kind == 0)
+        if (dos_world().objects[static_cast<std::size_t>(made)].kind == 0)
             fly_missile(made);
     }
 }
@@ -881,7 +888,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         const int before = frames_;
         throttle_.target = static_cast<std::int16_t>(
             std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
-        world_.objects[0].speed = throttle_.target;
+        dos_world().objects[0].speed = throttle_.target;
         run_clock(ctx);
         drive_left_ -= frames_ - before;
         if (drive_left_ <= 0) {
@@ -910,14 +917,14 @@ screen_action combat_screen::step(screen_context& ctx) {
                 cues_.push_back(cues::bay_doors_open), cues_.push_back(cues::launch);
             if (arrival_updates_ == settled_at) {
                 throttle_.target = 0; // (the surge is over: the ship stands)
-                world_.objects[0].speed = 0;
+                dos_world().objects[0].speed = 0;
                 view_sound(); // (the flight begins)
             }
             if (arrival_updates_ >= open_at && arrival_updates_ < settled_at) {
                 const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
-                world_.objects[0].speed = static_cast<std::int16_t>(speed);
+                dos_world().objects[0].speed = static_cast<std::int16_t>(speed);
             }
         }
         if (arrival_updates_ * 182065LL / 700000 < 111) {
@@ -954,7 +961,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (!refusal.empty()) {
             banner_ = refusal;
             banner_clock_ = banner_seconds * 15;
-        } else if (const int pod = world_.launch_pod(); pod >= 0) {
+        } else if (const int pod = dos_world().launch_pod(); pod >= 0) {
             fly_missile(pod);
         }
     }
@@ -971,11 +978,12 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
         }
     }
-    if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
+    if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 &&
+        dos_world().viewpoint == 0)
         if (auto page = assets_.on_status())
             return open_over(std::move(page));
     if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
-        world_.viewpoint < 2) {
+        dos_world().viewpoint < 2) {
         if (auto room = assets_.on_engine_room(*ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);
@@ -983,12 +991,12 @@ screen_action combat_screen::step(screen_context& ctx) {
             return open_over(std::move(room));
         }
     }
-    if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0) {
+    if (asked.probe && !practice_ && pod_phase_ < 0 && dos_world().viewpoint == 0) {
         // (A game that counts its probes launches one only while the ship holds one, and spends
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
         const bool free = assets_.probe_free && assets_.probe_free();
-        if ((free || !buoys || *buoys > 0) && world_.launch_probe() >= 0) {
+        if ((free || !buoys || *buoys > 0) && dos_world().launch_probe() >= 0) {
             if (buoys && !free)
                 --*buoys;
             if (!assets_.probe_launched.empty()) {
@@ -1005,7 +1013,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             return screen_action::none();
         auto refusal =
             assets_.emergency_refusal ? assets_.emergency_refusal(*ship_) : std::string();
-        if (refusal.empty() && !emergency && world_.phase == 2)
+        if (refusal.empty() && !emergency && dos_world().phase == 2)
             refusal = assets_.spindrive_in_fight;
         if (!refusal.empty()) {
             banner_ = refusal;
@@ -1013,9 +1021,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         } else {
             palette_.restore(ctx.renderer);
             end_fight();
-            auto next =
-                emergency ? assets_.on_emergency(world_.phase == 2, *ship_, missiles_, rng_, *this)
-                          : assets_.on_spindrive(*ship_, missiles_);
+            auto next = emergency ? assets_.on_emergency(dos_world().phase == 2, *ship_, missiles_,
+                                                         rng_, *this)
+                                  : assets_.on_spindrive(*ship_, missiles_);
             if (next)
                 return screen_action::replace(std::move(next));
             if (!drive_hits_.empty())
@@ -1032,9 +1040,9 @@ screen_action combat_screen::step(screen_context& ctx) {
             return screen_action::none();
         palette_.restore(ctx.renderer);
         end_fight();
-        auto next = emergency
-                        ? assets_.on_emergency(world_.phase == 2, *ship_, missiles_, rng_, *this)
-                        : assets_.on_spindrive(*ship_, missiles_);
+        auto next =
+            emergency ? assets_.on_emergency(dos_world().phase == 2, *ship_, missiles_, rng_, *this)
+                      : assets_.on_spindrive(*ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));
         if (!drive_hits_.empty())
@@ -1054,7 +1062,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
-        auto nav = assets_.on_navigate(*ship_, world_.phase == 2);
+        auto nav = assets_.on_navigate(*ship_, dos_world().phase == 2);
         departure_ = nav.departure;
         if (nav.chart)
             return open_over(std::move(nav.chart));
@@ -1092,12 +1100,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
         return screen_action::none();
     }
-    const int flown = world_.viewpoint;
+    const int flown = dos_world().viewpoint;
     auto& throttle = flown != 0 ? missile_throttle_ : throttle_;
     {
         const auto moves = controls_->fly(ctx.input, situation());
         flight::space_object engines;
-        engines.top_speed = world_.objects[static_cast<std::size_t>(flown)].top_speed;
+        engines.top_speed = dos_world().objects[static_cast<std::size_t>(flown)].top_speed;
         if (moves.faster == controls::throttle_move::all_the_way)
             throttle.full(engines);
         else if (moves.faster == controls::throttle_move::step)
@@ -1110,13 +1118,14 @@ screen_action combat_screen::step(screen_context& ctx) {
             next_view();
         if (flown >= 2 && asked.match_speed) {
             // As fast as what is in the sights, but no faster than the craft can go.
-            if (const auto s = world_.in_sight(flown); s.index != 0)
-                missile_throttle_.target = static_cast<std::int16_t>(world_.matching_speed(flown, s.index));
+            if (const auto s = dos_world().in_sight(flown); s.index != 0)
+                missile_throttle_.target =
+                    static_cast<std::int16_t>(dos_world().matching_speed(flown, s.index));
         }
         // Giving the missile up: it is gone, and goes back in the store.
         if (flown >= 2 && asked.return_chassis) {
-            const int type = world_.objects[static_cast<std::size_t>(flown)].launch_type;
-            if (world_.give_up(flown))
+            const int type = dos_world().objects[static_cast<std::size_t>(flown)].launch_type;
+            if (dos_world().give_up(flown))
                 take_aboard(type, 1);
         }
         if (asked.go_to_origin)
@@ -1145,29 +1154,29 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     const bool firing = asked.fire && fire_ready_;
     if (firing && flown == 0 && fire_clock_ == 0) {
-        if (world_.weapon_chosen(3))
-            world_.fire_main_gun(ship_->main_gun_damage());
+        if (dos_world().weapon_chosen(3))
+            dos_world().fire_main_gun(ship_->main_gun_damage());
         fire_clock_ = ship_->main_gun_delay();
     }
     // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
-    if (firing && flown != 0 && world_.weapon_chosen(3) && blaster_clock_ == 0) {
+    if (firing && flown != 0 && dos_world().weapon_chosen(3) && blaster_clock_ == 0) {
         blaster_clock_ = assets_.numbers.blaster_delay;
         if (flown == 1) {
             fire_turret();
         } else {
             // A craft with blasters (a fighter) fires them in bursts the charge allows.
-            const auto& craft = world_.objects[static_cast<std::size_t>(flown)];
+            const auto& craft = dos_world().objects[static_cast<std::size_t>(flown)];
             if (craft.weapons != 0 && blaster_charge_ > assets_.numbers.blaster_least) {
                 blaster_charge_ -= assets_.numbers.blaster_cost;
-                world_.fire_blasters(
+                dos_world().fire_blasters(
                     flown, craft.weapons,
-                    std::min<int>(world_.in_sight(flown).reach, assets_.numbers.bolt_range));
+                    std::min<int>(dos_world().in_sight(flown).reach, assets_.numbers.bolt_range));
             }
         }
     }
     {
         if (asked.jettison)
-            world_.surrender();
+            dos_world().surrender();
         if (asked.next_target)
             choose_next_target();
         if (asked.radar_out)
@@ -1222,8 +1231,8 @@ void combat_screen::pod_frame() {
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     const bool unseen = !assets_.empty && assets_.traits.fought_unseen;
-    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, unseen), frames_,
-               assets_.layout.sight_colour);
+    draw_sight(r, {}, mx, my, sight_shows_box(dos_world().in_sight(eye).gap, range, unseen),
+               frames_, assets_.layout.sight_colour);
 }
 
 void combat_screen::refresh_lights() {
@@ -1265,7 +1274,7 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     if (still_target_)
         shown = *still_target_;
     else {
-        combat::world copy = world_; // (not settled yet: shown without changing the target)
+        combat::world copy = dos_world(); // (not settled yet: shown without changing the target)
         shown = show_target(copy, target_, target_spin_);
     }
     const formats::model_catalog& catalog =
@@ -1291,7 +1300,7 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
 void combat_screen::draw_target_hull(render::renderer& r) {
     if (target_ < 0)
         return;
-    const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+    const auto& o = dos_world().objects[static_cast<std::size_t>(target_)];
     draw_hull_bar(r, o.hull, o.damage_taken, assets_.layout.hull_bar);
 }
 
@@ -1317,32 +1326,33 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
         render::view view_;
     } canvas(r, x0, y0, radar_.field_width(), radar_.field_height());
     radar_.draw_rings(canvas);
-    const auto me = world_.eye_of(eye);
-    const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
+    const auto me = dos_world().eye_of(eye);
+    const auto camera = flight::matrix_from_angles(*dos_world().env().math, me.heading,
                                                    static_cast<std::uint16_t>(0 - me.pitch),
                                                    static_cast<std::uint16_t>(0 - me.roll));
     // (From a missile the ship itself is one of the marks.)
-    for (int i = eye == 0 ? 1 : 0; i < world_.count; ++i) {
-        const auto& o = world_.objects[static_cast<std::size_t>(i)];
+    for (int i = eye == 0 ? 1 : 0; i < dos_world().count; ++i) {
+        const auto& o = dos_world().objects[static_cast<std::size_t>(i)];
         if (i == eye || o.state() == 0 || o.category == 7 || o.category == 0x80)
             continue;
         flight::radar::contact c;
         c.dx = w16(o.x - me.x), c.dy = w16(o.y - me.y), c.dz = w16(o.z - me.z);
         c.category = o.category;
         c.chosen = i == target_;
-        radar_.draw_contact(canvas, *world_.env().math, camera, c);
+        radar_.draw_contact(canvas, *dos_world().env().math, camera, c);
     }
 }
 
 void combat_screen::draw_target_bracket(render::renderer& r, const render::view& window, int cx,
                                         int cy) {
     // A bracket on the chosen target, wherever the view puts it (clipped to the window).
-    if (target_ < 0 || !assets_.bracket || !world_.env().math)
+    if (target_ < 0 || !assets_.bracket || !dos_world().env().math)
         return;
-    const auto me = world_.eye_of(0);
-    const auto& t = world_.objects[static_cast<std::size_t>(target_)];
-    draw_bracket(r, window, *assets_.bracket, *world_.env().math, me.heading, me.pitch, me.roll,
-                 w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, assets_.layout.focal);
+    const auto me = dos_world().eye_of(0);
+    const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
+    draw_bracket(r, window, *assets_.bracket, *dos_world().env().math, me.heading, me.pitch,
+                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy,
+                 assets_.layout.focal);
 }
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
@@ -1358,16 +1368,17 @@ space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attit
 }
 
 bool combat_screen::shows_missile_scene() const {
-    return assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0);
+    return assets_.cockpit && assets_.missile_panel &&
+           (dos_world().viewpoint != 0 || flash_clock_ > 0);
 }
 
 std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
     if (shows_missile_scene()) {
         // (While the escape pod makes its way home only the stars are in the view.)
-        if (pod_phase_ >= 0 || world_.viewpoint == 0)
+        if (pod_phase_ >= 0 || dos_world().viewpoint == 0)
             return std::nullopt;
         const int view_h = view_height(), across = assets_.layout.space.width;
-        return scene_eye{world_.viewpoint,
+        return scene_eye{dos_world().viewpoint,
                          &missile_attitude_,
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2,
                           focal_across(across)}};
@@ -1401,13 +1412,13 @@ combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const
 
 void combat_screen::settle_view() {
     if (const auto from = eye_now(); from && (view_stale_ || view_.eye != from->eye)) {
-        view_ = look_out(world_, *from, true);
+        view_ = look_out(dos_world(), *from, true);
         view_stale_ = false;
     }
     if (shows_missile_scene() || !assets_.cockpit || target_ < 0)
         return;
     if (detail() == 3 || !still_target_) {
-        still_target_ = show_target(world_, target_, target_spin_);
+        still_target_ = show_target(dos_world(), target_, target_spin_);
         if (detail() < 3) {
             // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
             still_target_->lit = false;
@@ -1456,7 +1467,7 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     view_of_frame unsettled;
     const bool settled = !view_stale_ && view_.eye == eye;
     if (!settled) {
-        combat::world copy = world_;
+        combat::world copy = dos_world();
         unsettled = look_out(copy, {eye, &look, window}, false);
     }
     const view_of_frame& view = settled ? view_ : unsettled;
@@ -1467,7 +1478,7 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     painter_->begin(scene_view_, target);
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
-        const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
+        const auto& o = dos_world().objects[static_cast<std::size_t>(item.index)];
         if (item.how == seen_object::as::explosion)
             shrink_explosion(item);
         const auto orientation =
@@ -1519,15 +1530,15 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
 void combat_screen::fly_missile(int index) {
     // The controls and the view go to the missile, which keeps the heading it was launched with
     // and goes on at its own speed.
-    auto& m = world_.objects[static_cast<std::size_t>(index)];
+    auto& m = dos_world().objects[static_cast<std::size_t>(index)];
     leave_turret();
     if (index == 1 && controls_->keeps_aim()) {
         controls_->take_turn(situation()); // (what was asked of the ship stays unmade)
         if (turret_aim_)
             m.heading = turret_aim_->heading, m.pitch = turret_aim_->pitch, m.roll = turret_aim_->roll;
     }
-    world_.viewpoint = index;
-    world_.bounce.frames = 0;
+    dos_world().viewpoint = index;
+    dos_world().bounce.frames = 0;
     system_name_clock_ = 0; // (a change of view takes the name down)
     missile_attitude_.heading = m.heading, missile_attitude_.pitch = m.pitch,
     missile_attitude_.roll = m.roll;
@@ -1549,18 +1560,18 @@ void combat_screen::fly_missile(int index) {
 void combat_screen::leave_missile(bool heard) {
     // Back to the ship, whose throttle is where its speed is.
     leave_turret();
-    world_.viewpoint = 0;
-    world_.bounce.frames = 0;
+    dos_world().viewpoint = 0;
+    dos_world().bounce.frames = 0;
     system_name_clock_ = 0;
     fire_ready_ = false;
-    throttle_.target = world_.objects[0].speed;
+    throttle_.target = dos_world().objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     if (heard)
         view_sound();
 }
 
 void combat_screen::leave_turret() {
-    if (world_.viewpoint != 1)
+    if (dos_world().viewpoint != 1)
         return;
     turret_aim_ = missile_attitude_;
     if (controls_->keeps_aim())
@@ -1569,14 +1580,14 @@ void combat_screen::leave_turret() {
 
 void combat_screen::next_view() {
     // The blaster turret, then the craft in flight in turn, oldest first, then the ship again.
-    const auto& list = world_.unguided;
-    if (world_.viewpoint == 0) {
+    const auto& list = dos_world().unguided;
+    if (dos_world().viewpoint == 0) {
         fly_missile(1);
         return;
     }
     std::size_t next = 0;
-    if (world_.viewpoint != 1) {
-        const auto at = std::find(list.begin(), list.end(), world_.viewpoint);
+    if (dos_world().viewpoint != 1) {
+        const auto at = std::find(list.begin(), list.end(), dos_world().viewpoint);
         next = at == list.end() ? list.size() : static_cast<std::size_t>(at - list.begin()) + 1;
     }
     if (next >= list.size())
@@ -1587,7 +1598,7 @@ void combat_screen::next_view() {
 
 int combat_screen::view_height() const {
     // The turret sees over the whole screen; a craft over the top part with its instruments below.
-    return world_.viewpoint == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
+    return dos_world().viewpoint == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
 }
 
 space3d::view_window combat_screen::scene_window() const {
@@ -1653,8 +1664,9 @@ void combat_screen::fire_turret() {
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
         const bool heavy = assets_.options.heavy_cannon_from_fitting &&
                            turret.barrels[static_cast<std::size_t>(k)].heavy;
-        world_.fire_cannon(
-            1, slot, std::min<int>(world_.in_sight(1).reach, assets_.numbers.bolt_range), heavy);
+        dos_world().fire_cannon(
+            1, slot, std::min<int>(dos_world().in_sight(1).reach, assets_.numbers.bolt_range),
+            heavy);
     };
     if (mode == 1) {
         shoot(gun_++ & 3);
@@ -1673,9 +1685,8 @@ void combat_screen::draw_missile_gauges() {
     for (const auto& bar : dark_bars(assets_.gauge_bars, *ship_))
         dark.push_back({bar.x, bar.y, bar.w, bar.h});
     // The three instruments at the right: the missile's hull, speed and range.
-    const auto& m =
-        world_
-            .objects[static_cast<std::size_t>(flash_clock_ > 0 ? flash_object_ : world_.viewpoint)];
+    const auto& m = dos_world().objects[static_cast<std::size_t>(
+        flash_clock_ > 0 ? flash_object_ : dos_world().viewpoint)];
     const int hull = m.hull != 0 ? m.hull : 1;
     const int left = m.hull - (m.damage_taken >> 1);
     cockpit_compositor::craft_readings craft;
@@ -1693,11 +1704,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     const auto& l = assets_.layout;
     r.clear(0, 0);
     // (The turret's view is the whole screen, with no panel.)
-    const bool turret = world_.viewpoint == 1;
+    const bool turret = dos_world().viewpoint == 1;
     const int view_h = turret ? l.space.height : l.missile.view_h;
     const int across = l.space.width;
     compositor_.start_missile_panel(missile_panel_, turret);
-    const bool flying = world_.viewpoint != 0;
+    const bool flying = dos_world().viewpoint != 0;
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
     const bool layers = l.dust.count > 0;
@@ -1718,7 +1729,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         const space3d::view_window whole{
             0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal_across(across)};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
-        draw_objects(world_.viewpoint, missile_attitude_, whole);
+        draw_objects(dos_world().viewpoint, missile_attitude_, whole);
         scene_view_.window = cockpit_window;
     }
     if (!turret)
@@ -1735,10 +1746,10 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
             assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], l.missile);
     if (flying) {
         if (!leaving)
-            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, world_.viewpoint,
+            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, dos_world().viewpoint,
                                assets_.numbers.bolt_range);
         // (The target's brackets are drawn from the ship's own view only.)
-        draw_radar(r, world_.viewpoint, l.missile.radar_x, l.missile.radar_y);
+        draw_radar(r, dos_world().viewpoint, l.missile.radar_x, l.missile.radar_y);
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},
@@ -1750,8 +1761,9 @@ int combat_screen::slider_speed() const {
     // (While the ship surges out of the bay the original leaves the slider where it was.)
     const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
                          arrival_updates_ < (58 + 53) * 700000 / 182065;
-    return surging ? 0
-                   : std::clamp<int>(world_.objects[0].speed, 0, cockpit_compositor::speed_range);
+    return surging
+               ? 0
+               : std::clamp<int>(dos_world().objects[0].speed, 0, cockpit_compositor::speed_range);
 }
 
 instrument_readings combat_screen::instruments() const {
@@ -1837,7 +1849,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (std::exchange(covered_, false))
         palette_.restore(r);
     apply_palettes(ctx);
-    if (assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0)) {
+    if (assets_.cockpit && assets_.missile_panel &&
+        (dos_world().viewpoint != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);
         return;
     }
@@ -1921,30 +1934,31 @@ void combat_screen::draw_scene(screen_context& ctx) {
         }
         return;
     }
-    const auto& me = world_.objects[0];
+    const auto& me = dos_world().objects[0];
     const auto& p = l.plain;
     if (banner_clock_ > 0 && !banner_.empty())
         draw_text(ctx, p.text_x, p.banner_y, banner_, palette_.highlight);
     ui::draw_frame(r, {}, {0, p.view_h, p.view_w, l.space.height - p.view_h}, palette_.frame);
     int enemies = 0;
-    for (int i = 2; i < world_.count; ++i) {
-        const auto& o = world_.objects[static_cast<std::size_t>(i)];
+    for (int i = 2; i < dos_world().count; ++i) {
+        const auto& o = dos_world().objects[static_cast<std::size_t>(i)];
         if (o.state() != 0 && is_enemy_ship(o) && !(o.owner & 0x80))
             ++enemies;
     }
     draw_text(ctx, p.text_x, p.view_h + p.lines[0],
               "SPEED " + std::to_string(me.speed) + "  SHIELD " +
-                  std::to_string(world_.shield_front) + "/" + std::to_string(world_.shield_back) +
-                  "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name +
-                  " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
+                  std::to_string(dos_world().shield_front) + "/" +
+                  std::to_string(dos_world().shield_back) + "  SYSTEMS " +
+                  std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name + " " +
+                  std::to_string(enemies) + "  SCORE " + std::to_string(dos_world().score),
               palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
               "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
     if (won_)
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
-                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
-                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
-                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
+                  dos_world().phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
+                  : dos_world().phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
+                                           : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
                   palette_.text);
     else
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],

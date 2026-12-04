@@ -5,8 +5,10 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/audio/cue_names.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_outcome.h"
+#include "games/common/combat/fight_sim.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
@@ -838,7 +840,14 @@ public:
     /// Lets another see this cockpit for as long as it exists.
     std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
-    const combat::world& world() const { return world_; }
+    /// The original games' world; throws `std::logic_error` when the fight is of another kind.
+    const combat::world& world() const {
+        if (!sim_->dos())
+            throw std::logic_error("the fight is not the original games'");
+        return sim_->dos()->world_ref();
+    }
+    /// The fight as the screen sees it, whatever its kind.
+    const combat::fight_sim& sim() const { return *sim_; }
     const flight::starfield& stars() const { return stars_; }
     /// The specks of dust round the ship.
     const flight::dust& ship_dust() const { return dust_; }
@@ -941,7 +950,10 @@ private:
     void draw_target_hull(render::renderer& r);
     assets assets_;
     core::shared_rng rng_;
-    combat::world world_;
+    std::unique_ptr<combat::fight_sim> sim_;
+    /// The original games' world, for the parts that draw from it.
+    combat::world& dos_world() { return sim_->dos()->world_ref(); }
+    const combat::world& dos_world() const { return sim_->dos()->world_ref(); }
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
@@ -1058,8 +1070,9 @@ private:
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
     controls::flight_situation situation() const {
-        return {world_.viewpoint, assets_.airplane_control && *assets_.airplane_control,
-                world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate, world_.held};
+        return {dos_world().viewpoint, assets_.airplane_control && *assets_.airplane_control,
+                dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].turn_rate,
+                dos_world().held};
     }
     void choose_next_target();
     std::string target_text() const;
