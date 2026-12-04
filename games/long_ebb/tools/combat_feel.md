@@ -76,8 +76,11 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
 - Hulls are solid: the tug and the ships (ship against ship too, `ship_ship` 1) are bumped apart by their boxes with an
   impulse (`restitution` 300, `friction` 100) that weighs each by its mass. `scripts/fights.lua` gives the masses: the tug
   512 (`player_mass`), a kite 900, a spark 1100, a skiff 1700, a hammer 3200.
-- A bump changes only a ship's drift and gives it a small spin (`spin_scale` 250, at most `spin_cap` 160, about 15 degrees
-  a second). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
+- A bump is that of two rigid bodies (`rigid_contacts` 1): the contact point's velocity with the spin, the effective mass
+  with the rotational terms, the inertia of each ship's boxes about its centre of mass, and the impulse applied as a change
+  of drift and of spin (`spin_scale` is then not read; `spin_cap` 160, about 15 degrees a second, still holds). A head-on
+  ram through the centres costs, throws and shakes as before; a glance turns the tug. A spin dies away over
+  `spin_decay_frames` 40 (about 2.3 seconds; a ram by the hammer turns the tug some 12 degrees in all). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
   it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
   could never cancel its drift that way and would drift off for ever after a ram; its drift dies away by
@@ -96,8 +99,10 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   kite either way) but one launched from a tug thrown sideways at 250 does not (3 of 18), as its engine does not cancel the
   drift it was given.
 
-What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
-m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;
+What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 74 m/s, 19
+m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 91 percent of the tug's way along its path while the tug turns away (the velocity of its centre
+still points into the flank for a while, as a rigid body's does when its corner is struck off-centre; momentum is kept and no
+energy is made);
 rams cost 0, 23 and 79 at 18, 36 and 67 m/s by the hammer, 58 at 67 by a kite; a tug flown into the hammer at full
 throttle meets it and every bump sends the two apart, and no frame leaves two hulls more than 5 units inside each other; a
 bolt across the tug's nose or stern, 480 units from its middle, hits it.

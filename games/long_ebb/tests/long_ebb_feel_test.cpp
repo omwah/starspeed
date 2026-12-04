@@ -536,6 +536,46 @@ TEST(long_ebb_feel, an_unpowered_tug_stops_drifting_and_a_powered_one_drifts_unt
     EXPECT_LE(stopped / 17.5, 3) << "seconds the engineless tug drifts";
 }
 
+namespace {
+
+/// The deepest overlap of the boxes of two bodies, in whole units.
+double depth_between(const wide_world& world, int a, int b) {
+    const auto o = games::combat::wide::touch(world.shape_of_body(a), world.pose_of(a),
+                                              world.shape_of_body(b), world.pose_of(b));
+    return static_cast<double>(o.depth) / fine_units;
+}
+
+/// Whether the body is a hull that bumps: the tug or a ship that is not being destroyed.
+bool solid_hull(const wide_world& world, int i) {
+    const auto& b = world.bodies[static_cast<std::size_t>(i)];
+    return b.state() != 0 && !(b.owner & 0x80) && (i == 0 || b.category == 5);
+}
+
+/// The mass times the velocity of a body over the last frame (fine units a frame).
+std::array<double, 3> momentum_of(const wide_world& world, int i) {
+    auto v = velocity_of(world, i);
+    for (auto& c : v)
+        c *= world.mass_of(i);
+    return v;
+}
+
+/// The kinetic energy of a body: its mass and velocity over the last frame, and its spin about its
+/// own axes with the inertia of its shape about its centre of mass (the mass times the squared
+/// radii of gyration). Units: mass times fine units squared a frame squared.
+double energy_of(const wide_world& world, int i) {
+    const double v = length_of(velocity_of(world, i));
+    const auto& shape = world.shape_of_body(i);
+    const auto& spin = world.bodies[static_cast<std::size_t>(i)].spin;
+    const double turn = 2 * std::acos(-1.0) / 4294967296.0; // (radians of a unit of spin)
+    const double w[3] = {spin.x * turn, spin.y * turn, spin.z * turn};
+    const double g[3] = {double(shape.gyration2.x), double(shape.gyration2.y),
+                         double(shape.gyration2.z)};
+    return 0.5 * world.mass_of(i) *
+           (v * v + g[0] * w[0] * w[0] + g[1] * w[1] * w[1] + g[2] * w[2] * w[2]);
+}
+
+} // namespace
+
 TEST(long_ebb_feel, a_glancing_bump_keeps_most_of_the_tugs_way) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_glance");
@@ -559,22 +599,78 @@ TEST(long_ebb_feel, a_glancing_bump_keeps_most_of_the_tugs_way) {
                              static_cast<std::int32_t>(std::lround(fine_of_speed(735) * way[1])),
                              0};
     world.bumped_by = -1;
+    // Every frame: the two bodies' momentum and energy, the tug's heading, the deepest overlap.
+    struct state {
+        std::array<double, 3> momentum{}, tug{};
+        double energy = 0, overlap = 0;
+        std::int32_t heading = 0;
+    };
+    std::vector<state> frames;
     int bump_frame = -1;
-    std::array<double, 3> after{};
-    for (int frame = 0; frame < 40; ++frame) {
+    for (int frame = 0; frame < 60; ++frame) {
         step_world(world);
         if (bump_frame < 0 && world.bumped_by == hammer)
             bump_frame = frame;
-        if (bump_frame >= 0 && frame == bump_frame + 2)
-            after = velocity_of(world, 0);
+        state s;
+        const auto mt = momentum_of(world, 0), mh = momentum_of(world, hammer);
+        for (std::size_t k = 0; k < 3; ++k)
+            s.momentum[k] = mt[k] + mh[k];
+        s.tug = velocity_of(world, 0);
+        s.energy = energy_of(world, 0) + energy_of(world, hammer);
+        s.overlap = depth_between(world, 0, hammer);
+        std::uint32_t h = 0, p = 0, r = 0;
+        games::combat::wide::angles_of(world.pose_of(0).facing, h, p, r);
+        s.heading = static_cast<std::int32_t>(h);
+        frames.push_back(s);
     }
-    ASSERT_GE(bump_frame, 0) << "the tug meets the hammer's flank";
-    const double kept = (after[0] * way[0] + after[1] * way[1]) / fine_of_speed(735);
-    if (std::getenv("EBB_FEEL_REPORT"))
+    ASSERT_GE(bump_frame, 1) << "the tug meets the hammer's flank";
+    ASSERT_LT(bump_frame + 30, 60);
+    const auto& before = frames[static_cast<std::size_t>(bump_frame - 1)];
+    const auto& after = frames[static_cast<std::size_t>(bump_frame + 2)];
+    const double kept = (after.tug[0] * way[0] + after.tug[1] * way[1]) / fine_of_speed(735);
+    if (std::getenv("EBB_FEEL_REPORT")) {
         std::fprintf(stderr, "glance: %.0f%% of the way kept, %.1f m/s off the flank\n", 100 * kept,
-                     metres_a_second(after[0]));
+                     metres_a_second(after.tug[0]));
+        for (std::size_t f = bump_frame - 2; f < frames.size() && f < std::size_t(bump_frame + 40);
+             f += 3)
+            std::fprintf(
+                stderr,
+                "  frame %+d: p (%.4g %.4g %.4g) E %.5g tug (%.0f %.0f) heading %d overlap "
+                "%.2f\n",
+                int(f) - bump_frame, frames[f].momentum[0], frames[f].momentum[1],
+                frames[f].momentum[2], frames[f].energy, frames[f].tug[0], frames[f].tug[1],
+                frames[f].heading, frames[f].overlap);
+    }
+    // What the bump is, as two rigid bodies meet (the pack's rigid_contacts): the tug's corner
+    // strikes the flank away from the hammer's centre of mass, so the tug is turned away, and the
+    // velocity of its centre keeps pointing into the flank for a while after (its corner has
+    // swung clear, not its centre): the centre does not "come off the flank" as a ball's would.
+    // (An older expectation here, that the centre's velocity points away from the flank two frames
+    // after, was that of the scaled kick; it no longer holds and is not asked.)
+    // The tug keeps most of its way (the first intent of this test).
     EXPECT_GE(kept, 0.8) << "of the tug's way along its path";
-    EXPECT_GT(after[0], 0) << "it comes off the flank";
+    // The pair's momentum is kept across the bump, to the rounding of whole fine units on bodies
+    // of 512 and 3200 mass (at most 0.3 percent of the momentum of the pair, 1.2e7).
+    const double scale = std::hypot(before.momentum[0], before.momentum[1]);
+    for (std::size_t k = 0; k < 3; ++k)
+        EXPECT_NEAR(after.momentum[k], before.momentum[k], 0.003 * scale) << "axis " << k;
+    // No energy is made: from the frame before the bump to the end, the pair's energy (linear and
+    // turning, with the inertia of each shape about its centre of mass) never rises past the
+    // rounding of the velocities (0.1 percent), and the bump takes some of it away.
+    for (std::size_t f = static_cast<std::size_t>(bump_frame); f < frames.size(); ++f)
+        EXPECT_LE(frames[f].energy, before.energy * 1.001) << "frame " << f;
+    EXPECT_LT(after.energy, before.energy * 0.95) << "the bump takes energy from the pair";
+    // The glance turns the tug: its nose swings away from the hammer (its heading grows, to the
+    // right, as the flank is on its port side) by at least two degrees in the ten frames after, and
+    // never swings back toward the flank in the thirty frames that follow.
+    constexpr double degree = 4294967296.0 / 360;
+    EXPECT_GT(frames[static_cast<std::size_t>(bump_frame + 10)].heading - before.heading,
+              2 * degree);
+    for (std::size_t f = static_cast<std::size_t>(bump_frame + 2); f < frames.size(); ++f)
+        EXPECT_GE(frames[f].heading, frames[f - 1].heading) << "frame " << f;
+    // The hulls separate and do not lie inside each other by more than 5 units, at any frame.
+    for (const auto& f : frames)
+        EXPECT_LE(f.overlap, 5);
 }
 
 TEST(long_ebb_feel, a_hull_that_touches_the_tugs_nose_is_at_its_window) {
@@ -739,9 +835,11 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
     if (std::getenv("EBB_FEEL_REPORT"))
         std::fprintf(stderr,
                      "a thrusting hammer: on a still tug closing %d (%.1f m/s) costs %d; on a tug "
-                     "at its top speed %d closing %d (%.1f m/s) costs %d\n",
+                     "at its top speed %d closing %d (%.1f m/s) costs %d; strength of the blow "
+                     "%d and %d\n",
                      rams[0].closing, rams[0].closing * 0.0911, rams[0].cost, tug_top,
-                     rams[1].closing, rams[1].closing * 0.0911, rams[1].cost);
+                     rams[1].closing, rams[1].closing * 0.0911, rams[1].cost, rams[0].impact & 0xFF,
+                     rams[1].impact & 0xFF);
     // The closing speed is the hammer's own (and the tug's when it thrusts toward it).
     EXPECT_NEAR(rams[0].closing, 280, 10);
     EXPECT_NEAR(rams[1].closing, 280 + tug_top, 10);
@@ -827,23 +925,6 @@ TEST(long_ebb_feel, every_kind_of_ship_turns_away_from_the_tug_after_a_ram) {
         game.run.session->screens().pop();
     }
 }
-
-namespace {
-
-/// The deepest overlap of the boxes of two bodies, in whole units.
-double depth_between(const wide_world& world, int a, int b) {
-    const auto o = games::combat::wide::touch(world.shape_of_body(a), world.pose_of(a),
-                                              world.shape_of_body(b), world.pose_of(b));
-    return static_cast<double>(o.depth) / fine_units;
-}
-
-/// Whether the body is a hull that bumps: the tug or a ship that is not being destroyed.
-bool solid_hull(const wide_world& world, int i) {
-    const auto& b = world.bodies[static_cast<std::size_t>(i)];
-    return b.state() != 0 && !(b.owner & 0x80) && (i == 0 || b.category == 5);
-}
-
-} // namespace
 
 TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_them) {
     SKIP_WITHOUT_LARGE_FILES();
