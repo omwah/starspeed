@@ -87,5 +87,15 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
 
 What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;
-rams cost 0, 23 and 79 at 18, 36 and 67 m/s by the hammer, 58 at 67 by a kite; no frame of a flown fight leaves two hulls
-more than 5 units inside each other; a bolt across the tug's nose or stern, 480 units from its middle, hits it.
+rams cost 0, 23 and 79 at 18, 36 and 67 m/s by the hammer, 58 at 67 by a kite; a tug flown into the hammer at full
+throttle meets it and every bump sends the two apart, and no frame leaves two hulls more than 5 units inside each other; a
+bolt across the tug's nose or stern, 480 units from its middle, hits it.
+
+The ram that happens in play is not the coasting charge at 67 m/s. The hammer rushes in from far off faster than its own
+speed, but near the tug (within 6000 units) it flies at its top speed, 280 (25 m/s), and holds it, thrusting, until it
+meets the tug: against a still tug the two close at 280 (25.5 m/s) and the ram costs 11 points; against a tug at its top
+speed of 60 flying at it, at 340 (31 m/s) for 17. Both are well under one part (40), so in play a ram is a shove and a
+fright, not a wound (`the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_points`). A tug that holds still is
+often not touched at all: the hammer passes close by over or under it. If rams are to matter at that speed,
+`damage_ref_speed` would have to come down to about 330: the two rams would then cost about 58 and 85 points (one and a
+half and two parts). It is left at 740 (the in-play costs above are with 740); changing it is the owner's call.

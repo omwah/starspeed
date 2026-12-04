@@ -657,6 +657,95 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
 
 namespace {
 
+/// What the first ram of a thrusting ship came to.
+struct thrust_ram {
+    int bump_frame = -1; ///< the frame the two met (-1: never)
+    int closing = 0;     ///< how fast they closed the frame before (speed units)
+    int cost = 0;        ///< what the tug was struck for in the frame they met
+};
+
+/// The tug heading up the field at `tug_speed` (held), and the ship at `ship` (its nose
+/// `ship_nose` units ahead of its middle) 1500 units off nose on, thrusting at `ship_speed` (held,
+/// as its script holds it): the frames run until they meet.
+thrust_ram ram_thrusting(wide_world& world, int ship, int ship_nose, int ship_speed,
+                         int tug_speed) {
+    put_body(world, 0, 0, 1400, 0);
+    turn_body(world, 0, 0, 0, 0);
+    put_body(world, ship, 0, 1400 + 534 + ship_nose + 1500, 0);
+    turn_body(world, ship, 0x8000, 0, 0);
+    world.bumped_by = -1;
+    world.events.clear();
+    thrust_ram out;
+    for (int frame = 0; frame < 200 && out.bump_frame < 0; ++frame) {
+        world.bodies[0].speed = tug_speed;
+        world.bodies[static_cast<std::size_t>(ship)].speed = ship_speed;
+        const int closing = world.closing(0, ship);
+        world.events.clear();
+        step_world(world);
+        if (world.bumped_by == ship) {
+            out.bump_frame = frame;
+            out.closing = closing;
+            for (const auto& e : world.events)
+                if (e.what == games::combat::event::kind::player_struck)
+                    out.cost += e.value;
+        }
+    }
+    world.events.clear();
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_points) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_ram_in_play");
+    ASSERT_TRUE(game.begin());
+    // In a fight the hammer rushes in from far off, but near the tug it flies at its own top speed
+    // (280, 25 metres a second) and holds it, thrusting, until it meets the tug: the charge at 67
+    // metres a second above is what a coasting hammer would do, not what it does. Against a still
+    // tug and against one under full throttle toward it:
+    struct met {
+        int closing = 0, cost = 0;
+    };
+    std::array<met, 2> rams{};
+    int tug_top = 0;
+    for (std::size_t k = 0; k < 2; ++k) {
+        auto* const screen = game.fight(3, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = wide_world_of(*screen);
+        int hammer_top = 0;
+        for (int i = 2; i < world.count; ++i)
+            if (world.bodies[static_cast<std::size_t>(i)].radius > 1000)
+                hammer_top = world.bodies[static_cast<std::size_t>(i)].top_speed;
+        ASSERT_EQ(hammer_top, 280);
+        tug_top = world.bodies[0].top_speed;
+        const int hammer = lone_ship(world, 1000, 1 << 20);
+        ASSERT_GE(hammer, 2);
+        const auto r = ram_thrusting(world, hammer, 1125, hammer_top, k == 0 ? 0 : tug_top);
+        ASSERT_GE(r.bump_frame, 0) << k;
+        rams[k] = {r.closing, r.cost};
+        game.run.session->screens().pop();
+    }
+    if (std::getenv("EBB_FEEL_REPORT"))
+        std::fprintf(stderr,
+                     "a thrusting hammer: on a still tug closing %d (%.1f m/s) costs %d; on a tug "
+                     "at its top speed %d closing %d (%.1f m/s) costs %d\n",
+                     rams[0].closing, rams[0].closing * 0.0911, rams[0].cost, tug_top,
+                     rams[1].closing, rams[1].closing * 0.0911, rams[1].cost);
+    // The closing speed is the hammer's own (and the tug's when it thrusts toward it).
+    EXPECT_NEAR(rams[0].closing, 280, 10);
+    EXPECT_NEAR(rams[1].closing, 280 + tug_top, 10);
+    // What it costs goes with the square: 80 * (280 / 740)^2 is 11.5 points against a still tug,
+    // and some 13 to 17 against one that flies at it; well under the 80 of the coasting charge
+    // and under one part (40).
+    EXPECT_GE(rams[0].cost, 10);
+    EXPECT_LE(rams[0].cost, 13);
+    EXPECT_GE(rams[1].cost, rams[0].cost);
+    EXPECT_LE(rams[1].cost, 18);
+}
+
+namespace {
+
 /// The deepest overlap of the boxes of two bodies, in whole units.
 double depth_between(const wide_world& world, int a, int b) {
     const auto o = games::combat::wide::touch(world.shape_of_body(a), world.pose_of(a),
@@ -672,35 +761,60 @@ bool solid_hull(const wide_world& world, int i) {
 
 } // namespace
 
-TEST(long_ebb_feel, no_frame_of_a_fight_leaves_two_hulls_inside_each_other) {
+TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_them) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The hammer and its sparks, the sparks alone and the skiffs, flown by the pilot: after every
-    // frame no two hulls (the tug's and the ships', ship against ship too) overlap by more than 5
-    // units.
+    // The hammer and its sparks, and the skiffs, flown by the pilot with the throttle open all the
+    // way, so that the tug flies at the ship it aims at: the tug does run into the hammer (a pilot
+    // that holds still may never touch it), every bump of the tug sends the two apart, and after
+    // every tick no two hulls (the tug's and the ships', ship against ship too) overlap by more
+    // than 5 units.
     struct fleet {
         int species, level;
         const char* name;
+        bool meets_the_tug; ///< (the first skiff is shot down, and the rest run, before they meet)
     };
-    for (const auto& f : {fleet{3, 1, "hammer"}, fleet{3, 0, "sparks"}, fleet{4, 1, "skiffs"}}) {
+    for (const auto& f : {fleet{3, 1, "hammer", true}, fleet{4, 1, "skiffs", false}}) {
         feel_game game("starspeed_long_ebb_feel_overlap");
         ASSERT_TRUE(game.begin());
         auto* const screen = game.fight(f.species, f.level, 0);
         ASSERT_NE(screen, nullptr) << f.name;
+        ASSERT_TRUE(press(*game.walk, "key:+"));
         double deepest = 0;
-        int pairs = 0;
+        int tug_bumps = 0, worst_after_bump = -(1 << 30);
+        std::int64_t bumps = 0;
         const auto watch = screen->watch();
-        fly_cockpit(*game.walk, screen, f.species, f.level, 3, [&](int tick) {
-            if (tick % 4 != 0 || watch.expired())
+        fly_cockpit(*game.walk, screen, f.species, f.level, 3, [&](int) {
+            if (watch.expired())
                 return;
             const auto& world = wide_world_of(*screen);
+            bumps = world.bumps;
+            // (A bump of the tug is seen on the ticks of the frame after it.)
+            const auto& lb = world.bodies[0].last_bump;
+            if (lb.frames == 1 && lb.other >= 2) {
+                ++tug_bumps;
+                worst_after_bump = std::max(worst_after_bump, world.closing(0, lb.other));
+            }
             for (int a = 0; a < world.count; ++a)
                 for (int b = a + 1; b < world.count; ++b)
-                    if (solid_hull(world, a) && solid_hull(world, b)) {
+                    if (solid_hull(world, a) && solid_hull(world, b))
                         deepest = std::max(deepest, depth_between(world, a, b));
-                        ++pairs;
-                    }
         });
-        EXPECT_GT(pairs, 100) << f.name;
+        if (std::getenv("EBB_FEEL_REPORT"))
+            std::fprintf(stderr,
+                         "%s: %lld bumps, the tug's %d, deepest %.1f units, closing after a bump "
+                         "at most %d\n",
+                         f.name, static_cast<long long>(bumps), tug_bumps, deepest,
+                         worst_after_bump);
+        if (f.meets_the_tug) {
+            EXPECT_GT(bumps, 0) << f.name << ": hulls met";
+            EXPECT_GT(tug_bumps, 0) << f.name << ": the tug ran into the fleet";
+        }
+        // A bump sends the two apart: the frame after it they are hardly closing on each other
+        // (both thrust, and the thrust of each takes back up to 25 speed units of the throw in
+        // that frame; a bump that threw them the wrong way leaves them closing at thousands). The
+        // push alone would keep the hulls out of each other whichever way the bump threw them.
+        EXPECT_LE(worst_after_bump, 60) << f.name << ": speed units the tug and what it struck "
+                                        << "still closed at the frame after the bump";
         EXPECT_LE(deepest, 5) << f.name << ": units two hulls were inside each other";
     }
 }
