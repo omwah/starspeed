@@ -5,6 +5,7 @@
 // pictures the tests look at written there (960 x 540).
 #include "content/content.h"
 #include "formats/modern/png.h"
+#include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/world.h"
@@ -536,5 +537,39 @@ TEST(long_ebb_cockpit,
         game.walk->run_ticks(240);
         if (!watching.expired())
             game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit, nothing_the_cockpit_draws_is_in_a_colour_the_engine_animates) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The engine turns the four blinking entries and the five of the glow through colours every
+    // frame: a picture drawn in one of them would flash.
+    const auto layout = json_of("layouts/cockpit.json");
+    std::set<int> animated;
+    for (const auto& [name, entry] : layout.at("blink_entries").items())
+        animated.insert(entry.get<int>());
+    const int glow = layout.at("glow_first").get<int>();
+    for (int i = 0; i < 5; ++i)
+        animated.insert(glow + i);
+    EXPECT_EQ(animated.size(), 9u) << "nine different entries";
+    for (const int entry : animated)
+        EXPECT_GE(entry, 225) << "an entry of the game's own colours (1 to 224) is animated";
+    // The pictures the cockpit shows hold none of them.
+    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png"}) {
+        const auto bytes = text_of(file);
+        const auto picture = formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        ASSERT_TRUE(picture) << file;
+        ASSERT_EQ(picture->format, content::pixel_format::indexed8) << file;
+        std::set<int> used(picture->pixels.begin(), picture->pixels.end());
+        for (const int entry : animated)
+            EXPECT_EQ(used.count(entry), 0u) << file << " is drawn in animated entry " << entry;
+    }
+    // Nor do the colours the layout paints with.
+    for (const auto& colour : layout.at("lights").at("colours"))
+        EXPECT_EQ(animated.count(colour.get<int>()), 0u);
+    for (const auto& bar : layout.at("bars")) {
+        for (const char* const key : {"colour", "back", "frame"})
+            EXPECT_EQ(animated.count(bar.at(key).get<int>()), 0u) << key;
     }
 }

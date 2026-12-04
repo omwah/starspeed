@@ -216,7 +216,13 @@
    "frame": 8
   }
  ],
- "glow_first": 64,
+ "blink_entries": {
+  "flash": 225,
+  "pulse": 226,
+  "amber": 227,
+  "blue": 228
+ },
+ "glow_first": 229,
  "sight_colour": 224,
  "glare_colour": 14,
  "doors": [

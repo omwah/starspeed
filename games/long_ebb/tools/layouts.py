@@ -524,7 +524,12 @@ def cockpit():
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
         "lights": {"fill": True, "colours": list(PANEL_LIGHT_COLOURS)},
         "bars": panel_bars(),
-        "glow_first": 64,
+        # (The engine animates the five entries of the red glow and the four of the blinking lights. The cockpit's
+        # picture and the ships are drawn in the palette's 224 colours, so these nine are entries nothing is drawn
+        # in (225 to 239 are left black): nothing in the cockpit flashes. The palette's own glow ramp, from 64, is
+        # ordinary shading all over the picture.)
+        "blink_entries": {"flash": 225, "pulse": 226, "amber": 227, "blue": 228},
+        "glow_first": 229,
         "sight_colour": MARK,
         "glare_colour": TEXT,
         "doors": [0, 0],
