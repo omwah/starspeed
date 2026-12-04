@@ -1,0 +1,431 @@
+// What a fight of the wide world draws, as pictures: the view with the ships in it, the radar, the
+// target's bracket, the dust and the sky, from the ship and from the turret, while the ship turns
+// and goes. Each picture is checked for what it shows (which side a mark is on, which marks there
+// are) and against the same fight in the original games' world, which draws the same radar, the
+// same bracket and the same view for ships near the player, so that a change to a sign, a unit or
+// an eye moves a picture. The cockpit is the plain test one: its models are one triangle, its
+// palette a ramp.
+#include "cockpit_test_assets.h"
+#include "core/rng.h"
+#include "formats/original/model.h"
+#include "games/common/combat/fight_world.h"
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/screens.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+using combat::fight_world;
+
+/// The bytes of a catalog with one object: a triangle of 300 units with its own colour 2, facing
+/// the player's ship from the other side (its front is toward -y of the model).
+std::vector<std::uint8_t> big_triangle() {
+    std::vector<std::uint8_t> d;
+    const auto w16 = [&](int v) {
+        d.push_back(static_cast<std::uint8_t>(v)), d.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    const auto w32 = [&](std::int32_t v) { w16(v & 0xFFFF), w16((v >> 16) & 0xFFFF); };
+    w16(1), w16(4);
+    w16(0x8001), w16(8);
+    w16(50), w16(1), w16(3), w16(1);
+    w16(0), w16(0), w16(32), w32(-1000);
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2);
+    w16(300), w16(0), w16(0);
+    w16(0), w16(300), w16(0);
+    w16(-300), w16(-300), w16(0);
+    w16(3);
+    w16(0 | 1 << 8), w16(1 | 2 << 8), w16(2 | 0 << 8);
+    w16(static_cast<int>(d.size()) + 2);
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2), d.push_back(2);
+    d.push_back(0xFF);
+    return d;
+}
+
+/// Where a ship stands, in whole units from the player's.
+struct place {
+    int x, y, z;
+};
+
+/// Ships that stand where they are put, at no speed, each a body of the first model.
+class sentries final : public combat::enemy_species {
+public:
+    explicit sentries(std::vector<place> places) : places_(std::move(places)) {}
+    int number() const override { return 2; }
+    bool flies_wide() const override { return true; }
+    void spawn_encounter(combat::world& w, int, int) const override {
+        for (const place p : places_) {
+            const int n = w.allocate();
+            auto& o = w.objects[static_cast<std::size_t>(n)];
+            o.set_state(0x205);
+            o.model = 0x100;
+            o.x = static_cast<std::int16_t>(p.x), o.y = static_cast<std::int16_t>(p.y),
+            o.z = static_cast<std::int16_t>(p.z);
+            o.previous_x = o.x, o.previous_y = o.y, o.previous_z = o.z;
+            o.hull = 100, o.radius = 40;
+        }
+    }
+    void think(combat::world&, int, const combat::senses&) const override {}
+    void spawn_wide(combat::wide::wide_world& w, int, int) const override {
+        for (const place p : places_) {
+            const int n = w.allocate();
+            auto& b = w.bodies[static_cast<std::size_t>(n)];
+            b.set_state(0x205);
+            b.model = 0x100;
+            b.at = {p.x * 256, p.y * 256, p.z * 256};
+            b.previous = b.at;
+            b.hull = 100, b.radius = 40;
+            b.set_angles(0, 0, 0);
+        }
+    }
+    void think_wide(combat::wide::wide_world&, int, const combat::senses&) const override {}
+
+private:
+    std::vector<place> places_;
+};
+
+/// The view's window, the radar's field and the bracket's colour in the pictures.
+constexpr int bracket_colour = 0xF1;
+constexpr int sky_first = 200, sky_last = 204, dust_colour = 210;
+
+/// A cockpit of the wide world on a headless renderer, flown by key presses.
+struct flown {
+    screens::cockpit_layout layout;
+    std::unique_ptr<screens::combat_screen> screen;
+    std::unique_ptr<render::indexed_renderer> r;
+    content::font font = test::block_font();
+    ui::theme theme;
+    input::bindings bindings = ui::default_bindings();
+    std::unique_ptr<input::input_state> input;
+    std::unique_ptr<ui::screen_context> ctx;
+
+    explicit flown(std::vector<place> places, int sky_stars = 300, int dust = 64,
+                   int drive_frames = 0, bool is_wide = true, bool models = true) {
+        layout = screens::original_cockpit_layout();
+        layout.sky.stars = sky_stars;
+        layout.sky.seed = 7;
+        layout.sky.colours.count = 5;
+        layout.sky.colours.entries = {{sky_first, 201, 202, 203, sky_last}};
+        layout.dust.count = dust;
+        layout.dust.colours.count = 1;
+        layout.dust.colours.entries[0] = dust_colour;
+        auto a = test::cockpit_assets(layout);
+        auto catalog = formats::parse_model_catalog(big_triangle());
+        EXPECT_TRUE(catalog);
+        a.enemy = std::make_shared<formats::model_catalog>(models ? std::move(*catalog)
+                                                                  : formats::model_catalog{});
+        a.species = std::make_shared<sentries>(std::move(places));
+        a.approach = true;
+        if (is_wide)
+            a.world_numbers.world = fight_world::kind::wide;
+        a.drive_frames = drive_frames;
+        auto bracket = std::make_shared<content::image>();
+        bracket->width = 9, bracket->height = 9;
+        bracket->pixels.assign(81, bracket_colour);
+        a.bracket = bracket;
+        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        r = std::make_unique<render::indexed_renderer>(layout.space);
+        input = std::make_unique<input::input_state>(bindings);
+        ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);
+    }
+    /// Runs `n` frames, drawing each.
+    void frames(int n) {
+        for (int i = 0; i < n; ++i) {
+            (void)screen->update(*ctx);
+            screen->draw(*ctx);
+            input->end_tick();
+        }
+    }
+    void key(const char* code, bool down) {
+        input::input_event e;
+        e.code = code;
+        e.pressed = down;
+        input->handle(e);
+    }
+    /// The world the fight is flown in.
+    combat::wide::wide_world& world() {
+        return const_cast<combat::wide::wide_world&>(screen->sim().wide()->world_ref());
+    }
+    content::image picture() { return r->snapshot(); }
+};
+
+/// The colour at (x, y) of a picture.
+int pixel(const content::image& f, int x, int y) {
+    return f.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(f.width) +
+                    static_cast<std::size_t>(x)];
+}
+
+/// A hash of the part of a picture inside `box` (FNV-1a over its pixels, row by row).
+std::uint64_t hash_of(const content::image& f, const screens::cockpit_rect& box) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (int y = box.y; y < box.y + box.h; ++y)
+        for (int x = box.x; x < box.x + box.w; ++x)
+            h = (h ^ static_cast<std::uint64_t>(pixel(f, x, y))) * 1099511628211ull;
+    return h;
+}
+/// How many pixels of `box` are in colours `first` to `last`, and where their middle is (the sum of
+/// x and y over them, divided by the count: -1 when there are none).
+struct marks {
+    int count = 0;
+    int mean_x = -1, mean_y = -1;
+};
+marks find_marks(const content::image& f, const screens::cockpit_rect& box, int first, int last) {
+    marks m;
+    long sx = 0, sy = 0;
+    for (int y = box.y; y < box.y + box.h; ++y)
+        for (int x = box.x; x < box.x + box.w; ++x) {
+            const int c = pixel(f, x, y);
+            if (c < first || c > last)
+                continue;
+            ++m.count, sx += x, sy += y;
+        }
+    if (m.count > 0)
+        m.mean_x = static_cast<int>(sx / m.count), m.mean_y = static_cast<int>(sy / m.count);
+    return m;
+}
+
+} // namespace
+
+namespace {
+
+/// The pixels of `box` where two pictures differ: how many and where their middle is.
+marks difference(const content::image& a, const content::image& b,
+                 const screens::cockpit_rect& box) {
+    marks m;
+    long sx = 0, sy = 0;
+    for (int y = box.y; y < box.y + box.h; ++y)
+        for (int x = box.x; x < box.x + box.w; ++x) {
+            if (pixel(a, x, y) == pixel(b, x, y))
+                continue;
+            ++m.count, sx += x, sy += y;
+        }
+    if (m.count > 0)
+        m.mean_x = static_cast<int>(sx / m.count), m.mean_y = static_cast<int>(sy / m.count);
+    return m;
+}
+
+constexpr std::array<place, 3> three_places{place{-700, 1400, 0}, place{900, 1800, 0},
+                                            place{0, 2200, 600}};
+
+} // namespace
+
+TEST(fight_world_picture, a_ship_is_drawn_and_its_bracket_put_on_it_where_it_is) {
+    for (const place p : three_places) {
+        flown f({p});
+        f.frames(3);
+        const auto pic = f.picture();
+        const auto& w = f.layout.window;
+        const int mid_x = w.x + w.w / 2, mid_y = w.y + w.h / 2;
+        const auto ship = find_marks(pic, w, 2, 2);
+        const auto bracket = find_marks(pic, w, bracket_colour, bracket_colour);
+        ASSERT_GT(ship.count, 100) << p.x << " " << p.z;
+        EXPECT_EQ(bracket.count, 81) << "one bracket, whole";
+        // The ship is on the side of the view that it is on, and so is the bracket, on the ship.
+        if (p.x != 0)
+            EXPECT_EQ(ship.mean_x < mid_x, p.x < 0) << p.x;
+        if (p.z != 0)
+            EXPECT_EQ(ship.mean_y < mid_y, p.z > 0) << p.z;
+        EXPECT_NEAR(bracket.mean_x, ship.mean_x, 6) << p.x;
+        EXPECT_NEAR(bracket.mean_y, ship.mean_y, 6) << p.z;
+    }
+}
+
+TEST(fight_world_picture, a_wide_fight_draws_what_the_flat_one_does_for_ships_near_the_player) {
+    for (const place p : three_places) {
+        std::array<content::image, 2> pic;
+        for (const bool is_wide : {false, true}) {
+            flown f({p}, 300, 64, 0, is_wide);
+            f.frames(4);
+            pic[is_wide] = f.picture();
+        }
+        const auto layout = screens::original_cockpit_layout();
+        // The radar is the same, and the bracket and the sky where they are; the ship's model,
+        // where its corners round off differently, is the same but for a few pixels.
+        EXPECT_EQ(hash_of(pic[0], layout.radar), hash_of(pic[1], layout.radar)) << p.x;
+        const auto& w = layout.window;
+        for (const auto& [first, last] :
+             {std::pair{bracket_colour, bracket_colour}, std::pair{sky_first, sky_last},
+              std::pair{dust_colour, dust_colour}}) {
+            const auto flat = find_marks(pic[0], w, first, last);
+            const auto wide = find_marks(pic[1], w, first, last);
+            const int slack = first == bracket_colour ? 0 : 3;
+            EXPECT_NEAR(flat.count, wide.count, slack * 10) << first << " " << p.x;
+            EXPECT_NEAR(flat.mean_x, wide.mean_x, slack) << first << " " << p.x;
+            EXPECT_NEAR(flat.mean_y, wide.mean_y, slack) << first << " " << p.x;
+        }
+        EXPECT_LT(difference(pic[0], pic[1], w).count, 100) << p.x;
+    }
+}
+
+TEST(fight_world_picture,
+     the_radar_marks_a_ship_on_the_side_it_is_and_leaves_out_one_out_of_range) {
+    flown empty({});
+    empty.frames(3);
+    const auto base = empty.picture();
+    const auto& radar = empty.layout.radar;
+    const int mid_x = radar.x + radar.w / 2, mid_y = radar.y + radar.h / 2;
+    for (const place p : three_places) {
+        flown f({p});
+        f.frames(3);
+        const auto drawn = difference(f.picture(), base, radar);
+        ASSERT_GT(drawn.count, 0) << p.x;
+        if (p.x != 0)
+            EXPECT_EQ(drawn.mean_x < mid_x, p.x < 0) << p.x;
+        EXPECT_LT(drawn.mean_y, mid_y) << "ahead is up the radar";
+    }
+    // (A ship a million units off is beyond the radar's range: nothing is drawn for it.)
+    flown far({place{3000000, 3000000, 0}});
+    far.frames(3);
+    EXPECT_EQ(difference(far.picture(), base, radar).count, 0);
+}
+
+TEST(fight_world_picture, the_radar_is_drawn_from_the_eye_that_looks_the_turret_when_it_does) {
+    // A ship ahead and to the right, seen from the turret before and after it is turned, in each
+    // world: the radar on the missile's panel is the same picture in both, and moves with the
+    // turret.
+    std::array<std::array<content::image, 2>, 2> panels_of; // [turned][wide]
+    for (const bool is_wide : {false, true}) {
+        flown f({place{600, 900, 0}}, 0, 0, 0, is_wide, false);
+        f.frames(3);
+        f.key("key:space", true);
+        f.frames(1);
+        f.key("key:space", false);
+        ASSERT_EQ(f.screen->sim().viewpoint(), 1);
+        f.frames(2);
+        panels_of[0][is_wide] = f.picture();
+        f.key("key:left", true);
+        f.frames(90);
+        f.key("key:left", false);
+        f.frames(2);
+        panels_of[1][is_wide] = f.picture();
+    }
+    const auto layout = screens::original_cockpit_layout();
+    const screens::cockpit_rect panel{layout.missile.radar_x, layout.missile.radar_y,
+                                      layout.radar.w, layout.radar.h};
+    for (int turned = 0; turned < 2; ++turned)
+        EXPECT_EQ(hash_of(panels_of[turned][0], panel), hash_of(panels_of[turned][1], panel))
+            << turned;
+    EXPECT_NE(hash_of(panels_of[0][1], panel), hash_of(panels_of[1][1], panel))
+        << "the turret's own attitude is used";
+}
+
+TEST(fight_world_picture, a_beam_that_holds_the_ship_holds_the_stars_too) {
+    std::array<int, 2> heading{};
+    std::array<std::uint64_t, 2> sky{};
+    for (const bool held : {false, true}) {
+        flown f({}, 0, 0);
+        f.frames(2);
+        f.key("key:left", true);
+        for (int i = 0; i < 10; ++i) {
+            f.world().held = held; // (the beam held it in the frame before)
+            f.frames(1);
+        }
+        f.key("key:left", false);
+        heading[held] = f.screen->sim().at(0).heading;
+        sky[held] = hash_of(f.picture(), f.layout.window);
+    }
+    EXPECT_NE(heading[0], 0) << "a free ship turns";
+    EXPECT_EQ(heading[1], 0) << "a held one does not";
+    EXPECT_NE(sky[0], sky[1]);
+}
+
+TEST(fight_world_picture, the_dust_goes_by_as_many_whole_units_as_the_eye_has_gone) {
+    flown f({}, 0, 64);
+    f.frames(8); // (the dust is at rest with the eye's place from the game's first frames on)
+    const auto before = f.screen->ship_dust().specks();
+    const auto eye0 = f.world().eye_at(0);
+    for (int i = 0; i < 40; ++i) {
+        // The ship is put on 3 units and a bit (in fine units) each frame, along its nose and
+        // sideways, as a bump or a tow would.
+        auto& ship = f.world().bodies[0];
+        ship.at.y += 777, ship.at.x -= 301, ship.at.z += 4000;
+        ship.previous = ship.at;
+        f.frames(1);
+    }
+    f.frames(12); // (the dust is moved when the game's frames come, a few draws apart)
+    const auto after = f.screen->ship_dust().specks();
+    const auto eye1 = f.world().eye_at(0);
+    ASSERT_EQ(before.size(), after.size());
+    constexpr int side = 1024; // (the box is 512 each way)
+    const auto same_modulo = [](int a, int b) { return ((a - b) % side + side) % side == 0; };
+    // The dust goes by the other way, by the whole units the eye is now from where it was.
+    const std::array<int, 3> moved{(eye1.x >> 8) - (eye0.x >> 8), (eye1.y >> 8) - (eye0.y >> 8),
+                                   (eye1.z >> 8) - (eye0.z >> 8)};
+    EXPECT_GT(moved[1], 100);
+    EXPECT_LT(moved[0], -30);
+    EXPECT_GT(moved[2], 400);
+    for (std::size_t k = 0; k < before.size(); ++k) {
+        EXPECT_TRUE(same_modulo(after[k].x - before[k].x, -moved[0])) << k;
+        EXPECT_TRUE(same_modulo(after[k].y - before[k].y, -moved[1])) << k;
+        EXPECT_TRUE(same_modulo(after[k].z - before[k].z, -moved[2])) << k;
+    }
+}
+
+TEST(fight_world_picture, the_stars_follow_a_turn_as_they_do_in_the_flat_world) {
+    for (const char* turn : {"key:left", "key:right", "key:up", "key:down"}) {
+        std::array<std::array<int, 30>, 2> xs{}, ys{};
+        for (const bool is_wide : {false, true}) {
+            flown f({}, 0, 0, 0, is_wide);
+            f.frames(2);
+            f.key(turn, true);
+            f.frames(3);
+            f.key(turn, false);
+            f.frames(1);
+            for (std::size_t k = 0; k < 30; ++k)
+                xs[is_wide][k] = f.screen->stars().x[k], ys[is_wide][k] = f.screen->stars().y[k];
+        }
+        EXPECT_EQ(xs[0], xs[1]) << turn;
+        EXPECT_EQ(ys[0], ys[1]) << turn;
+    }
+}
+
+namespace {
+/// The sideways shift of `b` from `a` that lines the sky's marks up best (the marks of `a` found
+/// `shift` pixels over in `b`, most of them), between -30 and 30.
+int best_shift(const content::image& a, const content::image& b, const screens::cockpit_rect& box) {
+    int best = 0, most = -1;
+    for (int shift = -30; shift <= 30; ++shift) {
+        int agree = 0;
+        for (int y = box.y; y < box.y + box.h; ++y)
+            for (int x = box.x + 30; x < box.x + box.w - 30; ++x) {
+                const int ca = pixel(a, x, y), cb = pixel(b, x + shift, y);
+                agree += ca >= sky_first && ca <= sky_last && ca == cb;
+            }
+        if (agree > most)
+            best = shift, most = agree;
+    }
+    return best;
+}
+} // namespace
+
+TEST(fight_world_picture, the_sky_turns_against_the_ship) {
+    flown still({}, 60, 0);
+    still.frames(3);
+    const auto before = still.picture();
+    std::array<int, 2> shifted{};
+    int at = 0;
+    for (const char* turn : {"key:left", "key:right"}) {
+        flown f({}, 60, 0);
+        f.frames(3);
+        f.key(turn, true);
+        f.frames(12);
+        f.key(turn, false);
+        f.frames(1);
+        shifted[static_cast<std::size_t>(at++)] = best_shift(before, f.picture(), f.layout.window);
+    }
+    EXPECT_GT(shifted[0], 0) << "a left turn moves the sky to the right";
+    EXPECT_LT(shifted[1], 0) << "a right turn moves it to the left";
+}
