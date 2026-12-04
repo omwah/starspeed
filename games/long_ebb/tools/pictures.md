@@ -14,6 +14,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/*
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
+    python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -74,6 +75,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
+| `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the far-off body of the system, drawn as a disc (seven) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
@@ -133,6 +135,44 @@ The three peoples are told apart by what they build:
 | `shepherd` | no world: a comet held in a Sesh riding-ring (three hoops, tents and lamps round the outer), its tail going off in one long loop round the green sun, and the herd's other comets, rings and looped tails behind |
 | `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
 | `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
+
+## The far-off bodies (`tools/bodies.py`, `pictures/bodies/<place>.png`)
+
+Seven pictures, one for each system of the Shoal: what the cockpit shows in its window as the far-off body of the
+system the tug is at (`content/cockpit.json`, `scenery`, whose `folder` is `bodies`; the picture is found by the
+system's name in lower case). The cockpit draws the picture as a disc: only the circle that touches the picture's four
+sides, entry 0 clear, scaled by taking the nearest pixel, and opened and closed by a fixed ordered pattern. So each
+picture is 334 x 334 with everything inside that circle, clear wherever there is no body, and on the palette's steady
+colours. `check_ledger_pictures.py --bodies` reads the seven and fails if one is missing, of another size, on another
+palette, names another entry, has anything outside the circle or has next to nothing in it.
+
+Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
+sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
+gives the same files again. Each is drawn at three times its size, reduced, and put on a few ramps (`RAMPS`) by
+`quantise.py`. Nothing is see-through, since the pictures are indexed: a corona, a comet's tail, a lamp's glow and
+a body's last edge are an ordered pattern of drawn and clear pixels.
+
+The size is twice the disc's width at rest. The disc rests at a radius of 83 pixels (`distances` in `scenery`:
+`body_radius` 5000 at `resting` 50000 with the cockpit's focal length of 832), so it is 167 pixels wide and takes
+exactly every second pixel of the picture. For that the patterns' cells, the dither's included (`cell` of
+`quantise`), are two pixels wide, which makes them one pixel wide at rest, and nothing is drawn thinner than three
+pixels, so that no line is lost. On the way in and out the disc is smaller, down to a speck of radius 2, and the
+patterns then show coarser for a moment. The disc never turns and its light never moves: what a flat disc cannot
+show is listed under `scenery` in `docs/modding/experimental/ship-content.md`.
+
+| Place | What is seen | Ramps |
+|---|---|---|
+| `harbour` | the ark's gold sun: darker and redder to its limb, grained, three spots, tongues of fire at the edge, a wide corona in streamers | `glow` |
+| `margin` | a small pale moon, half lit from the upper left, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
+| `lectern` | the library-world banded in lilac cloud, lit from the left; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
+| `anvil` | the Orrow's grey moon with a great hollow bitten out of its limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |
+| `slag` | the dull red sun, heavily spotted, and before it the ore ground itself: a small scorched world seen as a crescent, slag running in its seams, old ice at its pole | `glow`, `stop`, `orrow`, `grey`, `ice` |
+| `shepherd` | no world: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer), its coma, a wide bending tail of dust and a thin straight one, away from the green sun | `ice`, `sesh`, `signal`, `glow`, `paint` |
+| `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice | `ice`, `warden`, `steel` |
+
+Remade with `python3 tools/bodies.py .` (or `python3 tools/bodies.py . lectern` for one), then
+`pictures_ledger.py`. `python3 tools/bodies.py . --sheet <a picture>` also writes a contact sheet to look at, which
+is not shipped: each body as the disc samples it at rest, at rest half faded, and at radii 48, 24, 12, 6 and 2.
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the

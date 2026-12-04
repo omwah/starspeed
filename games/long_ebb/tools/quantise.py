@@ -55,10 +55,11 @@ def oklab(rgb):
                      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s], axis=-1)
 
 
-def quantise(rgb, allowed=None, dither=0.035, chroma=1.6, p=None):
+def quantise(rgb, allowed=None, dither=0.035, chroma=1.6, p=None, cell=1):
     """rgb: H x W x 3 floats 0 to 1. Returns H x W palette entries (uint8). Ordered dither of the
     lightness by `dither` (in Oklab's lightness, 0 for none); `chroma` weighs hue against lightness
-    so that a grey is not taken for a dull colour."""
+    so that a grey is not taken for a dull colour; `cell` is the width in pixels of a cell of the
+    dither's pattern (1, or more for a picture that is shown smaller than it is)."""
     p = p or pal()
     allowed = allowed if allowed is not None else entries(p)
     cols = np.array([p["colours"][i] for i in allowed], dtype=np.float32) / 255.0
@@ -67,7 +68,8 @@ def quantise(rgb, allowed=None, dither=0.035, chroma=1.6, p=None):
     h, w = rgb.shape[:2]
     lab = oklab(np.clip(rgb, 0, 1))
     if dither:
-        t = (np.tile(BAYER8, (h // 8 + 1, w // 8 + 1))[:h, :w] + 0.5) / 64.0 - 0.5
+        bayer = np.kron(BAYER8, np.ones((cell, cell), dtype=np.float32)) if cell > 1 else BAYER8
+        t = (np.tile(bayer, (h // bayer.shape[0] + 1, w // bayer.shape[1] + 1))[:h, :w] + 0.5) / 64.0 - 0.5
         lab[..., 0] += t * dither
     lab *= scale
     _, near = tree.query(lab.reshape(-1, 3), workers=4)

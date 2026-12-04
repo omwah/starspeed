@@ -1,0 +1,720 @@
+"""Draws the far-off body of each system of the Shoal: what the cockpit shows as a disc in the window.
+
+    bodies.py <game dir> [name ...] [--sheet <picture.png>]
+
+Writes <game dir>/pictures/bodies/<place>.png for the seven places (or the named ones): 334 x 334,
+on the shared palette, clear (entry 0) wherever there is no body, and nothing outside the circle
+that touches the picture's four sides (the cockpit draws only that circle). With --sheet it also
+writes a contact sheet of the pictures as the cockpit's disc samples them, from its resting size
+down to a speck, over a dark sky; that sheet is to look at and is not shipped.
+
+Nothing is rendered: every body is worked out point by point from the sums below (spheres, rings
+and hollows met by the line of sight, noise from a whole-number hash with fixed seeds), drawn at
+three times the size, reduced, and put on the palette by quantise.py. A soft thing (a corona, a
+comet's tail, a ring's thin parts) is not see-through: it is an ordered pattern of drawn and clear
+points. The pattern's cells, and the dither's, are two pixels wide, because the cockpit's disc at
+rest takes every second pixel of the picture: there they are one pixel wide.
+Needs numpy, scipy and Pillow (through quantise.py).
+"""
+import itertools
+import os
+import sys
+
+sys.dont_write_bytecode = True
+
+import numpy as np
+
+import quantise as Q
+
+P = Q.pal()
+SIZE = 334          # twice the disc's resting width (2 x 83 + 1), so that at rest it takes every second pixel
+OVER = 3            # each pixel is the mean of OVER x OVER points
+CELL = 2            # the width in pixels of a cell of the two ordered patterns
+EDGE = 0.985        # nothing is drawn farther than this from the middle (1 is the picture's side)
+PLACES = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# The ramps each body is drawn in.
+RAMPS = {
+    "harbour": ("glow",),
+    "margin": ("vellid", "dust", "glow"),
+    "lectern": ("vellid", "dust", "glow"),
+    "anvil": ("grey", "orrow", "glow"),
+    "slag": ("glow", "stop", "orrow", "grey", "ice"),
+    "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
+    "lowwater": ("ice", "warden", "steel"),
+}
+# The seed of each body's noise.
+SEEDS = {name: 101 + 37 * at for at, name in enumerate(PLACES)}
+
+N = SIZE * OVER
+PX = 2.0 / N
+_axis = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 - 1
+X, Y = np.meshgrid(_axis, -_axis)       # x to the right, y up, the eye far off along +z
+RR = np.sqrt(X * X + Y * Y)
+F = np.float32
+
+
+# ---------------------------------------------------------------------------------------------
+# Noise: a hash of whole numbers, so that it is the same wherever it is run
+# ---------------------------------------------------------------------------------------------
+def _hash(ix, iy, iz, seed):
+    h = (ix * np.uint32(0x8DA6B343)) ^ (iy * np.uint32(0xD8163841)) ^ (iz * np.uint32(0xCB1AB31F))
+    h = h ^ np.uint32((seed * 0x9E3779B1) & 0xFFFFFFFF)
+    h = h ^ (h >> np.uint32(15))
+    h = h * np.uint32(0x2C1B3C6D)
+    h = h ^ (h >> np.uint32(12))
+    h = h * np.uint32(0x297A2D39)
+    h = h ^ (h >> np.uint32(15))
+    return h.astype(np.float32) * F(1.0 / 4294967296.0)
+
+
+def _whole(p):
+    f = np.floor(p)
+    return f, f.astype(np.int64).astype(np.uint32)
+
+
+def noise(p, seed):
+    """Value noise, 0 to 1, of points (... x 3)."""
+    p = np.asarray(p, dtype=np.float32)
+    f, i = _whole(p)
+    t = p - f
+    t = t * t * (3 - 2 * t)
+    out = np.zeros(p.shape[:-1], dtype=np.float32)
+    for dx, dy, dz in itertools.product((0, 1), repeat=3):
+        w = (t[..., 0] if dx else 1 - t[..., 0]) * (t[..., 1] if dy else 1 - t[..., 1]) * \
+            (t[..., 2] if dz else 1 - t[..., 2])
+        out += w * _hash(i[..., 0] + np.uint32(dx), i[..., 1] + np.uint32(dy), i[..., 2] + np.uint32(dz), seed)
+    return out
+
+
+def fbm(p, seed, octaves=5, gain=0.5, step=2.03):
+    """Noise of several sizes laid over each other, 0 to 1."""
+    p = np.asarray(p, dtype=np.float32)
+    out, weight, total = 0.0, 1.0, 0.0
+    for k in range(octaves):
+        out = out + weight * noise(p * F(step ** k) + F(7.3 * k), seed + 13 * k)
+        total += weight
+        weight *= gain
+    return out / F(total)
+
+
+def cells(p, seed):
+    """Scattered points, one to a unit cell: the distances to the nearest and the next nearest,
+    and a number 0 to 1 of the nearest's own."""
+    p = np.asarray(p, dtype=np.float32)
+    f, i = _whole(p)
+    fr = p - f
+    big = np.full(p.shape[:-1], 9.0, dtype=np.float32)
+    f1, f2, own = big.copy(), big.copy(), np.zeros(p.shape[:-1], dtype=np.float32)
+    for ox, oy, oz in itertools.product((-1, 0, 1), repeat=3):
+        cx, cy, cz = i[..., 0] + np.uint32(ox & 0xFFFFFFFF), i[..., 1] + np.uint32(oy & 0xFFFFFFFF), \
+            i[..., 2] + np.uint32(oz & 0xFFFFFFFF)
+        dx = ox + _hash(cx, cy, cz, seed) - fr[..., 0]
+        dy = oy + _hash(cx, cy, cz, seed + 1) - fr[..., 1]
+        dz = oz + _hash(cx, cy, cz, seed + 2) - fr[..., 2]
+        d = np.sqrt(dx * dx + dy * dy + dz * dz)
+        nearer = d < f1
+        f2 = np.where(nearer, f1, np.minimum(f2, d))
+        own = np.where(nearer, _hash(cx, cy, cz, seed + 3), own)
+        f1 = np.where(nearer, d, f1)
+    return f1, f2, own
+
+
+def round_noise(angle, seed, scale, octaves=4, at=0.0):
+    """Noise round a circle (it joins up), 0 to 1."""
+    return fbm(np.stack([np.cos(angle) * scale, np.sin(angle) * scale, np.full_like(angle, at)], -1), seed, octaves)
+
+
+def numbers(seed, count):
+    """`count` rows of four numbers 0 to 1, the same every time."""
+    k = np.arange(count, dtype=np.uint32)
+    return np.stack([_hash(k, np.full(count, j, dtype=np.uint32), np.zeros(count, dtype=np.uint32), seed)
+                     for j in range(4)], -1)
+
+
+# ---------------------------------------------------------------------------------------------
+# Colour and light
+# ---------------------------------------------------------------------------------------------
+def ramp(name, t):
+    """The colour a ramp of the palette has at `t` (0 its darkest, 1 its lightest), as 0 to 1."""
+    first, count = P["ramps"][name]
+    table = np.array(P["colours"][first:first + count], dtype=np.float32) / 255.0
+    at = np.clip(np.asarray(t, dtype=np.float32), 0, 1) * (count - 1)
+    lo = np.clip(np.floor(at).astype(np.int32), 0, count - 2)
+    k = (at - lo)[..., None]
+    return table[lo] * (1 - k) + table[lo + 1] * k
+
+
+def mix(a, b, k):
+    k = np.clip(k, 0, 1)
+    if np.ndim(k) and np.ndim(a) > np.ndim(k) or np.ndim(b) > np.ndim(k):
+        k = np.asarray(k)[..., None]
+    return a * (1 - k) + b * k
+
+
+def smooth(lo, hi, v):
+    t = np.clip((v - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def unit(v):
+    v = np.asarray(v, dtype=np.float32)
+    return v / np.sqrt((v * v).sum(-1, keepdims=True))
+
+
+def dot(a, b):
+    return (a * np.asarray(b, dtype=np.float32)).sum(-1)
+
+
+def turned(n, about_x=0.0, about_z=0.0):
+    """Directions turned about the x axis and then about the z axis (in degrees)."""
+    a, b = np.radians(about_x), np.radians(about_z)
+    x, y, z = n[..., 0], n[..., 1], n[..., 2]
+    y, z = y * np.cos(a) - z * np.sin(a), y * np.sin(a) + z * np.cos(a)
+    x, y = x * np.cos(b) - y * np.sin(b), x * np.sin(b) + y * np.cos(b)
+    return np.stack([x, y, z], -1).astype(np.float32)
+
+
+def daylight(n, light, soft=0.12):
+    """How lit a point of a world is, 0 to 1: dark past the terminator, which is a little soft."""
+    d = dot(n, light)
+    return smooth(-soft, soft * 2.5, d) * (0.3 + 0.7 * np.clip(d, 0, 1) ** 0.8)
+
+
+class Canvas:
+    """What is drawn so far: colour (held times its cover) and cover, back to front."""
+
+    def __init__(self):
+        self.c = np.zeros((N, N, 3), dtype=np.float32)
+        self.a = np.zeros((N, N), dtype=np.float32)
+
+    def over(self, rgb, cover):
+        a = np.clip(cover, 0, 1).astype(np.float32)[..., None]
+        self.c = self.c * (1 - a) + np.asarray(rgb, dtype=np.float32) * a
+        self.a = self.a * (1 - a[..., 0]) + a[..., 0]
+
+    def light(self, rgb, amount):
+        """Light added to what is drawn already (a lamp's spill on a surface), not a cover."""
+        self.c = np.clip(self.c + np.asarray(rgb, dtype=np.float32) * (np.clip(amount, 0, 1) * self.a)[..., None], 0, 1)
+
+
+def ball(cx, cy, r):
+    """A sphere: its cover and the directions of its surface."""
+    dx, dy = X - cx, Y - cy
+    d2 = dx * dx + dy * dy
+    cover = np.clip((r - np.sqrt(d2)) / PX + 0.5, 0, 1)
+    z = np.sqrt(np.clip(r * r - d2, 1e-6, None))
+    return cover, unit(np.stack([dx, dy, z], -1))
+
+
+def spot(cx, cy, r, soft=None):
+    """A round spot: 1 inside, 0 outside, the edge `soft` wide (a point of the grid if not given)."""
+    d = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2)
+    return np.clip((r - d) / (soft or PX) + 0.5, 0, 1)
+
+
+def halo(cx, cy, r, power=2.0):
+    """A glow that falls to nothing at `r`."""
+    d = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2)
+    return np.clip(1 - d / r, 0, 1) ** power
+
+
+class Ring:
+    """A flat ring about (cx, cy) whose axis is `axis` (leaning to the eye: its z is over 0)."""
+
+    def __init__(self, cx, cy, axis):
+        self.axis = a = unit(axis)
+        self.x, self.y = X - cx, Y - cy
+        self.z = -(a[0] * self.x + a[1] * self.y) / a[2]
+        self.at = np.stack([self.x, self.y, self.z], -1)
+        self.rho = np.sqrt(self.x ** 2 + self.y ** 2 + self.z ** 2)
+        self.e1 = unit(np.cross(a, (0, 0, 1)))
+        self.e2 = np.cross(a, self.e1).astype(np.float32)
+        self.angle = np.arctan2(dot(self.at, self.e2), dot(self.at, self.e1))
+
+    def seen(self, r):
+        """1 where a sphere of radius `r` at the ring's middle does not hide the ring."""
+        return 1 - (self.z < 0) * np.clip((r - np.sqrt(self.x ** 2 + self.y ** 2)) / PX + 0.5, 0, 1)
+
+    def shaded(self, r, light):
+        """1 where that sphere's shadow lies on the ring."""
+        along = dot(self.at, light)
+        off = np.sqrt(np.clip(self.rho ** 2 - along ** 2, 0, None))
+        return (along < 0) * smooth(r * 1.02, r * 0.94, off)
+
+    def point(self, radius, angle):
+        """Where the ring's point at `radius` and `angle` is seen, and how near it is to the eye."""
+        p = radius * (np.cos(angle) * self.e1 + np.sin(angle) * self.e2)
+        return p[0], p[1], p[2]
+
+    def hoop(self, radius, width):
+        """A thin hoop of the ring's circle, as wide wherever it is seen (not thinned by the lean)."""
+        k = abs(self.axis[2])
+        u, v = self.x * self.e1[0] + self.y * self.e1[1], (self.x * self.e1[1] - self.y * self.e1[0])
+        f = np.sqrt((u / radius) ** 2 + (v / (radius * k)) ** 2)
+        grad = np.sqrt((u / radius ** 2) ** 2 + (v / (radius * k) ** 2) ** 2) / np.maximum(f, 1e-6)
+        return np.clip((width / 2 - np.abs(f - 1) / np.maximum(grad, 1e-6)) / PX + 0.5, 0, 1)
+
+
+def ring_shadow(n, r, ring, light, cover_of):
+    """How much of the light a ring keeps from a sphere's points (`n` its directions, `r` its
+    radius): `cover_of(rho, angle)` is the ring's cover."""
+    s = n * r
+    down = dot(light, ring.axis)
+    t = -dot(s, ring.axis) / (down if abs(down) > 1e-4 else 1e-4)
+    q = s + t[..., None] * np.asarray(light, dtype=np.float32)
+    rho = np.sqrt((q * q).sum(-1))
+    angle = np.arctan2(dot(q, ring.e2), dot(q, ring.e1))
+    return (t > 0) * cover_of(rho, angle)
+
+
+def craters(n, seed, count, small, large):
+    """Craters on a sphere: how much each point's direction leans (to be added to it before the
+    light is worked out) and how much darker its floor is."""
+    lean = np.zeros_like(n)
+    floor = np.zeros(n.shape[:-1], dtype=np.float32)
+    rows = numbers(seed, count)
+    for u, v, w, q in rows:
+        z = 2 * u - 1
+        a = 2 * np.pi * v
+        c = np.array([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z], dtype=np.float32)
+        if c[2] < -0.3:
+            continue
+        size = small + (large - small) * w ** 3
+        away = n - c
+        d = np.sqrt((away * away).sum(-1))
+        t = d / size
+        near = t < 1.6
+        if not near.any():
+            continue
+        out = away / np.maximum(d, 1e-6)[..., None]
+        # (the bowl leans in to its middle, the rim leans out, and beyond the rim nothing)
+        slope = np.where(t < 0.85, -t * 1.5,
+                         np.where(t < 1.0, 2.2 * (1 - (t - 0.85) / 0.15), -1.2 * np.clip(1.5 - t, 0, 0.5)))
+        lean += out * (slope * near * (0.28 + 0.2 * q))[..., None]
+        floor += smooth(1.0, 0.7, t) * (0.05 + 0.08 * q)
+    return lean, floor
+
+
+# ---------------------------------------------------------------------------------------------
+# A sun
+# ---------------------------------------------------------------------------------------------
+def sun(cv, cx, cy, r, name, dark, bright, seed, spots=(), reach=None, busy=1.0, rays=0.5, crown=0.8):
+    """A sun: darker to its limb, grained, spotted, with tongues of fire at its edge and a corona
+    that thins out to `reach` from its middle. `dark` and `bright` are the places on the ramp `name`
+    of its limb and of its middle."""
+    reach = reach or EDGE - np.hypot(cx, cy)
+    dx, dy = X - cx, Y - cy
+    d = np.sqrt(dx * dx + dy * dy)
+    angle = np.arctan2(dy, dx)
+    # the edge: a low swell and short tongues
+    tongues = np.clip(round_noise(angle, seed + 5, 9.0, 3) - 0.5, 0, 1) * 0.22
+    edge = r * (1 + 0.02 * (round_noise(angle, seed, 3.0) - 0.5) + tongues * busy)
+    cover = np.clip((edge - d) / PX + 0.5, 0, 1)
+    mu = np.sqrt(np.clip(1 - (d / np.maximum(edge, 1e-6)) ** 2, 0, 1))
+    n = unit(np.stack([dx, dy, np.sqrt(np.clip(r * r - d * d, 1e-6, None))], -1))
+    # the corona, behind: streamers that thin with distance
+    out = np.clip((d - r) / (reach - r), 0, 1)
+    stream = 0.55 + rays * 2.2 * (round_noise(angle, seed + 9, 2.2, 3) - 0.45) \
+        + rays * 0.9 * (round_noise(angle, seed + 11, 11.0, 2) - 0.5)
+    glow = np.clip((1 - out) ** 2.4 * (0.5 + stream), 0, 1) * smooth(1.0, 0.9, out) * crown
+    glow = np.where(d < r * 0.98, 1.0, glow)
+    cv.over(ramp(name, dark + (bright - dark) * (0.62 - 0.55 * out)), glow)
+    # the face
+    f1, f2, _ = cells(n * 7.0 * busy + seed, seed + 1)
+    grain = smooth(0.02, 0.22, f2 - f1)
+    wash = fbm(n * 2.2 + seed, seed + 2, 4)
+    face = (0.16 + 0.84 * mu ** 0.55) * (0.8 + 0.2 * grain) + 0.3 * (wash - 0.5)
+    for sx, sy, size in spots:
+        c = unit((sx, sy, np.sqrt(max(0.0, 1 - sx * sx - sy * sy))))
+        away = np.sqrt(((n - c) ** 2).sum(-1)) * (1 + 0.5 * (fbm(n * 9.0, seed + 3, 3) - 0.5))
+        face = face * (1 - 0.45 * smooth(size * 1.7, size * 1.1, away)) * (1 - 0.75 * smooth(size, size * 0.7, away))
+        face = face + 0.12 * smooth(size * 2.6, size * 1.8, away) * smooth(size * 1.6, size * 1.9, away)
+    cv.over(ramp(name, dark + (bright - dark) * np.clip(face, 0, 1)), cover)
+
+
+# ---------------------------------------------------------------------------------------------
+# The seven places
+# ---------------------------------------------------------------------------------------------
+def harbour(cv, seed):
+    """Harbour's gold sun, which the ark lies before: a wide corona in long streamers."""
+    sun(cv, 0.0, 0.0, 0.54, "glow", 0.42, 1.0, seed, spots=((-0.28, 0.2, 0.1), (0.36, -0.3, 0.07), (0.1, 0.42, 0.045)),
+        rays=0.6)
+
+
+def margin(cv, seed):
+    """Margin: a small pale moon, half lit, pocked, with the Vellid copy houses' lanterns strung
+    along its night side."""
+    r, light = 0.8, unit((-0.72, 0.38, 0.4))
+    cover, n = ball(0, 0, r)
+    lean, floor = craters(n, seed, 70, 0.05, 0.33)
+    rough = fbm(n * 5.0 + 3, seed + 1, 5)
+    seas = smooth(0.48, 0.62, fbm(turned(n, 20, 30) * 1.7 + 9, seed + 2, 4))
+    bumped = unit(n + lean + (rough[..., None] - 0.5) * 0.12)
+    lit = daylight(bumped, light, 0.06) * smooth(-0.05, 0.1, dot(n, light))
+    tone = (0.93 - 0.3 * seas - floor + 0.12 * (rough - 0.5)) * (0.1 + 0.9 * lit)
+    cv.over(mix(ramp("vellid", tone), ramp("dust", tone * 0.8), 0.35 * seas * (1 - lit)), cover)
+    # the lanterns: towers with covered walks between them, on the dark side by the terminator
+    night = smooth(0.02, -0.12, dot(n, light)) * cover
+    towers = [(0.3, 0.42), (0.46, 0.2), (0.38, -0.06), (0.55, -0.28), (0.24, -0.38), (0.62, 0.02), (0.12, 0.14),
+              (0.47, 0.5), (0.2, -0.62)]
+    walks = [(0, 1), (1, 2), (2, 3), (2, 4), (1, 5), (0, 6), (0, 7), (4, 8)]
+    lamps = np.zeros((N, N), dtype=np.float32)
+    spill = np.zeros((N, N), dtype=np.float32)
+    for a, b in walks:
+        for k in np.linspace(0.14, 0.86, 6):
+            x, y = towers[a][0] + (towers[b][0] - towers[a][0]) * k, towers[a][1] + (towers[b][1] - towers[a][1]) * k
+            lamps = np.maximum(lamps, spot(x, y, 0.011))
+    for at, (x, y) in enumerate(towers):
+        size = 0.03 if at % 3 == 0 else 0.022
+        lamps = np.maximum(lamps, spot(x, y, size))
+        spill = np.maximum(spill, halo(x, y, size * 4.5, 1.6))
+    cv.light(ramp("glow", 0.55), spill * night * 0.55)
+    cv.over(ramp("glow", 0.72 + 0.28 * halo(0.38, 0.0, 0.9, 1.0)), lamps * night)
+
+
+def lectern(cv, seed):
+    """Lectern: the library-world, banded in cloud, its night side ruled with the lamps of the
+    stacks, and a necklace of archive lanterns round it with one great lantern near."""
+    r, light = 0.6, unit((-0.84, 0.36, 0.2))
+    ring = Ring(0, 0, (0.2, 0.9, 0.36))
+    beads = 26
+
+    def lanterns(front):
+        """The necklace's far half or its near half."""
+        for k in range(beads):
+            x, y, z = ring.point(0.87, 2 * np.pi * (k + 0.35) / beads)
+            if (z > 0) != front or (not front and x * x + y * y < (r + 0.02) ** 2):
+                continue
+            size = 0.03 if k % 4 == 0 else 0.02
+            cv.over(ramp("glow", 0.62), halo(x, y, size * 2.6, 1.5) * 0.8)
+            cv.over(ramp("glow", 0.7), spot(x, y, size))
+            cv.over(ramp("glow", 0.95), spot(x - size * 0.2, y + size * 0.2, size * 0.5))
+
+    lanterns(False)
+    cover, n = ball(0, 0, r)
+    world = turned(n, -24, 18)                      # its own axis leans
+    swirl = fbm(world * (2.2, 2.2, 5.0) + 4, seed, 4) - 0.5
+    lat = world[..., 2] + 0.16 * swirl
+    bands = fbm(np.stack([lat * 5.5, world[..., 0] * 0.5, world[..., 1] * 0.5], -1) + 11, seed + 1, 4)
+    wisps = fbm(world * (2.5, 2.5, 13.0) + 2 * swirl[..., None], seed + 2, 4)
+    lit = daylight(n, light, 0.1)
+    rim = smooth(0.75, 1.0, np.sqrt(np.clip(1 - n[..., 2] ** 2, 0, 1))) * smooth(0.0, 0.5, dot(n, light))
+    tone = (0.5 + 0.55 * (bands - 0.5) + 0.3 * (wisps - 0.5) + 0.25) * (0.09 + 0.91 * lit) + 0.25 * rim * lit
+    tint = smooth(0.45, 0.62, fbm(np.stack([lat * 3.1, lat * 0 + 2, lat * 0 + 5], -1), seed + 3, 3))
+    cv.over(mix(ramp("vellid", tone), ramp("dust", tone * 0.92), 0.5 * tint), cover)
+    # the stacks: lamps in rows along the world's own parallels
+    night = smooth(0.0, -0.22, dot(n, light))
+    rows = world[..., 2] * 13.0
+    along = np.arctan2(world[..., 1], world[..., 0]) * 13.0 / np.pi * np.sqrt(np.clip(1 - world[..., 2] ** 2, 0.05, 1)) * 2.4
+    f_row, f_col = rows - np.floor(rows), along - np.floor(along)
+    lot = _hash(np.floor(rows).astype(np.int64).astype(np.uint32), np.floor(along).astype(np.int64).astype(np.uint32),
+                np.uint32(0), seed + 4)
+    patch = smooth(0.34, 0.5, fbm(world * 2.6 + 6, seed + 5, 3))
+    lamp = (f_row > 0.2) * (f_row < 0.74) * (f_col > 0.16) * (f_col < 0.8) * (lot < 0.3 + 0.62 * patch) * night
+    lamp = lamp * smooth(1.0, 0.86, np.sqrt(np.clip(1 - n[..., 2] ** 2, 0, 1)))
+    cv.light(ramp("glow", 0.5), night * patch * 0.16)
+    cv.over(ramp("glow", 0.56 + 0.4 * lot / 0.92), lamp * cover)
+    lanterns(True)
+    # the great lantern: three lit paper bulbs one on another, ribbed and capped
+    gx, gy = -0.6, 0.47
+    cv.over(ramp("glow", 0.6), halo(gx, gy - 0.02, 0.26, 1.7) * 0.85)
+    for k, (dy, size) in enumerate(((-0.105, 0.07), (0.0, 0.06), (0.09, 0.046))):
+        bx, by = gx, gy + dy
+        body = np.clip((1 - np.sqrt(((X - bx) / size) ** 2 + ((Y - by) / (size * 0.86)) ** 2)) * size / PX + 0.5, 0, 1)
+        off = np.sqrt(((X - bx + size * 0.3) / size) ** 2 + ((Y - by - size * 0.2) / size) ** 2)
+        shade = 0.98 - 0.42 * np.clip(off, 0, 1)
+        cv.over(ramp("glow", shade), body)
+        ribs = np.abs((Y - by) / (size * 0.86)) > 0.8
+        cv.over(ramp("dust", 0.12), body * ribs)
+    cv.over(ramp("dust", 0.1), np.clip((0.012 - np.abs(X - gx)) / PX + 0.5, 0, 1) * (Y > gy + 0.12) * (Y < gy + 0.2))
+    cv.over(ramp("dust", 0.1), (np.abs(X - gx) < 0.04) * (np.abs(Y - gy + 0.172) < 0.012))
+
+
+def anvil(cv, seed):
+    """Anvil: the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom,
+    and fire in the cracks of the crust."""
+    r, light = 0.76, unit((-0.5, 0.56, 0.6))
+    bite_dir = unit((0.74, 0.34, 0.5))
+    bite, bite_r = bite_dir * (r * 1.02), r * 0.47
+    dx, dy = X, Y
+    d2 = dx * dx + dy * dy
+    cover = np.clip((r - np.sqrt(d2)) / PX + 0.5, 0, 1)
+    z = np.sqrt(np.clip(r * r - d2, 1e-6, None))
+    hit = np.stack([dx, dy, z], -1)
+    # the hollow: where the line of sight meets the moon inside the bite, it goes on to the bite's far wall
+    bx, by = dx - bite[0], dy - bite[1]
+    b2 = bx * bx + by * by
+    bz = bite[2] - np.sqrt(np.clip(bite_r ** 2 - b2, 0, None))
+    in_bite = (b2 < bite_r ** 2) & (((hit - bite) ** 2).sum(-1) < bite_r ** 2)
+    wall = np.stack([dx, dy, bz], -1)
+    gone = in_bite & ((wall ** 2).sum(-1) > r * r)        # the line leaves the moon: the bite shows the sky
+    # (the same, with a soft edge, for the cover)
+    edge_in = np.clip((bite_r - np.sqrt(b2)) / PX + 0.5, 0, 1)
+    edge_out = np.clip((np.sqrt((wall ** 2).sum(-1)) - r) / PX * 0.5 + 0.5, 0, 1)
+    cover = cover * (1 - np.where(in_bite | (edge_in > 0) & (z < bz + 0.02), edge_in * edge_out, 0) * (bz < z + 0.02))
+    cover = np.where(gone, 0, cover)
+    at = np.where(in_bite[..., None], wall, hit)
+    n = np.where(in_bite[..., None], unit(bite - wall), unit(hit))
+    sphere_n = unit(at)
+    floor_at = bite_dir * (r * 1.02 - bite_r)                # the hollow's deepest point
+    heat_d = np.sqrt(((at - floor_at) ** 2).sum(-1))
+    # the fire's glow in the sky where the bite is open, behind everything
+    cv.over(ramp("glow", 0.5), halo(bite[0] * 0.86, bite[1] * 0.86, bite_r * 1.25, 1.6) * 0.8)
+    # the crust
+    rough = fbm(sphere_n * 4.5 + 2, seed, 5)
+    plates_1, plates_2, plate = cells(sphere_n * 3.1 + 5, seed + 1)
+    seam = plates_2 - plates_1
+    lean, floor = craters(sphere_n, seed + 2, 34, 0.05, 0.26)
+    bumped = unit(n + np.where(in_bite[..., None], 0, lean) + (rough[..., None] - 0.5) * 0.3)
+    lit = daylight(bumped, light, 0.08) * smooth(-0.06, 0.1, dot(n, light))
+    # (the hollow is shaded by its own lip)
+    lit = lit * np.where(in_bite, smooth(-0.1, 0.5, dot(unit(at - floor_at), light)), 1)
+    near = np.clip(1 - heat_d / (r * 1.45), 0, 1)
+    tone = (0.72 + 0.3 * (rough - 0.5) + 0.22 * (plate - 0.5) - floor - 0.3 * in_bite) * (0.07 + 0.93 * lit)
+    rock = mix(ramp("grey", tone * 0.9), ramp("orrow", tone * 0.75), 0.12 + 0.3 * plate + 0.3 * near)
+    cv.over(rock, cover)
+    # fire: in the seams of the crust, hotter towards the hollow, and the forge at its bottom
+    width = 0.012 + 0.07 * near ** 2
+    crack = smooth(width, width * 0.35, seam) * smooth(0.08, 0.3, near) * (1 - in_bite)
+    crack = crack * smooth(0.42, 0.62, fbm(sphere_n * 2.3 + 8, seed + 3, 3) + 0.5 * near)
+    glow_in = smooth(width * 2.5, 0, seam) * smooth(0.1, 0.5, near) * (1 - in_bite) * 0.25
+    cv.light(ramp("glow", 0.45), glow_in)
+    cv.over(ramp("glow", 0.42 + 0.5 * near * smooth(width, 0, seam)), crack * cover)
+    forge = np.clip(1 - heat_d / (bite_r * 1.25), 0, 1) * in_bite
+    rills = fbm(at * 14.0, seed + 4, 3)
+    cv.over(ramp("glow", 0.2 + 0.82 * forge ** 1.5 + 0.2 * (rills - 0.5)),
+            smooth(0.05, 0.45, forge + 0.3 * (rills - 0.5)) * cover)
+    # forge-lights round the hollow's lip
+    for k, (u, v, w, q) in enumerate(numbers(seed + 6, 14)):
+        a = 2 * np.pi * (k + u * 0.6) / 14
+        side = unit(np.cross(bite_dir, (0, 0, 1)))
+        up = np.cross(bite_dir, side)
+        p = unit(bite_dir * np.cos(0.52 + 0.1 * v) + (side * np.cos(a) + up * np.sin(a)) * np.sin(0.52 + 0.1 * v)) * r
+        if p[2] < 0.12:
+            continue
+        cv.over(ramp("glow", 0.6), halo(p[0], p[1], 0.05, 1.5) * 0.7 * cover)
+        cv.over(ramp("glow", 0.9), spot(p[0], p[1], 0.012 + 0.006 * w) * cover)
+
+
+def slag(cv, seed):
+    """Slag: the Orrow's ore ground, a small scorched world with slag still running in its seams and
+    old ice at one pole, before its dull red sun."""
+    sx, sy, sr = -0.2, 0.14, 0.5
+    sun(cv, sx, sy, sr, "glow", 0.1, 0.5, seed, busy=1.3, rays=0.35, crown=0.75, reach=0.74,
+        spots=((-0.3, -0.25, 0.16), (0.3, 0.32, 0.13), (-0.12, 0.45, 0.08), (0.45, -0.2, 0.1), (0.02, -0.02, 0.07),
+               (-0.55, 0.2, 0.07)))
+    wx, wy, r = 0.5, -0.44, 0.27
+    light = unit((sx - wx, sy - wy, -0.38))                 # the sun is beyond it: a crescent
+    cover, n = ball(wx, wy, r)
+    rough = fbm(n * 3.6 + 1, seed + 20, 5)
+    f1, f2, plate = cells(n * 3.4 + 2, seed + 21)
+    lit = daylight(unit(n + (rough[..., None] - 0.5) * 0.35), light, 0.1)
+    cap = smooth(0.6, 0.72, dot(n, unit((-0.3, 0.8, 0.5))) + 0.12 * (rough - 0.5))
+    tone = (0.5 + 0.3 * (rough - 0.5) + 0.15 * (plate - 0.5)) * (0.1 + 0.9 * lit)
+    ground = mix(ramp("grey", tone * 0.8), ramp("orrow", tone * 0.75), 0.6)
+    ground = mix(ground, ramp("ice", (0.62 + 0.3 * rough) * (0.1 + 0.9 * lit)), cap)
+    cv.over(ground, cover)
+    hot = smooth(0.4, 0.62, fbm(n * 1.9 + 7, seed + 22, 3)) * (1 - cap)
+    seam = smooth(0.085, 0.03, f2 - f1) * hot
+    cv.light(ramp("glow", 0.4), smooth(0.2, 0.0, f2 - f1) * hot * 0.35)
+    cv.over(ramp("glow", 0.45 + 0.4 * smooth(0.06, 0.0, f2 - f1)), seam * cover)
+
+
+def shepherd(cv, seed):
+    """Shepherd: no world, but a comet held in a Sesh riding-ring: three hoops with lamps round the
+    outer one, and the comet's tails going off across the sky."""
+    cx, cy, r = -0.36, -0.3, 0.21
+    light = unit((-0.62, -0.5, 0.6))                        # the green sun is down and to the left
+    away = unit((0.78, 0.62))
+    u = (X - cx) * away[0] + (Y - cy) * away[1]             # along the tail
+    v = -(X - cx) * away[1] + (Y - cy) * away[0]            # across it
+    inside = smooth(EDGE, EDGE - 0.1, RR)
+    # the dust tail: wide, bending, in streaks
+    bend = v - 0.3 * u * u
+    wide = 0.13 + 0.3 * np.clip(u, 0, 2)
+    streak = fbm(np.stack([bend / wide * 2.6, u * 0.7, u * 0 + 3], -1), seed, 4)
+    dust = np.exp(-(bend / wide) ** 2 * 2.2) * smooth(-0.05, 0.12, u) * np.clip(1 - u / 1.75, 0, 1) ** 0.9
+    dust = np.clip(dust * (0.6 + 1.5 * streak), 0, 1) * inside
+    cv.over(mix(ramp("sesh", 0.62 + 0.3 * dust), ramp("ice", 0.9), smooth(0.5, 1.0, dust)), dust * 0.9)
+    # the thin straight tail, a little off the other
+    turn = np.radians(-13)
+    u2, v2 = u * np.cos(turn) - v * np.sin(turn), u * np.sin(turn) + v * np.cos(turn)
+    gas = np.exp(-(v2 / (0.018 + 0.035 * np.clip(u2, 0, 2))) ** 2) * smooth(0.0, 0.1, u2) * np.clip(1 - u2 / 1.5, 0, 1)
+    cv.over(ramp("signal", 0.6 + 0.4 * gas), gas * 0.85 * inside)
+    # the coma
+    cv.over(mix(ramp("sesh", 0.8), ramp("ice", 1.0), halo(cx, cy, 0.3, 1.0)[..., None]), halo(cx, cy, 0.4, 2.2) * 0.95)
+    # the hoops' far halves, the comet, the hoops' near halves
+    hoops = [(Ring(cx, cy, (0.5, 0.78, 0.38)), 0.3, "paint"), (Ring(cx, cy, (-0.42, 0.8, 0.42)), 0.4, "paint"),
+             (Ring(cx, cy, (0.16, 0.9, 0.4)), 0.5, "paint")]
+
+    def draw_hoops(front):
+        for at, (ring, radius, name) in enumerate(hoops):
+            half = (ring.z > 0) == front
+            band = ring.hoop(radius, 0.024) * half * (ring.seen(r) if not front else 1)
+            shade = 0.5 + 0.4 * np.cos(ring.angle - 2.3) * (1 if front else 0.6)
+            cv.over(ramp(name, np.clip(shade, 0.22, 0.95)), band)
+            if at == 2:
+                for k in range(14):
+                    x, y, z = ring.point(radius, 2 * np.pi * (k + 0.5) / 14)
+                    x, y = x + cx, y + cy
+                    if (z > 0) != front or (not front and (x - cx) ** 2 + (y - cy) ** 2 < r * r):
+                        continue
+                    cv.over(ramp("glow", 0.62), halo(x, y, 0.06, 1.6) * 0.75)
+                    cv.over(ramp("glow", 0.72), spot(x, y, 0.021))
+                    cv.over(ramp("glow", 0.97), spot(x, y, 0.011))
+
+    draw_hoops(False)
+    # the comet: a lump of ice, not a ball
+    angle = np.arctan2(Y - cy, X - cx)
+    lump = r * (0.8 + 0.5 * (round_noise(angle, seed + 3, 1.3, 3) - 0.3)) * (1 + 0.16 * np.cos(2 * (angle - 0.5)))
+    d = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2)
+    cover = np.clip((lump - d) / PX + 0.5, 0, 1)
+    n = unit(np.stack([X - cx, Y - cy, np.sqrt(np.clip(lump ** 2 - d * d, 1e-6, None))], -1))
+    rough = fbm(n * 3.2 + 4, seed + 4, 5)
+    f1, f2, facet = cells(n * 2.6 + 1, seed + 5)
+    lean, floor = craters(n, seed + 6, 9, 0.12, 0.34)
+    lit = daylight(unit(n + lean + (rough[..., None] - 0.5) * 0.5 + (facet[..., None] - 0.5) * 0.25), light, 0.1)
+    tone = (0.9 + 0.3 * (rough - 0.5) + 0.3 * (facet - 0.5) - floor) * (0.12 + 0.88 * lit)
+    cv.over(mix(ramp("ice", tone), ramp("sesh", tone * 0.9), 0.3 * (1 - lit)), cover)
+    draw_hoops(True)
+
+
+def lowwater(cv, seed):
+    """Lowwater: a world of cracked ice with a broken ring, bergs of free ice by it, and nothing built."""
+    r, light = 0.5, unit((0.66, 0.4, 0.5))
+    ring = Ring(0, 0, (-0.3, 0.88, 0.34))
+    inner, outer = 0.66, 0.955
+
+    def ring_cover(rho, angle):
+        """The ring: bands, and whole arcs of it gone."""
+        k = (rho - inner) / (outer - inner)
+        bands = 0.5 + 0.5 * fbm(np.stack([k * 5.0, k * 0 + 1, k * 0 + 2], -1), seed + 1, 3)
+        bands = bands * (1 - 0.85 * smooth(0.06, 0.0, np.abs(k - 0.58)))         # a gap in it
+        arcs = 0.12 + round_noise(angle, seed + 2, 1.1, 3, at=1.0)
+        arcs = arcs + 0.1 * (round_noise(angle + k * 0.5, seed + 3, 14.0, 2) - 0.5)
+        broken = smooth(0.4, 0.44, arcs)
+        clumps = 0.7 + 0.6 * fbm(np.stack([np.cos(angle) * rho * 16, np.sin(angle) * rho * 16, k * 9], -1), seed + 4, 3)
+        return smooth(0.3, 0.42, bands * clumps) * broken * smooth(0.0, 0.05, k) * smooth(1.0, 0.95, k)
+
+    def draw_ring(front):
+        half = (ring.z > 0) == front
+        cover = ring_cover(ring.rho, ring.angle) * half * (ring.seen(r) if not front else 1)
+        k = (ring.rho - inner) / (outer - inner)
+        round_it = np.stack([np.cos(ring.angle) * ring.rho * 30, np.sin(ring.angle) * ring.rho * 30, k * 4], -1)
+        grain = fbm(round_it, seed + 5, 2)
+        tone = (0.55 + 0.4 * grain + 0.15 * np.cos(ring.angle - 0.6)) * (1 - 0.8 * ring.shaded(r, light))
+        cv.over(mix(ramp("ice", tone), ramp("warden", tone * 0.9), 0.3), cover)
+
+    draw_ring(False)
+    cover, n = ball(0, 0, r)
+    world = turned(n, 14, -20)
+    f1, f2, plate = cells(world * 3.3 + 3, seed + 6)
+    g1, g2, _ = cells(world * 8.5 + 1, seed + 7)
+    rough = fbm(world * 4.0 + 5, seed + 8, 5)
+    lit = daylight(unit(n + (rough[..., None] - 0.5) * 0.22 + (plate[..., None] - 0.5) * 0.1), light, 0.1)
+    lit = lit * (1 - 0.7 * ring_shadow(n, r, ring, light, ring_cover))
+    crack = np.maximum(smooth(0.075, 0.02, f2 - f1), 0.55 * smooth(0.05, 0.01, g2 - g1) * smooth(0.4, 0.6, rough))
+    tone = (0.78 + 0.2 * (rough - 0.5) + 0.16 * (plate - 0.5)) * (1 - 0.62 * crack)
+    rim = smooth(0.8, 1.0, np.sqrt(np.clip(1 - n[..., 2] ** 2, 0, 1))) * lit
+    tone = tone * (0.1 + 0.9 * lit) + 0.2 * rim
+    ice = mix(ramp("ice", tone), ramp("warden", tone * 0.95), 0.25 + 0.5 * crack)
+    cv.over(mix(ice, ramp("steel", tone), 0.25 * (1 - lit)), cover)
+    draw_ring(True)
+    # five bergs: shards with a lit and a shaded face
+    for (x, y, size, lean_by) in ((-0.62, 0.52, 0.085, 0.3), (0.5, 0.6, 0.06, -0.4), (0.7, -0.36, 0.05, 0.2),
+                                  (-0.42, -0.66, 0.07, -0.2), (-0.8, -0.08, 0.04, 0.5)):
+        px, py = X - x, Y - y
+        px, py = px * np.cos(lean_by) - py * np.sin(lean_by), px * np.sin(lean_by) + py * np.cos(lean_by)
+        tall = np.where(py > 0, 1.6, 0.9) * size
+        shard = np.clip((1 - np.abs(px) / (size * 0.62) - np.abs(py) / tall) * size / PX + 0.5, 0, 1)
+        face = np.where(px * np.cos(lean_by) * light[0] > 0, 0.95, 0.5) - 0.2 * (py < 0)
+        cv.over(mix(ramp("ice", face), ramp("warden", face), 0.2), shard)
+
+
+MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anvil, "slag": slag,
+          "shepherd": shepherd, "lowwater": lowwater}
+
+
+# ---------------------------------------------------------------------------------------------
+# Onto the palette
+# ---------------------------------------------------------------------------------------------
+def pattern(h, w):
+    """The ordered pattern's thresholds, 0 to 1, in cells of CELL pixels."""
+    t = np.kron(Q.BAYER8, np.ones((CELL, CELL), dtype=np.float32))
+    return ((np.tile(t, (h // t.shape[0] + 1, w // t.shape[1] + 1))[:h, :w]) + 0.5) / 64.0
+
+
+def indexed(name):
+    """A body as palette entries, SIZE x SIZE: entry 0 where there is none."""
+    cv = Canvas()
+    MAKERS[name](cv, SEEDS[name])
+    c = cv.c.reshape(SIZE, OVER, SIZE, OVER, 3).mean(axis=(1, 3))
+    a = cv.a.reshape(SIZE, OVER, SIZE, OVER).mean(axis=(1, 3))
+    rgb = c / np.maximum(a, 1e-4)[..., None]
+    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, RAMPS[name]), dither=0.03, p=P, cell=CELL)
+    # (a soft thing is drawn as a pattern; the last of it is left out, so that no lone points lie far off)
+    drawn = (a > pattern(SIZE, SIZE)) & (a > 0.06)
+    half = (np.arange(SIZE) + 0.5) / SIZE * 2 - 1
+    drawn &= np.sqrt(half[None, :] ** 2 + half[:, None] ** 2) < EDGE
+    idx[~drawn] = 0
+    return idx
+
+
+def disc(picture, radius, fade=16):
+    """The picture as the cockpit's disc of `radius` shows it: (2 x radius + 1) square, entry 0
+    where nothing is drawn. `fade` is 1 to 16, the cockpit's ordered fade (16: all of it)."""
+    mask = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+    side = min(picture.shape)
+    wide = 2 * radius + 1
+    out = np.zeros((wide, wide), dtype=np.uint8)
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dx * dx + dy * dy > radius * radius or mask[((dy + radius) & 3) * 4 + ((dx + radius) & 3)] >= fade:
+                continue
+            out[dy + radius, dx + radius] = picture[(dy + radius) * side // wide, (dx + radius) * side // wide]
+    return out
+
+
+def sheet(game, path):
+    """A contact sheet: each body as the disc shows it at rest (radius 83), half faded, and at the
+    radii it passes through on the way in, down to the speck (radius 2), over a dark sky."""
+    from PIL import Image
+    radii = (83, 83, 48, 24, 12, 6, 2)
+    fades = (16, 8, 16, 16, 16, 16, 16)
+    cell_w, gap = 2 * 83 + 1 + 12, 10
+    rows = [gap + sum(2 * r + 1 + gap for r in radii[:k]) for k in range(len(radii))]
+    high = rows[-1] + 2 * radii[-1] + 1 + gap
+    sky = np.zeros((high, cell_w * len(PLACES), 3), dtype=np.uint8)
+    sky[...] = (5, 6, 14)
+    stars = numbers(5, 900)
+    for u, v, w, _ in stars:
+        sky[int(v * (high - 1)), int(u * (sky.shape[1] - 1))] = (60 + int(150 * w),) * 3
+    for at, name in enumerate(PLACES):
+        picture = Q.read_indexed(os.path.join(game, "pictures", "bodies", name + ".png"))
+        for row, radius, fade in zip(rows, radii, fades):
+            d = disc(picture, radius, fade)
+            x = at * cell_w + (cell_w - d.shape[1]) // 2
+            part = sky[row:row + d.shape[0], x:x + d.shape[1]]
+            part[d != 0] = Q.to_rgb(d)[d != 0]
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    Image.fromarray(sky).save(path)
+
+
+def main():
+    args = sys.argv[1:]
+    out = None
+    if "--sheet" in args:
+        at = args.index("--sheet")
+        out = args[at + 1]
+        del args[at:at + 2]
+    game = args[0]
+    for name in args[1:] or PLACES:
+        Q.write_indexed(os.path.join(game, "pictures", "bodies", name + ".png"), indexed(name), P)
+        print(name)
+    if out:
+        sheet(game, out)
+        print(out)
+
+
+if __name__ == "__main__":
+    main()

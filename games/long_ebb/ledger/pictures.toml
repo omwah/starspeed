@@ -129,6 +129,69 @@ sha256 = "c51b27a1c407214c5b65211bb5c50e5d3854d53b26f32e69cf8ad8973e503432"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/bodies/harbour.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . harbour"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 101
+sha256 = "d00613e71e11e174702287e5a5263b583d9b8203be3456d80ea5b96340b50f53"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/margin.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . margin"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 138
+sha256 = "539a825d777f0e61b1ecb67e33ebab068bf315e2f01982d4884d25f436304218"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/lectern.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . lectern"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 175
+sha256 = "50f3f24d880d776d5ecca0748bf1653309932199a7f02e9d647e48d845ba4727"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/anvil.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . anvil"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 212
+sha256 = "6cad998248d7cb174440a75aaa86244af07bfae1b762318aa84e1214cbbe1a6a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/slag.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . slag"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 249
+sha256 = "26f756007ef7abcad7580cc1a13a4e89b20a8c9a9106ec6bbcdea4437f8e40bf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/shepherd.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . shepherd"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 286
+sha256 = "41b129abc4f0be778596c1617e2da3e09ac8b5e382117454a6f0fdc94dfbb78a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/lowwater.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . lowwater"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 323
+sha256 = "341d5d309200a3f87c9495417f2b94ce752c6165f51e6db24d854d6dc519e359"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/chart_table.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."

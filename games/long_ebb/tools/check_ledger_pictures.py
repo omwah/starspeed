@@ -4,13 +4,18 @@
 
     check_ledger_pictures.py --systems       (only the system page's seven pictures)
 
+    check_ledger_pictures.py --bodies        (only the seven far-off bodies of the cockpit's window)
+
 For each ledger: every file it lists must be there with the SHA-256 it gives, and every file in
 the directories the ledger names (`directories`) must be listed. With the pictures' ledger, and
 alone with --systems, the seven pictures of the system page (pictures/systems/<place>.png) are
 also read: each must be there, 864 x 552, 8 bits to a pixel on the shared palette, and name only
 the palette's steady colours (not the clear entry, the cycled runs, the unused entries or the
-toolkit's). Fails, naming each fault; with --systems, ends with status 77 when the pictures are
-Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
+toolkit's). So are the seven far-off bodies the cockpit shows as a disc (pictures/bodies/<place>.png),
+alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
+and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
+four sides (the disc shows nothing else). Fails, naming each fault; with --systems or --bodies, ends
+with status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
 import glob
 import hashlib
@@ -26,6 +31,7 @@ import tomllib
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 SYSTEM_SIZE = (864, 552)
+BODY_SIZE = (334, 334)
 POINTER = b"version https://git-lfs"
 
 
@@ -81,6 +87,18 @@ def read_indexed(data):
 
 def check_systems():
     """The system page's pictures: (how many were read, the faults, whether any is an unfetched pointer)."""
+    return check_places("systems", SYSTEM_SIZE, False)
+
+
+def check_bodies():
+    """The far-off bodies' pictures: the same three."""
+    return check_places("bodies", BODY_SIZE, True)
+
+
+def check_places(folder, size, clear):
+    """The pictures of one folder, one to a place: of `size`, on the shared palette, naming only its
+    steady colours; with `clear`, the clear entry too, where nothing is: all round the circle that
+    touches the picture's sides, and not everywhere."""
     with open(os.path.join(GAME, "tools", "palette.json")) as f:
         pal = json.load(f)
     steady = set()
@@ -90,7 +108,7 @@ def check_systems():
     shared = bytes(v for c in pal["colours"] for v in c)
     faults, pointers = [], False
     for place in SYSTEMS:
-        path = "pictures/systems/%s.png" % place
+        path = "pictures/%s/%s.png" % (folder, place)
         full = os.path.join(GAME, path)
         if not os.path.isfile(full):
             faults.append("%s: missing" % path)
@@ -106,16 +124,25 @@ def check_systems():
             faults.append("%s: %s" % (path, got))
             continue
         width, height, plte, rows = got
-        if (width, height) != SYSTEM_SIZE:
-            faults.append("%s: %d x %d, not %d x %d" % ((path, width, height) + SYSTEM_SIZE))
+        if (width, height) != size:
+            faults.append("%s: %d x %d, not %d x %d" % ((path, width, height) + size))
         if plte != shared:
             faults.append("%s: its palette is not the shared palette" % path)
         used = set()
         for row in rows:
             used.update(row)
-        stray = sorted(used - steady)
+        stray = sorted(used - steady - ({pal["clear"]} if clear else set()))
         if stray:
             faults.append("%s: names entries that are not the palette's steady colours: %s" % (path, stray[:12]))
+        if clear:
+            # (twice the distance from the middle, in half pixels, against the picture's width)
+            outside = sum(1 for y, row in enumerate(rows) for x, entry in enumerate(row)
+                          if entry != pal["clear"] and (2 * x + 1 - width) ** 2 + (2 * y + 1 - height) ** 2 > width * width)
+            if outside:
+                faults.append("%s: %d pixels are drawn outside the disc" % (path, outside))
+            drawn = sum(1 for row in rows for entry in row if entry != pal["clear"])
+            if drawn * 20 < width * height:
+                faults.append("%s: hardly anything is drawn in it" % path)
     return len(SYSTEMS), faults, pointers
 
 
@@ -149,7 +176,7 @@ def check(area):
                 if rel not in listed:
                     faults.append("%s: in a ledger directory but not listed" % rel)
     if area == "pictures":
-        faults += check_systems()[1]
+        faults += check_systems()[1] + check_bodies()[1]
     return len(listed), faults
 
 
@@ -159,6 +186,12 @@ def main():
         for fault in faults:
             print("systems: %s" % fault)
         print("systems: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 864 x 552 on the palette"))
+        sys.exit(77 if pointers else 1 if faults else 0)
+    if sys.argv[1:] == ["--bodies"]:
+        count, faults, pointers = check_bodies()
+        for fault in faults:
+            print("bodies: %s" % fault)
+        print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 334 x 334 on the palette"))
         sys.exit(77 if pointers else 1 if faults else 0)
     areas = sys.argv[1:] or sorted(os.path.splitext(os.path.basename(p))[0]
                                    for p in glob.glob(os.path.join(GAME, "ledger", "*.toml")))

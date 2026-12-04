@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "6d0c5fff6323dedacd3f00efa27e92e45de2408d794ebebb8967cfe96ff5dcd3"
+sha256 = "b140050d504ead0756c5a540e964daa74db1e12cc8bbabe3fe7ac126f14be89e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -109,7 +109,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "9b4f6318f79418ce23e2417f601639489e1aab987229cf78733c7f6ce26b2eca"
+sha256 = "a2145184af22eb72c472ec9109d7df4e68aa3692b2c2e02d0ceb6001437b29bd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -383,7 +383,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "2aa7e7c752085528a1f7d6731a202e1b0530101888ed2388f250512aadd1d1e3"
+sha256 = "5b46b3dbdb0155054167ccbdf766fd2f2d7f0d98cf3e310e443c6f6836934b0a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -641,6 +641,69 @@ licence = "CC0-1.0"
 path = "numbers.lua"
 generator = "hand-written"
 sha256 = "74d0f2d063a2c016b31943362002e0b758b4a027729030804a7dbabd7cd81d9f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/anvil.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . anvil"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 212
+sha256 = "6cad998248d7cb174440a75aaa86244af07bfae1b762318aa84e1214cbbe1a6a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/harbour.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . harbour"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 101
+sha256 = "d00613e71e11e174702287e5a5263b583d9b8203be3456d80ea5b96340b50f53"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/lectern.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . lectern"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 175
+sha256 = "50f3f24d880d776d5ecca0748bf1653309932199a7f02e9d647e48d845ba4727"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/lowwater.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . lowwater"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 323
+sha256 = "341d5d309200a3f87c9495417f2b94ce752c6165f51e6db24d854d6dc519e359"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/margin.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . margin"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 138
+sha256 = "539a825d777f0e61b1ecb67e33ebab068bf315e2f01982d4884d25f436304218"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/shepherd.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . shepherd"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 286
+sha256 = "41b129abc4f0be778596c1617e2da3e09ac8b5e382117454a6f0fdc94dfbb78a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/slag.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . slag"
+inputs = ["tools/quantise.py", "tools/palette.json"]
+seed = 249
+sha256 = "26f756007ef7abcad7580cc1a13a4e89b20a8c9a9106ec6bbcdea4437f8e40bf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1290,6 +1353,12 @@ sha256 = "95de2319d2ac8cbb7f6b5bf7cec9f657cd3c20bdf9898cbbf6ee359b4af5ead7"
 licence = "MIT"
 
 [[file]]
+path = "tools/bodies.py"
+generator = "hand-written"
+sha256 = "04c5f26a18024e8de1e78c12d464ec43d8d5de731ef346735a389c5f39c17d44"
+licence = "MIT"
+
+[[file]]
 path = "tools/box_coverage.py"
 generator = "hand-written"
 sha256 = "960814ba08f3ebf60eb3c0a317b7c3324bbf9566bc1544c79f728a3033c1fa6f"
@@ -1328,7 +1397,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_ledger_pictures.py"
 generator = "hand-written"
-sha256 = "21edfe0dbf85a83bf032c1c0f6f57770145fffa0850865a4cd7cb304f0fd2f22"
+sha256 = "338041ffe8017c359261c8392a00d909c902445e8cedd2a6854f92c8dee7514f"
 licence = "MIT"
 
 [[file]]
@@ -1485,7 +1554,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "c6a6a55b519267c1561f3208b6e676f034cb96b696bb13b417623c92ffd64482"
+sha256 = "a6d72af0f2c19022ee81eba3062ac152c7ec92443698ece24b8cfd0607335bd8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1497,7 +1566,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "671a32777cf765d45df8706e476de84201e498bb17c3077cbd98a8d8c9699db8"
+sha256 = "4e7cefd858f02c85a40ce605d13b13f44e851cce93f903e2cfc814381b6685ad"
 licence = "MIT"
 
 [[file]]
@@ -1521,7 +1590,7 @@ licence = "MIT"
 [[file]]
 path = "tools/quantise.py"
 generator = "hand-written"
-sha256 = "70b7addd85ead445f632e1448810e4c938b33d8a9ee84af23c02f8bbbc4922b0"
+sha256 = "9a1fba7d7c41f85c12bf1b1fa040e3918634cdde8b79a56b3b6d5609acdfbae2"
 licence = "MIT"
 
 [[file]]

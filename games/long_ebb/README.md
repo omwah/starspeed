@@ -24,7 +24,7 @@ a click chooses it and a second click (or Enter) flies there. The arrow keys (or
 
 The journey is the cockpit: the drive spins up (the stars streak only at light speed, between systems; at the ship's
 own speed they hardly move), and at the destination the ship comes out of the drive with the far-off planet of the system
-(its picture as a disc, `content/cockpit.json` `scenery`) growing in the window and the people's ships in sight. No page
+(its picture in `pictures/bodies` as a disc, `content/cockpit.json` `scenery`) growing in the window and the people's ships in sight. No page
 opens. The probe key (`P`) launches a hail probe, which costs no buoy and brings up the page of the system
 (`layouts/system_view.json`, words in `content/screen_words.json`): who holds it, what kind of place it is and where,
 and a menu to talk, mine or leave. A second probe at the same place scans it, and only then are its deposits shown and
