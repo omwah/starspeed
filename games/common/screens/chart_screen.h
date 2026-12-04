@@ -63,7 +63,7 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         std::string fuel_required, fuel_onboard; ///< what stands before the two fuel numbers
         std::string distance =
-            "Distance: "; ///< what stands before the distance, in the tip of a roaming pointer
+            "Distance: "; ///< what stands before the distance in the bar of a roaming pointer's map
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -88,8 +88,9 @@ public:
     /// The system the roaming pointer is over (its index among the chart's systems), if any is in
     /// reach.
     std::optional<std::size_t> hovered() const { return hover_; }
-    /// The tip the roaming pointer shows over the system it is on (empty when it is on none).
-    std::string tip() const;
+    /// What the bar of a map with a roaming pointer says of the chosen system: its name and how far
+    /// it is from the ship (empty when the chart has no systems).
+    std::string chosen_line() const;
 
     /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
     /// system on arrival), or null with a `refusal` (shown in the bar) when the ship cannot go, or
@@ -164,8 +165,8 @@ private:
     void step_system(int direction);
     state current_state() const;
     int cost_of_selected() const;
-    /// The roaming pointer: marks the system nearest it, and a click chooses it or, on the chosen
-    /// one, goes.
+    /// The roaming pointer: marks the system nearest it and, as the pointer moves, chooses it (no
+    /// click is needed); a click on the chosen system goes.
     /// @return true when the pointer's click asks to go.
     bool roam(const input::input_state& in);
     void draw_pointer(screen_context& ctx);
@@ -201,6 +202,7 @@ private:
     int status_ticks_ = 0;
     std::optional<std::size_t> hover_;  ///< the system the roaming pointer is over
     int pointer_x_ = 0, pointer_y_ = 0; ///< where the roaming pointer is, in the chart's units
+    bool pointer_seen_ = false;         ///< whether the roaming pointer has been seen yet
     int motion_x_ = 0, motion_y_ = 0; ///< how far the pointer has moved since the last time round the loop
     // What the keys asked for since the last time round the loop.
     struct wants {

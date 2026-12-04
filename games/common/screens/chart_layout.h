@@ -139,8 +139,8 @@ struct chart_layout {
         std::optional<name_marks> names;
         std::optional<int> title_colour, help_colour;
         /// A pointer that roams the whole map: the system nearest it, within `reach` units of the
-        /// view, is marked and described by a tip; a click chooses it and a click on the chosen
-        /// one goes. The pointer is drawn as a cross `size` units each way, in `colour` (the
+        /// view, is marked and chosen as the pointer moves onto it; a click on the chosen one
+        /// goes. The pointer is drawn as a cross `size` units each way, in `colour` (the
         /// screen's highlight colour where it is left out). A map without it chooses by keys only.
         struct free_pointer {
             std::optional<int> colour;

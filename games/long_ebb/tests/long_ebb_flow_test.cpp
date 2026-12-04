@@ -65,7 +65,7 @@ void over_system(play& game, int index) {
 
 } // namespace
 
-TEST(long_ebb_flow, the_chart_has_a_free_pointer_that_marks_and_describes_the_system_under_it) {
+TEST(long_ebb_flow, the_chart_has_a_free_pointer_that_chooses_the_system_under_it_at_once) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_pointer");
     ASSERT_TRUE(game.begin());
@@ -73,39 +73,41 @@ TEST(long_ebb_flow, the_chart_has_a_free_pointer_that_marks_and_describes_the_sy
     ASSERT_NE(map, nullptr);
     EXPECT_TRUE(map->roams()) << "the pointer roams the whole of the map";
     EXPECT_FALSE(map->captures_mouse()) << "the pointer is free, not steering the view";
-    // Nowhere near a system, nothing is marked and there is no tip.
+    // Nowhere near a system, nothing is marked.
     point_at(game, 1700, 1000);
     EXPECT_FALSE(map->hovered());
-    EXPECT_TRUE(map->tip().empty());
-    // Over each system in turn it is marked, and the tip gives its name, how far it is and what the
-    // journey takes in fuel.
+    // Over each system in turn it is marked and chosen, without a click, and the bar gives its
+    // name and how far it is.
     for (int index = 1; index < 7; ++index) {
         over_system(game, index);
         ASSERT_TRUE(map->hovered()) << index;
         EXPECT_EQ(map->hovered().value(), static_cast<std::size_t>(index));
-        const auto tip = map->tip();
-        EXPECT_NE(tip.find(game.info(index).name), std::string::npos) << tip;
-        EXPECT_NE(tip.find("Distance: "), std::string::npos) << tip;
-        EXPECT_NE(tip.find("Fuel to cross: "), std::string::npos) << tip;
+        EXPECT_EQ(map->selected(), game.system(index)) << "the pointer chose it";
+        EXPECT_EQ(game.walk->screen_name(), "chart") << "and did not go";
+        const auto line = map->chosen_line();
+        EXPECT_NE(line.find(game.info(index).name), std::string::npos) << line;
+        EXPECT_NE(line.find("Distance: "), std::string::npos) << line;
     }
+    // The pointer over no system leaves the choice as it was, and no tip is drawn beside it.
+    const auto last = map->selected();
+    point_at(game, 1700, 1000);
+    EXPECT_FALSE(map->hovered());
+    EXPECT_EQ(map->selected(), last);
     over_system(game, 3);
     keep(game.walk->picture(), "chart_pointer_hover");
 }
 
-TEST(long_ebb_flow, a_click_chooses_the_system_under_the_pointer_and_a_second_click_goes) {
+TEST(long_ebb_flow, a_click_on_the_chosen_system_goes_and_a_click_away_from_every_system_does_not) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_click");
     ASSERT_TRUE(game.begin());
     auto* const map = chart_of(game);
     ASSERT_NE(map, nullptr);
-    over_system(game, 2);
     const auto before = map->selected();
+    over_system(game, 2);
     ASSERT_NE(before, game.system(2));
-    // (The pointer alone chooses nothing.)
-    EXPECT_EQ(map->selected(), before);
-    click(game);
-    EXPECT_EQ(map->selected(), game.system(2)) << "a click chooses it";
-    EXPECT_EQ(game.walk->screen_name(), "chart") << "and does not go";
+    EXPECT_EQ(map->selected(), game.system(2)) << "the pointer alone chooses it";
+    EXPECT_EQ(game.walk->screen_name(), "chart");
     keep(game.walk->picture(), "chart_pointer_chosen");
     // A click away from every system changes nothing.
     point_at(game, 1700, 1000);
@@ -113,11 +115,27 @@ TEST(long_ebb_flow, a_click_chooses_the_system_under_the_pointer_and_a_second_cl
     click(game);
     EXPECT_EQ(map->selected(), game.system(2));
     EXPECT_EQ(game.walk->screen_name(), "chart");
-    // A second click on the chosen system sets out.
+    // The pointer, moved onto the chosen system again, rests on it, and a click goes.
     over_system(game, 2);
     click(game);
-    EXPECT_NE(game.walk->screen_name(), "chart") << "a second click goes";
+    EXPECT_NE(game.walk->screen_name(), "chart") << "a click on the chosen system goes";
     EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the journey is shown from the cockpit";
+}
+
+TEST(long_ebb_flow, a_click_on_a_system_a_key_chose_away_from_chooses_it_and_does_not_go) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_click_other");
+    ASSERT_TRUE(game.begin());
+    auto* const map = chart_of(game);
+    ASSERT_NE(map, nullptr);
+    over_system(game, 2);
+    ASSERT_EQ(map->selected(), game.system(2));
+    // (A key moves the choice on; the pointer has not moved.)
+    ASSERT_TRUE(press(*game.walk, "key:right"));
+    ASSERT_NE(map->selected(), game.system(2));
+    click(game);
+    EXPECT_EQ(map->selected(), game.system(2)) << "the click chooses the system under the pointer";
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "and does not go";
 }
 
 TEST(long_ebb_flow, the_keys_choose_and_go_as_before_the_pointer_was_free) {
@@ -143,10 +161,9 @@ games::screens::combat_screen* cockpit_of(play& game) {
     return dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
 }
 
-/// Chooses a system on the chart with the pointer and sets out with two clicks.
+/// Chooses a system on the chart with the pointer and sets out with a click.
 void set_out_by_clicks(play& game, int index) {
     over_system(game, index);
-    click(game);
     click(game);
 }
 

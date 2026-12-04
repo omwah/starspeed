@@ -175,7 +175,7 @@
           }
         },
         "pointer": {
-          "description": "A pointer that roams the whole map: the system nearest it within reach units is marked and described by a tip (name, distance, fuel), a click chooses it and a click on the chosen system goes. Drawn as a cross size units each way in colour.",
+          "description": "A pointer that roams the whole map: the system nearest it within reach units is marked and chosen as the pointer moves onto it (the bar then gives its name and distance), a click on the chosen system goes and a click away from every system does nothing. Drawn as a cross size units each way in colour.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

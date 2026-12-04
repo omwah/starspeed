@@ -71,12 +71,14 @@ in `chosen_colour`. The words are set in the game's body font. A picture that sh
 keeps still: `"steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0}`. On a map whose `key_turn` is 0
 the turning keys choose the next system (right, down) or the one before (left, up), as the next and previous keys do.
 With `"pointer": {"colour": 224, "reach": 80, "size": 14}` (all three optional) the pointer roams the whole map: it is
-drawn as a cross `size` units each way, the system nearest it within `reach` units of its place in the view is boxed,
-and a tip beside the pointer gives that system's name, how far it is from the ship (the word before the distance is the
-fifth of the chart's `labels` in the words file, `Distance: ` if left out) and the fuel the journey takes. A click
-chooses the system under the pointer, a click on the chosen system goes (as Enter does), and a click away from every
-system does nothing; the mouse no longer steers the view, and the keys work as before. Without `pointer` the map
-chooses by keys only.
+drawn as a cross `size` units each way, and the system nearest it within `reach` units of its place in the view is
+boxed. When the pointer moves onto a system that system is chosen at once, with no click: the chosen system's name
+and how far it is from the ship (the word before the distance is the fifth of the chart's `labels` in the words file,
+`Distance: ` if left out) are written in `bar`, and the fuel lines show what its journey takes. There is no tip beside
+the pointer. A click on the chosen system goes (as Enter does); a click away from every system does nothing; and a
+pointer over no system leaves the choice as it was. The keys work as before (a click on a system after a key chose
+another chooses the system under the pointer and does not go), and the mouse no longer steers the view. Without
+`pointer` the map chooses by keys only, and the bar shows the name alone.
 The map has no information page. A game whose picture is not there is told so once on its error output and is shown
 the chart as it would be without `map`.
 

@@ -417,10 +417,16 @@ std::optional<screen_action> starmap_screen::drive(bool emergency) {
     return std::nullopt;
 }
 
+// The roaming pointer: the system nearest it (as the view shows them) within reach is marked, and
+// when the pointer moves onto one it is chosen at once. A click on the chosen system asks to go; a
+// click on another (the pointer has not moved since a key chose elsewhere) chooses it; a click
+// away from every system, or a pointer over none, changes nothing.
 bool starmap_screen::roam(const input::input_state& in) {
     const auto& free = *layout_.map->pointer;
+    const bool moved =
+        in.pointer_x() != pointer_x_ || in.pointer_y() != pointer_y_ || !pointer_seen_;
+    pointer_seen_ = true;
     pointer_x_ = in.pointer_x(), pointer_y_ = in.pointer_y();
-    // The system nearest the pointer (as the view shows them), if one is within reach of it.
     hover_.reset();
     long long best = static_cast<long long>(free.reach) * free.reach + 1;
     for (std::size_t i = 0; i < systems_.size(); ++i) {
@@ -432,29 +438,29 @@ bool starmap_screen::roam(const input::input_state& in) {
         if (dx * dx + dy * dy < best)
             best = dx * dx + dy * dy, hover_ = i;
     }
-    if (!in.code_pressed("mouse:left") || !hover_)
+    if (!hover_)
         return false;
-    // A click on the chosen system goes; on another, chooses it.
-    if (*hover_ == selected_)
-        return true;
-    for (std::size_t p = 0; p < order_.size(); ++p)
-        if (order_[p] == *hover_) {
-            choose(p);
-            break;
-        }
-    return false;
+    const bool clicked = in.code_pressed("mouse:left");
+    if (*hover_ != selected_ && (moved || clicked)) {
+        for (std::size_t p = 0; p < order_.size(); ++p)
+            if (order_[p] == *hover_) {
+                choose(p);
+                break;
+            }
+        // (A click that only chose a system, after a key chose another, does not go.)
+        return clicked && moved;
+    }
+    return clicked && *hover_ == selected_;
 }
 
-std::string starmap_screen::tip() const {
-    if (!hover_ || !map_)
+std::string starmap_screen::chosen_line() const {
+    if (systems_.empty() || !map_)
         return {};
-    const auto entity = systems_[*hover_];
-    const auto& s = env_.world.get<star_system_info>(entity);
-    const auto from = current_state().ship;
-    std::string out = s.name + "  " + map_->distance + std::to_string(distance_between(s, from));
-    if (fuel_cost_)
-        out += "  " + map_->fuel_required + std::to_string(fuel_cost_(entity));
-    return out;
+    const auto name = name_of_selected();
+    if (name.empty())
+        return name;
+    const auto& s = env_.world.get<star_system_info>(systems_[selected_]);
+    return name + "  " + map_->distance + std::to_string(distance_between(s, current_state().ship));
 }
 
 void starmap_screen::draw_pointer(screen_context& ctx) {
@@ -478,17 +484,6 @@ void starmap_screen::draw_pointer(screen_context& ctx) {
            pointer_y_);
     r.line({}, {colour, render::color_op::replace}, pointer_x_, pointer_y_ - s, pointer_x_,
            pointer_y_ + s);
-    if (const auto words = tip(); !words.empty()) {
-        render::text_style style;
-        style.fg = colour;
-        const int w = r.text_width(ctx.font, words);
-        const int tx = std::clamp(pointer_x_ + s, 0, std::max(0, layout_.space.width - w)),
-                  ty = std::clamp(pointer_y_ + s, 0, std::max(0, layout_.space.height - 24));
-        r.fill_rect(
-            {}, {static_cast<render::color_index>(layout_.clear_colour), render::color_op::replace},
-            {tx - 8, ty - 4, w + 16, 40});
-        r.draw_text({}, ctx.font, style, tx, ty, words);
-    }
 }
 
 std::string starmap_screen::name_of_selected() const {
@@ -740,7 +735,8 @@ void starmap_screen::draw_map(screen_context& ctx) {
     text(l.fuel_onboard.at.x, l.fuel_onboard.at.y,
          m.fuel_onboard + std::to_string(st.instruments.fuel), entry(l.fuel_onboard.colour));
     // The bar: the chosen system's name, or why the ship cannot go there.
-    const std::string in_bar = status_.empty() ? name_of_selected() : status_;
+    const std::string in_bar =
+        status_.empty() ? (roams() ? chosen_line() : name_of_selected()) : status_;
     text(l.bar.x + (l.bar_width - r.text_width(ctx.font, in_bar)) / 2, l.bar.y, in_bar,
          entry(l.bar_colour));
     if (!plain.help_words.empty())
