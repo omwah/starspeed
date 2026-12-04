@@ -85,6 +85,14 @@ public:
     /// platform: it is lost from then on, and does nothing.
     std::shared_ptr<render::gpu_surface> gpu() const;
 
+    /// Why a GPU was asked for and not had (the creation's message; empty when had or not asked
+    /// for).
+    std::string gpu_trouble() const;
+
+    /// Lines of text drawn over the window's top left corner after the picture (none: nothing
+    /// drawn). The picture itself is not touched.
+    void set_overlay(std::vector<std::string> lines);
+
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;
 

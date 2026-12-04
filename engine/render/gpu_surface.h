@@ -40,6 +40,8 @@ public:
 
     /// The device's name, as the driver gives it.
     virtual std::string name() const = 0;
+    /// The graphics driver's name ("vulkan"); empty when unknown.
+    virtual std::string driver() const { return {}; }
     /// Whether the device has gone (it failed, or was lost): nothing more can be drawn with it.
     virtual bool lost() const = 0;
 

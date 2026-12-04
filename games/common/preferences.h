@@ -45,7 +45,13 @@ public:
     const std::string& mt32_missing() const { return mt32_missing_; }
     void set_mt32_missing(std::string why) { mt32_missing_ = std::move(why); }
 
+    /// The graphics path, as the settings menu tells it ("vulkan, <device>, <driver>"); told afresh
+    /// at each look (the GPU may be lost meanwhile). Empty text: not told.
+    std::string graphics() const { return graphics_ ? graphics_() : std::string(); }
+    void set_graphics(std::function<std::string()> tell) { graphics_ = std::move(tell); }
+
 private:
+    std::function<std::string()> graphics_;
     settings::settings values_, saved_;
     std::filesystem::path file_;
     std::vector<listener> listeners_;

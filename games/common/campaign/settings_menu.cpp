@@ -265,8 +265,16 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                         s.video.window_percent = sizes[static_cast<std::size_t>(
                             round_about(at, way, static_cast<int>(sizes.size())))];
                     }};
+        // (Only told: choosing it changes nothing.)
+        settings_line graphics = {[kept = preferences_](const settings::settings&) {
+                                      const auto path = kept->graphics();
+                                      return "Graphics: " +
+                                             (path.empty() ? std::string("software") : path);
+                                  },
+                                  [](settings::settings&, int) {}};
         return std::vector<settings_line>{
             std::move(size),
+            std::move(graphics),
             {[](const settings::settings& s) {
                  return "Full screen: " + on_off(s.video.fullscreen);
              },

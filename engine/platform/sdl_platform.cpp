@@ -44,6 +44,8 @@ struct sdl_platform::impl {
 #ifdef STARSPEED_HAVE_GPU
     std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
 #endif
+    std::string gpu_trouble;          ///< why asked for and not had
+    std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
 
     /// Makes the window's renderer: on the GPU's device where there is one that can present to
     /// the window, else SDL's own choice.
@@ -55,6 +57,24 @@ struct sdl_platform::impl {
         if (!renderer)
             renderer = SDL_CreateRenderer(window, nullptr);
         return renderer != nullptr;
+    }
+
+    /// The readout's lines, over the picture's top left corner, in the picture's pixels.
+    void draw_overlay() {
+        constexpr float cell = 8; // (SDL's debug font)
+        float width = 0;
+        for (const auto& line : overlay)
+            width = std::max(width, static_cast<float>(line.size()) * cell);
+        const SDL_FRect box{2, 2, width + 4, static_cast<float>(overlay.size()) * (cell + 2) + 4};
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+        float y = 4;
+        for (const auto& line : overlay) {
+            SDL_RenderDebugText(renderer, 4, y, line.c_str());
+            y += cell + 2;
+        }
     }
 
     /// The renderer's device went: the GPU is not drawn with again, and the window gets a renderer
@@ -141,13 +161,11 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
         if (auto gpu = sdl_gpu_surface::create())
             i.gpu = std::move(*gpu);
         else
-            std::fprintf(stderr, "warning: %s; new models are drawn without it\n",
-                         gpu.error().message.c_str());
+            i.gpu_trouble = gpu.error().message;
     }
 #else
     if (c.gpu)
-        std::fprintf(stderr,
-                     "warning: this build has no GPU path; new models are drawn without it\n");
+        i.gpu_trouble = "gpu: no Vulkan device: this build has no GPU path";
 #endif
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
@@ -205,8 +223,18 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     SDL_UpdateTexture(i.texture, nullptr, rgba->pixels.data(), rgba->width * 4);
     SDL_RenderClear(i.renderer);
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
+    if (!i.overlay.empty())
+        i.draw_overlay();
     SDL_RenderPresent(i.renderer);
     return {};
+}
+
+std::string sdl_platform::gpu_trouble() const {
+    return impl_->gpu_trouble;
+}
+
+void sdl_platform::set_overlay(std::vector<std::string> lines) {
+    impl_->overlay = std::move(lines);
 }
 
 std::shared_ptr<render::gpu_surface> sdl_platform::gpu() const {

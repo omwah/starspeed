@@ -4,6 +4,12 @@ Keys and buttons are bound to **actions**. The table at the end lists every acti
 buttons; `starspeed --controls` prints the same table from the program. The defaults are the original games' keys,
 with gamepad buttons beside them.
 
+## Frame times
+
+**F3** shows or hides the frame-time readout over the window: the path that draws, the frame time (average and worst of the last
+second) and the split between simulation, drawing and present. It is the program's own key, not an action: it cannot be
+rebound, the game never sees it, and it is not part of a recording.
+
 ## Changing the keys
 
 In the game: "Settings" on the first menu or the Pause menu, then "Keys". Choose an action and press the key or

@@ -27,6 +27,7 @@
 #include "games/common/old_names.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
+#include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "games/common/session.h"
@@ -80,6 +81,7 @@ struct options {
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
     bool no_sound = false;               // --no-sound: no sound device is opened
+    bool software = false; // --software: draw new models with the software painter, not the GPU
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
@@ -123,6 +125,8 @@ int usage() {
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
+        "                 [--software]             (draw new models in software, not on the GPU; "
+        "also STARSPEED_SOFTWARE=1; F3 shows frame times)\n"
         "                 [--seed N]               (start the random stream here)\n"
         "                 [--record FILE]          (write the run's input down; with --mark-every "
         "N, "
@@ -240,6 +244,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.intro = false;
         else if (a == "--intro")
             o.intro_asked = true;
+        else if (a == "--software")
+            o.software = true;
         else if (a == "--no-sound")
             o.no_sound = true;
         else if (a == "--record" && (v = value()))
@@ -765,13 +771,31 @@ int launch(int argc, char** argv) {
         pc.percent = prefs.video.window_percent > 0 ? prefs.video.window_percent : 50;
     }
     pc.fullscreen = prefs.video.fullscreen;
-    pc.gpu = drawing->wants_gpu(); // (the path is chosen before the window is made)
+    const bool software_forced =
+        games::present::software_forced(o.software, std::getenv("STARSPEED_SOFTWARE"));
+    // (The path is chosen before the window is made.)
+    pc.gpu = drawing->wants_gpu() && !software_forced;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
         std::fprintf(stderr, "%s\n", plat.error().message.c_str());
         return 1;
     }
-    drawing->use_gpu((*plat)->gpu());
+    const auto gpu = (*plat)->gpu();
+    drawing->use_gpu(gpu);
+    // Which path draws, said once, and again if the GPU is lost.
+    const std::string software_why = !drawing->wants_gpu() ? "not used by this game"
+                                     : software_forced
+                                         ? "forced"
+                                         : games::present::software_reason((*plat)->gpu_trouble());
+    std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
+    if (!gpu && !(*plat)->gpu_trouble().empty())
+        std::fprintf(stderr, "graphics: %s\n", (*plat)->gpu_trouble().c_str());
+    preferences->set_graphics(
+        [gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
+    bool gpu_loss_told = false;
+    // The frame-time readout (F3): off, it costs no clock reads.
+    games::present::frame_meter meter;
+    bool metering = false;
 
     (*plat)->set_audio_source(&mixed);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
@@ -828,6 +852,16 @@ int launch(int argc, char** argv) {
         if (!(*plat)->poll(pending))
             break;
         for (const auto& e : pending) {
+            if (e.type == input::input_event::kind::button && e.code == "key:f3") {
+                // (The key is the program's own: the game does not see it.)
+                if (e.pressed && !e.repeat) {
+                    metering = !metering;
+                    meter.clear();
+                    if (!metering)
+                        (*plat)->set_overlay({});
+                }
+                continue;
+            }
             if (!o.record.empty())
                 recorder.note(ticks_done, e);
             session.feed(e);
@@ -837,10 +871,41 @@ int launch(int argc, char** argv) {
         (*plat)->set_mouse_captured(session.captures_mouse());
 
         const auto now = std::chrono::steady_clock::now();
-        simulation.advance(std::chrono::duration_cast<std::chrono::nanoseconds>(now - last));
+        const auto since_last = std::chrono::duration_cast<std::chrono::nanoseconds>(now - last);
+        simulation.advance(since_last);
         last = now;
+        if (gpu && !gpu_loss_told && gpu->lost()) {
+            gpu_loss_told = true;
+            std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
+        }
 
-        if (auto r = (*plat)->present(session.draw()); !r) {
+        if (metering) {
+            const auto after_simulation = std::chrono::steady_clock::now();
+            const auto& frame = session.draw();
+            const auto after_drawing = std::chrono::steady_clock::now();
+            if (auto r = (*plat)->present(frame); !r) {
+                std::fprintf(stderr, "%s\n", r.error().message.c_str());
+                return 1;
+            }
+            const auto after_present = std::chrono::steady_clock::now();
+            const auto ns = [](auto from, auto to) {
+                return static_cast<std::uint64_t>(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(to - from).count());
+            };
+            meter.add(static_cast<std::uint64_t>(now.time_since_epoch().count()),
+                      static_cast<std::uint64_t>(since_last.count()), ns(now, after_simulation),
+                      ns(after_simulation, after_drawing), ns(after_drawing, after_present));
+            std::vector<std::string> lines;
+            const auto text =
+                meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+            for (std::size_t from = 0; from < text.size();) {
+                const auto to = text.find('\n', from);
+                lines.push_back(
+                    text.substr(from, to == std::string::npos ? std::string::npos : to - from));
+                from = to == std::string::npos ? text.size() : to + 1;
+            }
+            (*plat)->set_overlay(std::move(lines));
+        } else if (auto r = (*plat)->present(session.draw()); !r) {
             std::fprintf(stderr, "%s\n", r.error().message.c_str());
             return 1;
         }

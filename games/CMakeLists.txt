@@ -177,7 +177,7 @@ target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)
 
 # How the games are drawn: the renderer and the painter of 3D models.
-add_library(starspeed_game_present STATIC common/present/presentation.cpp common/present/mesh_painter.cpp)
+add_library(starspeed_game_present STATIC common/present/presentation.cpp common/present/mesh_painter.cpp common/present/graphics_report.cpp)
 add_library(starspeed::game_present ALIAS starspeed_game_present)
 target_include_directories(starspeed_game_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render)

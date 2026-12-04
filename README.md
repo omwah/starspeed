@@ -111,6 +111,7 @@ viewer, Settings and Quit game.
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
 | `--mods DIR` | the directory of mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
+| `--software` | draw the models with the software painter, not the GPU (also `STARSPEED_SOFTWARE=1`); the start-up log says which path is in use |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |

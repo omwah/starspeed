@@ -1,0 +1,88 @@
+#include "games/common/present/graphics_report.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace starspeed::games::present {
+
+std::string software_reason(std::string_view creation_error) {
+    if (creation_error.empty() || creation_error.find("no Vulkan device") != std::string_view::npos)
+        return "no vulkan device";
+    return "device creation failed";
+}
+
+bool software_forced(bool flag, const char* environment_value) {
+    if (flag)
+        return true;
+    const std::string_view v = environment_value ? environment_value : "";
+    return !v.empty() && v != "0";
+}
+
+std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_software) {
+    if (gpu && !gpu->lost()) {
+        std::string out = "vulkan, " + gpu->name();
+        if (const auto driver = gpu->driver(); !driver.empty())
+            out += ", " + driver;
+        return out;
+    }
+    if (gpu)
+        return "software (device lost)";
+    return "software (" + std::string(why_software) + ")";
+}
+
+std::string graphics_line(const render::gpu_surface* gpu, std::string_view why_software) {
+    return "graphics: " + graphics_path(gpu, why_software);
+}
+
+namespace {
+constexpr std::uint64_t second_ns = 1'000'000'000;
+double ms(std::uint64_t ns) {
+    return static_cast<double>(ns) / 1e6;
+}
+} // namespace
+
+void frame_meter::add(std::uint64_t now, std::uint64_t frame, std::uint64_t simulation,
+                      std::uint64_t drawing, std::uint64_t present) {
+    samples_.push_back({now, frame, simulation, drawing, present});
+    while (!samples_.empty() && now - samples_.front().at > second_ns)
+        samples_.pop_front();
+}
+
+double frame_meter::average_frame_ms() const {
+    if (samples_.empty())
+        return 0;
+    double sum = 0;
+    for (const auto& s : samples_)
+        sum += ms(s.frame);
+    return sum / static_cast<double>(samples_.size());
+}
+
+double frame_meter::worst_frame_ms() const {
+    std::uint64_t worst = 0;
+    for (const auto& s : samples_)
+        worst = std::max(worst, s.frame);
+    return ms(worst);
+}
+
+std::string frame_meter::text_lines(std::string_view path) const {
+    if (samples_.empty())
+        return {};
+    double sim = 0, draw = 0, present = 0;
+    for (const auto& s : samples_) {
+        sim += ms(s.simulation);
+        draw += ms(s.drawing);
+        present += ms(s.present);
+    }
+    const double n = static_cast<double>(samples_.size());
+    char line[160];
+    std::string out = std::string(path) + "\n";
+    std::snprintf(line, sizeof line, "frame %.1f ms avg, %.1f worst\n", average_frame_ms(),
+                  worst_frame_ms());
+    out += line;
+    std::snprintf(line, sizeof line, "sim %.2f  draw %.2f  present %.2f ms", sim / n, draw / n,
+                  present / n);
+    out += line;
+    return out;
+}
+
+} // namespace starspeed::games::present

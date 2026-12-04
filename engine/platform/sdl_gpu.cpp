@@ -174,6 +174,13 @@ std::string sdl_gpu_surface::name() const {
     return driver ? driver : "?";
 }
 
+std::string sdl_gpu_surface::driver() const {
+    if (!device_)
+        return {};
+    const char* driver = SDL_GetGPUDeviceDriver(device_);
+    return driver ? driver : "";
+}
+
 core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
                                            SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
                                            std::uint32_t w, std::uint32_t h) {
