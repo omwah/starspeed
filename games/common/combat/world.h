@@ -247,6 +247,14 @@ public:
     /// ship's seat.
     int sight;
 
+    /// Where the player's eye is from the ship's centre, along the ship's own axes (`x` to its
+    /// right, `y` ahead, `z` up); zero is the centre. The view, the sights, the radar and the main
+    /// gun's bolt go from `eye_of(0)`; what touches what does not.
+    std::array<std::int16_t, 3> eye_offset{};
+    /// The object `i` as an eye: for the ship, a copy of it with its place moved to the eye's; for
+    /// anything else (a craft the player flies) the object itself.
+    object eye_of(int i) const;
+
     /// What the player's ship has in its sights: the nearest object that is not the player's
     /// side, a shot or a fixed part, within about 22 degrees of where the ship points, in both
     /// directions.

@@ -124,6 +124,14 @@ struct cockpit_layout {
     /// (`streak_light`). At 0 a star moves as a point; coming out of the drive takes the one to the
     /// other.
     int streak_sublight = 100, streak_light = 100;
+    /// Where the pilot's eye is, from the ship's centre along the ship's own axes (`x` to its
+    /// right, `y` ahead, `z` up), in the units of the ship's coordinates: the view, the sight, the
+    /// target's bracket, the radar, the main gun's muzzle and what the sights are on all go from
+    /// there. Zero (the original games') is the ship's centre.
+    struct eye_place {
+        int x = 0, y = 0, z = 0;
+        friend constexpr bool operator==(const eye_place&, const eye_place&) = default;
+    } eye;
     /// A sky in place of the stars' field, and specks of dust near the ship (neither in the
     /// original games: `stars` and `count` are 0, which leaves the field as it is).
     sky_layout sky;

@@ -25,6 +25,7 @@ constexpr int most_sky_stars = 4096,
               most_dust = 512; ///< the most stars of a sky and specks of dust
 /// The most stars a view may have (the starfield's capacity), missiles to a row of the crosses, and
 /// the farthest the radar may see.
+constexpr int most_eye = 8192; ///< the farthest the eye may be from the ship's centre, each way
 constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_range = 32767;
 
 /// Reads one file's values, keeping the first thing that is wrong.
@@ -348,7 +349,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                       "star_spread",   "focal",
                       "lights",        "bars",
                       "streak",        "sky",
-                      "dust"},
+                      "dust",          "eye"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -379,6 +380,13 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         if (!in.keys(*streak, {"sublight", "light"}, "streak") ||
             !in.number(*streak, "sublight", 0, 100, l.streak_sublight, "streak") ||
             !in.number(*streak, "light", 0, 100, l.streak_light, "streak"))
+            return false;
+    }
+    if (const auto eye = at.find("eye"); eye != at.end()) {
+        if (!in.keys(*eye, {"x", "y", "z"}, "eye") ||
+            !in.number(*eye, "x", -most_eye, most_eye, l.eye.x, "eye") ||
+            !in.number(*eye, "y", -most_eye, most_eye, l.eye.y, "eye") ||
+            !in.number(*eye, "z", -most_eye, most_eye, l.eye.z, "eye"))
             return false;
     }
     if (!read_sky_and_dust(in, at, l))
@@ -632,6 +640,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     if (l.streak_sublight != 100 || l.streak_light != 100)
         out["streak"] = {{"sublight", l.streak_sublight}, {"light", l.streak_light}};
     out["focal"] = l.focal;
+    if (!(l.eye == cockpit_layout::eye_place{}))
+        out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {
         if (c.count == 0)
             return;

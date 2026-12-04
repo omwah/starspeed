@@ -513,6 +513,10 @@ def cockpit():
                 "rgb": [[62, 68, 92], [104, 112, 140], [150, 158, 184], [204, 210, 228], [252, 250, 244]]},
         "dust": {"count": 192, "box": 512, "near": 40, "trail": 50, "drive_speed": 400,
                  "colours": [234, 235, 236]},
+        # (The eye is in the wheelhouse at the tug's nose: the cabin's box is x -4.8 to 4.8 m, forward 17.3 to 21.7 m and up
+        # 3.8 to 8.9 m of the model, and a unit is a twenty-fourth of a metre. The view, the sight, the gun's muzzle and
+        # the radar go from there; what touches what is still tested on the tug's boxes.)
+        "eye": {"x": 0, "y": 468, "z": 152},
         "focal": 832,
         "radar": dict(zip("xywh", c["radar"])),
         "display": dict(zip("xywh", c["display"])),

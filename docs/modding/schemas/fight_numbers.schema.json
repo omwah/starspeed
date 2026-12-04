@@ -132,7 +132,7 @@
       "maximum": 1000
     },
     "gun_ahead": {
-      "description": "How far ahead of the ship the main gun's bolt starts (original games: 100).",
+      "description": "How far ahead of the pilot's eye (the ship's centre unless the cockpit layout has an `eye`) the main gun's bolt starts (original games: 100).",
       "type": "integer",
       "minimum": 0,
       "maximum": 30000

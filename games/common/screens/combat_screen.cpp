@@ -67,6 +67,10 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
+    // (The pilot's eye, where the layout has it: the view, the sights and the gun go from there.)
+    world_.eye_offset = {static_cast<std::int16_t>(assets_.layout.eye.x),
+                         static_cast<std::int16_t>(assets_.layout.eye.y),
+                         static_cast<std::int16_t>(assets_.layout.eye.z)};
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -657,7 +661,7 @@ void combat_screen::move_dust() {
     const auto& l = assets_.layout;
     if (l.dust.count <= 0)
         return;
-    const auto& eye = world_.objects[static_cast<std::size_t>(world_.viewpoint)];
+    const auto eye = world_.eye_of(world_.viewpoint);
     const std::array<int, 3> now{eye.x, eye.y, eye.z};
     if (dust_eye_ == world_.viewpoint) {
         int pace = 100;
@@ -1298,7 +1302,7 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
         render::view view_;
     } canvas(r, x0, y0, radar_.field_width(), radar_.field_height());
     radar_.draw_rings(canvas);
-    const auto& me = world_.objects[static_cast<std::size_t>(eye)];
+    const auto me = world_.eye_of(eye);
     const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
                                                    static_cast<std::uint16_t>(0 - me.pitch),
                                                    static_cast<std::uint16_t>(0 - me.roll));
@@ -1320,7 +1324,7 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
     // A bracket on the chosen target, wherever the view puts it (clipped to the window).
     if (target_ < 0 || !assets_.bracket || !world_.env().math)
         return;
-    const auto& me = world_.objects[0];
+    const auto me = world_.eye_of(0);
     const auto& t = world_.objects[static_cast<std::size_t>(target_)];
     draw_bracket(r, window, *assets_.bracket, *world_.env().math, me.heading, me.pitch, me.roll,
                  w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, assets_.layout.focal);

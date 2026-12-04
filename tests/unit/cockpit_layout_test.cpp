@@ -206,6 +206,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     auto moved = moved_layout();
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
     moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
+    moved.eye = {1, 2, 3};      // (and so is the eye)
     moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
     moved.sky.colours.entries = {{200, 201}};
     moved.dust.count = 20, moved.dust.colours.count = 1,
@@ -1147,6 +1148,26 @@ TEST(cockpit_layout, focal_is_read_written_and_kept_to_its_range) {
         const auto read = games::screens::read_cockpit_layout(bad, "c.json");
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("'focal'"), std::string::npos) << bad;
+    }
+}
+
+TEST(cockpit_layout, eye_is_read_written_and_kept_to_its_range) {
+    auto varied = moved_layout();
+    varied.eye = {-20, 468, 152};
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->eye, varied.eye);
+    const auto none = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(none);
+    EXPECT_EQ(none->eye, games::screens::cockpit_layout::eye_place{});
+    // (Left at zero it is not written: the original games' record has no such key.)
+    EXPECT_EQ(games::screens::write_cockpit_layout(*none).find("\"eye\""), std::string::npos);
+    for (const char* bad : {R"({"eye": {"y": 8193}})", R"({"eye": {"z": -8193}})",
+                            R"({"eye": {"x": "1"}})", R"({"eye": {"w": 1}})", R"({"eye": 5})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("eye"), std::string::npos) << bad;
     }
 }
 

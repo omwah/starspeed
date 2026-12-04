@@ -501,6 +501,39 @@ TEST(combat, the_sights_of_a_craft_see_the_shots_in_the_sky_but_the_ships_do_not
     EXPECT_EQ(f.w.in_sight(craft).index, shot) << "a craft's sights are on it";
 }
 
+TEST(combat, an_eye_off_the_ships_centre_turns_with_the_ship_and_the_gun_and_sights_go_from_it) {
+    fixture f;
+    // Zero is the ship's centre: the ship itself.
+    EXPECT_EQ(f.w.eye_of(0).y, 0);
+    f.w.eye_offset = {0, 468, 152};
+    const auto level = f.w.eye_of(0);
+    EXPECT_EQ(level.x, 0);
+    EXPECT_NEAR(level.y, 468, 2);
+    EXPECT_NEAR(level.z, 152, 2);
+    EXPECT_EQ(f.w.objects[0].y, 0) << "the ship itself does not move";
+    // A craft the player flies has no offset.
+    const int craft = f.w.launch_missile(0, -1);
+    ASSERT_GT(craft, 1);
+    EXPECT_EQ(f.w.eye_of(craft).y, f.w.objects[static_cast<std::size_t>(craft)].y);
+    // Turned a quarter to the right, 'ahead' is along +x.
+    f.w.objects[0].heading = 0x4000;
+    const auto turned = f.w.eye_of(0);
+    EXPECT_NEAR(std::abs(turned.x), 468, 3);
+    EXPECT_NEAR(turned.y, 0, 3);
+    f.w.objects[0].heading = 0;
+    // The bolt starts gun_ahead beyond the eye, in the sight line (the eye's x and z).
+    const int n = f.w.fire_main_gun(150);
+    ASSERT_GT(n, 1);
+    const auto& bolt = f.w.objects[static_cast<std::size_t>(n)];
+    EXPECT_NEAR(bolt.y, 468 + 100, 2);
+    EXPECT_NEAR(bolt.z, 152, 2);
+    EXPECT_EQ(bolt.x, 0);
+    // A ship 1000 ahead of the centre: the sights measure from the eye.
+    const int ship = f.fighters.spawn(f.w, 0, 0, 1000, 0);
+    EXPECT_EQ(f.w.in_sight(0).index, ship);
+    EXPECT_NEAR(f.w.in_sight(0).reach, std::hypot(1000 - 468, 152), 4);
+}
+
 TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
     fixture f;
     const int n = f.w.fire_main_gun(150);

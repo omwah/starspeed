@@ -176,7 +176,7 @@ struct spans {
 } // namespace
 
 std::vector<seen_object> look_from(combat::world& world, int eye, bool lit, tipped_ships tipped) {
-    const combat::object me = world.objects[static_cast<std::size_t>(eye)];
+    const combat::object me = world.eye_of(eye);
     struct placed {
         int index;
         std::int16_t distance;
@@ -255,7 +255,7 @@ formats::model_object box_shape(const formats::model_object& box, const combat::
 
 std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::matrix& camera, int eye,
                                     int max_x, int max_y) {
-    const auto& me = world.objects[static_cast<std::size_t>(eye)];
+    const auto me = world.eye_of(eye);
     std::vector<beam_shape> out;
     for (const auto& [from, to] : world.beams) {
         beam_shape s;
@@ -280,8 +280,8 @@ beam_shape ray_shape(const combat::world& world, const flight::matrix& camera, i
                      int max_x, int max_y, const std::function<int(int)>& chance) {
     beam_shape s;
     s.colour = 0x10;
-    s.at[0] = shows_at(camera, world.objects[static_cast<std::size_t>(eye)],
-                       world.objects[static_cast<std::size_t>(from)], 0, max_x, max_y);
+    s.at[0] = shows_at(camera, world.eye_of(eye), world.objects[static_cast<std::size_t>(from)], 0,
+                       max_x, max_y);
     const int edge = chance(4);
     if (edge == 1 || edge == 3) {
         const i16 y = edge == 1 ? w16(max_y) : i16{0};

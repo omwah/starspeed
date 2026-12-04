@@ -567,10 +567,21 @@ void world::tick_demand() {
     }
 }
 
+object world::eye_of(int i) const {
+    object me = objects[static_cast<std::size_t>(i)];
+    if (i != 0 || (eye_offset[0] == 0 && eye_offset[1] == 0 && eye_offset[2] == 0))
+        return me;
+    const auto matrix = flight::matrix_from_angles(
+        *env_.math, me.heading, static_cast<u16>(0 - me.pitch), static_cast<u16>(0 - me.roll));
+    const auto off = rotate_offset(matrix, eye_offset[0], eye_offset[1], eye_offset[2]);
+    me.x = w(me.x + off.x), me.y = w(me.y + off.y), me.z = w(me.z + off.z);
+    return me;
+}
+
 world::sighting world::in_sight(int eye) const {
     using M = flight::flight_math;
     sighting best;
-    const auto& me = objects[static_cast<std::size_t>(eye)];
+    const auto me = eye_of(eye);
     auto abs16 = [](std::int16_t v) { return v < 0 ? static_cast<std::int16_t>(-v) : v; };
     for (int i = 2; i < count; ++i) {
         const auto& o = objects[static_cast<std::size_t>(i)];
@@ -726,7 +737,9 @@ int world::fire_main_gun(int damage) {
     b.heading = p.heading, b.pitch = p.pitch, b.roll = p.roll;
     const auto matrix = flight::matrix_from_angles(
         *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
-    const auto off = rotate_offset(matrix, 0, w(env_.numbers.gun_ahead), 0);
+    // (The bolt starts ahead of the eye, in the sight line.)
+    const auto off = rotate_offset(matrix, eye_offset[0], w(eye_offset[1] + env_.numbers.gun_ahead),
+                                   eye_offset[2]);
     b.x = b.previous_x = w(p.x + off.x);
     b.y = b.previous_y = w(p.y + off.y);
     b.z = b.previous_z = w(p.z + off.z);

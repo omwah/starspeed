@@ -335,6 +335,46 @@ TEST(long_ebb_feel, the_tug_rebounds_from_a_ship_it_runs_into_and_does_not_stop_
                 std::fprintf(stderr, "frame %d tug y %d speed %d\n", r[0], r[1], r[2]);
 }
 
+TEST(long_ebb_feel, a_hull_that_touches_the_tugs_nose_is_at_its_window) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_eye");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    // The eye is in the wheelhouse at the tug's nose (the cabin's box is the nose's top).
+    EXPECT_NEAR(world.eye_offset[1], 468, 40);
+    EXPECT_GT(world.eye_offset[2], 90);
+    // The kite faces the tug, its nose 516 units ahead of its middle.
+    const int kite = kite_at(world, 0, 3000, 0);
+    fly_tug(world, 0, 1400, 36);
+    int bump_frame = -1;
+    for (int frame = 0; frame < 400 && bump_frame < 0; ++frame) {
+        run_frame(game, world, 36, true);
+        if (world.bumped_by == kite)
+            bump_frame = frame;
+    }
+    ASSERT_GE(bump_frame, 0) << "the tug runs into the kite";
+    const std::string tag = std::getenv("EBB_FEEL_TAG") ? std::getenv("EBB_FEEL_TAG") : "eye";
+    shot(*game.walk, tag + "_contact");
+    // The contact is still tested on the tug's own boxes, so it comes where it did: the tug's
+    // middle is about 534 + 516 short of the kite's. The kite's nose is then at the eye's window
+    // (a few metres), not 22 metres off as it is from the tug's centre.
+    const auto& tug = world.objects[0];
+    const auto& hull = world.objects[static_cast<std::size_t>(kite)];
+    const double nose_gap = (hull.y - 516) - (tug.y + world.eye_offset[1]);
+    EXPECT_LT(std::fabs(nose_gap), 220) << "units from the eye to the kite's nose at contact";
+    EXPECT_LT(std::fabs(nose_gap), (hull.y - 516) - tug.y - 250) << "nearer than from the centre";
+    // The view draws it from the eye: the kite is seen that far ahead, not from the centre.
+    auto copy = world;
+    const auto seen = games::screens::look_from(copy, 0);
+    const auto at = std::find_if(seen.begin(), seen.end(),
+                                 [kite](const auto& item) { return item.index == kite; });
+    ASSERT_NE(at, seen.end());
+    EXPECT_NEAR(at->y, hull.y - tug.y - world.eye_offset[1], 4);
+    EXPECT_NEAR(at->z, -world.eye_offset[2], 4);
+}
+
 TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_cost");

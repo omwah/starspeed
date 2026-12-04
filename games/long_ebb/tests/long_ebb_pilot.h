@@ -139,7 +139,7 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                 if (!is_enemy_ship(o))
                     continue;
                 const auto theirs = games::combat::aim_at(o, world.objects[0]);
-                const auto mine = games::combat::aim_at(world.objects[0], o);
+                const auto mine = games::combat::aim_at(world.eye_of(0), o);
                 const int off = std::abs(mine.yaw_error) + std::abs(mine.pitch_error) -
                                 (std::abs(theirs.yaw_error) < 0x1000 ? 0x800 : 0);
                 if (off < nearest_off)
@@ -152,7 +152,7 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                 const auto& target = world.objects[static_cast<std::size_t>(nearest)];
                 // Where the ship will be when a bolt gets to it.
                 auto ahead = target;
-                const auto now = games::combat::aim_at(world.objects[0], target);
+                const auto now = games::combat::aim_at(world.eye_of(0), target);
                 const double frames =
                     std::hypot(std::hypot(now.dx, now.dy), now.dz) / gun_units_a_frame;
                 ahead.x =
@@ -161,7 +161,7 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                     static_cast<std::int16_t>(target.y + (target.y - target.previous_y) * frames);
                 ahead.z =
                     static_cast<std::int16_t>(target.z + (target.z - target.previous_z) * frames);
-                const auto a = games::combat::aim_at(world.objects[0], ahead);
+                const auto a = games::combat::aim_at(world.eye_of(0), ahead);
                 // The angle the ship covers at this distance (65536 to a turn).
                 const double distance = std::hypot(std::hypot(a.dx, a.dy), a.dz) + 1;
                 const int tolerance = std::clamp(

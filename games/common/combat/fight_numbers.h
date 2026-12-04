@@ -40,7 +40,8 @@ struct fight_numbers {
     int probe_ticks = 3;            ///< frames' ticks the probe flies before it is gone
 
     // The guns.
-    int gun_ahead = 100;      ///< how far ahead of the ship the main gun's bolt starts
+    int gun_ahead = 100; ///< how far ahead of the eye (the ship's centre unless the view has one
+                         ///< elsewhere) the main gun's bolt starts
     int gun_speed = 300;      ///< speed of the main gun's bolt
     int gun_radius = 10;      ///< size of the main gun's bolt
     int gun_life_ticks = 4;   ///< frames' ticks the bolt lives

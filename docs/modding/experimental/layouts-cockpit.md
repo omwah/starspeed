@@ -107,6 +107,12 @@ draws the field as the original games do.
   line, never more than 24 pixels. `drive_speed` (100 to 2000 per cent, default 100) is how much faster the dust goes
   in the spindrive, in step with `streak`. The craft's view has dust too, so that it reads as flying. A few dozen
   specks in view read as dust; too many read as snow.
+- `eye` (`{"x": 0, "y": 0, "z": 0}`, each from -8192 to 8192, in the ship's own units) puts the pilot's eye that far from
+  the ship's centre, `x` to its right, `y` ahead, `z` up, turned with the ship. Left out, the eye is at the centre, as in
+  the original games. The view (the ships, the beams, the sky and the dust), the bracket, the radar's marks, the target
+  the sight is on, and the main gun's bolt (which starts `gun_ahead` ahead of the eye along the sight line) all go from
+  the eye, so nothing looks displaced. What touches what is still tested on the ships' own boxes, unchanged: a ship's
+  nose box reaches the eye's place, and a hull that touches it is at the window. Put the eye in the cockpit's own box.
 - `colours` (1 to 8 palette entries, dim to bright for the sky, far to near for the dust; the dust takes the sky's, and
   the sky the star tables', when left out) and `rgb` (a colour for each, put in those entries while the cockpit is up).
   Use entries the cockpit's pictures and the ships do not use, and not the ones `blink_entries` and `glow_first` animate,
