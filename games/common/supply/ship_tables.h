@@ -46,6 +46,8 @@ struct species_fight_tables {
 struct viewer_list {
     std::vector<std::vector<screens::ship_view_screen::shot>> species;
     std::uint16_t pitch = 0;
+    core::layout_space
+        space{}; ///< the space the viewer's page is laid out in (the original's: 320 by 200)
 };
 
 /// Content a game does not have is empty.

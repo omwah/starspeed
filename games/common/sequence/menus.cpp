@@ -13,7 +13,7 @@ namespace {
 using nlohmann::json;
 
 /// The most pages, lines on a page and words on a page.
-constexpr std::size_t most_pages = 64, most_choices = 32, most_words = 32;
+constexpr std::size_t most_pages = 64, most_choices = 32, most_words = 32, most_with = 8;
 
 constexpr std::array<std::pair<std::string_view, menu_choice::action>, 8> actions{{
     {"new_game", menu_choice::action::new_game},
@@ -37,10 +37,17 @@ bool read_words(json_reader& in, const json& from, const std::string& where, pag
 
 bool read_choice(json_reader& in, const json& from, const std::string& where, menu_choice& out) {
     std::string action;
-    if (!in.keys(from, {"label", "action", "cluster", "page", "sequence", "screen"}, where) ||
+    if (!in.keys(from,
+                 {"label", "action", "cluster", "page", "sequence", "screen", "with",
+                  "locked_until", "locked_says"},
+                 where) ||
         !in.words(from, "label", out.label, where, true) ||
-        !in.words(from, "action", action, where, true))
+        !in.words(from, "action", action, where, true) ||
+        !in.words(from, "locked_until", out.locked_until, where, false, true) ||
+        !in.words(from, "locked_says", out.locked_says, where))
         return false;
+    if (from.contains("locked_says") && out.locked_until.empty())
+        return in.fail(where, "'locked_says' needs 'locked_until'");
     const auto known = std::ranges::find(actions, std::string_view(action),
                                          &std::pair<std::string_view, menu_choice::action>::first);
     if (known == actions.end())
@@ -56,10 +63,27 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
     for (const char* key : {"cluster", "page", "sequence", "screen"})
         if (from.contains(key) && std::string_view(key) != takes)
             return in.fail(where, "the action '" + action + "' takes no '" + key + "'");
+    if (from.contains("with") && out.what != menu_choice::action::screen)
+        return in.fail(where, "the action '" + action + "' takes no 'with'");
     if (out.what == menu_choice::action::new_game)
         return in.number(from, "cluster", 1, 255, out.cluster, where);
-    if (*takes)
-        return in.words(from, takes, out.target, where, true, true);
+    if (!*takes)
+        return true;
+    if (!in.words(from, takes, out.target, where, true, true))
+        return false;
+    if (const auto with = from.find("with"); with != from.end()) {
+        const auto at = where + ", with";
+        if (!with->is_object() || with->empty() || with->size() > most_with)
+            return in.fail(at, "'with' must be an object of 1 to " + std::to_string(most_with) +
+                                   " numbers by name");
+        for (const auto& [name, value] : with->items()) {
+            if (!plain_name(name))
+                return in.fail(at, "'" + name + "' is not a plain name");
+            if (!whole_between(value, -32768, 32767))
+                return in.fail(at, "'" + name + "' must be a whole number from -32768 to 32767");
+            out.with[name] = value.get<int>();
+        }
+    }
     return true;
 }
 

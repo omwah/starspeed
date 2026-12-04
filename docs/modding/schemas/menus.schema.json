@@ -72,7 +72,7 @@
       }
     },
     "choice": {
-      "description": "A line. new_game takes cluster (default 1); menu takes page; sequence takes sequence; screen takes screen (a name of the game's catalogue of screens); the others take nothing.",
+      "description": "A line. new_game takes cluster (default 1); menu takes page; sequence takes sequence; screen takes screen (a name of the game's catalogue of screens) and may take with (the numbers the screen is asked for); the others take nothing. Any line may take locked_until and locked_says.",
       "type": "object",
       "additionalProperties": false,
       "required": ["label", "action"],
@@ -82,7 +82,8 @@
         {"if": {"properties": {"action": {"const": "sequence"}}}, "then": {"required": ["sequence"]},
          "else": {"not": {"required": ["sequence"]}}},
         {"if": {"properties": {"action": {"const": "screen"}}}, "then": {"required": ["screen"]},
-         "else": {"not": {"required": ["screen"]}}},
+         "else": {"not": {"anyOf": [{"required": ["screen"]}, {"required": ["with"]}]}}},
+        {"if": {"required": ["locked_says"]}, "then": {"required": ["locked_until"]}},
         {"if": {"properties": {"action": {"const": "new_game"}}}, "else": {"not": {"required": ["cluster"]}}}
       ],
       "properties": {
@@ -91,7 +92,23 @@
         "cluster": {"type": "integer", "minimum": 1, "maximum": 255},
         "page": {"$ref": "sequence.schema.json#/$defs/name"},
         "sequence": {"$ref": "sequence.schema.json#/$defs/name"},
-        "screen": {"$ref": "sequence.schema.json#/$defs/name"}
+        "screen": {"$ref": "sequence.schema.json#/$defs/name"},
+        "with": {
+          "description": "The numbers a screen is asked for, by name (for practice_fight: species, and level).",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": {"pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+          "additionalProperties": {"type": "integer", "minimum": -32768, "maximum": 32767}
+        },
+        "locked_until": {
+          "description": "A variable of the game that must be set (not zero) before the line can be chosen; until then it is greyed.",
+          "$ref": "sequence.schema.json#/$defs/name"
+        },
+        "locked_says": {
+          "description": "What a locked line reads in place of its label: what unlocks it.",
+          "type": "string", "maxLength": 1000
+        }
       }
     }
   }

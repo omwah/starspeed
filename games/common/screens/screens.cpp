@@ -1149,6 +1149,14 @@ bool ship_view_screen::muster() {
         if (auto loaded = parade_.load(species_)) {
             fleet_ = std::move(*loaded);
             shot_ = 0;
+            // (A ship listed with no distance comes as close as its model is big.)
+            for (auto& listed : parade_.species_list[species_])
+                if (listed.distance <= 0 && listed.model >= 0 &&
+                    static_cast<std::size_t>(listed.model) < fleet_.models->objects.size()) {
+                    const auto& levels =
+                        fleet_.models->objects[static_cast<std::size_t>(listed.model)].detail;
+                    listed.distance = levels.empty() ? 1 : std::max<int>(1, levels[0].body.radius);
+                }
             new_colours_ = first_of_species_ = true;
             stars_.scatter(rng_, parade_.star_tables, view_width, view_height);
             return true;
@@ -1265,6 +1273,19 @@ void ship_view_screen::draw(screen_context& ctx) {
             picture_[static_cast<std::size_t>(y) * view_width + static_cast<std::size_t>(x)] =
                 static_cast<std::uint8_t>(s.colour);
     }
+    // A presentation that draws meshes has them drawn on a layer over the picture, as fine as
+    // the frame allows for a page of the original's size.
+    const bool meshes = parade_.presentation && parade_.presentation->draws_meshes();
+    const int mesh_per_unit =
+        meshes ? std::max(1, parade_.presentation->pixels_per_unit(core::layout_space{})) : 1;
+    if (meshes) {
+        mesh_layer_.width = view_width * mesh_per_unit;
+        mesh_layer_.height = view_height * mesh_per_unit;
+        mesh_layer_.format = content::pixel_format::rgba8;
+        mesh_layer_.pixels.assign(static_cast<std::size_t>(mesh_layer_.width) *
+                                      static_cast<std::size_t>(mesh_layer_.height) * 4,
+                                  0);
+    }
     const auto shown = posed();
     if (shown.model >= 0 && static_cast<std::size_t>(shown.model) < fleet_.models->objects.size() &&
         !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty()) {
@@ -1273,7 +1294,13 @@ void ship_view_screen::draw(screen_context& ctx) {
         model.orientation =
             space3d::object_orientation(*parade_.trig, shown.heading, shown.pitch, 0);
         model.animation = shown.animation;
-        painter_->begin(view3d_, {picture_.data(), view_width});
+        present::paint_target target{picture_.data(), view_width};
+        if (meshes) {
+            target.rgba = mesh_layer_.pixels.data();
+            target.width = mesh_layer_.width, target.height = mesh_layer_.height;
+            target.per_unit = mesh_per_unit;
+        }
+        painter_->begin(view3d_, target);
         painter_->draw(model);
         painter_->end();
     }
@@ -1282,7 +1309,54 @@ void ship_view_screen::draw(screen_context& ctx) {
     shot_image.height = view_height;
     shot_image.pixels = picture_;
     r.clear(0, 0);
-    r.draw_sprite({}, 0, 0, shot_image);
+    // The picture fills the page, or in a page of another size the part of it above the words.
+    const auto& space = parade_.space;
+    const bool framed = space != core::layout_space{};
+    const auto& listed = showing();
+    const auto& small = ctx.cockpit_font && framed ? *ctx.cockpit_font : ctx.font;
+    const int line_step = std::max(1, small.rows() / std::max(1, small.detail)) + 4;
+    const int words_height = framed && !listed.name.empty() ? 4 * line_step + 8 : 0;
+    int x = 0, y = 0, w = view_width, h = view_height;
+    if (framed) {
+        h = space.height - words_height;
+        w = h * view_width / view_height;
+        x = (space.width - w) / 2;
+        r.draw_sprite_scaled({}, x, y, w, h, shot_image);
+    } else {
+        r.draw_sprite({}, 0, 0, shot_image);
+    }
+    if (meshes)
+        r.draw_sprite_scaled({}, x, y, w, h, mesh_layer_);
+    // A ship that has a name is shown with it, and its line, wrapped, under it.
+    if (framed && !listed.name.empty()) {
+        render::text_style name_style;
+        name_style.fg = palette_.highlight;
+        const auto centred = [&](int at, std::string_view text, render::text_style& style) {
+            r.draw_text({}, small, style,
+                        std::max(0, (space.width - r.text_width(small, text)) / 2), at, text);
+        };
+        int at = h + 4;
+        centred(at, listed.name, name_style);
+        render::text_style line_style;
+        line_style.fg = palette_.text;
+        std::string line;
+        at += line_step;
+        for (std::size_t from = 0; from < listed.about.size();) {
+            const auto next = listed.about.find(' ', from);
+            const auto word = listed.about.substr(
+                from, next == std::string::npos ? std::string::npos : next - from);
+            const auto tried = line.empty() ? word : line + " " + word;
+            if (!line.empty() && r.text_width(small, tried) > space.width - 40) {
+                centred(at, line, line_style);
+                at += line_step, line.clear();
+                continue; // (the word goes on the next line)
+            }
+            line = tried;
+            from = next == std::string::npos ? listed.about.size() : next + 1;
+        }
+        if (!line.empty())
+            centred(at, line, line_style);
+    }
 }
 
 } // namespace starspeed::games::screens

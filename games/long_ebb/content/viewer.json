@@ -1,0 +1,36 @@
+{
+  "space": [960, 540],
+  "shape": "square",
+  "pitch": 2400,
+  "ships": [
+    [
+      {"model": 1, "name": "The Marrow, salvage tug",
+       "about": "Your tug: two rust-painted keels with a launch tunnel between them, the drive's drum and three bells astern, a glazed wheelhouse forward and a bay for each craft."},
+      {"model": 0, "name": "Hornet",
+       "about": "The one-seat craft you fly yourself: a skiff of ark salvage with a banded engine and two pairs of wings."},
+      {"model": 15, "name": "Gnat",
+       "about": "The homing craft: a thin dart with a red seeker, a dark motor and four swept fins."},
+      {"model": 14, "name": "Maul",
+       "about": "The ram: a blunt heavy head on a short body with four boosters."},
+      {"model": 13, "name": "Hail buoy",
+       "about": "A white ball in a hazard ring on four struts, with a dish and a lamp. It hails whoever is near."},
+      {"model": 17, "name": "Heavy bolt",
+       "about": "A bright six-sided splinter with three glowing blades: what the lance throws."}
+    ],
+    [
+      {"model": 0, "name": "Vellid kite",
+       "about": "A folded-paper moth with a sail on its back and a lantern on a pole at the bow. The Vellid send them as couriers."}
+    ],
+    [
+      {"model": 0, "name": "Orrow hammer",
+       "about": "A forged hammer, its eight-sided head across the bow with a great gun in it, and a furnace with three bells astern."},
+      {"model": 1, "name": "Orrow spark",
+       "about": "The hammer's escort: a small forged hull with a gun bar across its nose and a pod at each fin tip."}
+    ],
+    [
+      {"model": 0, "name": "Sesh skiff",
+       "about": "A slim canoe under two raked sails, with a float on each side and kelp streaming astern. The Sesh come for their toll."}
+    ],
+    []
+  ]
+}

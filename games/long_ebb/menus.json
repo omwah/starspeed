@@ -10,7 +10,33 @@
         {"label": "New game", "action": "new_game", "cluster": 1},
         {"label": "Load game", "action": "load_game"},
         {"label": "Settings", "action": "settings"},
+        {"label": "Extras", "action": "menu", "page": "extras"},
         {"label": "Quit", "action": "quit"}
+      ]
+    },
+    "extras": {
+      "space": [960, 540],
+      "shape": "square",
+      "background": "title",
+      "lines": {"x": 20, "y": 170, "width": 300, "step": 30},
+      "choices": [
+        {"label": "View ships", "action": "screen", "screen": "ship_view"},
+        {"label": "Practice combat", "action": "menu", "page": "practice"},
+        {"label": "Back", "action": "back"}
+      ]
+    },
+    "practice": {
+      "space": [960, 540],
+      "shape": "square",
+      "background": "title",
+      "lines": {"x": 20, "y": 170, "width": 440, "step": 30},
+      "choices": [
+        {"label": "Vellid kites", "action": "screen", "screen": "practice_fight", "with": {"species": 2, "level": 0}},
+        {"label": "Orrow sparks", "action": "screen", "screen": "practice_fight", "with": {"species": 3, "level": 0}},
+        {"label": "Orrow hammer and sparks", "action": "screen", "screen": "practice_fight", "with": {"species": 3, "level": 1}},
+        {"label": "Sesh skiffs, two", "action": "screen", "screen": "practice_fight", "with": {"species": 4, "level": 0}},
+        {"label": "Sesh skiffs, three", "action": "screen", "screen": "practice_fight", "with": {"species": 4, "level": 1}},
+        {"label": "Back", "action": "back"}
       ]
     }
   }

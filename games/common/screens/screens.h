@@ -426,6 +426,7 @@ struct ship_palette {
 class ship_view_screen final : public screen {
 public:
     std::string_view name() const override { return "ship_view"; }
+    core::layout_space layout() const override { return parade_.space; }
     /// The player's ships and what any 3D view of ships needs.
     struct assets {
         std::shared_ptr<const formats::model_catalog> models;
@@ -438,6 +439,8 @@ public:
     };
     struct shot {
         int model = 0, distance = 0;
+        std::string name;  ///< what the ship is called, shown under it (empty: no words are shown)
+        std::string about; ///< a line about it, shown under its name
     };
     /// One species' ships and colours.
     struct fleet {
@@ -461,6 +464,9 @@ public:
         std::vector<ship_look> looks;         ///< by the same places (none: every part lit, level)
         std::vector<std::size_t> only;        ///< the places of `species` to show (empty: as the original chooses)
         std::uint16_t pitch = 0;              ///< how far the eye looks down on them
+        /// The space the page is laid out in. The original's (320 by 200) has the picture alone;
+        /// another has the picture above the ship's name and line, in that space.
+        core::layout_space space{};
         bool closing_sound = true;            ///< whether a sound ends it
         /// The ships of the species at this place of `species`; nothing if its files are not there.
         std::function<std::optional<fleet>(std::size_t species)> load;
@@ -503,6 +509,7 @@ private:
     present::view3d view3d_;
     std::unique_ptr<present::model_painter> painter_;
     std::vector<std::uint8_t> picture_;
+    content::image mesh_layer_; ///< the meshes of a presentation that draws them, over the picture
 };
 
 /// Flying a ship through space: the pilot turns with the arrow keys (Shift rolls), `F` sets full

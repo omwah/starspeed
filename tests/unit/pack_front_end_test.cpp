@@ -173,6 +173,43 @@ TEST(pack_front_end, shows_its_title_then_its_menu_and_a_choice_starts_a_new_gam
     EXPECT_EQ(run.on_display(), "main_menu");
 }
 
+TEST(pack_front_end, a_line_locked_until_a_flag_is_greyed_says_what_unlocks_it_and_refuses) {
+    auto more = std::make_unique<vfs::memory_source>();
+    more->add("menus.json", R"({"pages": {"main_menu": {"choices": [
+        {"label": "Quit", "action": "quit"},
+        {"label": "Credits", "action": "sequence", "sequence": "credits",
+         "locked_until": "game.beaten", "locked_says": "Credits: finish the game"},
+        {"label": "Plain credits", "action": "sequence", "sequence": "credits"}]}}})");
+    pack_run run(fresh_dir("starspeed_pack_front_locked_test"), std::move(more));
+    ASSERT_TRUE(run.start());
+    run.press("key:space");
+    ASSERT_EQ(run.on_display(), "main_menu");
+    const auto menu = [&] {
+        return dynamic_cast<games::sequence::menu_screen*>(run.session->screens().top());
+    };
+    ASSERT_NE(menu(), nullptr);
+    ASSERT_EQ(menu()->items().size(), 3u);
+    EXPECT_FALSE(menu()->items()[1].enabled) << "locked: greyed";
+    EXPECT_EQ(menu()->items()[1].label, "Credits: finish the game") << "and says what unlocks it";
+    EXPECT_TRUE(menu()->items()[2].enabled);
+    EXPECT_EQ(menu()->items()[2].label, "Plain credits");
+    run.press("key:down");
+    EXPECT_EQ(menu()->selected(), 2) << "the cursor goes past the locked line";
+    run.press("key:up");
+    EXPECT_EQ(menu()->selected(), 0) << "and cannot be put on it";
+    run.press("key:down");
+    // The flag is set in the game in hand: once the page is asked again the line is open.
+    games::common::campaign_view_adapter(*run.game).vars()["game.beaten"] = 1;
+    run.press("key:return"); // (the plain line opens the credits)
+    EXPECT_NE(run.on_display(), "main_menu");
+    run.press("key:escape");
+    ASSERT_EQ(run.on_display(), "main_menu");
+    run.session->tick(); // (the page asks for its lines again)
+    ASSERT_NE(menu(), nullptr);
+    EXPECT_TRUE(menu()->items()[1].enabled) << "the flag is set: open";
+    EXPECT_EQ(menu()->items()[1].label, "Credits");
+}
+
 TEST(pack_front_end, loads_a_saved_game_from_its_menu) {
     const auto dir = fresh_dir("starspeed_pack_front_load_test");
     {

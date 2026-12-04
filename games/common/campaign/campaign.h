@@ -217,7 +217,7 @@ public:
     std::unique_ptr<ui::screen> make_plain_title_screen();
     /// A practice fight against `species` in a new ship (Escape leaves it). Null if the fight's data
     /// is not there.
-    std::unique_ptr<ui::screen> make_practice(int species);
+    std::unique_ptr<ui::screen> make_practice(int species, int level = 3);
     /// The cockpit with no ship in sight, by `system` (or in open space).
     std::unique_ptr<ui::screen> make_cockpit(entt::entity system);
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
@@ -279,10 +279,13 @@ public:
     /// The spindrive's rush (the cockpit with the stars streaming past) for `frames` game frames,
     /// then `next`. (With the cockpit's assets missing, `next` itself.)
     std::unique_ptr<ui::screen> drive_view(std::unique_ptr<ui::screen> next, int frames);
-    /// (With no species, the one the empty cockpit is made with.)
+    /// (With no species, the one the empty cockpit is made with.) A `scratch` fight is fought in a
+    /// new ship of its own and leaves nothing in the game: not the ship, its hold, the world, the
+    /// species' standing or what the game's flow is told.
     std::unique_ptr<ui::screen> make_combat(int species = hooks::no_species, int level = 2,
                                             bool approach = false, entt::entity system = entt::null,
-                                            bool empty = false, bool opening = false);
+                                            bool empty = false, bool opening = false,
+                                            bool scratch = false);
 
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);

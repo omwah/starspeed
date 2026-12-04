@@ -103,7 +103,8 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
 }
 
 std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
-                                                         entt::entity system, bool empty, bool opening) {
+                                                  entt::entity system, bool empty, bool opening,
+                                                  bool scratch) {
     if (species == hooks::no_species) {
         species = data().species_of(data().fights.cockpit);
         cockpit_system_ = system;
@@ -163,9 +164,18 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
     // (A ship of the game's own shape fights with the loose parts and craft the hold holds.)
-    if (ships().player_model().declared())
+    if (!scratch && ships().player_model().declared())
         hold_into_spares();
-    a.ship = ships().player_model();
+    a.ship = scratch ? ships().escape_model() : ships().player_model();
+    // (A scratch fight's new ship has the stores a new game's has: its loose parts and craft.)
+    if (scratch && a.ship.declared() && data().items) {
+        const auto& items = *data().items;
+        const auto& stores = trading().starting_goods().components;
+        for (std::size_t slot = 0; slot < stores.size() && slot < items.fitted_count(); ++slot)
+            if (items.fitted_item(slot) != items.currency_item())
+                a.ship.declared()->spares[static_cast<std::size_t>(items.fitted_item(slot))] =
+                    std::clamp(static_cast<int>(stores[slot]), 0, combat::ship_shape::most_count);
+    }
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
     a.cockpit = fights_part().cockpit;
@@ -456,6 +466,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         is_alien(species) && at + a.salvage.size() <= fights_part().salvage_table.size())
         std::copy_n(fights_part().salvage_table.begin() + static_cast<std::ptrdiff_t>(at),
                     a.salvage.size(), a.salvage.begin());
+    if (scratch) {
+        // (A fight that leaves nothing: what it does to the ship, the hold, the world and the
+        // flow is not done, and it is not told of.)
+        a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
+        a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
+    }
     auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
     cockpits().cockpit_shown() = cockpit->watch();
     return cockpit;
@@ -550,6 +566,7 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     p.star_tables = fights_part().star_tables;
     p.species_list = ship_part().viewer_species;
     p.pitch = ship_part().viewer_pitch;
+    p.space = ship_part().viewer_space;
     p.closing_sound = !data().front.silent_viewer_end;
     for (const auto& s : data().species_list) { // (a species' place is the one before its number)
         if (s.number < player_species)
@@ -808,10 +825,14 @@ std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {
     return make_combat(hooks::no_species, 2, false, system, true);
 }
 
-std::unique_ptr<ui::screen> campaign::make_practice(int species) {
-    // (A new ship, as the original's practice gives, and the hardest of the species' fights.)
-    ships().player_model() = ships().escape_model();
-    auto fight = make_combat(species, 3);
+std::unique_ptr<ui::screen> campaign::make_practice(int species, int level) {
+    // (A new ship, as the original's practice gives, and the hardest of the species' fights unless
+    // a level is asked for. A game with its own rules fights in a ship of its own and leaves its
+    // game as it is.)
+    const bool scratch = data().program.own_rules;
+    if (!scratch)
+        ships().player_model() = ships().escape_model();
+    auto fight = make_combat(species, level, false, entt::null, false, false, scratch);
     if (!fight)
         return nullptr;
     if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))

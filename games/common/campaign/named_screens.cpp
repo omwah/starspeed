@@ -63,7 +63,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         return args.numbers.contains("approach") ? make_system_cockpit(args.system)
                                                  : make_cockpit(args.system);
     if (name == "practice_fight")
-        return make_practice(species);
+        return make_practice(species, args.number("level", 3));
     if (name ==
         "docking") // (with a system, the arrival there: the docking, then the cockpit by it)
         return args.system == entt::null ? make_docking() : make_arrival(args.system);

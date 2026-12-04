@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "f7900fe66ac24fabb8663e5d9d5ad5347a1c982c7612af8f5d5506b676eadd5e"
+sha256 = "6d0c5fff6323dedacd3f00efa27e92e45de2408d794ebebb8967cfe96ff5dcd3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -145,6 +145,12 @@ licence = "CC0-1.0"
 path = "content/starting_goods.json"
 generator = "hand-written"
 sha256 = "a32fd559ea74524f4d97bcbc4bee8a244c1c209746052252c8ab1dc961213552"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/viewer.json"
+generator = "hand-written"
+sha256 = "09a38116218784e684d7fed37b64466f88c921d8a70378d0002d932791c88d48"
 licence = "CC0-1.0"
 
 [[file]]
@@ -487,7 +493,7 @@ licence = "MIT"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "e37ac1baff02003c0f5830c35eab9c359eccb95ebea828feb830538f49c9a2fc"
+sha256 = "557e449fe9f515df3179977ad868138cc1a76e2c47964167268f51d7d1ee182b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1125,6 +1131,12 @@ licence = "CC0-1.0"
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
 sha256 = "e197d8f404661d4dddb7e6224e766957da12a57707c776e4b5bdeebca0c3be51"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_extras_test.cpp"
+generator = "hand-written"
+sha256 = "6886b5db22e17f45073268dbe12ba0dc17c20fabeaa21aad71e6a9a30aa925a5"
 licence = "MIT"
 
 [[file]]

@@ -303,6 +303,47 @@ TEST(menus, reads_pages_their_places_and_what_each_line_does) {
     EXPECT_EQ(m.pictures(), std::vector<std::string>{"back"});
 }
 
+TEST(menus, a_screen_line_may_give_numbers_and_any_line_may_be_locked_until_a_flag) {
+    const auto m = read_menus(R"({"pages": {"main_menu": {"choices": [
+        {"label": "Fight", "action": "screen", "screen": "practice_fight",
+         "with": {"species": 3, "level": 1}, "locked_until": "ebb.beaten",
+         "locked_says": "Finish the game"},
+        {"label": "Plain", "action": "quit"}]}}})");
+    const auto& fight = m.page("main_menu")->choices.at(0);
+    EXPECT_EQ(fight.with.at("species"), 3);
+    EXPECT_EQ(fight.with.at("level"), 1);
+    EXPECT_EQ(fight.locked_until, "ebb.beaten");
+    EXPECT_EQ(fight.locked_says, "Finish the game");
+    const auto& plain = m.page("main_menu")->choices.at(1);
+    EXPECT_TRUE(plain.with.empty());
+    EXPECT_TRUE(plain.locked_until.empty());
+}
+
+TEST(menus, refuse_numbers_for_a_line_that_takes_none_and_a_bad_lock) {
+    const auto page = [](const char* choice) {
+        return std::string(R"({"pages": {"main_menu": {"choices": [)") + choice + "]}}}";
+    };
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {page(R"({"label": "x", "action": "quit", "with": {"a": 1}})"),
+         "the action 'quit' takes no 'with'"},
+        {page(R"({"label": "x", "action": "screen", "screen": "credits", "with": {"a": 1.5}})"),
+         "'a' must be a whole number from -32768 to 32767"},
+        {page(R"({"label": "x", "action": "screen", "screen": "credits", "with": {"a": 40000}})"),
+         "'a' must be a whole number"},
+        {page(R"({"label": "x", "action": "screen", "screen": "credits", "with": {}})"),
+         "'with' must be an object of 1 to 8 numbers"},
+        {page(R"({"label": "x", "action": "quit", "locked_until": "a b"})"),
+         "'locked_until' must be a plain name"},
+        {page(R"({"label": "x", "action": "quit", "locked_says": "Win"})"),
+         "'locked_says' needs 'locked_until'"},
+    };
+    for (const auto& [text, said] : cases) {
+        const auto made = games::sequence::read_menus(text, "menus.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_NE(made.error().message.find(said), std::string::npos) << made.error().message;
+    }
+}
+
 TEST(menus, refuse_what_they_do_not_know_naming_the_file_and_the_page) {
     struct bad_case {
         const char* text;

@@ -7,6 +7,7 @@
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/sequence/menu_screen.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/common/world/components.h"
 
 #include <algorithm>
 #include <functional>
@@ -140,9 +141,11 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
                 "sequence." + target, at->second, pictures_of(*state->campaign())));
         };
     case menu_choice::action::screen:
-        return [state, target = choice.target] {
+        return [state, target = choice.target, with = choice.with] {
+            hooks::screen_args args;
+            args.numbers = with;
             auto screen = ext::service_ref<hooks::screen_catalog>(state->host->services())
-                              ->make(*state->host, target, {});
+                              ->make(*state->host, target, args);
             return screen ? ui::screen_action::push(std::move(screen)) : ui::screen_action::none();
         };
     case menu_choice::action::quit:
@@ -151,6 +154,14 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
         };
     }
     return {};
+}
+
+/// Whether the game in hand has set the variable `name` (a story flag): the player's, if there is
+/// one; a game not begun has set nothing.
+bool flag_is_set(common::campaign& game, const std::string& name) {
+    for (const auto player : game.world().view<variables, player_tag>())
+        return game.world().get<variables>(player).get(name) != 0;
+    return false;
 }
 
 /// The lines of a page as they are now: its own, then those mods put under it.
@@ -164,7 +175,14 @@ std::vector<sequence::live_line> lines_of(const std::shared_ptr<front_state>& st
             enabled = game.content_of_game().has_cluster(choice.cluster);
         else if (choice.what == menu_choice::action::load_game)
             enabled = !game.saved_names().empty();
-        out.push_back({{choice.label, enabled}, choice_does(state, page, choice)});
+        std::string label = choice.label;
+        // (A line locked until a flag is set is greyed, and says what unlocks it, until then.)
+        if (!choice.locked_until.empty() && !flag_is_set(game, choice.locked_until)) {
+            enabled = false;
+            if (!choice.locked_says.empty())
+                label = choice.locked_says;
+        }
+        out.push_back({{label, enabled}, choice_does(state, page, choice)});
     }
     common::campaign_view_adapter view(game);
     for (auto& line : ext::service_ref<hooks::menu_lines>(game.services())->below(view, page.name))

@@ -1,0 +1,267 @@
+// The Extras menu of The Long Ebb, with the keys a player presses: the ship viewer shows all ten
+// of the game's models in turn, each with its name and a line about it; practice combat starts
+// each fleet in a new ship of its own and leaving goes back to the menus; and neither touches a
+// saved game.
+#include "formats/modern/png.h"
+#include "games/common/hooks/screen_catalog.h"
+#include "games/common/screens/screens.h"
+#include "games/common/sequence/menu_screen.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// Writes the picture as `name`.png into the folder the environment names (LONG_EBB_SHOTS), if it
+/// names one: the tests keep no picture otherwise.
+void keep(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("LONG_EBB_SHOTS");
+    if (!folder)
+        return;
+    const auto png = formats::encode_png(image);
+    if (!png)
+        return;
+    std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png->data()),
+              static_cast<std::streamsize>(png->size()));
+}
+
+/// The game at its main menu, with what is needed to walk the menus.
+struct front {
+    explicit front(const char* saves) : run(fresh_dir(saves)) {}
+
+    ::testing::AssertionResult begin() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk))
+            return ::testing::AssertionFailure() << "the title does not end";
+        return ::testing::AssertionSuccess();
+    }
+    games::sequence::menu_screen* page() const {
+        return dynamic_cast<games::sequence::menu_screen*>(run.session->screens().top());
+    }
+    /// The words of the lines of the page on display.
+    std::vector<std::string> lines() const {
+        std::vector<std::string> out;
+        if (const auto* const shown = page())
+            for (const auto& item : shown->items())
+                out.push_back(item.label);
+        return out;
+    }
+    /// Presses down `times` times, then return.
+    bool choose(int times) {
+        for (int i = 0; i < times; ++i)
+            if (!press(*walk, "key:down"))
+                return false;
+        return press(*walk, "key:return");
+    }
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+};
+
+TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice_combat) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_menus");
+    ASSERT_TRUE(game.begin());
+    EXPECT_EQ(game.lines(),
+              (std::vector<std::string>{"New game", "Load game", "Settings", "Extras", "Quit"}));
+    keep(game.walk->picture(), "main_menu");
+    ASSERT_TRUE(game.choose(2));
+    ASSERT_EQ(game.walk->screen_name(), "extras");
+    EXPECT_EQ(game.lines(), (std::vector<std::string>{"View ships", "Practice combat", "Back"}));
+    for (const auto& item : game.page()->items())
+        EXPECT_TRUE(item.enabled) << item.label << ": unlocked for now";
+    keep(game.walk->picture(), "extras_menu");
+    ASSERT_TRUE(game.choose(1));
+    ASSERT_EQ(game.walk->screen_name(), "practice");
+    EXPECT_EQ(game.lines().size(), 6u);
+    keep(game.walk->picture(), "practice_menu");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape goes back a page";
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_EQ(game.walk->screen_name(), "main_menu");
+}
+
+TEST(long_ebb_extras, the_viewer_shows_all_ten_models_each_with_its_name_and_a_line) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_viewer");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.choose(2));
+    ASSERT_EQ(game.walk->screen_name(), "extras");
+    ASSERT_TRUE(game.choose(0));
+    ASSERT_EQ(game.walk->screen_name(), "ship_view");
+    std::vector<std::string> names;
+    std::set<std::string> lines;
+    for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
+        const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
+            game.run.session->screens().top());
+        ASSERT_NE(viewer, nullptr);
+        const auto& ship = viewer->showing();
+        names.push_back(ship.name);
+        lines.insert(ship.about);
+        EXPECT_FALSE(ship.about.empty()) << ship.name;
+        EXPECT_GT(ship.distance, 0) << ship.name << ": the model's size is its distance";
+        // (The ship comes up out of the distance, turning; the picture shows it.)
+        ASSERT_TRUE(game.walk->run_ticks(240));
+        const auto& picture = game.walk->picture();
+        if (shown == 0)
+            keep(picture, "viewer_tug");
+        if (ship.name == "Orrow hammer")
+            keep(picture, "viewer_hammer");
+        if (ship.name == "Sesh skiff")
+            keep(picture, "viewer_skiff");
+        ASSERT_TRUE(press(*game.walk, "key:space")); // (the next ship)
+    }
+    EXPECT_EQ(names, (std::vector<std::string>{"The Marrow, salvage tug", "Hornet", "Gnat", "Maul",
+                                               "Hail buoy", "Heavy bolt", "Vellid kite",
+                                               "Orrow hammer", "Orrow spark", "Sesh skiff"}));
+    EXPECT_EQ(lines.size(), 10u) << "each has a line of its own";
+    EXPECT_EQ(game.walk->screen_name(), "extras") << "after the last, back where it was opened";
+}
+
+/// Moves the cursor of the page on display to line `line` with the keys, and chooses it.
+bool pick(front& game, std::size_t line) {
+    for (int guard = 0; guard < 12; ++guard) {
+        const auto* const shown = game.page();
+        if (!shown)
+            return false;
+        if (static_cast<std::size_t>(shown->selected()) == line)
+            return press(*game.walk, "key:return");
+        if (!press(*game.walk, "key:down"))
+            return false;
+    }
+    return false;
+}
+
+/// How many ships of the owner `side` the fight on display has in space now.
+int ships_of(const front& game, int side) {
+    const auto* const fight =
+        dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
+    int count = 0;
+    if (fight)
+        for (const auto& o : fight->world().objects)
+            count += o.category == 5 && o.owner == side;
+    return count;
+}
+
+/// Leaves a practice fight with the keys: Escape, the line that leaves, Return.
+bool leave_practice(front& game) {
+    return press(*game.walk, "key:escape") && game.walk->screen_name() == "pause_menu" &&
+           press(*game.walk, "key:down") && press(*game.walk, "key:return");
+}
+
+TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to_the_menus) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_practice");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(pick(game, 3)); // (Extras)
+    struct fleet {
+        std::size_t line;
+        int side, ships;
+    };
+    // The kites (2 of the second people), two sparks, the hammer and its sparks, two skiffs, three.
+    for (const auto& [line, side, ships] :
+         std::vector<fleet>{{0, 2, 2}, {1, 3, 2}, {2, 3, 3}, {3, 4, 2}, {4, 4, 3}}) {
+        ASSERT_EQ(game.walk->screen_name(), "extras");
+        ASSERT_TRUE(pick(game, 1)); // (Practice combat)
+        ASSERT_EQ(game.walk->screen_name(), "practice");
+        ASSERT_TRUE(pick(game, line));
+        ASSERT_EQ(game.walk->screen_name(), "practice_fight") << "line " << line;
+        ASSERT_TRUE(game.walk->run_ticks(30));
+        EXPECT_EQ(ships_of(game, side), ships) << "line " << line;
+        // The tug is whole, with the craft and plating a new game's has aboard.
+        const auto* const fight =
+            dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
+        ASSERT_NE(fight, nullptr);
+        const auto* const ship = fight->ship_model().declared();
+        ASSERT_NE(ship, nullptr);
+        EXPECT_EQ(ship->fitted_count(), 22);
+        const auto& items = *game.run.host->data().items;
+        for (const auto& [id, count] : std::vector<std::pair<const char*, int>>{
+                 {"gnat", 4}, {"hornet", 1}, {"maul", 1}, {"hail_buoy", 3}, {"plating", 6}})
+            EXPECT_EQ(ship->spares[static_cast<std::size_t>(items.find(id))], count) << id;
+        if (line == 2)
+            keep(game.walk->picture(), "practice_fight");
+        ASSERT_TRUE(leave_practice(game)) << "line " << line;
+        EXPECT_EQ(game.walk->screen_name(), "practice") << "leaving goes back to the fleets";
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+    }
+    EXPECT_EQ(game.walk->screen_name(), "extras");
+}
+
+/// The bytes of a file.
+std::string bytes_of(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
+
+TEST(long_ebb_extras,
+     practice_combat_and_the_viewer_leave_the_saved_game_and_the_ship_as_they_were) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_extras_save");
+    ASSERT_TRUE(game.begin());
+    auto& campaign = *game.run.game;
+    // The game is played a little first, so that the ship is no new one: seven lumps of ice are in
+    // the hold and the hornet is gone from it.
+    {
+        auto& cargo = campaign.world().get<games::trade::ship_cargo>(game.player());
+        cargo.goods.add(game.item("ballast_ice"), 7 - cargo.goods.count(game.item("ballast_ice")));
+        cargo.goods.add(game.item("hornet"), -cargo.goods.count(game.item("hornet")));
+    }
+    const auto before = campaign.save_file_named("before");
+    ASSERT_TRUE(campaign.save_to(before));
+    const auto ice_before = campaign.hold_count_of("ballast_ice");
+    ASSERT_EQ(ice_before, std::optional<long long>(7));
+    const auto hornets_before = campaign.hold_count_of("hornet");
+    const auto variables_before = game.vars();
+    const auto fight = [&](int species, int level) {
+        games::hooks::screen_args args;
+        args.numbers["species"] = species;
+        args.numbers["level"] = level;
+        auto screen = game.service<games::hooks::screen_catalog>().make(*game.run.host,
+                                                                        "practice_fight", args);
+        ASSERT_NE(screen, nullptr);
+        game.run.session->screens().push(std::move(screen));
+        ASSERT_TRUE(game.walk->run_ticks(30));
+        // The ship fights: the fire key is held for a while, and the fleet shoots back.
+        game.walk->feed(key("key:space", true));
+        ASSERT_TRUE(game.walk->run_ticks(600));
+        game.walk->feed(key("key:space", false));
+        ASSERT_EQ(game.walk->screen_name(), "practice_fight");
+        game.run.session->screens().pop();
+        ASSERT_TRUE(game.walk->run_ticks(2));
+    };
+    for (const auto& [species, level] : {std::pair{2, 0}, {3, 1}, {4, 1}})
+        fight(species, level);
+    {
+        auto viewer =
+            game.service<games::hooks::screen_catalog>().make(*game.run.host, "ship_view", {});
+        ASSERT_NE(viewer, nullptr);
+        game.run.session->screens().push(std::move(viewer));
+        ASSERT_TRUE(game.walk->run_ticks(60));
+        game.run.session->screens().pop();
+    }
+    const auto after = campaign.save_file_named("after");
+    ASSERT_TRUE(campaign.save_to(after));
+    EXPECT_EQ(bytes_of(before), bytes_of(after)) << "a save made after is the save made before";
+    EXPECT_EQ(campaign.hold_count_of("ballast_ice"), ice_before) << "the hold is as it was";
+    EXPECT_EQ(campaign.hold_count_of("hornet"), hornets_before);
+    EXPECT_EQ(game.vars(), variables_before) << "the story's variables are not touched";
+}
+
+} // namespace

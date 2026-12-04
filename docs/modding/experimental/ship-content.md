@@ -89,6 +89,31 @@ out is empty, and the screens that need it are withheld (the cockpit needs `pict
 A key that is not named, a value of the wrong kind or out of range, or a list of the wrong length stops the launcher,
 which names the file and the place in it. The file does not check that the picture exists.
 
+## The ships the ship viewer shows: `content/viewer.json`
+
+The viewer (the `ship_view` screen) turns each ship in turn, coming up out of the distance with the stars streaming
+past, with its name and a line about it under it. Without this file the viewer is withheld. Schema:
+[`viewer.schema.json`](../schemas/viewer.schema.json).
+
+```json
+{"pitch": 2400,
+ "ships": [[{"model": 1, "name": "Tug", "about": "Your salvage tug."}],
+           [{"model": 0, "name": "Kite", "about": "A courier.", "distance": 800}],
+           []]}
+```
+
+| Key | Meaning |
+|---|---|
+| `pitch` | how far the eye looks down on the ships, a whole turn being 65536 (default 0) |
+| `space`, `shape` | the space the page is laid out in, as a menu page's is (`[960, 540]`, `"square"`), with each ship's name and line under its picture; left out, the page is the original's, the picture alone, and the names are not shown |
+| `ships` | a list for each place: the first the player's own craft (models of the `ships` set), then one for each species from the second in the order of their numbers (models of the species' own `fleet.<name>` set; an empty list for one with nothing to show). At most 64 places of 64 ships |
+| a ship's `model` | its number in its set, 0 to 127 |
+| `name`, `about` | what it is called (at most 40 letters) and a line about it (at most 200), plain printable letters; the line is wrapped under the name |
+| `distance` | how far off it comes to, in the game's units (1 to 16383); left out, the model's own radius |
+
+The viewer needs the cockpit's picture and the ship models and colours, as the cockpit does, and the species' fleets
+(their models and colours) for the places after the first. Only the species that have a fleet are shown.
+
 ## What a new game's ship carries: `content/starting_goods.json`
 
 ```json

@@ -313,6 +313,14 @@ page reports the page's name, as the screen of a sequence reports `sequence.<nam
 | `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `development_title`), and that the game can show |
 | `quit` | the question whether to end the game |
 
+A `screen` line may give `with`, the numbers the screen is asked for by name: `{"species": 3, "level": 1}` for
+`practice_fight` (the species' number, and the level of its fleet: the hardest if `level` is left out). Any line may
+give `locked_until`, the name of a variable of the game (a story flag): until the game in hand has set it (not zero) the
+line is greyed and cannot be chosen, and reads `locked_says` (what unlocks it) in place of its label if that is given. A
+game not begun has set nothing, so a locked line stays locked in a menu before a game is loaded. A practice fight of a
+game with its own rules is fought in a new ship of its own and leaves the game as it is: its ship, hold, world, the
+species' standing, and what its flow is told, are not touched.
+
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).
 

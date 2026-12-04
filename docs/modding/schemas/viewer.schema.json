@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "viewer",
+  "description": "The ships the ship viewer shows, in content/viewer.json of a pack: a list for the player's own craft, then one for each species from the second. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "pitch": {
+      "description": "How far the eye looks down on the ships, a whole turn being 65536 (default 0).",
+      "type": "integer", "minimum": 0, "maximum": 65535
+    },
+    "space": {
+      "description": "The space the page is laid out in (across, down), the ship's name and line under its picture. Left out: the original's 320 by 200, the picture alone.",
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {"type": "integer", "minimum": 16, "maximum": 4096}
+    },
+    "shape": {"description": "The shape of a pixel of the space (default tall).", "enum": ["tall", "square"]},
+    "ships": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model", "name", "about"],
+          "properties": {
+            "model": {"description": "The model's number in the place's set of models.", "type": "integer", "minimum": 0, "maximum": 127},
+            "name": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[ -~]+$"},
+            "about": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[ -~]+$"},
+            "distance": {"description": "How far off the ship comes to, in the game's units (default: the model's radius).", "type": "integer", "minimum": 1, "maximum": 16383}
+          }
+        }
+      }
+    }
+  }
+}

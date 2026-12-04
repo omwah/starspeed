@@ -18,6 +18,7 @@
 #include "games/common/supply/starting_goods_json.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
+#include "games/common/supply/viewer_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -278,6 +279,17 @@ public:
             if (const auto book = combat::stats_book::from_text(**stats); !book)
                 return core::fail(book.error().code, stats_path + ": " + book.error().message);
             ships_.ship_stats = **stats;
+        }
+        // The ships the ship viewer shows.
+        const std::string viewer_path = "content/viewer.json";
+        auto viewer = text_at(viewer_path);
+        if (!viewer)
+            return std::unexpected(viewer.error());
+        if (*viewer) {
+            auto read = supply::read_viewer_json(**viewer, viewer_path);
+            if (!read)
+                return std::unexpected(read.error());
+            ships_.viewer = std::move(*read);
         }
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);

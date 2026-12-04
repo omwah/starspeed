@@ -99,6 +99,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/supply/words_json.cpp
     common/supply/dialogue_json.cpp
     common/supply/hit_boxes_json.cpp
+    common/supply/viewer_json.cpp
     common/supply/cockpit_content_json.cpp
     common/supply/mesh_content.cpp
     common/supply/flipbook_scene.cpp

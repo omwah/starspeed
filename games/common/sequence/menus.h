@@ -39,6 +39,12 @@ struct menu_choice {
     action what = action::back;
     int cluster = 1;
     std::string target;
+    /// For `screen`: the numbers the screen is asked for with (`species`, `level`, ...), by name.
+    std::map<std::string, int, std::less<>> with;
+    /// A variable of the game that must be set (not zero) before the line can be chosen (empty:
+    /// always); until then the line is greyed and reads `locked_says`, else its label.
+    std::string locked_until;
+    std::string locked_says;
 };
 
 /// One page of the menus.

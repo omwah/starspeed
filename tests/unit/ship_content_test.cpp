@@ -9,6 +9,7 @@
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
 #include "games/common/supply/starting_goods_json.h"
+#include "games/common/supply/viewer_json.h"
 #include "games/common/trade/item_table.h"
 #include "unit/mesh_scenes.h"
 #include "vfs/vfs.h"
@@ -657,4 +658,71 @@ TEST(cockpit_bars, a_pack_refuses_a_bar_that_reads_an_item_the_game_does_not_hav
     ASSERT_FALSE(unknown);
     EXPECT_EQ(unknown.error().message,
               "layouts/cockpit.json: bars[0]: \"gold\" is not an item of the game");
+}
+
+TEST(viewer_list, gives_each_place_its_ships_with_their_words) {
+    const auto read = supply::read_viewer_json(
+        R"({"pitch": 2400, "ships": [
+            [{"model": 1, "name": "Tug", "about": "A tug.", "distance": 600},
+             {"model": 0, "name": "Hornet", "about": "A craft."}],
+            [], [{"model": 3, "name": "Kite", "about": "A courier."}]]})",
+        "content/viewer.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->pitch, 2400);
+    ASSERT_EQ(read->species.size(), 3u);
+    ASSERT_EQ(read->species[0].size(), 2u);
+    EXPECT_EQ(read->species[0][0].model, 1);
+    EXPECT_EQ(read->species[0][0].distance, 600);
+    EXPECT_EQ(read->species[0][0].name, "Tug");
+    EXPECT_EQ(read->species[0][0].about, "A tug.");
+    EXPECT_EQ(read->species[0][1].distance, 0) << "left out: the model's own radius";
+    EXPECT_TRUE(read->species[1].empty());
+    EXPECT_EQ(read->species[2][0].model, 3);
+}
+
+TEST(viewer_list, a_bad_list_stops_naming_the_file_and_the_place) {
+    const auto ship = [](const std::string& body) { return R"({"ships": [[{)" + body + "}]]}"; };
+    const std::string good = R"("model": 1, "name": "A", "about": "B")";
+    struct bad_case {
+        std::string text, said;
+    };
+    for (const auto& [text, said] : std::vector<bad_case>{
+             {"[]", "must be an object"},
+             {R"({"speed": 1})", "'speed' is not a key of the viewer's list"},
+             {R"({"pitch": 70000})", "'pitch' must be a whole number from 0 to 65535"},
+             {ship(R"("name": "A", "about": "B")"), "ship 0: 'model' is needed"},
+             {ship(R"("model": 128, "name": "A", "about": "B")"),
+              "'model' must be a whole number from 0 to 127"},
+             {ship(good + R"(, "distance": 0)"), "'distance' must be a whole number from 1 to"},
+             {ship(R"("model": 1, "about": "B")"), "'name' is needed"},
+             {ship(R"("model": 1, "name": "", "about": "B")"),
+              "'name' must be 1 to 40 printable letters"},
+             {ship(R"("model": 1, "name": "A", "about": "café")"),
+              "'about' must be 1 to 200 printable letters"},
+             {ship(good + R"(, "size": 1)"), "'size' is not a key of a ship"},
+             {R"({"ships": [5]})", "list 0 must be a list of at most 64 ships"}}) {
+        const auto read = supply::read_viewer_json(text, "content/viewer.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_EQ(read.error().message.rfind("content/viewer.json: ", 0), 0u)
+            << read.error().message;
+        EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
+    }
+    std::string many = R"({"ships": [)";
+    for (int i = 0; i < 65; ++i)
+        many += std::string(i ? "," : "") + "[]";
+    EXPECT_FALSE(supply::read_viewer_json(many + "]}", "content/viewer.json")) << "65 places";
+}
+
+TEST(viewer_list, a_pack_that_gives_one_gives_the_viewer_its_ships) {
+    vfs::vfs files;
+    files.mount(
+        "pack",
+        pack_source(
+            {{"content/viewer.json",
+              R"({"pitch": 9, "ships": [[{"model": 0, "name": "Tug", "about": "A tug."}]]})"}}));
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content) << content.error().message;
+    ASSERT_EQ((*content)->ships().viewer.species.size(), 1u);
+    EXPECT_EQ((*content)->ships().viewer.pitch, 9);
+    EXPECT_EQ((*content)->ships().viewer.species[0][0].name, "Tug");
 }

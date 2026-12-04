@@ -36,6 +36,13 @@ talk begun from it, goes back to the cockpit; Escape on the chart goes to the co
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
 
+The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
+turns each of the game's ten models in turn, the tug, the Hornet, the Gnat, the Maul, the hail buoy, the heavy bolt, the
+Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name and a line about it. Practice combat offers
+each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in a new tug with every
+part fitted and the stores a new game starts with; it leaves the saved game, the hold and the story as they were. Both
+lines are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).
+
 The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied
 and called "Under the Ebb"); each deposit mined at Slag adds three to the Orrow's grievance; a deal that gives the Sesh a
 lance part breaks a sworn oath; the loans are noted as they come aboard; the Warden takes the three loans, and day 40
