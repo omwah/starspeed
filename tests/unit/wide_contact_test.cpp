@@ -951,7 +951,7 @@ TEST(wide_contact, a_corner_hit_stays_on_the_slab_and_a_segment_through_a_thin_b
     far_a.at.x = std::numeric_limits<std::int32_t>::max();
     far_b.at.x = std::numeric_limits<std::int32_t>::min();
     EXPECT_FALSE(wide::touch(thin, far_a, thin, far_b).hit);
-    EXPECT_FALSE(wide::near(thin, far_a, thin, far_b, 1 << 28));
+    EXPECT_FALSE(wide::is_near(thin, far_a, thin, far_b, 1 << 28));
 }
 
 TEST(wide_contact, substeps_saturate_at_the_ends_of_the_whole_numbers) {
@@ -1035,14 +1035,14 @@ TEST(wide_contact, the_tip_of_a_turning_body_travels_its_arc_and_near_is_a_spher
     const auto cube = wide::shape_of({}, 10);
     wide::pose a, b;
     b.at = {20000, 0, 0};
-    EXPECT_FALSE(wide::near(cube, a, cube, b, 0));
-    EXPECT_TRUE(wide::near(cube, a, cube, b, 20000));
+    EXPECT_FALSE(wide::is_near(cube, a, cube, b, 0));
+    EXPECT_TRUE(wide::is_near(cube, a, cube, b, 20000));
     b.at = {5000, 0, 0};
-    EXPECT_TRUE(wide::near(cube, a, cube, b, 0));
+    EXPECT_TRUE(wide::is_near(cube, a, cube, b, 0));
     // What `touch` finds, `near` never rules out.
     for (int x = 0; x < 12000; x += 500) {
         b.at = {x, 300, 100};
         if (wide::touch(cube, a, cube, b).hit)
-            EXPECT_TRUE(wide::near(cube, a, cube, b, 0)) << x;
+            EXPECT_TRUE(wide::is_near(cube, a, cube, b, 0)) << x;
     }
 }

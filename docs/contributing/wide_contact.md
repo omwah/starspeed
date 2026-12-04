@@ -33,7 +33,7 @@ where the two faces overlap and of the two deepest planes, so it is the same whi
 corner or an edge keeps its place, held within the other box's face.
 
 To cut a frame into parts, `tip_travel(spin, bound)` gives the arc the far point of a turning body
-travels in a frame; add it to the bodies' linear travel for `substeps`. `near` is the cheap
+travels in a frame; add it to the bodies' linear travel for `substeps`. `is_near` is the cheap
 bounding-sphere test to run before `touch` (false means the shapes cannot touch).
 
 The ranges each function works within are in the header; inside them nothing overflows 64 bits.

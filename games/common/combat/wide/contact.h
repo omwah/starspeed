@@ -101,7 +101,7 @@ std::int64_t tip_travel(angle per_frame, std::int64_t bound);
 /// A cheap sphere test before `touch`: whether the bounding spheres of the two shapes (at the two
 /// poses) are within `margin` fine units (0 to 2^28) of touching. False means the shapes cannot
 /// touch; true means only that they might.
-bool near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin);
+bool is_near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin);
 
 /// A body as the contact sees it. `velocity` is in fine units a frame (world axes); `spin` is a
 /// turn a frame in the body's own axes (x pitch, y roll, z yaw, as `turned` takes them); `mass` is

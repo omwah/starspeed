@@ -454,7 +454,7 @@ std::int64_t tip_travel(angle per_frame, std::int64_t bound) {
 }
 
 /// Whether the two shapes' bounding spheres are within `margin` of touching.
-bool near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin) {
+bool is_near(const shape& a, const pose& pa, const shape& b, const pose& pb, std::int64_t margin) {
     return !spheres_apart(a, pa, b, pb, margin);
 }
 
