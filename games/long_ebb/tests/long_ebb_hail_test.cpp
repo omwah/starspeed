@@ -5,7 +5,6 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
-#include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/replay.h"
 #include "games/common/screens/chart_screen.h"
@@ -16,6 +15,7 @@
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/long_ebb_talk.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <algorithm>
@@ -96,7 +96,8 @@ struct hail_game {
     games::screens::combat_screen* fighting() {
         auto* const cockpit =
             dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
-        return cockpit && !cockpit->passing() && cockpit->world().phase == 2 ? cockpit : nullptr;
+        return cockpit && !cockpit->passing() && cockpit->sim().status().phase == 2 ? cockpit
+                                                                                    : nullptr;
     }
     /// The talk on top, which a hail wraps.
     games::screens::conversation_screen* talk() {
@@ -169,19 +170,18 @@ struct hail_game {
 /// How many ships of `species` the fight's table holds.
 int ships_of(const games::screens::combat_screen& screen, int species) {
     int found = 0;
-    const auto& world = screen.world();
-    for (int i = 2; i < world.count; ++i)
-        if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
-            world.objects[static_cast<std::size_t>(i)].owner == species)
+    const auto& sim = screen.sim();
+    for (int i = 2; i < sim.count(); ++i)
+        if (sim.at(i).category == 5 && sim.at(i).owner == species)
             ++found;
     return found;
 }
 
 /// Destroys every ship of `species` the fight holds, the way a lance that hit them would.
 void destroy_fleet(games::screens::combat_screen& screen, int species) {
-    auto& world = const_cast<games::combat::world&>(screen.world());
+    auto& world = wide_world_of(screen);
     for (int i = 2; i < world.count; ++i) {
-        const auto& o = world.objects[static_cast<std::size_t>(i)];
+        const auto& o = world.bodies[static_cast<std::size_t>(i)];
         if (o.category == 5 && o.owner == species && o.state() != 0)
             world.remove(i);
     }
@@ -460,17 +460,12 @@ TEST(long_ebb_hail, the_hammer_comes_on_the_skiffs_circle_and_each_fleet_hits_as
     game.run.session->screens().push(std::move(screen));
     game.walk->run_ticks(10);
     auto gap_to_hammer = [&] {
-        const auto& w = fight->world();
+        const auto& sim = fight->sim();
         int least = 1 << 20;
-        for (int i = 2; i < w.count; ++i) {
-            const auto& o = w.objects[static_cast<std::size_t>(i)];
-            if (o.category == 5 && o.owner == 3 && o.radius > 1000) {
-                const int dx = o.x - w.objects[0].x, dy = o.y - w.objects[0].y,
-                          dz = o.z - w.objects[0].z;
-                least = std::min(least, static_cast<int>(std::sqrt(static_cast<double>(dx) * dx +
-                                                                   static_cast<double>(dy) * dy +
-                                                                   static_cast<double>(dz) * dz)));
-            }
+        for (int i = 2; i < sim.count(); ++i) {
+            const auto o = sim.at(i);
+            if (o.category == 5 && o.owner == 3 && o.radius > 1000)
+                least = std::min(least, sim.wide()->world_ref().distance(0, i));
         }
         return least;
     };

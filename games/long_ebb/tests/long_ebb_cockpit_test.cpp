@@ -8,7 +8,6 @@
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
-#include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -68,8 +67,8 @@ struct cockpit_game {
         return const_cast<games::combat::ship_model&>(screen.ship_model());
     }
     /// The fight's world, to be changed as a fight would change it.
-    static games::combat::world& world_of(games::screens::combat_screen& screen) {
-        return const_cast<games::combat::world&>(screen.world());
+    static games::combat::wide::wide_world& world_of(games::screens::combat_screen& screen) {
+        return wide_world_of(screen);
     }
     /// The number of a game's item.
     int item(const char* id) const { return run.host->data().items->find(id); }
@@ -391,8 +390,8 @@ TEST(long_ebb_cockpit, the_target_display_shows_the_mesh_of_the_ship_it_follows)
         // The fleet is gone: the display is empty again.
         auto& world = cockpit_game::world_of(*screen);
         for (int i = world.count - 1; i >= 2; --i)
-            if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
-                world.objects[static_cast<std::size_t>(i)].owner == species)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+                world.bodies[static_cast<std::size_t>(i)].owner == species)
                 world.remove(i);
         game.walk->run_ticks(30);
         const auto gone = fleet_pixels_in(game.walk->picture(), x, y, x + w, y + h, species);
@@ -413,12 +412,9 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
         const int craft = world.viewpoint;
         ASSERT_GE(craft, 2) << "the launched craft is flown";
         // The tug, which the craft would see among the rest, is put out of its way.
-        const auto& me = world.objects[static_cast<std::size_t>(craft)];
-        auto& tug = world.objects[0];
-        tug.x = tug.previous_x = me.x;
-        tug.y = tug.previous_y = static_cast<std::int16_t>(me.y - 5000);
-        tug.z = tug.previous_z = me.z;
-        tug.speed = 0;
+        const auto me = screen->sim().at(craft);
+        put_body(world, 0, me.x, me.y - 5000, me.z);
+        world.bodies[0].speed = 0;
         const auto in_view = [&] {
             game.walk->run_ticks(
                 12); // (a frame of the fight has to run for the view to be taken again)
@@ -430,8 +426,8 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
         EXPECT_LT(seen.strange, seen.own / 8 + 1) << "and not those of another's";
         // The fleet's ships are gone: so are their colours.
         for (int i = world.count - 1; i >= 2; --i)
-            if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
-                world.objects[static_cast<std::size_t>(i)].owner == species)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+                world.bodies[static_cast<std::size_t>(i)].owner == species)
                 world.remove(i);
         const auto after = in_view();
         shoot(game.walk->picture(), "craft_gone_" + std::to_string(species) + ".png");

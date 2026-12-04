@@ -5,9 +5,12 @@
 //
 // A pin is one line of text: its name, the hash of the objects every `world_every` frames and the
 // hash of the picture every `picture_every` frames, in hexadecimal. A fight that ends before the
-// script does has zeros for the rest.
+// script does has zeros for the rest. The objects of a fight in the original games' world are
+// hashed as that world's; a fight in another world is hashed by its own `hash()`.
 #include "games/common/combat/combat.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/combat/fight_hash.h"
+#include "games/common/combat/fight_sim.h"
 #include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -90,10 +93,12 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
     bool over = false;
     for (int frame = 0; frame < frames; ++frame) {
         const auto alive = cockpit.lock();
-        const games::combat::world* world = alive ? &(*alive)->world() : nullptr;
-        over = over || !world || run.screen_name() != fighting;
+        const games::combat::fight_sim* sim = alive ? &(*alive)->sim() : nullptr;
+        over = over || !sim || run.screen_name() != fighting;
         if (frame % pin_world_every == 0)
-            out.worlds.push_back(over ? 0 : games::combat::hash_of(*world));
+            out.worlds.push_back(over         ? 0
+                                 : sim->dos() ? games::combat::hash_of(sim->dos()->world_ref())
+                                              : sim->hash());
         if (frame % pin_picture_every == 0)
             out.pictures.push_back(over ? 0 : run.picture_hash());
         if (over)
@@ -118,10 +123,10 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
         }
         if (frame >= 300) {
             // (Whatever is being flown turns at the nearest live ship and keeps firing.)
-            const auto& from = world->objects[static_cast<std::size_t>(world->viewpoint)];
+            const auto from = sim->at(sim->viewpoint());
             int best = -1, nearest = 1 << 30;
-            for (int i = 2; i < world->count; ++i) {
-                const auto& o = world->objects[static_cast<std::size_t>(i)];
+            for (int i = 2; i < sim->count(); ++i) {
+                const auto o = sim->at(i);
                 if (o.category != 5 || o.owner < 2 || o.owner >= 0x80)
                     continue;
                 const int d =
@@ -132,8 +137,7 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
             for (const char* code : {"key:left", "key:right", "key:up", "key:down"})
                 hold(code, false);
             if (best >= 0) {
-                const auto a =
-                    games::combat::aim_at(from, world->objects[static_cast<std::size_t>(best)]);
+                const auto a = sim->aim(sim->viewpoint(), best);
                 const int yaw = a.yaw_error, pitch = a.pitch_error;
                 if (std::abs(yaw) > 0x0300)
                     hold(yaw > 0 ? "key:right" : "key:left", true);

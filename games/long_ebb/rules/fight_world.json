@@ -1,0 +1,17 @@
+{
+ "world": "wide",
+ "restitution": 300,
+ "friction": 100,
+ "spin_scale": 250,
+ "spin_cap": 160,
+ "thrust_cancel": 800,
+ "drift_decay": 0,
+ "damage_ref_speed": 740,
+ "damage_ref": 80,
+ "damage_cap": 120,
+ "damage_floor_speed": 220,
+ "damage_ref_mass": 441,
+ "bump_rest_frames": 30,
+ "player_mass": 512,
+ "ship_ship": 1
+}

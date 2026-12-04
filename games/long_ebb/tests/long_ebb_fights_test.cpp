@@ -3,13 +3,13 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
-#include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <array>
@@ -63,10 +63,9 @@ struct fight_game {
 /// How many ships of `species` the fight's table holds.
 int ships_of(const games::screens::combat_screen& screen, int species) {
     int found = 0;
-    const auto& world = screen.world();
-    for (int i = 2; i < world.count; ++i)
-        if (world.objects[static_cast<std::size_t>(i)].category == 5 &&
-            world.objects[static_cast<std::size_t>(i)].owner == species)
+    const auto& sim = screen.sim();
+    for (int i = 2; i < sim.count(); ++i)
+        if (sim.at(i).category == 5 && sim.at(i).owner == species)
             ++found;
     return found;
 }
@@ -125,9 +124,9 @@ namespace {
 
 /// Destroys every ship of `species` the fight holds, the way a lance that hit them would.
 void destroy_fleet(games::screens::combat_screen& screen, int species) {
-    auto& world = const_cast<games::combat::world&>(screen.world());
+    auto& world = wide_world_of(screen);
     for (int i = 2; i < world.count; ++i) {
-        const auto& o = world.objects[static_cast<std::size_t>(i)];
+        const auto& o = world.bodies[static_cast<std::size_t>(i)];
         if (o.category == 5 && o.owner == species && o.state() != 0)
             world.remove(i);
     }
@@ -156,15 +155,16 @@ TEST(long_ebb_fights, the_sesh_run_when_the_first_skiff_is_destroyed) {
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(4, 1, false, 20);
     ASSERT_NE(screen, nullptr);
-    auto& world = const_cast<games::combat::world&>(screen->world());
+    auto& world = wide_world_of(*screen);
     int first = -1;
     for (int i = 2; i < world.count && first < 0; ++i)
-        if (world.objects[static_cast<std::size_t>(i)].owner == 4)
+        if (world.bodies[static_cast<std::size_t>(i)].owner == 4)
             first = i;
     ASSERT_GE(first, 0);
     world.remove(first);
     game.walk->run_ticks(400);
-    EXPECT_TRUE(ships_of(*screen, 4) == 0 || world.phase == 3) << "the rest are gone or retreating";
+    EXPECT_TRUE(ships_of(*screen, 4) == 0 || screen->sim().status().phase == 3)
+        << "the rest are gone or retreating";
 }
 
 TEST(long_ebb_fights, the_kites_never_fire) {
@@ -173,9 +173,9 @@ TEST(long_ebb_fights, the_kites_never_fire) {
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, false, 600);
     ASSERT_NE(screen, nullptr);
-    const auto& world = screen->world();
-    for (int i = 0; i < world.count; ++i) {
-        const auto& o = world.objects[static_cast<std::size_t>(i)];
+    const auto& sim = screen->sim();
+    for (int i = 0; i < sim.count(); ++i) {
+        const auto o = sim.at(i);
         EXPECT_FALSE(o.category == 1 && o.owner == 2 && o.state() != 0) << "a kite fired";
     }
 }
@@ -185,7 +185,7 @@ namespace {
 /// Where a mesh's bow points in the fight (x across, y ahead at heading 0, z up): the model's nose
 /// is along -z of the object space the painter turns by the object's orientation, and the object
 /// space is (x, z, -y) of the fight.
-std::array<double, 3> bow_of(const games::space3d::trig& trig, const games::combat::object& o) {
+std::array<double, 3> bow_of(const games::space3d::trig& trig, const games::combat::sim_object& o) {
     const auto m = games::space3d::object_orientation(
         trig, static_cast<std::uint16_t>(0 - o.heading), o.pitch, o.roll); // (as the view turns it)
     return {-double(m[2][0]), double(m[2][2]), -double(m[2][1])};
@@ -207,14 +207,14 @@ TEST(long_ebb_fights, every_ship_and_bolt_flies_with_its_bow_along_its_way) {
         const auto* const screen = game.fight(f.species, f.level, false, 1);
         ASSERT_NE(screen, nullptr) << f.species;
         for (int step = 0; step < 160; ++step) {
-            const auto& first = screen->world();
-            const std::vector<games::combat::object> before(first.objects.begin(),
-                                                            first.objects.begin() + first.count);
+            const auto& sim = screen->sim();
+            std::vector<games::combat::sim_object> before;
+            for (int i = 0; i < sim.count(); ++i)
+                before.push_back(sim.at(i));
             game.walk->run_ticks(3);
-            const auto& world = screen->world();
-            for (int i = 2; i < world.count && i < static_cast<int>(before.size()); ++i) {
+            for (int i = 2; i < sim.count() && i < static_cast<int>(before.size()); ++i) {
                 const auto& was = before[static_cast<std::size_t>(i)];
-                const auto& now = world.objects[static_cast<std::size_t>(i)];
+                const auto now = sim.at(i);
                 if (now.state() != was.state() || now.owner != f.species ||
                     (now.category != 5 && now.category != 2))
                     continue;
@@ -273,10 +273,11 @@ TEST(long_ebb_fights, a_launched_craft_that_looks_back_sees_the_tug) {
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, false, 4);
     ASSERT_NE(screen, nullptr);
-    auto& world = const_cast<games::combat::world&>(screen->world());
-    ASSERT_EQ(world.objects[0].model, 1) << "the tug is the second of the player's side's models";
-    ASSERT_EQ(world.objects[0].heading, 0) << "a fight opens with the tug heading up the field";
-    ASSERT_EQ(world.objects[0].pitch, 0);
+    auto& world = wide_world_of(*screen);
+    ASSERT_EQ(screen->sim().at(0).model, 1)
+        << "the tug is the second of the player's side's models";
+    ASSERT_EQ(screen->sim().at(0).heading, 0) << "a fight opens with the tug heading up the field";
+    ASSERT_EQ(screen->sim().at(0).pitch, 0);
     // The flown craft is launched: the view goes to it.
     ASSERT_TRUE(press(*game.walk, "key:f"));
     game.walk->run_ticks(8);
@@ -284,12 +285,9 @@ TEST(long_ebb_fights, a_launched_craft_that_looks_back_sees_the_tug) {
     ASSERT_GE(craft, 2) << "the launched craft is flown";
     /// Puts the tug `ahead` units up the field of the craft and counts its paint in the view.
     const auto place_tug = [&](int ahead) {
-        const auto& me = world.objects[static_cast<std::size_t>(craft)];
-        auto& tug = world.objects[0];
-        tug.x = tug.previous_x = me.x;
-        tug.y = tug.previous_y = static_cast<std::int16_t>(me.y + ahead);
-        tug.z = tug.previous_z = me.z;
-        tug.speed = 0;
+        const auto me = screen->sim().at(craft);
+        put_body(world, 0, me.x, me.y + ahead, me.z);
+        world.bodies[0].speed = 0;
         game.walk->run_ticks(
             12); // (a frame of the fight has to run for the view to be taken again)
         return rust_in_view(game.walk->picture());
@@ -389,14 +387,14 @@ TEST(long_ebb_fights, a_launched_craft_starts_within_a_unit_of_its_bay_and_keeps
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, false, 4);
     ASSERT_NE(screen, nullptr);
-    auto& world = const_cast<games::combat::world&>(screen->world());
+    auto& world = wide_world_of(*screen);
     const auto places = launch_places();
     ASSERT_EQ(places.size(), 3u);
     for (int kind = 0; kind < 3; ++kind) {
-        const auto& tug = world.objects[0];
         const int made = world.launch_missile(kind, -1);
         ASSERT_GE(made, 2) << "kind " << kind;
-        const auto& craft = world.objects[static_cast<std::size_t>(made)];
+        const auto tug = screen->sim().at(0);
+        const auto craft = screen->sim().at(made);
         const auto k = static_cast<std::size_t>(kind);
         EXPECT_NEAR(craft.x - tug.x, places[k][0], 1) << "kind " << kind;
         EXPECT_NEAR(craft.y - tug.y, places[k][1], 1) << "kind " << kind;
@@ -413,7 +411,7 @@ TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_preview
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, false, 4);
     ASSERT_NE(screen, nullptr);
-    auto& world = const_cast<games::combat::world&>(screen->world());
+    auto& world = wide_world_of(*screen);
     // The flown craft leaves from the cradle and looks out of the tunnel's mouth.
     ASSERT_TRUE(press(*game.walk, "key:f"));
     game.walk->run_ticks(1);
@@ -425,7 +423,7 @@ TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_preview
     ASSERT_GE(gnat, 2);
     // (The flown craft is held still and the gnat is left to fly a frame, so that the gnat is seen
     // just out of its tube.)
-    world.objects[static_cast<std::size_t>(world.viewpoint)].speed = 0;
+    world.bodies[static_cast<std::size_t>(world.viewpoint)].speed = 0;
     game.walk->run_ticks(1);
     preview(*game.walk, "EBB_GNAT_LAUNCH_PREVIEW");
 }

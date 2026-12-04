@@ -152,8 +152,8 @@ int ships_of(const front& game, int side) {
         dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
     int count = 0;
     if (fight)
-        for (const auto& o : fight->world().objects)
-            count += o.category == 5 && o.owner == side;
+        for (int i = 0; i < fight->sim().count(); ++i)
+            count += fight->sim().at(i).category == 5 && fight->sim().at(i).owner == side;
     return count;
 }
 

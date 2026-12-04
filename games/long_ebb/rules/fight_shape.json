@@ -1,5 +1,5 @@
 {
- "objects": 30,
+ "objects": 64,
  "launch_types": [
   {"damage": 500, "parts": 0, "guidance": 0, "speed": 250, "item": "maul", "launch_at": [-156, 457, -102]},
   {"damage": 240, "parts": 0, "guidance": 1, "speed": 255, "item": "gnat", "launch_at": [156, 399, -102]},

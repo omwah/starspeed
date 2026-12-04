@@ -63,3 +63,25 @@ hornet) did meet it when the tug turned or pitched across its path in the first 
 game, 0 elsewhere) lets a craft pass through its own ship for that long. What blows a ram up, ahead, is the ship it is
 flying at, which with a fleet dead ahead 3300 units off was a few seconds of flight; with the fleets far off it is the long
 run it should be. Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60.
+
+## The wide world
+
+The game's fights are now flown in the wide world (`rules/fight_world.json`, `"world": "wide"`; see
+docs/modding/experimental/fight-world.md). The bump above is the original world's and no longer applies to this game:
+
+- Places are 32-bit, so nothing wraps however far a ship goes, and the table holds 64 objects
+  (`rules/fight_shape.json`).
+- Hulls are solid: the tug and the ships (ship against ship too, `ship_ship` 1) are bumped apart by their boxes with an
+  impulse (`restitution` 300, `friction` 100) that weighs each by its mass. `scripts/fights.lua` gives the masses: the tug
+  512 (`player_mass`), a kite 900, a spark 1100, a skiff 1700, a hammer 3200.
+- A bump changes only a ship's drift and gives it a small spin (`spin_scale` 250, at most `spin_cap` 160, about 15 degrees
+  a second). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
+  it away at `thrust_cancel` 800, about 40 metres a second each second.
+- A ram costs `damage_ref` 80 (two parts) at a closing speed of 740 (67 metres a second) between the tug and a hammer,
+  with the square of the speed and in proportion to the two masses' reduced mass, at most 120, nothing below 220 (20 m/s);
+  one costly ram a pair in `bump_rest_frames` 30.
+
+What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
+m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;
+rams cost 0, 23 and 79 at 18, 36 and 67 m/s by the hammer, 58 at 67 by a kite; no frame of a flown fight leaves two hulls
+more than 5 units inside each other; a bolt across the tug's nose or stern, 480 units from its middle, hits it.

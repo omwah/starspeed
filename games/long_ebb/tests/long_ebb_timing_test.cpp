@@ -125,7 +125,8 @@ struct timed_run {
             if (how == reply::fight) {
                 const auto before = game.spent.journey_ticks;
                 if (!wait(2000, 5, [&] {
-                        return cockpit() && !cockpit()->passing() && cockpit()->world().phase == 2;
+                        return cockpit() && !cockpit()->passing() &&
+                               cockpit()->sim().status().phase == 2;
                     }))
                     return ::testing::AssertionFailure() << "the fleet does not attack";
                 auto* const fight = cockpit();
@@ -182,11 +183,10 @@ struct timed_run {
         int tick = 0;
         while (!at(index) && tick < 20000) {
             if (auto* const other = cockpit();
-                other && !other->passing() && other->world().phase == 2) {
+                other && !other->passing() && other->sim().status().phase == 2) {
                 auto& ship = games::common::campaign_view_adapter(*game.run.game).player_model();
                 const auto mended = ship.clone();
-                const auto record =
-                    fly_cockpit(*game.walk, other, other->world().objects[2].owner, 0, 2);
+                const auto record = fly_cockpit(*game.walk, other, other->sim().at(2).owner, 0, 2);
                 game.walk->run_ticks(240);
                 press(*game.walk, "key:return");
                 game.walk->run_ticks(60);

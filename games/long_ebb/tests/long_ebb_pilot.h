@@ -1,10 +1,15 @@
 #pragma once
 // A pilot for the tests of The Long Ebb: it flies the tug through a cockpit's fight with the keys a
 // player has, turns to the ship that is nearest its sights, leads it and fires, and records how the
-// fight went. The pacing test and the timing test fly their fights with it.
+// fight went. The pacing test and the timing test fly their fights with it. It reads the fight
+// through the screen's `sim()`, whatever world the fight is flown in; the helpers below that set a
+// fight up move the bodies of the wide world (the game's fights are flown there).
 //
 // Set EBB_PACING_TRACE to `from:to:every` (in ticks) to have the fight's objects written to stderr.
 #include "games/common/combat/combat.h"
+#include "games/common/combat/fight_sim.h"
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -17,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 
 namespace long_ebb_tests {
@@ -58,8 +64,37 @@ inline int working_parts(const games::combat::ship_model& ship) {
 }
 
 /// Whether the object is a ship of an enemy fleet.
-inline bool is_enemy_ship(const games::combat::object& o) {
+inline bool is_enemy_ship(const games::combat::sim_object& o) {
     return o.category == 5 && o.owner >= 2 && o.owner < 0x80;
+}
+
+/// The wide world of the fight the cockpit holds, for a test that sets a fight up by moving its
+/// bodies (the screen itself only reads it). Throws `std::logic_error` for a flat fight.
+inline games::combat::wide::wide_world&
+wide_world_of(const games::screens::combat_screen& cockpit) {
+    const auto* const wide = cockpit.sim().wide();
+    if (!wide)
+        throw std::logic_error("the fight is not flown in the wide world");
+    return const_cast<games::combat::wide::wide_world&>(wide->world_ref());
+}
+
+/// Fine units to a whole unit in the wide world.
+inline constexpr int fine_units = 256;
+
+/// Puts the body at `i` at a place (whole units), where it was a frame ago too, with no drift.
+inline void put_body(games::combat::wide::wide_world& world, int i, int x, int y, int z) {
+    auto& b = world.bodies[static_cast<std::size_t>(i)];
+    b.at = b.previous = {x * fine_units, y * fine_units, z * fine_units};
+    b.drift = {};
+}
+
+/// Turns the body at `i` to three 16-bit angles, with no spin.
+inline void turn_body(games::combat::wide::wide_world& world, int i, int heading, int pitch,
+                      int roll) {
+    auto& b = world.bodies[static_cast<std::size_t>(i)];
+    const auto wide = [](int a) { return static_cast<std::uint32_t>(a & 0xFFFF) << 16; };
+    b.set_angles(wide(heading), wide(pitch), wide(roll));
+    b.spin = {};
 }
 
 /// Whether the tick is one to trace: EBB_PACING_TRACE is `from:to:every` in ticks.
@@ -72,22 +107,21 @@ inline bool tracing(int tick) {
 
 /// Writes the fight's objects to stderr: each ship's place, how it sees the tug and how the tug
 /// sees it.
-inline void trace(const games::combat::world& world, int tick) {
-    const auto& me = world.objects[0];
-    std::fprintf(stderr, "t%d tug heading %u pitch %u roll %u\n", tick, me.heading, me.pitch,
-                 me.roll);
-    for (int i = 2; i < world.count; ++i) {
-        const auto& o = world.objects[static_cast<std::size_t>(i)];
+inline void trace(const games::combat::fight_sim& sim, int tick) {
+    const auto me = sim.at(0);
+    std::fprintf(stderr, "t%d tug heading %u pitch %u roll %u at %d %d %d\n", tick, me.heading,
+                 me.pitch, me.roll, me.x, me.y, me.z);
+    for (int i = 2; i < sim.count(); ++i) {
+        const auto o = sim.at(i);
         if (o.state() == 0)
             continue;
-        const auto seen = games::combat::aim_at(me, o);
-        const auto sees = games::combat::aim_at(o, me);
+        const auto seen = sim.aim(0, i);
+        const auto sees = sim.aim(i, 0);
         std::fprintf(stderr,
                      "   #%d state %x owner %d at %d %d %d hull %d damage %d, tug sees yaw %d "
-                     "pitch %d gap %d; it sees yaw %d pitch %d, mode %d cooldown %d speed %d\n",
+                     "pitch %d gap %d; it sees yaw %d pitch %d, speed %d\n",
                      i, o.state(), o.owner, o.x, o.y, o.z, o.hull, o.damage_taken, seen.yaw_error,
-                     seen.pitch_error, seen.gap, sees.yaw_error, sees.pitch_error, o.mode,
-                     o.cooldown, o.speed);
+                     seen.pitch_error, seen.gap, sees.yaw_error, sees.pitch_error, o.speed);
     }
 }
 
@@ -100,6 +134,48 @@ inline const char* steering_key(int yaw, int pitch, int centre) {
     if (pitch_off)
         return pitch > 0 ? "key:up" : "key:down";
     return nullptr;
+}
+
+/// How the tug's eye sees the ship at `target` where it will be `frames` frames on if it goes on
+/// as it went in the last frame: the turns to make toward that place about the tug's own axes (in
+/// the wide world, from its attitude; in the original games' world, from its heading and pitch, as
+/// that world aims), and the offset and gap of the place ahead.
+inline games::combat::sim_aim led_aim(const games::combat::fight_sim& sim, int target,
+                                      double frames) {
+    const auto now = sim.aim_from_eye(0, target);
+    const auto tug = sim.at(0), ship = sim.at(target);
+    const double ahead[3] = {now.dx + (ship.x - ship.previous_x) * frames,
+                             now.dy + (ship.y - ship.previous_y) * frames,
+                             now.dz + (ship.z - ship.previous_z) * frames};
+    auto out = now;
+    if (const auto* const wide = sim.wide()) {
+        namespace w = games::combat::wide;
+        const w::vec64 d{std::llround(ahead[0] * fine_units), std::llround(ahead[1] * fine_units),
+                         std::llround(ahead[2] * fine_units)};
+        const auto local = w::unrotate(wide->world_ref().bodies[0].facing, d);
+        const auto signed16 = [](w::angle a) {
+            return static_cast<std::int16_t>(static_cast<std::uint16_t>((a + 0x8000u) >> 16));
+        };
+        const auto ground = static_cast<std::int64_t>(
+            w::isqrt64(static_cast<std::uint64_t>(local.x * local.x + local.y * local.y)));
+        out.yaw_error = signed16(w::atan2_turn(local.y, local.x));
+        out.pitch_error = signed16(w::atan2_turn(ground, local.z));
+    } else {
+        games::combat::object from, there;
+        from.heading = tug.heading, from.pitch = tug.pitch;
+        there.x = static_cast<std::int16_t>(std::lround(ahead[0]));
+        there.y = static_cast<std::int16_t>(std::lround(ahead[1]));
+        there.z = static_cast<std::int16_t>(std::lround(ahead[2]));
+        const auto a = games::combat::aim_at(from, there);
+        out.yaw_error = a.yaw_error, out.pitch_error = a.pitch_error;
+    }
+    out.dx = static_cast<std::int32_t>(std::lround(ahead[0]));
+    out.dy = static_cast<std::int32_t>(std::lround(ahead[1]));
+    out.dz = static_cast<std::int32_t>(std::lround(ahead[2]));
+    out.gap = static_cast<std::int32_t>(
+                  std::lround(std::hypot(std::hypot(ahead[0], ahead[1]), ahead[2]))) -
+              ship.radius - tug.radius;
+    return out;
 }
 
 /// Flies the fight that `cockpit` holds, which is on top of the session and has begun, until it
@@ -117,16 +193,18 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     fight_record out;
     out.species = species, out.level = level, out.seed = seed;
     const auto watching = cockpit->watch();
-    const auto& world = cockpit->world();
+    const auto& sim = cockpit->sim();
     const int working_at_start = working_parts(cockpit->ship_model());
-    for (const auto& o : world.objects)
+    for (int i = 0; i < sim.count(); ++i) {
+        const auto o = sim.at(i);
         out.ships += is_enemy_ship(o) && o.owner == species;
+    }
     // (The fire key counts once it has been seen up.)
     walk.run_ticks(8 + (seed * 37) % 140);
     const double exactness = 0.5 + 0.1 * (seed % 5);
     bool firing = false;
-    std::vector<bool> shot_slot(world.objects.size(), false),
-        enemy_slot(world.objects.size(), false);
+    const auto slots = static_cast<std::size_t>(sim.capacity());
+    std::vector<bool> shot_slot(slots, false), enemy_slot(slots, false);
     // The screen is destroyed the moment it is popped, so everything read from it is read while the
     // watch token is live and kept here for after the fight.
     bool won = false;
@@ -134,34 +212,26 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     for (int tick = 0; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
         if (tick % 4 == 0) {
             int nearest = -1, nearest_off = 1 << 30;
-            for (int i = 2; i < world.count; ++i) {
-                const auto& o = world.objects[static_cast<std::size_t>(i)];
-                if (!is_enemy_ship(o))
+            for (int i = 2; i < sim.count(); ++i) {
+                if (!is_enemy_ship(sim.at(i)))
                     continue;
-                const auto theirs = games::combat::aim_at(o, world.objects[0]);
-                const auto mine = games::combat::aim_at(world.eye_of(0), o);
+                const auto theirs = sim.aim(i, 0);
+                const auto mine = sim.aim_from_eye(0, i);
                 const int off = std::abs(mine.yaw_error) + std::abs(mine.pitch_error) -
                                 (std::abs(theirs.yaw_error) < 0x1000 ? 0x800 : 0);
                 if (off < nearest_off)
                     nearest = i, nearest_off = off;
             }
             if (tracing(tick))
-                trace(world, tick);
+                trace(sim, tick);
             bool aligned = false;
             if (nearest >= 0) {
-                const auto& target = world.objects[static_cast<std::size_t>(nearest)];
+                const auto target = sim.at(nearest);
                 // Where the ship will be when a bolt gets to it.
-                auto ahead = target;
-                const auto now = games::combat::aim_at(world.eye_of(0), target);
+                const auto now = sim.aim_from_eye(0, nearest);
                 const double frames =
                     std::hypot(std::hypot(now.dx, now.dy), now.dz) / gun_units_a_frame;
-                ahead.x =
-                    static_cast<std::int16_t>(target.x + (target.x - target.previous_x) * frames);
-                ahead.y =
-                    static_cast<std::int16_t>(target.y + (target.y - target.previous_y) * frames);
-                ahead.z =
-                    static_cast<std::int16_t>(target.z + (target.z - target.previous_z) * frames);
-                const auto a = games::combat::aim_at(world.eye_of(0), ahead);
+                const auto a = led_aim(sim, nearest, frames);
                 // The angle the ship covers at this distance (65536 to a turn).
                 const double distance = std::hypot(std::hypot(a.dx, a.dy), a.dz) + 1;
                 const int tolerance = std::clamp(
@@ -192,18 +262,17 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
         hits = cockpit->hits_taken();
         parts_lost = working_at_start - working_parts(cockpit->ship_model());
         int left = 0;
-        for (int i = 2; i < world.count; ++i) {
-            const auto& o = world.objects[static_cast<std::size_t>(i)];
+        for (int i = 2; i < sim.count(); ++i) {
+            const auto o = sim.at(i);
             if (is_enemy_ship(o) && o.owner == species) {
                 ++left;
-                out.closest =
-                    std::min<int>(out.closest, games::combat::aim_at(world.objects[0], o).gap);
+                out.closest = std::min<int>(out.closest, sim.aim(0, i).gap);
             }
         }
         while (static_cast<int>(out.kills.size()) < out.ships - left)
             out.kills.push_back(out.ticks);
         for (std::size_t i = 0; i < shot_slot.size(); ++i) {
-            const auto& o = world.objects[i];
+            const auto o = sim.at(static_cast<int>(i));
             const bool theirs = o.category == 1 && o.owner >= 2 && o.owner < 0x80;
             out.enemy_shots += theirs && !enemy_slot[i];
             enemy_slot[i] = theirs;

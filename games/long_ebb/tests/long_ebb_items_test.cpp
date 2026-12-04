@@ -57,10 +57,9 @@ int aboard(const games::screens::combat_screen& screen, play& game, const char* 
 /// How many probes are in flight in the fight.
 int probes_flying(const games::screens::combat_screen& screen) {
     int found = 0;
-    const auto& world = screen.world();
-    for (int i = 0; i < world.count; ++i)
-        found += world.objects[static_cast<std::size_t>(i)].state() == 0x104 &&
-                 world.objects[static_cast<std::size_t>(i)].model == 13;
+    const auto& sim = screen.sim();
+    for (int i = 0; i < sim.count(); ++i)
+        found += sim.at(i).state() == 0x104 && sim.at(i).model == 13;
     return found;
 }
 
@@ -121,14 +120,14 @@ TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     // The hornet is launched and flown: it is spent from the hold's count.
     ASSERT_TRUE(press(*game.walk, "key:f"));
     game.walk->run_ticks(8);
-    EXPECT_GE(fight->world().viewpoint, 2);
+    EXPECT_GE(fight->sim().viewpoint(), 2);
     EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
     EXPECT_EQ(aboard(*fight, game, "gnat"), 4);
     EXPECT_EQ(fight->instruments().missiles, 5);
     // Given up, it comes back aboard.
     ASSERT_TRUE(press(*game.walk, "key:r"));
     game.walk->run_ticks(8);
-    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->sim().viewpoint(), 0);
     EXPECT_EQ(aboard(*fight, game, "hornet"), 1);
     EXPECT_EQ(fight->instruments().missiles, 6);
     game.run.session->screens().pop();
@@ -139,12 +138,12 @@ TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     EXPECT_EQ(aboard(*bare, game, "maul"), 1);
     ASSERT_TRUE(press(*game.walk, "key:f"));
     game.walk->run_ticks(8);
-    EXPECT_EQ(bare->world().viewpoint, 0) << "no craft is flown";
+    EXPECT_EQ(bare->sim().viewpoint(), 0) << "no craft is flown";
     EXPECT_EQ(bare->instruments().missiles, 5);
     // The maul is another count: it still goes.
     ASSERT_TRUE(press(*game.walk, "key:k"));
     game.walk->run_ticks(8);
-    EXPECT_GE(bare->world().viewpoint, 2);
+    EXPECT_GE(bare->sim().viewpoint(), 2);
     EXPECT_EQ(aboard(*bare, game, "maul"), 0);
     EXPECT_EQ(aboard(*bare, game, "gnat"), 4);
 }

@@ -259,7 +259,7 @@ TEST(long_ebb_playtest,
     const auto cockpit = game.run.game->raise_flow_event("fly", game.system(1));
     const auto* const flight = dynamic_cast<games::screens::combat_screen*>(cockpit.get());
     ASSERT_NE(flight, nullptr) << "flying opens the cockpit";
-    EXPECT_EQ(flight->world().system_number, game.info(0).index)
+    EXPECT_EQ(flight->sim().status().system_number, game.info(0).index)
         << "the cockpit is at the tug's system, not at the page's";
 }
 
