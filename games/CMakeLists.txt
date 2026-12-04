@@ -226,3 +226,9 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/comm
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)
+
+# The wide world's whole-number maths: exact roots, a sine table, an arctangent and Q30 rotation matrices.
+add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp)
+add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
+target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)

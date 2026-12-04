@@ -35,6 +35,8 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smo
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
+target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices
+target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pins_test.cpp) # its fights flown with a fixed script, their objects and pictures hashed
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
@@ -95,6 +97,11 @@ if(UNIX)
   add_test(NAME long_ebb.log_words_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/log_words.py --check)
   add_test(NAME long_ebb.system_pictures COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_ledger_pictures.py --systems)
   set_tests_properties(long_ebb.system_pictures PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+# The wide world's tables are what the script that computes them writes (needs python3).
+if(UNIX)
+  add_test(NAME wide_tables_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/tools/wide_tables.py --check)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
