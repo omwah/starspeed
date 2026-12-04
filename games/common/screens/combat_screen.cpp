@@ -205,8 +205,7 @@ screen_action combat_screen::drive_hit_step(screen_context& ctx) {
     const auto& hit = drive_hits_[drive_hit_++];
     ship_ = hit.ship;
     refresh_lights();
-    dos_world()
-        .clear_lights(); // (no frame is thought here, so the last one's beams and ray are put out)
+    sim_->clear_lights(); // (no frame is thought here, so the last one's beams and ray are put out)
     view_stale_ = true;
     banner_ = hit.line;
     banner_clock_ = banner_seconds * 15;
@@ -283,7 +282,7 @@ void combat_screen::go_to_origin() {
     sim_->to_origin(sim_->viewpoint());
     if (sim_->viewpoint() == 1)
         turret_aim_.reset();
-    auto& look = dos_world().viewpoint != 0 ? missile_attitude_ : attitude_;
+    auto& look = sim_->viewpoint() != 0 ? missile_attitude_ : attitude_;
     look = {};
     look.orientation = flight::matrix_from_angles(*assets_.math, 0, 0, 0);
     view_stale_ = true;
@@ -962,11 +961,11 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
     }
     if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 &&
-        dos_world().viewpoint == 0)
+        sim_->viewpoint() == 0)
         if (auto page = assets_.on_status())
             return open_over(std::move(page));
     if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
-        dos_world().viewpoint < 2) {
+        sim_->viewpoint() < 2) {
         if (auto room = assets_.on_engine_room(*ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);
@@ -974,7 +973,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             return open_over(std::move(room));
         }
     }
-    if (asked.probe && !practice_ && pod_phase_ < 0 && dos_world().viewpoint == 0) {
+    if (asked.probe && !practice_ && pod_phase_ < 0 && sim_->viewpoint() == 0) {
         // (A game that counts its probes launches one only while the ship holds one, and spends
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
@@ -1083,7 +1082,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
         return screen_action::none();
     }
-    const int flown = dos_world().viewpoint;
+    const int flown = sim_->viewpoint();
     auto& throttle = flown != 0 ? missile_throttle_ : throttle_;
     {
         const auto moves = controls_->fly(ctx.input, situation());
@@ -1352,16 +1351,16 @@ space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attit
 
 bool combat_screen::shows_missile_scene() const {
     return assets_.cockpit && assets_.missile_panel &&
-           (dos_world().viewpoint != 0 || flash_clock_ > 0);
+           (sim_->viewpoint() != 0 || flash_clock_ > 0);
 }
 
 std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
     if (shows_missile_scene()) {
         // (While the escape pod makes its way home only the stars are in the view.)
-        if (pod_phase_ >= 0 || dos_world().viewpoint == 0)
+        if (pod_phase_ >= 0 || sim_->viewpoint() == 0)
             return std::nullopt;
         const int view_h = view_height(), across = assets_.layout.space.width;
-        return scene_eye{dos_world().viewpoint,
+        return scene_eye{sim_->viewpoint(),
                          &missile_attitude_,
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2,
                           focal_across(across)}};
@@ -1554,7 +1553,7 @@ void combat_screen::leave_missile(bool heard) {
 }
 
 void combat_screen::leave_turret() {
-    if (dos_world().viewpoint != 1)
+    if (sim_->viewpoint() != 1)
         return;
     turret_aim_ = missile_attitude_;
     if (controls_->keeps_aim())
@@ -1564,13 +1563,13 @@ void combat_screen::leave_turret() {
 void combat_screen::next_view() {
     // The blaster turret, then the craft in flight in turn, oldest first, then the ship again.
     const auto list = sim_->unguided();
-    if (dos_world().viewpoint == 0) {
+    if (sim_->viewpoint() == 0) {
         fly_missile(1);
         return;
     }
     std::size_t next = 0;
-    if (dos_world().viewpoint != 1) {
-        const auto at = std::find(list.begin(), list.end(), dos_world().viewpoint);
+    if (sim_->viewpoint() != 1) {
+        const auto at = std::find(list.begin(), list.end(), sim_->viewpoint());
         next = at == list.end() ? list.size() : static_cast<std::size_t>(at - list.begin()) + 1;
     }
     if (next >= list.size())
@@ -1581,7 +1580,7 @@ void combat_screen::next_view() {
 
 int combat_screen::view_height() const {
     // The turret sees over the whole screen; a craft over the top part with its instruments below.
-    return dos_world().viewpoint == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
+    return sim_->viewpoint() == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
 }
 
 space3d::view_window combat_screen::scene_window() const {
@@ -1668,8 +1667,7 @@ void combat_screen::draw_missile_gauges() {
     for (const auto& bar : dark_bars(assets_.gauge_bars, *ship_))
         dark.push_back({bar.x, bar.y, bar.w, bar.h});
     // The three instruments at the right: the missile's hull, speed and range.
-    const auto& m = dos_world().objects[static_cast<std::size_t>(
-        flash_clock_ > 0 ? flash_object_ : dos_world().viewpoint)];
+    const auto m = sim_->at(flash_clock_ > 0 ? flash_object_ : sim_->viewpoint());
     const int hull = m.hull != 0 ? m.hull : 1;
     const int left = m.hull - (m.damage_taken >> 1);
     cockpit_compositor::craft_readings craft;
@@ -1687,11 +1685,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     const auto& l = assets_.layout;
     r.clear(0, 0);
     // (The turret's view is the whole screen, with no panel.)
-    const bool turret = dos_world().viewpoint == 1;
+    const bool turret = sim_->viewpoint() == 1;
     const int view_h = turret ? l.space.height : l.missile.view_h;
     const int across = l.space.width;
     compositor_.start_missile_panel(missile_panel_, turret);
-    const bool flying = dos_world().viewpoint != 0;
+    const bool flying = sim_->viewpoint() != 0;
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
     const bool layers = l.dust.count > 0;
@@ -1712,7 +1710,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         const space3d::view_window whole{
             0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal_across(across)};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
-        draw_objects(dos_world().viewpoint, missile_attitude_, whole);
+        draw_objects(sim_->viewpoint(), missile_attitude_, whole);
         scene_view_.window = cockpit_window;
     }
     if (!turret)
@@ -1729,10 +1727,10 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
             assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], l.missile);
     if (flying) {
         if (!leaving)
-            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, dos_world().viewpoint,
+            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, sim_->viewpoint(),
                                assets_.numbers.bolt_range);
         // (The target's brackets are drawn from the ship's own view only.)
-        draw_radar(r, dos_world().viewpoint, l.missile.radar_x, l.missile.radar_y);
+        draw_radar(r, sim_->viewpoint(), l.missile.radar_x, l.missile.radar_y);
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},
@@ -1746,7 +1744,7 @@ int combat_screen::slider_speed() const {
                          arrival_updates_ < (58 + 53) * 700000 / 182065;
     return surging
                ? 0
-               : std::clamp<int>(dos_world().objects[0].speed, 0, cockpit_compositor::speed_range);
+               : std::clamp<int>(sim_->at(0).speed, 0, cockpit_compositor::speed_range);
 }
 
 instrument_readings combat_screen::instruments() const {
@@ -1833,7 +1831,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         palette_.restore(r);
     apply_palettes(ctx);
     if (assets_.cockpit && assets_.missile_panel &&
-        (dos_world().viewpoint != 0 || flash_clock_ > 0)) {
+        (sim_->viewpoint() != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);
         return;
     }
