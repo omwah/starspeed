@@ -87,6 +87,12 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   with the square of the speed and in proportion to the two masses' reduced mass, at most 120, nothing below 220 (20 m/s);
   one costly ram a pair in `bump_rest_frames` 30. (`rules/fight.json` has a `bump_rest_frames` of its own, the original
   world's, which a wide fight does not read; it is 30 too, so that the two files agree.)
+- The blast of a destroyed ship goes on with the ship's velocity (`explosion_keeps_velocity` 1) instead of stopping
+  where it died. `shots_inherit_velocity` stays 0: with it on, a bolt from a moving ship moves at the ship's velocity
+  plus its own, and the first hit of three of the five-seed fights came 0.2 to 0.7 seconds sooner (the skiff and
+  hammer fights down to 5.0 to 5.5 seconds, under the 5.5 second bound) while lengths, shots, hits and parts lost did not
+  move (mean lengths 21.1, 38.6, 27.7 and 21.8 seconds in both cases). It can be turned on when the first hit's bound is
+  looked at again.
 
 What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;
