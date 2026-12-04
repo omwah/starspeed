@@ -199,11 +199,13 @@ vec wide_world::velocity_of(const body& o) const {
 
 /// Whether a body's drift is left alone at the end of a frame (no thrust cancelling, no decay):
 /// a shot in flight when `shots_inherit_velocity` is on (it carries its shooter's velocity for its
-/// life), and a blast when `explosion_keeps_velocity` is on. A spark (a shot that struck and
-/// tumbles away) is not a shot here.
+/// life; a guided craft, which has an engine of its own, is not one of those: it starts with the
+/// launcher's velocity and its thrust cancels that like any craft's), and a blast when
+/// `explosion_keeps_velocity` is on. A spark (a shot that struck and tumbles away) is not a shot
+/// here.
 bool wide_world::keeps_drift(const body& o) const {
     if ((o.owner & 0x80) == 0 && (o.category == 1 || o.category == 2))
-        return numbers_.shots_inherit_velocity != 0;
+        return numbers_.shots_inherit_velocity != 0 && o.kind == 0;
     return o.category == 0 && (o.owner & 0x80) != 0 && numbers_.explosion_keeps_velocity != 0;
 }
 

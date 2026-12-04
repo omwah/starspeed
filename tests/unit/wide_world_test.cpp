@@ -2262,6 +2262,29 @@ TEST(wide_world, a_missile_launched_from_the_ship_carries_its_velocity_too) {
     }
 }
 
+TEST(wide_world, a_guided_craft_starts_with_the_velocity_but_its_engine_cancels_the_drift) {
+    rig r(toy_lists());
+    fight_world numbers;
+    numbers.shots_inherit_velocity = 1;
+    auto w = make_world(r, numbers);
+    w->bodies[0].speed = 200;
+    w->bodies[0].drift = {40000, 0, 0};
+    const int homing = w->launch_missile(1, -1);
+    const int free_flying = w->launch_missile(0, -1);
+    ASSERT_GT(homing, 1);
+    ASSERT_GT(free_flying, 1);
+    ASSERT_NE(w->bodies[static_cast<std::size_t>(homing)].kind, 0);
+    const auto start = w->bodies[static_cast<std::size_t>(homing)].drift;
+    EXPECT_EQ(start, w->velocity_of(w->bodies[0])) << "it starts with the launcher's velocity";
+    const auto kept = w->bodies[static_cast<std::size_t>(free_flying)].drift;
+    for (int f = 0; f < 40; ++f)
+        frame(*w);
+    EXPECT_LT(std::abs(w->bodies[static_cast<std::size_t>(homing)].drift.x), std::abs(start.x) / 4)
+        << "the guided craft's thrust took the inherited sideways drift away";
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(free_flying)].drift, kept)
+        << "the unguided keeps it";
+}
+
 TEST(wide_world, a_blast_keeps_the_victims_velocity) {
     for (const int keeps : {0, 1}) {
         rig r(toy_lists());

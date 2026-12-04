@@ -122,7 +122,7 @@ slows them to a stop: intended, it keeps them from flying off for ever.
 With `shots_inherit_velocity` 1 a bolt or missile fired from a ship starts with the shooter's velocity (nose
 times speed, plus drift: `velocity_of`) as its `drift`, so in world axes it moves at the shooter's velocity
 plus its muzzle velocity, and `keeps_drift` leaves that drift out of the end-of-frame thrust cancelling and
-decays for the shot's life (a bolt has a speed, so it would otherwise count as thrusting and lose it at once).
+decays for the life of an unguided shot (a bolt has a speed, so it would otherwise count as thrusting and lose it at once). A guided craft (`kind` not 0) is not exempt: it has an engine, so the thrust cancelling takes the inherited drift away at the usual rate, and its steering then flies it to the target from its own velocity.
 `explosion_keeps_velocity` 1 does the same for the blast of a destroyed body, which starts with the body's
 velocity. A spark (a shot that struck and tumbles) is not a shot here. Both are 0 by default and then add
 nothing to a fight or its hash. `spin_decay_frames` 0 turns the dying away of spin off. The tests are

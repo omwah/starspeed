@@ -109,7 +109,7 @@ Shots and blasts (both off by default):
 
 | Key | Meaning | Range | Default |
 |---|---|---|---|
-| `shots_inherit_velocity` | 1: a bolt or missile fired from a ship starts with the shooter's velocity (its nose times its speed, plus its drift) added to its own, so that it moves at the shooter's velocity plus its muzzle velocity in the world's axes, and keeps that drift for its whole life (a shot is never thrust-cancelled or decayed). 0: a shot moves at its own speed alone | 0 to 1 | 0 |
+| `shots_inherit_velocity` | 1: a bolt or missile fired from a ship starts with the shooter's velocity (its nose times its speed, plus its drift) added to its own, so that it moves at the shooter's velocity plus its muzzle velocity in the world's axes, and an unguided shot keeps that drift for its whole life (it is never thrust-cancelled or decayed). A guided craft (a homing missile) has an engine of its own: it starts with the same velocity, but its thrust cancels the inherited drift as it does any craft's, so its steering is not fighting a sideways velocity it cannot null. 0: a shot moves at its own speed alone | 0 to 1 | 0 |
 | `explosion_keeps_velocity` | 1: the blast of a destroyed body goes on with the body's velocity for its whole life (never cancelled or decayed). 0: it stops where the body was | 0 to 1 | 0 |
 
 A ship that flies along its nose fires along its nose with `shots_inherit_velocity` on, so the sights are as true as
