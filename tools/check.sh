@@ -36,7 +36,10 @@ for compiler in "gcc g++" "clang clang++"; do
     read -r cc cxx <<< "$compiler"
     dir=build/check-$cc
     echo "== $cc: build"
-    if ! { cmake -S . -B "$dir" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
+    generator=()
+    # Ninja where it is installed, but never switch a directory that is already configured.
+    [ -f "$dir/CMakeCache.txt" ] || ! command -v ninja > /dev/null || generator=(-G Ninja)
+    if ! { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
            cmake --build "$dir" -j"$jobs"; } > "$dir.log" 2>&1; then
         grep -m10 -E 'error' "$dir.log"
         echo "the build failed: $dir.log"

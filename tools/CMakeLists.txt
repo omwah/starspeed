@@ -26,3 +26,7 @@ target_link_libraries(starspeed_pack_tool PUBLIC starspeed::core
 add_executable(starspeed-pack pack/main.cpp)
 target_link_libraries(starspeed-pack PRIVATE starspeed::pack_tool)
 starspeed_copy_runtime_dlls(starspeed-pack)
+
+if(NOT STARSPEED_BUILD_TOOLS)
+  set_target_properties(starspeed-inspect starspeed-pack PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()

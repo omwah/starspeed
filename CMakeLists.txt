@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(STARSPEED_BUILD_TESTS "Build the unit tests" ON)
+option(STARSPEED_BUILD_TOOLS "Build the inspect and pack tools with the default target" ON)
 
 if(MSVC)
   add_compile_options(/W4 /permissive-)
@@ -28,3 +29,6 @@ if(STARSPEED_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 add_subdirectory(tools)
+
+# Just the game and the importer it needs: `cmake --build <dir> --target starspeed_play`.
+add_custom_target(starspeed_play DEPENDS starspeed starspeed-import)

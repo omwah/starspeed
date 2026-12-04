@@ -54,7 +54,20 @@ error. Playing it needs ROMs of your own as well (see [MT-32 sound](#mt-32-sound
     cmake --build --preset linux-debug
     ctest --preset linux-debug
 
-That is the debug build. For an optimized one, to play with:
+That is the debug build. Where Ninja is installed (`apt install ninja-build`), the `ninja-debug` and `ninja-release`
+presets (same commands, `build/ninja-debug/` and `build/ninja-release/`) build faster, mostly after a change. A build
+directory keeps the generator it was configured with, so the `linux-*` presets go on working in their old directories.
+
+To only play, without the tests and the inspect and pack tools (which makes a clean build a good deal shorter):
+
+    cmake --preset play
+    cmake --build --preset play
+    build/play/app/starspeed --data /path/to/your/Hyperspeed
+
+The same without Ninja: `cmake -S . -B build/play -DCMAKE_BUILD_TYPE=Release -DSTARSPEED_BUILD_TESTS=OFF
+-DSTARSPEED_BUILD_TOOLS=OFF`, then `cmake --build build/play --target starspeed_play`.
+
+For an optimized one, to play with:
 
     cmake --preset linux-release
     cmake --build --preset linux-release
