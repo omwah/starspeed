@@ -3,6 +3,7 @@
     check_ledger_pictures.py [area ...]      (default: every ledger/*.toml)
 
     check_ledger_pictures.py --systems       (only the system page's seven pictures)
+    check_ledger_pictures.py --compass       (only the star compass's sheet)
 
     check_ledger_pictures.py --bodies        (only the seven far-off bodies of the cockpit's window)
 
@@ -14,12 +15,17 @@ the palette's steady colours (not the clear entry, the cycled runs, the unused e
 toolkit's). So are the seven far-off bodies the cockpit shows as a disc (pictures/bodies/<place>.png),
 alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
 and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
-four sides (the disc shows nothing else). Fails, naming each fault; with --systems or --bodies, ends
-with status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
+four sides (the disc shows nothing else). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
+is read too, and alone with --compass: its size, palette and entries, that every frame is where the
+cuts say, that each needle frame points where its number says and keeps inside the glass, that the
+frames astern and no others are in the warning colour, that the bead climbs with its number and that
+the plate's well is plain black. Fails, naming each fault; with --systems, --bodies or --compass, ends with
+status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
 import glob
 import hashlib
 import json
+import math
 import os
 import struct
 import sys
@@ -146,6 +152,108 @@ def check_places(folder, size, clear):
     return len(SYSTEMS), faults, pointers
 
 
+def check_compass():
+    """The star compass's sheet: (how many frames were read, the faults, whether it is an unfetched pointer)."""
+    path = "pictures/compass_sheet.png"
+    try:
+        with open(os.path.join(GAME, "pictures", "compass.cuts.json")) as f:
+            doc = json.load(f)
+        with open(os.path.join(GAME, path), "rb") as f:
+            data = f.read()
+        with open(os.path.join(GAME, "tools", "palette.json")) as f:
+            pal = json.load(f)
+    except (OSError, ValueError) as e:
+        return 0, ["the compass's files: %s" % e], False
+    if data.startswith(POINTER):
+        return 0, ["%s: a Git LFS pointer (run `git lfs pull`)" % path], True
+    got = read_indexed(data)
+    if isinstance(got, str):
+        return 0, ["%s: %s" % (path, got)], False
+    width, height, plte, rows = got
+    faults = []
+    if [width, height] != doc["size"]:
+        faults.append("%s: %d x %d, not the cuts' %s" % (path, width, height, doc["size"]))
+        return 0, faults, False
+    if plte != bytes(v for c in pal["colours"] for v in c):
+        faults.append("%s: its palette is not the shared palette" % path)
+    steady = {0}
+    for name, (first, count) in pal["ramps"].items():
+        if name not in pal["cycled"]:
+            steady.update(range(first, first + count))
+    used = set()
+    for row in rows:
+        used.update(row)
+    if sorted(used) != doc["entries"]:
+        faults.append("%s: the entries it names are not the cuts' list" % path)
+    if used - steady:
+        faults.append("%s: names entries that are not the palette's steady colours: %s" % (path, sorted(used - steady)[:12]))
+    stop = range(pal["ramps"]["stop"][0], pal["ramps"]["stop"][0] + pal["ramps"]["stop"][1])
+    black = pal["ramps"]["grey"][0]
+    side, count, cuts = doc["frame"][0], doc["needles"], doc["cuts"]
+    middle = side / 2.0
+
+    def pixels(name):
+        x, y, w, h = cuts[name]
+        return [(i, j, rows[y + j][x + i]) for j in range(h) for i in range(w) if rows[y + j][x + i]]
+
+    names = (["needle_%d" % k for k in range(count)] + ["face", "face_dim", "needle_stowed", "pip"] +
+             ["elevation_%d" % e for e in range(doc["elevations"])])
+    for name in names + ["strip", "strip_dim"]:
+        if name not in cuts:
+            faults.append("%s: no cut '%s'" % (path, name))
+    if faults:
+        return 0, faults, False
+    for name in names:
+        if cuts[name][2:] != [side, side]:
+            faults.append("%s: %s is not %d x %d" % (path, name, side, side))
+    for k in range(count):
+        name = "needle_%d" % k
+        got = pixels(name)
+        if any(math.hypot(i + 0.5 - middle, j + 0.5 - middle) > 25.5 for i, j, _ in got):
+            faults.append("%s: %s reaches over the bezel" % (path, name))
+        # (the blade is the long arm: the mean place of what is not the black line is on it)
+        blade = [(i + 0.5 - middle, j + 0.5 - middle) for i, j, v in got if v != black]
+        if not blade:
+            faults.append("%s: %s is empty" % (path, name))
+            continue
+        mx, my = sum(p[0] for p in blade) / len(blade), sum(p[1] for p in blade) / len(blade)
+        off = (math.degrees(math.atan2(mx, -my)) - k * 360.0 / count + 180) % 360 - 180
+        if math.hypot(mx, my) < 3 or abs(off) > 360.0 / count / 2:
+            faults.append("%s: %s points %.1f degrees from its place" % (path, name, off))
+        red = any(v in stop for _, _, v in got)
+        if red != (doc["astern"][0] <= k <= doc["astern"][1]):
+            faults.append("%s: %s is %sin the warning colour" % (path, name, "" if red else "not "))
+    for name in ("face", "face_dim"):
+        x, y, _, _ = cuts[name]
+        whole = all(bool(rows[y + j][x + i]) if away <= 31 else not rows[y + j][x + i]
+                    for j in range(side) for i in range(side)
+                    for away in [math.hypot(i + 0.5 - middle, j + 0.5 - middle)] if away <= 31 or away >= 33)
+        if not whole:
+            faults.append("%s: %s is not a whole disc, clear round it" % (path, name))
+    if any(j > 9 for _, j, _ in pixels("pip")) or not pixels("pip"):
+        faults.append("%s: the lamp is not at the top" % path)
+    before = None
+    for e in range(doc["elevations"]):
+        got = pixels("elevation_%d" % e)
+        if not got or any(math.hypot(i + 0.5 - middle, j + 0.5 - middle) > 31 or i < middle for i, j, _ in got):
+            faults.append("%s: elevation_%d is not a bead on the right of the bezel" % (path, e))
+            continue
+        at = sum(j + 0.5 for _, j, _ in got) / len(got)
+        if before is not None and at >= before - 2:
+            faults.append("%s: elevation_%d is not above the one before" % (path, e))
+        if e == doc["level"] and abs(at - middle) > 1:
+            faults.append("%s: the level bead is not level" % path)
+        before = at
+    wx, wy, ww, wh = doc["strip"]["well"]
+    for name in ("strip", "strip_dim"):
+        x, y, w, h = cuts[name]
+        if [w, h] != doc["strip"]["size"]:
+            faults.append("%s: %s is not the plate's size" % (path, name))
+        elif any(rows[y + wy + j][x + wx + i] != black for j in range(wh) for i in range(ww)):
+            faults.append("%s: the well of %s is not plain black" % (path, name))
+    return len(names) + 2, faults, False
+
+
 def check(area):
     faults = []
     with open(os.path.join(GAME, "ledger", area + ".toml"), "rb") as f:
@@ -177,6 +285,7 @@ def check(area):
                     faults.append("%s: in a ledger directory but not listed" % rel)
     if area == "pictures":
         faults += check_systems()[1] + check_bodies()[1]
+        faults += check_compass()[1]
     return len(listed), faults
 
 
@@ -192,6 +301,12 @@ def main():
         for fault in faults:
             print("bodies: %s" % fault)
         print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 334 x 334 on the palette"))
+        sys.exit(77 if pointers else 1 if faults else 0)
+    if sys.argv[1:] == ["--compass"]:
+        count, faults, pointers = check_compass()
+        for fault in faults:
+            print("compass: %s" % fault)
+        print("compass: %d frames, %s" % (count, "%d faults" % len(faults) if faults else "all as the cuts say"))
         sys.exit(77 if pointers else 1 if faults else 0)
     areas = sys.argv[1:] or sorted(os.path.splitext(os.path.basename(p))[0]
                                    for p in glob.glob(os.path.join(GAME, "ledger", "*.toml")))

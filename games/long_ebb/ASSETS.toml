@@ -383,7 +383,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "5b46b3dbdb0155054167ccbdf766fd2f2d7f0d98cf3e310e443c6f6836934b0a"
+sha256 = "02b73390f9efcfe27b801c3b76dea484c1cd48f271f5cb72096ea1851ced9286"
 licence = "CC0-1.0"
 
 [[file]]
@@ -731,6 +731,22 @@ command = "blender --background --factory-startup --python tools/icons.py -- too
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "1d2620cb08bedb15fb21fda0fce8653ec73a12092d634281e6d2a202bb0a89be"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/compass.cuts.json"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "608c5e08a999f8e5c4322640be7b77aef94e6d0247ac3cb8d54490d25952109b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/compass_sheet.png"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "ad4b66cba4f472d781d07553078398f3bc9d9036f7cf0b39e9f7fc7238818b7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1397,7 +1413,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_ledger_pictures.py"
 generator = "hand-written"
-sha256 = "338041ffe8017c359261c8392a00d909c902445e8cedd2a6854f92c8dee7514f"
+sha256 = "2676642bba1285a265910f41b747e2cfc5752ab20eacdee21c3c9ff249153817"
 licence = "MIT"
 
 [[file]]
@@ -1435,6 +1451,18 @@ path = "tools/combat_feel.md"
 generator = "hand-written"
 sha256 = "a3a676fb8c108445554514633cee92eecb1738f680bd8a5da6366b07d2b51d52"
 licence = "CC0-1.0"
+
+[[file]]
+path = "tools/compass.md"
+generator = "hand-written"
+sha256 = "ebcea131a9524ac2e649471ca0d8e6370912ed5c0cb40d7d86bb6b83639b6dd6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/compass.py"
+generator = "hand-written"
+sha256 = "00848f1bcaab47418de4609b168f1ae97340a906bc1541eff9a46ee50529e8b5"
+licence = "MIT"
 
 [[file]]
 path = "tools/cues.fragment.json"
@@ -1554,7 +1582,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "a6d72af0f2c19022ee81eba3062ac152c7ec92443698ece24b8cfd0607335bd8"
+sha256 = "e63053177f7d5efd917d4b953839a0e0ca9849d97afbcfaab6b064f3b77838dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1566,7 +1594,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "4e7cefd858f02c85a40ce605d13b13f44e851cce93f903e2cfc814381b6685ad"
+sha256 = "c08804f117accdbd6bcfe18f68d9c526c766eb594bbf6005681de9efe35b4991"
 licence = "MIT"
 
 [[file]]

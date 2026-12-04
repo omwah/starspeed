@@ -15,6 +15,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
+    python3 tools/compass.py .                                 # pictures/compass_sheet.png, pictures/compass.cuts.json
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -417,6 +418,22 @@ planets are in 960 x 540 units.
   twelve planets, 160 x 160 each.
 
 `palette` in the same file suggests entries for text, the mark and its alternate, shadows and the glow range.
+
+## The star compass (`tools/compass.py`, `pictures/compass_sheet.png`, `pictures/compass.cuts.json`)
+
+A dial for the tug's cockpit whose needle points at the system chosen on the chart. It is drawn, not rendered:
+`compass.py` paints each frame from shapes at six samples to a pixel, lit from the cabin lamp (up and to the left),
+averages them and puts them on the palette, with a black line round whatever lies over the glass. Nothing in it is
+left to chance and Blender is not needed, so two runs give the same bytes. The sheet (1024 x 320, in units of the
+960 x 540 cockpit) is a grid of 64 x 64 frames that are laid over each other at one place: 64 needles a 64th of a
+turn apart (pale gold, and red from more than a quarter turn off), the dial lit and dark, the needle stowed, the lamp
+at the top lit, the elevation bead at nine places, and a plate of 88 x 22 with a black well for words, lit and dark.
+[compass.md](compass.md) gives the cuts, which frame is shown for which bearing and elevation, the order they are
+laid in and the entries they name. The cockpit does not draw it yet.
+
+    python3 tools/compass.py . --check                         # are the two files what the script writes
+    python3 tools/compass.py . --sheet <a png>                 # every frame and state, and the dial on the cockpit
+    python3 tools/check_ledger_pictures.py --compass           # the sheet against its cuts
 
 ## The fonts
 

@@ -331,6 +331,22 @@ sha256 = "65883de8e3e6d8a2a8c6006d4b133296e20250d880b660d7d47daf4440f503e8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/compass_sheet.png"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "ad4b66cba4f472d781d07553078398f3bc9d9036f7cf0b39e9f7fc7238818b7a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/compass.cuts.json"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "608c5e08a999f8e5c4322640be7b77aef94e6d0247ac3cb8d54490d25952109b"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/lectern.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
