@@ -5,7 +5,7 @@ games' fights keep to `combat::world` (16-bit places, a ship that moves only alo
 stop or a throw back when it runs into something). The wide world is for a game that gives its own
 rules: places that cannot wrap, an attitude that can point anywhere, velocities that carry on, and
 bodies that are solid. Nothing of the original games' world was changed to make it: the wide world is
-new code, and the screen does not use it yet.
+new code, and a pack opts in to it with `rules/fight_world.json` (see `docs/modding/experimental/fight-world.md`).
 
 It is whole numbers only, like the rest of `games/common/combat/wide` (the floating-point lint of
 `tools/lint.sh` covers it), so a fight comes out the same on every compiler and machine.
