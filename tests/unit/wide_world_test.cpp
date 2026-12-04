@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <limits>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -578,7 +579,7 @@ namespace {
 /// What a run of approaches found: how many runs, how many frames left two bodies overlapped by
 /// more than 5 units, how many runs through the middle met nothing, and the first of each.
 struct matrix_result {
-    int runs = 0, deep = 0, missed = 0;
+    int runs = 0, deep = 0, missed = 0, complete = 0; ///< (complete: runs checked to the end)
     std::string first_deep, first_missed;
 };
 
@@ -606,7 +607,7 @@ matrix_result run_matrix(int species, int model, bool craft, const fight_world& 
                         auto& c = w->bodies[static_cast<std::size_t>(target)];
                         c.set_state(0x103);
                         c.model = 0;
-                        c.hull = 25;
+                        c.hull = 30000; // (a ram must not end the run early)
                         c.radius = 156;
                         c.mass = 300;
                     }
@@ -625,14 +626,16 @@ matrix_result run_matrix(int species, int model, bool craft, const fight_world& 
                         static_cast<std::int32_t>(aim.z - wide::mul30(6000 * 256, dir[7]))};
                     aim_along(*w, ship, start, aim, speed);
                     const int frames = std::min(160, 2 * 6000 * 256 / (speed * 32) + 4);
-                    bool touched = false, was_deep = false;
+                    bool touched = false, was_deep = false, ended = false;
                     for (int f = 0; f < frames; ++f) {
                         frame(*w);
                         touched = touched || w->bumps > 0;
                         // (A ram can destroy the craft or the ship: nothing more to keep apart.)
                         if (w->bodies[static_cast<std::size_t>(ship)].state() == 0 ||
-                            w->bodies[static_cast<std::size_t>(target)].state() == 0)
+                            w->bodies[static_cast<std::size_t>(target)].state() == 0) {
+                            ended = true;
                             break;
+                        }
                         if (depth_between(*w, target, ship) > 5 * 256 && !was_deep) {
                             was_deep = true;
                             if (result.first_deep.empty())
@@ -640,6 +643,7 @@ matrix_result run_matrix(int species, int model, bool craft, const fight_world& 
                         }
                     }
                     ++result.runs;
+                    result.complete += !ended;
                     result.deep += was_deep;
                     if (!touched) {
                         ++result.missed;
@@ -666,6 +670,7 @@ void expect_no_pass_through(bool craft) {
             EXPECT_EQ(res.missed, 0)
                 << "a path through the middle met nothing: " << res.first_missed;
             EXPECT_GT(res.runs, 100);
+            EXPECT_EQ(res.complete, res.runs) << "every run is checked to its last frame";
             ++tried;
         }
     EXPECT_GE(tried, 3);
@@ -686,6 +691,7 @@ TEST(wide_world, cutting_the_frame_into_parts_is_what_keeps_the_ships_apart) {
     // can fail.
     fight_world whole;
     whole.substeps_most = 1;
+    whole.pair_steps_most = 1;
     int deep = 0, missed = 0;
     for (const bool craft : {false, true}) {
         const auto res = run_matrix(2, 0, craft, whole);
@@ -1325,4 +1331,349 @@ TEST(wide_world, a_ram_between_ships_wounds_both_and_can_destroy_one) {
     EXPECT_TRUE(destroyed);
     EXPECT_EQ(w->bodies[static_cast<std::size_t>(a)].state(), 0) << "the weaker is gone";
     EXPECT_GT(w->bodies[static_cast<std::size_t>(b)].damage_taken, 0) << "the other was wounded";
+}
+
+// ---- the same bump twice, a ram that follows a touch ----------------------------------------
+
+TEST(wide_world, a_touch_at_a_crawl_leaves_the_windows_cost_for_a_hard_ram_that_follows) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->shield_front = 0, w->shield_back = 0;
+    // A touch at 100 (below the closing speed that costs anything), then, within the window, a
+    // ram at the reference speed.
+    ram_the_tug(*w, 100);
+    aim_along(*w, 2, {0, 1800 * 256, 0}, {0, 0, 0}, 100);
+    w->bodies[2].want_speed = 100;
+    int struck = 0, bumped = 0, sounds = 0;
+    bool second_sent = false;
+    const auto count_events = [&] {
+        for (const auto& e : w->events) {
+            struck += e.what == event::kind::player_struck;
+            bumped += e.what == event::kind::bumped;
+            sounds += e.what == event::kind::sound && e.value == 10;
+        }
+        w->events.clear();
+    };
+    for (int f = 0; f < 200 && w->bumps == 0; ++f) {
+        frame(*w);
+        count_events();
+    }
+    ASSERT_GT(w->bumps, 0);
+    ASSERT_EQ(struck, 0) << "the touch costs nothing";
+    EXPECT_EQ(bumped, 1);
+    // The touch is over: the ship comes round and rams at 740 from 900 units off the hull.
+    w->to_origin(0); // (the tug was pushed on by the touch)
+    w->bodies[2].drift = {};
+    aim_along(*w, 2, {0, 2200 * 256, 0}, {0, 0, 0}, 740);
+    w->bodies[2].want_speed = 740;
+    for (int f = 0; f < 25; ++f) {
+        frame(*w);
+        count_events();
+    }
+    (void)second_sent;
+    EXPECT_EQ(struck, 1) << "the ram costs although the touch opened the window";
+    EXPECT_EQ(bumped, 2) << "and is told of, as the touch was";
+    EXPECT_EQ(sounds, 2);
+    // A second hard ram in the same window then costs nothing more.
+    w->events.clear();
+    const i64 bumps_before = w->bumps;
+    w->to_origin(0); // (the tug was thrown ahead by the ram)
+    w->bodies[2].drift = {};
+    aim_along(*w, 2, {0, 2200 * 256, 0}, {0, 0, 0}, 740);
+    w->bodies[2].want_speed = 740;
+    int again = 0;
+    for (int f = 0; f < 20; ++f) {
+        frame(*w);
+        for (const auto& e : w->events)
+            again += e.what == event::kind::player_struck;
+        w->events.clear();
+    }
+    EXPECT_GT(w->bumps, bumps_before);
+    EXPECT_EQ(again, 0) << "paid once in a window";
+}
+
+// ---- the frame's motion ----------------------------------------------------------------------
+
+TEST(wide_world, a_frame_cut_into_several_parts_still_moves_a_body_by_exactly_its_speed) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->bodies[0].at = {-900000, 0, 0};
+    // A cube flies by another that it does not touch: the pair needs several parts, and a speed
+    // of 2600 is 83200 a frame, which seven parts do not share evenly.
+    const int mover = ship_at(*w, 2, 0, -3000, 0);
+    ship_at(*w, 2, 400, -2000, 0);
+    w->bodies[static_cast<std::size_t>(mover)].speed = 2600;
+    const int start = w->bodies[static_cast<std::size_t>(mover)].at.y;
+    for (int f = 1; f <= 6; ++f) {
+        frame(*w);
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(mover)].at.y, start + f * 2600 * 32) << f;
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(mover)].at.x, 0);
+    }
+    EXPECT_EQ(w->bumps, 0);
+}
+
+TEST(wide_world, a_pile_of_overlapping_bodies_is_pulled_apart_by_the_passes_of_one_frame) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->bodies[0].at = {-900000, 0, 0};
+    // Three cubes in a row, each overlapping the next by 10 units: pushing one pair apart pushes
+    // it into the next.
+    std::vector<int> row;
+    for (int k = 0; k < 3; ++k)
+        row.push_back(ship_at(*w, 2, 0, 90 * k, 0));
+    frame(*w);
+    for (std::size_t a = 0; a < row.size(); ++a)
+        for (std::size_t b = a + 1; b < row.size(); ++b)
+            EXPECT_LE(depth_between(*w, row[a], row[b]), 64) << a << " and " << b;
+}
+
+TEST(wide_world, a_long_body_that_spins_fast_is_stopped_by_a_ship_its_tip_sweeps_through) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->bodies[0].at = {-900000, 0, 0};
+    // The hammer-like ship turns a quarter of a turn in the frame about its middle (it does not
+    // move); the cube sits on the arc of its end, not touched where the turn starts or ends.
+    const int hammer = ship_at(*w, 0, 0, 0, 0);
+    w->bodies[static_cast<std::size_t>(hammer)].spin = {0, 0, 1 << 30};
+    w->bodies[static_cast<std::size_t>(hammer)].mass = 3200;
+    const int cube = ship_at(*w, 2, 400, 400, 0);
+    EXPECT_EQ(depth_between(*w, hammer, cube), 0);
+    frame(*w);
+    // (Nothing closes at a speed, so this is no bump that counts: the cube is pushed.)
+    EXPECT_NE(w->bodies[static_cast<std::size_t>(cube)].at, (wide::vec{400 * 256, 400 * 256, 0}))
+        << "the tip met the cube on its way";
+}
+
+TEST(wide_world, a_craft_just_launched_passes_through_its_ship_until_the_grace_is_over) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int craft = w->allocate();
+    auto& c = w->bodies[static_cast<std::size_t>(craft)];
+    c.set_state(0x103);
+    c.model = 0;
+    c.hull = 30000;
+    c.radius = 156;
+    c.mass = 300;
+    c.grace = 3;
+    c.at = c.previous = {0, 0, 0};
+    // (Both are at the origin and still: what touches is pushed apart, which is what is seen.)
+    for (int f = 0; f < 3; ++f) {
+        frame(*w);
+        EXPECT_EQ(c.at, (wide::vec{})) << "frame " << f;
+    }
+    EXPECT_EQ(c.grace, 0);
+    frame(*w);
+    EXPECT_NE(c.at, (wide::vec{})) << "once the grace is over the craft and the ship are solid";
+}
+
+TEST(wide_world, a_bump_cannot_take_the_spin_past_the_cap_however_much_it_had) {
+    // The tug is already spinning at the cap about every axis (every way round, so that whichever
+    // way the bump turns it the sum would pass the cap).
+    const i64 cap = static_cast<i64>(100) << 16;
+    for (int signs = 0; signs < 8; ++signs) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.spin_cap = 100;
+        numbers.spin_decay_frames =
+            1'000'000; // (a spin that stays, so that it can be seen to stay)
+        auto w = make_world(r, numbers);
+        const auto at_cap = [&] {
+            const auto c = static_cast<std::int32_t>(cap);
+            return wide::vec{signs & 1 ? -c : c, signs & 2 ? -c : c, signs & 4 ? -c : c};
+        };
+        const int ship = ship_at(*w, 0, 0, 0, 0);
+        aim_along(*w, ship, {-1500 * 256, 400 * 256, 0}, {0, 400 * 256, 0}, 740);
+        w->bodies[static_cast<std::size_t>(ship)].mass = 3200;
+        i64 most = 0;
+        for (int f = 0; f < 30; ++f) {
+            if (w->bumps == 0)
+                w->bodies[0].spin = at_cap(); // (at the cap when struck)
+            frame(*w);
+            most =
+                std::max({most, i64{std::abs(w->bodies[0].spin.x)},
+                          i64{std::abs(w->bodies[0].spin.y)}, i64{std::abs(w->bodies[0].spin.z)}});
+        }
+        ASSERT_GT(w->bumps, 0) << signs;
+        EXPECT_LE(most, cap) << "held at the cap even though the spin was at it already: " << signs;
+    }
+}
+
+TEST(wide_world, a_blow_on_the_left_of_the_nose_swings_the_nose_to_the_right) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 0, 0, 0, 0);
+    aim_along(*w, ship, {-3000 * 256, 400 * 256, 0}, {0, 400 * 256, 0}, 740);
+    w->bodies[static_cast<std::size_t>(ship)].mass = 3200;
+    for (int f = 0; f < 45; ++f)
+        frame(*w);
+    ASSERT_GT(w->bumps, 0);
+    EXPECT_GT(w->bodies[0].spin.z, 0) << "the spin about the up axis is a turn to the right";
+    EXPECT_GT(static_cast<std::int16_t>(w->bodies[0].heading16()), 0)
+        << "and the nose has gone that way";
+}
+
+TEST(wide_world, a_pack_speed_too_big_for_32_bits_of_fine_units_does_not_wrap) {
+    rig r(toy_lists());
+    fight_world numbers;
+    numbers.scrape_speed = 100'000'000; // (times 32 does not fit 32 bits)
+    auto w = make_world(r, numbers);
+    ram_the_tug(*w, 740);
+    for (int f = 0; f < 40; ++f)
+        frame(*w);
+    ASSERT_GT(w->bumps, 0);
+    EXPECT_FALSE(w->bodies[0].last_bump.scrape) << "no sliding is as fast as that";
+}
+
+TEST(wide_world, a_turn_rate_of_the_smallest_number_is_a_rate_not_an_overflow) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 3000, 0);
+    auto& o = w->bodies[static_cast<std::size_t>(ship)];
+    o.turn_rate = std::numeric_limits<std::int32_t>::min();
+    o.want_yaw = 400;
+    frame(*w);
+    EXPECT_NEAR(o.heading16(), 100, 2) << "a turn of 400 over the frame's 4 ticks";
+}
+
+// ---- passing through at speeds past the cap --------------------------------------------------
+
+namespace {
+
+/// Puts the body at `index` so that its centre is at `meet` after `frames` whole frames of flight
+/// at `speed` with the nose pointing along the angles given.
+void arrive_at(wide::wide_world& w, int index, const wide::vec& meet, int frames, int speed,
+               wide::angle heading, wide::angle pitch, wide::angle roll = 0) {
+    auto& o = w.bodies[static_cast<std::size_t>(index)];
+    o.set_angles(heading, pitch, roll);
+    o.speed = o.want_speed = speed;
+    const i64 run = static_cast<i64>(speed) * 32 * frames;
+    o.at = o.previous = {static_cast<std::int32_t>(meet.x - wide::mul30(run, o.facing[1])),
+                         static_cast<std::int32_t>(meet.y - wide::mul30(run, o.facing[4])),
+                         static_cast<std::int32_t>(meet.z - wide::mul30(run, o.facing[7]))};
+}
+
+} // namespace
+
+TEST(wide_world, thin_winged_ships_flying_head_on_at_any_speed_bump_before_they_cross) {
+    int runs = 0, through = 0;
+    for (const int speed : {650, 2600, 6500, 9375}) // (9375 is 300000 fine units a frame)
+        for (int phase = 0; phase < 32; ++phase) {
+            rig r(toy_lists());
+            auto w = make_world(r);
+            w->bodies[0].at = {-4000000, 0, 0};
+            const int a = ship_at(*w, 1, 0, 0, 0);
+            const int b = ship_at(*w, 1, 0, 0, 0);
+            const int frames = 2 + phase % 3;
+            arrive_at(*w, a, {0, 0, 0}, frames, speed, 0, 0);
+            arrive_at(*w, b, {0, phase * 31, 0}, frames, speed, 0x80000000u, 0);
+            for (int f = 0; f < frames + 3; ++f)
+                frame(*w);
+            ++runs;
+            through += w->bumps == 0;
+        }
+    EXPECT_EQ(runs, 128);
+    EXPECT_EQ(through, 0) << "a pair that crossed without a bump";
+}
+
+TEST(wide_world, thin_wings_crossing_edge_on_at_any_speed_bump_before_they_cross) {
+    int runs = 0, through = 0;
+    // One flat ship is still and the other (or both) come at it from above and below, the thin
+    // way, at 20000 up to 300000 fine units a frame.
+    for (const int v : {20000, 80000, 160000, 300000})
+        for (int phase = 0; phase < 24; ++phase)
+            for (const bool both : {false, true}) {
+                rig r(toy_lists());
+                auto w = make_world(r);
+                w->bodies[0].at = {-4000000, 0, 0};
+                const int a = ship_at(*w, 1, 0, 0, 0);
+                const int b = ship_at(*w, 1, 0, 0, 0);
+                auto& up = w->bodies[static_cast<std::size_t>(b)];
+                auto& down = w->bodies[static_cast<std::size_t>(a)];
+                const int start = 3000 * 256 + phase * 131;
+                up.at = up.previous = {0, 0, start};
+                up.drift = {0, 0, -v};
+                if (both) {
+                    down.at = down.previous = {0, 0, -start};
+                    down.drift = {0, 0, v};
+                }
+                const int frames = static_cast<int>(2 * start / v + 6);
+                for (int f = 0; f < frames; ++f)
+                    frame(*w);
+                ++runs;
+                through += w->bumps == 0 && up.at.z < down.at.z;
+            }
+    EXPECT_EQ(runs, 192);
+    EXPECT_EQ(through, 0) << "a pair that crossed without a bump";
+}
+
+TEST(wide_world, two_moving_ships_that_meet_always_bump_whatever_their_speeds_and_models) {
+    splitmix g(0x5EED);
+    int runs = 0, missed = 0;
+    for (int model_a = 0; model_a < 3; ++model_a)
+        for (int model_b = 0; model_b < 3; ++model_b)
+            for (const int speed : {650, 2600, 6500, 9375})
+                for (int k = 0; k < 16; ++k) {
+                    rig r(toy_lists());
+                    fight_world numbers;
+                    numbers.damage_ref = 0;
+                    auto w = make_world(r, numbers);
+                    w->bodies[0].at = {-4000000, 0, 0};
+                    const int a = ship_at(*w, model_a, 0, 0, 0);
+                    const int b = ship_at(*w, model_b, 0, 0, 0);
+                    // (Far enough to start clear of each other: 2200 units, more than a hull is
+                    // long.)
+                    const int frames = std::max(2, 2200 * 256 / (speed * 32)) + k % 3;
+                    // Two heads a third to two thirds of a turn apart, pitched up or down by up to
+                    // 45 degrees: they close on each other at a good part of their speeds.
+                    const auto head_a = static_cast<wide::angle>(g.next());
+                    const auto head_b =
+                        head_a + 0x55555555u + static_cast<wide::angle>(g.next() % 0x55555555u);
+                    const auto pitch_a = static_cast<wide::angle>(
+                        static_cast<std::int32_t>(g.next() % 0x40000000u) - 0x20000000);
+                    const auto pitch_b = static_cast<wide::angle>(
+                        static_cast<std::int32_t>(g.next() % 0x40000000u) - 0x20000000);
+                    arrive_at(*w, a, {300000, 0, 0}, frames, speed, head_a, pitch_a);
+                    arrive_at(*w, b, {300000, 0, 0}, frames, speed * (1 + k % 2), head_b, pitch_b);
+                    for (int f = 0; f < frames + 3; ++f)
+                        frame(*w);
+                    ++runs;
+                    missed += w->bumps == 0;
+                }
+    EXPECT_EQ(runs, 576);
+    EXPECT_EQ(missed, 0) << "two centres met and no bump was worked out";
+}
+
+TEST(wide_world, a_pair_past_the_cap_is_bumped_where_the_faces_met_not_where_the_frame_ended) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->bodies[0].at = {-4000000, 0, 0};
+    // Cubes head on at 300000 fine units a frame each: a frame is 600000 of closing against a
+    // side of 25600, more than the 32 parts of the frame step over.
+    const int a = ship_at(*w, 2, 0, 0, 0);
+    const int b = ship_at(*w, 2, 0, 0, 0);
+    arrive_at(*w, a, {0, 0, 0}, 1, 9375, 0, 0);
+    arrive_at(*w, b, {0, 0, 0}, 1, 9375, 0x80000000u, 0);
+    frame(*w);
+    ASSERT_GT(w->bumps, 0);
+    // They met on the line they were flying, so the normal is along it.
+    const auto& last = w->bodies[static_cast<std::size_t>(a)].last_bump;
+    EXPECT_GT(std::abs(last.normal.y), (1 << 30) - (1 << 20));
+}
+
+TEST(wide_world, the_units_moved_a_frame_add_up_to_the_units_travelled_for_a_slow_drift) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->bodies[0].at = {-900000, 0, 0};
+    const int ship = ship_at(*w, 2, 0, 3000, 0);
+    w->bodies[static_cast<std::size_t>(ship)].drift = {10, -10, 0};
+    std::array<i64, 3> total{};
+    for (int f = 0; f < 256; ++f) {
+        frame(*w);
+        const auto m = w->moved(ship);
+        total[0] += m[0], total[1] += m[1], total[2] += m[2];
+    }
+    // 256 frames of 10 fine units: 10 units each way (not -256 for the flooring of each frame).
+    EXPECT_NEAR(static_cast<double>(total[0]), 10.0, 1.0);
+    EXPECT_NEAR(static_cast<double>(total[1]), -10.0, 1.0);
+    EXPECT_EQ(total[2], 0);
 }

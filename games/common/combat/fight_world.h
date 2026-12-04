@@ -19,6 +19,9 @@ struct fight_world {
     // Moving and cutting a frame into parts.
     int substeps_most =
         32; ///< a frame is cut into at most this many parts so that nothing passes through a body
+    /// A pair that would need more parts than that is tested at this many places along the frame
+    /// at most, for just the pair (a frame that is not cut to this many parts for everything).
+    int pair_steps_most = 4096;
 
     // How two bodies bump (per mille, except `scrape_speed`).
     int restitution = 300; ///< how much of the closing speed comes back

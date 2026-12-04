@@ -6,8 +6,8 @@
 #   4. The word for the games' peoples is "species": the earlier word appears only where old saved games are
 #      converted and old mods refused, and in the notes on the original's file formats.
 #   5. The shared code (games/common, engine, app) names no species of the original games (tools/lint_species.sh).
-#   6. The wide simulation (games/common/combat/wide, games/common/flight/wide, games/common/script/lua_wide_fields.*)
-#      uses no floating point, literals included (tools/lint_float_literals.pl).
+#   6. The wide simulation (games/common/combat/wide, games/common/combat/fight_world.h, games/common/flight/wide,
+#      games/common/screens/fight_view_wide.*, games/common/script/lua_wide_fields.*) uses no floating point, literals included (tools/lint_float_literals.pl).
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -73,8 +73,9 @@ fi
 # (The wide simulation is whole numbers only, so that it comes out the same on every compiler and machine: no float, no
 # double, none of <cmath>'s functions and no floating literal (0.5, 1e3, 2.f, 3.0f; comments and strings are left out).
 # The paths may not exist yet; then there is nothing to find.)
-wide_paths=(games/common/combat/wide games/common/flight/wide games/common/script/lua_wide_fields.h
-            games/common/script/lua_wide_fields.cpp)
+wide_paths=(games/common/combat/wide games/common/combat/fight_world.h games/common/flight/wide
+            games/common/screens/fight_view_wide.h games/common/screens/fight_view_wide.cpp
+            games/common/script/lua_wide_fields.h games/common/script/lua_wide_fields.cpp)
 hits=$(git grep --untracked -nIE '\b(float|double)\b|<cmath>|<math\.h>|std::(sqrt|sin|cos|tan|atan2?|asin|acos|pow|exp|log|floor|ceil|round|lround|hypot|fabs|fmod)\b' -- \
            "${wide_paths[@]}")
 literals=$(git ls-files --cached --others --exclude-standard -z -- "${wide_paths[@]}" |

@@ -24,8 +24,23 @@
 /// it makes in the frame (what it was asked to turn, what the flown craft's controls give, its
 /// bank, its spin) is made at the same time. The frame is cut into `n` equal parts (as many as the
 /// fastest closing pair of near bodies needs, at most `substeps_most`) and after each part every
-/// pair of bodies that can touch is tested box against box and bumped, so that no body passes
-/// through another at any speed. The parts add up to exactly the frame's motion.
+/// pair of bodies that can touch is tested box against box and bumped. A pair that would need more
+/// parts than the cap is also tested at places between the ends of the parts (for that pair alone:
+/// at most `pair_steps_most` places in a frame) and bumped where it first overlaps. The parts add
+/// up to exactly the frame's motion.
+///
+/// No body passes through another as long as a pair's closing travel in a frame (nose, drift and
+/// the arc the far point of a turning shape sweeps, of both) is at most `pair_steps_most` half
+/// thinnest sides, which is some 2000 times the thinnest side (about 50,000 units a frame for the
+/// thinnest box of The Long Ebb). Past that a pair can still pass through. What a bump does to a
+/// third body mid-frame (it changes a drift, and so the rest of the frame's travel) is tested
+/// where the parts are, but the number of parts is worked out once from the frame's start.
+///
+/// A body that turns follows a path of straight steps (one nose direction a part) so the path of a
+/// turning body depends a little on how many parts the frame has: the ends of the frame (the
+/// attitude, the total of what it moved by speed along a fixed nose) do not. A body that turns
+/// as it travels at high speed arrives in the same attitude but not exactly at the same place when
+/// another body nearby makes the frame be cut finer.
 ///
 /// ## Inertia
 ///
@@ -39,7 +54,7 @@
 ///  - while it does not thrust, its drift stays, and shrinks only by `drift_decay` a frame
 ///    (0 is no decay at all: a struck ship that is left alone drifts for ever).
 ///
-/// The tug that is rammed and then lets go of the throttle goes on drifting until it thrusts. The
+/// A ship that is rammed and then lets go of the throttle goes on drifting until it thrusts. The
 /// pack's numbers are in `fight_world`.
 ///
 /// ## What touches
@@ -47,8 +62,10 @@
 /// Ships, the player's craft and the player's ship are solid (their hit boxes, turned with them).
 /// Shots are not: a shot's path of the frame, set against the motion of what it may hit, is tested
 /// as a segment (`segment`), so that a fast shot cannot pass through a thin ship. A pair that
-/// touches is separated every time, and bumped (an impulse, friction, a spin); it costs and makes
-/// a sound once in `bump_rest_frames`.
+/// touches is separated every time, and bumped (an impulse, friction, a spin); it makes a sound
+/// once in `bump_rest_frames`, and what it costs is paid once in that time as well, by the first
+/// ram that costs anything (a touch at a crawl costs nothing and does not use the window up, so a
+/// hard ram a moment later still costs and is heard).
 ///
 /// ## The order of a frame
 ///
@@ -126,7 +143,9 @@ public:
     vec eye_at(int index) const;
     /// The offset from `from` to `to` in whole units (exact; each component floored).
     std::array<std::int32_t, 3> offset(int from, int to) const;
-    /// The units a body moved in the last frame, per axis (the dust uses it).
+    /// The units a body moved in the last frame, per axis (the dust uses it): the whole units of
+    /// where it is less the whole units of where it was, so that the frames' numbers add up to the
+    /// whole units it has travelled (a drift of a tenth of a unit a frame gives a unit every ten).
     std::array<std::int32_t, 3> moved(int index) const;
     /// The distance between two bodies' centres in whole units, rounded down.
     std::int32_t distance(int from, int to) const;
@@ -286,10 +305,21 @@ public:
 private:
     struct rest {
         int a = 0, b = 0, left = 0;
+        bool costly = false; ///< a ram that cost something has been paid for in this window
     };
-    struct plan;
+    /// What a body is asked to do in the frame about to be moved.
+    struct plan {
+        bool moves = false;                        ///< it takes part in the frame's motion
+        bool turns = false;                        ///< it turns in the frame
+        mat start = identity();                    ///< its attitude at the start of the frame
+        std::int64_t yaw = 0, pitch = 0, roll = 0; ///< the frame's turn, 2^32 to the turn, signed
+        std::int64_t linear = 0; ///< the most it travels in the frame (fine units)
+        std::int64_t tip = 0;    ///< the most the farthest point of its shape travels by turning
+        vec64 acc, emitted;      ///< the motion so far, summed over the parts and given out
+    };
     void part_follows(int index, int parent);
     void settle_parts();
+    void test_between(int k, int parts);
     void run_contacts(const std::vector<std::int32_t>& moving);
     contact_numbers contact_numbers_of() const;
     bool may_touch(int a, int b) const;
@@ -301,6 +331,21 @@ private:
     fight_world numbers_;
     body beyond_{};
     std::vector<turn_asked> asked_;
+    // Buffers of a frame's moving, kept so that a frame allocates nothing (what they hold is
+    // rebuilt in every `move_all` and is no part of the fight's state).
+    std::vector<plan> plans_;
+    std::vector<std::int32_t> solid_;
+    std::vector<const shape*> shape_ptr_; ///< the shape of each solid body (points into `shapes_`)
+    std::vector<char> near_;              ///< count * count: pairs that can touch within the frame
+    std::vector<char> dirty_;             ///< bodies a bump has moved or turned in the frame
+    /// A pair that needs `per_part` places tested in each part (`need` until the parts are
+    /// counted).
+    struct deep_pair {
+        int a = 0, b = 0, per_part = 0;
+    };
+    std::vector<deep_pair> deep_;
+    std::vector<char> in_deep_, dirty_part_;
+    std::vector<vec> part_at_; ///< where each body was when the part began
     std::vector<rest> rests_;
     std::vector<std::int32_t> ram_damage_;
     mutable std::map<std::uint64_t, shape> shapes_;

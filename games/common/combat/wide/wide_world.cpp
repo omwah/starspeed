@@ -284,9 +284,11 @@ std::array<std::int32_t, 3> wide_world::offset(int from, int to) const {
 
 std::array<std::int32_t, 3> wide_world::moved(int index) const {
     const auto& o = bodies[static_cast<std::size_t>(index)];
-    const vec64 d = minus(o.at, o.previous);
-    return {static_cast<i32>(d.x >> fine_shift), static_cast<i32>(d.y >> fine_shift),
-            static_cast<i32>(d.z >> fine_shift)};
+    // (The difference of the two places' whole units, not the whole units of the difference: the
+    // frames' differences then add up to the whole units travelled, whatever each one was.)
+    return {(o.at.x >> fine_shift) - (o.previous.x >> fine_shift),
+            (o.at.y >> fine_shift) - (o.previous.y >> fine_shift),
+            (o.at.z >> fine_shift) - (o.previous.z >> fine_shift)};
 }
 
 std::int32_t wide_world::distance(int from, int to) const {
@@ -370,23 +372,12 @@ bool wide_world::target_held(const fight_traits& traits, int species) const {
 
 /// The speed of a body that has `speed` units, in fine units a frame.
 std::int32_t wide_world::to_fine_speed(std::int32_t speed) const {
-    return speed * env_.move_ticks * 8;
+    return narrow(static_cast<i64>(speed) * env_.move_ticks * 8);
 }
 
 void wide_world::set_turning(int index, const turn_asked& turn) {
     asked_.at(static_cast<std::size_t>(index)) = turn;
 }
-
-/// What a body is asked to do in the frame about to be moved.
-struct wide_world::plan {
-    bool moves = false;               ///< it takes part in the frame's motion
-    bool turns = false;               ///< it turns in the frame
-    mat start = identity();           ///< its attitude at the start of the frame
-    i64 yaw = 0, pitch = 0, roll = 0; ///< the frame's turn, 2^32 to the turn, signed
-    i64 linear = 0;                   ///< the most it travels in the frame (fine units)
-    i64 tip = 0;        ///< the most the farthest point of its shape travels by turning
-    vec64 acc, emitted; ///< the motion so far, summed over the parts and given out
-};
 
 /// Does the body take part in the contacts?
 bool wide_world::may_touch(int a, int b) const {
@@ -479,6 +470,7 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
     const auto r = resolve(o, motion_of(a, shape_of_body(ia), mass_a, fine_per_speed),
                            motion_of(b, shape_of_body(ib), mass_b, fine_per_speed), n);
+    dirty_[static_cast<std::size_t>(ia)] = dirty_[static_cast<std::size_t>(ib)] = 1;
     auto drifted = [](body& x, const vec& dv) {
         x.drift = {narrow(static_cast<i64>(x.drift.x) + dv.x),
                    narrow(static_cast<i64>(x.drift.y) + dv.y),
@@ -504,16 +496,28 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     const auto strength = static_cast<i32>(std::min<i64>(
         255, closing_units * 255 / std::max<i64>(1, 2 * std::max(1, numbers_.damage_ref_speed))));
     bool damaging = false;
-    bool first = false;
+    // Whether the screen is told of this bump (the sound and the cue): the first of a pair's
+    // window, or a ram that costs where the window's earlier bumps cost nothing.
+    bool announce = false;
     if (closing_now) {
         ++bumps;
         auto found = std::find_if(rests_.begin(), rests_.end(),
                                   [&](const rest& e) { return e.a == ia && e.b == ib; });
-        first = found == rests_.end();
-        if (first) {
-            rests_.push_back({ia, ib, std::max(1, numbers_.bump_rest_frames)});
+        // A pair's window (`bump_rest_frames`) opens with its first closing bump and keeps it
+        // from sounding again; what a ram costs is paid once in a window as well, but only a ram
+        // that costs something uses it up (a touch at a crawl costs nothing and leaves the
+        // window's cost for a ram that follows).
+        if (found == rests_.end()) {
+            rests_.push_back({ia, ib, std::max(1, numbers_.bump_rest_frames), false});
+            found = rests_.end() - 1;
+            announce = true;
+        }
+        if (!found->costly) {
             const int dmg = ram_damage(r.closing, mass_a, mass_b, n);
             if (dmg > 0) {
+                found->costly = true;
+                found->left = std::max(1, numbers_.bump_rest_frames);
+                announce = true;
                 damaging = true;
                 ram_damage_[static_cast<std::size_t>(ia)] += dmg;
                 ram_damage_[static_cast<std::size_t>(ib)] += dmg;
@@ -551,7 +555,7 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         if (flown != viewpoint)
             continue;
         const int other = flown == ia ? ib : ia;
-        if (first) {
+        if (announce) {
             emit(event::kind::bumped);
             const bool heavy = numbers_.heavy_sound >= 0 && r.impulse > numbers_.heavy_impulse;
             emit(event::kind::sound, heavy ? numbers_.heavy_sound : numbers_.bump_sound);
@@ -595,7 +599,11 @@ void wide_world::wound(int index, std::int32_t amount) {
 /// Everything moves one frame: the turn and the travel of each body are cut into parts, and after
 /// each part the bodies that touch are bumped apart.
 void wide_world::move_all() {
-    std::vector<plan> plans(static_cast<std::size_t>(count));
+    plans_.assign(static_cast<std::size_t>(count), plan{});
+    auto& plans = plans_;
+    shape_ptr_.assign(static_cast<std::size_t>(count), nullptr);
+    part_at_.resize(static_cast<std::size_t>(count));
+    dirty_.assign(static_cast<std::size_t>(count), 0);
     ram_damage_.assign(static_cast<std::size_t>(capacity()), 0);
     const int ticks = std::max(1, env_.frame_ticks);
     const i64 fine_per_speed = to_fine_speed(1);
@@ -609,7 +617,7 @@ void wide_world::move_all() {
         p.moves = true;
         o.previous = o.at;
         p.start = o.facing;
-        const i32 rate = std::abs(o.turn_rate);
+        const i64 rate = abs64(o.turn_rate);
         const i32 yaw16 = static_cast<i32>(clamp_to(o.want_yaw, rate) / ticks);
         const i32 pitch16 = static_cast<i32>(clamp_to(o.want_pitch, rate) / ticks);
         o.want_yaw -= yaw16;
@@ -647,13 +655,18 @@ void wide_world::move_all() {
 
     // 2. How many parts: enough that the fastest closing pair of near bodies moves by half of the
     // thinner one's thinnest side at most in a part.
-    std::vector<int> solid;
+    auto& solid = solid_;
+    solid.clear();
     for (int i = 0; i < count; ++i)
         if (plans[static_cast<std::size_t>(i)].moves &&
             (bodies[static_cast<std::size_t>(i)].category == 3 ||
              bodies[static_cast<std::size_t>(i)].category == 5 ||
-             bodies[static_cast<std::size_t>(i)].category == 6))
+             bodies[static_cast<std::size_t>(i)].category == 6)) {
             solid.push_back(i);
+            shape_ptr_[static_cast<std::size_t>(i)] = &shape_of_body(i);
+        }
+    near_.assign(static_cast<std::size_t>(count) * static_cast<std::size_t>(count), 0);
+    deep_.clear();
     int parts = 1;
     for (std::size_t x = 0; x < solid.size(); ++x)
         for (std::size_t y = x + 1; y < solid.size(); ++y) {
@@ -662,13 +675,28 @@ void wide_world::move_all() {
                 continue;
             const auto& pa = plans[static_cast<std::size_t>(a)];
             const auto& pb = plans[static_cast<std::size_t>(b)];
+            const auto& sa = *shape_ptr_[static_cast<std::size_t>(a)];
+            const auto& sb = *shape_ptr_[static_cast<std::size_t>(b)];
             const i64 travel = pa.linear + pb.linear + pa.tip + pb.tip;
-            if (!is_near(shape_of_body(a), pose_of(a), shape_of_body(b), pose_of(b),
-                         std::min<i64>(travel, i64{1} << 28)))
+            // (A travel past the margin the test takes counts as near.)
+            if (travel <= (i64{1} << 28) && !is_near(sa, pose_of(a), sb, pose_of(b), travel))
                 continue;
-            const i64 thin = std::min(shape_of_body(a).thin, shape_of_body(b).thin);
-            parts = std::max(parts, substeps(travel, thin, std::max(1, numbers_.substeps_most)));
+            near_[static_cast<std::size_t>(a) * static_cast<std::size_t>(count) +
+                  static_cast<std::size_t>(b)] = 1;
+            const i64 thin = std::min(sa.thin, sb.thin);
+            const int cap = std::max(1, numbers_.substeps_most);
+            parts = std::max(parts, substeps(travel, thin, cap));
+            // A pair that needs more than the cap is also tested between the parts (below).
+            const int need = substeps(travel, thin, std::max(cap, numbers_.pair_steps_most));
+            if (need > cap)
+                deep_.push_back({a, b, need});
         }
+    // The pairs that need more than the parts give: how many places to test in each part.
+    in_deep_.assign(static_cast<std::size_t>(count), 0);
+    for (auto& d : deep_) {
+        d.per_part = (d.per_part + parts - 1) / parts;
+        in_deep_[static_cast<std::size_t>(d.a)] = in_deep_[static_cast<std::size_t>(d.b)] = 1;
+    }
 
     // 3. The parts of the frame.
     for (int k = 1; k <= parts; ++k) {
@@ -677,6 +705,9 @@ void wide_world::move_all() {
             if (!p.moves)
                 continue;
             auto& o = bodies[static_cast<std::size_t>(i)];
+            if (in_deep_[static_cast<std::size_t>(i)]) {
+                part_at_[static_cast<std::size_t>(i)] = o.at;
+            }
             const i64 sp = static_cast<i64>(o.speed) * fine_per_speed;
             // The velocity now: along the nose as it points at the start of this part, and the
             // drift.
@@ -695,6 +726,8 @@ void wide_world::move_all() {
                                        share_of(p.pitch, k, parts), share_of(p.roll, k, parts)));
             }
         }
+        if (!deep_.empty())
+            test_between(k, parts);
         run_contacts(solid);
     }
 
@@ -750,19 +783,79 @@ void wide_world::move_all() {
     }
 }
 
+/// The pairs that need more places to be tested than the frame has parts (their travel is more
+/// than `substeps_most` parts of half their thinnest side) are tested at the places between the
+/// ends of part `k` of `parts` as well, bodies as they are at `m` evenly spaced times of the part
+/// (a place is the start of the part and the end's difference taken in proportion, an attitude is
+/// the frame's turn taken in proportion). The first of those places where the pair overlaps is
+/// where it is bumped: both bodies are put back there (so that the bump is where they met, with the
+/// normal of the faces they met by, however fast they were going) and the rest of the part's motion
+/// is lost to them. At most `pair_steps_most` places a frame are tested for a pair; a pair faster
+/// than that can still pass through.
+void wide_world::test_between(int k, int parts) {
+    std::fill(dirty_part_.begin(), dirty_part_.end(), 0);
+    dirty_part_.resize(static_cast<std::size_t>(count), 0);
+    for (const auto& d : deep_) {
+        const auto ia = static_cast<std::size_t>(d.a), ib = static_cast<std::size_t>(d.b);
+        auto& a = bodies[ia];
+        auto& b = bodies[ib];
+        if (dirty_part_[ia] || dirty_part_[ib] || a.state() == 0 || b.state() == 0 ||
+            !may_touch(d.a, d.b))
+            continue;
+        const auto& sa = *shape_ptr_[ia];
+        const auto& sb = *shape_ptr_[ib];
+        const int m = d.per_part;
+        const auto place = [&](const body& o, std::size_t i, int j) {
+            const vec from = part_at_[i];
+            return vec{
+                narrow(static_cast<i64>(from.x) + (static_cast<i64>(o.at.x) - from.x) * j / m),
+                narrow(static_cast<i64>(from.y) + (static_cast<i64>(o.at.y) - from.y) * j / m),
+                narrow(static_cast<i64>(from.z) + (static_cast<i64>(o.at.z) - from.z) * j / m)};
+        };
+        const auto turn_at = [&](const body& o, std::size_t i, int j) {
+            const auto& p = plans_[i];
+            if (!p.turns)
+                return o.facing;
+            const int at = (k - 1) * m + j, of = parts * m;
+            return orthonormal(turned(p.start, share_of(p.yaw, at, of), share_of(p.pitch, at, of),
+                                      share_of(p.roll, at, of)));
+        };
+        for (int j = 1; j < m; ++j) {
+            const pose pa{place(a, ia, j), turn_at(a, ia, j)};
+            const pose pb{place(b, ib, j), turn_at(b, ib, j)};
+            if (!is_near(sa, pa, sb, pb, 0))
+                continue;
+            const auto o = touch(sa, pa, sb, pb);
+            if (!o.hit)
+                continue;
+            a.at = pa.at, a.facing = pa.facing;
+            b.at = pb.at, b.facing = pb.facing;
+            dirty_part_[ia] = dirty_part_[ib] = 1;
+            bump(d.a, d.b, o);
+            break;
+        }
+    }
+}
+
 /// The bodies that touch after a part of the frame are bumped, in index order, up to four passes
-/// while any pair is still overlapping after being pushed.
+/// while any pair is still overlapping after being pushed. Only the pairs that could touch within
+/// the frame (found when its parts were counted) are tested, and any pair of a body that a bump has
+/// moved.
 void wide_world::run_contacts(const std::vector<std::int32_t>& solid) {
     for (int pass = 0; pass < 4; ++pass) {
         bool any = false;
         for (std::size_t x = 0; x < solid.size(); ++x)
             for (std::size_t y = x + 1; y < solid.size(); ++y) {
                 const int a = solid[x], b = solid[y];
+                if (!near_[static_cast<std::size_t>(a) * static_cast<std::size_t>(count) +
+                           static_cast<std::size_t>(b)] &&
+                    !dirty_[static_cast<std::size_t>(a)] && !dirty_[static_cast<std::size_t>(b)])
+                    continue;
                 if (bodies[static_cast<std::size_t>(a)].state() == 0 ||
                     bodies[static_cast<std::size_t>(b)].state() == 0 || !may_touch(a, b))
                     continue;
-                const auto& sa = shape_of_body(a);
-                const auto& sb = shape_of_body(b);
+                const auto& sa = *shape_ptr_[static_cast<std::size_t>(a)];
+                const auto& sb = *shape_ptr_[static_cast<std::size_t>(b)];
                 const auto pa = pose_of(a), pb = pose_of(b);
                 if (!is_near(sa, pa, sb, pb, 0))
                     continue;
@@ -1414,6 +1507,11 @@ std::uint64_t wide_world::hash() const {
     add(h, absorbed), add(h, over ? 1 : 0), add(h, demand_count), add(h, demand_clock);
     for (const auto& r : rests_)
         add(h, r.a), add(h, r.b), add(h, r.left);
+    // (Only a window that has been paid into is told apart, so that the hash of a fight with no
+    // cost is what it was.)
+    for (const auto& r : rests_)
+        if (r.costly)
+            add(h, r.a), add(h, r.b), add(h, 1);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

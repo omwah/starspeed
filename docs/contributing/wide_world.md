@@ -48,10 +48,19 @@ The tests are `a_struck_ship_drifts_on_until_it_thrusts` and
       (`set_turning`), its bank, its spin;
    2. the number of parts: for every pair of bodies that may touch and are near, the sum of their
       travel (nose, drift, and the arc their farthest point turns through) over half of the thinner
-      shape's thinnest side, rounded up, at most `substeps_most`; the largest of them;
+      shape's thinnest side, rounded up, at most `substeps_most`; the largest of them. The pairs
+      that are near are kept: the contacts only test those (and any pair with a body that a bump has
+      moved). A pair that needs more than `substeps_most` is also tested at `pair_steps_most / parts`
+      evenly spaced times inside each part, bodies put where their motion and turn would have them;
+      the first time they overlap they are put back there and bumped, and the rest of the part's
+      motion is lost to them (so no pair passes through another at a travel of up to
+      `pair_steps_most` half thinnest sides, some 50,000 units a frame for the thinnest box of The
+      Long Ebb; past that a pair can still pass through);
    3. each part moves every body by an equal share (the shares add up to the frame's motion exactly:
       the sum of the parts is cut by whole numbers, not each part) and turns it by an equal share of
-      its turn, then runs the contacts;
+      its turn, then runs the contacts. A turning body's path is made of one straight step for each
+      part (along the nose it had at the start of the part), so it depends a little on the number
+      of parts; its attitude and the total of its travel at the end of the frame do not;
    4. damage that rams did to ships (they may be destroyed); thrust against the drift; spin dying
       away; the angles of the attitude; the parts of ships following their ship; bodies beyond the
       world's edge (+-2^30 fine units) are gone, the player's ship is held at it.
@@ -77,13 +86,15 @@ After every part, in index order, every pair that overlaps is bumped (`contact::
 pushed apart by the mass ratio (always, every time, so that nothing is left inside another), the
 velocities change by an impulse with restitution `restitution` and Coulomb friction `friction`, and the
 spin changes by the moment of the impulse (held to `spin_cap`). Up to four passes are made while a pair
-is still overlapping after being pushed. A pair that has bumped costs and sounds once in
-`bump_rest_frames`: damage is `contact::ram_damage` of the closing speed and the two masses; the
+is still overlapping after being pushed. A pair that has bumped sounds once in
+`bump_rest_frames`, and what it costs is paid once in that time too, by the first ram that costs
+anything (a touch at a crawl costs nothing and leaves the cost of the window for a hard ram that
+follows, which then costs and is heard): damage is `contact::ram_damage` of the closing speed and the two masses; the
 player's ship takes it through its shields (`hit_player`), the others on their hulls, and the player's
 panels are broken as for the original's ram (`rammed`). Masses: `player_mass` for the player's ship,
 the body's `mass` otherwise, or its hull if that is 0.
 
-The events a bump makes for what is flown: `bumped` and a sound once per rest window, and `impact` for
+The events a bump makes for what is flown: `bumped` and a sound once per rest window (and once more for a ram that costs after earlier bumps of the window that did not), and `impact` for
 every closing or scraping bump: bits 0 to 7 are the strength (0 to 255: the closing speed against twice
 `damage_ref_speed`), bit 8 says the two slid along each other, bit 9 that it cost something. The blows
 are also kept in `wide_world::impacts` (with where they came from in the struck body's own axes), and
