@@ -262,7 +262,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 32u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 33u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -309,7 +309,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 66u);
+    ASSERT_EQ(files.size(), 68u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));
@@ -326,7 +326,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
         EXPECT_EQ(hard.broken, "") << name;
         EXPECT_EQ(hard.hashes, fly_hard(*given, 100).hashes) << name;
     }
-    // (No hang: 66 files of 5 short fights.)
+    // (No hang: 68 files of 5 short fights.)
     EXPECT_LT(seconds_since(start), 600.0);
 }
 
@@ -444,6 +444,15 @@ TEST(wide_fight_limits,
     EXPECT_EQ(rammed.broken, "");
     EXPECT_GT(rammed.impacts, 0) << "(a fight where ships ram)";
     EXPECT_EQ(rammed.hashes, fly_random(loud, hammers, 77, 10000).hashes);
+    // The same with rigid bumps (the largest spin cap, no decay to speak of, full restitution):
+    // as steady, and not the same fight as the scaled kick.
+    auto rigid = loud;
+    rigid.rigid_contacts = 1, rigid.spin_decay_frames = 10000, rigid.friction = 1000;
+    const auto rigid_rammed = fly_random(rigid, hammers, 77, 10000);
+    EXPECT_EQ(rigid_rammed.broken, "");
+    EXPECT_GT(rigid_rammed.impacts, 0);
+    EXPECT_EQ(rigid_rammed.hashes, fly_random(rigid, hammers, 77, 10000).hashes);
+    EXPECT_NE(rigid_rammed.hashes, rammed.hashes);
 }
 
 TEST(wide_fight_limits, a_copy_taken_in_the_middle_of_a_random_fight_runs_on_to_the_same_hashes) {

@@ -204,14 +204,14 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
             "scrape_sound": -1, "heavy_impulse": 0, "shake_least": 4, "shake_most": 24,
             "shake_frames": 8, "shots_inherit_velocity": 0,
-            "explosion_keeps_velocity": 0})";
+            "explosion_keeps_velocity": 0, "rigid_contacts": 0})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, 0xFFFFFFFFu); // (32 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, (1ull << 33) - 1); // (33 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

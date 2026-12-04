@@ -37,7 +37,8 @@
     "shake_most": {"description": "The amplitude in pixels of the shake of the hardest blow.", "type": "integer", "minimum": 0, "maximum": 255, "default": 24},
     "shake_frames": {"description": "How many frames a shake lasts (0: a blow does not shake the picture).", "type": "integer", "minimum": 0, "maximum": 100, "default": 8},
     "shots_inherit_velocity": {"description": "1: a bolt or missile fired from a ship starts with the shooter's velocity added to its own and keeps it for its whole life. 0: it starts at its own speed alone.", "type": "integer", "minimum": 0, "maximum": 1, "default": 0},
-    "explosion_keeps_velocity": {"description": "1: the blast of a destroyed body carries the body's velocity for its whole life. 0: it stops where the body was.", "type": "integer", "minimum": 0, "maximum": 1, "default": 0}
+    "explosion_keeps_velocity": {"description": "1: the blast of a destroyed body carries the body's velocity for its whole life. 0: it stops where the body was.", "type": "integer", "minimum": 0, "maximum": 1, "default": 0},
+    "rigid_contacts": {"description": "1: a bump is that of two rigid bodies (the contact point's velocity with the spin, the effective mass with the rotational terms, the inertia of each shape about its centre of mass, the impulse applied as a change of velocity and of spin); `spin_scale` is then ignored. 0: the scaled kick of `spin_scale`.", "type": "integer", "minimum": 0, "maximum": 1, "default": 0}
   },
   "additionalProperties": false
 }

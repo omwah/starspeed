@@ -30,6 +30,16 @@ struct shape {
     std::int64_t thin = 0;  ///< the shortest side of the thinnest box (at least one unit, 256)
     std::int64_t gyration =
         0; ///< the radius of gyration of the boxes taken as solid, about any axis
+    /// Where the centre of mass is, in the body's own frame (fine units). The boxes are taken as
+    /// solid and of one density, so each weighs as its volume.
+    vec centre_of_mass;
+    /// The squared radius of gyration (fine units squared) about each of the body's own axes
+    /// through the centre of mass: x, y, z. The same solid, equally dense boxes, the inertia of
+    /// each box about its own middle plus the parallel-axis term for its distance from the centre
+    /// of mass; each at least 1. The inertia tensor is taken as diagonal in the body's axes (the
+    /// products of inertia are left out: boxes are the shape of a ship's hull, which is nearly
+    /// symmetrical about its axes). Worked out once with the shape.
+    vec64 gyration2{1, 1, 1};
 };
 
 /// The shape of a model's `boxes` (the flat world's lists, whole units, `x y z` the corner and
@@ -112,6 +122,12 @@ struct motion {
     std::int32_t mass = 1;
     std::int64_t gyration = 1;
     pose where;
+    /// For the rigid bump (`contact_numbers::rigid`): the centre of mass in the body's frame and
+    /// the squared radii of gyration about its axes through it (a shape's `centre_of_mass` and
+    /// `gyration2`). A `gyration2` with an entry of 0 or less is not given: the isotropic
+    /// `gyration` squared is used about every axis, and the centre of mass is the origin.
+    vec centre_of_mass;
+    vec64 gyration2;
 };
 
 /// The numbers of a bump, all of them pack data. Restitution, friction and spin scale are per
@@ -128,6 +144,8 @@ struct contact_numbers {
     std::int32_t scrape_speed = 0;
     std::int32_t damage_ref_speed = 1, damage_ref = 0, damage_cap = 0, damage_floor_speed = 0;
     std::int32_t damage_ref_mass = 1;
+    /// A rigid bump: see `resolve`. False: the bump described there as the scaled kick.
+    bool rigid = false;
 };
 
 /// What a bump does. `dv_*` are changes of velocity (world), `dspin_*` changes of spin (body axes),
@@ -154,6 +172,24 @@ struct response {
 /// call is symmetrical: swapping the two bodies (and turning the normal about) swaps the two halves
 /// of the response. Momentum is kept to within `mass_a + mass_b` on each axis. Range: velocities
 /// are held to 2^24 on each axis first; the contact point within 2^28 of each body.
+///
+/// With `n.rigid` the bump is that of two rigid bodies. The speed at the contact point of a body
+/// is its velocity plus its spin about the centre of mass crossed with the arm from the centre
+/// of mass to the contact point, so a spinning body strikes (and is struck) at the speed of the
+/// point that touches; `closing` and `scrape` are measured there. The normal impulse is
+/// `(1 + e) * closing / K` where `K` is the sum over the two bodies of
+/// `(1 + sum_i c_i^2 / k_i^2) / mass`, `c = arm x normal` taken in the body's axes and `k_i^2` the
+/// squared radius of gyration about axis `i` (the effective mass of the contact, with the
+/// rotational terms). The impulse is applied as a change of velocity `J / mass` and a change of
+/// spin `I^-1 (arm x J)`, with no `spin_scale` (it is ignored). Friction is a second impulse along
+/// the sliding direction of the contact point after the normal one, with the effective mass of that
+/// direction, held to `friction * normal impulse` and to the impulse that stops the sliding, so
+/// that it only ever takes energy away. A body whose bump gives no spin (`spin_cap` 0) is taken as
+/// one that does not turn (its rotational terms are left out). `spin_cap` still holds each axis of
+/// one bump's change of spin. Momentum is kept to within `mass_a + mass_b` on each axis, and the
+/// angular momentum about any point as well, up to the rounding of the arms. Range: as above, spins
+/// held to 2^31 on each axis, the contact point within 2^28 of each body's centre of mass; every
+/// product of the bump is worked out in 128 bits, so that nothing overflows for masses to 65535.
 response resolve(const overlap& o, const motion& a, const motion& b, const contact_numbers& n);
 
 /// The damage points of a ram at `closing_speed` (fine units a frame) between bodies of the two

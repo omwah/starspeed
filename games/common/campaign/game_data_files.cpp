@@ -673,6 +673,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"shake_frames", &fight_world::shake_frames, 0, 100},
         {"shots_inherit_velocity", &fight_world::shots_inherit_velocity, 0, 1},
         {"explosion_keeps_velocity", &fight_world::explosion_keeps_velocity, 0, 1},
+        {"rigid_contacts", &fight_world::rigid_contacts, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -680,7 +681,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
             throw std::runtime_error("the field \"" + key + "\" of the file is not read");
     fight_world made;
     made.world = one_of(entry.at("world"), "world", kinds);
-    unsigned bit = 1;
+    std::uint64_t bit = 1;
     for (const auto& f : fields) {
         if (entry.contains(f.key)) {
             made.*f.into = whole(entry.at(f.key), f.key, f.least, f.most);

@@ -7,7 +7,7 @@ machine comes out with the same numbers. It has no state and no random numbers.
 What it holds:
 
 - `shape_of` turns a model's hit boxes (the flat world's int16 boxes, in whole units) into boxes in
-  fine units (1/256 of a unit), with a bounding radius, the thinnest side and a radius of gyration.
+  fine units (1/256 of a unit), with a bounding radius, the thinnest side, a radius of gyration, the centre of mass and the inertia about each axis.
 - `sat` and `touch` test two oriented boxes (or two shapes) on all fifteen separating axes and give the
   depth, the normal (Q30, from `b` toward `a`) and a point on the contact.
 - `segment` is the slab test of a shot's path, thickened by a radius, against a shape; `substeps` says
@@ -17,6 +17,34 @@ What it holds:
   is symmetric in the two bodies, and momentum is kept to within the two masses on each axis.
 - `ram_damage` gives the points of a ram: `damage_ref * (speed / damage_ref_speed)^2 * (mu /
   damage_ref_mass)`, nothing below a floor speed, at most a cap.
+
+With `contact_numbers::rigid` the bump is that of two rigid bodies (`resolve` in `contact.cpp`; the modder's
+description is in `docs/modding/experimental/fight-world.md`). The method, in whole numbers:
+
+- A shape also holds its centre of mass and its squared radii of gyration about its own axes through it
+  (`shape::centre_of_mass`, `shape::gyration2`), worked out once in `shape_of` from the boxes as solid, equally
+  dense bodies (a box weighs as its volume, cut to a weight below 2^20 for the largest; the box's inertia about its
+  middle plus the parallel-axis term; the tensor is taken as diagonal in the body's axes). The old isotropic
+  `gyration` stays for the scaled kick.
+- The contact point's velocity is `v + (spin x arm) / units_per_radian` (the arm from the centre of mass, world axes;
+  the spin is turned into the world's and the yaw sign is the flat world's). The closing speed, the scrape and the
+  damage use it.
+- The normal impulse is `(1 + e) * closing / K` with `K = sum (1 + sum_i c_i^2 / k_i^2) / mass`, `c = arm x
+  normal` in the body's axes. It is worked out as `speed_change * 2^24 * ma * mb / (mb * G_a + ma * G_b)` with `G`
+  the Q24 gain `2^24 + sum_i c_i^2 * 2^24 / k_i^2`. With no turning (`G = 2^24`) this is `round(speed_change * ma * mb
+  / (ma + mb))`, the straight-line impulse to the unit.
+- Friction is a second impulse after the normal one, along the sliding direction of the contact points once the
+  normal impulse has been applied, held to `friction * normal impulse` and to the impulse that stops the sliding
+  (with `K` taken along the sliding direction): it takes energy away and nothing else.
+- The change of spin is `units_per_radian * (j_n * c_n - j_s * c_s) / (64 * mass * k_i^2)` on each axis (`c` in
+  64ths of a fine unit), applied with no scaling and held to `spin_cap` for one bump.
+- Overflow: velocities are held to 2^24 on each axis and spins to 2^31, arms to 2^28, so that a contact point's speed is
+  below 2^31 and the cross product `spin x arm` below 2^60. `c` is below 2^35 (64ths of a unit), `c^2 * 4096` is
+  below 2^82 (the products are made in 128 bits by `mul_div`, `spin_change` and `divide_twice`, a portable 128-bit
+  type with no compiler extension, so the code builds the same under MSVC). A gain is held to 2^38 a term, so
+  `mb * G` is below 2^16 * 2^40 and the impulse (below 2^48 with the masses to 65535) follows; the change of spin's
+  numerator is below 2^113. Quotients round to the nearest, halves away from zero, so that swapping the bodies gives the mirror
+  result exactly.
 
 Every number of a bump (restitution, friction, spin scale, spin cap, scrape speed, the damage numbers)
 is in `contact_numbers`, so that a pack can set them. A spin cap of 0 gives no spin.

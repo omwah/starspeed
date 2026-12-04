@@ -70,6 +70,12 @@ How two bodies bump:
 | `spin_cap` | the most a bump turns a body about one axis, in 16-bit angle units a frame; 160 is about 0.88 degrees a frame. 0: bumps give no spin (there is no setting for a bump with no cap: the cap also holds the total spin a body can have about an axis, so that a body that is struck again and again, with the decay off, stays within it) | 0 to 32767 | 160 |
 | `spin_decay_frames` | a spin dies away with this time constant, in frames. 0: it never dies away, and a spinning body keeps its angular rate and axis until something bumps it (an exact integer rate, so it does not drift: see `spin_cap` for the one limit) | 0 to 10000 | 17 |
 
+Rigid bumps (see "Rigid bumps" below):
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `rigid_contacts` | 1: a bump is that of two rigid bodies; `spin_scale` is then ignored. 0: the scaled kick above | 0 to 1 | 0 |
+
 Inertia:
 
 | Key | Meaning | Range | Default |
@@ -163,6 +169,37 @@ under way, a weaker one does not cut a harder one short. A scrape alone only mak
 same frame as a ram shakes by the larger of the two, once. The edge the picture
 leaves open is black. A ram's cost is shown by the panels and the hull bar, as before, and the shake is not repeated by
 the hit.
+
+## Rigid bumps
+
+With `rigid_contacts` at 0 (the default) a bump turns a body by a scaled share of the impulse's moment
+(`spin_scale`), as above. With 1 a bump is that of two rigid bodies, and a hit at the end of a long body gives the
+shove and the spin that physics gives:
+
+- The speed of a body at the contact point is its velocity plus its spin crossed with the arm from its centre of
+  mass, so a body that spins into another (or into a wall) strikes it, and a point that moves away from a hull while
+  the body drifts toward it does not. The closing speed (and so the damage, `damage_ref` times the square of the
+  closing speed over `damage_ref_speed`, and the shake) and the scrape are those of the contact point.
+- The impulse is `(1 + restitution) * closing / K`, where `K` is the sum over the two bodies of
+  `1/mass + (arm x normal) . I^-1 (arm x normal)`: a hit off the centre of a body is shared with its turning, so it
+  shoves less and spins more than a hit through the centre.
+- Each shape has a centre of mass and an inertia about each of its own axes through it. The boxes of the shape are
+  taken as solid and equally dense (a box weighs as its volume), the inertia is the sum of each box's inertia about its
+  own middle and the parallel-axis term for its distance, and only the diagonal is kept (the products of inertia are
+  left out: ships' hulls are nearly symmetrical about their axes). The arm is measured from the centre of mass.
+  A body's position is that of its origin, which the world moves by the body's velocity: a shape whose centre of mass
+  is far from its origin is not quite consistent, so keep a shape's origin near its middle.
+- The impulse is applied as a change of velocity (`J / mass`) and a change of spin (`I^-1 (arm x J)`); there is no
+  scale. `spin_scale` is ignored. A bump that gives a body no spin (`spin_cap` 0) leaves the body's turning out of
+  its effective mass too, as though it could not turn. `spin_cap` still holds the change of spin of one bump about
+  each axis; `spin_decay_frames` still makes a spin die away. A spin that does not die away (a large
+  `spin_decay_frames`) leaves a body tumbling for a long time after a hard hit: pick the decay for the look you want.
+- Friction is a second impulse along the contact point's sliding after the normal one, with the effective mass of
+  that direction, held to `friction` times the normal impulse and to the impulse that would stop the sliding, so
+  that it only ever takes energy away.
+
+Total energy (linear and rotational) never rises in a bump, up to rounding, and `restitution` 1000 keeps it;
+linear momentum is kept to within the two masses a bump, and angular momentum about any point as well.
 
 ## How fast it is
 

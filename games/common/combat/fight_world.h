@@ -84,8 +84,14 @@ struct fight_world {
     /// never thrust-cancelled or decayed) instead of stopping where the body was. 0: it stops.
     int explosion_keeps_velocity = 0;
 
+    /// 1: a bump is that of two rigid bodies: the contact point's velocity (with the spin), the
+    /// effective mass with the rotational terms, the inertia of each shape about its centre of mass
+    /// and the impulse applied as a change of velocity and of spin (`spin_scale` is then ignored;
+    /// `spin_cap` and `spin_decay_frames` still hold). 0: the scaled kick of `spin_scale`.
+    int rigid_contacts = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
-    unsigned given = 0;
+    std::uint64_t given = 0;
 
     friend bool operator==(const fight_world&, const fight_world&) = default;
 };

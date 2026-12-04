@@ -486,6 +486,7 @@ contact_numbers wide_world::contact_numbers_of() const {
     n.damage_cap = numbers_.damage_cap;
     n.damage_floor_speed = to_fine_speed(numbers_.damage_floor_speed);
     n.damage_ref_mass = std::max(1, numbers_.damage_ref_mass);
+    n.rigid = numbers_.rigid_contacts != 0;
     return n;
 }
 
@@ -500,6 +501,8 @@ static motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_sp
     m.spin = o.spin;
     m.mass = mass;
     m.gyration = std::clamp<i64>(s.gyration, 1, i64{1} << 26);
+    m.centre_of_mass = s.centre_of_mass;
+    m.gyration2 = s.gyration2;
     m.where = {o.at, o.facing};
     return m;
 }

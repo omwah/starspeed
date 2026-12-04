@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <limits>
 
@@ -69,6 +70,120 @@ vec narrow(const vec64& v) {
     return {static_cast<std::int32_t>(clamp64(v.x, -most, most)),
             static_cast<std::int32_t>(clamp64(v.y, -most, most)),
             static_cast<std::int32_t>(clamp64(v.z, -most, most))};
+}
+
+/// An unsigned number of 128 bits, for the products and quotients of the rigid bump that do not fit
+/// in 64 bits (the portable way: no compiler extension).
+struct u128 {
+    std::uint64_t hi = 0, lo = 0;
+};
+
+/// The magnitude of a signed number (exact for every value, the lowest included).
+std::uint64_t magnitude64(i64 v) {
+    return v < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(v) : static_cast<std::uint64_t>(v);
+}
+
+/// `a * b` in 128 bits, from 32-bit limbs.
+u128 mul_wide(std::uint64_t a, std::uint64_t b) {
+    constexpr std::uint64_t low = 0xFFFFFFFFull;
+    const std::uint64_t a0 = a & low, a1 = a >> 32, b0 = b & low, b1 = b >> 32;
+    const std::uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const std::uint64_t mid = (p00 >> 32) + (p01 & low) + (p10 & low);
+    return {p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32), (p00 & low) | (mid << 32)};
+}
+
+/// `a + b` (callers keep the sum below 2^128).
+u128 plus128(const u128& a, const u128& b) {
+    u128 r{a.hi + b.hi, a.lo + b.lo};
+    if (r.lo < a.lo)
+        ++r.hi;
+    return r;
+}
+
+/// `a - b` for `a` not below `b`.
+u128 minus128(const u128& a, const u128& b) {
+    u128 r{a.hi - b.hi, a.lo - b.lo};
+    if (a.lo < b.lo)
+        --r.hi;
+    return r;
+}
+
+/// Whether `a` is below `b`.
+bool below128(const u128& a, const u128& b) {
+    return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo);
+}
+
+/// `a * b` for a product that stays below 2^128.
+u128 times128(const u128& a, std::uint64_t b) {
+    u128 r = mul_wide(a.lo, b);
+    r.hi += a.hi * b;
+    return r;
+}
+
+/// `n / d` and its remainder, for `d` from 1 to 2^63 - 1: the schoolbook method, a bit at a time
+/// (the remainder is below `d` before each shift, so that it never overflows).
+u128 divide128(const u128& n, std::uint64_t d, std::uint64_t& rem) {
+    u128 q;
+    std::uint64_t r = 0;
+    for (int i = 127; i >= 0; --i) {
+        const std::uint64_t bit = i >= 64 ? (n.hi >> (i - 64)) & 1 : (n.lo >> i) & 1;
+        r = (r << 1) | bit;
+        if (r >= d) {
+            r -= d;
+            (i >= 64 ? q.hi : q.lo) |= std::uint64_t{1} << (i & 63);
+        }
+    }
+    rem = r;
+    return q;
+}
+
+/// A 128-bit quotient as a signed 64-bit number with the sign `negative`, cut to +-INT64_MAX.
+i64 signed_of(const u128& q, bool negative) {
+    constexpr auto most = static_cast<std::uint64_t>(std::numeric_limits<i64>::max());
+    const i64 cut = static_cast<i64>(q.hi != 0 ? most : std::min(q.lo, most));
+    return negative ? -cut : cut;
+}
+
+/// `a * b / c` to the nearest whole number, halves away from zero, with the product in 128 bits
+/// (`c` from 1 up; a result past 63 bits is cut to +-INT64_MAX).
+i64 mul_div(i64 a, i64 b, i64 c) {
+    std::uint64_t rem = 0;
+    u128 q =
+        divide128(mul_wide(magnitude64(a), magnitude64(b)), static_cast<std::uint64_t>(c), rem);
+    if (rem >= static_cast<std::uint64_t>(c) - rem)
+        q = plus128(q, {0, 1});
+    return signed_of(q, (a < 0) != (b < 0));
+}
+
+/// `x * y / k` to the nearest whole number (halves up) for a divisor `k` of up to 127 bits and
+/// non-negative `x`, `y` (the remainder is below `k` before each shift, so it never overflows); a
+/// result past 63 bits is cut to INT64_MAX.
+i64 mul_div_wide(i64 x, i64 y, const u128& k) {
+    const u128 n = mul_wide(static_cast<std::uint64_t>(x), static_cast<std::uint64_t>(y));
+    u128 q, r;
+    for (int i = 127; i >= 0; --i) {
+        const std::uint64_t bit = i >= 64 ? (n.hi >> (i - 64)) & 1 : (n.lo >> i) & 1;
+        r = {(r.hi << 1) | (r.lo >> 63), (r.lo << 1) | bit};
+        if (!below128(r, k)) {
+            r = minus128(r, k);
+            (i >= 64 ? q.hi : q.lo) |= std::uint64_t{1} << (i & 63);
+        }
+    }
+    if (!below128(r, minus128(k, r)))
+        q = plus128(q, {0, 1});
+    return signed_of(q, false);
+}
+
+/// `n / (d1 * d2)` to the nearest whole number (halves up), for `d1` and `d2` from 1 to 2^63 - 1
+/// and a quotient that is cut to 64 bits.
+u128 divide_twice(const u128& n, std::uint64_t d1, std::uint64_t d2) {
+    std::uint64_t r1 = 0, r2 = 0;
+    u128 q = divide128(divide128(n, d1, r1), d2, r2);
+    // The fraction left over is (r2 * d1 + r1) / (d1 * d2): it rounds up from one half.
+    const u128 left = plus128(mul_wide(r2, d1), {0, r1});
+    if (!below128(plus128(left, left), mul_wide(d1, d2)))
+        q = plus128(q, {0, 1});
+    return q;
 }
 
 /// `v` times the Q30 unit vector `n`, each component rounded: the vector of length `v` along `n`.
@@ -223,6 +338,79 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
     const i64 mean = total > 0 ? std::max<i64>(moment, 0) / total : 0;
     s.gyration =
         std::max<i64>(1, static_cast<i64>(isqrt64(static_cast<std::uint64_t>(mean * 32768 / 3))));
+
+    // The centre of mass and the inertia about each axis through it, for the rigid bump. Each box
+    // weighs as its volume (the product of its half extents, shifted down to below 2^20 for the
+    // largest; boxes of a millionth of the largest weigh nothing), so every sum below is exact in
+    // 64 bits (a weight of 20 bits, a coordinate of 26, 64 boxes: 2^52) or in 128.
+    std::array<u128, 64> vol{};
+    u128 biggest;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& h = s.boxes[i].half;
+        vol[i] = times128(mul_wide(magnitude64(h.x), magnitude64(h.y)), magnitude64(h.z));
+        if (below128(biggest, vol[i]))
+            biggest = vol[i];
+    }
+    // (Half extents are within 2^31, so a volume is within 2^93.)
+    const int width =
+        biggest.hi != 0 ? 128 - std::countl_zero(biggest.hi) : 64 - std::countl_zero(biggest.lo);
+    const int down = std::max(0, width - 20);
+    const auto lowered = [down](const u128& v) {
+        if (down == 0)
+            return v.lo;
+        return down >= 64 ? v.hi >> (down - 64) : (v.lo >> down) | (v.hi << (64 - down));
+    };
+    std::array<std::uint64_t, 64> w{};
+    std::uint64_t sum_w = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        w[i] = lowered(vol[i]);
+        sum_w += w[i];
+    }
+    if (sum_w == 0) {
+        // (Every box weighs nothing: they count alike.)
+        for (std::size_t i = 0; i < count; ++i)
+            w[i] = 1;
+        sum_w = count;
+    }
+    if (count > 0) {
+        i64 mx = 0, my = 0, mz = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto weight = static_cast<i64>(w[i]);
+            mx += weight * s.boxes[i].centre.x;
+            my += weight * s.boxes[i].centre.y;
+            mz += weight * s.boxes[i].centre.z;
+        }
+        const auto total_w = static_cast<i64>(sum_w);
+        const vec com{static_cast<std::int32_t>(round_div(mx, total_w)),
+                      static_cast<std::int32_t>(round_div(my, total_w)),
+                      static_cast<std::int32_t>(round_div(mz, total_w))};
+        s.centre_of_mass = com;
+        // (Each distance and half extent is held to 2^27, so a square is below 2^54.)
+        const auto sq = [](i64 v) {
+            const std::uint64_t m = std::min<std::uint64_t>(magnitude64(v), std::uint64_t{1} << 27);
+            return m * m;
+        };
+        std::array<u128, 3> acc{};
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& b = s.boxes[i];
+            const std::uint64_t dx = sq(static_cast<i64>(b.centre.x) - com.x),
+                                dy = sq(static_cast<i64>(b.centre.y) - com.y),
+                                dz = sq(static_cast<i64>(b.centre.z) - com.z);
+            const std::uint64_t hx = sq(b.half.x), hy = sq(b.half.y), hz = sq(b.half.z);
+            // The box about its own middle: (side^2 + side^2) / 12 = (half^2 + half^2) / 3.
+            const std::array<std::uint64_t, 3> about{
+                dy + dz + (hy + hz) / 3, dx + dz + (hx + hz) / 3, dx + dy + (hx + hy) / 3};
+            for (std::size_t k = 0; k < 3; ++k)
+                acc[k] = plus128(acc[k], mul_wide(about[k], w[i]));
+        }
+        std::array<i64, 3> k2{};
+        for (std::size_t k = 0; k < 3; ++k) {
+            std::uint64_t rem = 0;
+            const u128 q = divide128(acc[k], sum_w, rem);
+            k2[k] = std::max<i64>(1, signed_of(q, false));
+        }
+        s.gyration2 = {k2[0], k2[1], k2[2]};
+    }
     return s;
 }
 
@@ -460,6 +648,190 @@ bool is_near(const shape& a, const pose& pa, const shape& b, const pose& pb, std
     return !spheres_apart(a, pa, b, pb, margin);
 }
 
+namespace {
+
+/// One body of a rigid bump, with everything the bump needs of it worked out once.
+struct rigid_side {
+    i64 mass = 1;
+    mat facing = identity();
+    vec64 velocity;     ///< of the centre of mass, world (held to 2^24 on each axis)
+    vec64 spin;         ///< angular velocity in the body's axes, right-handed, in turn units
+    vec64 arm;          ///< from the centre of mass to the contact point, world (within 2^28)
+    vec64 arm_body;     ///< the same in the body's axes
+    vec64 radius2;      ///< squared radii of gyration about the body's axes (1 to 2^54)
+    bool turns = false; ///< a bump may turn it
+};
+
+/// The body made ready for a bump at `point`.
+rigid_side rigid_side_of(const motion& m, const vec& point, bool turns) {
+    rigid_side s;
+    s.mass = clamp64(m.mass, 1, 65535);
+    s.facing = m.where.facing;
+    s.velocity = held(m.velocity);
+    s.turns = turns;
+    constexpr i64 reach = i64{1} << 28;
+    const vec64 centre = rotate(s.facing, widen(m.centre_of_mass));
+    s.arm = {clamp64(static_cast<i64>(point.x) - m.where.at.x - centre.x, -reach, reach),
+             clamp64(static_cast<i64>(point.y) - m.where.at.y - centre.y, -reach, reach),
+             clamp64(static_cast<i64>(point.z) - m.where.at.z - centre.z, -reach, reach)};
+    s.arm_body = unrotate(s.facing, s.arm);
+    // (The spin is the flat world's: yaw to the right turns the other way about the up axis.)
+    s.spin = {m.spin.x, m.spin.y, -static_cast<i64>(m.spin.z)};
+    constexpr i64 most = i64{1} << 54;
+    if (m.gyration2.x > 0 && m.gyration2.y > 0 && m.gyration2.z > 0) {
+        s.radius2 = {clamp64(m.gyration2.x, 1, most), clamp64(m.gyration2.y, 1, most),
+                     clamp64(m.gyration2.z, 1, most)};
+    } else {
+        const i64 k = clamp64(m.gyration, 1, i64{1} << 26);
+        s.radius2 = {k * k, k * k, k * k};
+    }
+    return s;
+}
+
+/// The velocity of the contact point of `s` (world, fine units a frame), the body's spin being
+/// `spin` (its own axes, turn units): the velocity plus the spin crossed with the arm. The cross
+/// product is below 2^60 (spin below 2^31, arm below 2^28 on each axis).
+vec64 point_velocity(const rigid_side& s, const vec64& spin) {
+    const vec64 turn = cross(rotate(s.facing, spin), s.arm);
+    return {s.velocity.x + round_div(turn.x, turn_units_per_radian),
+            s.velocity.y + round_div(turn.y, turn_units_per_radian),
+            s.velocity.z + round_div(turn.z, turn_units_per_radian)};
+}
+
+/// 1 (as 2^24) plus how much more the contact point of `s` gives to a push along `dir` (a Q30 unit
+/// vector of the world) for the turning it allows: `sum_i c_i^2 / k_i^2` for `c = arm x dir` in
+/// the body's axes, in Q24, each term held to 2^60 (a contact point 2^18 times as far from the
+/// axis as the radius of gyration: far past anything a shape's boxes allow, and an impulse of a
+/// few units by then). Gives `c` in 1/64ths of a fine unit in `c64`,
+/// for the change of spin. `c` is below 2^35 (the arm below 2^29 on each axis, a unit vector), so
+/// that every product is below 2^128.
+i64 give_of(const rigid_side& s, const vec& dir, vec64& c64) {
+    const vec64 d = unrotate(s.facing, widen(dir));
+    const vec64 c = cross(s.arm_body, d);
+    c64 = {round_div(c.x, i64{1} << 24), round_div(c.y, i64{1} << 24),
+           round_div(c.z, i64{1} << 24)};
+    if (!s.turns)
+        return i64{1} << 24;
+    constexpr i64 most = i64{1} << 60;
+    const auto part = [&](i64 ci, i64 k2) { return std::min(mul_div(ci, ci * 4096, k2), most); };
+    return (i64{1} << 24) + part(c64.x, s.radius2.x) + part(c64.y, s.radius2.y) +
+           part(c64.z, s.radius2.z);
+}
+
+/// The change of one axis of the spin (turn units) that the angular impulse `j1 * c1 - j2 * c2`
+/// makes (impulses from 0 to 2^48, `c` in 1/64ths of a fine unit as `give_of` gives):
+/// `units_per_radian * (j1 * c1 - j2 * c2) / (64 * mass * k^2)`, rounded, halves away from zero,
+/// with every product in 128 bits (the numerator is below 2^113).
+i64 spin_change(i64 j1, i64 c1, i64 j2, i64 c2, i64 mass, i64 k2) {
+    const u128 p1 = mul_wide(static_cast<std::uint64_t>(j1), magnitude64(c1));
+    const u128 p2 = mul_wide(static_cast<std::uint64_t>(j2), magnitude64(c2));
+    const bool neg1 = c1 < 0, neg2 = !(c2 < 0); // (the second term is taken away)
+    u128 sum;
+    bool negative;
+    if (neg1 == neg2) {
+        sum = plus128(p1, p2), negative = neg1;
+    } else if (below128(p1, p2)) {
+        sum = minus128(p2, p1), negative = neg2;
+    } else {
+        sum = minus128(p1, p2), negative = neg1;
+    }
+    const u128 top = times128(sum, static_cast<std::uint64_t>(turn_units_per_radian));
+    return signed_of(
+        divide_twice(top, static_cast<std::uint64_t>(64 * mass), static_cast<std::uint64_t>(k2)),
+        negative);
+}
+
+/// The bump of two rigid bodies: see `resolve`.
+void rigid_bump(response& out, const overlap& o, const motion& a, const motion& b,
+                const contact_numbers& n, i64 ma, i64 mb) {
+    const bool turns = n.spin_cap > 0;
+    const rigid_side sa = rigid_side_of(a, o.point, turns), sb = rigid_side_of(b, o.point, turns);
+    const vec& nv = o.normal;
+
+    // How the two contact points move against each other, for the velocities and spins given.
+    const auto relative = [&](const vec64& spin_a, const vec64& spin_b, const vec64& va,
+                              const vec64& vb) {
+        rigid_side x = sa, y = sb;
+        x.velocity = va, y.velocity = vb;
+        const vec64 pa = point_velocity(x, spin_a), pb = point_velocity(y, spin_b);
+        return vec64{pa.x - pb.x, pa.y - pb.y, pa.z - pb.z};
+    };
+    const vec64 rel = relative(sa.spin, sb.spin, sa.velocity, sb.velocity);
+    const i64 vn = dot30(rel, widen(nv));
+    const vec64 slide{rel.x - mul30(vn, nv.x), rel.y - mul30(vn, nv.y), rel.z - mul30(vn, nv.z)};
+    out.scrape = length(slide) > n.scrape_speed;
+    if (vn >= 0)
+        return;
+    const i64 closing = -vn;
+    out.closing =
+        static_cast<std::int32_t>(clamp64(closing, 0, std::numeric_limits<std::int32_t>::max()));
+
+    // The normal impulse: (1 + e) * closing over K, K the sum of (1 + give) / mass of the two.
+    // (K * ma * mb is in Q24, below 2^16 * 2^62 * 2: it is worked out in 128 bits.)
+    const i64 e = clamp64(n.restitution, 0, 1000);
+    const i64 speed_change = round_div(closing * (1000 + e), 1000);
+    vec64 cn_a, cn_b;
+    const i64 give_a = give_of(sa, nv, cn_a), give_b = give_of(sb, nv, cn_b);
+    const i64 j_normal = mul_div_wide(speed_change * (i64{1} << 24), ma * mb,
+                                      plus128(mul_wide(mb, give_a), mul_wide(ma, give_b)));
+
+    // The sliding impulse, after the normal one: the contact points' sliding then, a Coulomb
+    // friction held to what would stop it (so that it never gives energy).
+    i64 j_slide = 0;
+    vec slide_dir;
+    vec64 ct_a, ct_b;
+    if (n.friction > 0 && j_normal > 0) {
+        const vec64 push = along(nv, j_normal);
+        const auto after = [&](const rigid_side& s, const vec64& cn, i64 sign, vec64& spin) {
+            spin = s.spin;
+            if (s.turns) {
+                spin.x += sign * spin_change(j_normal, cn.x, 0, 0, s.mass, s.radius2.x);
+                spin.y += sign * spin_change(j_normal, cn.y, 0, 0, s.mass, s.radius2.y);
+                spin.z += sign * spin_change(j_normal, cn.z, 0, 0, s.mass, s.radius2.z);
+            }
+            return vec64{s.velocity.x + sign * round_div(push.x, s.mass),
+                         s.velocity.y + sign * round_div(push.y, s.mass),
+                         s.velocity.z + sign * round_div(push.z, s.mass)};
+        };
+        vec64 spin_a, spin_b;
+        const vec64 va = after(sa, cn_a, 1, spin_a), vb = after(sb, cn_b, -1, spin_b);
+        const vec64 rel2 = relative(spin_a, spin_b, va, vb);
+        const i64 vn2 = dot30(rel2, widen(nv));
+        const vec64 slide2{rel2.x - mul30(vn2, nv.x), rel2.y - mul30(vn2, nv.y),
+                           rel2.z - mul30(vn2, nv.z)};
+        const i64 slide_speed = length(slide2);
+        if (slide_speed > 0) {
+            slide_dir = unit30(slide2);
+            const u128 k_slide = plus128(mul_wide(mb, give_of(sa, slide_dir, ct_a)),
+                                         mul_wide(ma, give_of(sb, slide_dir, ct_b)));
+            const i64 stop = mul_div_wide(slide_speed * (i64{1} << 24), ma * mb, k_slide);
+            j_slide = std::min(round_div(j_normal * clamp64(n.friction, 0, 1000), 1000), stop);
+        }
+    }
+    const vec64 jn = along(nv, j_normal), js = along(slide_dir, j_slide);
+    const vec64 j{jn.x - js.x, jn.y - js.y, jn.z - js.z};
+    out.impulse = length(j);
+    out.dv_a = narrow({round_div(j.x, ma), round_div(j.y, ma), round_div(j.z, ma)});
+    out.dv_b = narrow({-round_div(j.x, mb), -round_div(j.y, mb), -round_div(j.z, mb)});
+
+    // The spin: the angular impulse (arm x J) over the inertia of each axis, no scaling.
+    if (turns) {
+        const i64 cap = n.spin_cap;
+        const auto turned = [&](const rigid_side& s, const vec64& cn, const vec64& ct, i64 sign) {
+            const vec64 d{sign * spin_change(j_normal, cn.x, j_slide, ct.x, s.mass, s.radius2.x),
+                          sign * spin_change(j_normal, cn.y, j_slide, ct.y, s.mass, s.radius2.y),
+                          sign * spin_change(j_normal, cn.z, j_slide, ct.z, s.mass, s.radius2.z)};
+            return vec{static_cast<std::int32_t>(clamp64(d.x, -cap, cap)),
+                       static_cast<std::int32_t>(clamp64(d.y, -cap, cap)),
+                       static_cast<std::int32_t>(clamp64(-d.z, -cap, cap))};
+        };
+        out.dspin_a = turned(sa, cn_a, ct_a, 1);
+        out.dspin_b = turned(sb, cn_b, ct_b, -1);
+    }
+}
+
+} // namespace
+
 /// The impulse of a bump and what comes of it.
 response resolve(const overlap& o, const motion& a, const motion& b, const contact_numbers& n) {
     response out;
@@ -477,6 +849,10 @@ response resolve(const overlap& o, const motion& a, const motion& b, const conta
     const i64 push_b = (2 * gap * ma + total_mass - 1) / (2 * total_mass);
     out.push_a = narrow(along(nv, push_a));
     out.push_b = narrow(along(nv, -push_b));
+    if (n.rigid) {
+        rigid_bump(out, o, a, b, n, ma, mb);
+        return out;
+    }
 
     // The two velocities and how they close.
     const vec64 va = held(a.velocity), vb = held(b.velocity);
