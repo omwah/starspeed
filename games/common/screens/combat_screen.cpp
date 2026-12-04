@@ -307,7 +307,7 @@ void combat_screen::settle_win() {
 
 void combat_screen::tell_of_hostilities() {
     // (A fight won has had its shooting, whatever the state of the world is by now.)
-    if (assets_.on_hostilities && (dos_world().phase >= 2 || won_))
+    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_))
         std::exchange(assets_.on_hostilities, {})();
 }
 
@@ -321,7 +321,7 @@ void combat_screen::end_fight() {
 }
 
 bool combat_screen::save_refused() const {
-    return dos_world().phase != 0;
+    return sim_->status().phase != 0;
 }
 
 bool combat_screen::can_pause() const {
@@ -334,11 +334,11 @@ bool combat_screen::can_pause() const {
 void combat_screen::probe_arrives() {
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
     // (The game's own page for the system takes the cockpit's place, while nothing is hostile.)
-    if (assets_.probe_page && dos_world().phase == 0)
+    if (assets_.probe_page && sim_->status().phase == 0)
         probe_next_ = assets_.probe_page();
     if (!probe_next_ && assets_.probe_chart)
         probe_chart_ = assets_.probe_chart();
-    if (!probe_next_ && !probe_chart_ && assets_.probe_system && dos_world().phase == 0)
+    if (!probe_next_ && !probe_chart_ && assets_.probe_system && sim_->status().phase == 0)
         probe_next_ = assets_.probe_system();
     if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
         if (auto line = assets_.probe_reply(); !line.empty()) {
@@ -730,10 +730,8 @@ bool combat_screen::is_enemy_ship(const combat::object& o) const {
 std::string combat_screen::target_text() const {
     if (target_ < 0)
         return "NOTHING TARGETED";
-    const auto me =
-        dos_world().eye_of(0); // (the ship's eye: the cue is for the view it is read in)
-    const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
-    const auto a = combat::aim_at(me, t);
+    // (From the ship's eye: the cue is for the view it is read in.)
+    const auto a = sim_->aim_from_eye(0, target_);
     // Which way to turn to face it (turning right is a positive yaw), and how far away it is.
     const int yaw = static_cast<std::int16_t>(a.yaw_error),
               pitch = static_cast<std::int16_t>(a.pitch_error);
@@ -754,9 +752,9 @@ void combat_screen::choose_next_target() {
     still_target_.reset();
     const int species = assets_.species ? assets_.species->number() : 0;
     const auto traits = assets_.empty ? combat::fight_traits{} : assets_.traits; // (no enemy: none)
-    const bool held = combat::target_held(dos_world().objects, traits, species);
-    target_ = combat::next_target(dos_world().objects, dos_world().count, target_, traits, species);
-    if (target_ >= 0 && dos_world().objects[static_cast<std::size_t>(target_)].state() == 0)
+    const bool held = sim_->target_held(traits, species);
+    target_ = sim_->next_target(target_, traits, species);
+    if (target_ >= 0 && sim_->at(target_).state() == 0)
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
     if (!held && target_ >= 0)
@@ -998,7 +996,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             return screen_action::none();
         auto refusal =
             assets_.emergency_refusal ? assets_.emergency_refusal(*ship_) : std::string();
-        if (refusal.empty() && !emergency && dos_world().phase == 2)
+        if (refusal.empty() && !emergency && sim_->status().phase == 2)
             refusal = assets_.spindrive_in_fight;
         if (!refusal.empty()) {
             banner_ = refusal;
@@ -1006,7 +1004,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         } else {
             palette_.restore(ctx.renderer);
             end_fight();
-            auto next = emergency ? assets_.on_emergency(dos_world().phase == 2, *ship_, missiles_,
+            auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_,
                                                          rng_, *this)
                                   : assets_.on_spindrive(*ship_, missiles_);
             if (next)
@@ -1026,7 +1024,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         palette_.restore(ctx.renderer);
         end_fight();
         auto next =
-            emergency ? assets_.on_emergency(dos_world().phase == 2, *ship_, missiles_, rng_, *this)
+            emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_, rng_, *this)
                       : assets_.on_spindrive(*ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));
@@ -1047,7 +1045,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
-        auto nav = assets_.on_navigate(*ship_, dos_world().phase == 2);
+        auto nav = assets_.on_navigate(*ship_, sim_->status().phase == 2);
         departure_ = nav.departure;
         if (nav.chart)
             return open_over(std::move(nav.chart));
@@ -1919,7 +1917,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
         }
         return;
     }
-    const auto& me = dos_world().objects[0];
+    const auto me = sim_->at(0);
+    const auto status = sim_->status();
     const auto& p = l.plain;
     if (banner_clock_ > 0 && !banner_.empty())
         draw_text(ctx, p.text_x, p.banner_y, banner_, palette_.highlight);
@@ -1932,17 +1931,16 @@ void combat_screen::draw_scene(screen_context& ctx) {
     }
     draw_text(ctx, p.text_x, p.view_h + p.lines[0],
               "SPEED " + std::to_string(me.speed) + "  SHIELD " +
-                  std::to_string(dos_world().shield_front) + "/" +
-                  std::to_string(dos_world().shield_back) + "  SYSTEMS " +
+                  std::to_string(status.shield_front) + "/" + std::to_string(status.shield_back) + "  SYSTEMS " +
                   std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name + " " +
-                  std::to_string(enemies) + "  SCORE " + std::to_string(dos_world().score),
+                  std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
               palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
               "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
     if (won_)
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
-                  dos_world().phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
-                  : dos_world().phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
+                  status.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
+                  : status.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
                                            : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
                   palette_.text);
     else
