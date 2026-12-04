@@ -169,6 +169,9 @@ public:
     std::optional<bump_record> impact_of(int index) const;
     /// The ship that last bumped the player's ship (-1: none) and the frames since.
     int bumped_by = -1, bumped_frames = 0;
+    /// How many closing bumps have been worked out since the fight began (each changes the
+    /// momentum of its two bodies by at most their masses' sum, from rounding).
+    std::int64_t bumps = 0;
     /// The blows on the flown craft since `impacts.clear()`, as `fight_sim::impacts` gives them.
     std::vector<combat::impact> impacts;
 

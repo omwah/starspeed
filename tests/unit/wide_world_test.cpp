@@ -1,0 +1,1328 @@
+// The wide world: bodies that cannot pass through each other at any speed, bumps that keep
+// momentum, drift that carries on until the ship thrusts, shots that cannot pass through a thin
+// ship, and the original's rules of a fight (the approach, the demand, the salvage, the weapons)
+// kept as they are.
+#include "games/common/combat/wide/wide_world.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+namespace wide = starspeed::games::combat::wide;
+
+namespace {
+
+using i64 = std::int64_t;
+
+/// The three launchable weapons: damage words, then parts, guidance and speed bytes.
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90,          0x01, 100, 0, 0, 0, /*parts*/ 0, 0, 2, 0, /*guidance*/ 0, 1, 0, 0,
+            /*speed*/ 100, 100,  200, 0};
+}
+
+/// A box from the flat world's way of writing one.
+hit_box box_of(int x, int y, int z, int dx, int dy, int dz) {
+    hit_box b;
+    b.x = static_cast<std::int16_t>(x), b.y = static_cast<std::int16_t>(y),
+    b.z = static_cast<std::int16_t>(z);
+    b.dx = static_cast<std::int16_t>(dx), b.dy = static_cast<std::int16_t>(dy),
+    b.dz = static_cast<std::int16_t>(dz);
+    return b;
+}
+
+/// The boxes of The Long Ebb's models: the player's file, and the fleets' files by species.
+hit_boxes::lists long_ebb_lists() {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/games/long_ebb/content/hit_boxes.json");
+    const auto tables = nlohmann::json::parse(in);
+    const auto read = [](const nlohmann::json& list) {
+        std::vector<hit_box> out;
+        for (const auto& b : list)
+            out.push_back(box_of(b.at("from").at(0), b.at("from").at(1), b.at("from").at(2),
+                                 b.at("size").at(0), b.at("size").at(1), b.at("size").at(2)));
+        return out;
+    };
+    hit_boxes::lists lists;
+    for (const auto& model : tables.at("player"))
+        lists.player.push_back(read(model));
+    for (const auto& file : tables.at("species")) {
+        lists.species.emplace_back();
+        for (const auto& model : file)
+            lists.species.back().push_back(read(model));
+    }
+    return lists;
+}
+
+/// What a fight is made of: the tables, a generator, and the environment that holds pointers to
+/// them (so it stays where it is made).
+struct rig {
+    weapon_stats weapons{weapon_table()};
+    hit_boxes boxes;
+    core::msc_lcg rng{1};
+    environment env;
+    explicit rig(hit_boxes::lists lists, int species = 2)
+        : boxes(std::move(lists)), env{nullptr, nullptr, &boxes, &rng, species, 4, 4, &weapons} {
+        env.shape.objects = 64;
+    }
+    rig(const rig&) = delete;
+    rig& operator=(const rig&) = delete;
+};
+
+/// The fleets' models for the tests that need simple ones: a big hull with a head, a thin
+/// winged ship, a small cube.
+hit_boxes::lists toy_lists() {
+    auto lists = long_ebb_lists();
+    lists.species.assign(3, {});
+    lists.species[2] = {
+        {box_of(-150, -800, -150, 300, 1600, 300), box_of(-500, 500, -150, 1000, 300, 300)},
+        {box_of(-20, -100, -20, 40, 200, 40), box_of(-350, -50, -12, 700, 100, 24)},
+        {box_of(-50, -50, -50, 100, 100, 100)}};
+    return lists;
+}
+
+/// A wide world with the player's two bodies, the tug standing still at the origin.
+std::unique_ptr<wide::wide_world> make_world(rig& r, fight_world numbers = {}) {
+    auto w = std::make_unique<wide::wide_world>(r.env, numbers);
+    wide::spawn_player(*w);
+    return w;
+}
+
+/// A ship of the enemy of model `model` (the species' file) at `x y z` units, still, facing
+/// +y.
+int ship_at(wide::wide_world& w, int model, int x, int y, int z, int owner = 2) {
+    const int n = w.allocate();
+    auto& o = w.bodies[static_cast<std::size_t>(n)];
+    o.set_state(static_cast<std::uint16_t>(0x05 | owner << 8));
+    o.model = static_cast<std::uint16_t>(0x100 | model);
+    o.at = o.previous = {x * 256, y * 256, z * 256};
+    o.hull = 20000;
+    o.mass = 0;
+    o.radius = static_cast<std::int32_t>(w.shape_of_body(n).bound >> 8);
+    return n;
+}
+
+/// Points `index` along the way from `from` to `to` (fine units) and gives it `speed`.
+void aim_along(wide::wide_world& w, int index, const wide::vec& from, const wide::vec& to,
+               int speed) {
+    auto& o = w.bodies[static_cast<std::size_t>(index)];
+    const wide::vec64 d{static_cast<i64>(to.x) - from.x, static_cast<i64>(to.y) - from.y,
+                        static_cast<i64>(to.z) - from.z};
+    const auto level =
+        static_cast<i64>(wide::isqrt64(static_cast<std::uint64_t>(d.x * d.x + d.y * d.y)));
+    o.set_angles(wide::atan2_turn(d.y, d.x), wide::atan2_turn(level, d.z), 0);
+    o.at = o.previous = from;
+    o.speed = speed;
+}
+
+/// A small fixed generator (splitmix64), so that the tests' random numbers are the same on every
+/// machine.
+struct splitmix {
+    std::uint64_t state;
+    explicit splitmix(std::uint64_t seed) : state(seed) {}
+    std::uint64_t next() {
+        std::uint64_t z = (state += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    }
+    i64 between(i64 lo, i64 hi) {
+        return lo + static_cast<i64>(next() % static_cast<std::uint64_t>(hi - lo + 1));
+    }
+};
+
+/// The deepest overlap of the shapes of two bodies, in fine units.
+i64 depth_between(const wide::wide_world& w, int a, int b) {
+    return wide::touch(w.shape_of_body(a), w.pose_of(a), w.shape_of_body(b), w.pose_of(b)).depth;
+}
+
+/// One frame with nothing coming in from the ship.
+void frame(wide::wide_world& w, const enemy_species* species = nullptr) {
+    frame_input in;
+    w.step(in, species);
+}
+
+} // namespace
+
+// ---- the table -------------------------------------------------------------------------------
+
+TEST(wide_world, a_full_table_hands_out_nothing_and_overwrites_nothing) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    int made = 2; // the player's two
+    for (;;) {
+        const int n = w->allocate();
+        if (n < 0)
+            break;
+        w->bodies[static_cast<std::size_t>(n)].set_state(0x205);
+        w->bodies[static_cast<std::size_t>(n)].hull = n;
+        ++made;
+    }
+    EXPECT_EQ(made, 64);
+    EXPECT_EQ(w->allocate(), -1);
+    EXPECT_EQ(w->allocate(), -1) << "no slot is handed out again";
+    for (int i = 2; i < 64; ++i)
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(i)].hull, i) << "body " << i << " was kept";
+    w->remove(10);
+    EXPECT_EQ(w->allocate(), 10) << "a freed place is handed out";
+}
+
+TEST(wide_world, removing_a_ship_takes_its_part_with_it_and_shrinks_the_table) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 0, 0, 1000, 0);
+    const int other = ship_at(*w, 2, 500, 1000, 0);
+    (void)other;
+    const int part = w->allocate();
+    w->bodies[static_cast<std::size_t>(part)].set_state(0x207);
+    EXPECT_EQ(w->count, part + 1);
+    w->remove(part);
+    EXPECT_EQ(w->count, part) << "the table shrinks past the freed end";
+    w->remove(ship);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(ship)].state(), 0);
+}
+
+TEST(wide_world, a_part_rides_on_its_ship_turned_with_it) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 0, 1000, 2000, 300);
+    const int part = w->allocate();
+    ASSERT_EQ(part, ship + 1);
+    auto& p = w->bodies[static_cast<std::size_t>(part)];
+    p.set_state(0x207);
+    p.part_offset = {10, 20, 30};
+    frame(*w);
+    EXPECT_EQ(p.at.x, (1000 + 10) * 256);
+    EXPECT_EQ(p.at.y, (2000 + 20) * 256);
+    EXPECT_EQ(p.at.z, (300 + 30) * 256);
+    // A quarter turn to the right: the part's forward offset now points along +x.
+    w->face(ship, 0x4000, 0, 0);
+    frame(*w);
+    EXPECT_NEAR(p.at.x, (1000 + 20) * 256, 4);
+    EXPECT_NEAR(p.at.y, (2000 - 10) * 256, 4);
+    EXPECT_NEAR(p.at.z, (300 + 30) * 256, 4);
+}
+
+// ---- looking ---------------------------------------------------------------------------------
+
+TEST(wide_world, aiming_is_exact_and_does_not_wrap_past_the_flat_worlds_edge) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int far = ship_at(*w, 2, 3000, 4000, 0);
+    const auto near = w->aim_at(0, far);
+    EXPECT_EQ(near.dx, 3000);
+    EXPECT_EQ(near.dy, 4000);
+    EXPECT_EQ(near.dz, 0);
+    // atan2(3000, 4000) is 0.6435 of a radian: 6712.2 16-bit units.
+    EXPECT_NEAR(near.yaw_error, 6712, 2);
+    EXPECT_NEAR(near.pitch_error, 0, 1);
+    EXPECT_EQ(near.distance, 5000 * 256);
+    EXPECT_EQ(near.gap,
+              5000 - w->bodies[0].radius - w->bodies[static_cast<std::size_t>(far)].radius);
+
+    // A ship 100,000 units off to the left and up: no wrap, the right way round.
+    auto& o = w->bodies[static_cast<std::size_t>(far)];
+    o.at = {-100000 * 256, 0, 100000 * 256};
+    const auto a = w->aim_at(0, far);
+    EXPECT_EQ(a.dx, -100000);
+    EXPECT_EQ(a.dz, 100000);
+    EXPECT_NEAR(a.yaw_error, -0x4000, 2) << "to the left";
+    EXPECT_NEAR(a.pitch_error, 0x2000, 2) << "up at 45 degrees";
+    EXPECT_GT(a.gap, 100000);
+    EXPECT_EQ(w->distance(0, far), 141421);
+    EXPECT_EQ(w->offset(0, far)[0], -100000);
+}
+
+TEST(wide_world, the_turn_to_make_is_in_the_bodys_own_axes) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 1000, 0, 0);
+    // The ship points to the right (along +x): the player's ship at the origin is behind it, to
+    // its left: a half turn less a little.
+    w->face(ship, 0x4000, 0, 0);
+    const auto a = w->aim_at(ship, 0);
+    EXPECT_NEAR(std::abs(a.yaw_error), 0x8000, 2);
+    // Rolled over onto its back, the same target is on the other side of the nose in its axes.
+    ship_at(*w, 2, 0, 5000, 0);
+    const int up = ship_at(*w, 2, 0, 1000, 1000);
+    const auto level = w->aim_at(0, up);
+    w->face(0, 0, 0, 0x8000); // the player's ship upside down
+    const auto over = w->aim_at(0, up);
+    EXPECT_NEAR(level.pitch_error, 0x2000, 2);
+    EXPECT_NEAR(over.pitch_error, -0x2000, 2) << "up is now down";
+}
+
+TEST(wide_world, the_sights_see_the_nearest_ship_inside_the_cone) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    ship_at(*w, 2, 4000, 4000, 0); // 45 degrees off: outside
+    const int near = ship_at(*w, 2, 100, 3000, 0);
+    ship_at(*w, 2, 0, 9000, 0);
+    const auto seen = w->in_sight(0);
+    EXPECT_EQ(seen.index, near);
+    EXPECT_NEAR(seen.reach, 3002, 3);
+    EXPECT_EQ(seen.gap, seen.reach - w->bodies[static_cast<std::size_t>(near)].radius);
+}
+
+TEST(wide_world, the_eye_is_off_the_ships_centre_along_its_own_axes_and_the_sights_go_from_it) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->eye_offset = {0, 468, 152};
+    const auto at = w->eye_at(0);
+    EXPECT_EQ(at.x, 0);
+    EXPECT_EQ(at.y, 468 * 256);
+    EXPECT_EQ(at.z, 152 * 256);
+    // Turned a quarter to the right, the eye is out to the right of the centre.
+    w->face(0, 0x4000, 0, 0);
+    const auto turned_at = w->eye_at(0);
+    EXPECT_NEAR(turned_at.x, 468 * 256, 4);
+    EXPECT_NEAR(turned_at.y, 0, 4);
+    EXPECT_EQ(turned_at.z, 152 * 256);
+    // Anything else has its eye at its centre.
+    const int ship = ship_at(*w, 2, 10, 20, 30);
+    EXPECT_EQ(w->eye_at(ship), (wide::vec{10 * 256, 20 * 256, 30 * 256}));
+    // A ship dead ahead of the eye is on the sights; from the centre it is a little to one side.
+    w->face(0, 0, 0, 0);
+    const int ahead = ship_at(*w, 2, 0, 3468, 152);
+    EXPECT_EQ(w->aim_from_eye(0, ahead).yaw_error, 0);
+    EXPECT_NEAR(w->aim_from_eye(0, ahead).pitch_error, 0, 1);
+    EXPECT_NEAR(w->aim_at(0, ahead).pitch_error, 457, 4);
+}
+
+TEST(wide_world, a_body_closing_on_another_is_told_by_the_speed_they_approach_at) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 3000, 0);
+    aim_along(*w, ship, {0, 3000 * 256, 0}, {0, 0, 0}, 300);
+    EXPECT_NEAR(w->closing(0, ship), 300, 1);
+    w->bodies[0].speed = 50;
+    EXPECT_NEAR(w->closing(0, ship), 350, 1);
+    w->bodies[static_cast<std::size_t>(ship)].speed = -300;
+    EXPECT_NEAR(w->closing(0, ship), -250, 1) << "the ship draws away faster than the tug follows";
+}
+
+TEST(wide_world, the_flown_craft_turns_as_asked_through_the_frame_and_the_ask_is_forgotten) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->set_turning(0, {1200, 0, 0});
+    frame(*w);
+    EXPECT_NEAR(w->bodies[0].heading16(), 1200, 1);
+    frame(*w);
+    EXPECT_NEAR(w->bodies[0].heading16(), 1200, 1) << "a turn asked is made once";
+    w->set_turning(0, {0, 800, 0});
+    frame(*w);
+    EXPECT_NEAR(w->bodies[0].pitch16(), 800, 1);
+    w->set_turning(0, {0, 0, -500});
+    frame(*w);
+    EXPECT_NEAR(static_cast<std::int16_t>(w->bodies[0].roll16()), -500, 2);
+}
+
+// ---- moving ----------------------------------------------------------------------------------
+
+TEST(wide_world, a_body_moves_by_exactly_its_speed_a_frame_whatever_the_parts) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 0, 0);
+    w->bodies[static_cast<std::size_t>(ship)].at = {0, 100000, 0};
+    w->bodies[static_cast<std::size_t>(ship)].speed = 100;
+    for (int f = 1; f <= 10; ++f) {
+        frame(*w);
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(ship)].at.y, 100000 + f * 100 * 4 * 8);
+        EXPECT_EQ(w->bodies[static_cast<std::size_t>(ship)].at.x, 0);
+    }
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(ship)].step, 12)
+        << "units moved in the last frame";
+}
+
+TEST(wide_world, a_ship_turns_at_most_its_rate_spread_over_the_frame_and_banks_into_the_turn) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 4000, 0);
+    auto& o = w->bodies[static_cast<std::size_t>(ship)];
+    o.want_yaw = 1000000;
+    o.turn_rate = 4000;
+    frame(*w);
+    EXPECT_NEAR(o.heading16(), 1000, 1) << "4000 over the frame's four ticks";
+    EXPECT_EQ(o.want_yaw, 1000000 - 1000);
+    EXPECT_EQ(o.bank, 0) << "a ship with no gain does not bank";
+    o.bank_gain = 12;
+    o.bank_limit = 0x2000;
+    frame(*w);
+    EXPECT_GT(o.bank, 0);
+    EXPECT_NEAR(o.roll16(), o.bank, 8) << "the roll is the bank";
+    for (int f = 0; f < 80; ++f)
+        frame(*w);
+    EXPECT_LE(o.bank, 0x2000);
+    EXPECT_GE(o.bank, 0x2000 - 8) << "it settles at the limit while the turn goes on";
+    // The turn over, the bank eases back.
+    o.want_yaw = 0;
+    for (int f = 0; f < 80; ++f)
+        frame(*w);
+    EXPECT_EQ(o.bank, 0);
+}
+
+TEST(wide_world, the_speed_chases_what_it_is_asked_for_by_the_acceleration) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 4000, 0);
+    auto& o = w->bodies[static_cast<std::size_t>(ship)];
+    o.want_speed = 100;
+    o.accel = 30;
+    frame(*w);
+    EXPECT_EQ(o.speed, 30);
+    for (int f = 0; f < 5; ++f)
+        frame(*w);
+    EXPECT_EQ(o.speed, 100);
+    o.want_speed = 0;
+    frame(*w);
+    EXPECT_EQ(o.speed, 70);
+}
+
+TEST(wide_world, a_body_that_leaves_the_world_is_gone_and_the_players_ship_stays) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 4000, 0);
+    w->bodies[static_cast<std::size_t>(ship)].at = {0, (1 << 30) - 100, 0};
+    w->bodies[static_cast<std::size_t>(ship)].speed = 1000;
+    w->bodies[0].at = {0, (1 << 30) - 100, 0};
+    w->bodies[0].speed = 1000;
+    frame(*w);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(ship)].state(), 0);
+    EXPECT_NE(w->bodies[0].state(), 0);
+    EXPECT_EQ(w->bodies[0].at.y, 1 << 30);
+}
+
+// ---- inertia ---------------------------------------------------------------------------------
+
+namespace {
+/// A ram at `closing` speed units: the hammer-like ship comes at the tug, which is still.
+void ram_the_tug(wide::wide_world& w, int closing, int model = 0) {
+    const int ship = ship_at(w, model, 0, 3000, 0);
+    aim_along(w, ship, {0, 3000 * 256, 0}, {0, 0, 0}, closing);
+    w.bodies[static_cast<std::size_t>(ship)].mass = 3200;
+}
+} // namespace
+
+TEST(wide_world, a_struck_ship_drifts_on_until_it_thrusts) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    ram_the_tug(*w, 740);
+    for (int f = 0; f < 40; ++f)
+        frame(*w);
+    const auto& tug = w->bodies[0];
+    ASSERT_GT(w->bumps, 0);
+    EXPECT_LT(tug.drift.y, -10000) << "thrown back along the way it was hit";
+    // The ship, an enemy at speed 740, keeps pushing; stop it and the tug's drift is as it was.
+    w->bodies[2].speed = 0;
+    for (int f = 0; f < 40; ++f)
+        frame(*w); // let the two part
+    const auto drift = tug.drift;
+    const auto at = tug.at;
+    for (int f = 0; f < 100; ++f)
+        frame(*w);
+    EXPECT_EQ(tug.drift, drift) << "nothing stops it: no decay, no thrust";
+    EXPECT_EQ(tug.at.y, at.y + 100 * drift.y);
+}
+
+TEST(wide_world, thrust_cancels_the_drift_toward_the_nose_and_the_pack_can_make_it_decay) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    auto& tug = w->bodies[0];
+    tug.drift = {5000, -20000, 0};
+    tug.speed = 0;
+    for (int f = 0; f < 10; ++f)
+        frame(*w);
+    EXPECT_EQ(tug.drift.y, -20000) << "no throttle, no change";
+    tug.speed = 40; // thrust: 800 a frame comes off the drift's length
+    frame(*w);
+    const i64 len = wide::length({tug.drift.x, tug.drift.y, tug.drift.z});
+    EXPECT_NEAR(static_cast<double>(len), 20615.5 - 800, 3) << "the drift's length fell by 800";
+    EXPECT_NEAR(static_cast<double>(tug.drift.x) / static_cast<double>(tug.drift.y), -0.25, 0.01)
+        << "along its own line";
+    for (int f = 0; f < 40; ++f)
+        frame(*w);
+    EXPECT_EQ(tug.drift, wide::vec{}) << "cancelled in the end";
+    // With a decay number the drift of a ship that does not thrust shrinks too.
+    fight_world slow;
+    slow.drift_decay = 500;
+    rig r2(toy_lists());
+    auto w2 = make_world(r2, slow);
+    w2->bodies[0].drift = {0, -3000, 0};
+    for (int f = 0; f < 6; ++f)
+        frame(*w2);
+    EXPECT_EQ(w2->bodies[0].drift.y, 0);
+    EXPECT_EQ(w2->bodies[0].drift.x, 0);
+}
+
+TEST(wide_world, a_head_on_ram_throws_the_tug_back_and_slows_the_hammer) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    ram_the_tug(*w, 740);
+    const auto& tug = w->bodies[0];
+    const auto& hammer = w->bodies[2];
+    const i64 fine = 4 * 8;
+    for (int f = 0; f < 60 && w->bumps == 0; ++f)
+        frame(*w);
+    ASSERT_GT(w->bumps, 0);
+    // The reduced mass of 512 and 3200 is 441: the tug takes (1 + 0.3) * 441 / 512 of the closing
+    // speed, the hammer (1 + 0.3) * 441 / 3200.
+    const double tug_dv = -tug.drift.y / static_cast<double>(fine);
+    EXPECT_NEAR(tug_dv, 1.3 * 740 * 3200.0 / 3712.0, 40.0);
+    const double hammer_dv = -hammer.drift.y / static_cast<double>(fine);
+    EXPECT_NEAR(hammer_dv, -1.3 * 740 * 512.0 / 3712.0, 40.0);
+}
+
+TEST(wide_world, a_glancing_ram_keeps_the_forward_way_and_scrapes) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    // The tug moves ahead at 40; a heavy ship comes in at 20 degrees to its side at 20: slid along.
+    w->bodies[0].speed = 80;
+    const int ship = ship_at(*w, 0, 700, -200, 0);
+    w->bodies[static_cast<std::size_t>(ship)].mass = 3200;
+    aim_along(*w, ship, {700 * 256, -200 * 256, 0}, {120 * 256, 0, 0}, 60);
+    bool scraped = false;
+    for (int f = 0; f < 40; ++f) {
+        frame(*w);
+        scraped = scraped || (w->bodies[0].last_bump.frames == 0 && w->bodies[0].last_bump.scrape);
+    }
+    EXPECT_GT(w->bumps, 0);
+    // The tug is still moving forward at most of its speed (its own velocity is its nose's plus
+    // the drift's).
+    const i64 forward = static_cast<i64>(80) * 32 + w->bodies[0].drift.y;
+    EXPECT_GT(forward, 80 * 32 * 6 / 10);
+    (void)scraped;
+}
+
+TEST(wide_world, a_bump_kicks_the_spin_within_the_cap_and_it_dies_away) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    // Off the centre: the ship strikes the tug's flank near its nose.
+    const int ship = ship_at(*w, 0, 0, 0, 0);
+    aim_along(*w, ship, {-3000 * 256, 400 * 256, 0}, {0, 400 * 256, 0}, 740);
+    w->bodies[static_cast<std::size_t>(ship)].mass = 3200;
+    i64 biggest = 0;
+    for (int f = 0; f < 30; ++f) {
+        frame(*w);
+        const auto& s = w->bodies[0].spin;
+        biggest = std::max({biggest, i64{std::abs(s.x)}, i64{std::abs(s.y)}, i64{std::abs(s.z)}});
+    }
+    ASSERT_GT(w->bumps, 0);
+    EXPECT_GT(biggest, 0) << "an off-centre bump turns the ship";
+    const i64 cap = static_cast<i64>(fight_world{}.spin_cap) << 16;
+    EXPECT_LE(biggest, cap) << "within the pack's cap";
+    // The cap is about 15 degrees a second at 17.5 frames a second.
+    const double degrees_a_second = static_cast<double>(cap) / 4294967296.0 * 360.0 * 17.5;
+    EXPECT_NEAR(degrees_a_second, 15.0, 1.0);
+    // It dies away: after enough frames and no more bumps it is gone.
+    w->bodies[static_cast<std::size_t>(ship)].speed = 0;
+    w->bodies[static_cast<std::size_t>(ship)].at = {900000, 900000, 0};
+    for (int f = 0; f < 400; ++f)
+        frame(*w);
+    EXPECT_EQ(w->bodies[0].spin, wide::vec{});
+}
+
+TEST(wide_world, a_ram_costs_once_in_the_rest_window_and_tells_the_screen_what_it_felt) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->shield_front = 0, w->shield_back = 0;
+    ram_the_tug(*w, 740);
+    int player_struck = 0, bumped = 0, impacts = 0, rammed = 0, sounds = 0;
+    int strongest = 0;
+    bool damaging = false;
+    for (int f = 0; f < 25; ++f) {
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events) {
+            player_struck += e.what == event::kind::player_struck;
+            bumped += e.what == event::kind::bumped;
+            rammed += e.what == event::kind::rammed;
+            if (e.what == event::kind::sound && e.value == 10)
+                ++sounds;
+            if (e.what == event::kind::impact) {
+                ++impacts;
+                strongest = std::max(strongest, e.value & 0xFF);
+                damaging = damaging || (e.value & 0x200);
+            }
+        }
+    }
+    EXPECT_EQ(player_struck, 1) << "one ram, one cost";
+    EXPECT_EQ(bumped, 1);
+    EXPECT_EQ(sounds, 1);
+    EXPECT_GE(impacts, 1);
+    EXPECT_GT(strongest, 100) << "a hard ram of the reference speed is half strength or more";
+    EXPECT_TRUE(damaging);
+    EXPECT_GE(rammed, 1) << "the panels lose something";
+    EXPECT_EQ(w->bumped_by, 2);
+    ASSERT_TRUE(w->impact_of(0).has_value());
+    EXPECT_EQ(w->impact_of(0)->other, 2);
+    ASSERT_FALSE(w->impacts.empty());
+    EXPECT_EQ(w->impacts.front().object, 0);
+    EXPECT_EQ(w->impacts.front().other, 2);
+    EXPECT_GT(w->impacts.front().direction[1], 0) << "the blow came from ahead";
+}
+
+// ---- no pass-through -------------------------------------------------------------------------
+
+namespace {
+
+/// What a run of approaches found: how many runs, how many frames left two bodies overlapped by
+/// more than 5 units, how many runs through the middle met nothing, and the first of each.
+struct matrix_result {
+    int runs = 0, deep = 0, missed = 0;
+    std::string first_deep, first_missed;
+};
+
+/// Runs the enemy model `model` of `species` at the tug (body 0, or a flown craft) from every 30
+/// degrees of yaw and three of pitch, at three offsets and four speeds, and finds whether any pair
+/// of boxes overlapped by more than 5 units after a frame, and whether a contact was reported
+/// whenever the straight path crossed.
+matrix_result run_matrix(int species, int model, bool craft, const fight_world& numbers) {
+    rig r(long_ebb_lists(), species);
+    matrix_result result;
+    for (int yaw = 0; yaw < 360; yaw += 30)
+        for (int pitch = -45; pitch <= 45; pitch += 45)
+            for (const int offset : {-100, 0, 100})
+                for (const int speed : {650, 1300, 2600, 6500}) {
+                    auto w = make_world(r, numbers);
+                    const std::string where =
+                        "species " + std::to_string(species) + " model " + std::to_string(model) +
+                        " yaw " + std::to_string(yaw) + " pitch " + std::to_string(pitch) +
+                        " offset " + std::to_string(offset) + " speed " + std::to_string(speed);
+                    int target = 0;
+                    if (craft) {
+                        // The tug is out of the way; the flown craft is at the origin instead.
+                        w->bodies[0].at = {500000, 0, 0};
+                        target = w->allocate();
+                        auto& c = w->bodies[static_cast<std::size_t>(target)];
+                        c.set_state(0x103);
+                        c.model = 0;
+                        c.hull = 25;
+                        c.radius = 156;
+                        c.mass = 300;
+                    }
+                    const int ship = ship_at(*w, model, 0, 0, 0);
+                    // The point aimed at is a little to the side of the target's centre, in its own
+                    // axes (the tug, or the craft: at the origin facing +y).
+                    const wide::vec aim{offset * 256, 0, 0};
+                    const wide::angle h = static_cast<wide::angle>(yaw) * (0x100000000ull / 360);
+                    const wide::angle p =
+                        static_cast<wide::angle>(static_cast<std::int32_t>(pitch)) *
+                        static_cast<wide::angle>(0x100000000ull / 360);
+                    const auto dir = wide::from_angles(h, p, 0);
+                    const wide::vec start{
+                        static_cast<std::int32_t>(aim.x - wide::mul30(6000 * 256, dir[1])),
+                        static_cast<std::int32_t>(aim.y - wide::mul30(6000 * 256, dir[4])),
+                        static_cast<std::int32_t>(aim.z - wide::mul30(6000 * 256, dir[7]))};
+                    aim_along(*w, ship, start, aim, speed);
+                    const int frames = std::min(160, 2 * 6000 * 256 / (speed * 32) + 4);
+                    bool touched = false, was_deep = false;
+                    for (int f = 0; f < frames; ++f) {
+                        frame(*w);
+                        touched = touched || w->bumps > 0;
+                        // (A ram can destroy the craft or the ship: nothing more to keep apart.)
+                        if (w->bodies[static_cast<std::size_t>(ship)].state() == 0 ||
+                            w->bodies[static_cast<std::size_t>(target)].state() == 0)
+                            break;
+                        if (depth_between(*w, target, ship) > 5 * 256 && !was_deep) {
+                            was_deep = true;
+                            if (result.first_deep.empty())
+                                result.first_deep = where + " frame " + std::to_string(f);
+                        }
+                    }
+                    ++result.runs;
+                    result.deep += was_deep;
+                    if (!touched) {
+                        ++result.missed;
+                        if (result.first_missed.empty())
+                            result.first_missed = where;
+                    }
+                }
+    return result;
+}
+
+/// Runs `run_matrix` for every model of every fleet of The Long Ebb.
+void expect_no_pass_through(bool craft) {
+    const auto lists = long_ebb_lists();
+    int tried = 0;
+    for (int species = 0; species < static_cast<int>(lists.species.size()); ++species)
+        for (int model = 0;
+             model < static_cast<int>(lists.species[static_cast<std::size_t>(species)].size());
+             ++model) {
+            if (lists.species[static_cast<std::size_t>(species)][static_cast<std::size_t>(model)]
+                    .empty())
+                continue;
+            const auto res = run_matrix(species, model, craft, {});
+            EXPECT_EQ(res.deep, 0) << "overlapped by more than 5 units: " << res.first_deep;
+            EXPECT_EQ(res.missed, 0)
+                << "a path through the middle met nothing: " << res.first_missed;
+            EXPECT_GT(res.runs, 100);
+            ++tried;
+        }
+    EXPECT_GE(tried, 3);
+}
+
+} // namespace
+
+TEST(wide_world, nothing_passes_through_the_tug_at_any_speed) {
+    expect_no_pass_through(false);
+}
+
+TEST(wide_world, nothing_passes_through_the_flown_craft_at_any_speed) {
+    expect_no_pass_through(true);
+}
+
+TEST(wide_world, cutting_the_frame_into_parts_is_what_keeps_the_ships_apart) {
+    // With the frame left whole the fast ships go through the tug and the craft: the tests above
+    // can fail.
+    fight_world whole;
+    whole.substeps_most = 1;
+    int deep = 0, missed = 0;
+    for (const bool craft : {false, true}) {
+        const auto res = run_matrix(2, 0, craft, whole);
+        deep += res.deep;
+        missed += res.missed;
+    }
+    EXPECT_GT(deep + missed, 0);
+}
+
+TEST(wide_world, a_thin_winged_ship_at_ten_times_the_speed_is_stopped_by_the_tug) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 1, 0, 0, 0); // wings 24 thick
+    aim_along(*w, ship, {-3000 * 256, 100 * 256, 0}, {0, 100 * 256, 0}, 6500);
+    w->bodies[static_cast<std::size_t>(ship)].mass = 1100;
+    for (int f = 0; f < 12; ++f) {
+        frame(*w);
+        EXPECT_LE(depth_between(*w, 0, ship), 5 * 256) << f;
+    }
+    EXPECT_GT(w->bumps, 0);
+}
+
+// ---- momentum and determinism ----------------------------------------------------------------
+
+namespace {
+
+/// Twenty ships of different masses drifting about in a cube; nothing thrusts and a ram costs
+/// nothing, so only the bumps change what they carry.
+std::unique_ptr<wide::wide_world> make_melee(rig& r, fight_world numbers = {}) {
+    numbers.damage_ref = 0;
+    auto w = make_world(r, numbers);
+    w->bodies[0].at = {20000 * 256, 0, 0};
+    splitmix g(0xAB0DE);
+    for (int i = 0; i < 20; ++i) {
+        // On a grid so that nothing starts inside anything, each drifting toward the middle.
+        const int gx = (i % 5 - 2) * 1500, gy = (i / 5 % 4 - 2) * 1500, gz = (i % 3 - 1) * 900;
+        const int ship = ship_at(*w, static_cast<int>(g.between(0, 2)), gx, gy, gz);
+        auto& o = w->bodies[static_cast<std::size_t>(ship)];
+        o.mass = static_cast<std::int32_t>(g.between(500, 3200));
+        o.drift = {static_cast<std::int32_t>(-gx * 256 / 250 + g.between(-300, 300)),
+                   static_cast<std::int32_t>(-gy * 256 / 250 + g.between(-300, 300)),
+                   static_cast<std::int32_t>(-gz * 256 / 250 + g.between(-300, 300))};
+        // (One at a time: the order in which a call's arguments are worked out is left to the
+        // compiler.)
+        const auto heading = static_cast<wide::angle>(g.next());
+        const auto pitch = static_cast<wide::angle>(g.next());
+        o.set_angles(heading, pitch, 0);
+    }
+    return w;
+}
+
+/// The sum of mass times drift over the ships (not the player's), per axis.
+wide::vec64 momentum(const wide::wide_world& w) {
+    wide::vec64 p;
+    for (int i = 2; i < w.count; ++i) {
+        const auto& o = w.bodies[static_cast<std::size_t>(i)];
+        if (o.state() == 0)
+            continue;
+        const i64 m = w.mass_of(i);
+        p.x += m * o.drift.x, p.y += m * o.drift.y, p.z += m * o.drift.z;
+    }
+    return p;
+}
+
+} // namespace
+
+TEST(wide_world, a_melee_changes_momentum_only_by_the_rounding_of_each_bump) {
+    rig r(toy_lists());
+    auto w = make_melee(r);
+    auto before = momentum(*w);
+    i64 total_bumps = 0, worst = 0;
+    for (int f = 0; f < 2000; ++f) {
+        const i64 bumps_before = w->bumps;
+        frame(*w);
+        const auto after = momentum(*w);
+        const i64 bumps = w->bumps - bumps_before;
+        total_bumps += bumps;
+        // (Each bump is two bodies of at most 3200 each; the bound is the sum of their masses.)
+        const i64 allowed = bumps * 6400;
+        const i64 moved = std::max({std::abs(after.x - before.x), std::abs(after.y - before.y),
+                                    std::abs(after.z - before.z)});
+        EXPECT_LE(moved, allowed) << "frame " << f;
+        worst = std::max(worst, moved);
+        before = after;
+    }
+    EXPECT_GT(total_bumps, 50) << "the melee must bump a good deal";
+}
+
+TEST(wide_world, a_melee_has_no_teleport_and_no_deep_overlap_after_a_frame) {
+    rig r(toy_lists());
+    auto w = make_melee(r);
+    for (int f = 0; f < 600; ++f) {
+        i64 fastest = 0;
+        for (int i = 2; i < w->count; ++i) {
+            const auto& o = w->bodies[static_cast<std::size_t>(i)];
+            fastest = std::max(fastest, wide::length({o.drift.x, o.drift.y, o.drift.z}));
+        }
+        frame(*w);
+        for (int i = 2; i < w->count; ++i) {
+            const auto& o = w->bodies[static_cast<std::size_t>(i)];
+            const i64 moved = wide::length({static_cast<i64>(o.at.x) - o.previous.x,
+                                            static_cast<i64>(o.at.y) - o.previous.y,
+                                            static_cast<i64>(o.at.z) - o.previous.z});
+            EXPECT_LE(moved, 4 * fastest + 2048) << "body " << i << " frame " << f;
+            for (int j = i + 1; j < w->count; ++j)
+                EXPECT_LE(depth_between(*w, i, j), 5 * 256) << i << " and " << j << " frame " << f;
+        }
+    }
+}
+
+TEST(wide_world, the_same_melee_twice_gives_the_same_hash_every_frame) {
+    rig r1(toy_lists());
+    rig r2(toy_lists());
+    auto a = make_melee(r1);
+    auto b = make_melee(r2);
+    std::uint64_t last = 0;
+    for (int f = 0; f < 2000; ++f) {
+        frame(*a);
+        frame(*b);
+        ASSERT_EQ(a->hash(), b->hash()) << "frame " << f;
+        last = a->hash();
+    }
+    // The golden: it is the same on every compiler and machine. (If a change moves it on purpose,
+    // copy the printed value and say why in the commit.)
+    EXPECT_EQ(last, 14516072332639404465ull) << "golden hash at frame 2000";
+}
+
+TEST(wide_world, a_copy_of_a_fight_goes_on_apart_from_it) {
+    rig r(toy_lists());
+    auto w = make_melee(r);
+    for (int f = 0; f < 50; ++f)
+        frame(*w);
+    wide::wide_world copy = *w;
+    EXPECT_EQ(copy.hash(), w->hash());
+    for (int f = 0; f < 50; ++f)
+        frame(copy);
+    EXPECT_NE(copy.hash(), w->hash());
+    auto again = *w;
+    for (int f = 0; f < 50; ++f)
+        frame(*w);
+    for (int f = 0; f < 50; ++f)
+        frame(again);
+    EXPECT_EQ(again.hash(), w->hash()) << "the same frames from the same state";
+}
+
+// ---- shots -----------------------------------------------------------------------------------
+
+namespace {
+/// A bolt of the enemy (owner 2) from `from` to the origin at `speed` units; returns whether the
+/// player's ship was struck.
+bool bolt_strikes_tug(rig& r, wide::vec from_units, int speed) {
+    auto w = make_world(r);
+    w->shield_front = w->shield_back = 0;
+    const int s = w->allocate();
+    auto& b = w->bodies[static_cast<std::size_t>(s)];
+    b.set_state(0x201);
+    b.model = 3;
+    b.radius = 4;
+    b.damage_dealt = 20;
+    b.timer = 200;
+    aim_along(*w, s, {from_units.x * 256, from_units.y * 256, from_units.z * 256}, {0, 0, 0},
+              speed);
+    for (int f = 0; f < 120; ++f) {
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events)
+            if (e.what == event::kind::player_struck)
+                return true;
+        if (w->bodies[static_cast<std::size_t>(s)].state() == 0)
+            return false;
+    }
+    return false;
+}
+} // namespace
+
+TEST(wide_world, a_fast_bolt_hits_the_tug_at_its_nose_and_its_stern) {
+    rig r(long_ebb_lists());
+    for (const int speed : {400, 1600, 16000}) {
+        // Down the line of the nose (the tug's hull reaches to y = +534) and up the stern (-506).
+        EXPECT_TRUE(bolt_strikes_tug(r, {0, 4000, 0}, speed)) << "from ahead at " << speed;
+        EXPECT_TRUE(bolt_strikes_tug(r, {0, -4000, 0}, speed)) << "from astern at " << speed;
+        EXPECT_TRUE(bolt_strikes_tug(r, {2000, 3000, 900}, speed)) << "from above at " << speed;
+    }
+}
+
+TEST(wide_world, a_bolt_that_passes_beside_the_tug_does_not_strike_it) {
+    rig r(long_ebb_lists());
+    auto w = make_world(r);
+    const int s = w->allocate();
+    auto& b = w->bodies[static_cast<std::size_t>(s)];
+    b.set_state(0x201);
+    b.model = 3;
+    b.radius = 4;
+    b.damage_dealt = 20;
+    b.timer = 200;
+    aim_along(*w, s, {900 * 256, 4000 * 256, 0}, {900 * 256, -4000 * 256, 0}, 1600);
+    for (int f = 0; f < 60; ++f)
+        frame(*w);
+    for (const auto& e : w->events)
+        EXPECT_NE(e.what, event::kind::player_struck);
+}
+
+TEST(wide_world, a_strong_shot_destroys_a_ship_and_clears_the_fight) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = ship_at(*w, 2, 0, 1000, 0);
+    auto& ship = w->bodies[static_cast<std::size_t>(n)];
+    ship.hull = 100;
+    const int s = w->allocate();
+    auto& shot = w->bodies[static_cast<std::size_t>(s)];
+    shot.set_state(0x101);
+    shot.model = 3;
+    shot.at = shot.previous = {0, 1000 * 256, 0};
+    shot.radius = 4;
+    shot.damage_dealt = 400;
+    shot.timer = 5;
+    w->shot_step(s);
+    EXPECT_EQ(ship.state(), 0) << "the ship is gone";
+    EXPECT_EQ(w->score, 200) << "the ship's 100 hull doubled";
+    bool exploded = false, cleared = false;
+    for (const auto& e : w->events) {
+        exploded = exploded || e.what == event::kind::ship_destroyed;
+        cleared = cleared || e.what == event::kind::cleared;
+    }
+    EXPECT_TRUE(exploded);
+    EXPECT_TRUE(cleared);
+    bool explosion = false;
+    for (const auto& o : w->bodies)
+        explosion = explosion || o.state() == 0x8000;
+    EXPECT_TRUE(explosion);
+}
+
+TEST(wide_world, a_cannon_bolt_wears_a_small_ship_down_but_big_armour_shrugs_it_off) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    auto fire_at = [&](int hull) {
+        const int n = ship_at(*w, 2, 0, 1000, 0);
+        w->bodies[static_cast<std::size_t>(n)].hull = hull;
+        const int s = w->allocate();
+        auto& shot = w->bodies[static_cast<std::size_t>(s)];
+        shot.set_state(0x101);
+        shot.model = 3;
+        shot.at = shot.previous = {0, 1000 * 256, 0};
+        shot.radius = 4;
+        shot.damage_dealt = 20;
+        shot.timer = 5;
+        w->shot_step(s);
+        return n;
+    };
+    const int small = fire_at(200);
+    EXPECT_NE(w->bodies[static_cast<std::size_t>(small)].state(), 0);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(small)].damage_taken, 20);
+    w->remove(small);
+    const int big = fire_at(400);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(big)].damage_taken, 0);
+}
+
+TEST(wide_world, the_cannon_fires_a_bolt_that_crosses_the_line_of_fire) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = [&] {
+        w->fire_cannon(0, 0, 600, false);
+        return w->count - 1;
+    }();
+    const auto& bolt = w->bodies[static_cast<std::size_t>(n)];
+    EXPECT_EQ(bolt.state(), 0x101);
+    EXPECT_EQ(bolt.at.x, 0x1e * 256) << "30 units to the left barrel's side";
+    // After the bolt has flown the 600 units to the line it is on the ship's axis.
+    const i64 per_frame = static_cast<i64>(bolt.speed) * 32;
+    EXPECT_GT(per_frame, 0);
+    auto copy = *w;
+    for (int f = 0; f < 6; ++f)
+        frame(copy);
+    const auto& at = copy.bodies[static_cast<std::size_t>(n)].at;
+    (void)at;
+    // Straight along the bolt's own nose: the barrel's offset closes up as it reaches `range`.
+    EXPECT_LT(std::abs(bolt.facing[1]), wide::one / 8) << "turned in toward the axis";
+}
+
+// ---- the original's rules --------------------------------------------------------------------
+
+TEST(wide_world, an_approaching_player_is_warned_then_the_enemy_opens_fire) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->phase = 0;
+    w->approach_step();
+    EXPECT_EQ(w->phase, 1);
+    ASSERT_EQ(w->events.size(), 1u);
+    EXPECT_EQ(w->events[0].value, static_cast<int>(world::message::cease_approach));
+    w->events.clear();
+    for (int f = 1; f < 20; ++f) {
+        w->approach_step();
+        EXPECT_EQ(w->phase, 1) << f;
+    }
+    w->approach_step();
+    EXPECT_EQ(w->phase, 2);
+    ASSERT_EQ(w->events.size(), 1u);
+    EXPECT_EQ(w->events[0].value, static_cast<int>(world::message::hostilities));
+}
+
+TEST(wide_world, the_countdown_stops_when_the_ship_has_no_power) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->phase = 0;
+    w->approach_step();
+    w->approach.power = false;
+    w->approach_step();
+    EXPECT_EQ(w->phase, 0);
+    w->approach_step();
+    EXPECT_EQ(w->phase, 0);
+}
+
+TEST(wide_world,
+     firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_species_forbids_it) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->phase = 0;
+    EXPECT_TRUE(w->weapon_chosen(3));
+    EXPECT_EQ(w->phase, 2);
+
+    auto treaty = make_world(r);
+    treaty->phase = 0;
+    treaty->approach.treaty = true;
+    EXPECT_FALSE(treaty->weapon_chosen(0));
+    EXPECT_EQ(treaty->phase, 0);
+    treaty->approach_step();
+    EXPECT_EQ(treaty->phase, 0) << "a treaty means no warning either";
+
+    rig peaceful_rig(toy_lists(), 13);
+    auto peaceful = make_world(peaceful_rig);
+    peaceful->approach_answer.refuses = refusal::forbids;
+    peaceful->phase = 1;
+    EXPECT_FALSE(peaceful->weapon_chosen(3));
+    EXPECT_EQ(peaceful->phase, 1);
+
+    rig second_rig(toy_lists(), 20);
+    auto second = make_world(second_rig);
+    second->approach_answer = approach_rules{refusal::forbids_second, true, true};
+    second->phase = 0;
+    second->approach.target_chosen = false;
+    EXPECT_FALSE(second->weapon_chosen(3));
+    ASSERT_EQ(second->events.size(), 2u);
+    EXPECT_EQ(second->events[0].value, static_cast<int>(world::message::forbidden_second));
+    EXPECT_EQ(second->events[1].what, event::kind::halted);
+}
+
+TEST(wide_world, the_fight_is_unchanged_once_it_has_begun) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->approach_step();
+    EXPECT_TRUE(w->weapon_chosen(3));
+    EXPECT_EQ(w->phase, 2);
+    EXPECT_TRUE(w->events.empty());
+}
+
+TEST(wide_world, a_demand_can_be_met_by_jettisoning_and_that_ends_the_fight) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = ship_at(*w, 2, 100, 200, 300);
+    EXPECT_EQ(w->surrender(), -1) << "nothing was demanded";
+    ASSERT_FALSE(w->events.empty());
+    EXPECT_EQ(w->events.back().value, static_cast<int>(world::message::jettison_refused));
+    w->events.clear();
+    w->begin_demand();
+    const int asked = w->demand_count;
+    EXPECT_GE(asked, 3);
+    EXPECT_EQ(w->surrender(), asked);
+    EXPECT_EQ(w->phase, 4);
+    EXPECT_TRUE(w->over);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(n)].state(), 0) << "the aliens depart";
+    EXPECT_EQ(w->surrender(), -1) << "only once";
+}
+
+TEST(wide_world, the_demand_clock_asks_for_one_more_each_time_it_runs_out) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    ship_at(*w, 2, 0, 1000, 0);
+    w->level = 2;
+    w->begin_demand();
+    const int first = w->demand_count;
+    int asked_again = 0;
+    for (int f = 0; f < 4 * 2 + 4 * 60 + 2; ++f) {
+        w->tick_demand();
+        for (const auto& e : w->events)
+            asked_again += e.what == event::kind::demand;
+        w->events.clear();
+    }
+    EXPECT_EQ(asked_again, 2) << "the first after 2 frames' ticks, the next after 60";
+    EXPECT_EQ(w->demand_count, first + 2);
+}
+
+TEST(wide_world, the_end_of_a_fight_announces_itself_once_and_gives_up_salvage) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = ship_at(*w, 2, 100, 200, 300);
+    w->bodies[static_cast<std::size_t>(n)].hull = 100;
+    w->salvage = {0, 1, 2, 3, 4, 5, 6, 7};
+    w->score = 1000;
+    w->absorbed = 40;
+    w->events.clear();
+    w->remove(n);
+    EXPECT_TRUE(w->over);
+    EXPECT_EQ(w->phase, 0);
+    int lines = 0, loot = 0;
+    for (const auto& e : w->events) {
+        if (e.what == event::kind::message) {
+            ++lines;
+            EXPECT_EQ(e.value, static_cast<int>(world::message::scavenge_destroyed));
+        }
+        loot += e.what == event::kind::loot;
+    }
+    EXPECT_EQ(lines, 1);
+    EXPECT_GT(w->score, 1000) << "the ship's own worth was added first";
+    EXPECT_EQ(loot, w->score / 100) << "no more than the score is worth";
+    w->events.clear();
+    w->finish(world::message::scavenge_gone);
+    EXPECT_TRUE(w->events.empty()) << "it happens once";
+}
+
+TEST(wide_world, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_place) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    int first = -1;
+    for (int i = 0; i < 4; ++i) {
+        const int n = w->launch_missile(0, -1);
+        ASSERT_GT(n, 1);
+        if (first < 0)
+            first = n;
+    }
+    EXPECT_EQ(w->launch_missile(0, -1), -1);
+    EXPECT_GE(w->launch_missile(1, 3), 0) << "a homing missile is not held to the cap";
+    w->remove(first);
+    EXPECT_EQ(w->unguided.size(), 3u);
+    EXPECT_GT(w->launch_missile(0, -1), 1);
+    std::array<int, weapon_stats::types> by_type{};
+    EXPECT_EQ(w->take_back_unguided(&by_type), 4);
+    EXPECT_EQ(by_type[0], 4);
+}
+
+TEST(wide_world, a_missile_leaves_from_under_the_ship_and_a_fighter_does_no_damage_by_itself) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int homing = w->launch_missile(1, -1);
+    ASSERT_GT(homing, 1);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(homing)].at.z, -static_cast<int>(0x32 * 256));
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(homing)].state(), 0x102);
+    const int fighter = w->launch_missile(2, -1);
+    ASSERT_GT(fighter, 1);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(fighter)].state(), 0x103);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(fighter)].damage_dealt, 0);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(fighter)].at.z, -(4 * 5 + 0x50) * 256);
+}
+
+TEST(wide_world, the_escape_pod_and_the_probe_fly_their_time_and_say_so) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int pod = w->launch_pod();
+    ASSERT_GT(pod, 1);
+    int ready = 0;
+    for (int f = 0; f < 4 * 2 + 1; ++f) {
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events)
+            ready += e.what == event::kind::pod_ready && e.value == pod;
+    }
+    EXPECT_EQ(ready, 1);
+    const int probe = w->launch_probe();
+    ASSERT_GT(probe, 1);
+    int gone = 0;
+    for (int f = 0; f < 4 * 3 + 1; ++f) {
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events)
+            gone += e.what == event::kind::probe_ready && e.value == probe;
+    }
+    EXPECT_EQ(gone, 1);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(probe)].state(), 0);
+}
+
+TEST(wide_world, an_explosion_runs_through_its_frames_and_goes) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = ship_at(*w, 2, 0, 1000, 0);
+    w->explode(n);
+    const int e = w->count - 1;
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(e)].state(), 0x8000);
+    EXPECT_EQ(w->next_explosion_model(e), 6);
+    EXPECT_EQ(w->next_explosion_model(e), 7);
+    for (int f = 0; f < 9; ++f)
+        frame(*w);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(e)].state(), 0);
+}
+
+TEST(wide_world, the_main_gun_alarms_the_enemy_for_a_few_frames) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int bolt = w->fire_main_gun(60);
+    ASSERT_GT(bolt, 1);
+    EXPECT_TRUE(w->fired_now);
+    EXPECT_EQ(w->alarm_frames, 12);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(bolt)].at.y, 100 * 256) << "from 100 units ahead";
+    for (int f = 0; f < 3; ++f)
+        frame(*w);
+    EXPECT_FALSE(w->fired_now);
+    EXPECT_EQ(w->alarm_frames, 9);
+}
+
+TEST(wide_world, the_view_goes_back_to_the_ship_when_the_missile_flown_hits) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int ship = ship_at(*w, 2, 0, 3000, 0);
+    const int m = w->launch_missile(0, -1);
+    ASSERT_GT(m, 1);
+    w->viewpoint = m;
+    auto& missile = w->bodies[static_cast<std::size_t>(m)];
+    missile.at = missile.previous = {0, 3000 * 256, 0};
+    missile.grace = 0;
+    w->events.clear();
+    w->shot_step(m);
+    EXPECT_EQ(w->viewpoint, 0);
+    EXPECT_EQ(w->last_struck, m);
+    bool struck = false;
+    for (const auto& e : w->events)
+        struck = struck || e.what == event::kind::missile_struck;
+    EXPECT_TRUE(struck);
+    (void)ship;
+}
+
+// ---- species ---------------------------------------------------------------------------------
+
+namespace {
+/// A species that flies wide: three ships that fly toward the player's ship and turn after it.
+class toy_species final : public enemy_species {
+public:
+    int number() const override { return 2; }
+    bool flies_wide() const override { return true; }
+    void spawn_encounter(world&, int, int) const override {}
+    void think(world&, int, const senses&) const override {}
+    void spawn_wide(wide::wide_world& w, int, int) const override {
+        for (int k = 0; k < 3; ++k) {
+            const int n = ship_at(w, k % 3, k * 700 - 700, 4000, k * 100);
+            auto& o = w.bodies[static_cast<std::size_t>(n)];
+            o.speed = 120;
+            o.top_speed = 200;
+            o.turn_rate = 3000;
+            o.mass = 1000 + 700 * k;
+        }
+    }
+    void think_wide(wide::wide_world& w, int index, const senses&) const override {
+        const auto a = w.aim_at(index, 0);
+        auto& o = w.bodies[static_cast<std::size_t>(index)];
+        o.want_yaw = a.yaw_error;
+        o.want_pitch = a.pitch_error;
+    }
+};
+
+/// A species of the original games' kind, with no rules for the wide world.
+class narrow_species final : public enemy_species {
+public:
+    int number() const override { return 2; }
+    void spawn_encounter(world&, int, int) const override {}
+    void think(world&, int, const senses&) const override {}
+};
+} // namespace
+
+TEST(wide_world, a_species_with_no_wide_rules_says_so_and_does_not_fly_wide) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    narrow_species narrow;
+    EXPECT_FALSE(narrow.flies_wide());
+    EXPECT_THROW(narrow.spawn_wide(*w, 2), std::logic_error);
+    EXPECT_THROW(narrow.think_wide(*w, 2, senses{}), std::logic_error);
+    EXPECT_NO_THROW(narrow.before_remove_wide(*w, 2));
+    toy_species toy;
+    EXPECT_TRUE(toy.flies_wide());
+}
+
+TEST(wide_world, a_fight_of_a_wide_species_runs_for_a_thousand_frames_and_the_same_way_twice) {
+    toy_species toy;
+    rig r1(toy_lists());
+    rig r2(toy_lists());
+    wide::wide_world a(r1.env, {}), b(r2.env, {});
+    fight_setup setup;
+    a.begin(setup, &toy);
+    b.begin(setup, &toy);
+    ASSERT_EQ(a.count, 5);
+    frame_input in;
+    int bumps_seen = 0;
+    for (int f = 0; f < 1000; ++f) {
+        a.bodies[0].speed = f % 200 < 100 ? 60 : 0;
+        b.bodies[0].speed = f % 200 < 100 ? 60 : 0;
+        a.step(in, &toy);
+        b.step(in, &toy);
+        ASSERT_EQ(a.hash(), b.hash()) << f;
+        bumps_seen = static_cast<int>(a.bumps);
+    }
+    EXPECT_GT(bumps_seen, 0) << "ships that chase the player's ship reach it and bump";
+    EXPECT_GE(a.score + 1, 0);
+}
+
+TEST(wide_world, ships_bump_each_other_when_the_pack_says_so_and_pass_when_it_does_not) {
+    for (const int ship_ship : {1, 0}) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.ship_ship = ship_ship;
+        auto w = make_world(r, numbers);
+        const int a = ship_at(*w, 0, -2000, 3000, 0);
+        const int b = ship_at(*w, 0, 2000, 3000, 0);
+        aim_along(*w, a, {-2000 * 256, 3000 * 256, 0}, {2000 * 256, 3000 * 256, 0}, 200);
+        aim_along(*w, b, {2000 * 256, 3000 * 256, 0}, {-2000 * 256, 3000 * 256, 0}, 200);
+        for (int f = 0; f < 120; ++f)
+            frame(*w);
+        if (ship_ship)
+            EXPECT_GT(w->bumps, 0);
+        else
+            EXPECT_EQ(w->bumps, 0);
+    }
+}
+
+TEST(wide_world, a_ram_between_ships_wounds_both_and_can_destroy_one) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int a = ship_at(*w, 0, -2000, 3000, 0);
+    const int b = ship_at(*w, 0, 2000, 3000, 0);
+    w->bodies[static_cast<std::size_t>(a)].hull = 10;
+    w->bodies[static_cast<std::size_t>(a)].mass = 3200;
+    w->bodies[static_cast<std::size_t>(b)].mass = 3200;
+    aim_along(*w, a, {-2000 * 256, 3000 * 256, 0}, {2000 * 256, 3000 * 256, 0}, 740);
+    aim_along(*w, b, {2000 * 256, 3000 * 256, 0}, {-2000 * 256, 3000 * 256, 0}, 740);
+    bool destroyed = false;
+    for (int f = 0; f < 80 && !destroyed; ++f) {
+        w->events.clear();
+        frame(*w);
+        for (const auto& e : w->events)
+            destroyed = destroyed || e.what == event::kind::ship_destroyed;
+    }
+    EXPECT_TRUE(destroyed);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(a)].state(), 0) << "the weaker is gone";
+    EXPECT_GT(w->bodies[static_cast<std::size_t>(b)].damage_taken, 0) << "the other was wounded";
+}

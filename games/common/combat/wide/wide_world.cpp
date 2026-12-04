@@ -1,128 +1,1457 @@
 #include "games/common/combat/wide/wide_world.h"
 
+#include "core/fnv.h"
+#include "games/common/world/species_ids.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
+#include <utility>
+
 namespace starspeed::games::combat::wide {
 
-// The declarations are in place and the bodies come in the commits that follow; until then every
-// function does nothing and answers with the empty value.
+namespace {
+
+using i32 = std::int32_t;
+using i64 = std::int64_t;
+
+/// A fine unit is 1/256 of a unit.
+constexpr int fine_shift = 8;
+/// The world's edge in fine units: a body that leaves it has fled.
+constexpr i64 world_edge = i64{1} << 30;
+
+/// 16-bit angle units to the 32-bit angles of the wide maths.
+constexpr i64 to_angle = 65536;
+
+i64 abs64(i64 v) {
+    return v < 0 ? -v : v;
+}
+
+/// `v` held to `-limit..limit`.
+i64 clamp_to(i64 v, i64 limit) {
+    return std::min(std::max(v, -limit), limit);
+}
+
+/// A number held to what 32 bits take.
+i32 narrow(i64 v) {
+    return static_cast<i32>(
+        std::clamp<i64>(v, std::numeric_limits<i32>::min(), std::numeric_limits<i32>::max()));
+}
+
+/// The 16-bit angle (signed, as the flat world's differences of angles are) nearest to `a`.
+i32 signed16(angle a) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>((a + 0x8000u) >> 16));
+}
+
+vec64 widen(const vec& v) {
+    return {v.x, v.y, v.z};
+}
+
+vec64 minus(const vec& a, const vec& b) {
+    return {static_cast<i64>(a.x) - b.x, static_cast<i64>(a.y) - b.y, static_cast<i64>(a.z) - b.z};
+}
+
+vec64 plus(const vec64& a, const vec64& b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+/// A vector of 64 bits held within the world's edge and made 32 bits.
+vec held_in_world(const vec64& v) {
+    constexpr i64 reach = world_edge + world_edge / 2;
+    return {narrow(clamp_to(v.x, reach)), narrow(clamp_to(v.y, reach)),
+            narrow(clamp_to(v.z, reach))};
+}
+
+/// `n / d` for positive `d`, rounded toward zero (what `/` does).
+i64 divide(i64 n, i64 d) {
+    return n / d;
+}
+
+/// `v` made shorter by `by`, along its own direction, and 0 when that is all of it.
+void shrink(vec& v, i64 by) {
+    if (by <= 0)
+        return;
+    const i64 len = length(widen(v));
+    if (len <= by) {
+        v = {};
+        return;
+    }
+    v = {static_cast<i32>(divide(static_cast<i64>(v.x) * (len - by), len)),
+         static_cast<i32>(divide(static_cast<i64>(v.y) * (len - by), len)),
+         static_cast<i32>(divide(static_cast<i64>(v.z) * (len - by), len))};
+}
+
+/// The part `k` of `n` of a turn of `total` (2^32 to the turn, signed), as an angle.
+angle share_of(i64 total, int k, int n) {
+    return static_cast<angle>(static_cast<std::uint32_t>(static_cast<i64>(divide(total * k, n))));
+}
+
+} // namespace
 
 wide_world::wide_world(environment env, fight_world numbers)
     : bodies(static_cast<std::size_t>(env.shape.objects)), sight(env.numbers.sight_range),
-      env_(env), numbers_(numbers) {}
+      env_(env), numbers_(numbers), asked_(static_cast<std::size_t>(env.shape.objects)) {}
 
-body& wide_world::beside(int) {
+// ---- the table -------------------------------------------------------------------------------
+
+/// The body at `index`, or a free body that belongs to nothing beyond the table.
+body& wide_world::beside(int index) {
+    if (index >= 0 && index < capacity())
+        return bodies[static_cast<std::size_t>(index)];
+    beyond_ = body{};
     return beyond_;
 }
+
+/// The first free place, cleared; -1 when there is none (the last slot is never handed out again).
 int wide_world::allocate() {
+    for (int i = 0; i < capacity(); ++i) {
+        if (bodies[static_cast<std::size_t>(i)].state() == 0) {
+            bodies[static_cast<std::size_t>(i)] = body{};
+            asked_[static_cast<std::size_t>(i)] = {};
+            if (bumped_by == i)
+                bumped_by = -1; // (a new body is not what bumped the ship)
+            std::erase_if(rests_, [i](const rest& r) { return r.a == i || r.b == i; });
+            count = std::max(count, i + 1);
+            return i;
+        }
+    }
     return -1;
-}
-void wide_world::remove(int) {}
-bool wide_world::side_alive(int) const {
-    return false;
-}
-void wide_world::explode(int) {}
-std::uint16_t wide_world::next_explosion_model(int) {
-    return 0;
-}
-void wide_world::face(int, std::uint16_t, std::uint16_t, std::uint16_t) {}
-void wide_world::to_origin(int) {}
-wide_aim wide_world::aim_at(int, int) const {
-    return {};
-}
-wide_aim wide_world::aim_from_eye(int, int) const {
-    return {};
-}
-vec wide_world::eye_at(int) const {
-    return {};
-}
-std::array<std::int32_t, 3> wide_world::offset(int, int) const {
-    return {};
-}
-std::array<std::int32_t, 3> wide_world::moved(int) const {
-    return {};
-}
-std::int32_t wide_world::distance(int, int) const {
-    return 0;
-}
-std::int32_t wide_world::closing(int, int) const {
-    return 0;
-}
-world::sighting wide_world::in_sight(int) const {
-    return {};
-}
-int wide_world::next_target(int, const fight_traits&, int) const {
-    return -1;
-}
-bool wide_world::target_held(const fight_traits&, int) const {
-    return false;
-}
-void wide_world::set_turning(int, const turn_asked&) {}
-void wide_world::move_all() {}
-void wide_world::think_all() {}
-void wide_world::step(const frame_input&, const enemy_species*) {}
-void wide_world::begin(const fight_setup&, const enemy_species*) {}
-std::int32_t wide_world::mass_of(int) const {
-    return 1;
-}
-std::optional<bump_record> wide_world::impact_of(int) const {
-    return std::nullopt;
-}
-void wide_world::fade(int, std::int16_t) {}
-void wide_world::approach_step() {}
-bool wide_world::weapon_chosen(int) {
-    return true;
-}
-void wide_world::finish(world::message) {}
-void wide_world::flee(int, std::int32_t) {}
-void wide_world::advance_beat() {}
-void wide_world::end_frame() {}
-bool wide_world::give_up(int) {
-    return false;
-}
-int wide_world::take_back_unguided(std::array<int, weapon_stats::types>*) {
-    return 0;
-}
-int wide_world::matching_speed(int, int) const {
-    return 0;
-}
-void wide_world::shot_heard(int) {}
-void wide_world::come_home(int) {}
-int wide_world::launch_missile(int, int) {
-    return -1;
-}
-int wide_world::launch_pod() {
-    return -1;
-}
-int wide_world::launch_probe() {
-    return -1;
-}
-int wide_world::fire_bolt(int, int, int, std::int32_t, std::int32_t) {
-    return -1;
-}
-void wide_world::fire_cannon(int, int, int, bool) {}
-void wide_world::fire_blasters(int, int, int) {}
-int wide_world::fire_main_gun(int) {
-    return -1;
-}
-void wide_world::shot_step(int) {}
-void wide_world::hit_player(std::int32_t, std::int32_t) {}
-void wide_world::retarget_nearest(int, std::int32_t) {}
-void wide_world::clear_lights() {}
-int wide_world::surrender() {
-    return -1;
-}
-void wide_world::begin_demand() {}
-void wide_world::tick_demand() {}
-std::uint64_t wide_world::hash() const {
-    return 0;
-}
-const shape& wide_world::shape_of_body(int) const {
-    static const shape none;
-    return none;
-}
-pose wide_world::pose_of(int) const {
-    return {};
 }
 
-void spawn_player(wide_world&) {}
+bool wide_world::side_alive(int owner) const {
+    for (int i = 0; i < count; ++i)
+        if (bodies[static_cast<std::size_t>(i)].state() != 0 &&
+            bodies[static_cast<std::size_t>(i)].owner == owner)
+            return true;
+    return false;
+}
+
+/// As the flat world's removal: the score for an enemy ship, the player's weapons that homed on it,
+/// the end of the fight when the last enemy goes, the parts that ride on it.
+void wide_world::remove(int index) {
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    if (o.state() == 0)
+        return;
+    if (on_remove)
+        on_remove(*this, index);
+    const auto old_category = o.category;
+    const auto old_owner = o.owner;
+    const auto hull = o.hull;
+    const auto old_state = static_cast<std::uint16_t>(o.state() & 0x7FFF);
+    const auto old_guidance = o.kind;
+    o.set_state(0);
+    std::erase_if(rests_, [index](const rest& r) { return r.a == index || r.b == index; });
+    if (index == viewpoint && index != 0) {
+        viewpoint = 0;
+        emit(event::kind::view_lost);
+    }
+    if (old_state == 0x102 || old_state == 0x103) {
+        std::erase(launched, index);
+        if (old_guidance == 0)
+            std::erase(unguided, index);
+    }
+    const bool counts =
+        old_category > 2 && !(env_.options.parts_score_nothing && old_category == 7);
+    if (counts && old_owner == env_.species)
+        score += hull * env_.numbers.score_per_hull;
+    if (counts && old_owner == env_.species) {
+        for (int j = 0; j < count; ++j) {
+            auto& other = bodies[static_cast<std::size_t>(j)];
+            if (other.state() != 0 && other.category == 2 && other.owner == 1 && other.kind != 0 &&
+                other.target == index)
+                remove(j);
+        }
+    }
+    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.species)) {
+        emit(event::kind::cleared);
+        finish(phase == 3 ? world::message::scavenge_gone : world::message::scavenge_destroyed);
+    }
+    if (old_category == 6) {
+        if (!over)
+            emit(event::kind::cleared);
+        finish(world::message::scavenge_surrender);
+        for (int pass = 0; pass < 2; ++pass)
+            for (int j = 0; j < count; ++j) {
+                const auto& other = bodies[static_cast<std::size_t>(j)];
+                if (!(other.owner & 0x80) && (other.owner & 0x7F) != 1)
+                    remove(j);
+            }
+    }
+    if (index == count - 1) {
+        do {
+            --count;
+        } while (count > 0 && bodies[static_cast<std::size_t>(count - 1)].state() == 0);
+        return;
+    }
+    if (index + 1 < capacity() && bodies[static_cast<std::size_t>(index + 1)].category == 7)
+        remove(index + 1);
+}
+
+/// An explosion where the victim was (its two angles from the fight's generator, as the flat
+/// world's).
+void wide_world::explode(int victim) {
+    const int n = allocate();
+    if (n < 0)
+        return;
+    auto& e = bodies[static_cast<std::size_t>(n)];
+    const auto& v = bodies[static_cast<std::size_t>(victim)];
+    e.set_state(0x8000);
+    e.timer = env_.numbers.explosion_life;
+    e.cooldown = 0;
+    e.speed = 0;
+    const auto heading = static_cast<angle>(env_.rng->next15() << 1) << 16;
+    const auto pitch = static_cast<angle>(env_.rng->next15() << 1) << 16;
+    e.set_angles(heading, pitch, 0);
+    e.at = e.previous = v.at;
+    e.radius = v.radius;
+    emit(event::kind::sound, 9);
+}
+
+std::uint16_t wide_world::next_explosion_model(int index) {
+    auto& e = bodies[static_cast<std::size_t>(index)];
+    if (e.cooldown > 6)
+        e.cooldown = 6;
+    e.model = static_cast<std::uint16_t>(e.cooldown + 6);
+    ++e.cooldown;
+    return e.model;
+}
+
+void wide_world::face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll) {
+    bodies.at(static_cast<std::size_t>(index))
+        .set_angles(static_cast<angle>(heading) << 16, static_cast<angle>(pitch) << 16,
+                    static_cast<angle>(roll) << 16);
+}
+
+void wide_world::to_origin(int index) {
+    auto& o = bodies.at(static_cast<std::size_t>(index));
+    o.at = o.previous = {};
+    o.drift = {};
+    o.spin = {};
+    o.speed = 0;
+    o.set_angles(0, 0, 0);
+}
+
+// ---- looking ---------------------------------------------------------------------------------
+
+/// Where the eye of `index` is.
+vec wide_world::eye_at(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    if (index != 0 || (eye_offset[0] == 0 && eye_offset[1] == 0 && eye_offset[2] == 0))
+        return o.at;
+    const auto off = rotate(o.facing, {static_cast<i64>(eye_offset[0]) * 256,
+                                       static_cast<i64>(eye_offset[1]) * 256,
+                                       static_cast<i64>(eye_offset[2]) * 256});
+    return held_in_world(plus(widen(o.at), off));
+}
+
+namespace {
+/// How a body at `from_at` facing `facing` and with radius `from_radius` sees `target`.
+wide_aim aim_between(const vec& from_at, const mat& facing, i32 from_radius, const body& target) {
+    wide_aim a;
+    const vec64 d = minus(target.at, from_at);
+    a.dx = static_cast<i32>(d.x >> fine_shift);
+    a.dy = static_cast<i32>(d.y >> fine_shift);
+    a.dz = static_cast<i32>(d.z >> fine_shift);
+    a.distance = length(d);
+    const vec64 local = unrotate(facing, d);
+    a.yaw_error = signed16(atan2_turn(local.y, local.x));
+    const auto ground = static_cast<i64>(
+        isqrt64(static_cast<std::uint64_t>(local.x * local.x + local.y * local.y)));
+    a.pitch_error = signed16(atan2_turn(ground, local.z));
+    a.gap = narrow((a.distance >> fine_shift) - target.radius - from_radius);
+    return a;
+}
+} // namespace
+
+wide_aim wide_world::aim_at(int from, int to) const {
+    const auto& f = bodies[static_cast<std::size_t>(from)];
+    return aim_between(f.at, f.facing, f.radius, bodies[static_cast<std::size_t>(to)]);
+}
+
+wide_aim wide_world::aim_from_eye(int from, int to) const {
+    const auto& f = bodies[static_cast<std::size_t>(from)];
+    return aim_between(eye_at(from), f.facing, f.radius, bodies[static_cast<std::size_t>(to)]);
+}
+
+std::array<std::int32_t, 3> wide_world::offset(int from, int to) const {
+    const vec64 d =
+        minus(bodies[static_cast<std::size_t>(to)].at, bodies[static_cast<std::size_t>(from)].at);
+    return {static_cast<i32>(d.x >> fine_shift), static_cast<i32>(d.y >> fine_shift),
+            static_cast<i32>(d.z >> fine_shift)};
+}
+
+std::array<std::int32_t, 3> wide_world::moved(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    const vec64 d = minus(o.at, o.previous);
+    return {static_cast<i32>(d.x >> fine_shift), static_cast<i32>(d.y >> fine_shift),
+            static_cast<i32>(d.z >> fine_shift)};
+}
+
+std::int32_t wide_world::distance(int from, int to) const {
+    const vec64 d =
+        minus(bodies[static_cast<std::size_t>(to)].at, bodies[static_cast<std::size_t>(from)].at);
+    return narrow(length(d) >> fine_shift);
+}
+
+/// How fast the two come together: the speed of one against the other along the line between
+/// their centres, in speed units.
+std::int32_t wide_world::closing(int a, int b) const {
+    const auto& p = bodies[static_cast<std::size_t>(a)];
+    const auto& q = bodies[static_cast<std::size_t>(b)];
+    const i64 fine = to_fine_speed(1);
+    auto velocity = [&](const body& o) {
+        const i64 s = static_cast<i64>(o.speed) * fine;
+        return vec64{mul30(s, o.facing[1]) + o.drift.x, mul30(s, o.facing[4]) + o.drift.y,
+                     mul30(s, o.facing[7]) + o.drift.z};
+    };
+    const vec64 va = velocity(p), vb = velocity(q);
+    const vec64 line = minus(q.at, p.at);
+    const vec n = unit30(line);
+    const i64 along = mul30(va.x - vb.x, n.x) + mul30(va.y - vb.y, n.y) + mul30(va.z - vb.z, n.z);
+    return narrow(along / std::max<i64>(1, fine));
+}
+
+/// The nearest thing in the sights of `eye`: not the player's side, not a shot or a fixed part,
+/// within the sight's cone in both directions.
+world::sighting wide_world::in_sight(int eye) const {
+    world::sighting best;
+    const auto& me = bodies[static_cast<std::size_t>(eye)];
+    const vec at = eye_at(eye);
+    for (int i = 2; i < count; ++i) {
+        const auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.owner == player_species || o.state() == 0 || o.owner == 0x80 || o.category == 1 ||
+            (o.category == 2 && eye == 0))
+            continue;
+        const vec64 d = minus(o.at, at);
+        const i64 reach_units = length(d) >> fine_shift;
+        const auto reach = static_cast<std::uint16_t>(std::min<i64>(reach_units, 0x7FFF));
+        if (!(reach < best.reach))
+            continue;
+        const vec64 local = unrotate(me.facing, d);
+        const i32 yaw = signed16(atan2_turn(local.y, local.x));
+        if (std::abs(yaw) >= env_.numbers.sight_cone)
+            continue;
+        const auto ground = static_cast<i64>(
+            isqrt64(static_cast<std::uint64_t>(local.x * local.x + local.y * local.y)));
+        const i32 pitch = signed16(atan2_turn(ground, local.z));
+        if (std::abs(pitch) >= env_.numbers.sight_cone)
+            continue;
+        best.reach = reach;
+        best.gap = static_cast<std::int16_t>(
+            std::clamp<i64>(static_cast<i64>(reach) - o.radius, -32768, 32767));
+        best.index = i;
+    }
+    return best;
+}
+
+/// The target key's choice, as the flat world's.
+int wide_world::next_target(int current, const fight_traits& traits, int species) const {
+    if (target_held(traits, species))
+        return current;
+    int at = current < 0 ? 0 : current;
+    for (int step = 0; step < count; ++step) {
+        if (++at >= count)
+            at = 0;
+        const auto& o = bodies[static_cast<std::size_t>(at)];
+        if (o.state() != 0 && o.owner != 1 && o.category > 2 && !(o.model & 0x80))
+            return at;
+    }
+    return -1;
+}
+
+bool wide_world::target_held(const fight_traits& traits, int species) const {
+    return traits.holds_target || (traits.fading_ships_hold_target && bodies.size() > 2 &&
+                                   bodies[2].state() == (species << 8 | 5));
+}
+
+// ---- moving ----------------------------------------------------------------------------------
+
+/// The speed of a body that has `speed` units, in fine units a frame.
+std::int32_t wide_world::to_fine_speed(std::int32_t speed) const {
+    return speed * env_.move_ticks * 8;
+}
+
+void wide_world::set_turning(int index, const turn_asked& turn) {
+    asked_.at(static_cast<std::size_t>(index)) = turn;
+}
+
+/// What a body is asked to do in the frame about to be moved.
+struct wide_world::plan {
+    bool moves = false;               ///< it takes part in the frame's motion
+    bool turns = false;               ///< it turns in the frame
+    mat start = identity();           ///< its attitude at the start of the frame
+    i64 yaw = 0, pitch = 0, roll = 0; ///< the frame's turn, 2^32 to the turn, signed
+    i64 linear = 0;                   ///< the most it travels in the frame (fine units)
+    i64 tip = 0;        ///< the most the farthest point of its shape travels by turning
+    vec64 acc, emitted; ///< the motion so far, summed over the parts and given out
+};
+
+/// Does the body take part in the contacts?
+bool wide_world::may_touch(int a, int b) const {
+    const auto& p = bodies[static_cast<std::size_t>(a)];
+    const auto& q = bodies[static_cast<std::size_t>(b)];
+    auto solid = [](const body& o) {
+        return o.state() != 0 && !(o.owner & 0x80) &&
+               (o.category == 3 || o.category == 5 || o.category == 6);
+    };
+    if (!solid(p) || !solid(q))
+        return false;
+    const bool p_ours = p.owner == 1, q_ours = q.owner == 1;
+    if (p_ours && q_ours) {
+        // The player's own craft pass through each other; the ship and its craft touch once the
+        // craft has left it.
+        if (a != 0 && b != 0)
+            return false;
+        const auto& craft = a == 0 ? q : p;
+        return !(craft.category == 3 && craft.grace > 0);
+    }
+    if (p_ours || q_ours)
+        return true;
+    return numbers_.ship_ship != 0;
+}
+
+/// The mass of the body at `index`.
+std::int32_t wide_world::mass_of(int index) const {
+    if (index == 0)
+        return std::clamp(numbers_.player_mass, 1, 65535);
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    return std::clamp(o.mass > 0 ? o.mass : o.hull, 1, 65535);
+}
+
+pose wide_world::pose_of(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    return {o.at, o.facing};
+}
+
+/// The collision shape of the body at `index`, worked out once for each model and size.
+const shape& wide_world::shape_of_body(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    const std::uint64_t key = static_cast<std::uint64_t>(o.model) << 32 |
+                              static_cast<std::uint32_t>(std::max(o.radius, 0));
+    auto found = shapes_.find(key);
+    if (found == shapes_.end()) {
+        const auto boxes = env_.boxes->boxes_for(o.model, env_.species);
+        found = shapes_.emplace(key, wide::shape_of(boxes, std::max(o.radius, 1))).first;
+    }
+    return found->second;
+}
+
+/// The pack's numbers as the contact library takes them (speeds in fine units a frame).
+contact_numbers wide_world::contact_numbers_of() const {
+    contact_numbers n;
+    n.restitution = numbers_.restitution;
+    n.friction = numbers_.friction;
+    n.spin_scale = numbers_.spin_scale;
+    n.spin_cap = static_cast<angle>(std::clamp(numbers_.spin_cap, 0, 0x7FFF)) << 16;
+    n.scrape_speed = to_fine_speed(numbers_.scrape_speed);
+    n.damage_ref_speed = std::max(1, to_fine_speed(numbers_.damage_ref_speed));
+    n.damage_ref = numbers_.damage_ref;
+    n.damage_cap = numbers_.damage_cap;
+    n.damage_floor_speed = to_fine_speed(numbers_.damage_floor_speed);
+    n.damage_ref_mass = std::max(1, numbers_.damage_ref_mass);
+    return n;
+}
+
+/// The body as the contact library sees it: its velocity (the nose's and the drift), its spin, its
+/// mass and where it is.
+static motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_speed) {
+    motion m;
+    const i64 sp = static_cast<i64>(o.speed) * fine_per_speed;
+    m.velocity = {narrow(mul30(sp, o.facing[1]) + o.drift.x),
+                  narrow(mul30(sp, o.facing[4]) + o.drift.y),
+                  narrow(mul30(sp, o.facing[7]) + o.drift.z)};
+    m.spin = o.spin;
+    m.mass = mass;
+    m.gyration = std::clamp<i64>(s.gyration, 1, i64{1} << 26);
+    m.where = {o.at, o.facing};
+    return m;
+}
+
+/// A bump of the bodies `ia` below `ib` where `o` says they overlap: the push apart, the change of
+/// drift and spin, and, once in `bump_rest_frames` for the pair, the damage and the cue.
+void wide_world::bump(int ia, int ib, const overlap& o) {
+    auto& a = bodies[static_cast<std::size_t>(ia)];
+    auto& b = bodies[static_cast<std::size_t>(ib)];
+    const auto n = contact_numbers_of();
+    const i32 fine_per_speed = to_fine_speed(1);
+    const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
+    const auto r = resolve(o, motion_of(a, shape_of_body(ia), mass_a, fine_per_speed),
+                           motion_of(b, shape_of_body(ib), mass_b, fine_per_speed), n);
+    auto drifted = [](body& x, const vec& dv) {
+        x.drift = {narrow(static_cast<i64>(x.drift.x) + dv.x),
+                   narrow(static_cast<i64>(x.drift.y) + dv.y),
+                   narrow(static_cast<i64>(x.drift.z) + dv.z)};
+    };
+    auto spun = [&](body& x, const vec& ds) {
+        const i64 cap = static_cast<i64>(n.spin_cap);
+        x.spin = {narrow(clamp_to(static_cast<i64>(x.spin.x) + ds.x, cap)),
+                  narrow(clamp_to(static_cast<i64>(x.spin.y) + ds.y, cap)),
+                  narrow(clamp_to(static_cast<i64>(x.spin.z) + ds.z, cap))};
+    };
+    drifted(a, r.dv_a);
+    drifted(b, r.dv_b);
+    spun(a, r.dspin_a);
+    spun(b, r.dspin_b);
+    a.at = held_in_world(plus(widen(a.at), widen(r.push_a)));
+    b.at = held_in_world(plus(widen(b.at), widen(r.push_b)));
+    if (r.impulse <= 0 && !r.scrape)
+        return;
+    const bool closing_now = r.impulse > 0;
+    // How hard, 0 to 255: the closing speed against twice the reference speed of a ram.
+    const i64 closing_units = r.closing / std::max(1, fine_per_speed);
+    const auto strength = static_cast<i32>(std::min<i64>(
+        255, closing_units * 255 / std::max<i64>(1, 2 * std::max(1, numbers_.damage_ref_speed))));
+    bool damaging = false;
+    bool first = false;
+    if (closing_now) {
+        ++bumps;
+        auto found = std::find_if(rests_.begin(), rests_.end(),
+                                  [&](const rest& e) { return e.a == ia && e.b == ib; });
+        first = found == rests_.end();
+        if (first) {
+            rests_.push_back({ia, ib, std::max(1, numbers_.bump_rest_frames)});
+            const int dmg = ram_damage(r.closing, mass_a, mass_b, n);
+            if (dmg > 0) {
+                damaging = true;
+                ram_damage_[static_cast<std::size_t>(ia)] += dmg;
+                ram_damage_[static_cast<std::size_t>(ib)] += dmg;
+                // The player's ship takes it through its shields, from the side it was struck.
+                const int ship = ia == 0 ? ia : (ib == 0 ? ib : -1);
+                if (ship >= 0) {
+                    const int other = ship == ia ? ib : ia;
+                    const auto before = events.size();
+                    hit_player(dmg, aim_at(ship, other).yaw_error);
+                    for (auto k = before; k < events.size(); ++k)
+                        if (events[k].what == event::kind::player_hit)
+                            emit(event::kind::rammed);
+                }
+            }
+        }
+        if (ia == 0 || ib == 0) {
+            bumped_by = ia == 0 ? ib : ia;
+            bumped_frames = 0;
+        }
+    }
+    auto note = [&](body& x, int other, const vec& normal) {
+        x.last_bump.strength = strength;
+        x.last_bump.other = other;
+        x.last_bump.scrape = r.scrape;
+        x.last_bump.damaging = damaging || (x.last_bump.frames >= 0 &&
+                                            x.last_bump.frames < numbers_.bump_rest_frames &&
+                                            x.last_bump.damaging && x.last_bump.other == other);
+        x.last_bump.normal = normal;
+        x.last_bump.frames = 0;
+    };
+    note(a, ib, o.normal);
+    note(b, ia, {-o.normal.x, -o.normal.y, -o.normal.z});
+    // What the screen of what is being flown feels.
+    for (const int flown : {ia, ib}) {
+        if (flown != viewpoint)
+            continue;
+        const int other = flown == ia ? ib : ia;
+        if (first) {
+            emit(event::kind::bumped);
+            const bool heavy = numbers_.heavy_sound >= 0 && r.impulse > numbers_.heavy_impulse;
+            emit(event::kind::sound, heavy ? numbers_.heavy_sound : numbers_.bump_sound);
+        }
+        emit(event::kind::impact,
+             strength | (r.scrape ? 0x100 : 0) |
+                 (bodies[static_cast<std::size_t>(flown)].last_bump.damaging ? 0x200 : 0));
+        combat::impact blow;
+        blow.object = flown;
+        blow.other = other;
+        blow.strength = static_cast<int>(closing_units);
+        const auto local =
+            unrotate(bodies[static_cast<std::size_t>(flown)].facing,
+                     widen(flown == ia ? vec{-o.normal.x, -o.normal.y, -o.normal.z} : o.normal));
+        // (The blow came from where the other body is: against the push.)
+        blow.direction = {narrow(local.x), narrow(local.y), narrow(local.z)};
+        impacts.push_back(blow);
+    }
+}
+
+/// Damage to a ship or craft (not the player's ship): it may be destroyed.
+void wide_world::wound(int index, std::int32_t amount) {
+    auto& other = bodies[static_cast<std::size_t>(index)];
+    other.damage_taken += amount;
+    const i64 limit = static_cast<i64>(other.hull) * env_.numbers.damage_per_hull;
+    const bool gone = limit <= other.damage_taken;
+    if (gone && index == viewpoint) {
+        other.owner |= 0x80;
+        other.timer = env_.frame_ticks;
+        other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
+    } else if (gone) {
+        explode(index);
+        emit(event::kind::ship_destroyed, index);
+        if (other.category != 7)
+            remove(index);
+        else
+            other.owner |= 0x80;
+    }
+}
+
+/// Everything moves one frame: the turn and the travel of each body are cut into parts, and after
+/// each part the bodies that touch are bumped apart.
+void wide_world::move_all() {
+    std::vector<plan> plans(static_cast<std::size_t>(count));
+    ram_damage_.assign(static_cast<std::size_t>(capacity()), 0);
+    const int ticks = std::max(1, env_.frame_ticks);
+    const i64 fine_per_speed = to_fine_speed(1);
+
+    // 1. What each body is asked to do this frame.
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        auto& p = plans[static_cast<std::size_t>(i)];
+        if (o.state() == 0 || o.category == 7)
+            continue;
+        p.moves = true;
+        o.previous = o.at;
+        p.start = o.facing;
+        const i32 rate = std::abs(o.turn_rate);
+        const i32 yaw16 = static_cast<i32>(clamp_to(o.want_yaw, rate) / ticks);
+        const i32 pitch16 = static_cast<i32>(clamp_to(o.want_pitch, rate) / ticks);
+        o.want_yaw -= yaw16;
+        o.want_pitch -= pitch16;
+        auto& asked = asked_[static_cast<std::size_t>(i)];
+        const i64 yaw_total = static_cast<i64>(yaw16) + asked.yaw;
+        const i64 pitch_total = static_cast<i64>(pitch16) + asked.pitch;
+        i64 roll_total = asked.roll;
+        asked = {};
+        // The bank: the roll eases toward the gain times the yaw turned, held to the limit.
+        if (o.bank_gain != 0 || o.bank != 0) {
+            const i64 limit = std::abs(o.bank_limit);
+            const i64 want = clamp_to(static_cast<i64>(o.bank_gain) * yaw_total, limit);
+            const i64 gap = want - o.bank;
+            i64 change = gap / 8;
+            if (change == 0)
+                change = gap > 0 ? 1 : (gap < 0 ? -1 : 0);
+            o.bank = static_cast<i32>(o.bank + change);
+            roll_total += change;
+        }
+        auto angle_of = [&](i64 units16, i32 spin_part) {
+            return clamp_to(units16 * to_angle + spin_part, 0x7FFFFFFF);
+        };
+        p.yaw = angle_of(yaw_total, o.spin.z);
+        p.pitch = angle_of(pitch_total, o.spin.x);
+        p.roll = angle_of(roll_total, o.spin.y);
+        p.turns = p.yaw != 0 || p.pitch != 0 || p.roll != 0;
+        p.linear = abs64(static_cast<i64>(o.speed) * fine_per_speed) + length(widen(o.drift));
+        if (p.turns && !(o.category == 1 || o.category == 2)) {
+            const i64 sum =
+                std::min<i64>(0x7FFFFFFF, abs64(p.yaw) + abs64(p.pitch) + abs64(p.roll));
+            p.tip = tip_travel(static_cast<angle>(sum), shape_of_body(i).bound);
+        }
+    }
+
+    // 2. How many parts: enough that the fastest closing pair of near bodies moves by half of the
+    // thinner one's thinnest side at most in a part.
+    std::vector<int> solid;
+    for (int i = 0; i < count; ++i)
+        if (plans[static_cast<std::size_t>(i)].moves &&
+            (bodies[static_cast<std::size_t>(i)].category == 3 ||
+             bodies[static_cast<std::size_t>(i)].category == 5 ||
+             bodies[static_cast<std::size_t>(i)].category == 6))
+            solid.push_back(i);
+    int parts = 1;
+    for (std::size_t x = 0; x < solid.size(); ++x)
+        for (std::size_t y = x + 1; y < solid.size(); ++y) {
+            const int a = solid[x], b = solid[y];
+            if (!may_touch(a, b))
+                continue;
+            const auto& pa = plans[static_cast<std::size_t>(a)];
+            const auto& pb = plans[static_cast<std::size_t>(b)];
+            const i64 travel = pa.linear + pb.linear + pa.tip + pb.tip;
+            if (!is_near(shape_of_body(a), pose_of(a), shape_of_body(b), pose_of(b),
+                         std::min<i64>(travel, i64{1} << 28)))
+                continue;
+            const i64 thin = std::min(shape_of_body(a).thin, shape_of_body(b).thin);
+            parts = std::max(parts, substeps(travel, thin, std::max(1, numbers_.substeps_most)));
+        }
+
+    // 3. The parts of the frame.
+    for (int k = 1; k <= parts; ++k) {
+        for (int i = 0; i < count; ++i) {
+            auto& p = plans[static_cast<std::size_t>(i)];
+            if (!p.moves)
+                continue;
+            auto& o = bodies[static_cast<std::size_t>(i)];
+            const i64 sp = static_cast<i64>(o.speed) * fine_per_speed;
+            // The velocity now: along the nose as it points at the start of this part, and the
+            // drift.
+            const vec64 v{mul30(sp, o.facing[1]) + o.drift.x, mul30(sp, o.facing[4]) + o.drift.y,
+                          mul30(sp, o.facing[7]) + o.drift.z};
+            p.acc = plus(p.acc, v);
+            const vec64 emitted{divide(p.acc.x, parts), divide(p.acc.y, parts),
+                                divide(p.acc.z, parts)};
+            const vec64 step{emitted.x - p.emitted.x, emitted.y - p.emitted.y,
+                             emitted.z - p.emitted.z};
+            p.emitted = emitted;
+            o.at = held_in_world(plus(widen(o.at), step));
+            if (p.turns) {
+                o.facing =
+                    orthonormal(turned(p.start, share_of(p.yaw, k, parts),
+                                       share_of(p.pitch, k, parts), share_of(p.roll, k, parts)));
+            }
+        }
+        run_contacts(solid);
+    }
+
+    // 4. Damage the parts of the frame did to ships and craft.
+    for (int i = 1; i < count; ++i) {
+        const i32 amount = ram_damage_[static_cast<std::size_t>(i)];
+        if (amount > 0 && bodies[static_cast<std::size_t>(i)].state() != 0)
+            wound(i, amount);
+    }
+
+    // 5. What is left of the frame: thrust against the drift, the spin dying away, the angles,
+    // the length of the step, the parts of ships, the edge of the world.
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.state() == 0 || o.category == 7)
+            continue;
+        const bool thrusting = o.speed != 0 || o.want_speed != 0;
+        if (thrusting)
+            shrink(o.drift, numbers_.thrust_cancel);
+        else
+            shrink(o.drift, numbers_.drift_decay);
+        const int decay = numbers_.spin_decay_frames;
+        auto dying = [decay](i32 s) -> i32 {
+            if (decay <= 0)
+                return 0;
+            const i32 left = s - s / decay;
+            return std::abs(left) < 64 ? 0 : left;
+        };
+        o.spin = {dying(o.spin.x), dying(o.spin.y), dying(o.spin.z)};
+        if (o.last_bump.frames >= 0 && o.last_bump.frames < 1000)
+            ++o.last_bump.frames;
+        if (plans.size() > static_cast<std::size_t>(i) && plans[static_cast<std::size_t>(i)].turns)
+            o.set_facing(o.facing);
+        o.step = narrow(length(minus(o.at, o.previous)) >> fine_shift);
+        if (o.category == 3 && o.owner == 1 && i > 1 && o.grace > 0)
+            --o.grace;
+    }
+    settle_parts();
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.state() == 0 || o.category == 7)
+            continue;
+        if (abs64(o.at.x) > world_edge || abs64(o.at.y) > world_edge ||
+            abs64(o.at.z) > world_edge) {
+            if (i == 0) {
+                o.at = {static_cast<i32>(clamp_to(o.at.x, world_edge)),
+                        static_cast<i32>(clamp_to(o.at.y, world_edge)),
+                        static_cast<i32>(clamp_to(o.at.z, world_edge))};
+            } else {
+                remove(i);
+            }
+        }
+    }
+}
+
+/// The bodies that touch after a part of the frame are bumped, in index order, up to four passes
+/// while any pair is still overlapping after being pushed.
+void wide_world::run_contacts(const std::vector<std::int32_t>& solid) {
+    for (int pass = 0; pass < 4; ++pass) {
+        bool any = false;
+        for (std::size_t x = 0; x < solid.size(); ++x)
+            for (std::size_t y = x + 1; y < solid.size(); ++y) {
+                const int a = solid[x], b = solid[y];
+                if (bodies[static_cast<std::size_t>(a)].state() == 0 ||
+                    bodies[static_cast<std::size_t>(b)].state() == 0 || !may_touch(a, b))
+                    continue;
+                const auto& sa = shape_of_body(a);
+                const auto& sb = shape_of_body(b);
+                const auto pa = pose_of(a), pb = pose_of(b);
+                if (!is_near(sa, pa, sb, pb, 0))
+                    continue;
+                const auto o = touch(sa, pa, sb, pb);
+                if (!o.hit)
+                    continue;
+                any = true;
+                bump(a, b, o);
+            }
+        if (!any)
+            return;
+    }
+}
+
+/// The part at `index` takes its ship's angles (and the turn of a spinning part) and sits at its
+/// offset from it, turned with it.
+void wide_world::part_follows(int index, int parent) {
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    const auto& p = bodies[static_cast<std::size_t>(parent)];
+    o.step = p.step;
+    o.speed = p.speed;
+    if (index != viewpoint) {
+        angle yaw = 0, pitch = 0, roll = 0;
+        const auto spin = static_cast<angle>(static_cast<std::uint32_t>(o.damage_dealt) << 16);
+        if (o.flag_36 == 0)
+            yaw = spin;
+        else if (o.flag_36 == 1)
+            pitch = spin;
+        else if (o.flag_36 == 2)
+            roll = spin;
+        o.set_facing(turned(p.facing, yaw, pitch, roll));
+    }
+    o.previous = o.at;
+    const vec64 off = rotate(p.facing, {static_cast<i64>(o.part_offset[0]) * 256,
+                                        static_cast<i64>(o.part_offset[1]) * 256,
+                                        static_cast<i64>(o.part_offset[2]) * 256});
+    o.at = held_in_world(plus(widen(p.at), off));
+}
+
+/// Every part follows the last ship before it in the table.
+void wide_world::settle_parts() {
+    int parent = 0;
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.state() == 0)
+            continue;
+        if (o.category == 7)
+            part_follows(i, parent);
+        else
+            parent = i;
+    }
+}
+
+// ---- the approach, the demand and the end ----------------------------------------------------
+
+void wide_world::fade(int which, std::int16_t level) {
+    if (level != 0x100)
+        fade_level[static_cast<std::size_t>(which & 1)] = level;
+}
+
+void wide_world::approach_step() {
+    if (!is_alien(env_.species) || !approach.target_chosen)
+        return;
+    if (phase == 0 && !over) {
+        if (!approach.power)
+            return;
+        const auto refuses = approach_answer.refuses;
+        if (approach.treaty) {
+            emit(event::kind::message, static_cast<int>(world::message::treaty));
+        } else if (refuses == refusal::forbids) {
+            emit(event::kind::message, static_cast<int>(world::message::forbidden));
+        } else if (refuses == refusal::forbids_second) {
+            emit(event::kind::message, static_cast<int>(world::message::forbidden_second));
+        } else {
+            emit(event::kind::message, static_cast<int>(world::message::cease_approach));
+            warning_clock =
+                static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.warning_ticks);
+            phase = 1;
+        }
+    } else if (phase == 1) {
+        if (!approach.power) {
+            phase = 0;
+            return;
+        }
+        if (--warning_clock == 0) {
+            emit(event::kind::message, static_cast<int>(world::message::hostilities));
+            phase = 2;
+        }
+    }
+}
+
+bool wide_world::weapon_chosen(int weapon) {
+    const auto rules = approach_answer;
+    const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
+    if (is_alien(env_.species) && at_them && phase < 2 && weapon < 4 && !over) {
+        if (approach.treaty) {
+            emit(event::kind::message, static_cast<int>(world::message::treaty));
+            return false;
+        }
+        if (rules.refuses != refusal::no) {
+            emit(event::kind::message, static_cast<int>(rules.refuses == refusal::forbids
+                                                            ? world::message::forbidden
+                                                            : world::message::forbidden_second));
+            if (rules.halts_throttle)
+                emit(event::kind::halted);
+            return false;
+        }
+        emit(event::kind::message, static_cast<int>(world::message::hostilities));
+        phase = 2;
+    }
+    return true;
+}
+
+void wide_world::finish(world::message text) {
+    if (over)
+        return;
+    over = true;
+    emit(event::kind::message, static_cast<int>(text));
+    emit(event::kind::sound, 0x18);
+    const int basis = (phase == 3 ? retreat_score : score) / env_.numbers.salvage_divisor;
+    int pieces = basis > 0 ? env_.rng->below(static_cast<std::int16_t>(basis)) : 0;
+    if (basis == 0)
+        (void)env_.rng->next15();
+    pieces += absorbed >> env_.numbers.salvage_absorbed_shift;
+    pieces = std::min(pieces, basis);
+    for (int i = 0; i < pieces; ++i)
+        emit(event::kind::loot, salvage[env_.rng->next15() & 7]);
+    phase = 0;
+}
+
+void wide_world::flee(int index, std::int32_t gap) {
+    if (env_.numbers.flee_distance < gap)
+        remove(index);
+    if (phase != 3) {
+        phase = 3;
+        retreat_score = score;
+    }
+}
+
+int wide_world::surrender() {
+    if (demand_count == -1) {
+        emit(event::kind::message, static_cast<int>(world::message::jettison_refused));
+        return -1;
+    }
+    if (over)
+        return -1;
+    over = true;
+    phase = 4;
+    for (int pass = 0; pass < 2; ++pass)
+        for (int j = 0; j < count; ++j) {
+            const auto& other = bodies[static_cast<std::size_t>(j)];
+            if (!(other.owner & 0x80) && (other.owner & 0x7F) != 1)
+                remove(j);
+        }
+    emit(event::kind::surrendered, demand_count);
+    return demand_count;
+}
+
+void wide_world::begin_demand() {
+    demand_count = static_cast<std::int16_t>(
+        (env_.rng->next15() & env_.numbers.demand_spread_mask) + env_.numbers.demand_least);
+    demand_clock = static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.demand_first_ticks);
+}
+
+void wide_world::tick_demand() {
+    if (level <= 1)
+        return;
+    demand_clock = static_cast<std::int16_t>(demand_clock - 1);
+    if (demand_clock == 0) {
+        ++demand_count;
+        emit(event::kind::demand, demand_count);
+        demand_clock = static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.demand_next_ticks);
+    }
+}
+
+void wide_world::advance_beat() {
+    beat_clock += env_.move_ticks;
+    if (beat_clock > env_.numbers.beat_length) {
+        beat_clock -= env_.numbers.beat_length;
+        beat = beat_count++;
+    } else {
+        beat = 0xFFFF;
+    }
+}
+
+void wide_world::end_frame() {
+    for (std::size_t i = 0; i < spin_angles.size(); ++i)
+        spin_angles[i] = static_cast<std::int16_t>(
+            spin_angles[i] + env_.move_ticks * env_.numbers.spin_rate * static_cast<int>(i + 1));
+    held = std::any_of(beams.begin(), beams.end(),
+                       [this](const auto& beam) { return beam.second == viewpoint; });
+    fired_now = false;
+    if (alarm_frames != 0)
+        --alarm_frames;
+}
+
+void wide_world::clear_lights() {
+    beams.clear();
+    ray.reset();
+}
+
+bool wide_world::give_up(int craft) {
+    if (held)
+        return false;
+    remove(craft);
+    return true;
+}
+
+int wide_world::matching_speed(int craft, int target) const {
+    return std::min(bodies[static_cast<std::size_t>(target)].speed,
+                    bodies[static_cast<std::size_t>(craft)].top_speed);
+}
+
+void wide_world::shot_heard(int target) {
+    if (target == (viewpoint == 1 ? 0 : viewpoint))
+        emit(event::kind::sound, 4);
+}
+
+/// A craft that has strayed too far from the ship turns back toward it.
+void wide_world::come_home(int index) {
+    auto& self = bodies[static_cast<std::size_t>(index)];
+    const int too_far = env_.numbers.come_home_distance;
+    const auto d = offset(0, index);
+    if (std::abs(d[0]) < too_far && std::abs(d[1]) < too_far && std::abs(d[2]) < too_far)
+        return;
+    const auto a = aim_at(index, 0);
+    self.want_yaw = a.yaw_error;
+    self.want_pitch = a.pitch_error;
+}
+
+/// The nearest of the player's other craft that is closer than `gap`, else the player.
+void wide_world::retarget_nearest(int index, std::int32_t gap) {
+    auto& self = bodies[static_cast<std::size_t>(index)];
+    self.target = 0;
+    i32 best = gap;
+    for (int i = 2; i < count; ++i) {
+        const auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.category <= 1 || o.category == 7 || o.owner != 1)
+            continue;
+        const i32 g = aim_at(index, i).gap;
+        if (g < best) {
+            self.target = i;
+            best = g;
+        }
+    }
+}
+
+void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
+    emit(event::kind::player_struck, damage);
+    const auto roll = static_cast<std::uint8_t>(env_.rng->next15());
+    const int size = static_cast<std::int16_t>(from < 0 ? -from : from);
+    const int shield = size < 0x4000 ? shield_front : shield_back;
+    if (shield > (roll & 7))
+        return; // the shields took it
+    auto& p = bodies[0];
+    p.damage_taken += damage;
+    if (p.damage_taken >= damage_unit) {
+        emit(event::kind::player_hit, p.damage_taken / damage_unit);
+        p.damage_taken = p.damage_taken % damage_unit;
+    }
+}
+
+// ---- weapons ---------------------------------------------------------------------------------
+
+namespace {
+/// A body's own offset (units) turned into the world's and added to its place.
+vec placed(const body& p, i64 x, i64 y, i64 z) {
+    const vec64 off = rotate(p.facing, {x * 256, y * 256, z * 256});
+    return held_in_world(plus(widen(p.at), off));
+}
+} // namespace
+
+int wide_world::launch_missile(int type, int target) {
+    if (type < 0 || !env_.weapons || type >= env_.weapons->count)
+        return -1;
+    const auto t = static_cast<std::size_t>(type);
+    const auto& ws = *env_.weapons;
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    if (ws.guidance[t] == 0 &&
+        unguided.size() >= static_cast<std::size_t>(env_.numbers.unguided_limit))
+        return -1;
+    auto& m = bodies[static_cast<std::size_t>(n)];
+    const auto& p = bodies[0];
+    m.want_yaw = m.want_pitch = 0;
+    m.set_facing(p.facing);
+    const int down =
+        type == 1
+            ? -env_.numbers.homing_drop
+            : -(env_.move_ticks * env_.numbers.launch_drop_per_tick + env_.numbers.launch_drop);
+    const auto& at = ws.launch_at[t];
+    m.at = m.previous = at ? placed(p, (*at)[0], (*at)[1], (*at)[2]) : placed(p, 0, 0, down);
+    m.speed = m.top_speed = ws.speed[t];
+    m.weapons = ws.parts[t];
+    m.damage_dealt = ws.damage[t];
+    m.kind = ws.guidance[t];
+    m.launch_type = static_cast<std::int8_t>(type);
+    m.grace = env_.numbers.launch_grace_frames;
+    m.radius = m.hull = env_.numbers.missile_radius;
+    if (m.damage_dealt == 0) {
+        m.set_state(0x103);
+        m.model = 0;
+    } else {
+        m.set_state(0x102);
+        m.model = 2;
+        m.hull = env_.numbers.armed_missile_hull;
+    }
+    m.target = target;
+    m.turn_rate = env_.numbers.missile_turn_rate;
+    m.timer = -1;
+    if (m.kind == 0)
+        unguided.push_back(n);
+    if (launched.size() < static_cast<std::size_t>(env_.numbers.launched_limit))
+        launched.push_back(n);
+    emit(event::kind::sound, 5);
+    return n;
+}
+
+int wide_world::launch_pod() {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    auto& m = bodies[static_cast<std::size_t>(n)];
+    const auto& p = bodies[0];
+    m.want_yaw = m.want_pitch = 0;
+    m.set_facing(p.facing);
+    m.at = m.previous = placed(
+        p, 0, 0, -(env_.move_ticks * env_.numbers.launch_drop_per_tick + env_.numbers.launch_drop));
+    m.speed = m.top_speed = env_.numbers.pod_speed;
+    m.radius = m.hull = env_.numbers.pod_radius;
+    m.model = 0;
+    m.set_state(0x104);
+    m.timer = env_.frame_ticks * env_.numbers.pod_ticks;
+    emit(event::kind::sound, 5);
+    return n;
+}
+
+int wide_world::launch_probe() {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    if (env_.options.one_probe_at_a_time && probe_out)
+        return -1;
+    probe_out = env_.options.one_probe_at_a_time;
+    auto& m = bodies[static_cast<std::size_t>(n)];
+    const auto& p = bodies[0];
+    m.want_yaw = m.want_pitch = 0;
+    m.set_facing(p.facing);
+    m.at = m.previous = placed(p, 0, 0, -env_.numbers.probe_drop);
+    m.speed = m.top_speed = env_.numbers.probe_speed;
+    m.radius = m.hull = env_.numbers.probe_radius;
+    m.model = 13;
+    m.set_state(0x104);
+    m.timer = env_.frame_ticks * env_.numbers.probe_ticks;
+    emit(event::kind::sound, 5);
+    return n;
+}
+
+int wide_world::fire_main_gun(int damage) {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    if (held)
+        return -1;
+    auto& b = bodies[static_cast<std::size_t>(n)];
+    const auto& p = bodies[0];
+    b.set_facing(p.facing);
+    b.at = b.previous = placed(
+        p, eye_offset[0], static_cast<i64>(eye_offset[1]) + env_.numbers.gun_ahead, eye_offset[2]);
+    b.set_state(0x101);
+    b.model = 4;
+    b.kind = 0;
+    b.speed = env_.numbers.gun_speed;
+    b.damage_dealt = damage;
+    b.radius = env_.numbers.gun_radius;
+    b.timer = env_.frame_ticks * env_.numbers.gun_life_ticks;
+    fired_now = true;
+    alarm_frames = env_.frame_ticks * env_.numbers.gun_alarm_ticks;
+    emit(event::kind::sound, 6);
+    return n;
+}
+
+void wide_world::fire_cannon(int index, int side, int range, bool heavy) {
+    const int n = fire_bolt(index, side, range,
+                            heavy ? env_.numbers.heavy_cannon_damage : env_.numbers.cannon_damage,
+                            env_.frame_ticks + env_.numbers.cannon_life_extra);
+    if (n < 0 || !env_.options.turned_cannon_bolts)
+        return;
+    auto& s = bodies[static_cast<std::size_t>(n)];
+    auto quarter_roll = [&s]() { s.set_facing(turned(s.facing, 0, 0, angle{1} << 30)); };
+    if (heavy) {
+        s.model = 0x11;
+        quarter_roll();
+    }
+    if (side & 2)
+        quarter_roll();
+}
+
+void wide_world::fire_blasters(int index, int count_of, int range) {
+    for (int side = 0; side < count_of; ++side)
+        fire_bolt(index, side, range, env_.numbers.blaster_damage, env_.frame_ticks);
+}
+
+/// One bolt from a barrel of the craft at `index`, aimed to cross its line of fire `range` ahead.
+int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life) {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    auto& s = bodies[static_cast<std::size_t>(n)];
+    const auto& p = bodies[static_cast<std::size_t>(index)];
+    s.set_state(0x101);
+    s.model = 3;
+    s.speed = env_.numbers.bolt_speed;
+    s.turn_rate = env_.numbers.bolt_turn_rate;
+    s.timer = life;
+    s.radius = env_.numbers.bolt_radius;
+    s.damage_dealt = damage;
+    s.kind = 0;
+    const i64 lateral = (side & 1) == 0 ? env_.numbers.bolt_side : -env_.numbers.bolt_side;
+    // The barrel's place in the craft's own axes: across, or (the lower pair) up.
+    const i64 ox = (side & 2) == 0 ? lateral : 0, oz = (side & 2) == 0 ? 0 : lateral;
+    s.at = s.previous = placed(p, ox, 0, oz);
+    s.set_facing(p.facing);
+    range = std::min(range, env_.numbers.bolt_range);
+    // The way from the barrel to the point `range` ahead, in the craft's axes.
+    const i64 tx = -ox, ty = range, tz = -oz;
+    const auto level = static_cast<i64>(isqrt64(static_cast<std::uint64_t>(tx * tx + ty * ty)));
+    const angle yaw = atan2_turn(ty, tx);
+    const angle pitch = atan2_turn(level, tz);
+    s.set_facing(turned(turned(s.facing, yaw, 0, 0), 0, pitch, 0));
+    emit(event::kind::sound, 3);
+    return n;
+}
+
+int wide_world::take_back_unguided(std::array<int, weapon_stats::types>* by_type) {
+    int taken = 0;
+    for (int k = static_cast<int>(unguided.size()) - 1; k >= 0; --k) {
+        if (k >= static_cast<int>(unguided.size()))
+            continue;
+        const int kind =
+            bodies[static_cast<std::size_t>(unguided[static_cast<std::size_t>(k)])].launch_type;
+        if (by_type && kind >= 0 && kind < weapon_stats::types)
+            ++(*by_type)[static_cast<std::size_t>(kind)];
+        remove(unguided[static_cast<std::size_t>(k)]);
+        ++taken;
+    }
+    return taken;
+}
+
+// ---- shots -----------------------------------------------------------------------------------
+
+/// A shot's frame: homing, whatever its path of the frame meets, and the end of its life.
+void wide_world::shot_step(int index) {
+    auto& self = bodies[static_cast<std::size_t>(index)];
+    if (self.kind != 0) {
+        const auto a = aim_at(index, std::max<int>(self.target, 0));
+        self.want_pitch = a.pitch_error;
+        self.want_yaw = a.yaw_error;
+    }
+    bool stop = false;
+    for (int i = 0; i < count && !stop; ++i) {
+        auto& other = bodies[static_cast<std::size_t>(i)];
+        if (other.state() == 0 || i == index || (other.owner & 0x80) || other.category == 1 ||
+            other.owner == self.owner)
+            continue;
+        // The shot's path of the frame as seen from what it may hit: where it started relative to
+        // the target's start, set in the target's place now.
+        const auto& s = shape_of_body(i);
+        const i64 reach = s.bound + static_cast<i64>(self.radius) * 256 + 1;
+        const vec64 relative_from = minus(self.previous, other.previous);
+        const vec from = held_in_world(plus(relative_from, widen(other.at)));
+        const vec to = self.at;
+        auto outside = [&](i64 lo, i64 hi, i64 c) { return c + reach < lo || c - reach > hi; };
+        if (outside(std::min(from.x, to.x), std::max(from.x, to.x), other.at.x) ||
+            outside(std::min(from.y, to.y), std::max(from.y, to.y), other.at.y) ||
+            outside(std::min(from.z, to.z), std::max(from.z, to.z), other.at.z))
+            continue;
+        const auto hit = segment(from, to, self.radius * 256, s, pose_of(i));
+        if (!hit.hit)
+            continue;
+        self.timer = 1;
+        if (i == 0) {
+            const vec64 local = unrotate(other.facing, minus(self.previous, other.at));
+            hit_player(self.damage_dealt, signed16(atan2_turn(local.y, local.x)));
+        } else if (i > 1) {
+            const bool damageable = other.weapons == 0 || other.owner == 1 || self.category != 1;
+            if (damageable) {
+                if (index == viewpoint && self.category == 2) {
+                    // The missile the player is flying has hit: the view goes back to the ship.
+                    last_struck = viewpoint;
+                    viewpoint = 0;
+                    emit(event::kind::missile_struck);
+                }
+                other.damage_taken += self.damage_dealt;
+                const i64 limit = static_cast<i64>(other.hull) * env_.numbers.damage_per_hull;
+                const bool gone = limit <= other.damage_taken;
+                if (gone && i == viewpoint) {
+                    other.owner |= 0x80;
+                    other.timer = env_.frame_ticks;
+                    other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
+                } else if (gone) {
+                    explode(i);
+                    emit(event::kind::ship_destroyed, i);
+                    if (other.category != 7) {
+                        remove(i);
+                        stop = true;
+                    } else {
+                        other.owner |= 0x80;
+                    }
+                } else if (self.state() == 0x101) {
+                    if (env_.numbers.heavy_hit < self.damage_dealt) {
+                        other.flash = static_cast<std::uint8_t>(env_.frame_ticks >> 1);
+                    } else if (other.hull < env_.numbers.armour_hull) {
+                        // A glancing hit turns the bolt into a spark that tumbles away.
+                        self.set_state(0x8001);
+                        self.model = 5;
+                        self.timer = env_.numbers.spark_life;
+                        self.speed = env_.numbers.spark_speed;
+                        const auto h = static_cast<angle>(env_.rng->next15() << 1) << 16;
+                        const auto p = static_cast<angle>(env_.rng->next15() << 1) << 16;
+                        const auto r = static_cast<angle>(env_.rng->next15() << 1) << 16;
+                        self.set_angles(h, p, r);
+                        emit(event::kind::sound, 0xc);
+                    } else {
+                        other.damage_taken -= self.damage_dealt; // armour: no damage
+                    }
+                } else if (self.state() == 0x102) {
+                    explode(index); // a missile bursts on what it does not destroy
+                    stop = true;
+                }
+            } else {
+                other.flash = static_cast<std::uint8_t>(-env_.frame_ticks >> 1);
+            }
+        }
+    }
+    --self.timer;
+    if (self.timer == 0)
+        remove(index);
+}
+
+// ---- thinking --------------------------------------------------------------------------------
+
+/// What each body decides and does in a frame, then the speeds chase what they are asked for.
+void wide_world::think_all() {
+    clear_lights();
+    if (bumped_frames < 1000)
+        ++bumped_frames;
+    for (auto& r : rests_)
+        --r.left;
+    std::erase_if(rests_, [](const rest& r) { return r.left <= 0; });
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        if (beat != 0xFFFF && (beat & 7) == 0 && o.owner == 1 && o.category > 1 && i > 1)
+            come_home(i);
+        if (o.state() == 0)
+            continue;
+        if (!(o.owner & 0x80)) {
+            if (o.category < 3 && o.category != 0) {
+                shot_step(i);
+            } else if (o.category >= 3 && o.owner >= 2 && enemy_ai) {
+                enemy_ai(*this, i);
+            } else if (o.category == 4 && o.owner == 1) {
+                // The escape pod: when its time runs out the way home begins.
+                if (--o.timer == 0) {
+                    if (o.model == 13) {
+                        probe_out = false;
+                        emit(event::kind::probe_ready, i);
+                        remove(i);
+                    } else {
+                        emit(event::kind::pod_ready, i);
+                    }
+                }
+            }
+        } else {
+            --o.timer;
+            if (o.timer == 0)
+                remove(i);
+        }
+        auto& after = bodies[static_cast<std::size_t>(i)];
+        if (after.state() != 0 && after.accel > 0) {
+            // The speed chases what it is asked for.
+            if (after.speed < after.want_speed)
+                after.speed = std::min(after.want_speed, after.speed + after.accel);
+            else if (after.speed > after.want_speed)
+                after.speed = std::max(after.want_speed, after.speed - after.accel);
+        }
+    }
+}
+
+/// The ship's fields come in, then the frame in the order the combat screen runs it.
+void wide_world::step(const frame_input& in, const enemy_species* species) {
+    shield_front = in.shield_front;
+    shield_back = in.shield_back;
+    fifth_group_third = in.fifth_group_third;
+    approach.power = in.power;
+    approach_step();
+    advance_beat();
+    move_all();
+    senses noticed;
+    noticed.player_firing = alarm_frames != 0;
+    noticed.may_dodge = fired_now;
+    enemy_ai = [species, noticed](wide_world& w, int i) {
+        if (species)
+            species->think_wide(w, i, noticed);
+    };
+    think_all();
+    end_frame();
+}
+
+void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
+    eye_offset = {setup.eye[0], setup.eye[1], setup.eye[2]};
+    damage_unit = setup.damage_unit;
+    if (setup.answer)
+        approach_answer = *setup.answer;
+    spawn_player(*this);
+    system_number = setup.system_number;
+    level = setup.level;
+    approach.treaty = setup.treaty;
+    salvage = setup.salvage;
+    if (setup.approach || setup.empty)
+        phase = 0;
+    if (!setup.empty && species)
+        species->spawn_wide(*this, setup.level);
+}
+
+std::optional<bump_record> wide_world::impact_of(int index) const {
+    const auto& o = bodies.at(static_cast<std::size_t>(index));
+    if (o.last_bump.frames < 0 || o.last_bump.frames > std::max(1, numbers_.bump_rest_frames))
+        return std::nullopt;
+    return o.last_bump;
+}
+
+// ---- the hash --------------------------------------------------------------------------------
+
+namespace {
+template <class T> void add(core::fnv1a& h, T value) {
+    h.add_number(static_cast<std::uint64_t>(static_cast<std::int64_t>(value)));
+}
+void add(core::fnv1a& h, const vec& v) {
+    add(h, v.x), add(h, v.y), add(h, v.z);
+}
+} // namespace
+
+std::uint64_t wide_world::hash() const {
+    core::fnv1a h;
+    add(h, count), add(h, phase), add(h, viewpoint), add(h, score);
+    add(h, bumped_by), add(h, bumped_frames);
+    add(h, absorbed), add(h, over ? 1 : 0), add(h, demand_count), add(h, demand_clock);
+    for (const auto& r : rests_)
+        add(h, r.a), add(h, r.b), add(h, r.left);
+    for (int i = 0; i < count && i < capacity(); ++i) {
+        const auto& o = bodies[static_cast<std::size_t>(i)];
+        add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);
+        for (const auto m : o.facing)
+            add(h, m);
+        add(h, o.spin), add(h, o.speed), add(h, o.top_speed), add(h, o.want_speed), add(h, o.accel);
+        add(h, o.step), add(h, o.want_yaw), add(h, o.want_pitch), add(h, o.turn_rate);
+        add(h, o.bank_gain), add(h, o.bank_limit), add(h, o.bank);
+        add(h, o.timer), add(h, o.cooldown), add(h, o.radius), add(h, o.damage_taken);
+        add(h, o.damage_dealt), add(h, o.hull), add(h, o.mass), add(h, o.target);
+        add(h, o.last_bump.strength), add(h, o.last_bump.other), add(h, o.last_bump.frames);
+        add(h, o.category), add(h, o.owner), add(h, o.flag_36), add(h, o.mode), add(h, o.light);
+        add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
+        for (const auto part : o.part_offset)
+            add(h, part);
+    }
+    return h.value();
+}
+
+// ---- the player ------------------------------------------------------------------------------
+
+void spawn_player(wide_world& w) {
+    w.bodies.assign(w.bodies.size(), body{});
+    w.count = 0;
+    int n = w.allocate();
+    auto& p = w.bodies[static_cast<std::size_t>(n)];
+    p.model = 1;
+    p.set_state(0x105);
+    const auto& numbers = w.env().numbers;
+    p.radius = numbers.player_radius;
+    p.hull = numbers.player_hull;
+    p.turn_rate = numbers.player_turn_rate;
+    p.top_speed = numbers.player_top_speed;
+    n = w.allocate();
+    auto& cockpit = w.bodies[static_cast<std::size_t>(n)];
+    cockpit.turn_rate = numbers.cockpit_turn_rate;
+    cockpit.model = 0x80;
+    cockpit.set_state(0x107);
+}
 
 } // namespace starspeed::games::combat::wide
