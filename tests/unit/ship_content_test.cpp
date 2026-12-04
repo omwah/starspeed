@@ -640,3 +640,21 @@ TEST(cockpit_content, a_pack_gives_it_and_a_cockpit_needs_it_with_its_models_and
             << content.error().message;
     }
 }
+
+TEST(cockpit_bars, a_pack_refuses_a_bar_that_reads_an_item_the_game_does_not_have) {
+    const auto layout = [](const std::string& item) {
+        return R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 5}, "source": "item",
+                             "item": ")" +
+               item + R"(", "full": 4, "colour": 1, "back": 2}]})";
+    };
+    const auto read = [&](const std::string& item) {
+        vfs::vfs files;
+        files.mount("pack", pack_source({{"layouts/cockpit.json", layout(item)}}));
+        return games::pack::read_pack_content(files, small_items());
+    };
+    EXPECT_TRUE(read("weld")) << "an item of the game's list is read";
+    const auto unknown = read("gold");
+    ASSERT_FALSE(unknown);
+    EXPECT_EQ(unknown.error().message,
+              "layouts/cockpit.json: bars[0]: \"gold\" is not an item of the game");
+}

@@ -1688,11 +1688,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
     r.clear(0, 0);
     const auto& w = l.window;
     if (assets_.cockpit) {
-        compositor_.compose_panel(panel_, *assets_.cockpit, panel_readings(),
-                                  assets_.light_colours);
+        const auto readings = panel_readings();
+        compositor_.compose_panel(panel_, *assets_.cockpit, readings, assets_.light_colours);
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
-        if (assets_.layout.bar_count > 0)
-            compositor_.draw_bars(bar_readings(assets_.layout, *ship_, panel_readings().fuel));
+        if (assets_.layout.bar_count > 0) {
+            bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_);
+            compositor_.draw_bars(bar_values_);
+        }
         // The stars, before the ships.
         compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h);
     } else

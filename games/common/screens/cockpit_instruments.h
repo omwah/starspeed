@@ -53,6 +53,10 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
 /// have.
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
                               int fuel);
+/// The same, put into `out` (which is cleared first): a caller that asks every frame keeps one
+/// vector and does not allocate each time.
+void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
+                  std::vector<int>& out);
 
 /// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
 /// pixel apart.

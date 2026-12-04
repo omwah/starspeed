@@ -47,10 +47,11 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   frame evenly is drawn at the whole pixels that fit, and shows bars round it. The pixels to a unit never go above
   16.) Places, sizes and the pointer are in each screen's own units. A mod may not replace the presentation of a game
   that names this; the game's own choice stands.
-  The meshes a pack lists in `models/<set>.json` are drawn with that presentation: the cockpit draws the ships of a fight and the target's display the chosen target
-  on a layer of the frame's pixels that goes over the cockpit's picture where the view and the target's display are (and under the sight, the
-  radar and the displays). The models of a pack are coloured by the palette of its cockpit's picture, which the
-  indexed models and the fleets without colours of their own use.
+  The meshes a pack lists in `models/<set>.json` are drawn with that presentation: the cockpit draws the ships of a
+  fight and the target's display the chosen target on a layer of the frame's pixels that goes over the cockpit's picture
+  where the view and the target's display are (and under the sight, the radar and the displays). The models of a pack
+  are coloured by the palette of its cockpit's picture, which the indexed models and the fleets without colours of their
+  own use.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows.
 
@@ -179,22 +180,23 @@ number of it; a game that gives none is listed by `campaign::inherited_rules()` 
 
 ## Fight shape
 
-*Experimental.* `rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to 64; the original
-games' is 30, the first two are always the player's, and the third is read by the species' fights; the Lua `fight.size` reports it), and `launch_types`, one to three
-kinds of launched craft, each with `damage`, `parts`, `guidance` and `speed`, in the order of the keys that choose them. A
-part the file leaves out is the original games'. A kind of craft may also give `launch_at`, three whole numbers
-(-4000 to 4000) for where it starts relative to the ship's centre, in the ship's own axes and units (x across, y ahead, z up,
-as in `content/hit_boxes.json`): the craft is turned with the ship and starts there, so a bay on the ship's keel can launch
-its own craft; it keeps the ship's heading and its view, and the game keeps the place clear of the ship's boxes. Without it
-every kind leaves from one place under the ship, as in the original games. A kind of craft may also name an `item` (the id of an item the ship fits)
-and the file a `probe_item`: with them a launch of that craft, or of the probe, spends one of the ship's spares of the
-item and is refused when there is none, a craft given back (or still flying when a fight is won) returns aboard as one,
-and the cockpit (and the pages that show the craft) count the craft the ship holds in all: the spares of the items, and the ship's
-one store as well for any kind that names no item; without any the one store serves, as in the original
-games. The ids are checked against the game's list of items when the pack is read, and a pack that names an item here must give
-its own `rules/items.json` and `rules/ship.json` (whose spares hold the item), or it is refused. A species' own set-ups still place their ships by index, so a table
-smaller than a species needs keeps what fits: when the table is full the last place is handed out again, whatever is in it, as
-the original games do.
+*Experimental.* `rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to
+64; the original games' is 30, the first two are always the player's, and the third is read by the species' fights; the
+Lua `fight.size` reports it), and `launch_types`, one to three kinds of launched craft, each with `damage`, `parts`,
+`guidance` and `speed`, in the order of the keys that choose them. A part the file leaves out is the original games'. A
+kind of craft may also give `launch_at`, three whole numbers (-4000 to 4000) for where it starts relative to the ship's
+centre, in the ship's own axes and units (x across, y ahead, z up, as in `content/hit_boxes.json`): the craft is turned
+with the ship and starts there, so a bay on the ship's keel can launch its own craft; it keeps the ship's heading and
+its view. The pack must keep the place clear of the ship's boxes: the engine does not check it. Without it every kind
+leaves from one place under the ship, as in the original games. A kind of craft may also name an `item` (the id of an
+item the ship fits) and the file a `probe_item`: with them a launch of that craft, or of the probe, spends one of the
+ship's spares of the item and is refused when there is none, a craft given back (or still flying when a fight is won)
+returns aboard as one, and the cockpit (and the pages that show the craft) count the craft the ship holds in all: the
+spares of the items, and the ship's one store as well for any kind that names no item; without any the one store serves,
+as in the original games. The ids are checked against the game's list of items when the pack is read, and a pack that
+names an item here must give its own `rules/items.json` and `rules/ship.json` (whose spares hold the item), or it is
+refused. A species' own set-ups still place their ships by index, so a table smaller than a species needs keeps what
+fits: when the table is full the last place is handed out again, whatever is in it, as the original games do.
 
 The file is refused, naming it and the key, for an unknown key, a value that is not a whole number in its range, an empty
 file or more than three kinds. Only the pack's own file counts. A game with `own_rules = true` that gives it gives both parts;

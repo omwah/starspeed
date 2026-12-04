@@ -90,6 +90,13 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
                               int fuel) {
     std::vector<int> out;
+    bar_readings(layout, ship, fuel, out);
+    return out;
+}
+
+void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
+                  std::vector<int>& out) {
+    out.clear();
     const auto* const declared = ship.declared();
     for (int i = 0; i < layout.bar_count; ++i) {
         const auto& bar = layout.bars[static_cast<std::size_t>(i)];
@@ -128,7 +135,6 @@ std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_m
         }
         out.push_back(value);
     }
-    return out;
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,

@@ -1020,6 +1020,7 @@ private:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
+    std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
     std::vector<flight::turn_rates> pending_;
 };
 

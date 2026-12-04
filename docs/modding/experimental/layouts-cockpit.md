@@ -31,7 +31,8 @@ picture (`missile.hull`, `missile.speed`, `missile.charge`).
 
 ## The ship's lights and bars
 
-The cockpit shows how the ship stands as it is flown. Two optional keys say how; the original games' cockpit has neither.
+The cockpit shows how the ship stands as it is flown. Two optional keys say how; the original games' cockpit has
+neither.
 
 The panels' **lights**, one for each socket of the ship (or as many as the ship's `roles.lights` name, see
 [ship content](ship-content.md)), are placed by `lights` of `content/cockpit.json`. A light holds nothing, is fitted
@@ -64,11 +65,13 @@ full tank there).
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file
 and the place in it. So is a record with a place outside its space: every rectangle, the slider's and the fuel gauge's
-pieces and columns, the missile's instruments and pieces, and the crosses, and the bars (a bar with a frame is at least 3 units each way). The crosses are drawn four units to a
-missile, five to a row, in two rows four units high and six apart, so `crosses` must be at least 20 units wide and 10
-high. The
-stars' field is at most 511 units each way (the stars keep their places in 64ths of a unit in 16 bits); in a larger
-window they stream about its middle, or, with `star_spread`, are drawn that many times as far from it.
+pieces and columns, the missile's instruments and pieces, and the crosses, and the bars (a bar with a frame is at least
+3 units each way). The crosses are drawn four units to a missile, five to a row, in two rows four units high and six
+apart, so `crosses` must be at least 20 units wide and 10 high. The stars' field is at most 511 units each way (the
+stars keep their places in 64ths of a unit in 16 bits); in a larger window they stream about its middle, or, with
+`star_spread`, are drawn that many times as far from it. A bar must give its `colour` and `back`. When a pack is read, a
+bar of source `item` must name an item of the game's own list (or of its ship, where the pack gives one), or the pack is
+refused, naming the file and the bar.
 
 ## What stays as it is
 

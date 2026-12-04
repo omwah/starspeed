@@ -314,6 +314,20 @@ public:
         auto read = screens::read_cockpit_layout(**text, path);
         if (!read)
             return std::unexpected(read.error());
+        // (A bar that reads an item the game does not have would read nothing for ever: with the
+        // game's list of items, or its ship, known, the names are checked here.)
+        for (int i = 0; i < read->bar_count; ++i) {
+            const auto& bar = read->bars[static_cast<std::size_t>(i)];
+            if (bar.from != screens::bar_source::item)
+                continue;
+            const std::string id(bar.item_id());
+            const bool known = ship_ ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
+                                     : !table_ || table_->find(id) >= 0;
+            if (!known)
+                return core::fail(core::errc::invalid,
+                                  path + ": bars[" + std::to_string(i) + "]: \"" + id +
+                                      "\" is not an item of the game");
+        }
         cockpit_layout_ = *read;
         return {};
     }

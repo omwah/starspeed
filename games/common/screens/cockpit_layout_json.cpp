@@ -232,6 +232,10 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
             else if (*grows != "right")
                 return in.fail(w, "'grows' must be \"up\" or \"right\"");
         }
+        for (const char* key : {"colour", "back"})
+            if (!one.contains(key))
+                return in.fail(w, std::string("'") + key + "' is needed: the palette entry of the " +
+                                      (key[0] == 'c' ? "lit part" : "rest of the bar"));
         bar.full = bar.from == bar_source::fuel ? 500 : 0;
         if (!in.number(one, "index", 0, 63, bar.index, w) ||
             !in.number(one, "full", 1, 32767, bar.full, w) ||

@@ -1104,7 +1104,7 @@ const char* const bars_record = R"({
   "bars": [
     {"area": {"x": 10, "y": 100, "w": 22, "h": 6}, "source": "gauge", "index": 2, "full": 4,
      "colour": 100, "back": 101, "frame": 102},
-    {"area": {"x": 10, "y": 110, "w": 20, "h": 4}, "source": "item", "item": "coil", "full": 8,
+    {"area": {"x": 10, "y": 110, "w": 20, "h": 4}, "source": "item", "item": "part", "full": 8,
      "colour": 100, "back": 101},
     {"area": {"x": 40, "y": 100, "w": 6, "h": 22}, "grows": "up", "source": "power", "full": 40,
      "colour": 100, "back": 101},
@@ -1134,7 +1134,7 @@ TEST(cockpit_layout, the_lights_and_bars_are_read_written_and_read_back) {
     EXPECT_EQ(read->bars[0].index, 2);
     ASSERT_TRUE(read->bars[0].frame);
     EXPECT_EQ(*read->bars[0].frame, 102);
-    EXPECT_EQ(read->bars[1].item_id(), "coil");
+    EXPECT_EQ(read->bars[1].item_id(), "part");
     EXPECT_TRUE(read->bars[2].upright);
     EXPECT_EQ(read->bars[3].full, 500) << "a tank is full at 500 unless the record says";
     const auto again = games::screens::read_cockpit_layout(
@@ -1179,8 +1179,16 @@ TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) 
               std::string::npos);
     EXPECT_NE(refused(bar(R"("source": "item", "item": "a b", "full": 3)")).find("plain id"),
               std::string::npos);
-    EXPECT_EQ(refused(bar(R"("source": "power", "item": "coil", "full": 3)")),
+    EXPECT_EQ(refused(bar(R"("source": "power", "item": "part", "full": 3)")),
               "layouts/cockpit.json: bars[0]: 'item' is for a bar whose source is item");
+    EXPECT_EQ(refused(R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 5}, "source": "power",
+                                    "full": 3, "back": 2}]})"),
+              "layouts/cockpit.json: bars[0]: 'colour' is needed: the palette entry of the lit "
+              "part");
+    EXPECT_EQ(refused(R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 5}, "source": "power",
+                                    "full": 3, "colour": 1}]})"),
+              "layouts/cockpit.json: bars[0]: 'back' is needed: the palette entry of the rest of "
+              "the bar");
     EXPECT_EQ(refused(R"({"bars": [{"source": "power"}]})"),
               "layouts/cockpit.json: bars[0]: 'area' and 'source' are needed");
     EXPECT_EQ(refused(bar(R"("source": "power", "full": 3, "mark": 1)")),
