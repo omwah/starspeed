@@ -2,8 +2,9 @@
 
 A pin freezes how a fight goes and how it looks. A fixed script of keys is flown in a practice
 fight, and every thirty frames the state of the fight's objects is hashed
-(`combat::hash_of` in `games/common/combat/fight_hash.h`), and every hundred and fifty frames the
-picture. The hashes are kept in the tests and compared on every run, so a change that was meant for
+(`combat::hash_of` in `games/common/combat/fight_hash.h` for a fight in the original games' world,
+the fight's own `hash()` for one in the wide world, as The Long Ebb's are), and every hundred and
+fifty frames the picture. The hashes are kept in the tests and compared on every run, so a change that was meant for
 some other part of the code, and moved a fight, is found by the test that follows it.
 
 The script is in `tests/fight_pin_script.h`: turn left, throttle up, fire, launch a craft and fly
