@@ -154,6 +154,24 @@ the sights and the gun go from.
 A species written in Lua that flies the wide world has the same fields and functions as in the original games'
 ([How ships fight](../README.md)), in the same units: a place is read and written in whole units (`x`, `y`, `z`), the
 angles in 16 bits, and `speed` as it was. A wide fight gives more: the exact place and the drift (`x_fine`, `vx`, ...),
-`want_speed` and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a bank (`bank_gain`,
-`bank_limit`), and the functions `impact(i)`, `distance(i, j)` and `closing(i, j)`. The table holds at most 64 objects,
-and `allocate()` gives -1 when it is full.
+`want_speed` (-1048576 to 1048576) and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a
+bank (`bank_gain`, `bank_limit`, and `bank`, the roll it has banked now), and the functions `impact(i)`,
+`distance(i, j)` and `closing(i, j)`. The table holds at most 64 objects, and `allocate()` gives -1 when it is full.
+
+The full list of an object's fields in a wide fight is the flat world's (`model`, `x`, `y`, `z`, `previous_x`, ...,
+`part_offset`) and `x_fine`, `y_fine`, `z_fine`, `vx`, `vy`, `vz`, `want_speed`, `accel`, `mass`, `bank_gain`,
+`bank_limit` and `bank`.
+
+Things to know when a script writes:
+
+- A write in whole units (`x`, `y`, `z`) drops the fine fraction of the place; write `x_fine` to keep it.
+- Writing an angle back as it was read snaps the attitude to 16 bits and stops any spin a bump gave the body.
+- The attitude can point anywhere, and a body that turns has its three angles given again after every frame in
+  which it turns: `pitch` reads from -16384 to 16384 (as 49152 to 65535 and 0 to 16384), and past the vertical `heading`
+  and `roll` read half a turn (32768) on. `s.pitch = s.pitch + 4096` on a ship that turns will not go over the top: turn
+  such a ship with `want_yaw`, `want_pitch` and `turn_rate`. A body that does not turn in a frame reads back what was
+  written.
+
+A script that serves a flat fight and a wide one asks which it is in with `fight.wide`, which is true in a wide fight
+and is no name in a flat one (reading it there raises an error), so it is asked with `pcall`:
+`local ok, wide = pcall(function() return fight.wide end)`.

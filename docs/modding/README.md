@@ -320,7 +320,17 @@ fight only if there is no species underneath it or that one flies wide as well. 
   16777216, `radius` -262144 to 262144, `want_yaw`, `want_pitch`, `turn_rate` -32768 to 32767, `timer`, `cooldown`
   and `step` any 32-bit number. A write out of range raises an error that names the field.
 - `heading`, `pitch` and `roll` are read from the attitude as 65536 to a turn; writing one sets the attitude from the
-  three angles and stops any spin a bump gave the ship.
+  three angles and stops any spin a bump gave the ship. Writing back an angle that was read snaps the attitude to 16
+  bits and stops that spin too. Writing `x`, `y` or `z` in whole units drops the fine fraction of the place (`x_fine`
+  keeps it).
+- The attitude can point anywhere, so a body that turns is given its three angles again after every frame in which it
+  turns: `pitch` is read from -16384 to 16384 (49152 to 65535 and 0 to 16384), and a body that has gone past the
+  vertical reads its `heading` and `roll` half a turn (32768) on. A script that writes `s.pitch = s.pitch + 4096` to
+  a ship that turns will not go over the top; turn such ships with `want_yaw`, `want_pitch` and `turn_rate`. A body
+  that does not turn in a frame reads back the three angles that were written.
+- `fight.wide` is true. The flat world's `fight` has no such name and raises an error, so a script that serves both
+  worlds asks with `pcall`: `local ok, wide = pcall(function() return fight.wide end)` is `true, true` in a wide
+  fight and `false, <error>` in a flat one.
 - `fight.allocate()` gives -1 when the table is full; `fight.flee` and `fight.retarget_nearest` take 32-bit gaps;
   `fight.paths_cross(i, j)` says whether the boxes around their paths of the frame (each widened by the sphere
   around the ship's hull) overlap; `fight.gap_to_player(i)` is exact.
@@ -331,7 +341,7 @@ An object also has:
 |---|---|
 | `x_fine`, `y_fine`, `z_fine` | the place in fine units, 256 to a whole unit (-1073741824 to 1073741823) |
 | `vx`, `vy`, `vz` | the drift: velocity apart from the nose's, fine units a frame (-16777216 to 16777216); a bump changes it, thrust cancels it |
-| `want_speed`, `accel` | the speed the ship chases, by `accel` a frame (0 to 1048576); an `accel` of 0 leaves `speed` as set |
+| `want_speed`, `accel` | the speed the ship chases (-1048576 to 1048576), by `accel` a frame (0 to 1048576); an `accel` of 0 leaves `speed` as set |
 | `mass` | 0 to 65535; 0 takes the hull's |
 | `bank_gain`, `bank_limit`, `bank` | the ship rolls into its turns: toward `bank_gain` times the yaw turned in a frame, held to `bank_limit`; `bank` is the roll it has banked now (each -32768 to 32767) |
 
@@ -340,6 +350,7 @@ and `fight` also has:
 | Name | What it is |
 |---|---|
 | `fight.impact(i)` | nil, or what the last bump did to `i`: `strength` (0 to 255), `frames` since, `scrape`, `damaging`, `other` (what struck it, -1: nothing), `nx`, `ny`, `nz` (the way it was pushed, 65536 to a whole length) |
+| `fight.wide` | true (the flat world's `fight` has no such name) |
 | `fight.distance(i, j)` | the distance between their centres in whole units, exact |
 | `fight.closing(i, j)` | how fast they are coming together, in speed units; negative while they draw apart |
 

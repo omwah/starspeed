@@ -25,6 +25,7 @@
 #include <memory>
 #include <regex>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -564,6 +565,83 @@ TEST_F(lua_wide, keep_fight_for_the_call_and_put_back_the_flat_world_after_a_wid
         << log_[2];
 }
 
+TEST_F(lua_wide, a_fight_kept_from_a_wide_call_is_no_fight_in_the_next_call_of_another_species) {
+    ASSERT_TRUE(load_one(R"(
+        local kept
+        starspeed.species(2, {think = function(base, i) kept = fight end})
+        starspeed.species(3, {think = function(base, i)
+            print(pcall(function() return kept.size end))
+            print(pcall(function() return kept.count end))
+            print(pcall(function() return kept.object(0).x end))
+        end}))"));
+    auto w = world_with_a_ship();
+    combat::world flat{combat::environment{}};
+    species(2)->think_wide(*w, 2, {});
+    // (The wide fight is still there: a binding that did not put its fight back would read it.)
+    species(3)->think(flat, 2, {});
+    ASSERT_EQ(log_.size(), 3u);
+    for (const auto& line : log_) {
+        EXPECT_EQ(line.rfind("false\t", 0), 0u) << line;
+        EXPECT_NE(line.find("'fight' is for the call it was given to"), std::string::npos) << line;
+    }
+    // The same in a wide call of the other species.
+    log_.clear();
+    species(3)->think_wide(*w, 2, {});
+    ASSERT_EQ(log_.size(), 3u);
+    for (const auto& line : log_)
+        EXPECT_EQ(line.rfind("false\t", 0), 0u) << line;
+}
+
+TEST_F(lua_wide,
+       two_paths_cross_when_the_bodies_come_near_in_the_frame_and_not_when_they_stay_far) {
+    auto w = world_with_a_ship(); // (body 2, 3000 units ahead of the tug, shape of model 0x102)
+    const auto put = [&](int index, wide::vec from, wide::vec to) {
+        auto& o = w->bodies[static_cast<std::size_t>(index)];
+        o.previous = from, o.at = to;
+    };
+    const auto units = [](int x, int y, int z) { return wide::vec{x * 256, y * 256, z * 256}; };
+    const auto crossing = [&] { return starspeed::games::script::wide_paths_cross(*w, 0, 2); };
+    // Near: a hundred units apart, still.
+    put(0, units(0, 0, 0), units(0, 0, 0));
+    put(2, units(100, 0, 0), units(100, 0, 0));
+    EXPECT_TRUE(crossing());
+    EXPECT_TRUE(starspeed::games::script::wide_paths_cross(*w, 2, 0)) << "the same either way";
+    // Far: a hundred thousand units apart, still, on each axis in turn.
+    for (int axis = 0; axis < 3; ++axis) {
+        wide::vec far = {};
+        (axis == 0 ? far.x : axis == 1 ? far.y : far.z) = 100000 * 256;
+        put(2, far, far);
+        EXPECT_FALSE(crossing()) << axis;
+    }
+    // A thin pass: the one that moves a whole sky in a frame, starting and ending far from the
+    // other, goes through it.
+    put(0, units(-30000, 0, 0), units(30000, 0, 0));
+    put(2, units(0, 0, 0), units(0, 0, 0));
+    EXPECT_TRUE(crossing());
+    // ... and the same pass a long way to the side does not.
+    put(2, units(0, 20000, 0), units(0, 20000, 0));
+    EXPECT_FALSE(crossing());
+    // Near at the start of the frame only (the other has moved off) still counts as crossing: it
+    // is the boxes of the whole path.
+    put(0, units(0, 0, 0), units(0, 0, 0));
+    put(2, units(50, 0, 0), units(50000, 0, 0));
+    EXPECT_TRUE(crossing());
+}
+
+TEST_F(lua_wide, tell_a_script_which_world_it_is_in_by_a_name_only_the_wide_fight_has) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {think = function(base, i)
+        print(pcall(function() return fight.wide end))
+    end}))"));
+    auto w = world_with_a_ship();
+    combat::world flat{combat::environment{}};
+    species(2)->think_wide(*w, 2, {});
+    species(2)->think(flat, 2, {});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_EQ(log_[0], "true\ttrue");
+    EXPECT_EQ(log_[1].rfind("false\t", 0), 0u) << log_[1];
+    EXPECT_NE(log_[1].find("'fight' has no 'wide'"), std::string::npos) << log_[1];
+}
+
 TEST_F(lua_wide, say_so_when_a_wide_only_function_kept_from_a_wide_call_is_used_in_a_flat_one) {
     ASSERT_TRUE(load_one(R"(
         local kept
@@ -579,6 +657,63 @@ TEST_F(lua_wide, say_so_when_a_wide_only_function_kept_from_a_wide_call_is_used_
     EXPECT_EQ(log_[0].rfind("true\t", 0), 0u) << log_[0];
     EXPECT_EQ(log_[1].rfind("false\t", 0), 0u) << log_[1];
     EXPECT_NE(log_[1].find("only in a wide fight"), std::string::npos) << log_[1];
+}
+
+namespace {
+/// The mod of the two bodies written past vertical: ship 2 only has its attitude written and is
+/// never asked to turn; ship 3 is written the same and turns toward a heading it is asked for.
+const char* const past_vertical_mod = R"(starspeed.species(2, {
+    spawn = function(base, level)
+        for k = 0, 1 do
+            local n = fight.allocate()
+            local s = fight.object(n)
+            s.category, s.owner, s.model = 5, 2, 0x100
+            s.x, s.y, s.z = k * 4000, 9000, 0
+            s.hull, s.radius, s.turn_rate = 20000, 50, 4000
+            s.heading, s.pitch, s.roll = 0x1000, 0x5000, 0x0200
+        end
+    end,
+    think = function(base, i)
+        local s = fight.object(i)
+        if s.category ~= 5 then return end
+        if i == 3 then s.want_yaw = 100 end
+        print(i, s.heading, s.pitch, s.roll)
+    end,
+}))";
+} // namespace
+
+TEST_F(lua_wide,
+       a_written_attitude_is_read_back_while_the_body_does_not_turn_and_re_derived_when_it_does) {
+    ASSERT_TRUE(load_one(past_vertical_mod));
+    const auto made = species(2);
+    ASSERT_TRUE(made);
+    wide::wide_world w(rig_.env, combat::fight_world{});
+    w.begin(combat::fight_setup{}, made.get());
+    for (int f = 0; f < 3; ++f)
+        w.step(combat::frame_input{}, made.get());
+    // (Each frame's think of ship 2, then of ship 3.)
+    ASSERT_GE(log_.size(), 6u);
+    // Ship 2 turned never: the triple written is the triple read, frame after frame, past 0x4000.
+    for (std::size_t f = 0; f < 3; ++f)
+        EXPECT_EQ(log_[f * 2], "2\t4096\t20480\t512") << f;
+    // Ship 3 was asked to turn: its attitude is given again as the world reports an attitude, with
+    // the pitch within a quarter turn of level and the heading and roll half a turn on.
+    const auto triple = [&](std::size_t at) {
+        std::vector<int> v;
+        std::istringstream in(log_[at]);
+        for (int n; in >> n;)
+            v.push_back(n);
+        return v;
+    };
+    const auto first = triple(1), last = triple(5);
+    ASSERT_EQ(first.size(), 4u);
+    ASSERT_EQ(last.size(), 4u);
+    const auto away = [](int a, int b) { return std::min((a - b) & 0xFFFF, (b - a) & 0xFFFF); };
+    EXPECT_EQ(first, (std::vector<int>{3, 0x1000, 0x5000, 0x0200})) << "read where it was written";
+    EXPECT_TRUE(last[2] <= 0x4000 || last[2] >= 0xC000)
+        << "pitch reads within a quarter turn of level";
+    EXPECT_LT(away(last[1], 0x1000 + 0x8000), 400) << "the heading is half a turn on";
+    EXPECT_LT(away(last[3], 0x0200 + 0x8000), 400) << "so is the roll";
 }
 
 TEST(lua_wide_guide, lists_every_name_only_a_wide_fight_has) {

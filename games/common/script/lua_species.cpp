@@ -369,6 +369,9 @@ int wide_sound(lua_State* s, const std::weak_ptr<binding>& weak, int) {
     return 0;
 }
 
+/// The one value only a wide fight's `fight` has: true.
+constexpr const char* wide_flag_name = "wide";
+
 /// The functions only a wide fight has.
 const fight_function wide_only_functions[] = {
     {"impact", nullptr,
@@ -618,6 +621,12 @@ void binding::make(const std::shared_ptr<binding>& self) {
         }
         const auto& w = wide_of(s, weak);
         const char* const name = luaL_checkstring(s, 2);
+        // (`fight.wide` is how a script that serves both worlds finds out which it is in: it is
+        // true here and is no name of the flat world's `fight`, which refuses it.)
+        if (std::strcmp(name, wide_flag_name) == 0) {
+            lua_pushboolean(s, 1);
+            return 1;
+        }
         for (const auto& value : fight_values)
             if (std::strcmp(name, value.name) == 0) {
                 lua_pushinteger(s, value.of_wide(w));
@@ -910,6 +919,7 @@ std::vector<std::string_view> wide_fight_names() {
     std::vector<std::string_view> names;
     for (const auto& function : wide_only_functions)
         names.push_back(function.name);
+    names.push_back(wide_flag_name);
     return names;
 }
 
