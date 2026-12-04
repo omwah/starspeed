@@ -231,6 +231,26 @@ void wide_world::to_origin(int index) {
     o.spin = {};
     o.speed = 0;
     o.set_angles(0, 0, 0);
+    // A hull may lie across the origin: the body is moved out of it along the axis of the least
+    // overlap (the deepest overlap first, a few steps at most), so that it does not start inside
+    // it.
+    for (int step = 0; step < 8; ++step) {
+        overlap deepest;
+        for (int i = 0; i < count; ++i) {
+            if (i == index || !may_touch(index, i))
+                continue;
+            const auto t =
+                touch(shape_of_body(index), pose_of(index), shape_of_body(i), pose_of(i));
+            if (t.hit && (!deepest.hit || t.depth > deepest.depth))
+                deepest = t;
+        }
+        if (!deepest.hit)
+            break;
+        const i64 out = deepest.depth + 1;
+        const vec64 away{mul30(deepest.normal.x, out), mul30(deepest.normal.y, out),
+                         mul30(deepest.normal.z, out)};
+        o.at = o.previous = held_in_world(plus(widen(o.at), away));
+    }
 }
 
 // ---- looking ---------------------------------------------------------------------------------

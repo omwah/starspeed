@@ -190,7 +190,9 @@ ss.species_maker("ebb_hammers", {
       if a.gap > 1400 then
         s.speed = rush(s, a.gap, 450)
       else
-        -- In formation: the hammer's heading and speed.
+        -- In formation: the hammer's heading and speed. (A heading is read from the attitude as an angle, and a ship
+        -- pitched past straight up or down reads it half a turn round: a spark would then turn about. The hammer and its
+        -- sparks fly near level, as they face a tug that is near their own plane, so it is left so.)
         local head = fight.object(hammers.leader)
         s.speed = head.speed
         s.want_yaw = wrap(head.heading - s.heading)

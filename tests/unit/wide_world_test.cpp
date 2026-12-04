@@ -506,6 +506,42 @@ TEST(wide_world, a_body_that_cannot_thrust_loses_its_drift_by_the_unpowered_deca
     EXPECT_EQ(w2->bodies[0].drift.y, -800);
 }
 
+TEST(wide_world, going_to_the_origin_does_not_leave_the_tug_inside_a_ship_that_lies_there) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    auto& tug = w->bodies[0];
+    // Nothing at the origin: the tug goes exactly there.
+    tug.at = tug.previous = {0, 5000 * 256, 0};
+    tug.drift = {300, 0, 0};
+    w->to_origin(0);
+    EXPECT_EQ(tug.at, wide::vec{});
+    EXPECT_EQ(tug.drift, wide::vec{});
+    // A long ship lies across the origin (its hull 300 thick, 1600 long, along y): the tug is put
+    // beside it, just clear, moved along one axis.
+    const int ship = ship_at(*w, 0, 40, 0, 0);
+    tug.at = tug.previous = {};
+    ASSERT_TRUE(
+        wide::touch(w->shape_of_body(0), w->pose_of(0), w->shape_of_body(ship), w->pose_of(ship))
+            .hit)
+        << "the ship lies across the origin";
+    tug.at = tug.previous = {0, 5000 * 256, 0};
+    w->to_origin(0);
+    EXPECT_FALSE(
+        wide::touch(w->shape_of_body(0), w->pose_of(0), w->shape_of_body(ship), w->pose_of(ship))
+            .hit)
+        << "the tug is clear of the ship";
+    const int moved_axes = (tug.at.x != 0) + (tug.at.y != 0) + (tug.at.z != 0);
+    EXPECT_EQ(moved_axes, 1) << "along one axis";
+    const i64 moved = wide::length({tug.at.x, tug.at.y, tug.at.z}) / 256;
+    EXPECT_LT(moved, 1000) << "units: a small move, just out of the hull";
+    EXPECT_EQ(tug.previous, tug.at);
+    // And the same every time.
+    const auto first = tug.at;
+    tug.at = tug.previous = {7000 * 256, 0, 0};
+    w->to_origin(0);
+    EXPECT_EQ(tug.at, first);
+}
+
 TEST(wide_world, a_head_on_ram_throws_the_tug_back_and_slows_the_hammer) {
     rig r(toy_lists());
     auto w = make_world(r);
@@ -1443,9 +1479,11 @@ TEST(wide_world, a_touch_at_a_crawl_leaves_the_windows_cost_for_a_hard_ram_that_
     // A second hard ram in the same window then costs nothing more.
     w->events.clear();
     const i64 bumps_before = w->bumps;
-    w->to_origin(0); // (the tug was thrown ahead by the ram)
+    // (The tug was thrown ahead by the ram; the ship is taken off it before the tug goes back to
+    // the origin, where it would otherwise be put beside the ship.)
     w->bodies[2].drift = {};
     aim_along(*w, 2, {0, 2200 * 256, 0}, {0, 0, 0}, 740);
+    w->to_origin(0);
     w->bodies[2].want_speed = 740;
     int again = 0;
     for (int f = 0; f < 20; ++f) {

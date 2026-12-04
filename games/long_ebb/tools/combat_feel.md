@@ -83,7 +83,8 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   28 m/s one in under six. A tug with engines keeps its true inertia.
 - A ram costs `damage_ref` 80 (two parts) at a closing speed of 740 (67 metres a second) between the tug and a hammer,
   with the square of the speed and in proportion to the two masses' reduced mass, at most 120, nothing below 220 (20 m/s);
-  one costly ram a pair in `bump_rest_frames` 30.
+  one costly ram a pair in `bump_rest_frames` 30. (`rules/fight.json` has a `bump_rest_frames` of its own, the original
+  world's, which a wide fight does not read; it is 30 too, so that the two files agree.)
 
 What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 75 m/s, 20
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 83 percent of the tug's way along its path;

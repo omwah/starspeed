@@ -44,7 +44,7 @@
  "bump_full_speed": 150,
  "bump_keep_percent": 25,
  "bump_rebound": 600,
- "bump_rest_frames": 20,
+ "bump_rest_frames": 30,
  "bump_push_other": 1500,
  "launch_grace_frames": 60,
  "player_struck_radius": 320,

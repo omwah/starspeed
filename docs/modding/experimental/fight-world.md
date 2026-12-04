@@ -153,7 +153,8 @@ true inertia to every ship that can thrust. 0 (the default) leaves it like any o
 The picture is the same cockpit: the radar, the sights, the target's display and its bracket are drawn from the bodies'
 exact places, and a thing is drawn however far off it is. A craft that has pitched over backwards is looked out of the
 right way up. The player's turret is flown as in the original games. The cabin eye the layout gives is where the view,
-the sights and the gun go from.
+the sights and the gun go from. The key that brings what is flown back to the origin (Home) puts it there level, still
+and with no drift; if a hull lies across the origin, it is put just clear of that hull instead, moved along one axis.
 
 ## What a script sees
 
