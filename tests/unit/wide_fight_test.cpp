@@ -1,9 +1,6 @@
 // The wide fight behind the interface and what is seen of it: the table read as copies, the camera
 // from the attitude, the things in view at any distance, the beams, and a fight run through
 // `fight_sim` alone.
-//
-// Tests that need the wide world's own rules (a frame, the species' set-up) are skipped while the
-// world has none (`rules_written`); the others work on the table itself.
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
 #include "games/common/screens/fight_view_wide.h"
@@ -114,13 +111,6 @@ void place(wide_fight& f, int index, std::int32_t x, std::int32_t y, std::int32_
     w.count = std::max(w.count, index + 1);
 }
 
-/// Whether the world makes bodies of the species' set-up (it does not while it is only declared).
-bool rules_written(rig& r, const toy_species& toy) {
-    wide_fight probe(r.env(), {});
-    probe.begin({}, &toy);
-    return probe.count() > 2;
-}
-
 fight_setup practice_setup() {
     fight_setup s;
     s.level = 1;
@@ -227,6 +217,22 @@ TEST(wide_fight, the_table_is_read_as_copies_with_16_bit_angles_and_whole_units)
     EXPECT_EQ(f.capacity(), f.world_ref().capacity());
 }
 
+TEST(wide_fight, the_offset_from_the_eye_to_a_ship_at_the_far_end_of_the_world_does_not_wrap) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 0, 0, 0);
+    // The ship's place is 1.5 * 2^30 fine units out one way and the eye's the other: further apart
+    // than 32 bits can say.
+    f.world_ref().bodies[0].at = {-1'600'000'000, 0, 0};
+    f.world_ref().bodies[2].at = {1'600'000'000, 0, 0};
+    EXPECT_EQ(f.from_eye(0, 2)[0], 3'200'000'000ll / fine > 0x7FFFFFFF
+                                       ? 0x7FFFFFFF
+                                       : static_cast<int>(3'200'000'000ll / fine));
+    EXPECT_GT(f.from_eye(0, 2)[0], 0);
+    EXPECT_EQ(f.from_eye(0, 0)[0], 0);
+    EXPECT_LT(f.from_eye(2, 0)[0], 0);
+}
+
 TEST(wide_fight, speeds_are_not_cut_to_16_bits_and_the_viewpoint_goes_where_it_is_sent) {
     rig r;
     wide_fight f(r.env(), {});
@@ -315,8 +321,13 @@ TEST(wide_fight, ships_as_far_as_each_other_keep_the_tables_order_and_the_flash_
         return *std::find_if(v.begin(), v.end(),
                              [index](const screens::seen_wide& s) { return s.index == index; });
     };
-    EXPECT_NE(find(tipped, 2).orientation, find(level, 2).orientation);
     EXPECT_EQ(find(tipped, 5).orientation, find(level, 5).orientation);
+    // Tipped is a pitch of the ship about its own right axis (nose down by that much), not a roll
+    // or a turn of the world.
+    const auto nose_down = wide::turned(w.bodies[2].facing, 0, 0x0400u << 16, 0);
+    EXPECT_EQ(find(tipped, 2).orientation, orientation_of(nose_down));
+    const auto rolled = wide::turned(w.bodies[2].facing, 0, 0, 0x0400u << 16);
+    EXPECT_NE(find(tipped, 2).orientation, orientation_of(rolled));
 }
 
 TEST(wide_fight, an_explosion_seen_from_far_is_drawn_as_if_the_scene_were_smaller) {
@@ -391,6 +402,8 @@ TEST(wide_fight, the_target_is_shown_four_radii_away_whatever_its_size) {
     const auto big = screens::show_target_wide(f, 2, 0);
     EXPECT_LT(big.y, small.y);
     EXPECT_LT(big.z, small.z);
+    EXPECT_EQ(big.y, -32768) << "held at the end of the 16-bit numbers, not wrapped";
+    EXPECT_EQ(big.z, -32768);
     // A carrier keeps its side to the eye.
     b.category = 6;
     EXPECT_EQ(screens::show_target_wide(f, 2, 0x1234).heading, 0x8000);
@@ -432,17 +445,50 @@ TEST(wide_fight, a_turn_of_the_controls_goes_the_way_flight_turn_goes) {
     roll.roll = 0x100;
     flight::turn(a, r.math, roll);
     EXPECT_EQ(static_cast<std::int16_t>(a.roll), -0x100);
-    // The wide fight takes the same rates and hands the world the roll's other sign (the world's
-    // positive roll lowers the right side, as the roll angle does).
-    wide_fight f(r.env(), {});
-    EXPECT_NO_THROW(f.steer_flown(roll));
+}
+
+TEST(wide_fight, a_turn_of_the_controls_turns_the_craft_as_flight_turn_turns_it) {
+    rig r;
+    // Yaw, pitch and roll, each one way and the other, from three attitudes (not a heading of
+    // 0xC000, where `flight::turn` itself flips): the craft the wide world turns ends where the
+    // original's turn leaves it, so that a sign turned about anywhere fails here.
+    const std::vector<pose_angles> from = {
+        {0x1234, 0x0A00, 0x0500}, {0x5000, 0xFA00, 0x1000}, {0x9ABC, 0x0400, 0xF000}};
+    constexpr int amount = 0x180;
+    for (const auto& p : from)
+        for (int axis = 0; axis < 3; ++axis)
+            for (const int sign : {1, -1}) {
+                flight::turn_rates rates;
+                const auto asked = static_cast<std::uint16_t>(sign * amount);
+                (axis == 0 ? rates.yaw : axis == 1 ? rates.pitch : rates.roll) = asked;
+                flight::attitude a;
+                a.heading = p.heading, a.pitch = p.pitch, a.roll = p.roll;
+                a.orientation = flight::matrix_from_angles(r.math, p.heading, p.pitch, p.roll);
+                const auto before = a.orientation;
+                flight::turn(a, r.math, rates);
+
+                wide_fight f(r.env(), {});
+                f.begin({}, nullptr);
+                f.face(0, p.heading, p.pitch, p.roll);
+                const auto start = f.look(0).orientation;
+                f.steer_flown(rates);
+                f.step({}, nullptr);
+                const auto end = f.look(0).orientation;
+                // (What the turn changed, which leaves out most of how far the original's sine
+                // table is from the true rotation: what is left is a few units of Q15, 8 at most,
+                // against the thousand a turned sign would make.)
+                int worst = 0;
+                for (std::size_t i = 0; i < 9; ++i)
+                    worst = std::max(
+                        worst, std::abs((end[i] - start[i]) - (a.orientation[i] - before[i])));
+                EXPECT_LE(worst, 8) << "axis " << axis << " sign " << sign << " from " << p.heading
+                                    << " " << p.pitch << " " << p.roll;
+            }
 }
 
 TEST(wide_fight, a_wide_fight_runs_through_the_interface_alone_and_is_the_same_every_time) {
     rig r;
     const toy_species toy;
-    if (!rules_written(r, toy))
-        GTEST_SKIP() << "the wide world has no rules written yet";
     const auto run = [&](int frames) {
         rig fresh;
         std::unique_ptr<fight_sim> sim = std::make_unique<wide_fight>(fresh.env(), fight_world{});
@@ -479,8 +525,6 @@ TEST(wide_fight, a_wide_fight_runs_through_the_interface_alone_and_is_the_same_e
 TEST(wide_fight, a_copy_taken_in_the_middle_of_a_wide_fight_stays_where_it_was) {
     rig r;
     const toy_species toy;
-    if (!rules_written(r, toy))
-        GTEST_SKIP() << "the wide world has no rules written yet";
     wide_fight sim(r.env(), {});
     sim.begin(practice_setup(), &toy);
     frame_input in;

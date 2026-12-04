@@ -1677,3 +1677,149 @@ TEST(wide_world, the_units_moved_a_frame_add_up_to_the_units_travelled_for_a_slo
     EXPECT_NEAR(static_cast<double>(total[1]), -10.0, 1.0);
     EXPECT_EQ(total[2], 0);
 }
+
+// ---- what is felt, what is seen of a hit, what is refused ------------------------------------
+
+namespace {
+/// What a hit of `damage` from the direction `from` does to the player's ship, in points of
+/// damage (what is kept by the ship and what has already made the panels break).
+int hurt_by(wide::wide_world& w, int damage, int from) {
+    w.bodies[0].damage_taken = 0;
+    w.events.clear();
+    w.hit_player(damage, from);
+    int panels = 0;
+    for (const auto& e : w.events)
+        panels += e.what == event::kind::player_hit ? e.value : 0;
+    return w.bodies[0].damage_taken + panels * w.damage_unit;
+}
+} // namespace
+
+TEST(wide_world, the_shield_of_the_side_that_is_struck_is_the_one_that_holds) {
+    rig r(toy_lists());
+    // Shields that always hold on one side and never on the other: a hit on the front does what
+    // the front's shield says, a hit from behind what the back's does.
+    for (const bool front_holds : {true, false}) {
+        auto w = make_world(r);
+        w->shield_front = front_holds ? 8 : 0;
+        w->shield_back = front_holds ? 0 : 8;
+        EXPECT_EQ(hurt_by(*w, 100, 0), front_holds ? 0 : 100) << "from ahead";
+        // (Dead astern, -0x8000, counts as ahead as the original takes it: 0x6000 is behind.)
+        EXPECT_EQ(hurt_by(*w, 100, 0x6000), front_holds ? 100 : 0) << "from behind";
+        EXPECT_EQ(hurt_by(*w, 100, -0x6000), front_holds ? 100 : 0) << "from behind, the left";
+    }
+}
+
+TEST(wide_world,
+     a_shot_that_strikes_the_ship_from_ahead_meets_the_front_shield_and_from_behind_the_back) {
+    rig r(long_ebb_lists());
+    for (const int side : {1, -1}) {
+        auto w = make_world(r);
+        w->shield_front = 8; // holds against everything
+        w->shield_back = 0;
+        const int s = w->allocate();
+        auto& shot = w->bodies[static_cast<std::size_t>(s)];
+        shot.set_state(0x201);
+        shot.model = 3;
+        shot.radius = 4;
+        shot.damage_dealt = 100;
+        shot.timer = 5;
+        // Inside the hull, ahead or astern of the middle and a little to the side (dead astern
+        // counts as ahead, as the original takes it): struck at once.
+        shot.at = shot.previous = {100 * 256, side * 200 * 256, 0};
+        w->shot_step(s);
+        bool struck = false;
+        for (const auto& e : w->events)
+            struck = struck || e.what == event::kind::player_struck;
+        EXPECT_TRUE(struck) << side;
+        int panels = 0;
+        for (const auto& e : w->events)
+            panels += e.what == event::kind::player_hit ? e.value : 0;
+        EXPECT_EQ(w->bodies[0].damage_taken + panels * w->damage_unit, side > 0 ? 0 : 100)
+            << (side > 0 ? "from ahead the front shield holds" : "from behind it does not");
+    }
+}
+
+TEST(wide_world, a_destroyed_ships_explosion_is_as_big_as_the_ship) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    const int n = ship_at(*w, 0, 0, 1000, 0);
+    const int radius = w->bodies[static_cast<std::size_t>(n)].radius;
+    ASSERT_GT(radius, 0);
+    w->explode(n);
+    bool found = false;
+    for (const auto& o : w->bodies)
+        if (o.state() == 0x8000) {
+            found = true;
+            EXPECT_EQ(o.radius, radius);
+        }
+    EXPECT_TRUE(found);
+}
+
+TEST(wide_world, a_refused_launch_still_takes_a_place_in_the_table_as_the_original_does) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    for (int i = 0; i < 4; ++i)
+        ASSERT_GT(w->launch_missile(0, -1), 1);
+    const int before = w->count;
+    EXPECT_EQ(w->launch_missile(0, -1), -1);
+    EXPECT_EQ(w->count, before + 1) << "the place was taken before the cap was looked at";
+}
+
+TEST(wide_world, the_sights_look_from_the_eye_not_from_the_ships_centre) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->eye_offset = {2000, 0, 0}; // the eye is two thousand units to the right of the centre
+    // A ship dead ahead of the eye (and 34 degrees to the right of the centre) and one dead
+    // ahead of the centre (and 34 degrees to the left of the eye): the sights hold the first.
+    const int by_eye = ship_at(*w, 2, 2000, 3000, 0);
+    const int by_centre = ship_at(*w, 2, 0, 2500, 0);
+    const auto seen = w->in_sight(0);
+    EXPECT_EQ(seen.index, by_eye);
+    (void)by_centre;
+}
+
+TEST(wide_world, a_ram_head_on_is_felt_as_damage_and_a_slide_as_a_scrape_and_the_bits_say_so) {
+    rig r(toy_lists());
+    // A hard ram head on: it costs, it does not scrape.
+    {
+        auto w = make_world(r);
+        w->shield_front = 0, w->shield_back = 0;
+        ram_the_tug(*w, 740);
+        bool damaging = false, scraping = false;
+        for (int f = 0; f < 60; ++f) {
+            w->events.clear();
+            frame(*w);
+            for (const auto& e : w->events)
+                if (e.what == event::kind::impact) {
+                    damaging = damaging || (e.value & 0x200);
+                    scraping = scraping || (e.value & 0x100);
+                }
+        }
+        EXPECT_TRUE(damaging);
+        EXPECT_FALSE(scraping);
+    }
+    // A slow slide along the hull: it scrapes, it costs nothing.
+    {
+        auto w = make_world(r);
+        w->bodies[0].at = {0, 0, 0};
+        const int ship = ship_at(*w, 2, 0, 0, 0);
+        auto& o = w->bodies[static_cast<std::size_t>(ship)];
+        o.mass = 3200;
+        // Out to the right of the hull, going along it and a little toward it.
+        o.set_angles(wide::atan2_turn(200, -100), 0, 0);
+        o.speed = o.want_speed = 224;
+        o.at = o.previous = {400 * 256, -300 * 256, 0};
+        bool damaging = false, scraping = false;
+        for (int f = 0; f < 40; ++f) {
+            w->events.clear();
+            frame(*w);
+            for (const auto& e : w->events)
+                if (e.what == event::kind::impact) {
+                    damaging = damaging || (e.value & 0x200);
+                    scraping = scraping || (e.value & 0x100);
+                }
+        }
+        EXPECT_TRUE(scraping);
+        EXPECT_FALSE(damaging);
+    }
+}

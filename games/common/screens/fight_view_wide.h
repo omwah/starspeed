@@ -30,6 +30,11 @@ struct seen_wide {
 /// `look_from`, this is a frame passing for what is seen: the flashes of things struck run down
 /// and the explosions go on to their next picture. `lit` is whether the last thing drawn before
 /// was lit.
+///
+/// A ship of the `tipped` owner is drawn nose down by `tipped.pitch`, a turn of the ship about its
+/// own right axis made after its attitude (the tip follows the ship's roll). A view that adds the
+/// tip to the pitch angle before the attitude is made tips about another axis when the ship is
+/// rolled (they are the same for a ship that is not).
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
                                       tipped_ships tipped = {});
 
@@ -47,7 +52,9 @@ std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight
 beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
                           int from, int max_x, int max_y, const std::function<int(int)>& chance);
 
-/// The chosen target as the cockpit's display shows it (see `show_target`).
+/// The chosen target as the cockpit's display shows it (see `show_target`). The display stands four
+/// radii away: the numbers of its place are 16 bits, so a body of radius over 8191 is shown as far
+/// as they reach (-32768), not wrapped round to somewhere near.
 shown_target show_target_wide(combat::wide_fight& fight, int target, std::uint16_t spin);
 
 } // namespace starspeed::games::screens

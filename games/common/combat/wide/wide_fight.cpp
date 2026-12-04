@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 
 namespace starspeed::games::combat {
@@ -18,9 +20,12 @@ std::int16_t at_of(const wide::mat& m, int row, int column) {
     return q15_of(m[static_cast<std::size_t>(3 * row + column)]);
 }
 
-/// A place in fine units as whole units, rounded down.
-std::int32_t whole(std::int32_t fine) {
-    return fine >> 8;
+/// A length in fine units as whole units, rounded down (held to what 32 bits take, which the
+/// world's places never reach: they are held to 1.5 times 2^30 fine units).
+std::int32_t whole(std::int64_t fine) {
+    return static_cast<std::int32_t>(
+        std::clamp<std::int64_t>(fine >> 8, std::numeric_limits<std::int32_t>::min(),
+                                 std::numeric_limits<std::int32_t>::max()));
 }
 
 /// A turn rate (an unsigned 16-bit word that is a signed number) as a signed whole number.
@@ -176,8 +181,12 @@ flight::matrix wide_fight::projection(int eye) const {
 std::array<std::int32_t, 3> wide_fight::from_eye(int eye, int to) const {
     const auto from = w_.eye_at(eye);
     const auto& at = body_at(w_, to).at;
-    // (Differences of two places fit 32 bits: the world is held to +-2^30.)
-    return {whole(at.x - from.x), whole(at.y - from.y), whole(at.z - from.z)};
+    // (The difference of two places is worked out in 64 bits: two places at opposite ends of the
+    // world are further apart than 32 bits of fine units.)
+    const auto between = [](std::int32_t to, std::int32_t of) {
+        return whole(static_cast<std::int64_t>(to) - of);
+    };
+    return {between(at.x, from.x), between(at.y, from.y), between(at.z, from.z)};
 }
 
 } // namespace starspeed::games::combat
