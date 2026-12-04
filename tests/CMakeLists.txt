@@ -41,7 +41,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage
 target_sources(starspeed_unit_tests PRIVATE unit/wide_world_test.cpp) # the wide world: bodies, motion, inertia, bumps, shots and the rules of a fight
 target_sources(starspeed_unit_tests PRIVATE unit/wide_fight_test.cpp) # the wide fight behind the interface and what is seen of it
-target_sources(starspeed_unit_tests PRIVATE unit/fight_world_test.cpp) # the flag that puts fights in the wide world: its file, its refusals, and a headless fight in each world
+target_sources(starspeed_unit_tests PRIVATE unit/fight_world_test.cpp unit/fight_world_screen_test.cpp) # the flag that puts fights in the wide world: its file, its refusals, and a headless fight in each world
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pins_test.cpp) # its fights flown with a fixed script, their objects and pictures hashed
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)

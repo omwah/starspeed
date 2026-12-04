@@ -9,6 +9,7 @@
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_outcome.h"
 #include "games/common/combat/fight_sim.h"
+#include "games/common/combat/fight_world.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
@@ -25,6 +26,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
+#include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
@@ -562,6 +564,10 @@ constexpr std::string_view detail_name(int detail) {
     return detail >= 3 ? "Full" : detail == 2 ? "Still Target" : "Simple Ships";
 }
 
+/// How many ticks of the game's clock a frame of a fight takes (never fewer than 4, as the
+/// original's never is).
+inline constexpr int combat_ticks_per_frame = 4;
+
 class combat_screen final : public screen {
 public:
     std::string_view name() const override { return practice_ ? "practice_fight" : "cockpit"; }
@@ -600,6 +606,9 @@ public:
         combat::fight_options options; ///< the rules turned on or off
         combat::fight_numbers numbers; ///< the numbers the fight is made of
         combat::fight_shape shape;     ///< the size of the table of objects
+        /// Which world the fight is flown in (the original games' unless the game says wide) and
+        /// the wide world's numbers.
+        combat::fight_world world_numbers;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
         /// The number of the fight's system among its cluster's.
@@ -871,6 +880,8 @@ private:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
     void fade_enemy_colours();
     void frame();
+    /// The movement of what is flown (the speed toward the throttle, the heading from the turns).
+    void move_flown();
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);
     screen_action step(screen_context& ctx);
@@ -898,6 +909,7 @@ private:
     struct view_of_frame {
         int eye = -1;
         std::vector<seen_object> seen;
+        std::vector<seen_wide> wide_seen; ///< what a wide fight shows (`seen` is then empty)
         std::vector<beam_shape> beams;
         bool glare = false; ///< a ray did its harm: the whole view flares
         std::optional<beam_shape> ray;
@@ -1081,10 +1093,28 @@ private:
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
     controls::flight_situation situation() const {
+        if (sim_->wide())
+            return situation_wide();
         return {dos_world().viewpoint, assets_.airplane_control && *assets_.airplane_control,
                 dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].turn_rate,
                 dos_world().held};
     }
+    // The twins of what reads the original games' world, for a fight in the wide one (in
+    // `combat_screen_wide.cpp`).
+    controls::flight_situation situation_wide() const;
+    void steer_wide();
+    void move_flown_wide();
+    void move_dust_wide(bool glide);
+    view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays);
+    void draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
+                                const flight::attitude& look, const space3d::view_window& window);
+    void draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye);
+    void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
+    void draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left, int top, int w,
+                       int h, int focal);
+    /// The chosen target as the display shows it; `settled` says the fight itself may change doing
+    /// so (otherwise a copy of it does).
+    shown_target shown_target_wide(bool settled);
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::sim_object& o) const;

@@ -55,3 +55,35 @@ seen, and the beams. Two of its tests run a fight of toy ships through `fight_si
 is checked against `flight::turn` for yaw, pitch and roll, each way, from three attitudes: what the
 turn changes agrees within 8 units of Q15 (the original's sine table is what differs), where a sign
 turned about makes a difference of a thousand.
+
+## How the combat screen reaches them
+
+`combat_screen` builds a `wide_fight` when its assets' `world_numbers.world` is `wide` (they come from
+the game's `rules/fight_world.json`, see `docs/modding/experimental/fight-world.md`) and a `dos_fight`
+otherwise. What reads the original's world only has a wide twin in `combat_screen_wide.cpp`, reached by
+one line at its top (or, where the function mixes what is shared with what is not, one branch at the
+place):
+
+| Function | Wide twin |
+|---|---|
+| `steer` | `steer_wide`: the same limits, then `steer_flown`; the stars follow what was turned |
+| `move_flown` (the block `frame` had) | `move_flown_wide`: the speed toward the throttle; the world turns and moves the body |
+| `move_dust` | `move_dust_wide`: the eye's exact movement in whole units |
+| `settle_view`, `look_out` | `look_out_wide`: `look_from_wide`, `beams_wide`, `ray_shape_wide` through the body's camera |
+| `draw_objects_into` | `draw_objects_wide_into`: `seen_wide` with the body's camera; a frame drawn before it settles is shown from `clone()` |
+| `draw_sky` | `draw_sky_wide`: the projection of the body that looks |
+| `draw_radar` | `draw_radar_contacts_wide`: `draw_contact_wide` at the exact offsets from the eye |
+| `draw_target_bracket` | `draw_target_bracket_wide`: `draw_bracket_wide` |
+| `draw_target_model_into`, `settle_view` | `shown_target_wide`: `show_target_wide`, on a copy until the frame has settled |
+| `situation` | `situation_wide` |
+
+What only needed a number the interface gives (`view_sound`, `engine_sound`, `streak_percent`,
+`move_stars`, the target's hull) reads it from `sim_` for both worlds.
+
+The turret is flown as in the original's fight: the steering of a wide body cannot reach it (the world
+leaves parts alone), so the screen turns its own attitude and `move_flown_wide` gives the turret's body
+that heading with `face`. The screen's `attitude_` and `missile_attitude_` are not read in the wide
+fight, except for the turret; the camera, the projection and the dust come from the bodies.
+
+`tests/unit/fight_world_screen_test.cpp` flies a practice fight headless in the wide world twice (same
+hash), in the original's without the flag, and the turret, the ship's turn and a given speed in both.

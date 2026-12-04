@@ -1,0 +1,271 @@
+// The twins of what the combat screen reads from the original games' world, for a fight flown in
+// the wide one. Each is reached by one line at the top of the function it stands for (see
+// `docs/contributing/wide_presentation.md`). The turret is flown the way the original's is: the
+// screen turns its own attitude and gives it to the turret's body, which no steering reaches.
+#include "games/common/flight/flight_math.h"
+#include "games/common/flight/motion.h"
+#include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/screens.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+
+namespace starspeed::games::screens {
+
+namespace {
+constexpr int ticks_per_frame = combat_ticks_per_frame;
+const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
+
+/// The number of the species met (-1 where there is none), as the view tips ships by.
+int species_number_of(const combat_screen::assets& a) {
+    return a.species ? a.species->number() : -1;
+}
+} // namespace
+
+/// What the controls need to know of what is flown, from the wide world's body.
+controls::flight_situation combat_screen::situation_wide() const {
+    const auto& world = sim_->wide()->world_ref();
+    const auto flown = static_cast<std::size_t>(world.viewpoint);
+    return {world.viewpoint, assets_.airplane_control && *assets_.airplane_control,
+            world.bodies[flown].turn_rate, world.held};
+}
+
+/// The turn this frame asks for, made as the original's is (a share of a second's turn, or the
+/// frame's own) and given to the wide world; the stars follow what was turned. The turret is
+/// turned on the screen's own attitude and shown to its body in `move_flown_wide`.
+void combat_screen::steer_wide() {
+    const auto now = situation_wide();
+    const auto asked = controls_->take_turn(now);
+    if (sim_->status().held)
+        return; // (a beam holds what is flown as it is)
+    flight::turn_rates rates;
+    if (controls_->basis() == controls::turn_basis::whole_frame) {
+        constexpr std::uint16_t most_a_frame = 0x2000; // (45 degrees)
+        rates = flight::frame_turn(asked, most_a_frame);
+    } else {
+        const auto most = static_cast<std::uint16_t>(
+            std::clamp(controls_->turn_limit(now.craft_turn, now), 0, 0x7FFF));
+        rates = flight::limit_turn(asked, most, timing.rate);
+    }
+    if (sim_->viewpoint() == 1)
+        turn_flown(missile_attitude_, rates);
+    else {
+        sim_->wide()->steer_flown(rates);
+        turned_yaw_ += static_cast<std::int16_t>(rates.yaw);
+        turned_pitch_ += static_cast<std::int16_t>(rates.pitch);
+        turned_roll_ += static_cast<std::int16_t>(rates.roll);
+    }
+}
+
+/// The speed of what is flown goes toward the throttle; the world turns and moves it. The turret
+/// has no motion of its own: it takes the heading the screen turned.
+void combat_screen::move_flown_wide() {
+    const int viewpoint = sim_->viewpoint();
+    const auto flown = sim_->at(viewpoint);
+    flight::space_object ship;
+    ship.speed = static_cast<std::int16_t>(flown.speed);
+    ship.top_speed = static_cast<std::int16_t>(flown.top_speed);
+    // (The turret is part of the ship and goes at the ship's speed whatever the throttle says.)
+    if (viewpoint != 1)
+        flight::accelerate(ship, (viewpoint == 0 ? throttle_ : missile_throttle_).target,
+                           ticks_per_frame);
+    engine_sound(flown.speed, ship.speed);
+    sim_->set_speed(viewpoint, ship.speed);
+    if (viewpoint == 1)
+        sim_->face(1, missile_attitude_.heading, missile_attitude_.pitch, missile_attitude_.roll);
+}
+
+/// The dust goes by as the eye of the view has moved, in whole units exactly (nothing wraps), and
+/// by what the speed would have carried it where the ship goes by without its body moving.
+void combat_screen::move_dust_wide(bool glide) {
+    const auto& l = assets_.layout;
+    if (l.dust.count <= 0)
+        return;
+    const int viewpoint = sim_->viewpoint();
+    const auto at = sim_->wide()->world_ref().eye_at(viewpoint);
+    const std::array<int, 3> now{at.x >> 8, at.y >> 8, at.z >> 8};
+    if (dust_eye_ == viewpoint) {
+        int pace = 100;
+        if (l.streak_light > l.streak_sublight && l.dust.drive_speed > 100) {
+            const int ramp = std::clamp(streak_percent() - l.streak_sublight, 0,
+                                        l.streak_light - l.streak_sublight);
+            pace += (l.dust.drive_speed - 100) * ramp / (l.streak_light - l.streak_sublight);
+        }
+        std::array<int, 3> glided{};
+        if (glide && viewpoint == 0) {
+            using M = flight::flight_math;
+            const auto own = sim_->at(0);
+            const auto step =
+                static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::int16_t>(
+                                              own.speed * ticks_per_frame)) >>
+                                          5);
+            const auto level = M::mul(step, assets_.math->cos(own.pitch));
+            glided = {int{M::mul(level, assets_.math->sin(own.heading))},
+                      int{M::mul(level, assets_.math->cos(own.heading))},
+                      int{M::mul(step, assets_.math->sin(own.pitch))}};
+        }
+        const auto moved = [&](std::size_t k) {
+            return (now[k] - dust_at_[k] + glided[k]) * pace / 100;
+        };
+        auto& dust = viewpoint == 0 ? dust_ : missile_dust_;
+        dust.advance(moved(0), moved(1), moved(2));
+    }
+    dust_eye_ = viewpoint, dust_at_ = now;
+}
+
+/// The sky and the dust as seen through the camera of the body that looks (the ship, or the craft
+/// flown where `look` is the craft's).
+void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left,
+                                  int top, int w, int h, int focal) {
+    const int eye = &look == &missile_attitude_ ? sim_->viewpoint() : 0;
+    const auto camera = sim_->wide()->projection(eye);
+    const auto& l = assets_.layout;
+    if (sky_on()) {
+        sky_marks_.clear();
+        sky_.project(camera, focal, sky_marks_);
+        compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
+                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch);
+    }
+    if (dust.size() > 0) {
+        dust_specks_.clear();
+        dust.project(camera, focal, dust_specks_);
+        compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
+                                left, top, w, h);
+    }
+}
+
+/// What the view of `eye` holds in this frame of a wide fight (as `look_out` does for the
+/// original's): the things in view, the beams and a ray, seen through the body's own camera.
+combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fight,
+                                                          const scene_eye& from, bool rays) {
+    view_of_frame view;
+    view.eye = from.eye;
+    view.wide_seen = look_from_wide(fight, from.eye, false,
+                                    {species_number_of(assets_), assets_.traits.view_tipped});
+    const auto camera = fight.projection(from.eye);
+    const int max_x = from.window.right - from.window.left,
+              max_y = from.window.bottom - from.window.top;
+    view.beams = beams_wide(fight, camera, from.eye, max_x, max_y);
+    if (fight.ray_struck())
+        view.glare = true;
+    else if (const auto ray = fight.ray(); ray && rays)
+        view.ray = ray_shape_wide(fight, camera, from.eye, *ray, max_x, max_y, [this](int n) {
+            return int{rng_.below(static_cast<std::int16_t>(n))};
+        });
+    return view;
+}
+
+/// The things of a wide fight drawn from `eye` into `pixels`: the models in their places from the
+/// camera of the body, the shields as their boxes, then the beams, the ray and the glare.
+void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
+                                           const flight::attitude& look,
+                                           const space3d::view_window& window) {
+    scene_view_.camera = sim_->wide()->camera(eye);
+    const bool plain = detail() < 2;
+
+    // (A screen drawn before its frame has been settled is shown from a copy of the fight, without
+    // a ray.)
+    view_of_frame unsettled;
+    const bool settled = !view_stale_ && view_.eye == eye;
+    if (!settled) {
+        const auto copy = sim_->clone();
+        unsettled = look_out_wide(*copy->wide(), {eye, &look, window}, false);
+    }
+    const view_of_frame& view = settled ? view_ : unsettled;
+    // (Coming out of the drive, everything is still that much further along the way in.)
+    const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
+    present::paint_target target{pixels, stride};
+    use_mesh_layer(target, true);
+    painter_->begin(scene_view_, target);
+    for (auto item : view.wide_seen) {
+        item.y += back;
+        if (item.how == seen_object::as::explosion)
+            shrink_explosion_wide(item);
+        if (item.how == seen_object::as::shield) {
+            if (!assets_.shield_box || !assets_.boxes)
+                continue;
+            for (const auto& box : assets_.boxes->boxes_for(
+                     sim_->at(item.index).model, assets_.species ? assets_.species->number() : 0)) {
+                const auto shape = box_shape(assets_.shield_box->objects[0], box);
+                auto model = present::object_of(*assets_.shield_box, 0);
+                model.original = &shape;
+                model.x = item.x, model.y = item.z, model.z = -item.y;
+                model.orientation = item.orientation;
+                model.lit = item.lit, model.plain = plain;
+                painter_->draw(model);
+            }
+            continue;
+        }
+        const formats::model_catalog& catalog =
+            (item.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
+        const std::size_t object = item.model & 0x7F;
+        if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
+            continue;
+        std::array<std::int16_t, 32> animation{};
+        if (item.parts_shown)
+            for (int bit = 0; bit < 8; ++bit)
+                animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
+        auto model = present::object_of(catalog, object);
+        model.x = item.x, model.y = item.z, model.z = -item.y;
+        model.orientation = item.orientation;
+        model.animation = animation;
+        model.lit = item.lit, model.plain = plain;
+        painter_->draw(model);
+    }
+    painter_->end();
+    // The beams go over everything in view, and a ray on what is flown over them.
+    auto* corner = pixels + window.top * stride + window.left;
+    const int max_x = window.right - window.left, max_y = window.bottom - window.top;
+    for (const auto& beam : view.beams)
+        fill_shape(corner, stride, max_x, max_y, beam);
+    if (view.ray)
+        fill_shape(corner, stride, max_x, max_y, *view.ray);
+    if (view.glare)
+        for (int y = 0; y <= max_y; ++y)
+            std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
+}
+
+/// The marks of the radar for a wide fight: every body but the viewer's own, the ship among them
+/// from a craft, at its exact offset from the eye (one beyond the radar's range is not drawn).
+void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {
+    const auto& fight = *sim_->wide();
+    const auto camera = fight.projection(eye);
+    for (int i = eye == 0 ? 1 : 0; i < sim_->count(); ++i) {
+        const auto o = sim_->at(i);
+        if (i == eye || o.state() == 0 || o.category == 7 || o.category == 0x80)
+            continue;
+        const auto d = fight.from_eye(eye, i);
+        flight::radar::contact_wide c;
+        c.dx = d[0], c.dy = d[1], c.dz = d[2];
+        c.category = o.category;
+        c.chosen = i == target_;
+        radar_.draw_contact_wide(canvas, *assets_.math, camera, c);
+    }
+}
+
+/// The bracket on the chosen target of a wide fight, wherever the view puts it.
+void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::view& window,
+                                             int cx, int cy) {
+    if (target_ < 0 || !assets_.bracket || !assets_.math)
+        return;
+    const auto& fight = *sim_->wide();
+    const auto me = fight.look(0);
+    const auto d = fight.from_eye(0, target_);
+    draw_bracket_wide(r, window, *assets_.bracket, *assets_.math, me.heading, me.pitch, me.roll,
+                      d[0], d[1], d[2], cx, cy, assets_.layout.focal);
+}
+
+/// The chosen target as the display shows it, from the wide fight itself or (not settled yet) from
+/// a copy that changes nothing.
+shown_target combat_screen::shown_target_wide(bool settled) {
+    if (settled)
+        return show_target_wide(*sim_->wide(), target_, target_spin_);
+    const auto copy = sim_->clone();
+    return show_target_wide(*copy->wide(), target_, target_spin_);
+}
+
+} // namespace starspeed::games::screens

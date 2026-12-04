@@ -117,6 +117,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                           [this](int number) { return data().traits(number); }});
     if (!rules)
         return nullptr;
+    // (A wide fight is flown only by a species that has rules for it; the pack's check refuses a
+    // game that has another, so this is the last guard.)
+    if (data().fight_world.world == combat::fight_world::kind::wide && !rules->flies_wide())
+        return nullptr;
     auto fleet = load_fleet(species, level);
     if (!fleet)
         return nullptr;
@@ -137,6 +141,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.options = data().rules.fight;
     a.numbers = data().fight_numbers;
     a.shape = data().fight_shape;
+    a.world_numbers = data().fight_world;
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())
         a.weapons = std::make_shared<const combat::weapon_stats>(a.shape.launch_types);

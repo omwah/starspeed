@@ -7,6 +7,9 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <exception>
+#include <iterator>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
