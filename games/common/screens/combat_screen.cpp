@@ -43,12 +43,13 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 } // namespace
 
 void combat_screen::fade_enemy_colours() {
+    const auto fade = sim_->status();
     for (int k = 0; k < 2; ++k) {
-        const int level = dos_world().fade_level[static_cast<std::size_t>(k)];
-        const int first = 192 + k * dos_world().fade_stretch;
-        if (level < 0 || first + dos_world().fade_stretch > 256)
+        const int level = fade.fade_level[static_cast<std::size_t>(k)];
+        const int first = 192 + k * fade.fade_stretch;
+        if (level < 0 || first + fade.fade_stretch > 256)
             continue;
-        for (int i = 0; i < dos_world().fade_stretch; ++i) {
+        for (int i = 0; i < fade.fade_stretch; ++i) {
             // (From the first stretch's own colours, in the display's six bits a channel.)
             const auto& from = assets_.enemy_palette.colors[static_cast<std::size_t>(192 + i)];
             auto scaled = [level](std::uint8_t v) { return static_cast<std::uint8_t>(((v >> 2) * level) >> 8); };
@@ -68,10 +69,6 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
-    // (The pilot's eye, where the layout has it: the view, the sights and the gun go from there.)
-    dos_world().eye_offset = {static_cast<std::int16_t>(assets_.layout.eye.x),
-                              static_cast<std::int16_t>(assets_.layout.eye.y),
-                              static_cast<std::int16_t>(assets_.layout.eye.z)};
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -80,9 +77,6 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         assets_.cockpit.reset();
         compositor_ = cockpit_compositor(assets_.layout, false);
     }
-    dos_world().damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
-    if (assets_.approach_rules_given)
-        dos_world().approach_answer = *assets_.approach_rules_given;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
@@ -140,16 +134,23 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     }
     if (!assets_.stars)
         stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
-    combat::spawn_player(dos_world());
-    dos_world().system_number = assets_.system_number;
-    dos_world().level = assets_.level;
-    dos_world().approach.treaty = assets_.treaty;
-    dos_world().salvage = assets_.salvage;
-    if (assets_.approach || assets_.empty)
-        dos_world().phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
-    if (!assets_.empty)
-        assets_.species->spawn_encounter(dos_world(), assets_.level);
-    if (dos_world().fade_stretch == 64 && assets_.cloak_palette) {
+    {
+        // (The pilot's eye, where the layout has it: the view, the sights and the gun go from there.)
+        combat::fight_setup setup;
+        setup.eye = {static_cast<std::int16_t>(assets_.layout.eye.x),
+                     static_cast<std::int16_t>(assets_.layout.eye.y),
+                     static_cast<std::int16_t>(assets_.layout.eye.z)};
+        setup.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
+        setup.answer = assets_.approach_rules_given;
+        setup.system_number = assets_.system_number;
+        setup.level = assets_.level;
+        setup.treaty = assets_.treaty;
+        setup.salvage = assets_.salvage;
+        setup.approach = assets_.approach;
+        setup.empty = assets_.empty; // (an empty cockpit has nothing hostile: the drive works in it)
+        sim_->begin(setup, assets_.species.get());
+    }
+    if (sim_->status().fade_stretch == 64 && assets_.cloak_palette) {
         assets_.enemy_palette = *assets_.cloak_palette;
         for (int i = 192; i < 256; ++i)
             palette_colours_.colors[static_cast<std::size_t>(i)] =
