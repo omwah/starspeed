@@ -65,7 +65,10 @@ struct fight_world {
         1; ///< 1: ships bump each other (and take damage from it), 0: only the player's side bumps
 
     // What a bump leaves behind (for the screen).
-    int debris_most = 8, debris_life = 15, debris_speed = 300, debris_model = 5;
+    /// A damaging or heavy bump throws off up to `debris_most` sparks of the model `debris_model`
+    /// (0: none, the default), each living `debris_life` frames plus or minus 5 and flying at up to
+    /// `debris_speed` (speed units, on each axis) from the bodies' own velocity.
+    int debris_most = 0, debris_life = 15, debris_speed = 300, debris_model = 5;
     int bump_sound = 10, heavy_sound = -1, scrape_sound = -1, heavy_impulse = 0;
     int shake_least = 4, shake_most = 24, shake_frames = 8;
 

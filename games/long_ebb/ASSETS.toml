@@ -869,7 +869,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "82214d89fd8b08ab7744dd5abada7a50a5ceab3caa25e30dcdabc68f3872e13b"
+sha256 = "b0852fd110c777b8ee5b41e694350819466973932b7efd984849b4890da1e965"
 licence = "CC0-1.0"
 
 [[file]]

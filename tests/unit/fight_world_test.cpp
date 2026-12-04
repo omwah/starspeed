@@ -196,7 +196,7 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "spin_decay_frames": 17, "thrust_cancel": 800, "drift_decay": 0,
             "unpowered_drift_decay": 0, "damage_ref_speed": 740, "damage_ref": 80, "damage_cap": 120,
             "damage_floor_speed": 220, "damage_ref_mass": 441, "bump_rest_frames": 30,
-            "player_mass": 512, "ship_ship": 1, "debris_most": 8, "debris_life": 15,
+            "player_mass": 512, "ship_ship": 1, "debris_most": 0, "debris_life": 15,
             "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
             "scrape_sound": -1, "heavy_impulse": 0, "shake_least": 4, "shake_most": 24,
             "shake_frames": 8})";

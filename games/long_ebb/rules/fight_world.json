@@ -14,5 +14,9 @@
  "damage_ref_mass": 441,
  "bump_rest_frames": 30,
  "player_mass": 512,
- "ship_ship": 1
+ "ship_ship": 1,
+ "debris_most": 4,
+ "debris_life": 8,
+ "debris_speed": 120,
+ "debris_model": 5
 }

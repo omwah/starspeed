@@ -328,6 +328,7 @@ private:
     bool may_touch(int a, int b) const;
     void bump(int a, int b, const overlap& o);
     void wound(int index, std::int32_t amount);
+    void spawn_debris();
     std::int32_t to_fine_speed(std::int32_t speed) const;
 
     environment env_;
@@ -350,6 +351,14 @@ private:
     std::vector<char> in_deep_, dirty_part_;
     std::vector<vec> part_at_; ///< where each body was when the part began
     std::vector<rest> rests_;
+    /// A bump that throws off debris: where, how many pieces and the velocities of the two bodies
+    /// (the pieces are made once the frame's bumps are done, so that the table does not grow in
+    /// the middle of them).
+    struct spray {
+        vec at, velocity_a, velocity_b;
+        int pieces = 0;
+    };
+    std::vector<spray> spray_;
     std::vector<std::int32_t> ram_damage_;
     mutable std::map<std::uint64_t, shape> shapes_;
 };

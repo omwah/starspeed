@@ -568,6 +568,14 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         x.last_bump.normal = normal;
         x.last_bump.frames = 0;
     };
+    if (announce && numbers_.debris_most > 0 &&
+        (damaging || (numbers_.heavy_impulse > 0 && r.impulse > numbers_.heavy_impulse))) {
+        // Harder bumps throw more, 1 to `debris_most` pieces.
+        const int pieces = 1 + (numbers_.debris_most - 1) * strength / 255;
+        spray_.push_back({o.point, motion_of(a, shape_of_body(ia), mass_a, fine_per_speed).velocity,
+                          motion_of(b, shape_of_body(ib), mass_b, fine_per_speed).velocity,
+                          pieces});
+    }
     note(a, ib, o.normal);
     note(b, ia, {-o.normal.x, -o.normal.y, -o.normal.z});
     // What the screen of what is being flown feels.
@@ -597,6 +605,49 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         blow.direction = {narrow(local.x), narrow(local.y), narrow(local.z)};
         impacts.push_back(blow);
     }
+}
+
+/// The debris the frame's bumps threw off: each piece is a spark (a body of state 0x8001 in the
+/// pack's `debris_model`) at the contact point, flying with the velocity of one of the two bodies
+/// (the pieces take them in turn, the first piece the lower index's) and a spread of up to
+/// `debris_speed` on each axis. Per piece, in this order, the fight's generator is drawn for: the
+/// spread on x, y and z, the life (`debris_life` plus or minus 5, at least 1) and the three angles
+/// of its attitude. Pieces go only into free places, and only while at least 8 places are left
+/// free after them: a ship's place is never taken.
+void wide_world::spawn_debris() {
+    if (spray_.empty())
+        return;
+    constexpr int reserve = 8;
+    const i64 reach = to_fine_speed(numbers_.debris_speed);
+    for (const auto& s : spray_) {
+        for (int k = 0; k < s.pieces; ++k) {
+            int free_places = 0;
+            for (int i = 0; i < capacity(); ++i)
+                free_places += bodies[static_cast<std::size_t>(i)].state() == 0;
+            if (free_places <= reserve)
+                break;
+            const int n = allocate();
+            if (n < 0)
+                break;
+            auto& d = bodies[static_cast<std::size_t>(n)];
+            const vec& base = (k & 1) ? s.velocity_b : s.velocity_a;
+            auto spread = [&](i32 v) {
+                const i64 r = static_cast<i64>(env_.rng->next15()) - 0x4000;
+                return narrow(static_cast<i64>(v) + r * reach / 0x4000);
+            };
+            d.drift = {spread(base.x), spread(base.y), spread(base.z)};
+            d.timer = std::max(1, numbers_.debris_life - 5 + env_.rng->below(11));
+            const auto h = static_cast<angle>(env_.rng->next15() << 1) << 16;
+            const auto p = static_cast<angle>(env_.rng->next15() << 1) << 16;
+            const auto r = static_cast<angle>(env_.rng->next15() << 1) << 16;
+            d.set_state(0x8001);
+            d.model = static_cast<std::uint16_t>(numbers_.debris_model);
+            d.speed = 0;
+            d.set_angles(h, p, r);
+            d.at = d.previous = s.at;
+        }
+    }
+    spray_.clear();
 }
 
 /// Damage to a ship or craft (not the player's ship): it may be destroyed.
@@ -1483,6 +1534,7 @@ void wide_world::step(const frame_input& in, const enemy_species* species) {
     approach_step();
     advance_beat();
     move_all();
+    spawn_debris();
     senses noticed;
     noticed.player_firing = alarm_frames != 0;
     noticed.may_dodge = fired_now;

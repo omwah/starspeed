@@ -1927,3 +1927,212 @@ TEST(wide_world, a_ram_head_on_is_felt_as_damage_and_a_slide_as_a_scrape_and_the
         EXPECT_FALSE(damaging);
     }
 }
+
+// ---- debris and scrape -----------------------------------------------------------------------
+
+namespace {
+/// The numbers of a pack that throws debris: up to `most` sparks of life 15 at a hard ram.
+fight_world debris_numbers(int most = 6) {
+    fight_world n;
+    n.debris_most = most;
+    n.debris_life = 15;
+    n.debris_speed = 100;
+    n.debris_model = 5;
+    return n;
+}
+
+/// The sparks in the table (state 0x8001), in index order.
+std::vector<int> sparks_of(const wide::wide_world& w) {
+    std::vector<int> out;
+    for (int i = 0; i < w.count; ++i)
+        if (w.bodies[static_cast<std::size_t>(i)].state() == 0x8001)
+            out.push_back(i);
+    return out;
+}
+
+/// A ram at the tug, a frame at a time until the first bump; false if it never came.
+bool ram_until_bump(wide::wide_world& w) {
+    w.shield_front = 0, w.shield_back = 0;
+    ram_the_tug(w, 740);
+    for (int f = 0; f < 80; ++f) {
+        frame(w);
+        if (w.bumps > 0)
+            return true;
+    }
+    return false;
+}
+
+/// How many places of the table are free.
+int free_places(const wide::wide_world& w) {
+    int n = 0;
+    for (const auto& b : w.bodies)
+        n += b.state() == 0;
+    return n;
+}
+
+/// Still ships far from the fight, in a row, until `leave` places are free; their indices.
+std::vector<int> fill_table(wide::wide_world& w, int leave) {
+    std::vector<int> ships;
+    while (free_places(w) > leave)
+        ships.push_back(ship_at(w, 2, 40000 + 3000 * static_cast<int>(ships.size()), 40000, 40000));
+    return ships;
+}
+} // namespace
+
+TEST(wide_world, a_ram_that_costs_throws_sparks_at_the_contact_in_the_debris_model) {
+    rig r(toy_lists());
+    auto w = make_world(r, debris_numbers());
+    ASSERT_TRUE(ram_until_bump(*w));
+    const auto sparks = sparks_of(*w);
+    ASSERT_FALSE(sparks.empty());
+    EXPECT_LE(static_cast<int>(sparks.size()), 6);
+    for (const int i : sparks) {
+        const auto& s = w->bodies[static_cast<std::size_t>(i)];
+        EXPECT_EQ(s.model, 5);
+        EXPECT_EQ(s.category, 1);
+        EXPECT_EQ(s.owner, 0x80);
+        // Where the hammer struck the tug's nose, not at the world's origin.
+        EXPECT_LT(std::abs(s.at.x), 400 * 256);
+        EXPECT_GT(s.at.y, 0);
+    }
+}
+
+TEST(wide_world, a_harder_ram_throws_more_sparks_up_to_the_most) {
+    int pieces[2] = {};
+    for (const int hard : {0, 1}) {
+        rig r(toy_lists());
+        auto w = make_world(r, debris_numbers(8));
+        w->shield_front = 0, w->shield_back = 0;
+        ram_the_tug(*w, hard ? 1500 : 300);
+        for (int f = 0; f < 80 && w->bumps == 0; ++f)
+            frame(*w);
+        pieces[hard] = static_cast<int>(sparks_of(*w).size());
+    }
+    EXPECT_EQ(pieces[1], 8);
+    EXPECT_LT(pieces[0], pieces[1]);
+}
+
+TEST(wide_world, debris_lives_its_life_plus_or_minus_five_frames_and_is_then_gone) {
+    rig r(toy_lists());
+    auto w = make_world(r, debris_numbers(8));
+    ASSERT_TRUE(ram_until_bump(*w));
+    const auto sparks = sparks_of(*w);
+    ASSERT_GE(sparks.size(), 2u);
+    int least = 100, most = 0;
+    for (const int i : sparks) {
+        // (The frame that made a piece has already counted one off.)
+        const int t = w->bodies[static_cast<std::size_t>(i)].timer + 1;
+        least = std::min(least, t);
+        most = std::max(most, t);
+    }
+    EXPECT_GE(least, 15 - 5);
+    EXPECT_LE(most, 15 + 5);
+    for (int f = 0; f < 30; ++f)
+        frame(*w);
+    EXPECT_TRUE(sparks_of(*w).empty());
+}
+
+TEST(wide_world, debris_flies_off_in_different_ways_around_the_bodies_velocity) {
+    rig r(toy_lists());
+    auto w = make_world(r, debris_numbers(8));
+    ASSERT_TRUE(ram_until_bump(*w));
+    const auto sparks = sparks_of(*w);
+    ASSERT_GE(sparks.size(), 2u);
+    bool all_same = true;
+    for (const int i : sparks)
+        all_same = all_same && w->bodies[static_cast<std::size_t>(i)].drift ==
+                                   w->bodies[static_cast<std::size_t>(sparks[0])].drift;
+    EXPECT_FALSE(all_same);
+}
+
+TEST(wide_world, debris_is_off_by_default_and_the_fight_is_then_as_it_was) {
+    EXPECT_EQ(fight_world{}.debris_most, 0);
+    // The other debris numbers given with `debris_most` 0: the same fight, frame by frame, as one
+    // with none given, and no spark ever.
+    rig r1(toy_lists());
+    rig r2(toy_lists());
+    auto a = make_melee(r1);
+    auto numbers = debris_numbers(0);
+    numbers.heavy_impulse = 1;
+    auto b = make_melee(r2, numbers);
+    for (int f = 0; f < 300; ++f) {
+        frame(*a);
+        frame(*b);
+        ASSERT_EQ(a->hash(), b->hash()) << "frame " << f;
+        ASSERT_TRUE(sparks_of(*b).empty());
+    }
+}
+
+TEST(wide_world, a_melee_with_debris_on_goes_the_same_way_twice_over_two_thousand_frames) {
+    rig r1(toy_lists());
+    rig r2(toy_lists());
+    // (The melee's rams cost nothing; a heavy bump, above 1, throws the debris.)
+    auto numbers = debris_numbers(4);
+    numbers.heavy_impulse = 1;
+    auto a = make_melee(r1, numbers);
+    auto b = make_melee(r2, numbers);
+    int seen = 0;
+    for (int f = 0; f < 2000; ++f) {
+        frame(*a);
+        frame(*b);
+        ASSERT_EQ(a->hash(), b->hash()) << "frame " << f;
+        seen = std::max(seen, static_cast<int>(sparks_of(*a).size()));
+    }
+    EXPECT_GT(seen, 0) << "the melee does throw debris";
+}
+
+TEST(wide_world, debris_leaves_the_last_eight_places_free_and_never_takes_a_ships) {
+    for (const int leave : {9, 8, 0}) {
+        rig r(toy_lists());
+        auto w = make_world(r, debris_numbers(30));
+        w->shield_front = 0, w->shield_back = 0;
+        ram_the_tug(*w, 740);
+        const auto ships = fill_table(*w, leave);
+        ASSERT_EQ(free_places(*w), leave);
+        std::vector<wide::body> before;
+        for (const int s : ships)
+            before.push_back(w->bodies[static_cast<std::size_t>(s)]);
+        for (int f = 0; f < 80 && w->bumps == 0; ++f)
+            frame(*w);
+        ASSERT_GT(w->bumps, 0);
+        // With 9 free one piece may be made (8 stay free); with 8 or fewer, none.
+        EXPECT_EQ(sparks_of(*w).size(), leave == 9 ? 1u : 0u) << leave << " free";
+        EXPECT_EQ(free_places(*w), leave == 9 ? 8 : leave);
+        for (std::size_t k = 0; k < ships.size(); ++k) {
+            const auto& now = w->bodies[static_cast<std::size_t>(ships[k])];
+            EXPECT_EQ(now.state(), before[k].state());
+            EXPECT_EQ(now.at, before[k].at);
+        }
+    }
+}
+
+TEST(wide_world, a_slide_faster_than_the_scrape_speed_scrapes_in_the_event_and_the_record) {
+    for (const int scrape_speed : {10, 100000}) {
+        rig r(toy_lists());
+        fight_world numbers;
+        numbers.scrape_speed = scrape_speed;
+        auto w = make_world(r, numbers);
+        w->bodies[0].at = {0, 0, 0};
+        const int ship = ship_at(*w, 2, 0, 0, 0);
+        auto& o = w->bodies[static_cast<std::size_t>(ship)];
+        o.mass = 3200;
+        o.set_angles(wide::atan2_turn(200, -100), 0, 0);
+        o.speed = o.want_speed = 224;
+        o.at = o.previous = {400 * 256, -300 * 256, 0};
+        bool event_bit = false, record_bit = false, touched = false;
+        for (int f = 0; f < 40; ++f) {
+            w->events.clear();
+            frame(*w);
+            for (const auto& e : w->events)
+                if (e.what == event::kind::impact)
+                    event_bit = event_bit || (e.value & 0x100);
+            if (w->bodies[0].last_bump.frames >= 0) {
+                touched = true;
+                record_bit = record_bit || w->bodies[0].last_bump.scrape;
+            }
+        }
+        ASSERT_TRUE(touched);
+        EXPECT_EQ(event_bit, scrape_speed == 10) << "scrape_speed " << scrape_speed;
+        EXPECT_EQ(record_bit, scrape_speed == 10) << "scrape_speed " << scrape_speed;
+    }
+}

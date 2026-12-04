@@ -103,7 +103,16 @@ The events a bump makes for what is flown: `bumped` and a sound once per rest wi
 every closing or scraping bump: bits 0 to 7 are the strength (0 to 255: the closing speed against twice
 `damage_ref_speed`), bit 8 says the two slid along each other, bit 9 that it cost something. The blows
 are also kept in `wide_world::impacts` (with where they came from in the struck body's own axes), and
-each body remembers its last bump (`impact_of`).
+each body remembers its last bump (`impact_of`), with the scrape flag.
+
+Debris (`spawn_debris`): a bump that costs, or is heavy, and is announced (the first of its pair's
+window) queues a spray: the contact point, the two bodies' velocities and a count of 1 to `debris_most`
+by strength. After the frame's bumps (so that the table does not grow among them) each piece is made as a
+spark (state 0x8001, model `debris_model`, no speed, drift = the velocity of body `a` or `b` in turn plus a
+spread). The generator is drawn per piece in this order: spread x, y, z, life (`below(11)`, life is
+`debris_life - 5 + that`, at least 1), then the three angles. Pieces go only into free places, and only
+while more than 8 places are free before the piece (so 8 or more stay free). `debris_most` 0 queues
+nothing and draws nothing.
 
 ## Shots
 

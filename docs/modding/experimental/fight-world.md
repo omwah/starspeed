@@ -104,10 +104,27 @@ What a bump sounds like:
 | `heavy_sound` | the sound of a bump whose impulse is above `heavy_impulse` (-1: the bump's own sound) | -1 to 255 | -1 |
 | `heavy_impulse` | what makes a bump heavy (mass times fine units a frame) | 0 to 1000000000 | 0 |
 
-These are read and kept, but nothing uses them yet (they are for the picture's debris and shake, and for the sound of
-a scrape, which come later): `debris_most` (0 to 64, default 8), `debris_life` (1 to 1000, 15), `debris_speed` (0 to
-32767, 300), `debris_model` (0 to 127, 5), `scrape_sound` (-1 to 255, -1), `shake_least` (0 to 255, 4), `shake_most`
-(0 to 255, 24) and `shake_frames` (0 to 100, 8).
+What a bump throws off. A bump that costs something, or whose impulse is above `heavy_impulse` (when that is more
+than 0), throws sparks, once in the pair's rest window:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `debris_most` | the most sparks one bump throws (a harder bump throws more, from 1 up to this); 0 turns debris off | 0 to 64 | 0 |
+| `debris_life` | how many frames a spark lasts, give or take 5 | 1 to 1000 | 15 |
+| `debris_speed` | the spread of a spark's flight on each axis, around the velocity of one of the two bodies (speed units) | 0 to 32767 | 300 |
+| `debris_model` | the model of a spark (an object of the game's own models) | 0 to 127 | 5 |
+
+A spark is a free-flying object with no weight in the fight: it hits nothing and costs nothing. Sparks are made only
+into free places of the table of 64, and only while at least 8 places stay free afterwards, so that a spark never
+takes the place of a ship. With `debris_most` 0 (the default) a fight draws no random numbers for debris and is as it
+would be without the keys.
+
+A scrape is a sliding contact faster than `scrape_speed`: the `impact` event then has bit 8 set (and the body's last
+bump says so). A pack's sound for it is `scrape_sound`.
+
+These are read and kept, but nothing uses them yet (they are for the picture's shake and for the sound of a scrape,
+which come later): `scrape_sound` (-1 to 255, -1), `shake_least` (0 to 255, 4), `shake_most` (0 to 255, 24) and
+`shake_frames` (0 to 100, 8).
 
 ## How contacts resolve
 
