@@ -118,6 +118,22 @@ TEST(pack_tool, a_cluster_the_reader_refuses_fails_naming_its_file_and_system) {
     EXPECT_TRUE(has_problem(found, "clusters/1.json", "system 0", "kind")) << all_of(found);
 }
 
+TEST(pack_tool, a_pack_that_flies_the_wide_world_passes) {
+    const auto pack = copy_of_pack("wide_world_ok");
+    put_fixture(pack, "fight_world_ok.json", "rules/fight_world.json");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_wide_world_file_with_a_key_or_a_number_it_refuses_fails_naming_both) {
+    const auto pack = copy_of_pack("wide_world_bad");
+    put_fixture(pack, "fight_world_bad_key.json", "rules/fight_world.json");
+    EXPECT_TRUE(has_problem(check_pack(pack), "rules/fight_world.json", "", "bounciness"));
+    put_fixture(pack, "fight_world_bad_range.json", "rules/fight_world.json");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "rules/fight_world.json", "", "restitution")) << all_of(found);
+}
+
 TEST(pack_tool, a_picture_a_sequence_shows_that_is_not_there_fails) {
     const auto pack = copy_of_pack("missing_picture");
     fs::remove(pack / "pictures/title.png");

@@ -5,6 +5,7 @@
 #include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/combat/fight_world.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/save_points.h"
@@ -116,6 +117,9 @@ struct game_data {
     combat::fight_shape
         fight_shape; ///< the table of objects and the launched craft (`rules/fight_shape.json`)
     combat::fight_numbers fight_numbers; ///< the numbers a fight is made of (`rules/fight.json`)
+    /// Which world the fights are flown in and the wide world's numbers (`rules/fight_world.json`;
+    /// the original games' world without it).
+    combat::fight_world fight_world;
     combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
     /// Where the game may be saved (`rules/saving.json`); the originals' rule where it gives none.
     save_points saving;

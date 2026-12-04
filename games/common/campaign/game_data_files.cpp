@@ -622,6 +622,73 @@ void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
 
 std::string item_id_of(const json& value, const std::string& field);
 
+/// Sets which world the fights are flown in and the numbers of the wide one
+/// (`rules/fight_world.json`), and notes which numbers the object gives (one bit each, in the
+/// order of the struct).
+void read_fight_world(const json& entry, combat::fight_world& world) {
+    using combat::fight_world;
+    if (!entry.is_object())
+        throw std::runtime_error("the file must be an object");
+    if (!entry.contains("world"))
+        throw std::runtime_error("the file needs \"world\" (\"wide\" or \"narrow\")");
+    static constexpr std::pair<const char*, fight_world::kind> kinds[] = {
+        {"narrow", fight_world::kind::narrow}, {"wide", fight_world::kind::wide}};
+    const struct {
+        const char* key;
+        int fight_world::* into;
+        int least, most;
+    } fields[] = {
+        {"substeps_most", &fight_world::substeps_most, 1, 256},
+        {"pair_steps_most", &fight_world::pair_steps_most, 1, 65536},
+        {"restitution", &fight_world::restitution, 0, 1000},
+        {"friction", &fight_world::friction, 0, 1000},
+        {"scrape_speed", &fight_world::scrape_speed, 0, 32767},
+        {"spin_scale", &fight_world::spin_scale, 0, 4000},
+        {"spin_cap", &fight_world::spin_cap, 0, 0x7FFF},
+        {"spin_decay_frames", &fight_world::spin_decay_frames, 1, 10000},
+        {"thrust_cancel", &fight_world::thrust_cancel, 0, 1000000},
+        {"drift_decay", &fight_world::drift_decay, 0, 1000000},
+        {"damage_ref_speed", &fight_world::damage_ref_speed, 1, 32767},
+        {"damage_ref", &fight_world::damage_ref, 0, 32767},
+        {"damage_cap", &fight_world::damage_cap, 0, 32767},
+        {"damage_floor_speed", &fight_world::damage_floor_speed, 0, 32767},
+        {"damage_ref_mass", &fight_world::damage_ref_mass, 1, 65535},
+        {"bump_rest_frames", &fight_world::bump_rest_frames, 1, 1000},
+        {"player_mass", &fight_world::player_mass, 1, 65535},
+        {"ship_ship", &fight_world::ship_ship, 0, 1},
+        {"debris_most", &fight_world::debris_most, 0, 64},
+        {"debris_life", &fight_world::debris_life, 1, 1000},
+        {"debris_speed", &fight_world::debris_speed, 0, 32767},
+        {"debris_model", &fight_world::debris_model, 0, 127},
+        {"bump_sound", &fight_world::bump_sound, -1, 255},
+        {"heavy_sound", &fight_world::heavy_sound, -1, 255},
+        {"scrape_sound", &fight_world::scrape_sound, -1, 255},
+        {"heavy_impulse", &fight_world::heavy_impulse, 0, 1000000000},
+        {"shake_least", &fight_world::shake_least, 0, 255},
+        {"shake_most", &fight_world::shake_most, 0, 255},
+        {"shake_frames", &fight_world::shake_frames, 0, 100},
+    };
+    for (const auto& [key, value] : entry.items())
+        if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
+                                           [&](const auto& f) { return key == f.key; }))
+            throw std::runtime_error("the field \"" + key + "\" of the file is not read");
+    fight_world made;
+    made.world = one_of(entry.at("world"), "world", kinds);
+    unsigned bit = 1;
+    for (const auto& f : fields) {
+        if (entry.contains(f.key)) {
+            made.*f.into = whole(entry.at(f.key), f.key, f.least, f.most);
+            made.given |= bit;
+        }
+        bit <<= 1;
+    }
+    if (made.given != 0 && made.world == fight_world::kind::narrow)
+        throw std::runtime_error("the numbers of the wide world need \"world\": \"wide\"");
+    if (made.shake_least > made.shake_most)
+        throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
+    world = made;
+}
+
 /// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
 void read_fight_shape(const json& entry, combat::fight_shape& shape) {
     fields_of(entry, "the file", {}, {"objects", "launch_types", "probe_item"});
@@ -1030,7 +1097,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
-    if (file == numbers_file || file == fight_file || file == fight_shape_file || file == ship_file)
+    if (file == numbers_file || file == fight_file || file == fight_shape_file ||
+        file == fight_world_file || file == ship_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -1165,6 +1233,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             throw std::runtime_error("the file is too long to describe species");
         if (file == fight_shape_file && json_text.size() > 4096)
             throw std::runtime_error("the file is too long to be a shape");
+        if (file == fight_world_file && json_text.size() > 4096)
+            throw std::runtime_error("the file is too long to be a list of numbers");
         if (file == ship_file && json_text.size() > 65536)
             throw std::runtime_error("the file is too long to be a ship");
         if (file == saving_file && json_text.size() > 8192)
@@ -1247,6 +1317,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             read_species_fields(parsed, changed.layout);
         } else if (file == fight_shape_file) {
             read_fight_shape(parsed, changed.fight_shape);
+        } else if (file == fight_world_file) {
+            read_fight_world(parsed, changed.fight_world);
         } else if (file == ship_file) {
             read_ship_shape(parsed, *changed.items, changed.ship, changed.ship_layout);
         } else if (file == fight_file) {
@@ -1332,6 +1404,28 @@ core::result<void> check_game_data(const hooks::game_data& data,
         if (!s.contact_count.empty() && s.contact_count != "by_score")
             return unknown("handler", s.contact_count);
     }
+    // A wide fight is flown only by species that have rules for it.
+    if (data.fight_world.world == combat::fight_world::kind::wide)
+        for (const auto& s : data.species_list) {
+            if (s.fight.empty())
+                continue;
+            std::shared_ptr<const combat::enemy_species> made;
+            if (makers.has(s.fight)) {
+                try {
+                    made = makers.make(s.fight, stats);
+                } catch (const std::exception&) {
+                    // (A maker that cannot be run here is judged when it is run.)
+                    continue;
+                }
+            }
+            // (A species built from the player's data files is one of the program's own, which has
+            // no rules for the wide world.)
+            if (!made || !made->flies_wide())
+                return core::fail(core::errc::invalid, std::string(fight_world_file) +
+                                                           ": species '" + s.name +
+                                                           "' (its fight '" + s.fight +
+                                                           "') has no rules for a wide fight");
+        }
     std::vector<std::string> fought = data.fights.development;
     fought.push_back(data.fights.cockpit);
     fought.push_back(data.fights.opening.species);

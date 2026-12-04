@@ -1,0 +1,159 @@
+# The wide world
+
+*Experimental.* A pack's fights are flown in the original games' world unless the pack says otherwise. Its places are
+16 bits (a ship far enough away wraps round to somewhere near), a ship moves only along its nose, and what it runs
+into stops it dead or throws it back. A pack that gives `rules/fight_world.json` with `"world": "wide"` flies its
+fights in another world made for games of their own:
+
+- places are whole numbers of 32 bits (a fine unit is 1/256 of a unit, and the world is about 4 million units across),
+  so nothing wraps and a ship 100,000 units off is seen and aimed at where it is;
+- a body has an attitude that can point anywhere, and a velocity that is its nose times its speed **plus a drift**:
+  what a bump gave it carries on until the body thrusts (see [inertia](#inertia));
+- ships and the player's craft are solid: they are bumped apart, however fast they go, with an impulse that turns
+  them a little and costs hull when it is hard (see [contacts](#how-contacts-resolve));
+- a shot cannot pass through a thin hull at any speed.
+
+The file is read only from the pack itself (a mod cannot change it). A pack without the file, or with `"world":
+"narrow"`, is the original games' world exactly as it was: its pictures, sounds and fights do not change.
+
+```json
+{
+  "world": "wide",
+  "restitution": 300,
+  "thrust_cancel": 800,
+  "drift_decay": 0
+}
+```
+
+Every key but `world` may be left out; a key left out has the default below. The file is refused, naming it and the
+key, for a key that is not here, a value that is not a whole number within its range (the error says the range),
+`shake_least` above `shake_most`, or numbers given with `"world": "narrow"`. The [schema](../schemas/fight_world.schema.json)
+lists them.
+
+A wide pack is also refused at start, naming the file, when:
+
+- a species that fights (one whose entry in `species.json` has a `fight`) has no rules for the wide world. A species
+  made by the program's own rules for the original games (or built from the player's data files) has none; a species
+  written in a mod's Lua flies the wide world when its script and the species beneath it do;
+- `rules/fight_shape.json` gives more than 64 `objects`.
+
+## Units
+
+| Quantity | Unit |
+|---|---|
+| place, drift | fine units: 1/256 of a unit (a drift is fine units a frame) |
+| speed (`scrape_speed`, `damage_ref_speed`, ...) | the fight's speed units, as `speed` is everywhere: a frame moves a body `speed * 4 * 8` fine units at the usual four ticks to a frame, exactly |
+| angle (`spin_cap`, `want_yaw`, `turn_rate`) | 16-bit units of a turn: 65536 to the turn, as the species' scripts count them |
+| `restitution`, `friction`, `spin_scale` | per mille (300 is 0.3) |
+| mass | whole numbers from 1 to 65535; a ship that gives none has its hull for a mass |
+| time | frames (about 17.5 to the second) |
+
+Everything is whole numbers, so a fight comes out the same on every machine.
+
+## The keys
+
+Moving and cutting a frame into parts:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `substeps_most` | a frame is cut into at most this many parts so that nothing passes through a body | 1 to 256 | 32 |
+| `pair_steps_most` | a pair that would need more parts than that is tested at this many places along the frame at most, for the pair alone | 1 to 65536 | 4096 |
+
+How two bodies bump:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `restitution` | how much of the closing speed comes back (per mille) | 0 to 1000 | 300 |
+| `friction` | how much of a bump's push along the hull is lost to sliding (per mille) | 0 to 1000 | 100 |
+| `scrape_speed` | sliding faster than this scrapes (speed units) | 0 to 32767 | 90 |
+| `spin_scale` | how much a bump off the centre turns a body (per mille) | 0 to 4000 | 250 |
+| `spin_cap` | the most a bump turns a body about one axis, in 16-bit angle units a frame; 160 is about 0.88 degrees a frame. 0: bumps give no spin | 0 to 32767 | 160 |
+| `spin_decay_frames` | a spin dies away with this time constant | 1 to 10000 | 17 |
+
+Inertia:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `thrust_cancel` | while a body thrusts, its drift is cancelled by this much each frame (fine units a frame) | 0 to 1000000 | 800 |
+| `drift_decay` | while it does not, its drift shrinks by this much each frame; 0 is true inertia: it never does | 0 to 1000000 | 0 |
+
+What a ram costs:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `damage_ref_speed` | the closing speed at which a ram of the reference masses costs `damage_ref` (speed units) | 1 to 32767 | 740 |
+| `damage_ref` | the points of damage at that speed | 0 to 32767 | 80 |
+| `damage_cap` | the most one ram costs | 0 to 32767 | 120 |
+| `damage_floor_speed` | below this closing speed a ram costs nothing | 0 to 32767 | 220 |
+| `damage_ref_mass` | the reduced mass `damage_ref` is for (a 512 and a 3200 body make 441) | 1 to 65535 | 441 |
+
+Who bumps, and how often it counts:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `bump_rest_frames` | a pair that has bumped does not cost, sound or count again for this many frames | 1 to 1000 | 30 |
+| `player_mass` | the mass of the player's ship | 1 to 65535 | 512 |
+| `ship_ship` | 1: ships bump each other and take damage from it; 0: only the player's side bumps | 0 to 1 | 1 |
+
+What a bump sounds like:
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `bump_sound` | the sound of a bump (a number of the species' sounds; -1: none) | -1 to 255 | 10 |
+| `heavy_sound` | the sound of a bump whose impulse is above `heavy_impulse` (-1: the bump's own sound) | -1 to 255 | -1 |
+| `heavy_impulse` | what makes a bump heavy (mass times fine units a frame) | 0 to 1000000000 | 0 |
+
+These are read and kept, but nothing uses them yet (they are for the picture's debris and shake, and for the sound of
+a scrape, which come later): `debris_most` (0 to 64, default 8), `debris_life` (1 to 1000, 15), `debris_speed` (0 to
+32767, 300), `debris_model` (0 to 127, 5), `scrape_sound` (-1 to 255, -1), `shake_least` (0 to 255, 4), `shake_most`
+(0 to 255, 24) and `shake_frames` (0 to 100, 8).
+
+## How contacts resolve
+
+Ships (the kinds that fight) and the player's craft are solid: their hit boxes (`content/hit_boxes.json`), turned with
+them. Pairs that bump:
+
+- the player's side against everything else (a craft that has just left the ship passes through it for a short time);
+- ships against ships, when `ship_ship` is 1;
+- never shots, pods and probes, parts riding on a ship, explosions, or a body that is being destroyed.
+
+A frame is cut into as many parts as keep every near pair from travelling more than half of the thinner shape's thinnest
+side in one part (at most `substeps_most`, and a pair that needs more is also tested along the frame, up to
+`pair_steps_most` places). After each part, every pair that overlaps is bumped, in index order: the two are pushed
+apart by the ratio of their masses (always, so that nothing is left inside another), the velocities change by an
+impulse with the `restitution` and the `friction`, and the spin changes by the impulse's moment, held to `spin_cap`.
+
+What a bump costs is worked out from the closing speed and the two masses: nothing below `damage_floor_speed`, then
+`damage_ref` points at `damage_ref_speed` for the reference mass, in proportion, held to `damage_cap`. The player's
+ship takes it through its shields, the others on their hulls. A pair that has bumped sounds once in `bump_rest_frames`,
+and what it costs is paid once in that time too, by the first ram that costs anything: a touch at a crawl costs nothing
+and leaves the cost of the window for a harder ram that follows.
+
+A shot's path in a frame is tested against its target's boxes as a segment as thick as the shot, so a fast shot hits a
+thin hull wherever it started.
+
+## Inertia
+
+A body's velocity is its nose times its speed plus its **drift**. A bump changes the drift (and the spin), never the
+nose or the speed: they are the engines' business. While a body thrusts (it has a speed, or is asked for one with
+`want_speed`) its drift is cancelled by `thrust_cancel` fine units a frame, straight toward 0, so that its velocity
+comes round to its nose times its speed. While it does not thrust the drift stays, and shrinks only by `drift_decay`
+(0: never). So a ship that is rammed and then closes its throttle goes on the way it was thrown until it thrusts.
+
+800 fine units a frame is about 40 metres a second each second at 24 units to the metre and 17.5 frames a second.
+
+## What the pilot sees
+
+The picture is the same cockpit: the radar, the sights, the target's display and its bracket are drawn from the bodies'
+exact places, and a thing is drawn however far off it is. A craft that has pitched over backwards is looked out of the
+right way up. The player's turret is flown as in the original games. The cabin eye the layout gives is where the view,
+the sights and the gun go from.
+
+## What a script sees
+
+A species written in Lua that flies the wide world has the same fields and functions as in the original games'
+([How ships fight](../README.md)), in the same units: a place is read and written in whole units (`x`, `y`, `z`), the
+angles in 16 bits, and `speed` as it was. A wide fight gives more: the exact place and the drift (`x_fine`, `vx`, ...),
+`want_speed` and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a bank (`bank_gain`,
+`bank_limit`), and the functions `impact(i)`, `distance(i, j)` and `closing(i, j)`. The table holds at most 64 objects,
+and `allocate()` gives -1 when it is full.

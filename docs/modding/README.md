@@ -52,6 +52,7 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 | `mt32.json` | the same for the MT-32 |
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/originals/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
+| `rules/fight_world.json` | not a mod's to give: a pack's own file says whether its fights are flown in the original games' world or the [wide world](experimental/fight-world.md) (experimental); a mod over a game cannot change it |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 | `encounters.json`, `prices.json`, `game.json`, `species.json`, `clusters.json` | parts of the game's data: see [Game data](#game-data) (the last two are [experimental](experimental/README.md)). These are added to the game's rather than replacing it |
 

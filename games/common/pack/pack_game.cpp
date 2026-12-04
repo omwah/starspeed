@@ -244,6 +244,23 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                     !added)
                     return added;
             }
+    // (Which world the fights are flown in: the pack's own file only.)
+    if (const auto layers = files.read_layers(common::fight_world_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::fight_world_file, text);
+                    !added)
+                    return added;
+            }
+    // (The wide world's Lua proxies see 64 objects at most; the shape's own limit is that, and a
+    // wide pack holds to it whatever the limit becomes.)
+    if (data.fight_world.world == combat::fight_world::kind::wide && data.fight_shape.objects > 64)
+        return core::fail(core::errc::invalid, std::string(common::fight_world_file) +
+                                                   ": a wide fight has at most 64 objects, and " +
+                                                   std::string(common::fight_shape_file) +
+                                                   " gives " +
+                                                   std::to_string(data.fight_shape.objects));
     if (data.program.own_rules && data.fight_shape.given != 0 && !data.fight_shape.complete())
         return core::fail(core::errc::invalid,
                           std::string(common::fight_shape_file) +

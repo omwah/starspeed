@@ -1,0 +1,249 @@
+// The flag that puts a game's fights in the wide world: its file's reading, what it refuses and the
+// check of the species that fight.
+#include "games/common/campaign/game_data_files.h"
+#include "games/common/combat/fight_world.h"
+#include "games/common/combat/species_makers.h"
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/species_handlers.h"
+#include "games/common/pack/pack_game.h"
+#include "temp_root.h"
+#include "vfs/vfs.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+using combat::fight_world;
+namespace fs = std::filesystem;
+
+/// What reading the file says: the text of the refusal, or "" when it was read.
+std::string read_says(hooks::game_data& data, const std::string& text) {
+    const auto added = common::add_game_data(data, common::fight_world_file, text);
+    return added ? std::string() : added.error().message;
+}
+
+/// The text of a file of `tests/fixtures/pack_check`.
+std::string fixture(const char* name) {
+    std::ifstream in(fs::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/pack_check" / name,
+                     std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// What reading a pack that has `text` for its `rules/fight_world.json` says ("" if it was read).
+std::string pack_read_says(const char* name, const std::string& text, hooks::game_data& data) {
+    const auto dir = starspeed::test_files::temp_root() / name;
+    fs::remove_all(dir);
+    fs::create_directories(dir / "rules");
+    std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\n";
+    std::ofstream(dir / "rules" / "fight_world.json") << text;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    EXPECT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    const auto read = pack::read_pack_numbers(files, data);
+    return read ? std::string() : read.error().message;
+}
+
+/// A species that flies the wide world: three ships coming at the player's, turning after it.
+class wide_toy final : public combat::enemy_species {
+public:
+    int number() const override { return 2; }
+    bool flies_wide() const override { return true; }
+    void spawn_encounter(combat::world&, int, int) const override {}
+    void think(combat::world&, int, const combat::senses&) const override {}
+    void spawn_wide(combat::wide::wide_world& w, int, int) const override {
+        for (int k = 0; k < 3; ++k) {
+            const int n = w.allocate();
+            if (n < 0)
+                return;
+            auto& b = w.bodies[static_cast<std::size_t>(n)];
+            b.set_state(0x205);
+            b.model = 0x100;
+            b.at = {(k * 300 - 300) * 256, 900 * 256, k * 40 * 256};
+            b.previous = b.at;
+            b.hull = 100, b.radius = 40, b.speed = 20, b.top_speed = 40, b.turn_rate = 2048;
+            b.set_angles(0x80000000u, 0, 0);
+        }
+    }
+    void think_wide(combat::wide::wide_world& w, int index, const combat::senses&) const override {
+        auto& b = w.bodies[static_cast<std::size_t>(index)];
+        const auto a = w.aim_at(index, 0);
+        b.want_yaw = a.yaw_error;
+        b.want_pitch = a.pitch_error;
+    }
+};
+
+/// A species with rules for the original games' world only.
+class narrow_toy final : public combat::enemy_species {
+public:
+    int number() const override { return 2; }
+    void spawn_encounter(combat::world&, int, int) const override {}
+    void think(combat::world&, int, const combat::senses&) const override {}
+};
+
+/// A game with a species of number 2 whose fight is the maker `fight`, and the wide flag on.
+hooks::game_data wide_game_with_species(const std::string& fight) {
+    hooks::game_data data;
+    EXPECT_EQ(read_says(data, R"({"world": "wide"})"), "");
+    EXPECT_TRUE(common::add_game_data(data, "species.json",
+                                      R"({"species": [{"number": 2, "name": "toy", "fight": ")" +
+                                          fight + R"("}]})"));
+    return data;
+}
+
+} // namespace
+
+TEST(fight_world_file, a_game_without_the_file_flies_the_original_world_and_the_file_says_wide) {
+    hooks::game_data data;
+    EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow);
+    EXPECT_EQ(data.fight_world.given, 0u);
+    EXPECT_EQ(read_says(data, R"({"world": "wide"})"), "");
+    EXPECT_EQ(data.fight_world.world, fight_world::kind::wide);
+    // (Every number left out is the default of the struct.)
+    EXPECT_EQ(data.fight_world, [] {
+        fight_world w;
+        w.world = fight_world::kind::wide;
+        return w;
+    }());
+    EXPECT_EQ(read_says(data, R"({"world": "narrow"})"), "");
+    EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow);
+}
+
+TEST(fight_world_file, the_numbers_it_gives_are_read_and_noted) {
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, R"({"world": "wide", "restitution": 450, "drift_decay": 12,
+                                  "thrust_cancel": 0, "damage_ref_mass": 600, "heavy_sound": 7})"),
+              "");
+    const auto& w = data.fight_world;
+    EXPECT_EQ(w.restitution, 450);
+    EXPECT_EQ(w.drift_decay, 12);
+    EXPECT_EQ(w.thrust_cancel, 0);
+    EXPECT_EQ(w.damage_ref_mass, 600);
+    EXPECT_EQ(w.heavy_sound, 7);
+    EXPECT_EQ(w.friction, fight_world{}.friction); // (not given: the default)
+    EXPECT_NE(w.given, 0u);
+    // A file that gives more is read over, not added to a file before it.
+    hooks::game_data other;
+    ASSERT_EQ(read_says(other, R"({"world": "wide", "friction": 0})"), "");
+    EXPECT_EQ(other.fight_world.restitution, fight_world{}.restitution);
+    EXPECT_EQ(other.fight_world.friction, 0);
+}
+
+TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_key) {
+    const std::vector<std::pair<std::string, std::string>> refused = {
+        {R"({"world": "wide", "no_such_key": 1})", "no_such_key"},
+        {R"({"world": "wide", "restitution": 1001})", "restitution"},
+        {R"({"world": "wide", "restitution": -1})", "restitution"},
+        {R"({"world": "wide", "restitution": 1.5})", "restitution"},
+        {R"({"world": "wide", "restitution": "300"})", "restitution"},
+        {R"({"world": "wide", "restitution": true})", "restitution"},
+        {R"({"world": "wide", "substeps_most": 0})", "substeps_most"},
+        {R"({"world": "wide", "substeps_most": 257})", "substeps_most"},
+        {R"({"world": "wide", "pair_steps_most": 65537})", "pair_steps_most"},
+        {R"({"world": "wide", "spin_decay_frames": 0})", "spin_decay_frames"},
+        {R"({"world": "wide", "ship_ship": 2})", "ship_ship"},
+        {R"({"world": "wide", "player_mass": 0})", "player_mass"},
+        {R"({"world": "wide", "damage_ref_mass": 0})", "damage_ref_mass"},
+        {R"({"world": "wide", "bump_sound": -2})", "bump_sound"},
+        {R"({"world": "wide", "shake_frames": 101})", "shake_frames"},
+        {R"({"world": "wide", "shake_least": 9, "shake_most": 8})", "shake_least"},
+        {R"({"world": "sideways"})", "world"},
+        {R"({"world": 1})", "world"},
+        {R"({"restitution": 300})", "world"},
+        {R"({"world": "narrow", "restitution": 300})", "wide"},
+        {R"([])", "object"},
+        {R"({)", ""},
+    };
+    for (const auto& [text, key] : refused) {
+        hooks::game_data data;
+        const auto said = read_says(data, text);
+        EXPECT_NE(said.find("rules/fight_world.json"), std::string::npos) << text << ": " << said;
+        EXPECT_NE(said.find(key), std::string::npos) << text << ": " << said;
+        EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow) << text; // (nothing changed)
+    }
+}
+
+TEST(fight_world_file, a_mod_cannot_give_it_and_a_long_file_is_refused) {
+    hooks::game_data data;
+    const auto said = common::add_mod_data(data, common::fight_world_file, R"({"world": "wide"})");
+    ASSERT_FALSE(said);
+    EXPECT_NE(said.error().message.find("rules/fight_world.json"), std::string::npos);
+    EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow);
+    EXPECT_NE(read_says(data, std::string(5000, ' ') + R"({"world": "wide"})"), "");
+}
+
+TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default_is_in_range) {
+    // The schema's defaults are the struct's: a file that gives each default reads back the same.
+    const fight_world d;
+    const std::string text =
+        R"({"world": "wide", "substeps_most": 32, "pair_steps_most": 4096, "restitution": 300,
+            "friction": 100, "scrape_speed": 90, "spin_scale": 250, "spin_cap": 160,
+            "spin_decay_frames": 17, "thrust_cancel": 800, "drift_decay": 0,
+            "damage_ref_speed": 740, "damage_ref": 80, "damage_cap": 120,
+            "damage_floor_speed": 220, "damage_ref_mass": 441, "bump_rest_frames": 30,
+            "player_mass": 512, "ship_ship": 1, "debris_most": 8, "debris_life": 15,
+            "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
+            "scrape_sound": -1, "heavy_impulse": 0, "shake_least": 4, "shake_most": 24,
+            "shake_frames": 8})";
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, text), "");
+    auto expected = d;
+    expected.world = fight_world::kind::wide;
+    expected.given = data.fight_world.given;
+    EXPECT_EQ(data.fight_world, expected);
+    EXPECT_EQ(data.fight_world.given, (1u << 29) - 1); // (29 numbers, each noted)
+}
+
+TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {
+    hooks::game_data good;
+    EXPECT_EQ(pack_read_says("starspeed_fight_world_ok", fixture("fight_world_ok.json"), good), "");
+    EXPECT_EQ(good.fight_world.world, fight_world::kind::wide);
+    EXPECT_EQ(good.fight_world.drift_decay, 0);
+    for (const char* name : {"fight_world_bad_key.json", "fight_world_bad_range.json"}) {
+        hooks::game_data data;
+        const auto said = pack_read_says("starspeed_fight_world_bad", fixture(name), data);
+        EXPECT_NE(said.find("rules/fight_world.json"), std::string::npos) << name << ": " << said;
+        EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow) << name;
+    }
+}
+
+TEST(fight_world_pack, a_table_of_more_than_64_objects_is_refused_whatever_the_world) {
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, R"({"world": "wide"})"), "");
+    const auto said = common::add_game_data(data, common::fight_shape_file, R"({"objects": 65})");
+    ASSERT_FALSE(said);
+    EXPECT_NE(said.error().message.find("objects"), std::string::npos);
+}
+
+TEST(fight_world_species, a_wide_game_is_refused_when_a_species_that_fights_has_no_wide_rules) {
+    combat::species_makers makers;
+    makers.add("wide_one", [](const combat::stats_book&) { return std::make_shared<wide_toy>(); });
+    makers.add("narrow_one",
+               [](const combat::stats_book&) { return std::make_shared<narrow_toy>(); });
+    const hooks::species_handlers handlers;
+    const combat::stats_book stats;
+    EXPECT_TRUE(
+        common::check_game_data(wide_game_with_species("wide_one"), makers, stats, handlers));
+    const auto refused =
+        common::check_game_data(wide_game_with_species("narrow_one"), makers, stats, handlers);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("rules/fight_world.json"), std::string::npos);
+    EXPECT_NE(refused.error().message.find("toy"), std::string::npos);
+    // The same species in a game that does not ask for the wide world is not judged.
+    hooks::game_data narrow;
+    ASSERT_TRUE(common::add_game_data(
+        narrow, "species.json",
+        R"({"species": [{"number": 2, "name": "toy", "fight": "narrow_one"}]})"));
+    EXPECT_TRUE(common::check_game_data(narrow, makers, stats, handlers));
+}
