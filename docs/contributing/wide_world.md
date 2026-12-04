@@ -159,3 +159,70 @@ A species flies the wide world through `enemy_species::flies_wide`, `spawn_wide`
 - **the rules**: approach, treaty and refusals, demand, surrender, salvage, launch limits, pods and
   probes, explosions, the main gun's alarm, the flown missile's hit, a wide species for 1,000 frames.
 - **shots**: fast bolts hit the tug at its nose, stern and from above, and one beside it goes by.
+
+### Hardening tests
+
+`tests/unit/wide_fight_limits_test.cpp` throws too much at the wide world and the fight interface:
+
+- **every number of `rules/fight_world.json`** at the least and at the most the schema
+  (`docs/modding/schemas/fight_world.schema.json`) documents, alone and all together: the loader takes the
+  ends and refuses one past them (naming the key), and a fight of ships that fire, one of ships that ram and
+  a packed crowd with a very fast ship is flown with each, twice, with the same hashes and nothing outside
+  the world's bounds;
+- **a full table all in one place**, **bodies at the edge of the world** (and past it, up to the end of 32
+  bits), **ten thousand frames of random orders** from a fixed seed (every call the screen can make, with
+  any live body as its subject) flown twice, a **copy taken mid-fight** that runs on to the same hashes,
+  and **boxes and masses that are nothing** (boxes with no size, no boxes, a huge box, a hull, radius or
+  mass of 0 or 65535).
+
+To run the wide tests under the address and undefined-behaviour sanitizers:
+
+```
+cmake -S . -B build/asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -O1" \
+  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+cmake --build build/asan --target starspeed_unit_tests
+build/asan/tests/starspeed_unit_tests --gtest_filter='wide_*:fight_world*:lua_wide*'
+```
+
+## Speed
+
+`tests/unit/wide_fight_bench_test.cpp` (off by default; build a release configuration and run
+`starspeed_unit_tests --gtest_also_run_disabled_tests --gtest_filter='*bench*'`) flies 2,000 frames of each
+scenario in the original games' world ("narrow") and in the wide world and prints the time of a frame. The
+older `wide_fight_determinism` test has a 10,000-step measure of the same kind.
+
+Measured on a 12th Gen Intel Core i7-12700K (one thread), gcc 15, release build (`-O2`):
+
+| Scenario | narrow us/frame | wide us/frame | wide frames/s | wide worst frame us | wide / narrow |
+|---|---|---|---|---|---|
+| 64-object melee (62 ships on a grid, boxes overlap, all chase the player) | 2.23 | 1107 | 903 | 1423 | 496 |
+| 3-skiff fight (skiffs circle and fire, 30 places) | 0.20 | 4.16 | 240,381 | 10.9 | 21 |
+| hammer fight (two hammers ram, 30 places) | 0.17 | 5.45 | 183,517 | 10.8 | 33 |
+| worst: a ship at speed 12,800 turning about every frame in 62 still boxes that overlap | 2.18 | 209 | 4,786 | 4,100 | 96 |
+
+The wide world is far more than three times slower than the flat one because the flat world does not do
+what the wide world does: it has no solid bodies (it tests shots only), so a flat frame is a few moves.
+The wide frame is dominated by contacts. A profile (sampling the benchmark under a debugger) puts it
+in the box test of the pair (`sat`, `touch`, `run_contacts`) and the rotations under it (`mul30`,
+`rotate`, `unrotate`), then `resolve`/`bump`; the cost grows with the number of pairs that overlap (each
+frame is cut into parts, and a pair that overlaps is tested and pushed apart after each part, up to four
+passes). A fight of a few ships costs 4 to 6 microseconds a frame (a frame is 57,000 microseconds at 17.5
+frames a second); a 64-body pile-up in one place costs about a millisecond; the pair sweep (below) is the
+worst case, an extra 4 milliseconds at most for a frame in the crowd. No change was made for speed.
+
+## Limits
+
+| Thing | Limit | Beyond it |
+|---|---|---|
+| world | +-2^30 fine units (+-4,194,304 units, about 175 km) on each axis | a body that leaves it is removed as fled; the player's ship is held at the edge. A part riding on a ship at the edge may stand past it by its offset. Places are held to +-1.5 * 2^30 inside a frame, so nothing overflows 32 bits |
+| place written by a script (`x_fine`) | the edge, -2^30 to 2^30 - 1 | refused by the script's range check |
+| speed | 32 bits; a frame moves `speed * move_ticks * 8` fine units. A speed of 32,000 moves 4,000 units a frame | the frame is cut into parts (below) |
+| drift | held to 2^24 fine units a frame for a bump | clamped |
+| mass | 1 to 65535 (0: the hull, and a hull of 0 is 1) | -- |
+| table | 3 to 64 places (`objects`), a shot or a spark takes a place; sparks only while 8 stay free | `allocate()` gives -1; nothing is overwritten |
+| boxes | 64 to a model, 128 models, 64 species; a box's corner -32768 to 32767 units and size 0 to 32767 | refused by the loader. A side counts for at least one unit (256 fine units) in the cut of a frame, so a box of no thickness costs no more than a thin one |
+| substeps | `substeps_most`, 1 to 256 (default 32) parts a frame; a part moves a pair by at most half the thinner shape's thinnest side | a pair that would need more is swept (below); its travel past that the parts leave to the sweep |
+| pair sweep | `pair_steps_most`, 1 to 65536 (default 4096) places in a frame, for each such pair | a pair that would need more can still pass through. The cost of a frame is at most the pairs that need it times this, so a fight that is meant to have very fast ships in a crowd should keep it low |
+| spin | a bump gives at most `spin_cap` (0 to 32767 angle units) a frame about an axis | clamped |
+| turn | `turn_rate` is in 16-bit angle units a frame; a frame's turn is held to 2^31 - 1 (in 2^32 to the turn) | clamped |

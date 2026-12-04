@@ -152,6 +152,36 @@ same frame as a ram shakes by the larger of the two, once. The edge the picture
 leaves open is black. A ram's cost is shown by the panels and the hull bar, as before, and the shake is not repeated by
 the hit.
 
+## How fast it is
+
+A fight of a few ships costs a few microseconds a frame, and a pile-up of 64 bodies about a millisecond; a
+frame is 57,000 microseconds at 17.5 frames a second. Measured on a 12th Gen Intel Core i7-12700K (one thread,
+gcc 15, release build), 2,000 frames each; the original games' world is the "flat" column:
+
+| Fight | flat, us a frame | wide, us a frame | wide, frames a second | wide, worst frame |
+|---|---|---|---|---|
+| 64-object melee: 62 ships packed so that their boxes overlap, all chasing the player | 2.2 | 1,107 | 903 | 1.4 ms |
+| 3 skiffs that circle and fire | 0.2 | 4.2 | 240,000 | 11 us |
+| 2 hammers that ram | 0.2 | 5.5 | 184,000 | 11 us |
+| worst case: a ship at speed 12,800 turning about every frame in 62 overlapping boxes | 2.2 | 209 | 4,800 | 4.1 ms |
+
+The wide world is slower than the flat one because ships are solid: every near pair is tested box against box
+after each part of a frame. What costs is the number of pairs that overlap, so keep crowds from piling up in one
+place. A very fast ship (a speed of thousands) among many boxes is swept along the frame, up to
+`pair_steps_most` places for each pair; lower that key for a game that has them.
+
+## Limits
+
+| Thing | Limit | Beyond it |
+|---|---|---|
+| world | 4,194,304 units from the origin on each axis (+-2^30 fine units) | a ship that leaves it has fled and is removed; the player's ship stays at the edge |
+| table | `objects` 3 to 64 | `allocate()` is -1 and no body is overwritten; sparks leave 8 places free |
+| boxes | 64 to a model, 128 models, a corner -32768 to 32767 and a size 0 to 32767 units | the file is refused; a side counts for at least one unit |
+| mass | 1 to 65535 | a body with none has its hull for a mass |
+| parts of a frame | `substeps_most`, 1 to 256 | a frame is never cut finer |
+| the sweep of a pair | `pair_steps_most`, 1 to 65536 places a frame | a pair that needs more can pass through (it takes a closing travel of 2,000 times the thinnest side in a frame) |
+| speed | whole 32 bits; a frame moves `speed * 32` fine units | a script's `want_speed` is held to 1048576 |
+
 ## How contacts resolve
 
 Ships (the kinds that fight) and the player's craft are solid: their hit boxes (`content/hit_boxes.json`), turned with
