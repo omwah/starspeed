@@ -21,7 +21,7 @@ The fleets:
 - The Orrow's hammer charges the tug and fires heavy bolts (two parts a hit), stops charging at a gap of 1800 and passes the
   tug at an offset (a near miss the first time) and comes about; its sparks hold formation on it and chase the craft the tug
   launches.
-- The Sesh's skiffs circle the tug at a set gap, dart in one at a time, break away to one side at a gap of 1400, run when
+- The Sesh's skiffs circle the tug at a set gap, dart in one at a time, break away to one side at a gap of 1400 (after firing), run when
   the first of them is destroyed, and upset the tug's controls with a hit.
 - The ships fly like ships: a speed they ask for (`want_speed`) and reach in about 2.3 seconds (`accel`), slow turn rates,
   a lean into turns (`bank_gain`, `bank_limit`), and every ship turns away from what it has bumped. How and why is in
@@ -55,10 +55,10 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 
 | Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
 |---|---|---|---|
-| two sparks (the Orrow's small size) | 20 to 23 | 1 to 4 | they start 9700 units off, come in at 225 (20 m/s) and ease off to 1500 short and fire now and then; the first hit comes at 15 to 20 seconds |
-| hammer and two sparks | 36 to 41 | 3 to 6 | the hammer starts 9000 off, flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts from 4600 off, stops charging at a gap of 1800 and goes by (the first pass a near miss, a radius off), then comes about slowly; the first hit at 6 to 10 seconds; no contact with a tug that holds still; the hard one |
-| two skiffs (the gauntlet) | 22 to 30 | 0 to 2 | they start 9000 off and dart in one at a time, firing from 2400 off every 6 frames, break away at a gap of 1400 and run when the first is lost; the first hit at 5.6 to 7 seconds |
-| three skiffs | 21 to 24 | 0 to 2 | the third comes in from 9000 off to the left and behind; the nuisance: their hits upset the controls |
+| two sparks (the Orrow's small size) | 19 to 25 | 1 to 5 | they start 7000 units off, come in at 225 (20 m/s), turn at 0x2000 and ease off to 1500 short and fire every 40 frames; 6 to 8 bolts in a fight; the first hit comes at 8.6 to 12 seconds |
+| hammer and two sparks | 36 to 45 | 6 to 10 (7.6 on the mean) | the hammer starts 9000 off (its sparks behind it, 9400), flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts from 4000 off, stops charging at a gap of 1800 when the tug is within 0x2000 of its nose and goes by (the first pass a near miss, a radius off), holding off for 120 frames at most, then comes about (turn rate 0x1000: a half turn in some seven seconds); 10 to 16 bolts in a fight; the first hit at 7 to 10.5 seconds; no contact with a tug that holds still; the hard one |
+| two skiffs (the gauntlet) | 19.5 to 23 | 0 to 4 | they start 8500 off and dart in one at a time (turn rate 0x3000, at half speed until the tug is within 0x1000 of the nose), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 6 bolts in a fight; the first hit at 5.9 to 7.2 seconds |
+| three skiffs | 20 to 22 | 0 to 2 | the third comes in from 9000 off to the left and behind; the nuisance: their hits upset the controls |
 | kites | none | none | they never fire, and a fight cannot be opened against them |
 
 (Five seeds of each, as the table's runs flew them: the numbers are not a promise of any one fight.)

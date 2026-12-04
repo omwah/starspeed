@@ -53,8 +53,9 @@ struct fight_record {
     std::vector<int> kills; ///< the tick each ship of the fleet was gone at
     int first_hit = -1;     ///< the tick the first damage reached the ship (-1: none did)
     int contacts = 0;       ///< hulls of the fleet that met the tug, a window of 30 frames apart
-    /// The most any ship of the fleet turned its heading in one frame, as a share of a quarter of
-    /// its `turn_rate` (frames of a bump left out: a blow turns a ship of itself).
+    /// The most any ship of the fleet turned its heading in one frame, as a share of what its
+    /// `turn_rate` allows a frame (the rate over the world's `frame_ticks`; frames of a bump left
+    /// out: a blow turns a ship of itself).
     double heading_share = 0;
     /// The most a ship of the fleet banked, in 16-bit angle units.
     int most_bank = 0;
@@ -293,7 +294,9 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                     const bool struck = b.last_bump.frames >= 0 && b.last_bump.frames <= 3;
                     if (was >= 0 && !struck && b.turn_rate > 3) {
                         const int d = std::abs(static_cast<std::int16_t>(now - was));
-                        out.heading_share = std::max(out.heading_share, d / (b.turn_rate / 4.0));
+                        out.heading_share =
+                            std::max(out.heading_share, d / (static_cast<double>(b.turn_rate) /
+                                                             world.env().frame_ticks));
                     }
                     was = now;
                 }

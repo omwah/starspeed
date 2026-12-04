@@ -14,29 +14,29 @@
 --
 -- The ships fly like ships, in the wide world, and keep their way: a ship asks for a speed (`want_speed`) and its engines
 -- take it there at `accel` (a fortieth of its top speed a frame: a little over two seconds to its top), and it asks for a
--- turn and its turn rate limits it (a hammer's 0x0400 is a quarter of that a frame and takes it seven seconds to come
--- half round; a skiff's 0x1800 takes a second and a quarter). It leans into a turn (`bank_gain`, `bank_limit`). A bump
+-- turn and its turn rate limits it (a frame's turn is the rate over fifteen: a hammer's 0x1000 is some 26 degrees a second
+-- and takes it seven seconds to come half round; a skiff's 0x3000 is 79 and takes it two and a quarter). It leans into a turn (`bank_gain`, `bank_limit`). A bump
 -- gives it a drift and a small spin, and every ship reads `fight.impact(i)` and, after a ram, turns away for a while.
 -- Nothing here wraps: the fleets start six to nine thousand units off, and come in at their own speeds.
 local ss = starspeed
 
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
 -- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
--- fifteen), size, top speed, how fast it turns (the most of a turn it makes in a frame is a quarter of this), and its mass
+-- fifteen), size, top speed, how fast it turns (the most of a turn it makes in a frame is a fifteenth of this), and its mass
 -- (what a bump weighs it at: the tug is 512). The mass is kept apart from the hull: a skiff is as heavy in a bump as it
 -- was when its hull was 1700. The sizes are those of the models (`models/fleet.*.json`). The tug's gun carries about 1000
 -- units, and a ship asked to turn is steered by a small part of what it is asked each frame, so a ship that must come
 -- round asks for one or two times the angle that is left (`urge`). A bolt of the tug's hits a ship's own boxes (the fight
 -- is flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would be, and it takes
 -- more shots to break than its hull alone says. With these numbers a tug that sits and shoots, turning to the ship in
--- its sights, wins in some twenty seconds against two sparks, forty against the hammer and its sparks and twenty to
--- thirty against two or three skiffs (they run when the first is lost), and loses some five of its 22 parts to the
--- hammer and one or two to the sparks or the skiffs (`tests/long_ebb_pacing_test.cpp` flies it and checks).
+-- its sights, wins in some twenty seconds against two sparks, forty against the hammer and its sparks and twenty
+-- against two or three skiffs (they run when the first is lost), and loses some eight of its 22 parts to the
+-- hammer and two or three to the sparks, one or two to the skiffs (`tests/long_ebb_pacing_test.cpp` flies it and checks).
 local ships = {
   kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100, mass = 900 },
-  hammer = { hull = 3200, radius = 1812, top_speed = 280, turn_rate = 0x0400, model = 0x100, mass = 3200 },
-  spark = { hull = 1100, radius = 338, top_speed = 225, turn_rate = 0x0C00, model = 0x101, mass = 1100 },
-  skiff = { hull = 1250, radius = 410, top_speed = 575, turn_rate = 0x1800, model = 0x100, mass = 1700 },
+  hammer = { hull = 3200, radius = 1812, top_speed = 280, turn_rate = 0x1000, model = 0x100, mass = 3200 },
+  spark = { hull = 1100, radius = 338, top_speed = 225, turn_rate = 0x2000, model = 0x101, mass = 1100 },
+  skiff = { hull = 1250, radius = 410, top_speed = 575, turn_rate = 0x3000, model = 0x100, mass = 1700 },
 }
 
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
@@ -207,7 +207,10 @@ ss.species_maker("ebb_kites", {
 local hammers = { leader = -1, passes = 0, hold = 0, across = 1 }
 
 -- The gap at which the hammer stops charging and holds off to pass, and how near it may fire from.
-local HOLD_OFF_GAP, HAMMER_RANGE = 1800, 4600
+local HOLD_OFF_GAP, HAMMER_RANGE = 1800, 4000
+-- The hammer holds off only with the tug within this of its nose (it will pass it), and for no longer than this many frames
+-- (seven seconds): a tug that drifts beside it or behind it does not keep it holding a heading that points away.
+local HOLD_OFF_AHEAD, HOLD_OFF_FRAMES = 0x2000, 120
 -- How far from the tug's middle the hammer's middle passes, in quarters of the hammer's radius: the first pass of a fight is
 -- the close one (three quarters of the radius: its flank goes by with the tug's whole hull to spare, a near miss), the
 -- rest give it a radius and a half.
@@ -218,8 +221,10 @@ ss.species_maker("ebb_hammers", {
     hammers.leader, hammers.passes = -1, 0
     struck = {}
     if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 9000, 0, 0x8000) or -1 end
-    ship_at("spark", 3, -2600, 9400, 750, 0x8000)
-    ship_at("spark", 3, 2600, 9400, -750, 0x8000)
+    -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
+    local y = level >= 1 and 9400 or 7000
+    ship_at("spark", 3, -2600, y, 750, 0x8000)
+    ship_at("spark", 3, 2600, y, -750, 0x8000)
   end,
   think = function(_, i, _)
     local s = fight.object(i)
@@ -235,18 +240,19 @@ ss.species_maker("ebb_hammers", {
       if s.mode == 1 then
         s.want_yaw = urge(wrap(hammers.hold - s.heading), 2)
         s.want_pitch = urge(-wrap(s.pitch), 1)
-        if abs(a.yaw_error) > 0x6000 then s.mode = 0 end
+        s.timer = s.timer - 1
+        if abs(a.yaw_error) > 0x6000 or s.timer <= 0 then s.mode = 0 end
         return
       end
       a = face(i, 0, 2)
-      if a.gap <= HOLD_OFF_GAP then
+      if a.gap <= HOLD_OFF_GAP and abs(a.yaw_error) < HOLD_OFF_AHEAD then
         local offset = s.radius * (hammers.passes == 0 and CLOSE_PASS or WIDE_PASS) // 4
         local reach = fight.distance(i, 0)
         local angle = between(offset * 10430 // math.max(reach, 1), 0, 0x3000)
         hammers.across = (hammers.passes & 1) == 0 and 1 or -1
         hammers.hold = (s.heading + a.yaw_error + hammers.across * angle) & 0xFFFF
         hammers.passes = hammers.passes + 1
-        s.mode = 1
+        s.mode, s.timer = 1, HOLD_OFF_FRAMES
         return
       end
       if fight.phase == 2 and s.cooldown == 0 and a.gap < HAMMER_RANGE and abs(a.yaw_error) < 0x0600
@@ -297,20 +303,23 @@ ss.species_maker("ebb_hammers", {
 })
 
 -- The Sesh's skiffs. `size` counts how many were set up and `darter` is the one that is darting in now.
-local skiffs = { size = 0, darter = -1, wait = 0 }
+local skiffs = { size = 0, darter = -1, wait = 0, last = -1 }
 local CIRCLE_GAP, DART_ACROSS = 2600, 0x0700
 -- The gap at which a skiff breaks off a dart, and how far round from the tug it turns to do it (a little over a quarter
 -- of a turn, so that it goes by to one side and well clear).
 local BREAK_GAP, BREAK_TURN = 1400, 0x5000
+-- A dart is broken off at 1400 only once it has fired; whatever it has done, below 900. It flies at half speed until the tug is
+-- within this of its nose.
+local BREAK_CLOSE, DART_LINED_UP = 900, 0x1000
 
 ss.species_maker("ebb_skiffs", {
   spawn = function(_, level)
-    skiffs.size, skiffs.darter, skiffs.wait = 0, -1, 60
+    skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
     struck = {}
     local count = level >= 1 and 3 or 2
     -- Two come in from either side, ahead; a third from off to the left and behind, so that it takes a few
     -- seconds to come round to the tug.
-    local places = { { -5000, 7500, 0x8000 }, { 5000, 7500, 0x8000 }, { -8500, -3000, 0 } }
+    local places = { { -5000, 8000, 0x8000 }, { 5000, 8000, 0x8000 }, { -8500, -3000, 0 } }
     for k = 1, count do
       local place = places[k]
       local n = ship_at("skiff", 4, place[1], place[2], 0, place[3])
@@ -350,20 +359,23 @@ ss.species_maker("ebb_skiffs", {
       end
       if skiffs.darter < 0 then
         skiffs.wait = skiffs.wait - 1
-        if skiffs.wait <= 0 and fight.phase == 2 then
-          skiffs.darter = i
-          s.mode = 1
+        -- (Not the one that darted last, so long as there is another: else the first in the table would always be it.)
+        if skiffs.wait <= 0 and fight.phase == 2 and (i ~= skiffs.last or left < 2 or not alive(skiffs.last)) then
+          skiffs.darter, skiffs.last = i, i
+          s.mode, s.flag_36 = 1, 0
           s.timer = 110
         end
       end
     elseif s.mode == 1 then
       -- Darting: at the tug, firing as it comes; then away to one side at a gap of 1400.
-      s.want_speed = s.top_speed
+      -- (At half speed until the tug is near the nose: a skiff that is still coming round does not fly past.)
+      s.want_speed = abs(a.yaw_error) < DART_LINED_UP and s.top_speed or s.top_speed // 2
       s.timer = s.timer - 1
       if fight.phase == 2 and s.cooldown == 0 and a.gap < 2400 and abs(a.yaw_error) < DART_ACROSS then
         fire(i, "dart", 0, a.gap + 1600)
+        s.flag_36 = 1
       end
-      if a.gap < BREAK_GAP or s.timer <= 0 then
+      if a.gap < BREAK_CLOSE or (a.gap < BREAK_GAP and s.flag_36 ~= 0) or s.timer <= 0 then
         s.mode = 2
         s.timer = 40
       end

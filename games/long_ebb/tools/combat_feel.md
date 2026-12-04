@@ -110,28 +110,34 @@ numbers are in `scripts/fights.lua`; the feel of them is not verified by anyone 
   some 2.3 seconds from rest to the top speed (hammer 280, spark 225, skiff 575). The speeds that were rushed from far off
   are gone (`rush` is removed).
 - A ship asks for a turn each frame of one or two times what is left to turn (`urge` 1 to 2: it was 4), and the world takes
-  a fifteenth of the ship's `turn_rate` at most in a frame (the frame has fifteen shares). The turn rates are the hammer's
-  0x0400 (6.5 degrees a second, so half a turn takes it nearly half a minute and a circle of some 5000 units), the
-  spark's 0x0C00 and the skiff's 0x1800 (40 degrees a second); they were 0x0C00, 0x1800 and 0x3000.
+  a fifteenth of the ship's `turn_rate` at most in a frame (the frame has fifteen shares: `turn_rate` is a turn a frame
+  over `frame_ticks`, and a frame is a seventeenth of a second and a half). The turn rates are the hammer's 0x1000 (some 26
+  degrees a second: half a turn in seven seconds), the spark's 0x2000 (52 degrees a second) and the skiff's 0x3000 (79
+  degrees a second). They were 0x0400 (6.5 degrees a second: half a turn took the hammer nearly half a minute, so that
+  it charged once and spent the rest of the fight on its turning circle), 0x0C00 and 0x1800.
 - Every ship leans into a turn: `bank_gain` 6 and `bank_limit` 0x2AAA (60 degrees). The gain acts on the turn made in a
-  frame, which is small, so the lean is gentle: at most about 13 degrees for a skiff, 7 for a spark, 2 for the hammer.
+  frame, which is small, so the lean is gentle: at most about 26 degrees for a skiff, 18 for the hammer (the faster turn rates lean them more).
   A larger `bank_gain` leans them more.
 - A ship that has a mark behind it (more than 70 degrees round) levels its pitch while it comes round, and does not climb or
   dive after it: turning in its own axes with a yaw and a pitch asked at once sent a skiff up or down in a spiral.
-- The hammer charges at its top speed, fires its heavy bolts from a gap of 4600 (every 30 frames), and at a gap of 1800
-  stops charging: it turns to a line that passes the tug at an offset and holds it. The offset is a radius of the hammer for
+- The hammer charges at its top speed, fires its heavy bolts from a gap of 4000 (every 30 frames), and at a gap of 1800
+  stops charging, when the tug is within 0x2000 of its nose: it turns to a line that passes the tug at an offset and holds it,
+  for 120 frames (seven seconds) at most, so that a tug that drifts beside it does not keep it holding a heading that points away. The offset is a radius of the hammer for
   the first pass of a fight (the scripted close pass: the whole tug goes by with the hammer's flank 1100 units to spare, a
   near miss that fills the window), and a radius and a half for the rest. When the tug is well behind it comes about for
   another charge. A pilot that stands still is not touched; a tug flown into its way still is, and rams are rare.
-- A skiff darts at the tug, fires from a gap of 2400 (every 6 frames, it was 10 and from 2800), and breaks away at a gap of 1400, turning round to one side (a little
+- A skiff darts at the tug, fires from a gap of 2400 (every 6 frames, it was 10 and from 2800), and breaks away at a gap of 1400 once it has fired (below 900 whatever it has done; it flies at half speed until the tug is
+  within 0x1000 of its nose, so that it comes round before it flies past), turning round to one side (a little
   over a quarter of a turn) so that it goes by the tug well clear and leaning into the turn, and then circles again.
 - A spark eases in to its stand-off of 1500 by `want_speed` (it slows over the last 2000 units) and turns away from the tug
   if it comes within 900; its light bolt comes every 40 frames (it was 90), so that the sparks add a part or two in a fight.
 - Every ship reads `fight.impact(i)`: after a bump (a scrape too) it turns away from what it struck (backing off while it still faces it, then at its top speed) for
   45 frames and then goes back to what it was doing (`every_kind_of_ship_turns_away_from_the_tug_after_a_ram`).
 
-The pacing test checks what these do to a fight (`long_ebb_pacing`): fights of 20 to 41 seconds, the hammer costing 3 to 6
-parts (4.8 on the mean) and the sparks and skiffs no more than it, the first hit not before 5.6 seconds, no contacts with a
-tug that stands still, no ship turning its heading in a frame by more than a quarter of its `turn_rate`, and the skiffs'
+The pacing test checks what these do to a fight (`long_ebb_pacing`): fights of 19 to 45 seconds, the hammer costing 6 to 10
+parts (7.6 on the mean) and the sparks and skiffs no more than it, the first hit not before 5.5 seconds (5.7 measured), no contacts with a
+tug that stands still, no ship turning its heading in a frame by more than one and a half times its `turn_rate` over the frame ticks (the most
+ measured is 1.31, in a bank), every fleet firing on a tug that sits still for a minute and the hammer holding off a few times in
+two minutes (not every frame), and the skiffs'
 bank. A tug that is thrown by a ram and does not brake goes on drifting (true inertia): such a fight can run on for minutes,
 which is why a ram is kept rare.

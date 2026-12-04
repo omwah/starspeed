@@ -776,12 +776,14 @@ TEST(long_ebb_feel, every_kind_of_ship_turns_away_from_the_tug_after_a_ram) {
     // on it has turned its nose away from the tug (a ship turns a fifteenth of its turn rate in a
     // frame at most: some 2000 units in forty frames for the slow kite, 2700 for the hammer, 16000
     // for the skiff).
+    // (The hammer and the skiff begin nearer: they turn quickly enough to pass the tug at a clear
+    // distance, or to swing aside, before a ram that has a long way to come.)
     struct kind {
-        int species, level, least, most;
+        int species, level, least, most, gap;
         const char* name;
     };
-    for (const auto& k : {kind{3, 1, 1000, 1 << 20, "hammer"}, kind{4, 0, 300, 500, "skiff"},
-                          kind{2, 0, 700, 900, "kite"}}) {
+    for (const auto& k : {kind{3, 1, 1000, 1 << 20, 100, "hammer"},
+                          kind{4, 0, 300, 500, 100, "skiff"}, kind{2, 0, 700, 900, 600, "kite"}}) {
         auto* const screen = game.fight(k.species, k.level, 4);
         ASSERT_NE(screen, nullptr) << k.name;
         auto& world = wide_world_of(*screen);
@@ -804,7 +806,7 @@ TEST(long_ebb_feel, every_kind_of_ship_turns_away_from_the_tug_after_a_ram) {
         put_body(world, 0, 0, 1400, 0);
         turn_body(world, 0, 0, 0, 0);
         world.bodies[0].speed = 0;
-        put_body(world, ship, 0, 1400 + 534 + b.radius + 600, 0);
+        put_body(world, ship, 0, 1400 + 534 + b.radius + k.gap, 0);
         turn_body(world, ship, 0x8000, 0, 0);
         b.drift = {0, -fine_of_speed(400), 0};
         world.bumped_by = -1;
@@ -894,9 +896,12 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         // A bump sends the two apart: the frame after it they are hardly closing on each other
         // (both thrust, and the thrust of each takes back up to 25 speed units of the throw in
         // that frame; a bump that threw them the wrong way leaves them closing at thousands). The
-        // push alone would keep the hulls out of each other whichever way the bump threw them.
-        EXPECT_LE(worst_after_bump, 60) << f.name << ": speed units the tug and what it struck "
-                                        << "still closed at the frame after the bump";
+        // hammer, that turns quicker now, swings its hull into the tug as it draws off, and the
+        // worst of its many bumps closes at 90 to 230 by the turn of the geometry (it was 43 when
+        // it turned slowly), so the bound is 300. The push alone would keep the hulls out of each
+        // other whichever way the bump threw them.
+        EXPECT_LE(worst_after_bump, 300) << f.name << ": speed units the tug and what it struck "
+                                         << "still closed at the frame after the bump";
         EXPECT_LE(deepest, 5) << f.name << ": units two hulls were inside each other";
     }
 }
