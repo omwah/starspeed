@@ -51,10 +51,10 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 
 | Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
 |---|---|---|---|
-| two sparks (the Orrow's small size) | 18 to 20 | 1 to 2 | they stop 1000 units short and fire now and then |
-| hammer and two sparks | 35 to 55 | 6 (up to 8) | the hammer closes on the tug and bumps it; the hard one |
-| two skiffs (the gauntlet) | 24 to 42 | 2 to 4 | they dart in one at a time and run when the first is lost |
-| three skiffs | 23 to 26 | 3 to 5 | the nuisance: their hits upset the controls |
+| two sparks (the Orrow's small size) | 19 to 22 | 0 to 3 | they start 11000 units off, rush in and stop 1500 short and fire now and then |
+| hammer and two sparks | 35 to 51 | 4 to 9 | the hammer starts 14000 off, rushes in and runs into the tug (the bump), then draws off; the hard one |
+| two skiffs (the gauntlet) | 32 to 51 | 1 to 6 | they start 7000 off and dart in one at a time and run when the first is lost |
+| three skiffs | 28 to 40 | 3 to 8 | the nuisance: their hits upset the controls |
 | kites | none | none | they never fire, and a fight cannot be opened against them |
 
 The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in

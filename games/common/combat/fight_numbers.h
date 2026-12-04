@@ -62,6 +62,19 @@ struct fight_numbers {
     int halt_damage = 0x40;     ///< what running into it does
     int bounce_ticks = 2;       ///< frames' ticks a craft is thrown back for
     int bump_damage_shift = 1;  ///< a bump costs the craft its hull shifted right by this
+    int player_box_bumps = 0;   ///< 1: the player's ship runs into things by its own boxes (a chain
+                              ///< of spheres inside them) and not by one sphere of `player_radius`
+    int bump_full_speed =
+        0; ///< above 0: running into a large hull is not a dead stop but a rebound,
+           ///< and costs `halt_damage` at this closing speed (in proportion to it)
+    int bump_keep_percent = 0; ///< the part of its speed the ship keeps after such a rebound
+    int bump_rebound =
+        0; ///< how hard it is thrown back: percent of the closing speed, each frame at first
+    int bump_rest_frames = 0; ///< frames after a rebound in which no further bump counts
+    int bump_push_other = 0;  ///< how far the ship it ran into is pushed straight away at once:
+                              ///< percent of the closing speed's distance a frame
+    int launch_grace_frames =
+        0; ///< frames after a launch in which a craft passes through its own ship
     int player_struck_radius =
         0x80;               ///< size of the player's ship while enemy shots are checked against it
     int heavy_hit = 100;    ///< a shot that does more than this makes a ship flash

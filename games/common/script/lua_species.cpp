@@ -278,6 +278,14 @@ const fight_function fight_functions[] = {
          w.retarget_nearest(i, word_at(s, 2, "the gap"));
          return 0;
      }},
+    {"bumped",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         const int i = index_at(s, w, 1);
+         lua_pushboolean(s, w.bumped_by == i && w.bumped_frames <= 2);
+         return 1;
+     }},
     {"fire_bolt",
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {

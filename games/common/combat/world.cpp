@@ -256,17 +256,39 @@ void world::collide(int index) {
     // (A craft is made all but a point while it is checked, and given its size back after.)
     if (index > 1)
         self.radius = w(env_.numbers.craft_check_radius);
+    // (A craft just launched passes through the ship it left, for the frames the game gives.)
+    const bool leaving = index > 1 && self.grace > 0;
+    if (leaving)
+        --self.grace;
     for (int i = 0; i < count; ++i) {
         const auto& other = objects[static_cast<std::size_t>(i)];
         if (i == index || other.state() == 0 || (other.owner & 0x80) || other.category == 7 ||
-            self.category > other.category)
+            self.category > other.category || (leaving && i == 0))
             continue;
         if (!paths_cross(self, other))
             continue;
-        if (!touches(*env_.math, *env_.trig, self, other, env_.boxes->boxes_for(other.model, env_.species),
-                     env_.options.later_rounding))
+        const bool rebounds = index == 0 && env_.numbers.bump_full_speed > 0;
+        const auto others_boxes = env_.boxes->boxes_for(other.model, env_.species);
+        if (index == 0 && env_.numbers.player_box_bumps != 0
+                ? !player_touches(other, others_boxes)
+                : !touches(*env_.math, *env_.trig, self, other, others_boxes,
+                           env_.options.later_rounding))
             continue;
+        // (How fast the two came together this frame, before the ship is put back.)
+        int closing = 0;
+        if (rebounds) {
+            const i16 rx = w((self.x - self.previous_x) - (other.x - other.previous_x));
+            const i16 ry = w((self.y - self.previous_y) - (other.y - other.previous_y));
+            const i16 rz = w((self.z - self.previous_z) - (other.z - other.previous_z));
+            closing = M::distance(static_cast<i16>(M::distance(rx, ry)), rz) * 32 /
+                      std::max(1, env_.move_ticks);
+        }
         self.x = self.previous_x, self.y = self.previous_y, self.z = self.previous_z;
+        if (rebounds && other.hull > env_.numbers.halt_hull) {
+            if (bump_rest == 0)
+                rebound_player(i, closing);
+            break;
+        }
         const auto toward = aim_at(self, other);
         if (index == 0 && other.hull > env_.numbers.halt_hull) {
             if (self.speed != 0)
@@ -310,6 +332,98 @@ void world::collide(int index) {
     }
     if (index > 1)
         self.radius = self.hull;
+}
+
+bool world::player_touches(const object& other, std::span<const hit_box> boxes) const {
+    const auto& self = objects[0];
+    const auto mine = env_.boxes->boxes_for(self.model, env_.species);
+    if (mine.empty())
+        return touches(*env_.math, *env_.trig, self, other, boxes, env_.options.later_rounding);
+    const auto matrix =
+        flight::matrix_from_angles(*env_.math, self.heading, static_cast<u16>(0 - self.pitch),
+                                   static_cast<u16>(0 - self.roll));
+    for (const auto& box : mine) {
+        // A chain of spheres, as large as the box is thick, along its longest side: all of them
+        // inside it.
+        const int size[3] = {box.dx, box.dy, box.dz};
+        const int from[3] = {box.x, box.y, box.z};
+        int longest = 0;
+        for (int k = 1; k < 3; ++k)
+            if (size[k] > size[longest])
+                longest = k;
+        int thin = size[longest];
+        for (int k = 0; k < 3; ++k)
+            thin = std::min(thin, size[k]);
+        const int r = std::max(1, thin / 2);
+        const int span = std::max(0, size[longest] - 2 * r);
+        const int count = span == 0 ? 1 : (span + 2 * r - 1) / (2 * r) + 1;
+        for (int n = 0; n < count; ++n) {
+            int at[3] = {from[0] + size[0] / 2, from[1] + size[1] / 2, from[2] + size[2] / 2};
+            if (count > 1)
+                at[longest] = from[longest] + r + (size[longest] - 2 * r) * n / (count - 1);
+            const auto off = rotate_offset(matrix, w(at[0]), w(at[1]), w(at[2]));
+            object probe = self;
+            probe.x = w(self.x + off.x), probe.y = w(self.y + off.y), probe.z = w(self.z + off.z);
+            probe.previous_x = probe.x, probe.previous_y = probe.y, probe.previous_z = probe.z;
+            probe.radius = w(r);
+            if (touches(*env_.math, *env_.trig, probe, other, boxes, env_.options.later_rounding))
+                return true;
+        }
+    }
+    return false;
+}
+
+void world::rebound_player(int other_index, int closing) {
+    auto& self = objects[0];
+    auto& other = objects[static_cast<std::size_t>(other_index)];
+    const auto& n = env_.numbers;
+    bumped_by = other_index;
+    bumped_frames = 0;
+    bump_rest = n.bump_rest_frames;
+    if (closing > 0) {
+        // The cost, in proportion to how hard they met.
+        const int cost =
+            std::clamp(n.halt_damage * closing / std::max(1, n.bump_full_speed), 1, 32767);
+        hit_player(w(cost), aim_at(self, other).yaw_error);
+    }
+    // Thrown back, away from what it hit.
+    const i16 dx = w(self.x - other.x), dy = w(self.y - other.y), dz = w(self.z - other.z);
+    const int length = M::distance(static_cast<i16>(M::distance(dx, dy)), dz);
+    const int per_frame = closing * std::max(1, env_.move_ticks) / 32 * n.bump_rebound / 100;
+    std::array<int, 3> away{0, 0, 0};
+    if (length > 0) {
+        away = {per_frame * dx / length, per_frame * dy / length, per_frame * dz / length};
+    } else {
+        const auto back = static_cast<u16>(self.heading + 0x8000);
+        away = {M::mul(w(per_frame), env_.math->sin(back)),
+                M::mul(w(per_frame), env_.math->cos(back)), 0};
+    }
+    const int frames = std::max(1, env_.frame_ticks * n.bounce_ticks);
+    if (viewpoint == 0) {
+        bounce.frames = static_cast<std::int8_t>(frames);
+        for (std::size_t k = 0; k < 3; ++k) {
+            bounce.step[k] = w(away[k]);
+            bounce.fall[k] = w(away[k] / frames);
+        }
+    } else {
+        // (What is flown is another craft: the ship is moved the whole way at once.)
+        self.x = w(self.x + away[0] * frames / 2);
+        self.y = w(self.y + away[1] * frames / 2);
+        self.z = w(self.z + away[2] * frames / 2);
+    }
+    self.speed = w(self.speed * n.bump_keep_percent / 100);
+    // The other ship is pushed straight away from the player's.
+    if (length > 0 && n.bump_push_other > 0) {
+        const int push = closing * std::max(1, env_.move_ticks) / 32 * n.bump_push_other / 100;
+        other.x = w(other.x - push * dx / length);
+        other.y = w(other.y - push * dy / length);
+        other.z = w(other.z - push * dz / length);
+        other.previous_x = other.x, other.previous_y = other.y, other.previous_z = other.z;
+    }
+    emit(event::kind::bumped);
+    emit(event::kind::sound, 10);
+    if (self.speed == 0)
+        emit(event::kind::halted);
 }
 
 void world::come_home(int index) {
@@ -507,6 +621,7 @@ int world::launch_missile(int type, int target) {
     m.damage_dealt = ws.damage[t];
     m.kind = ws.guidance[t];
     m.launch_type = static_cast<std::int8_t>(type);
+    m.grace = w(env_.numbers.launch_grace_frames);
     m.radius = m.hull = w(env_.numbers.missile_radius);
     if (m.damage_dealt == 0) {
         m.set_state(0x103);
@@ -807,6 +922,10 @@ void world::shot_step(int index) {
 
 void world::think_all() {
     clear_lights();
+    if (bump_rest > 0)
+        --bump_rest;
+    if (bumped_frames < 1000)
+        ++bumped_frames;
     for (int i = 0; i < count; ++i) {
         auto& o = objects[static_cast<std::size_t>(i)];
         // (Every eighth beat the player's own craft see how far they have gone.)

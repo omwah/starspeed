@@ -851,13 +851,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "cca2873cbc5d623cfda1eeb8c073c9637e52031b47119ff3fda4d4931325318e"
+sha256 = "1c31cdc4b4857f91bc59154a6049ca716db11e69fc81f91523305a6f4cc2acac"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
-sha256 = "fa1c9b18cdb096840b44f8788658ad5f5ae13df6d0ad3ee7cdfc4cb710f5a03d"
+sha256 = "11cd6a71e9a03abd3d225e303c5b88f90067411b9a367b91a5275834b7ece36d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1094,7 +1094,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/fights.lua"
 generator = "hand-written"
-sha256 = "e8912ec8c878dfd1b82ce5e950a58aab405466764f0fb2e7cca6a23a98db7a45"
+sha256 = "e3e27b86bc59d3129b8e7b52fdc4e5f2bf67d4daf54ecfc5edc3b06477b9020d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1130,7 +1130,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "23c744822e89914edc0a9e3f834164804fe48546e66bfdadfb6830c8bde83b18"
+sha256 = "903ccfe40cdecbf4626ec8fe189fcd5014a898eac20526a51daa3259f1fd3656"
 licence = "MIT"
 
 [[file]]
@@ -1166,7 +1166,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pilot.h"
 generator = "hand-written"
-sha256 = "ce73ff03d4712be4050c3d3979de4904dc546983b3cc9066c1069d03ece8abff"
+sha256 = "e9a3eda202d0952b7e556142ea7939cfce1eaaa097dd4e44d572f2ea06961aca"
 licence = "MIT"
 
 [[file]]
@@ -1326,6 +1326,12 @@ sha256 = "5f044a57afaf997a15ce2fde66801da9f99266831ba7379fb656eae1d790dda5"
 licence = "MIT"
 
 [[file]]
+path = "tools/combat_feel.md"
+generator = "hand-written"
+sha256 = "80a0c19b79ffaf5c830d4c3bbd8990dfbdfaef51cdec4b17127829add76d1590"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/cues.fragment.json"
 generator = "hand-written"
 sha256 = "6795c3ea19f8fabe9db36f44b7ab88c071d65bcf5998875518129fc24d090e51"
@@ -1364,7 +1370,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "f7ad3ff3170e7de2df10c33ea6b162d81c25a470d5357c06fd0bc070fe574bc1"
+sha256 = "ca7bb1d369292b07776930656cd97e07a94b852db65fffda9a872d5deb09e43c"
 licence = "CC0-1.0"
 
 [[file]]

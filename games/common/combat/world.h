@@ -339,6 +339,20 @@ public:
     /// A craft of the player's that has strayed too far from the ship turns back toward it.
     void come_home(int index);
 
+    /// The ship's own boxes, as a chain of spheres inside them, against `other`'s boxes: whether
+    /// the ship touches it. (Used where the game asks for `player_box_bumps`.)
+    bool player_touches(const object& other, std::span<const hit_box> boxes) const;
+
+    /// The player's ship has run into the large hull at `other`, closing on it at `closing` (the
+    /// speed of the two together, in speed units): it is hurt in proportion, thrown back away from
+    /// it and slowed, and not stopped dead. (Used where the game gives `bump_full_speed`.)
+    void rebound_player(int other, int closing);
+
+    /// The ship that last bumped the player's ship (-1: none) and the frames since.
+    int bumped_by = -1, bumped_frames = 0;
+    /// Frames left in which a further bump does not count.
+    int bump_rest = 0;
+
     /// What is left of the throw back after a collision: frames to go, how far it moves what is
     /// being flown each frame, and by how much that lessens.
     struct bounce_state {

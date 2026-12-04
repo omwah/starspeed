@@ -239,6 +239,48 @@
       "minimum": 0,
       "maximum": 32767
     },
+    "player_box_bumps": {
+      "description": "0 (original games): the player's ship runs into things by one sphere of player_radius. 1: by its own hit boxes (a chain of spheres inside each box), so that it touches what it touches.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "bump_full_speed": {
+      "description": "0 (original games): running into a hull above halt_hull stops the ship dead and costs halt_damage. Above 0: the ship rebounds instead, and the cost is halt_damage in proportion to the closing speed over this (the speed of both ships' motion towards each other, in the speed units of the ships).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "bump_keep_percent": {
+      "description": "With bump_full_speed above 0: the percent of its speed the ship keeps after a rebound (0: it stops).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "bump_rebound": {
+      "description": "With bump_full_speed above 0: how hard the ship is thrown back from what it hit, away from it, as a percent of the closing speed's distance a frame; the throw falls to nothing over bounce_ticks frames' ticks.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4000
+    },
+    "bump_rest_frames": {
+      "description": "With bump_full_speed above 0: the frames after a rebound in which no further bump of that ship counts, so that a ship still touching is not hurt on each frame.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 127
+    },
+    "bump_push_other": {
+      "description": "With bump_full_speed above 0: how far the ship that was run into is pushed straight away from the player's ship at once, as a percent of the distance the two closed in a frame (0: it is not moved).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "launch_grace_frames": {
+      "description": "0 (original games): a craft the player launches that is checked against the ship (one that flies into the ship is hurt and thrown back) is checked from the first frame. Above 0: for this many frames after it leaves it passes through its own ship, so that a craft launched while the ship turns or pitches away from its path is not destroyed by the hull it has just left.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
     "bounce_ticks": {
       "description": "Frames' ticks a craft is thrown back for (original games: 2). At most 6, so that it times the largest frame of ticks (20) and still fits the 127 frames a throw may last.",
       "type": "integer",

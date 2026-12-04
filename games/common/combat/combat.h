@@ -40,6 +40,7 @@ struct object {
     std::uint8_t owner = 0; ///< which side it is on (1 the player's); bit 7: being destroyed
     std::uint8_t flag_36 = 0, mode = 0, light = 0, flash = 0, weapons = 0, kind = 0;
     std::int8_t launch_type = -1; ///< for a craft the player launched: which kind (-1: not one)
+    std::int16_t grace = 0; ///< frames in which a craft just launched passes through its own ship
     std::array<std::int16_t, 3>
         part_offset{}; ///< for a part: where it sits relative to its ship (x, y, z)
     /// `category` and `owner` as the original keeps them in one word.

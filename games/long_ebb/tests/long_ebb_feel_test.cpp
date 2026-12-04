@@ -19,6 +19,8 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -153,4 +155,238 @@ TEST(long_ebb_feel, pictures_of_a_ship_off_the_view_axis) {
             EXPECT_GT(ship_pixels(game.walk->picture()), 300)
                 << distance << " units, " << degrees << " degrees";
         }
+}
+
+namespace {
+
+/// Stops the ship at `i` where it is put, so that it neither moves nor turns.
+void pin_ship(games::combat::world& world, int i, int x, int y, int z) {
+    auto& s = world.objects[static_cast<std::size_t>(i)];
+    s.x = s.previous_x = static_cast<std::int16_t>(x);
+    s.y = s.previous_y = static_cast<std::int16_t>(y);
+    s.z = s.previous_z = static_cast<std::int16_t>(z);
+    s.speed = s.top_speed = 0;
+    s.turn_rate = 0;
+}
+
+/// Puts the first ship of the fight (a kite) at a place, pinned, and every other ship of it far off
+/// at the other end of the field (the fight goes on: an empty one is won), and gives the first
+/// one's index.
+int kite_at(games::combat::world& world, int x, int y, int z) {
+    int first = -1, far_off = 0;
+    for (int i = 2; i < world.count; ++i)
+        if (world.objects[static_cast<std::size_t>(i)].category == 5) {
+            if (first < 0) {
+                first = i;
+                pin_ship(world, i, x, y, z);
+            } else {
+                pin_ship(world, i, 9000 + 1000 * far_off, -9000, 0);
+                ++far_off;
+            }
+        }
+    return first;
+}
+
+} // namespace
+
+TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_leaves_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_launch");
+    ASSERT_TRUE(game.begin());
+    const char* const keys[3] = {"key:k", "key:r", "key:f"};
+    struct attitude {
+        int heading, pitch, roll;
+    };
+    for (int kind = 0; kind < 3; ++kind)
+        for (const attitude a :
+             {attitude{0, 0, 0}, attitude{0x2000, 0x0800, 0}, attitude{0xC000, 0xFA00, 0x1000}}) {
+            auto* const screen = game.fight(2, 1, 4);
+            ASSERT_NE(screen, nullptr);
+            auto& world = const_cast<games::combat::world&>(screen->world());
+            const int top = std::max<int>(world.objects[0].top_speed, 2);
+            for (const int speed : {0, top / 2, top}) {
+                // (A homing craft needs something to follow: a ship far off to one side.)
+                const int far_off = kite_at(world, 9000, 9000, 0);
+                world.objects[0].speed = static_cast<std::int16_t>(speed);
+                world.objects[0].heading = static_cast<std::uint16_t>(a.heading);
+                world.objects[0].pitch = static_cast<std::uint16_t>(a.pitch);
+                world.objects[0].roll = static_cast<std::uint16_t>(a.roll);
+                // (The first of each kind goes with the real key, and so is flown; the rest are
+                // launched as the key does.)
+                int made = -1;
+                if (kind == 1 || speed != 0 || a.heading != 0) {
+                    made = world.launch_missile(kind, far_off);
+                } else {
+                    ASSERT_TRUE(press(*game.walk, keys[kind]));
+                    for (int i = 2; i < world.count; ++i)
+                        if (world.objects[static_cast<std::size_t>(i)].category >= 2 &&
+                            world.objects[static_cast<std::size_t>(i)].category <= 4 &&
+                            world.objects[static_cast<std::size_t>(i)].owner == 1)
+                            made = i;
+                }
+                ASSERT_GE(made, 2) << "kind " << kind << " speed " << speed;
+                // (The tug comes level and straight again, as a pilot does after the launch: the
+                // craft's way is then across the tug's.)
+                world.objects[0].heading = world.objects[0].pitch = world.objects[0].roll = 0;
+                double last =
+                    apart(world.objects[static_cast<std::size_t>(made)], world.objects[0]);
+                for (int frame = 0; frame < 60; ++frame) {
+                    world.objects[0].speed = static_cast<std::int16_t>(speed);
+                    game.walk->run_ticks(4);
+                    const auto& craft = world.objects[static_cast<std::size_t>(made)];
+                    ASSERT_NE(craft.state(), 0)
+                        << "kind " << kind << " speed " << speed << " frame " << frame;
+                    ASSERT_EQ(craft.owner & 0x80, 0) << "kind " << kind << " speed " << speed
+                                                     << " frame " << frame << ": it is blown up";
+                    const double now = apart(craft, world.objects[0]);
+                    EXPECT_GE(now, last - 1)
+                        << "kind " << kind << " speed " << speed << " frame " << frame;
+                    last = now;
+                }
+                EXPECT_GT(last, 520)
+                    << "kind " << kind << " speed " << speed << ": it has left the tug";
+                world.remove(made);
+                world.viewpoint = 0;
+            }
+            game.run.session->screens().pop();
+        }
+}
+
+namespace {
+
+/// The tug put at a place heading up the field, flying at `speed`.
+void fly_tug(games::combat::world& world, int x, int y, int speed) {
+    auto& tug = world.objects[0];
+    tug.x = tug.previous_x = static_cast<std::int16_t>(x);
+    tug.y = tug.previous_y = static_cast<std::int16_t>(y);
+    tug.z = tug.previous_z = 0;
+    tug.heading = tug.pitch = tug.roll = 0;
+    tug.speed = static_cast<std::int16_t>(speed);
+}
+
+/// One frame of the fight with the tug held at `speed` until it meets something.
+void run_frame(feel_game& game, games::combat::world& world, int speed, bool held) {
+    if (held)
+        world.objects[0].speed = static_cast<std::int16_t>(speed);
+    game.walk->run_ticks(4);
+}
+
+} // namespace
+
+TEST(long_ebb_feel, the_tug_meets_a_ship_by_its_own_boxes_and_not_by_a_sphere_round_its_middle) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_boxes");
+    ASSERT_TRUE(game.begin());
+    // A kite lies across the tug's way: its wings reach 524 units either side of its middle, and
+    // the tug's hull 215, so that they touch when the two middles are 739 apart sideways; the
+    // sphere of 512 round the tug's middle that was used meets them at 1036.
+    for (const auto& [lateral, expected] : {std::pair{650, true}, std::pair{900, false}}) {
+        auto* const screen = game.fight(2, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = const_cast<games::combat::world&>(screen->world());
+        const int kite = kite_at(world, lateral, 3000, 0);
+        fly_tug(world, 0, 1800, 36);
+        bool bumped = false;
+        for (int frame = 0; frame < 700 && world.objects[0].y < 4200; ++frame) {
+            run_frame(game, world, 36, !bumped);
+            bumped = bumped || world.bumped_by == kite;
+        }
+        EXPECT_EQ(bumped, expected) << "passing " << lateral << " units to the side";
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_feel, the_tug_rebounds_from_a_ship_it_runs_into_and_does_not_stop_dead) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_rebound");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    // The kite faces the tug and its nose ends 516 units ahead of its middle; the tug's nose is 534
+    // ahead of its own.
+    const int kite = kite_at(world, 0, 3000, 0);
+    fly_tug(world, 0, 1400, 36);
+    std::vector<std::array<int, 3>> record; // frame, y, speed
+    int bump_frame = -1;
+    for (int frame = 0; frame < 400; ++frame) {
+        run_frame(game, world, 36, bump_frame < 0);
+        record.push_back({frame, world.objects[0].y, world.objects[0].speed});
+
+        if (bump_frame < 0 && world.bumped_by == kite)
+            bump_frame = frame;
+    }
+    ASSERT_GE(bump_frame, 0) << "the tug runs into the kite";
+    const int at = record[static_cast<std::size_t>(bump_frame)][1];
+    EXPECT_NEAR(at, 3000 - 516 - 534, 130) << "it touches where the two hulls meet";
+    // Afterwards it is slower, still moving, and has been thrown back from where it met the kite.
+    const int before = record[static_cast<std::size_t>(std::max(0, bump_frame - 1))][2];
+    EXPECT_GE(before, 30);
+    const auto after = record[static_cast<std::size_t>(bump_frame)][2];
+    EXPECT_GT(after, 0) << "not a dead stop";
+    EXPECT_LT(after, before);
+    int back_most = at;
+    for (std::size_t k = static_cast<std::size_t>(bump_frame); k < record.size(); ++k)
+        back_most = std::min(back_most, record[k][1]);
+    EXPECT_LT(back_most, at - 60) << "it is thrown back from the kite";
+    if (std::getenv("EBB_FEEL_REPORT"))
+        for (const auto& r : record)
+            if (r[0] >= bump_frame - 3 && r[0] <= bump_frame + 24)
+                std::fprintf(stderr, "frame %d tug y %d speed %d\n", r[0], r[1], r[2]);
+}
+
+TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_cost");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = const_cast<games::combat::world&>(screen->world());
+    const int kite = kite_at(world, 0, 3000, 0);
+    world.shield_front = world.shield_back = 0; // (nothing turns a blow aside)
+    // With the whole at 150 and halt_damage 64: a closing speed of 30 costs 12, of 90 costs 38.
+    std::array<int, 2> cost{};
+    int k = 0;
+    for (const int closing : {30, 90}) {
+        world.bump_rest = 0;
+        world.events.clear();
+        world.rebound_player(kite, closing);
+        for (const auto& e : world.events)
+            if (e.what == games::combat::event::kind::player_struck)
+                cost[static_cast<std::size_t>(k)] = e.value;
+        ++k;
+    }
+    EXPECT_EQ(cost[0], 12);
+    EXPECT_EQ(cost[1], 38);
+}
+
+TEST(long_ebb_feel, pictures_of_a_fleet_far_off_and_then_close) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_fleet");
+    ASSERT_TRUE(game.begin());
+    const std::string tag = std::getenv("EBB_FEEL_TAG") ? std::getenv("EBB_FEEL_TAG") : "fleet";
+    // The hammer and its sparks, and then the skiffs: where they start, on the way and close, with
+    // how far the nearest is at each (a fleet starts a long way off, and a ship is a speck before
+    // it is a shape).
+    for (const auto& [species, level, name] :
+         {std::tuple{3, 1, "hammer"}, std::tuple{4, 1, "skiffs"}}) {
+        auto* const screen = game.fight(species, level, 0);
+        ASSERT_NE(screen, nullptr);
+        auto& world = const_cast<games::combat::world&>(screen->world());
+        double first = 0;
+        for (const int second : {1, 5, 9, 14}) {
+            game.walk->run_ticks(static_cast<std::uint64_t>(second == 1 ? 70 : 4 * 70));
+            double nearest = 1e9;
+            for (int i = 2; i < world.count; ++i)
+                if (world.objects[static_cast<std::size_t>(i)].category == 5)
+                    nearest = std::min(nearest, apart(world.objects[static_cast<std::size_t>(i)],
+                                                      world.objects[0]));
+            if (first == 0)
+                first = nearest;
+            shot(*game.walk, tag + "_" + name + "_" + std::to_string(second) + "s");
+            if (second == 1)
+                EXPECT_GT(nearest, 4000) << name << " starts a long way off";
+        }
+        game.run.session->screens().pop();
+    }
 }

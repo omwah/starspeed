@@ -290,6 +290,7 @@ Both run with `fight`, which stands for the fight and only for the call it is gi
 | `fight.paths_cross(i, j)` | whether their paths in this frame come near each other |
 | `fight.flee(i, gap)` | ship `i`, `gap` away, turns tail |
 | `fight.retarget_nearest(i, gap)` | `i` goes after the nearest of the player's craft closer than `gap` |
+| `fight.bumped(i)` | whether ship `i` ran into the player's ship in the last frame or the one before (needs `bump_full_speed` in the fight numbers; false otherwise) |
 | `fight.fire_bolt(i, side, range, damage, life)` | one bolt from `i` (`side` 0 to 3 picks the barrel); its index, or -1 |
 | `fight.allocate()` | a free place (the last one, as it is, when all are taken) |
 | `fight.remove(i)` | takes an object away, with the parts riding on it |

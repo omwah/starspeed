@@ -27,9 +27,9 @@ using namespace starspeed;
 inline constexpr int ticks_a_second = 70;
 /// The most a fight is let run before it is called stuck: three minutes.
 inline constexpr int give_up_ticks = 180 * ticks_a_second;
-/// How many units a bolt of the tug's gun flies in one frame of the fight (its speed of 300, a
+/// How many units a bolt of the tug's gun flies in one frame of the fight (its speed of 800, a
 /// frame being four ticks).
-inline constexpr double gun_units_a_frame = 37.5;
+inline constexpr double gun_units_a_frame = 100.0;
 
 /// What one fight came to.
 struct fight_record {
@@ -170,7 +170,7 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                         steering_key(a.yaw_error, a.pitch_error, std::max(0x20, tolerance / 4)))
                     walk.feed(key(turn, true));
                 aligned = std::abs(a.yaw_error) <= tolerance &&
-                          std::abs(a.pitch_error) <= tolerance && a.gap < 3000;
+                          std::abs(a.pitch_error) <= tolerance && a.gap < 4500;
             }
             if (aligned != firing) {
                 walk.feed(key("key:return", aligned));
