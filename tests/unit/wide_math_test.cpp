@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -530,4 +531,108 @@ TEST(wide_math, a_thousand_operations_come_out_as_they_did_when_written_down) {
         }
     }
     EXPECT_EQ(h, 10499526281830753390ull);
+}
+
+TEST(wide_math, a_length_too_big_to_hold_is_cut_and_one_that_fits_is_good) {
+    constexpr std::int64_t top = std::numeric_limits<std::int64_t>::max();
+    // All three components at 2^62 / sqrt(3) make a length of about 2^62 * 1.0: it fits.
+    const std::int64_t edge = (std::int64_t{1} << 62) / 1732 * 1000;
+    const auto fits = wide::length({edge, edge, edge});
+    EXPECT_NEAR(static_cast<double>(fits), std::ldexp(1.0, 62), std::ldexp(1.0, 48));
+    // Past the range, the length is cut instead of overflowing.
+    EXPECT_EQ(wide::length({top, top, top}), top);
+    EXPECT_LE(wide::length({top, 0, 0}), top);
+    EXPECT_GE(wide::length({top, 0, 0}), top - (std::int64_t{1} << 32));
+    EXPECT_EQ(wide::length({std::numeric_limits<std::int64_t>::min(), 0, 0}), top);
+    EXPECT_EQ(wide::length({-top, -top, 0}), top);
+    // A big vector that still fits is a part in 2^31 from the truth.
+    EXPECT_NEAR(
+        static_cast<double>(wide::length({std::int64_t{3} << 60, std::int64_t{4} << 60, 0})),
+        static_cast<double>(std::int64_t{5} << 60),
+        static_cast<double>(std::int64_t{1} << 31) * 16);
+}
+
+TEST(wide_math, products_are_exact_beyond_64_bits_and_cut_when_the_result_does_not_fit) {
+    constexpr std::int64_t top = std::numeric_limits<std::int64_t>::max();
+    // 2^40 * 2^40 / 2^30 = 2^50 although the product is 2^80.
+    EXPECT_EQ(wide::mul30(std::int64_t{1} << 40, std::int64_t{1} << 40), std::int64_t{1} << 50);
+    EXPECT_EQ(wide::mul30(-(std::int64_t{1} << 40), std::int64_t{1} << 40),
+              -(std::int64_t{1} << 50));
+    // Just where the product passes 2^63: (2^32 - 1) * 2^31 / 2^30 = 2^33 - 2, exactly.
+    EXPECT_EQ(wide::mul30((std::int64_t{1} << 32) - 1, std::int64_t{1} << 31),
+              (std::int64_t{1} << 33) - 2);
+    EXPECT_EQ(wide::mul30(std::int64_t{1} << 32, std::int64_t{1} << 31), std::int64_t{1} << 33);
+    // 3 * 2^32 * (2^31 + 1) / 2^30 = 3 * 2^33 + 12.
+    EXPECT_EQ(wide::mul30(std::int64_t{3} << 32, (std::int64_t{1} << 31) + 1),
+              (std::int64_t{3} << 33) + 12);
+    // Cut when it does not fit.
+    EXPECT_EQ(wide::mul30(top, top), top);
+    EXPECT_EQ(wide::mul30(top, -top), -top);
+    EXPECT_EQ(wide::mul30(std::numeric_limits<std::int64_t>::min(), 1 << 30), -top);
+}
+
+TEST(wide_math, rotating_a_body_far_out_is_exact_up_to_the_stated_range) {
+    // The bound of the range: a component of 2^60 - 1 turned by the identity and by a quarter turn.
+    const std::int64_t c = (std::int64_t{1} << 60) - 1;
+    EXPECT_EQ(wide::rotate(wide::identity(), {c, -c, c}), (wide::vec64{c, -c, c}));
+    EXPECT_EQ(wide::unrotate(wide::identity(), {c, -c, c}), (wide::vec64{c, -c, c}));
+    const auto quarter = wide::turned(wide::identity(), 1u << 30, 0, 0);
+    const auto turned = wide::rotate(quarter, {c, 0, 0});
+    EXPECT_EQ(turned.y, -c); // (a quarter turn to the right: the right side now faces astern)
+    // A component past 2^32, as the old limit would have had it, is still exact.
+    const std::int64_t big = (std::int64_t{1} << 40) + 12345;
+    EXPECT_EQ(wide::rotate(wide::identity(), {big, big, big}), (wide::vec64{big, big, big}));
+}
+
+TEST(wide_math, the_orthonormal_matrix_of_the_zero_matrix_is_the_zero_matrix) {
+    EXPECT_EQ(wide::orthonormal(wide::mat{}), wide::mat{});
+    // (A zero ahead column leaves only the right column, made a unit vector.)
+    const wide::mat sideways = {wide::one, 0, 0, 0, 0, 0, 0, 0, wide::one};
+    EXPECT_EQ(wide::orthonormal(sideways), (wide::mat{wide::one, 0, 0, 0, 0, 0, 0, 0, 0}));
+}
+
+TEST(wide_math, a_turn_is_the_flat_worlds_turn_for_combined_and_signed_rates) {
+    const auto world = flat_world::make();
+    rng gen(0x5EED000F);
+    int worst = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const auto h = static_cast<std::uint16_t>(gen.next());
+        // (Within 30 degrees of the level: the flat world's own angles are coarse beyond.)
+        const auto p = static_cast<std::uint16_t>(gen.between(-0x1500, 0x1500));
+        const auto r = static_cast<std::uint16_t>(gen.next());
+        // Rates up to a few degrees either way, any of the three at once, a third of them zero.
+        const auto rate = [&]() {
+            return gen.next() % 3 == 0 ? std::uint16_t{0}
+                                       : static_cast<std::uint16_t>(gen.between(-0x200, 0x200));
+        };
+        const flight::turn_rates rates{rate(), rate(), rate()};
+        flight::attitude ship;
+        ship.heading = h, ship.pitch = p, ship.roll = r;
+        ship.orientation = flight::matrix_from_angles(world.math, h, p, r);
+        flight::turn(ship, world.math, rates);
+        // The flat world's pitch angle is the wide world's with the opposite sign (and so is its
+        // roll angle: see the camera test); a flat pitch rate raises the nose as a negative wide
+        // pitch lowers it, while a flat roll rate turns the angle the way a positive wide roll
+        // turns the wide one.
+        const auto flat_to_wide = [](std::uint16_t a) {
+            return static_cast<std::uint32_t>(a) << 16;
+        };
+        const auto opposite = [](std::uint16_t a) {
+            return static_cast<std::uint32_t>(0 - a) << 16;
+        };
+        const auto m =
+            wide::turned(wide::from_angles(flat_to_wide(h), opposite(p), opposite(r)),
+                         flat_to_wide(rates.yaw), opposite(rates.pitch), flat_to_wide(rates.roll));
+        wide::angle wh, wp, wr;
+        wide::angles_of(m, wh, wp, wr);
+        const auto off = [](std::uint32_t wide_angle, std::uint16_t flat) {
+            return static_cast<int>(apart(wide_angle, static_cast<std::uint32_t>(flat) << 16) >>
+                                    16);
+        };
+        worst = std::max({worst, off(wh, ship.heading),
+                          off(wp, static_cast<std::uint16_t>(0 - ship.pitch)),
+                          off(wr, static_cast<std::uint16_t>(0 - ship.roll))});
+    }
+    RecordProperty("worst_turn_difference_units", worst);
+    EXPECT_LE(worst, 40); // (units of 1/65536 of a turn: the flat world's own tables are coarser)
 }

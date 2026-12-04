@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 using namespace starspeed;
@@ -97,6 +98,12 @@ public:
         const auto a = aim_at(o, w.objects[0]);
         o.want_yaw = s.may_dodge ? static_cast<std::int16_t>(-a.yaw_error) : a.yaw_error;
         o.want_pitch = a.pitch_error;
+        // (What the ship brings in is read: whether its weapons work from the fifth group's
+        // third, and the slow beat, on which the ship fires at the player's, so that the shields
+        // decide what the blows do.)
+        o.weapons = w.fifth_group_third != 2;
+        if (w.beat != 0xFFFF && (w.beat & 1) == 0)
+            w.fire_cannon(index, w.beat >> 1 & 3, 1500, (w.beat & 6) == 0);
     }
 };
 
@@ -112,9 +119,14 @@ struct rig {
 
 constexpr int frames = 500;
 
-/// The player's orders of frame `f`, given to a fight through its interface.
-void order_through_sim(fight_sim& sim, int f) {
+/// The player's orders of frame `f`, given to a fight through its interface. With `approach` the
+/// ship also stops and moves again, so that the approach is warned off and let go.
+void order_through_sim(fight_sim& sim, int f, bool approach = false) {
     if (f == 0)
+        sim.set_speed(0, 40);
+    if (approach && (f == 5 || f == 12))
+        sim.set_speed(0, 0);
+    if (approach && (f == 6 || f == 13))
         sim.set_speed(0, 40);
     if (f % 7 == 0)
         sim.face(0, static_cast<std::uint16_t>(f * 37), static_cast<std::uint16_t>(f * 5), 0);
@@ -129,8 +141,12 @@ void order_through_sim(fight_sim& sim, int f) {
 }
 
 /// The same orders, made on the world itself.
-void order_directly(world& w, int f) {
+void order_directly(world& w, int f, bool approach = false) {
     if (f == 0)
+        w.objects[0].speed = 40;
+    if (approach && (f == 5 || f == 12))
+        w.objects[0].speed = 0;
+    if (approach && (f == 6 || f == 13))
         w.objects[0].speed = 40;
     if (f % 7 == 0) {
         w.objects[0].heading = static_cast<std::uint16_t>(f * 37);
@@ -147,6 +163,18 @@ void order_directly(world& w, int f) {
         w.fire_cannon(1, f / 25 & 1, 800, f % 50 == 0);
 }
 
+/// What the ship brings in at frame `f`: shields that change with time, the fifth group's third
+/// stepping through its values.
+int shield_front_at(int f) {
+    return f / 40 % 8;
+}
+int shield_back_at(int f) {
+    return (f / 30 + 3) % 8;
+}
+std::uint8_t third_at(int f) {
+    return static_cast<std::uint8_t>(f / 20 % 3);
+}
+
 fight_setup practice_setup() {
     fight_setup s;
     s.level = 1;
@@ -156,48 +184,90 @@ fight_setup practice_setup() {
     return s;
 }
 
-/// Runs the toy fight through the interface and records its hash after each frame.
-std::vector<std::uint64_t> run_through_sim(int count = frames) {
+/// Everything seen of a fight after one frame: its hash, the status the screen reads (as numbers)
+/// and the events of the frame.
+struct frame_record {
+    std::uint64_t hash = 0;
+    std::vector<int> status;
+    std::vector<std::pair<int, int>> events;
+    friend bool operator==(const frame_record&, const frame_record&) = default;
+};
+
+/// The place of the beat among the status numbers, and of the phase.
+constexpr std::size_t status_phase = 0, status_beat = 12;
+
+std::vector<int> numbers_of(const fight_status& s) {
+    return {s.phase,         s.level,         s.score,       s.absorbed,     s.last_struck,
+            s.system_number, s.shield_front,  s.shield_back, s.alarm_frames, s.fade_stretch,
+            s.fade_level[0], s.fade_level[1], s.beat,        s.held,         s.over,
+            s.fired_now,     s.probe_out};
+}
+
+/// The same numbers read from the world itself, not through the interface.
+std::vector<int> numbers_of(const world& w) {
+    return {w.phase,         w.level,         w.score,       w.absorbed,     w.last_struck,
+            w.system_number, w.shield_front,  w.shield_back, w.alarm_frames, w.fade_stretch,
+            w.fade_level[0], w.fade_level[1], w.beat,        w.held,         w.over,
+            w.fired_now,     w.probe_out};
+}
+
+/// The fight's setup: in the approach variant the fight begins in the approach's phase.
+fight_setup setup_of(bool approach) {
+    auto setup = practice_setup();
+    setup.approach = approach;
+    return setup;
+}
+
+/// Runs the toy fight through the interface and records what is seen after each frame.
+std::vector<frame_record> run_through_sim(bool approach = false, int count = frames) {
     rig r;
     const toy_species toy;
     dos_fight sim(r.env());
-    sim.begin(practice_setup(), &toy);
-    std::vector<std::uint64_t> hashes;
+    sim.begin(setup_of(approach), &toy);
+    std::vector<frame_record> records;
     for (int f = 0; f < count; ++f) {
-        order_through_sim(sim, f);
+        order_through_sim(sim, f, approach);
         const auto status = sim.status();
         frame_input in;
-        in.shield_front = 3, in.shield_back = 5;
+        in.shield_front = shield_front_at(f), in.shield_back = shield_back_at(f);
+        in.fifth_group_third = third_at(f);
         in.power = sim.at(0).speed != 0;
         in.noticed.player_firing = status.alarm_frames != 0;
         in.noticed.may_dodge = status.fired_now;
         sim.step(in, &toy);
+        frame_record rec;
+        for (const auto& e : sim.events())
+            rec.events.emplace_back(static_cast<int>(e.what), e.value);
+        rec.status = numbers_of(sim.status());
         sim.clear_events();
-        hashes.push_back(sim.hash());
+        rec.hash = sim.hash();
+        records.push_back(std::move(rec));
     }
-    return hashes;
+    return records;
 }
-} // namespace
 
-TEST(dos_fight, a_fight_through_the_interface_goes_as_the_world_driven_in_the_screens_order) {
+/// Runs the same fight on the world itself in the order the combat screen has always used.
+std::vector<frame_record> run_directly(bool approach, int count = frames) {
     rig r;
     const toy_species toy;
     world w(r.env());
     // (What the screen's constructor does to a world.)
-    const auto setup = practice_setup();
+    const auto setup = setup_of(approach);
     w.eye_offset = setup.eye;
     w.damage_unit = setup.damage_unit;
     spawn_player(w);
     w.system_number = setup.system_number;
     w.level = setup.level;
     w.salvage = setup.salvage;
+    if (approach)
+        w.phase = 0;
     toy.spawn_encounter(w, setup.level, 0);
 
-    const auto through = run_through_sim();
-    ASSERT_EQ(through.size(), static_cast<std::size_t>(frames));
-    for (int f = 0; f < frames; ++f) {
-        order_directly(w, f);
-        w.shield_front = 3, w.shield_back = 5;
+    std::vector<frame_record> records;
+    for (int f = 0; f < count; ++f) {
+        order_directly(w, f, approach);
+        w.shield_front = shield_front_at(f), w.shield_back = shield_back_at(f);
+        w.fifth_group_third = third_at(f);
         w.approach.power = w.objects[0].speed != 0;
         w.approach_step();
         w.advance_beat();
@@ -208,16 +278,72 @@ TEST(dos_fight, a_fight_through_the_interface_goes_as_the_world_driven_in_the_sc
         w.enemy_ai = [&toy, senses](world& wr, int i) { toy.think(wr, i, senses); };
         w.think_all();
         w.end_frame();
+        frame_record rec;
+        for (const auto& e : w.events)
+            rec.events.emplace_back(static_cast<int>(e.what), e.value);
+        rec.status = numbers_of(w);
         w.events.clear();
-        ASSERT_EQ(hash_of(w), through[static_cast<std::size_t>(f)]) << "frame " << f;
+        rec.hash = hash_of(w);
+        records.push_back(std::move(rec));
     }
-    // (The script did something: the fight is not a still one.)
-    EXPECT_NE(through.front(), through.back());
-    EXPECT_NE(through[100], through[400]);
+    return records;
 }
 
-TEST(dos_fight, the_same_fight_run_twice_gives_equal_hashes_every_frame) {
+/// How many events of a kind a run made.
+int count_events(const std::vector<frame_record>& records, event::kind kind) {
+    int n = 0;
+    for (const auto& rec : records)
+        for (const auto& e : rec.events)
+            n += e.first == static_cast<int>(kind) ? 1 : 0;
+    return n;
+}
+
+/// Asserts that the two runs agree on every frame in the hash, the status and the events.
+void expect_same(const std::vector<frame_record>& through,
+                 const std::vector<frame_record>& direct) {
+    ASSERT_EQ(through.size(), direct.size());
+    for (std::size_t f = 0; f < through.size(); ++f) {
+        ASSERT_EQ(through[f].hash, direct[f].hash) << "hash, frame " << f;
+        ASSERT_EQ(through[f].status, direct[f].status) << "status, frame " << f;
+        ASSERT_EQ(through[f].events, direct[f].events) << "events, frame " << f;
+    }
+}
+} // namespace
+
+TEST(dos_fight, a_fight_through_the_interface_goes_as_the_world_driven_in_the_screens_order) {
+    const auto through = run_through_sim();
+    const auto direct = run_directly(false);
+    ASSERT_EQ(through.size(), static_cast<std::size_t>(frames));
+    expect_same(through, direct);
+    // (The script did something: the fight is not a still one, and the ships struck the player's
+    // so that the shields had something to decide.)
+    EXPECT_NE(through.front().hash, through.back().hash);
+    EXPECT_NE(through[100].hash, through[400].hash);
+    EXPECT_GT(count_events(through, event::kind::player_struck), 0);
+    // (The slow beat came round, and the status carried it.)
+    bool beat_seen = false;
+    for (const auto& rec : through)
+        beat_seen = beat_seen || rec.status[status_beat] != 0xFFFF;
+    EXPECT_TRUE(beat_seen);
+}
+
+TEST(dos_fight, an_approach_through_the_interface_goes_as_the_world_driven_in_the_screens_order) {
+    const auto through = run_through_sim(true);
+    const auto direct = run_directly(true);
+    expect_same(through, direct);
+    // The approach ran: the enemy warned the ship off, the ship stopped (so that the warning was
+    // taken back and began again), and in the end hostilities began (phase 2) later than a single
+    // warning would have brought them (20 frames).
+    EXPECT_GE(count_events(through, event::kind::message), 3);
+    EXPECT_EQ(through.front().status[status_phase], 1);
+    EXPECT_EQ(through[5].status[status_phase], 0);
+    EXPECT_EQ(through[25].status[status_phase], 1);
+    EXPECT_EQ(through[100].status[status_phase], 2);
+}
+
+TEST(dos_fight, the_same_fight_run_twice_gives_equal_records_every_frame) {
     EXPECT_EQ(run_through_sim(), run_through_sim());
+    EXPECT_EQ(run_through_sim(true), run_through_sim(true));
 }
 
 TEST(dos_fight, a_clone_is_equal_at_once_and_independent_after) {

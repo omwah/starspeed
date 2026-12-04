@@ -54,23 +54,27 @@ std::int32_t cos30(angle a);
 /// turn), exact along the axes and diagonals. The point (0, 0) gives 0.
 angle atan2_turn(std::int64_t y, std::int64_t x);
 
-/// `a * b / 2^30` rounded to the nearest whole number, halves away from zero. (The product must fit
-/// in 64 bits: operands within +-2^31 do.)
+/// `a * b / 2^30` rounded to the nearest whole number, halves away from zero. Exact for every pair
+/// of operands whose result fits in 63 bits (the product itself is worked out in 128 bits); a
+/// larger result is cut to +-INT64_MAX.
 std::int64_t mul30(std::int64_t a, std::int64_t b);
 
 /// The length of `v`, rounded down: the square root of the sum of its squares, exact for components
 /// within +-2^31 and good to a part in 2^31 beyond (the components are shifted down to fit, and the
-/// result back up).
+/// result back up). A length that does not fit (components of about 2^62 / sqrt(3) and more, when
+/// all three are that large) is cut to INT64_MAX.
 std::int64_t length(const vec64& v);
 
 /// The unit vector along `v` in Q30, each component rounded. The zero vector stays zero.
 vec unit30(const vec64& v);
 
 /// `body` (in the body's own axes) in the world's axes: each component the sum of three products
-/// rounded by `mul30`.
+/// rounded by `mul30`. Meant for a rotation matrix (entries within +-2^30, a little more for
+/// rounding) and components within +-2^60: the sums then fit in 64 bits. A larger component gives
+/// a result cut by `mul30` or one that wraps; keep a body's coordinates well inside that.
 vec64 rotate(const mat& m, const vec64& body);
 
-/// `world` in the body's own axes (the transpose of `rotate`).
+/// `world` in the body's own axes (the transpose of `rotate`; the same range applies).
 vec64 unrotate(const mat& m, const vec64& world);
 
 /// `a` followed by `b` as matrices (the product `a * b`, each product rounded by `mul30`): with `a`
@@ -79,7 +83,8 @@ mat multiply(const mat& a, const mat& b);
 
 /// The attitude of a body at `heading` (about the vertical, from +y toward +x), then `pitch` (up
 /// from the level), then `roll` (about its own line of flight): the flat world's three angles, kept
-/// in 32 bits.
+/// in 32 bits. A positive roll lowers the body's right side and raises its left (as the flat
+/// world's roll angle does in its camera).
 mat from_angles(angle heading, angle pitch, angle roll);
 
 /// The three angles of `m`, the inverse of `from_angles` (heading in 0..2^32, pitch in -2^30..2^30
@@ -94,7 +99,10 @@ mat turned(const mat& m, angle yaw, angle pitch, angle roll);
 
 /// `m` made a rotation again after the rounding of many turns: the ahead column is made a unit
 /// vector, the right column is made perpendicular to it and a unit vector, and the up column is
-/// their cross product.
+/// their cross product. The zero matrix comes out as the zero matrix; one whose ahead column is
+/// zero has no direction to keep, and comes out with its right column as a unit vector and the
+/// other two zero. A right column along the ahead column is replaced by one of the code's own
+/// choosing.
 mat orthonormal(const mat& m);
 
 } // namespace starspeed::games::combat::wide

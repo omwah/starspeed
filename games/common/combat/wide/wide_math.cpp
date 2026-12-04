@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 
 namespace starspeed::games::combat::wide {
 
@@ -11,8 +12,9 @@ namespace {
 
 constexpr std::int64_t quarter_turn = std::int64_t{1} << 30;
 
-/// Which way a positive roll tips the body's right side: +1 raises it (and lowers the left), as the
-/// flat world's positive roll does for the angles it keeps.
+/// Which way a positive roll tips the body's right side: +1 would raise it (and lower the left), -1
+/// lowers it (and raises the left). The value is -1: with the flat world's roll angle seen as its
+/// camera sees it (the test that compares the two), a positive roll lowers the right side.
 constexpr int roll_sense = -1;
 
 /// `v` as an unsigned magnitude (safe for the most negative value).
@@ -47,7 +49,7 @@ mat axis_turn(int axis, angle a) {
     switch (axis) {
     case 0: // pitch: ahead rises
         return {one, 0, 0, 0, c, -s, 0, s, c};
-    case 1: // roll: right rises with a positive roll_sense
+    case 1: // roll: with roll_sense -1 a positive roll lowers the right side
         return {c, 0, -roll_sense * s, 0, one, 0, roll_sense * s, 0, c};
     default: // yaw: ahead goes to the right
         return {c, s, 0, -s, c, 0, 0, 0, one};
@@ -149,8 +151,27 @@ angle atan2_turn(std::int64_t y, std::int64_t x) {
 }
 
 std::int64_t mul30(std::int64_t a, std::int64_t b) {
-    const std::int64_t p = a * b, half = std::int64_t{1} << 29;
-    return p >= 0 ? (p + half) >> 30 : -((-p + half) >> 30);
+    constexpr std::uint64_t half = std::uint64_t{1} << 29, low = 0xFFFFFFFFull;
+    const std::uint64_t ua = magnitude(a), ub = magnitude(b);
+    const bool negative = (a < 0) != (b < 0);
+    std::uint64_t result;
+    if (ua == 0 || ub <= (std::uint64_t{1} << 63) / ua - 1) {
+        // (The usual case: the product is below 2^63 and so is its rounding.)
+        result = (ua * ub + half) >> 30;
+    } else {
+        // The product in 128 bits, from 32-bit limbs, then rounded and shifted.
+        const std::uint64_t a0 = ua & low, a1 = ua >> 32, b0 = ub & low, b1 = ub >> 32;
+        const std::uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+        const std::uint64_t mid = (p00 >> 32) + (p01 & low) + (p10 & low);
+        std::uint64_t lo = (p00 & low) | (mid << 32);
+        std::uint64_t hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+        lo += half;
+        hi += lo < half ? 1 : 0;
+        result = hi >= (std::uint64_t{1} << 30) ? ~std::uint64_t{0} : (hi << 34) | (lo >> 30);
+    }
+    constexpr auto most = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+    const auto cut = static_cast<std::int64_t>(std::min(result, most));
+    return negative ? -cut : cut;
 }
 
 std::int64_t length(const vec64& v) {
@@ -158,7 +179,10 @@ std::int64_t length(const vec64& v) {
     const vec64 f = fitted(v, by);
     const auto sum = static_cast<std::uint64_t>(f.x * f.x) + static_cast<std::uint64_t>(f.y * f.y) +
                      static_cast<std::uint64_t>(f.z * f.z);
-    return static_cast<std::int64_t>(isqrt64(sum)) << by;
+    const auto root = static_cast<std::int64_t>(isqrt64(sum));
+    if (root > (std::numeric_limits<std::int64_t>::max() >> by))
+        return std::numeric_limits<std::int64_t>::max();
+    return root << by;
 }
 
 vec unit30(const vec64& v) {
