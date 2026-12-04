@@ -27,7 +27,7 @@ struct box_local {
 struct shape {
     std::vector<box_local> boxes;
     std::int64_t bound = 0; ///< a sphere about the body's origin that holds every box
-    std::int64_t thin = 0;  ///< the shortest side of the thinnest box (at least 1)
+    std::int64_t thin = 0;  ///< the shortest side of the thinnest box (at least one unit, 256)
     std::int64_t gyration =
         0; ///< the radius of gyration of the boxes taken as solid, about any axis
 };

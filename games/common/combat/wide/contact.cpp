@@ -193,7 +193,9 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
         s.bound = std::max(s.bound, length(widen(b.centre)) + length(widen(b.half)));
         thin = std::min({thin, i64{2} * b.half.x, i64{2} * b.half.y, i64{2} * b.half.z});
     }
-    s.thin = std::max<i64>(thin, 1);
+    // (A box of no thickness would have a frame cut into as many parts as the pack allows, and
+    // every pair near it swept at every place: a side counts for at least one unit.)
+    s.thin = std::max<i64>(thin, 256);
 
     // Radius of gyration of the boxes as solid and equally dense: weights are the volumes (cut down
     // to 16 bits), the sums are in half units so that they stay whole and in 64 bits.

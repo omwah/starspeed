@@ -296,6 +296,19 @@ TEST(wide_contact, the_deepest_box_pair_of_two_shapes_is_found_and_far_bodies_mi
     EXPECT_EQ(deep.box_b, 0);
 }
 
+TEST(wide_contact,
+     a_box_of_no_thickness_counts_for_one_unit_so_that_a_frame_is_not_cut_to_the_most) {
+    // A plane and a point (sizes of 0 are allowed in a pack's boxes): a shape's thinnest side is
+    // never below a unit, so a body at the speed of a ship needs a few parts, not thousands.
+    const std::array<combat::hit_box, 1> plane{combat::hit_box{-50, -50, 0, 100, 100, 0}};
+    const std::array<combat::hit_box, 1> point{combat::hit_box{0, 0, 0, 0, 0, 0}};
+    EXPECT_EQ(wide::shape_of(plane, 1).thin, 256);
+    EXPECT_EQ(wide::shape_of(point, 1).thin, 256);
+    // 40 units of travel in a frame against a thinnest side of a unit: 80 parts' worth, held to
+    // the cap and no more (before the floor it was 20,480 and the pair was swept at every one).
+    EXPECT_EQ(wide::substeps(40 * 256, wide::shape_of(plane, 1).thin, 4096), 80);
+}
+
 TEST(wide_contact, a_shape_with_no_boxes_is_one_cube_and_the_numbers_of_a_shape_make_sense) {
     const auto cube = wide::shape_of({}, 10);
     ASSERT_EQ(cube.boxes.size(), 1u);
