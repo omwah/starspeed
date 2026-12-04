@@ -573,3 +573,24 @@ TEST(long_ebb_cockpit, nothing_the_cockpit_draws_is_in_a_colour_the_engine_anima
             EXPECT_EQ(animated.count(bar.at(key).get<int>()), 0u) << key;
     }
 }
+
+TEST(long_ebb_cockpit, the_bars_lie_clear_of_each_other_and_none_is_laid_on_the_sticks_plate) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto bars = json_of("layouts/cockpit.json").at("bars");
+    for (std::size_t i = 0; i < bars.size(); ++i) {
+        const auto& a = bars[i].at("area");
+        // (The plate the stick stands on is the dark box below y 478 at the right of the panel.)
+        const bool on_plate = a.at("x").get<int>() + a.at("w").get<int>() > 680 &&
+                              a.at("y").get<int>() + a.at("h").get<int>() > 478;
+        EXPECT_FALSE(on_plate) << "bar " << i << " is laid on the stick's plate";
+        for (std::size_t j = 0; j < i; ++j) {
+            const auto& b = bars[j].at("area");
+            const bool apart =
+                a.at("x").get<int>() >= b.at("x").get<int>() + b.at("w").get<int>() ||
+                b.at("x").get<int>() >= a.at("x").get<int>() + a.at("w").get<int>() ||
+                a.at("y").get<int>() >= b.at("y").get<int>() + b.at("h").get<int>() ||
+                b.at("y").get<int>() >= a.at("y").get<int>() + a.at("h").get<int>();
+            EXPECT_TRUE(apart) << "bars " << j << " and " << i << " overlap";
+        }
+    }
+}
