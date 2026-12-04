@@ -1190,7 +1190,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "2fa88bd65c8d9299186d701b806fb8e489b9e8d017a3e958cbbf0ea1ebd0be3c"
+sha256 = "93d174a394946e8246fdb6a75e1d5350029d6a3e75155df38d46c6b88ec5ff7b"
 licence = "MIT"
 
 [[file]]
