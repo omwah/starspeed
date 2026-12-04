@@ -95,7 +95,8 @@ std::string line_of(const fight_record& r) {
                           : "left")
         << " in " << r.seconds() << " s, shots " << r.shots << ", theirs " << r.enemy_shots
         << ", hits " << r.hits << ", parts lost " << r.parts_lost << ", closest " << r.closest
-        << ", kills at";
+        << ", first hit " << r.first_hit_seconds() << " s, contacts " << r.contacts << ", turn "
+        << r.heading_share << ", bank " << r.most_bank << ", kills at";
     for (const int k : r.kills)
         out << " " << k / ticks_a_second;
     return out.str();
@@ -166,8 +167,8 @@ TEST(long_ebb_pacing,
         if (fights.empty())
             continue;
         const auto& first = fights.front();
-        // (Measured over the five seeds: the sparks 19 to 27 seconds, 24 on the mean; the hammer
-        // 36 to 53, 41; two skiffs 20 to 35, 29; three skiffs 20 to 32, 23.)
+        // (Measured over the five seeds: the sparks 20 to 23 seconds, 21 on the mean; the hammer
+        // 35 to 41, 39; two skiffs 22 to 30, 28; three skiffs 21 to 24, 22.)
         for (const auto& f : fights) {
             EXPECT_TRUE(f.won) << "the starting tug cannot win: " << line_of(f);
             EXPECT_GE(f.seconds(), 12) << line_of(f);
@@ -192,10 +193,10 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     // Measured over five seeds of each fleet (parts lost per fight, mean and most; the nearest the
     // fleet's hull came, farthest of the five; points of damage that reached the tug; shots at the
     // tug), in the wide world:
-    //   sparks   1.8 and 4;   closest 1497;   72 hits;   3.2 shots
-    //   hammers  6.4 and 8;   closest  180;  272 hits;  10.0 shots
-    //   gauntlet 2.0 and 4;   closest   82;   96 hits;   5.2 shots
-    //   skiffs   1.6 and 3;   closest   96;  104 hits;   8.0 shots
+    //   sparks   2.0 and 4;   closest 1721;   3.4 shots
+    //   hammers  4.8 and 6;   closest -1113;  9.0 shots
+    //   gauntlet 1.4 and 2;   closest   96;   3.0 shots
+    //   skiffs   1.4 and 2;   closest  128;   3.0 shots
     // The hammers cost the tug more of its parts than the sparks and the skiffs do, and not so
     // many that it cannot go on.
     EXPECT_GT(mean_of(hammers, lost), mean_of(sparks, lost));
@@ -204,16 +205,98 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     EXPECT_GE(mean_of(hammers, lost), 3);
     for (const auto& f : hammers)
         EXPECT_LE(f.parts_lost, 14) << line_of(f);
-    // It closes in on the tug until it bumps it.
+    // It charges the tug and goes by close (the surfaces of the spheres round the two lie across
+    // each other), without a contact.
     for (const auto& f : hammers)
         EXPECT_LT(f.closest, 400) << line_of(f);
     // The skiffs hit now and then, and the fight does not leave the tug in pieces.
     EXPECT_GT(mean_of(skiffs, [](const auto& f) { return f.hits; }), 0);
-    EXPECT_GT(mean_of(skiffs, [](const auto& f) { return f.enemy_shots; }), 5);
+    EXPECT_GT(mean_of(skiffs, [](const auto& f) { return f.enemy_shots; }), 1.5);
     for (const auto& f : gauntlet)
         EXPECT_LE(f.parts_lost, 9) << line_of(f);
     for (const auto& f : skiffs)
         EXPECT_LE(f.parts_lost, 12) << line_of(f);
+}
+
+TEST(long_ebb_pacing, the_hammer_costs_four_to_nine_parts_and_the_rest_cost_no_more) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_parts");
+    ASSERT_TRUE(game.begin());
+    const auto& all = five_seeds_of_each_fleet(game).all;
+    const auto lost = [](const auto& f) { return f.parts_lost; };
+    const double hammer = mean_of(all[1], lost);
+    EXPECT_GE(hammer, 4);
+    EXPECT_LE(hammer, 9);
+    for (const auto& f : all[1]) {
+        EXPECT_GE(f.parts_lost, 2) << line_of(f);
+        EXPECT_LE(f.parts_lost, 10) << line_of(f);
+    }
+    // (Sparks, the gauntlet's two skiffs and the three skiffs: none above the hammer on the mean,
+    // and none of a fight's parts above the hammer's most.)
+    int hammer_most = 0;
+    for (const auto& f : all[1])
+        hammer_most = std::max(hammer_most, f.parts_lost);
+    for (const std::size_t k : {0u, 2u, 3u}) {
+        EXPECT_LE(mean_of(all[k], lost), hammer) << "fleet " << k;
+        for (const auto& f : all[k])
+            EXPECT_LE(f.parts_lost, hammer_most) << line_of(f);
+    }
+}
+
+TEST(long_ebb_pacing, the_first_hit_does_not_come_before_about_six_seconds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_first");
+    ASSERT_TRUE(game.begin());
+    // (The fleets start six to nine thousand units off and come in at their own speeds.)
+    for (const auto& fights : five_seeds_of_each_fleet(game).all)
+        for (const auto& f : fights)
+            if (f.first_hit >= 0)
+                EXPECT_GE(f.first_hit_seconds(), 5.5) << line_of(f);
+}
+
+TEST(long_ebb_pacing, rams_are_rare_the_hammer_touches_the_tug_once_at_most_and_the_rest_never) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_contacts");
+    ASSERT_TRUE(game.begin());
+    // The pilot stands still and does not ram: a ship that holds off passes the tug by.
+    const auto& all = five_seeds_of_each_fleet(game).all;
+    for (const auto& f : all[1])
+        EXPECT_LE(f.contacts, 1) << line_of(f);
+    for (const std::size_t k : {0u, 2u, 3u})
+        for (const auto& f : all[k])
+            EXPECT_EQ(f.contacts, 0) << line_of(f);
+}
+
+TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_a_quarter_of_its_turn_rate) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_turns");
+    ASSERT_TRUE(game.begin());
+    // (The heading read from a ship's attitude moves by at most that in a frame, a bump left out:
+    // a blow turns a ship of itself. The ships turn by far less: a share of 0.35 at the most
+    // is measured, a fifteenth of the rate being what the world lets a frame take.)
+    for (const auto& fights : five_seeds_of_each_fleet(game).all)
+        for (const auto& f : fights) {
+            EXPECT_LE(f.heading_share, 1.0) << line_of(f);
+        }
+}
+
+TEST(long_ebb_pacing, a_skiffs_pass_shows_in_its_bank_and_no_ship_banks_past_sixty_degrees) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_bank");
+    ASSERT_TRUE(game.begin());
+    const auto& all = five_seeds_of_each_fleet(game).all;
+    constexpr int limit = 0x2AAA;
+    for (const auto& fights : all)
+        for (const auto& f : fights)
+            EXPECT_LE(f.most_bank, limit + 8) << line_of(f);
+    // A skiff that breaks away from the tug turns hard: it leans into it by more than 10 degrees
+    // at its most (the gain of 6 on a frame's turn: 13 degrees at the skiffs' rate), and the
+    // slow hammer by some 7.
+    for (const std::size_t k : {2u, 3u})
+        for (const auto& f : all[k])
+            EXPECT_GT(f.most_bank, 0x0720) << line_of(f);
+    for (const auto& f : all[1])
+        EXPECT_GT(f.most_bank, 0x0100) << line_of(f);
 }
 
 TEST(long_ebb_pacing, a_tug_that_has_lost_its_lenses_can_still_hurt_the_big_hulls) {

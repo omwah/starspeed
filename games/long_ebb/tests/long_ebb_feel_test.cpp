@@ -168,6 +168,7 @@ void pin_ship(wide_world& world, int i, int x, int y, int z) {
     put_body(world, i, x, y, z);
     auto& s = world.bodies[static_cast<std::size_t>(i)];
     s.speed = s.top_speed = 0;
+    s.want_speed = s.accel = 0;
     s.turn_rate = 0;
 }
 
@@ -329,7 +330,7 @@ int lone_ship(wide_world& world, int least, int most) {
     }
     if (kept >= 0) {
         auto& b = world.bodies[static_cast<std::size_t>(kept)];
-        b.speed = b.turn_rate = 0;
+        b.speed = b.turn_rate = b.want_speed = b.accel = 0;
     }
     return kept;
 }
@@ -763,6 +764,65 @@ TEST(long_ebb_feel, the_hammer_rams_at_its_top_speed_in_play_and_costs_a_few_poi
             numbers.shake_least + (numbers.shake_most - numbers.shake_least) * strength / 255;
         EXPECT_GE(amplitude * 1000, layout_width * 12) << "pixels of shake";
         EXPECT_LE(amplitude * 1000, layout_width * 20) << "pixels of shake";
+    }
+}
+
+TEST(long_ebb_feel, every_kind_of_ship_turns_away_from_the_tug_after_a_ram) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_turn_away");
+    ASSERT_TRUE(game.begin());
+    // A ship of each fleet, alone with the tug, is thrown at it at 400 speed units (a ram),
+    // thinking as it does in a fight: it is drawing off (mode 9) the frame after, and forty frames
+    // on it has turned its nose away from the tug (a ship turns a fifteenth of its turn rate in a
+    // frame at most: some 2000 units in forty frames for the slow kite, 2700 for the hammer, 16000
+    // for the skiff).
+    struct kind {
+        int species, level, least, most;
+        const char* name;
+    };
+    for (const auto& k : {kind{3, 1, 1000, 1 << 20, "hammer"}, kind{4, 0, 300, 500, "skiff"},
+                          kind{2, 0, 700, 900, "kite"}}) {
+        auto* const screen = game.fight(k.species, k.level, 4);
+        ASSERT_NE(screen, nullptr) << k.name;
+        auto& world = wide_world_of(*screen);
+        int ship = -1, rate = 0;
+        for (int i = 2; i < world.count && ship < 0; ++i) {
+            const auto& b = world.bodies[static_cast<std::size_t>(i)];
+            if (b.category == 5 && b.radius > k.least && b.radius < k.most)
+                ship = i, rate = b.turn_rate;
+        }
+        ASSERT_GE(ship, 2) << k.name;
+        // (The rest of the fleet is put far off and held still: a skiff that finds itself alone
+        // runs, as the fleet's script has it when one of them has been destroyed.)
+        int far_off = 0;
+        for (int i = 2; i < world.count; ++i)
+            if (i != ship && world.bodies[static_cast<std::size_t>(i)].category == 5)
+                pin_ship(world, i, 9000 + 1000 * far_off++, -9000, 0);
+        auto& b = world.bodies[static_cast<std::size_t>(ship)];
+        b.turn_rate = rate;
+        b.speed = b.want_speed = 0;
+        put_body(world, 0, 0, 1400, 0);
+        turn_body(world, 0, 0, 0, 0);
+        world.bodies[0].speed = 0;
+        put_body(world, ship, 0, 1400 + 534 + b.radius + 600, 0);
+        turn_body(world, ship, 0x8000, 0, 0);
+        b.drift = {0, -fine_of_speed(400), 0};
+        world.bumped_by = -1;
+        int bumped_at = -1, mode_after = -1;
+        for (int frame = 0; frame < 120; ++frame) {
+            game.walk->run_ticks(4);
+            if (bumped_at < 0 && world.bumped_by == ship)
+                bumped_at = frame;
+            if (bumped_at >= 0 && frame == bumped_at + 3)
+                mode_after = b.mode;
+            if (bumped_at >= 0 && frame == bumped_at + 40)
+                break;
+        }
+        ASSERT_GE(bumped_at, 0) << k.name << " meets the tug";
+        EXPECT_EQ(mode_after, 9) << k.name << " draws off";
+        EXPECT_GT(std::abs(screen->sim().aim(ship, 0).yaw_error), 0x0600)
+            << k.name << " has turned its nose from the tug";
+        game.run.session->screens().pop();
     }
 }
 

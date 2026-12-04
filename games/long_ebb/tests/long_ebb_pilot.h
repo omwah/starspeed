@@ -51,7 +51,15 @@ struct fight_record {
     int ships = 0;          ///< ships of the fleet at the start
     int closest = 1 << 30;  ///< the least gap between a ship of the fleet and the tug
     std::vector<int> kills; ///< the tick each ship of the fleet was gone at
+    int first_hit = -1;     ///< the tick the first damage reached the ship (-1: none did)
+    int contacts = 0;       ///< hulls of the fleet that met the tug, a window of 30 frames apart
+    /// The most any ship of the fleet turned its heading in one frame, as a share of a quarter of
+    /// its `turn_rate` (frames of a bump left out: a blow turns a ship of itself).
+    double heading_share = 0;
+    /// The most a ship of the fleet banked, in 16-bit angle units.
+    int most_bank = 0;
     double seconds() const { return static_cast<double>(ticks) / ticks_a_second; }
+    double first_hit_seconds() const { return static_cast<double>(first_hit) / ticks_a_second; }
 };
 
 /// The working parts of the ship's bays.
@@ -209,6 +217,9 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     // watch token is live and kept here for after the fight.
     bool won = false;
     int hits = 0, parts_lost = 0;
+    int last_contact = -(1 << 20);
+    int bumped_before = 1 << 20;
+    std::vector<int> heading_was(slots, -1);
     for (int tick = 0; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
         if (tick % 4 == 0) {
             int nearest = -1, nearest_off = 1 << 30;
@@ -260,6 +271,33 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
             break;
         won = cockpit->won();
         hits = cockpit->hits_taken();
+        if (hits > 0 && out.first_hit < 0)
+            out.first_hit = out.ticks;
+        if (const auto* const wide = sim.wide()) {
+            const auto& world = wide->world_ref();
+            // (A contact: a hull of the fleet bumps the tug, once in a window of 30 frames.)
+            if (world.bumped_by >= 2 && world.bumped_frames == 1 && bumped_before != 1 &&
+                out.ticks - last_contact > 30 * 4) {
+                ++out.contacts;
+                last_contact = out.ticks;
+            }
+            bumped_before = world.bumped_frames;
+            if (out.ticks % 4 == 0)
+                for (int i = 2; i < world.count; ++i) {
+                    const auto& b = world.bodies[static_cast<std::size_t>(i)];
+                    if (!(b.category == 5 && b.owner >= 2 && b.owner < 0x80))
+                        continue;
+                    out.most_bank = std::max(out.most_bank, std::abs(b.bank));
+                    auto& was = heading_was[static_cast<std::size_t>(i)];
+                    const int now = b.heading16();
+                    const bool struck = b.last_bump.frames >= 0 && b.last_bump.frames <= 3;
+                    if (was >= 0 && !struck && b.turn_rate > 3) {
+                        const int d = std::abs(static_cast<std::int16_t>(now - was));
+                        out.heading_share = std::max(out.heading_share, d / (b.turn_rate / 4.0));
+                    }
+                    was = now;
+                }
+        }
         parts_lost = working_at_start - working_parts(cockpit->ship_model());
         int left = 0;
         for (int i = 2; i < sim.count(); ++i) {
