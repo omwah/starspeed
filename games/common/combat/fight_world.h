@@ -1,0 +1,69 @@
+#pragma once
+/// The numbers of a fight in the wide world: how bodies bump, drift, spin and take damage from each
+/// other. A game gives them in a file of its own; a game that gives none flies the original games'
+/// world, and these numbers are never read. Every one is a whole number so that a fight comes out
+/// the same on every machine.
+///
+/// Speeds are in the fight's speed units (a frame moves a body `speed * move_ticks * 8` fine
+/// units, 1/256 of a unit), so a number that is a speed means what a speed does everywhere else.
+/// Angles are in 16-bit units of a turn (65536 to the turn) so that they read like the numbers the
+/// species' scripts use. Per-mille numbers are thousandths.
+#include <cstdint>
+
+namespace starspeed::games::combat {
+
+struct fight_world {
+    /// Which world the fight is flown in: the original games' (narrow) or the wide one.
+    enum class kind : std::uint8_t { narrow, wide } world = kind::narrow;
+
+    // Moving and cutting a frame into parts.
+    int substeps_most =
+        32; ///< a frame is cut into at most this many parts so that nothing passes through a body
+
+    // How two bodies bump (per mille, except `scrape_speed`).
+    int restitution = 300; ///< how much of the closing speed comes back
+    int friction = 100;    ///< how much of a bump's push along the hull is lost to sliding
+    int scrape_speed = 90; ///< sliding faster than this (speed units) scrapes
+    int spin_scale = 250;  ///< how much a bump off the centre turns a body
+    /// The most a bump turns a body about one axis, in 16-bit angle units a frame: 160 is about
+    /// 0.88 degrees a frame, 15 degrees a second at 17.5 frames a second. 0: bumps give no spin.
+    int spin_cap = 0x00A0;
+    int spin_decay_frames = 17; ///< a spin dies away with this time constant, in frames
+
+    // Inertia (see `wide_world.h` for the model): drift is the part of a body's velocity that is
+    // not along its nose. It starts from bumps and lasts until the body thrusts.
+    /// While a body thrusts (it has a speed or is asked for one) its drift is cancelled by this
+    /// much each frame, in fine units a frame: 800 is about 40 metres a second each second at 24
+    /// units to the metre and 17.5 frames a second.
+    int thrust_cancel = 800;
+    /// While a body does not thrust, its drift shrinks by this much each frame (fine units a
+    /// frame). 0: it never does (true inertia).
+    int drift_decay = 0;
+
+    // What a ram costs (speed units, points, and a mass).
+    int damage_ref_speed =
+        740; ///< the closing speed at which a ram of the reference masses costs `damage_ref`
+    int damage_ref = 80;          ///< points of damage at that speed
+    int damage_cap = 120;         ///< the most one ram costs
+    int damage_floor_speed = 220; ///< below this closing speed a ram costs nothing
+    int damage_ref_mass = 441;    ///< the reduced mass `damage_ref` is for (a 512 and a 3200 body)
+
+    // Who bumps, and how often it counts.
+    int bump_rest_frames =
+        30; ///< a pair that has bumped does not cost, sound or count again for this many frames
+    int player_mass = 512; ///< the mass of the player's ship
+    int ship_ship =
+        1; ///< 1: ships bump each other (and take damage from it), 0: only the player's side bumps
+
+    // What a bump leaves behind (for the screen).
+    int debris_most = 8, debris_life = 15, debris_speed = 300, debris_model = 5;
+    int bump_sound = 10, heavy_sound = -1, scrape_sound = -1, heavy_impulse = 0;
+    int shake_least = 4, shake_most = 24, shake_frames = 8;
+
+    /// Which numbers the game gave in its file (the loader's concern).
+    unsigned given = 0;
+
+    friend bool operator==(const fight_world&, const fight_world&) = default;
+};
+
+} // namespace starspeed::games::combat

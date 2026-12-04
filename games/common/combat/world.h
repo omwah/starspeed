@@ -30,18 +30,21 @@ struct event {
         player_struck,
         player_hit,
         cleared,
-        systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
-        rammed,      ///< a ship rammed the player's: something on the panels is broken
-        demand,      ///< a ship demands that many components be jettisoned
-        message,     ///< a line for the screen (value: a `world::message`)
-        loot,        ///< salvage from the end of the fight (value: the item, 0..16)
-        surrendered, ///< the player met a demand: the fight is over (value: components given up)
-        view_lost,   ///< the missile the player was flying is gone: back to the ship
+        systems_hit,    ///< a hit on the ship's systems rather than its hull (value: how much)
+        rammed,         ///< a ship rammed the player's: something on the panels is broken
+        demand,         ///< a ship demands that many components be jettisoned
+        message,        ///< a line for the screen (value: a `world::message`)
+        loot,           ///< salvage from the end of the fight (value: the item, 0..16)
+        surrendered,    ///< the player met a demand: the fight is over (value: components given up)
+        view_lost,      ///< the missile the player was flying is gone: back to the ship
         missile_struck, ///< the missile the player was flying hit a ship (it is gone from the view)
         pod_ready,      ///< the escape pod has flown its time (value: its object)
         probe_ready,    ///< the probe has flown its time and is gone (value: its object)
         halted,         ///< the throttle is brought to nothing
-        bumped          ///< what is being flown ran into something (the screen shakes)
+        bumped,         ///< what is being flown ran into something (the screen shakes)
+        impact ///< a blow on what is being flown, in the wide world: the value is the strength in
+               ///< bits 0-7 (0 to 255), bit 8 when the two slid along each other and bit 9 when it
+               ///< cost something
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };

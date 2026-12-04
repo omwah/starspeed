@@ -1,0 +1,309 @@
+#pragma once
+
+#include "games/common/combat/fight_sim.h"
+#include "games/common/combat/fight_world.h"
+#include "games/common/combat/wide/body.h"
+#include "games/common/combat/wide/contact.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <span>
+#include <vector>
+
+/// The wide world: the things of a fight in space with places that cannot wrap, an attitude that
+/// can point anywhere, velocities that carry on, and bodies that are solid. The rules of the fight
+/// (the approach, the demand, salvage, the weapons, what a hit does) are the original games' and
+/// are kept as they are; what moves and what touches is new.
+///
+/// ## What moves
+///
+/// A frame moves every body by its velocity: its nose times its speed, plus its `drift`. The turn
+/// it makes in the frame (what it was asked to turn, what the flown craft's controls give, its
+/// bank, its spin) is made at the same time. The frame is cut into `n` equal parts (as many as the
+/// fastest closing pair of near bodies needs, at most `substeps_most`) and after each part every
+/// pair of bodies that can touch is tested box against box and bumped, so that no body passes
+/// through another at any speed. The parts add up to exactly the frame's motion.
+///
+/// ## Inertia
+///
+/// A body's velocity is its nose times its speed plus its `drift`. A bump changes only the drift
+/// (and the spin), so a body that is struck keeps going the way it was thrown until something
+/// stops it:
+///
+///  - while a body thrusts (its speed is not 0, or it is asked for one) its drift is cancelled by
+///    `thrust_cancel` fine units a frame, straight toward 0, so that its velocity comes round to
+///    its nose times its speed (the thrust counters the drift);
+///  - while it does not thrust, its drift stays, and shrinks only by `drift_decay` a frame
+///    (0 is no decay at all: a struck ship that is left alone drifts for ever).
+///
+/// The tug that is rammed and then lets go of the throttle goes on drifting until it thrusts. The
+/// pack's numbers are in `fight_world`.
+///
+/// ## What touches
+///
+/// Ships, the player's craft and the player's ship are solid (their hit boxes, turned with them).
+/// Shots are not: a shot's path of the frame, set against the motion of what it may hit, is tested
+/// as a segment (`segment`), so that a fast shot cannot pass through a thin ship. A pair that
+/// touches is separated every time, and bumped (an impulse, friction, a spin); it costs and makes
+/// a sound once in `bump_rest_frames`.
+///
+/// ## The order of a frame
+///
+///  1. `approach_step`, `advance_beat` (as the original's frame begins);
+///  2. `move_all`: the plan of every body, the parts of the frame, the bumps after each part, the
+///     drift and spin dying away, the parts of ships following;
+///  3. `think_all`: shots against what they may hit, the ships' own thinking (`enemy_ai`), the
+///     pods, explosions counting down, speeds chasing what they are asked for;
+///  4. `end_frame`.
+///
+/// `step` runs all of them in that order.
+namespace starspeed::games::combat::wide {
+
+/// How `from` sees `to`: whole units (exact, nothing wraps), the turns to make in 16-bit angle
+/// units about the body's own axes (right positive and up positive), and the gap between their
+/// surfaces.
+struct wide_aim {
+    std::int32_t dx = 0, dy = 0, dz = 0, yaw_error = 0, pitch_error = 0, gap = 0;
+    std::int64_t distance = 0; ///< fine units between the two centres
+};
+
+/// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
+/// positive, pitch up positive, roll down to the right positive).
+struct turn_asked {
+    std::int32_t yaw = 0, pitch = 0, roll = 0;
+};
+
+class wide_world {
+public:
+    wide_world(environment env, fight_world numbers);
+
+    environment& env() { return env_; }
+    const environment& env() const { return env_; }
+    const fight_world& numbers() const { return numbers_; }
+
+    // ---- the table -------------------------------------------------------------------------
+
+    /// The places in the table.
+    int capacity() const { return static_cast<int>(bodies.size()); }
+    std::vector<body> bodies;
+    int count = 0;
+
+    /// The body at `index`, a ship's part say. Beyond the table, where a ship stands too near its
+    /// end for the part to be there, a free body that belongs to nothing: what is written to it is
+    /// lost.
+    body& beside(int index);
+
+    /// A free body, cleared; -1 when the table is full (nothing is overwritten and no slot is
+    /// handed out twice).
+    int allocate();
+    /// Removes a body (and the parts riding on it); updates the score for an enemy ship.
+    void remove(int index);
+    /// Is any body still on the given side?
+    bool side_alive(int owner) const;
+    /// A destroyed body is replaced by an explosion at its place.
+    void explode(int victim);
+    /// The model to draw for an explosion's next frame (6 plus the frame counter); advances it.
+    std::uint16_t next_explosion_model(int index);
+
+    /// Sets the attitude of the body at `index` from the flat world's three 16-bit angles.
+    void face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll);
+    /// Puts the body at the origin, level and still (its speed, drift and spin 0).
+    void to_origin(int index);
+
+    // ---- looking ---------------------------------------------------------------------------
+
+    /// How `from` sees `to`: the offsets in whole units, the turns to make about `from`'s own
+    /// axes and the gap between the surfaces. Exact (the difference of two places, a square root
+    /// by `isqrt64`, an arctangent by `atan2_turn`).
+    wide_aim aim_at(int from, int to) const;
+    /// As `aim_at`, but from where the eye of `from` is (see `eye_offset`).
+    wide_aim aim_from_eye(int from, int to) const;
+    /// Where the eye of `index` is (fine units): the ship's place moved by `eye_offset` along its
+    /// own axes for the player's ship, the body's place for anything else.
+    vec eye_at(int index) const;
+    /// The offset from `from` to `to` in whole units (exact; each component floored).
+    std::array<std::int32_t, 3> offset(int from, int to) const;
+    /// The units a body moved in the last frame, per axis (the dust uses it).
+    std::array<std::int32_t, 3> moved(int index) const;
+    /// The distance between two bodies' centres in whole units, rounded down.
+    std::int32_t distance(int from, int to) const;
+    /// How fast two bodies are closing on each other in speed units (positive when nearing).
+    std::int32_t closing(int a, int b) const;
+
+    /// What the sights of `eye` (the ship, or a craft the player is flying) are on.
+    world::sighting in_sight(int eye = 0) const;
+    /// The thing the target key moves on to from `current`, as `combat::next_target` does.
+    int next_target(int current, const fight_traits& traits, int species) const;
+    bool target_held(const fight_traits& traits, int species) const;
+
+    /// Where the player's eye is from the ship's centre, along the ship's own axes, whole units.
+    std::array<std::int32_t, 3> eye_offset{};
+
+    // ---- moving ----------------------------------------------------------------------------
+
+    /// Asks the body at `index` to turn by this much in the coming frame (the flown craft's
+    /// controls; 16-bit units about its own axes). The turn is made in the frame's parts together
+    /// with what the body's own `want_yaw` and `want_pitch` ask, and then forgotten.
+    void set_turning(int index, const turn_asked& turn);
+
+    /// Everything moves one frame (see the order of a frame above).
+    void move_all();
+    /// What each body decides and does in a frame.
+    void think_all();
+    /// The whole frame as the combat screen runs it: the ship's fields come in, the approach, the
+    /// beat, every body moves, every ship thinks, the frame ends.
+    void step(const frame_input& in, const enemy_species* species);
+    /// Writes a fight's start into the world: the player's two bodies, the setup's fields, the
+    /// phase and the species' ships (`species` is null for an empty cockpit).
+    void begin(const fight_setup& setup, const enemy_species* species);
+
+    // ---- bumps -----------------------------------------------------------------------------
+
+    /// The mass of the body at `index`: the pack's number for the player's ship, its own `mass`
+    /// if it has one, else its hull (1 to 65535).
+    std::int32_t mass_of(int index) const;
+    /// What last happened to the body at `index` if a bump struck it within `bump_rest_frames`.
+    std::optional<bump_record> impact_of(int index) const;
+    /// The ship that last bumped the player's ship (-1: none) and the frames since.
+    int bumped_by = -1, bumped_frames = 0;
+    /// The blows on the flown craft since `impacts.clear()`, as `fight_sim::impacts` gives them.
+    std::vector<combat::impact> impacts;
+
+    // ---- the fight's rules (the original's, with exact numbers) ----------------------------
+
+    std::vector<event> events;
+    int score = 0;
+    /// How well the player's ship is shielded against a hit from the front and from behind, and how
+    /// much damage makes one point of ship damage.
+    int shield_front = 0, shield_back = 0, damage_unit = 0x40;
+    std::uint8_t fifth_group_third = 0;
+    int fade_stretch = 0;
+    std::array<std::int16_t, 2> fade_level{-1, -1};
+    /// Shows stretch `which` at `level` (asking for the whole 256 changes nothing).
+    void fade(int which, std::int16_t level);
+    int system_number = 0;
+
+    /// The state of the fight: 2 the fight itself, 3 an enemy runs, 0 and 1 the approach.
+    int phase = 2;
+    world::approach_facts approach;
+    std::int16_t warning_clock = 0;
+    approach_rules approach_answer;
+    void approach_step();
+    bool weapon_chosen(int weapon);
+    int retreat_score = 0;
+    int absorbed = 0;
+    bool probe_out = false;
+    std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    void finish(world::message text);
+    bool over = false;
+    int level = 2;
+    int sight;
+
+    /// An enemy ship at `index` that is `gap` away turns tail: it is gone when it has gone more
+    /// than `flee_distance`, and the fight is now one the enemy is running from.
+    void flee(int index, std::int32_t gap);
+
+    std::uint16_t beat = 0xFFFF;
+    int beat_clock = 0;
+    std::uint16_t beat_count = 0;
+    void advance_beat();
+
+    int alarm_frames = 0;
+    bool fired_now = false;
+    void end_frame();
+
+    std::vector<int> launched, unguided;
+    int viewpoint = 0;
+    bool held = false;
+    bool give_up(int craft);
+    int take_back_unguided(std::array<int, weapon_stats::types>* by_type = nullptr);
+    int matching_speed(int craft, int target) const;
+    int last_struck = 0;
+    void shot_heard(int target);
+    void come_home(int index);
+
+    int launch_missile(int type, int target);
+    int launch_pod();
+    int launch_probe();
+    int fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life);
+    void fire_cannon(int index, int side, int range, bool heavy = false);
+    void fire_blasters(int index, int count, int range);
+    int fire_main_gun(int damage);
+
+    /// A shot's frame: homing, whatever it hits (its path of the frame set against the path of
+    /// what it may hit), and the end of its life.
+    void shot_step(int index);
+
+    /// The player's ship is hit by `damage` from the direction `from` (16-bit angle, from the
+    /// ship's nose).
+    void hit_player(std::int32_t damage, std::int32_t from);
+    /// A ship at `index` that is `gap` from the player looks for the nearest of the player's other
+    /// craft that is closer, and makes it its target; otherwise the player is.
+    void retarget_nearest(int index, std::int32_t gap);
+
+    std::vector<std::pair<int, int>> beams;
+    static constexpr int ray_struck = -1;
+    std::optional<int> ray;
+    void clear_lights();
+
+    std::int16_t demand_count = -1, demand_clock = 0;
+    int surrender();
+    void begin_demand();
+    void tick_demand();
+
+    /// Nine angles that turn all the time at different rates (parts of models that spin).
+    std::array<std::int16_t, 9> spin_angles{};
+
+    /// Records the second-to-last species of ships keeps (see `world`).
+    std::array<std::uint8_t, 10> chain{};
+    std::uint8_t chain_guard = 0;
+    std::int16_t drones = 0;
+    std::array<std::uint8_t, 2> launch_side{};
+    std::int16_t leader = -1;
+
+    /// Called with an enemy ship's index to let its species' AI decide.
+    std::function<void(wide_world&, int)> enemy_ai;
+    /// Called at the start of removing a body, while it still stands.
+    std::function<void(wide_world&, int)> on_remove;
+
+    /// A hash of everything the fight decides (not part of any campaign state).
+    std::uint64_t hash() const;
+
+    void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
+
+    /// The collision shape of the body at `index` (from its model's boxes, or a cube of its
+    /// radius).
+    const shape& shape_of_body(int index) const;
+    /// The body's place and attitude as the contact library takes them.
+    pose pose_of(int index) const;
+
+private:
+    struct rest {
+        int a = 0, b = 0, left = 0;
+    };
+    struct plan;
+    void part_follows(int index, int parent);
+    void settle_parts();
+    void run_contacts(const std::vector<std::int32_t>& moving);
+    contact_numbers contact_numbers_of() const;
+    bool may_touch(int a, int b) const;
+    void bump(int a, int b, const overlap& o);
+    void wound(int index, std::int32_t amount);
+    std::int32_t to_fine_speed(std::int32_t speed) const;
+
+    environment env_;
+    fight_world numbers_;
+    body beyond_{};
+    std::vector<turn_asked> asked_;
+    std::vector<rest> rests_;
+    std::vector<std::int32_t> ram_damage_;
+    mutable std::map<std::uint64_t, shape> shapes_;
+};
+
+/// The player's own two bodies, as the flight set-up creates them.
+void spawn_player(wide_world& w);
+
+} // namespace starspeed::games::combat::wide
