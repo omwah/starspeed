@@ -23,7 +23,7 @@ A game with a description writes a `description` object, and holds its state thi
 | the prices a talk changed | a list of bytes: what is charged, then what is paid | `{"sells": {id: price}, "buys": {id: price}}` |
 | a system's deposits | a list of bytes | a list with one entry for each place: `null`, or `{"kind": "<name>", "mined": false}` |
 | the mining stock | a list of counts, by kind | an object of counts by the kind's name |
-| the system's unnamed bytes (`header_*`, `trailer`, `system_state`) | the original's blocks | none: they are not written |
+| the system's unnamed bytes (`header_*`, `trailer`, `system_state`) | the original's blocks | none of the bytes are written; what the ship has done at the system is: `visited`, `scanned` and `taken` (booleans), and `kind` (the system's home or colony, 255 for neither) |
 | the ship | `raw`, `kinds`, `spares`, `flash` (byte blocks) | `declared`: the ids of the items fitted in each socket (already so) |
 | a speaker's fields, the game's variables, a system's fields | by name | by name |
 

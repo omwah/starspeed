@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -817,4 +818,86 @@ TEST(fight_shape, a_craft_starts_at_its_own_place_turned_with_the_ship_and_the_o
     EXPECT_NEAR(std::abs(turned.x - w.objects[0].x), 445, 2);
     EXPECT_NEAR(std::abs(turned.y - w.objects[0].y), 156, 2);
     EXPECT_EQ(turned.z, w.objects[0].z - 102);
+}
+
+namespace {
+
+/// A world whose ship rebounds, with a large hull put at the origin and the ship at `x`.
+struct rebound_fight {
+    fight_numbers numbers;
+    std::optional<fight> f;
+    int other = -1;
+    explicit rebound_fight(int x) {
+        numbers.halt_damage = 32767;
+        numbers.bump_full_speed = 1;
+        numbers.bump_rebound = 4000;
+        numbers.bump_push_other = 10000;
+        numbers.bump_keep_percent = 0;
+        f.emplace(numbers);
+        auto& w = f->w;
+        w.objects[0].x = w.objects[0].previous_x = static_cast<std::int16_t>(x);
+        other = w.allocate();
+        auto& o = w.objects[static_cast<std::size_t>(other)];
+        o.category = 5, o.owner = 2, o.hull = 500;
+    }
+};
+
+bool has_event(const combat::world& w, combat::event::kind what) {
+    return std::ranges::any_of(w.events, [&](const auto& e) { return e.what == what; });
+}
+
+} // namespace
+
+TEST(rebound, a_closing_speed_at_the_extremes_is_held_to_what_a_coordinate_takes) {
+    rebound_fight game(20000);
+    auto& w = game.f->w;
+    w.rebound_player(game.other, 100000);
+    // The cost is held to what a damage word takes, and the throw and the push to what a
+    // coordinate does, in the direction away from the other ship and not wrapped round.
+    const auto struck = std::ranges::find_if(
+        w.events, [](const auto& e) { return e.what == combat::event::kind::player_struck; });
+    ASSERT_NE(struck, w.events.end());
+    EXPECT_EQ(struck->value, 32767);
+    EXPECT_EQ(w.bounce.step[0], 32767);
+    EXPECT_EQ(w.bounce.step[1], 0);
+    const auto& pushed = w.objects[static_cast<std::size_t>(game.other)];
+    EXPECT_EQ(pushed.x, -32767);
+    EXPECT_EQ(pushed.previous_x, pushed.x);
+}
+
+TEST(rebound, is_heard_and_felt_only_from_the_ship) {
+    rebound_fight seen(20000);
+    seen.f->w.rebound_player(seen.other, 64);
+    EXPECT_TRUE(has_event(seen.f->w, combat::event::kind::bumped));
+    EXPECT_TRUE(has_event(seen.f->w, combat::event::kind::sound));
+    EXPECT_TRUE(has_event(seen.f->w, combat::event::kind::halted)) << "the ship is at rest";
+    rebound_fight flown(20000);
+    flown.f->w.viewpoint = 2; // (a craft is being flown)
+    flown.f->w.rebound_player(flown.other, 64);
+    EXPECT_FALSE(has_event(flown.f->w, combat::event::kind::bumped));
+    EXPECT_FALSE(has_event(flown.f->w, combat::event::kind::sound));
+    EXPECT_FALSE(has_event(flown.f->w, combat::event::kind::halted));
+}
+
+TEST(world_table, a_slot_handed_out_again_carries_no_grace_and_no_bump_of_the_last_object) {
+    fight game;
+    auto& w = game.w;
+    // A free slot is cleared whole, and is no longer what bumped the ship.
+    const int first = w.allocate();
+    auto& slot = w.objects[static_cast<std::size_t>(first)];
+    slot.grace = 40;
+    w.bumped_by = first;
+    EXPECT_EQ(w.allocate(), first);
+    EXPECT_EQ(slot.grace, 0);
+    EXPECT_EQ(w.bumped_by, -1);
+    // With the table full the last slot is handed out again: what its object had of grace, and its
+    // part in the last bump, are not given to the new one.
+    for (auto& o : w.objects)
+        o.category = 5;
+    const int last = w.capacity() - 1;
+    w.objects[static_cast<std::size_t>(last)].grace = 50;
+    w.bumped_by = last;
+    EXPECT_EQ(w.allocate(), last);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(last)].grace, 0);
+    EXPECT_EQ(w.bumped_by, -1);
 }

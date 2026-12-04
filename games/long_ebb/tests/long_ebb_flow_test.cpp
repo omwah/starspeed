@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 #include <string>
 
 namespace {
@@ -283,6 +284,70 @@ TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is
     auto loaded = game.run.game->load_from(game.run.game->save_file_named("scanned"));
     ASSERT_TRUE(loaded) << loaded.error().message;
     EXPECT_NE(game.info(anvil).trailer[2], 0) << "the scan is saved";
+}
+
+TEST(long_ebb_flow, a_people_in_feud_still_keep_the_scan_of_their_home_after_a_save_and_a_load) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_scan_loaded");
+    ASSERT_TRUE(game.begin());
+    const int anvil = index_named(game, "Anvil");
+    ASSERT_GE(anvil, 0);
+    ASSERT_GE(game.var("species.3.standing"), 14);
+    ASSERT_TRUE(game.fly_to(anvil));
+    ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("feud")));
+    auto loaded = game.run.game->load_from(game.run.game->save_file_named("feud"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(game.info(anvil).trailer[5], 2) << "the home is read back from the saved kind";
+    while (!game.run.session->screens().empty())
+        game.run.session->screens().pop();
+    game.run.session->screens().push(std::move(*loaded));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.probe());
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.probe());
+    EXPECT_EQ(game.info(anvil).trailer[2], 0) << "the Orrow still do not have their home scanned";
+}
+
+namespace {
+
+/// Takes the marks of what the ship has done at each system out of a saved game's text, as a save
+/// from before they were kept has it.
+void strip_marks(nlohmann::json& j) {
+    if (j.is_object()) {
+        for (const char* key : {"visited", "scanned", "taken"})
+            j.erase(key);
+        for (auto& [key, value] : j.items())
+            strip_marks(value);
+    } else if (j.is_array()) {
+        for (auto& value : j)
+            strip_marks(value);
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_flow, a_save_from_before_the_marks_were_kept_knows_the_place_the_ship_is_at) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_old_marks");
+    ASSERT_TRUE(game.begin());
+    const auto file = game.run.game->save_file_named("old_marks");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    std::ifstream in(file);
+    auto doc = nlohmann::json::parse(in);
+    in.close();
+    strip_marks(doc);
+    std::ofstream(file) << doc.dump();
+    ASSERT_EQ(game.info(1).trailer[1], 0) << "Margin is not known";
+    for (const auto e : game.run.game->world().view<games::star_system_info>())
+        game.run.game->world().get<games::star_system_info>(e).trailer[1] = 0;
+    auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_NE(game.info(0).trailer[1], 0) << "the place the ship starts at is known";
+    EXPECT_EQ(game.info(1).trailer[1], 0) << "another is not";
+    // (The ship is at Harbour, which is its own people's.)
+    const auto here = game.run.game->world().get<games::location>(game.player()).system;
+    EXPECT_NE(game.run.game->world().get<games::star_system_info>(here).trailer[1], 0);
 }
 
 TEST(long_ebb_flow, leaving_a_talk_goes_back_to_the_cockpit_and_nothing_is_traded_from_the_page) {

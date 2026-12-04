@@ -324,7 +324,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (info.species == player_species ||
                 (info.species != no_species && info.trailer[3] == 0))
                 return nullptr; // (nothing answers at the ship's own home)
-            info.trailer[2] = 1; // (surveyed)
+            // (Where a game hides what is not scanned, a probe in a hostile phase, which the flow
+            // does not answer, follows the same two-probe rule as any other: the first reads who is
+            // there, the second the deposits.)
+            if (content_ && content_->system_view().hide_unscanned)
+                scan_system(system);
+            else
+                info.trailer[2] = 1; // (surveyed)
             auto chart = make_chart();
             if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get()))
                 map->show_information(system);

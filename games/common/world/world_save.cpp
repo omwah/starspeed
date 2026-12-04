@@ -113,16 +113,21 @@ save::component_serializers world_serializers(layout_source layout) {
     s.add<star_system_info>(
         "star_system_info",
         [layout](const star_system_info& v, const entity_index&) {
-            json out{{"name", v.name},       {"x", v.x},      {"y", v.y}, {"z", v.z},
-                     {"species", v.species}, {"kind", v.kind}};
+            json out{{"name", v.name},
+                     {"x", v.x},
+                     {"y", v.y},
+                     {"z", v.z},
+                     {"species", v.species},
+                     {"kind", described(layout) ? v.trailer[5] : v.kind}};
             // (The original's blocks of unnamed bytes belong to a game of the originals' layout; a
-            // game that described its systems keeps none, but what the tug has done there by name.)
+            // game that described its systems keeps none, but what the ship has done there by
+            // name.)
             if (!described(layout)) {
                 out["header_reserved"] = bytes_to_json(v.header_reserved);
                 out["header_fields"] = bytes_to_json(v.header_fields);
                 out["trailer"] = bytes_to_json(v.trailer);
             } else {
-                // (What the tug has been to, scanned and taken are kept by name.)
+                // (What the ship has been to, scanned and taken are kept by name.)
                 out["visited"] = v.trailer[1] != 0;
                 out["scanned"] = v.trailer[2] != 0;
                 out["taken"] = v.trailer[3] != 0;
@@ -142,6 +147,8 @@ save::component_serializers world_serializers(layout_source layout) {
                 v.header_fields = bytes_from_json<3>(j.at("header_fields"));
             if (j.contains("trailer"))
                 v.trailer = bytes_from_json<6>(j.at("trailer"));
+            else
+                v.trailer[5] = v.kind; // (a described game keeps its home or colony as the kind)
             for (const auto& [key, at] : {std::pair{"visited", 1}, std::pair{"scanned", 2},
                                           std::pair{"taken", 3}})
                 if (j.contains(key) && j.at(key).is_boolean())

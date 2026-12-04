@@ -44,13 +44,21 @@ int world::allocate() {
     for (int i = 0; i < capacity(); ++i) {
         if (objects[static_cast<std::size_t>(i)].state() == 0) {
             objects[static_cast<std::size_t>(i)] = object{};
+            if (bumped_by == i)
+                bumped_by = -1; // (a new object is not what bumped the ship)
             count = std::max(count, i + 1);
             return i;
         }
     }
     // Full: the original hands out the last slot again, whatever is in it and without clearing it,
-    // so a later object overwrites an earlier one field by field. Kept for exactness.
-    return capacity() - 1;
+    // so a later object overwrites an earlier one field by field. Kept for exactness, but for what
+    // a game's own numbers add: the last slot's grace (it would let a ship pass through the player
+    // for the frames it had left) and its mark as the last to bump the player's ship.
+    const int last = capacity() - 1;
+    objects[static_cast<std::size_t>(last)].grace = 0;
+    if (bumped_by == last)
+        bumped_by = -1;
+    return last;
 }
 
 bool world::side_alive(int owner) const {
@@ -382,17 +390,25 @@ void world::rebound_player(int other_index, int closing) {
     bump_rest = n.bump_rest_frames;
     if (closing > 0) {
         // The cost, in proportion to how hard they met.
-        const int cost =
-            std::clamp(n.halt_damage * closing / std::max(1, n.bump_full_speed), 1, 32767);
+        const auto wide =
+            static_cast<std::int64_t>(n.halt_damage) * closing / std::max(1, n.bump_full_speed);
+        const int cost = static_cast<int>(std::clamp<std::int64_t>(wide, 1, 32767));
         hit_player(w(cost), aim_at(self, other).yaw_error);
     }
     // Thrown back, away from what it hit.
     const i16 dx = w(self.x - other.x), dy = w(self.y - other.y), dz = w(self.z - other.z);
     const int length = M::distance(static_cast<i16>(M::distance(dx, dy)), dz);
-    const int per_frame = closing * std::max(1, env_.move_ticks) / 32 * n.bump_rebound / 100;
+    // (Products in 64 bits, and what is thrown held to what a coordinate can take.)
+    const auto limit = [](std::int64_t v) {
+        return static_cast<int>(std::clamp<std::int64_t>(v, -32768, 32767));
+    };
+    const int per_frame = limit(static_cast<std::int64_t>(closing) * std::max(1, env_.move_ticks) /
+                                32 * n.bump_rebound / 100);
     std::array<int, 3> away{0, 0, 0};
     if (length > 0) {
-        away = {per_frame * dx / length, per_frame * dy / length, per_frame * dz / length};
+        away = {limit(static_cast<std::int64_t>(per_frame) * dx / length),
+                limit(static_cast<std::int64_t>(per_frame) * dy / length),
+                limit(static_cast<std::int64_t>(per_frame) * dz / length)};
     } else {
         const auto back = static_cast<u16>(self.heading + 0x8000);
         away = {M::mul(w(per_frame), env_.math->sin(back)),
@@ -414,16 +430,20 @@ void world::rebound_player(int other_index, int closing) {
     self.speed = w(self.speed * n.bump_keep_percent / 100);
     // The other ship is pushed straight away from the player's.
     if (length > 0 && n.bump_push_other > 0) {
-        const int push = closing * std::max(1, env_.move_ticks) / 32 * n.bump_push_other / 100;
-        other.x = w(other.x - push * dx / length);
-        other.y = w(other.y - push * dy / length);
-        other.z = w(other.z - push * dz / length);
+        const auto push = static_cast<std::int64_t>(closing) * std::max(1, env_.move_ticks) / 32 *
+                          n.bump_push_other / 100;
+        other.x = w(other.x - limit(push * dx / length));
+        other.y = w(other.y - limit(push * dy / length));
+        other.z = w(other.z - limit(push * dz / length));
         other.previous_x = other.x, other.previous_y = other.y, other.previous_z = other.z;
     }
-    emit(event::kind::bumped);
-    emit(event::kind::sound, 10);
-    if (self.speed == 0)
-        emit(event::kind::halted);
+    // (Only what is seen from the ship hears and feels it, as the original's bump does.)
+    if (viewpoint == 0) {
+        emit(event::kind::bumped);
+        emit(event::kind::sound, 10);
+        if (self.speed == 0)
+            emit(event::kind::halted);
+    }
 }
 
 void world::come_home(int index) {

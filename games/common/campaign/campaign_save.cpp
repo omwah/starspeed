@@ -503,6 +503,22 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         drop_system_changes(held.values);
     if (const auto it = doc->find("mod_state"); it != doc->end() && it->is_object())
         absent_mod_states_ = mod_states_ ? mod_states_->restore(*it) : *it;
+    // A game that describes its systems keeps what the ship has visited by name; a save from before
+    // it did has none, so the place the ship is at and the player's own system are known.
+    // (A save that has the marks is read as it is.)
+    if (has_own_description(data(), subsystems_.names().size()) &&
+        doc->dump().find("\"visited\"") == std::string::npos &&
+        doc->dump().find("\"trailer\"") == std::string::npos) {
+        for (const auto [e, info] : world_.view<star_system_info>().each())
+            if (info.species == player_species)
+                info.trailer[1] = 1;
+        if (!travelling().ship_adrift())
+            for (const auto p : world_.view<player_tag, location>())
+                if (const auto at = world_.get<location>(p).system;
+                    at != entt::null && world_.valid(at))
+                    if (auto* const info = world_.try_get<star_system_info>(at))
+                        info->trailer[1] = 1;
+    }
     publish(hooks::game_loaded{});
     if (resume) { // (the checkpoint the game was saved at, or inside)
         if (const auto at = doc->at("resume").find("system"); at != doc->at("resume").end()) {
