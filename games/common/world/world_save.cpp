@@ -149,8 +149,8 @@ save::component_serializers world_serializers(layout_source layout) {
                 v.trailer = bytes_from_json<6>(j.at("trailer"));
             else
                 v.trailer[5] = v.kind; // (a described game keeps its home or colony as the kind)
-            for (const auto& [key, at] : {std::pair{"visited", 1}, std::pair{"scanned", 2},
-                                          std::pair{"taken", 3}})
+            for (const auto& [key, at] :
+                 {std::pair{"visited", 1}, std::pair{"scanned", 2}, std::pair{"taken", 3}})
                 if (j.contains(key) && j.at(key).is_boolean())
                     v.trailer[static_cast<std::size_t>(at)] = j.at(key).get<bool>() ? 1 : 0;
             v.index = j.value("index", std::uint16_t{0xFFFF}); // (older saves keep the order they were written in)

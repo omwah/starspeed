@@ -698,8 +698,8 @@ public:
         std::function<std::unique_ptr<screen>()> probe_system;
         /// Tried first: a screen to go over the cockpit (the chart's information), or null.
         std::function<std::unique_ptr<screen>()> probe_chart;
-        /// Tried before that, while nothing is hostile: the page the game's flow gives the system the
-        /// probe reached (a screen to take the cockpit's place), or null.
+        /// Tried before that, while nothing is hostile: the page the game's flow gives the system
+        /// the probe reached (a screen to take the cockpit's place), or null.
         std::function<std::unique_ptr<screen>()> probe_page;
         /// A far-off body in the view (the picture of the system the ship is at, drawn as a disc of
         /// `scenery_radius` pixels whose middle is `scenery_dx` across and `scenery_dy` down from
@@ -707,8 +707,8 @@ public:
         /// size. Null: none.
         std::shared_ptr<const content::image> scenery;
         int scenery_radius = 0, scenery_dx = 0, scenery_dy = 0;
-        /// Whether a probe launched now costs no item: the system's probe is out already (the game's
-        /// say). Without it a launch spends one of the probe item, if the game counts them.
+        /// Whether a probe launched now costs no item: the system's probe is out already (the
+        /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
         /// Why the pod cannot be launched (empty if it can).
         std::function<std::string()> pod_refusal;

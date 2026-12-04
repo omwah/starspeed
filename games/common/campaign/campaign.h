@@ -715,7 +715,8 @@ private:
     void load_talk_tables();
     void read_approach_lines();
     std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)
-    bool scan_refused_ = false; ///< the scan just tried was refused, for the page that follows to say so
+    bool scan_refused_ =
+        false; ///< the scan just tried was refused, for the page that follows to say so
     bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
 
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with

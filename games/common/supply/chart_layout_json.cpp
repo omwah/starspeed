@@ -407,7 +407,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         }
         if (const auto pointer = map->find("pointer"); pointer != map->end()) {
             const std::string here = w + ".pointer";
-            auto& p = m.pointer.emplace();
+            m.pointer = decltype(m.pointer)::value_type{};
+            auto& p = *m.pointer;
             if (!r.keys(*pointer, {"colour", "reach", "size"}, here) ||
                 !r.number(*pointer, "reach", 1, most, p.reach, here) ||
                 !r.number(*pointer, "size", 1, most, p.size, here))

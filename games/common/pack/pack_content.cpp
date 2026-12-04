@@ -333,12 +333,13 @@ public:
             if (bar.from != screens::bar_source::item)
                 continue;
             const std::string id(bar.item_id());
-            const bool known = ship_ ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
-                                     : !table_ || table_->find(id) >= 0;
+            const bool known = ship_
+                                   ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
+                                   : !table_ || table_->find(id) >= 0;
             if (!known)
-                return core::fail(core::errc::invalid,
-                                  path + ": bars[" + std::to_string(i) + "]: \"" + id +
-                                      "\" is not an item of the game");
+                return core::fail(core::errc::invalid, path + ": bars[" + std::to_string(i) +
+                                                           "]: \"" + id +
+                                                           "\" is not an item of the game");
         }
         cockpit_layout_ = *read;
         return {};
