@@ -335,11 +335,14 @@ int lone_ship(wide_world& world, int least, int most) {
     return kept;
 }
 
-/// The velocity of the body at `i` over the last frame, in fine units a frame.
+/// The velocity of the body at `i`, in fine units a frame: that of its centre of mass, which is
+/// the world's own velocity of the body (its nose times its speed, plus its drift). The pack turns
+/// a spinning body about its centre of mass (spin_about_centre), so its origin does not move at
+/// this velocity: it also swings about the centre with the spin, and the displacement of the origin
+/// from one frame to the next is not the body's velocity.
 std::array<double, 3> velocity_of(const wide_world& world, int i) {
-    const auto& b = world.bodies[static_cast<std::size_t>(i)];
-    return {double(b.at.x) - b.previous.x, double(b.at.y) - b.previous.y,
-            double(b.at.z) - b.previous.z};
+    const auto v = world.velocity_of(world.bodies[static_cast<std::size_t>(i)]);
+    return {double(v.x), double(v.y), double(v.z)};
 }
 
 /// The length of a vector.
