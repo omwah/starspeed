@@ -48,6 +48,12 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
                                 const combat::ship_model& ship);
 
+/// What each bar of `layout` (its first `bar_count`) reads of `ship` and of the tank (`fuel`, 500
+/// when it is full): the readings the bar's `source` names, none for a source the ship does not
+/// have.
+std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
+                              int fuel);
+
 /// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
 /// pixel apart.
 void draw_system_name(

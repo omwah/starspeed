@@ -136,6 +136,47 @@ void cockpit_compositor::paint_light(std::span<std::uint8_t> panel, int x, int y
         }
 }
 
+void cockpit_compositor::fill_light(std::span<std::uint8_t> panel, int x, int y, int w, int h,
+                                    std::uint8_t colour) const {
+    const int across = layout_.space.width, down = layout_.space.height;
+    for (int py = std::max(y, 0); py < y + h && py < down; ++py)
+        for (int px = std::max(x, 0); px < x + w && px < across; ++px) {
+            const auto index = static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
+                               static_cast<std::size_t>(px);
+            if (index >= panel.size()) // (a panel smaller than the layout's space)
+                return;
+            panel[index] = colour;
+        }
+}
+
+void cockpit_compositor::draw_bars(std::span<const int> readings) {
+    for (int i = 0; i < layout_.bar_count && i < static_cast<int>(cockpit_bar::most); ++i) {
+        const auto& bar = layout_.bars[static_cast<std::size_t>(i)];
+        const auto& a = bar.area;
+        fill(a.x, a.y, a.w, a.h, bar.frame.value_or(bar.back));
+        const int border = bar.frame ? 1 : 0;
+        const int inner_w = a.w - 2 * border, inner_h = a.h - 2 * border;
+        if (bar.frame)
+            fill(a.x + border, a.y + border, inner_w, inner_h, bar.back);
+        const int value = static_cast<std::size_t>(i) < readings.size()
+                              ? readings[static_cast<std::size_t>(i)]
+                              : 0;
+        const int length = bar.upright ? inner_h : inner_w;
+        // (A bar that reads anything shows at least one unit; one that reads its full count, all.)
+        const int lit =
+            value <= 0 ? 0
+            : value >= bar.full
+                ? length
+                : std::max(1, static_cast<int>(static_cast<long long>(length) * value / bar.full));
+        if (lit <= 0)
+            continue;
+        if (bar.upright)
+            fill(a.x + border, a.y + border + inner_h - lit, inner_w, lit, bar.colour);
+        else
+            fill(a.x + border, a.y + border, lit, inner_h, bar.colour);
+    }
+}
+
 void cockpit_compositor::streaking_stars(const flight::starfield& stars, int left, int top,
                                          int width, int height) {
     // (The middle of the view is one column and row short of the window's.)

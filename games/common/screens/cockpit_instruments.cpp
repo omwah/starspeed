@@ -2,6 +2,10 @@
 
 #include "games/common/flight/projection.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
 namespace starspeed::games::screens {
 namespace {
 std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
@@ -81,6 +85,50 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
                                 const combat::ship_systems& ship) {
     return dark_bars(table, combat::original_ship_model(ship));
+}
+
+std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
+                              int fuel) {
+    std::vector<int> out;
+    const auto* const declared = ship.declared();
+    for (int i = 0; i < layout.bar_count; ++i) {
+        const auto& bar = layout.bars[static_cast<std::size_t>(i)];
+        int value = 0;
+        switch (bar.from) {
+        case bar_source::gauge:
+            value = ship.gauge_total(bar.index).value_or(0);
+            break;
+        case bar_source::power:
+            value = ship.power_capacity();
+            break;
+        case bar_source::shield_front:
+            value = ship.shield_front();
+            break;
+        case bar_source::shield_back:
+            value = ship.shield_back();
+            break;
+        case bar_source::drive:
+            value = ship.drive_working();
+            break;
+        case bar_source::plating:
+            value = ship.plating();
+            break;
+        case bar_source::fuel:
+            value = fuel;
+            break;
+        case bar_source::item:
+            if (declared && declared->layout) {
+                const auto& ids = declared->layout->item_ids;
+                const auto at = std::ranges::find(ids, bar.item_id());
+                const auto number = static_cast<std::size_t>(at - ids.begin());
+                if (at != ids.end() && number < declared->spares.size())
+                    value = declared->spares[number];
+            }
+            break;
+        }
+        out.push_back(value);
+    }
+    return out;
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,

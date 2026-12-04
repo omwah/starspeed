@@ -66,6 +66,16 @@ public:
     void paint_light(std::span<std::uint8_t> panel, int x, int y, int w, int h, std::uint8_t from,
                      std::uint8_t to) const;
 
+    /// Paints a light of `panel` by filling its whole place with `colour` (a layout whose lights
+    /// are `fill`ed has no cells of an unlit colour in its picture to paint over).
+    void fill_light(std::span<std::uint8_t> panel, int x, int y, int w, int h,
+                    std::uint8_t colour) const;
+
+    /// The layout's bars drawn on the picture, each as full as its reading (one for each of
+    /// `layout().bar_count`; a missing one reads nothing) says: its back colour and frame, then
+    /// the part of its length that the reading is of its full one.
+    void draw_bars(std::span<const int> readings);
+
     /// The stars in `window`, each pushed one as the line of its push.
     void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height);
     /// The stars as points over the top `view_h` rows of the whole width.

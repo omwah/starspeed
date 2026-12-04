@@ -1,6 +1,7 @@
 #include "games/common/screens/cockpit_layout_json.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -162,6 +163,105 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
     return true;
 }
 
+/// The names a bar's `source` may take, in the order of `bar_source`.
+constexpr std::array<std::string_view, 8> bar_source_names{
+    "gauge", "power", "shield_front", "shield_back", "drive", "plating", "fuel", "item"};
+
+/// Whether `id` is a plain id of an item: letters, digits, '_' and '-', not empty.
+bool plain_id(const std::string& id) {
+    return !id.empty() && id.size() <= cockpit_bar::most_item &&
+           std::ranges::all_of(id, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                      c == '_' || c == '-';
+           });
+}
+
+/// Reads `lights`: how the panels' lights are painted.
+bool read_lights(reader& in, const json& at, cockpit_layout::light_paint& out) {
+    const std::string w = "lights";
+    if (!in.keys(at, {"fill", "colours"}, w))
+        return false;
+    if (const auto fill = at.find("fill"); fill != at.end()) {
+        if (!fill->is_boolean())
+            return in.fail(w, "'fill' must be true or false");
+        out.fill = fill->get<bool>();
+    }
+    if (const auto colours = at.find("colours"); colours != at.end()) {
+        if (!colours->is_array() || colours->size() != 4)
+            return in.fail(w, "'colours' must be four palette entries");
+        std::array<std::uint8_t, 4> entries{};
+        for (std::size_t i = 0; i < 4; ++i) {
+            int value = 0;
+            if (!in.number(json::object({{"c", (*colours)[i]}}), "c", 0, 255, value,
+                           w + ".colours[" + std::to_string(i) + "]"))
+                return false;
+            entries[i] = static_cast<std::uint8_t>(value);
+        }
+        out.colours = entries;
+    }
+    return true;
+}
+
+/// Reads `bars`: the bars on the panel that show the ship's readings.
+bool read_bars(reader& in, const json& at, cockpit_layout& l) {
+    if (!at.is_array() || at.size() > cockpit_bar::most)
+        return in.fail("", "'bars' must be a list of at most " + std::to_string(cockpit_bar::most) +
+                               " bars");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const std::string w = "bars[" + std::to_string(i) + "]";
+        const auto& one = at[i];
+        if (!in.keys(
+                one,
+                {"area", "grows", "source", "index", "item", "full", "colour", "back", "frame"}, w))
+            return false;
+        cockpit_bar bar;
+        if (!one.contains("area") || !one.contains("source"))
+            return in.fail(w, "'area' and 'source' are needed");
+        if (!in.rect(one, "area", bar.area, w))
+            return false;
+        const auto& name = one["source"];
+        const std::string wanted = name.is_string() ? name.get<std::string>() : std::string();
+        const auto found = std::ranges::find(bar_source_names, std::string_view(wanted));
+        if (found == bar_source_names.end())
+            return in.fail(w, "'source' must be one of gauge, power, shield_front, shield_back, "
+                              "drive, plating, fuel and item");
+        bar.from = static_cast<bar_source>(found - bar_source_names.begin());
+        if (const auto grows = one.find("grows"); grows != one.end()) {
+            if (*grows == "up")
+                bar.upright = true;
+            else if (*grows != "right")
+                return in.fail(w, "'grows' must be \"up\" or \"right\"");
+        }
+        bar.full = bar.from == bar_source::fuel ? 500 : 0;
+        if (!in.number(one, "index", 0, 63, bar.index, w) ||
+            !in.number(one, "full", 1, 32767, bar.full, w) ||
+            !in.colour(one, "colour", bar.colour, w) || !in.colour(one, "back", bar.back, w))
+            return false;
+        if (bar.full < 1)
+            return in.fail(w, "'full' is needed: the reading at which the bar is full");
+        if (const auto frame = one.find("frame"); frame != one.end()) {
+            std::uint8_t entry = 0;
+            if (!in.colour(one, "frame", entry, w))
+                return false;
+            bar.frame = entry;
+        }
+        if (bar.from == bar_source::item) {
+            const auto item = one.find("item");
+            if (item == one.end() || !item->is_string() || !plain_id(item->get<std::string>()))
+                return in.fail(w, "'item' must be the plain id of an item (up to " +
+                                      std::to_string(cockpit_bar::most_item) +
+                                      " letters, digits, '_' and '-')");
+            const auto id = item->get<std::string>();
+            std::ranges::copy(id, bar.item.begin());
+        } else if (one.contains("item")) {
+            return in.fail(w, "'item' is for a bar whose source is item");
+        }
+        l.bars[i] = bar;
+    }
+    l.bar_count = static_cast<int>(at.size());
+    return true;
+}
+
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (!in.keys(at, {"space",         "shape",
                       "window",        "star_field",
@@ -174,7 +274,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                       "missile",       "plain",
                       "stars",         "radar_ranges",
                       "blink_entries", "missiles_per_row",
-                      "star_spread"},
+                      "star_spread",   "lights",
+                      "bars"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -273,6 +374,10 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto m = at.find("missile"); m != at.end() && !read_missile(in, *m, l.missile))
         return false;
+    if (const auto v = at.find("lights"); v != at.end() && !read_lights(in, *v, l.lights))
+        return false;
+    if (const auto v = at.find("bars"); v != at.end() && !read_bars(in, *v, l))
+        return false;
     if (const auto p = at.find("plain"); p != at.end()) {
         auto& b = l.plain;
         if (!in.keys(*p, {"view", "text_x", "banner_y", "lines"}, "plain") ||
@@ -360,6 +465,16 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
             return outside("a piece of 'missile'");
     if (l.plain.view_w > w || l.plain.view_h > h)
         return outside("'plain.view'");
+    if (l.bar_count < 0 || l.bar_count > static_cast<int>(cockpit_bar::most))
+        return "'bars' must hold at most " + std::to_string(cockpit_bar::most) + " bars";
+    for (int i = 0; i < l.bar_count; ++i) {
+        const auto& bar = l.bars[static_cast<std::size_t>(i)];
+        const std::string here = "'bars' " + std::to_string(i);
+        if (!inside(bar.area, w, h))
+            return here + " does not lie inside the space";
+        if (bar.frame && (bar.area.w < 3 || bar.area.h < 3))
+            return here + " has a frame and must be at least 3 units each way";
+    }
     return {};
 }
 
@@ -443,6 +558,34 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         {"x", l.fuel.x},         {"w", l.fuel.w},           {"h", l.fuel.h},
         {"cut_x", l.fuel.cut_x}, {"cut_w", l.fuel.cut_w},   {"line_x", l.fuel.line_x},
         {"max_y", l.fuel.max_y}, {"travel", l.fuel.travel}, {"line_colour", l.fuel.line_colour}};
+    // (Written only where the record has them: the original games' has neither.)
+    if (l.lights != cockpit_layout::light_paint{}) {
+        json lights = json::object();
+        if (l.lights.fill)
+            lights["fill"] = true;
+        if (l.lights.colours)
+            lights["colours"] = *l.lights.colours;
+        out["lights"] = lights;
+    }
+    if (l.bar_count > 0) {
+        json bars = json::array();
+        for (int i = 0; i < l.bar_count; ++i) {
+            const auto& bar = l.bars[static_cast<std::size_t>(i)];
+            json one = {{"area", rect_json(bar.area)},
+                        {"grows", bar.upright ? "up" : "right"},
+                        {"source", bar_source_names[static_cast<std::size_t>(bar.from)]},
+                        {"index", bar.index},
+                        {"full", bar.full},
+                        {"colour", bar.colour},
+                        {"back", bar.back}};
+            if (bar.frame)
+                one["frame"] = *bar.frame;
+            if (bar.from == bar_source::item)
+                one["item"] = std::string(bar.item_id());
+            bars.push_back(one);
+        }
+        out["bars"] = bars;
+    }
     out["glow_first"] = l.glow_first;
     out["sight_colour"] = l.sight_colour;
     out["glare_colour"] = l.glare_colour;

@@ -205,6 +205,10 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     const auto schema = nlohmann::json::parse(text.str());
     auto moved = moved_layout();
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
+    moved.lights.fill = true;                  // (and so are the lights and the bars)
+    moved.lights.colours = {{1, 2, 3, 4}};
+    moved.bars[0].area = {1, 2, 3, 4};
+    moved.bar_count = 1;
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
     // Every object the record writes has the keys its schema's object names, and no other.
     const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>
@@ -1086,5 +1090,200 @@ TEST(cockpit_layout, star_spread_is_read_written_and_kept_to_its_range) {
         const auto read = games::screens::read_cockpit_layout(bad, "c.json");
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("'star_spread'"), std::string::npos) << bad;
+    }
+}
+
+// ---- The ship's lights and bars ----
+
+namespace {
+
+/// A record with the lights filled and four bars: a framed one across, one across with no frame,
+/// one that grows up and one for the tank.
+const char* const bars_record = R"({
+  "lights": {"fill": true, "colours": [10, 11, 12, 13]},
+  "bars": [
+    {"area": {"x": 10, "y": 100, "w": 22, "h": 6}, "source": "gauge", "index": 2, "full": 4,
+     "colour": 100, "back": 101, "frame": 102},
+    {"area": {"x": 10, "y": 110, "w": 20, "h": 4}, "source": "item", "item": "coil", "full": 8,
+     "colour": 100, "back": 101},
+    {"area": {"x": 40, "y": 100, "w": 6, "h": 22}, "grows": "up", "source": "power", "full": 40,
+     "colour": 100, "back": 101},
+    {"area": {"x": 60, "y": 100, "w": 20, "h": 4}, "source": "fuel", "colour": 100, "back": 101}
+  ]})";
+
+/// How many pixels of the picture's part `r` are `colour`.
+int count_in(const std::vector<std::uint8_t>& picture, int width, const cockpit_rect& r,
+             std::uint8_t colour) {
+    int found = 0;
+    for (int y = r.y; y < r.y + r.h; ++y)
+        for (int x = r.x; x < r.x + r.w; ++x)
+            found += picture[static_cast<std::size_t>(y * width + x)] == colour;
+    return found;
+}
+
+} // namespace
+
+TEST(cockpit_layout, the_lights_and_bars_are_read_written_and_read_back) {
+    const auto read = games::screens::read_cockpit_layout(bars_record, "layouts/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->lights.fill);
+    ASSERT_TRUE(read->lights.colours);
+    EXPECT_EQ(*read->lights.colours, (std::array<std::uint8_t, 4>{10, 11, 12, 13}));
+    ASSERT_EQ(read->bar_count, 4);
+    EXPECT_EQ(read->bars[0].from, games::screens::bar_source::gauge);
+    EXPECT_EQ(read->bars[0].index, 2);
+    ASSERT_TRUE(read->bars[0].frame);
+    EXPECT_EQ(*read->bars[0].frame, 102);
+    EXPECT_EQ(read->bars[1].item_id(), "coil");
+    EXPECT_TRUE(read->bars[2].upright);
+    EXPECT_EQ(read->bars[3].full, 500) << "a tank is full at 500 unless the record says";
+    const auto again = games::screens::read_cockpit_layout(
+        games::screens::write_cockpit_layout(*read), "layouts/cockpit.json");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(*again, *read);
+    // The original games' cockpit has neither, and writes neither.
+    const auto original = nlohmann::json::parse(
+        games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()));
+    EXPECT_FALSE(original.contains("lights"));
+    EXPECT_FALSE(original.contains("bars"));
+}
+
+TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+        return read ? std::string() : read.error().message;
+    };
+    const auto bar = [](const std::string& body) {
+        return R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 5}, "colour": 1, "back": 2, )" +
+               body + "}]}";
+    };
+    EXPECT_EQ(refused(R"({"lights": {"fill": 1}})"),
+              "layouts/cockpit.json: lights: 'fill' must be true or false");
+    EXPECT_EQ(refused(R"({"lights": {"colours": [1, 2, 3]}})"),
+              "layouts/cockpit.json: lights: 'colours' must be four palette entries");
+    EXPECT_NE(refused(R"({"lights": {"colours": [1, 2, 3, 256]}})").find("lights.colours[3]"),
+              std::string::npos);
+    EXPECT_EQ(refused(R"({"lights": {"glow": 1}})"),
+              "layouts/cockpit.json: lights: there is nothing called 'glow'");
+    EXPECT_EQ(refused(bar(R"("source": "mana", "full": 3)")),
+              "layouts/cockpit.json: bars[0]: 'source' must be one of gauge, power, shield_front, "
+              "shield_back, drive, plating, fuel and item");
+    EXPECT_EQ(refused(bar(R"("source": "power")")),
+              "layouts/cockpit.json: bars[0]: 'full' is needed: the reading at which the bar is "
+              "full");
+    EXPECT_EQ(refused(bar(R"("source": "power", "full": 0)")),
+              "layouts/cockpit.json: bars[0]: 'full' must be a whole number from 1 to 32767");
+    EXPECT_EQ(refused(bar(R"("source": "power", "full": 3, "grows": "down")")),
+              "layouts/cockpit.json: bars[0]: 'grows' must be \"up\" or \"right\"");
+    EXPECT_NE(refused(bar(R"("source": "item", "full": 3)")).find("'item' must be the plain id"),
+              std::string::npos);
+    EXPECT_NE(refused(bar(R"("source": "item", "item": "a b", "full": 3)")).find("plain id"),
+              std::string::npos);
+    EXPECT_EQ(refused(bar(R"("source": "power", "item": "coil", "full": 3)")),
+              "layouts/cockpit.json: bars[0]: 'item' is for a bar whose source is item");
+    EXPECT_EQ(refused(R"({"bars": [{"source": "power"}]})"),
+              "layouts/cockpit.json: bars[0]: 'area' and 'source' are needed");
+    EXPECT_EQ(refused(bar(R"("source": "power", "full": 3, "mark": 1)")),
+              "layouts/cockpit.json: bars[0]: there is nothing called 'mark'");
+    EXPECT_EQ(refused(R"({"bars": {}})"),
+              "layouts/cockpit.json: 'bars' must be a list of at most 24 bars");
+    // A bar outside the space, and a framed one too small for its frame.
+    EXPECT_EQ(refused(R"({"bars": [{"area": {"x": 316, "y": 0, "w": 10, "h": 5}, "colour": 1,
+        "back": 2, "source": "fuel"}]})"),
+              "layouts/cockpit.json: 'bars' 0 does not lie inside the space");
+    EXPECT_EQ(refused(R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 2}, "colour": 1,
+        "back": 2, "frame": 3, "source": "fuel"}]})"),
+              "layouts/cockpit.json: 'bars' 0 has a frame and must be at least 3 units each way");
+    std::string many = R"({"bars": [)";
+    for (int i = 0; i < 25; ++i)
+        many +=
+            std::string(i ? "," : "") +
+            R"({"area": {"x": 0, "y": 0, "w": 4, "h": 4}, "colour": 1, "back": 2, "source": "fuel"})";
+    EXPECT_EQ(refused(many + "]}"),
+              "layouts/cockpit.json: 'bars' must be a list of at most 24 bars");
+}
+
+TEST(cockpit_layout, the_schema_names_the_keys_of_the_lights_and_the_bars) {
+    std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
+                       "/docs/modding/schemas/cockpit_layout.schema.json");
+    ASSERT_TRUE(file);
+    std::stringstream text;
+    text << file.rdbuf();
+    const auto schema = nlohmann::json::parse(text.str());
+    const auto read = games::screens::read_cockpit_layout(bars_record, "c.json");
+    ASSERT_TRUE(read);
+    const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(*read));
+    std::set<std::string> lights_written, lights_schema;
+    for (const auto& [key, v] : written.at("lights").items())
+        lights_written.insert(key);
+    for (const auto& [key, v] : schema.at("properties").at("lights").at("properties").items())
+        lights_schema.insert(key);
+    EXPECT_EQ(lights_written, lights_schema);
+    // (The record has a bar that names an item and one with a frame: every key a bar can have is
+    // written for one of them, and no other.)
+    const auto& bar_schema = schema.at("properties").at("bars").at("items").at("properties");
+    std::set<std::string> schema_keys, written_keys;
+    for (const auto& [key, v] : bar_schema.items())
+        schema_keys.insert(key);
+    for (const auto& bar : written.at("bars"))
+        for (const auto& [key, v] : bar.items())
+            written_keys.insert(key);
+    EXPECT_EQ(written_keys, schema_keys);
+}
+
+TEST(cockpit_layout, a_bar_fills_by_its_reading_from_the_end_the_layout_names) {
+    using games::screens::bar_source;
+    auto l = games::screens::original_cockpit_layout();
+    l.bars[0].area = {10, 100, 22, 6};
+    l.bars[0].from = bar_source::gauge;
+    l.bars[0].full = 4;
+    l.bars[0].colour = 100, l.bars[0].back = 101, l.bars[0].frame = 102;
+    l.bars[1].area = {10, 110, 20, 4};
+    l.bars[1].from = bar_source::power;
+    l.bars[1].full = 40;
+    l.bars[1].colour = 100, l.bars[1].back = 101;
+    l.bars[2].area = {40, 100, 6, 22};
+    l.bars[2].upright = true;
+    l.bars[2].from = bar_source::drive;
+    l.bars[2].full = 40;
+    l.bars[2].colour = 100, l.bars[2].back = 101;
+    l.bar_count = 3;
+    const auto drawn = [&](int a, int b, int c) {
+        cockpit_compositor compositor(l);
+        compositor.picture().assign(compositor.picture().size(), 0);
+        const std::array<int, 3> readings{a, b, c};
+        compositor.draw_bars(readings);
+        return compositor.picture();
+    };
+    const int across = l.space.width;
+    {
+        // Empty: the frame and the back, nothing lit.
+        const auto empty = drawn(0, 0, 0);
+        EXPECT_EQ(count_in(empty, across, {10, 100, 22, 6}, 102), 22 * 6 - 20 * 4);
+        EXPECT_EQ(count_in(empty, across, {10, 100, 22, 6}, 101), 20 * 4);
+        EXPECT_EQ(count_in(empty, across, {0, 0, across, 200}, 100), 0);
+    }
+    {
+        const auto some = drawn(2, 30, 10);
+        // Half of the framed bar's inside (10 of its 20 units across, 4 down), from its left.
+        EXPECT_EQ(count_in(some, across, {11, 101, 10, 4}, 100), 40);
+        EXPECT_EQ(count_in(some, across, {21, 101, 10, 4}, 100), 0);
+        // Three quarters of the bar of 20 x 4.
+        EXPECT_EQ(count_in(some, across, {10, 110, 15, 4}, 100), 60);
+        EXPECT_EQ(count_in(some, across, {25, 110, 5, 4}, 100), 0);
+        // A quarter of the bar that grows up, from its bottom: 5 of 22 rows.
+        EXPECT_EQ(count_in(some, across, {40, 117, 6, 5}, 100), 30);
+        EXPECT_EQ(count_in(some, across, {40, 100, 6, 17}, 100), 0);
+    }
+    {
+        // Any reading shows a unit; the full count and more fill the bar; a negative one nothing.
+        const auto tiny = drawn(1, 1, -5);
+        EXPECT_EQ(count_in(tiny, across, {11, 101, 20, 4}, 100), 5 * 4);
+        EXPECT_EQ(count_in(tiny, across, {10, 110, 20, 4}, 100), 1 * 4);
+        EXPECT_EQ(count_in(tiny, across, {40, 100, 6, 22}, 100), 0);
+        const auto over = drawn(9, 99, 400);
+        EXPECT_EQ(count_in(over, across, {11, 101, 20, 4}, 100), 20 * 4);
+        EXPECT_EQ(count_in(over, across, {10, 110, 20, 4}, 100), 20 * 4);
+        EXPECT_EQ(count_in(over, across, {40, 100, 6, 22}, 100), 6 * 22);
     }
 }

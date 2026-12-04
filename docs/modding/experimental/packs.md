@@ -47,8 +47,8 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   frame evenly is drawn at the whole pixels that fit, and shows bars round it. The pixels to a unit never go above
   16.) Places, sizes and the pointer are in each screen's own units. A mod may not replace the presentation of a game
   that names this; the game's own choice stands.
-  The meshes a pack lists in `models/<set>.json` are drawn with that presentation: the cockpit draws the ships of a fight
-  on a layer of the frame's pixels that goes over the cockpit's picture where the view is (and under the sight, the
+  The meshes a pack lists in `models/<set>.json` are drawn with that presentation: the cockpit draws the ships of a fight and the target's display the chosen target
+  on a layer of the frame's pixels that goes over the cockpit's picture where the view and the target's display are (and under the sight, the
   radar and the displays). The models of a pack are coloured by the palette of its cockpit's picture, which the
   indexed models and the fleets without colours of their own use.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game

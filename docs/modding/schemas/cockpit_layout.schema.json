@@ -81,6 +81,36 @@
         "line_colour": {"description": "The line's colour (default 129).", "$ref": "#/$defs/colour"}
       }
     },
+    "lights": {
+      "description": "How the panels' lights are painted (the places of the lights are `lights` of content/cockpit.json). By default each pixel of a light's place that has the colour of an unlit light becomes the colour of its state; with `fill` the whole place is painted. Left out: the original games' way.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {"description": "Paint the whole place of a light, so that the cockpit's picture needs no cells of one colour (default false).", "type": "boolean"},
+        "colours": {"description": "The palette entries of a light that holds nothing, one that is fitted but does not work, one that works and one that was hit (default: the cockpit's own data's).", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/colour"}}
+      }
+    },
+    "bars": {
+      "description": "Bars on the panel that fill from one end in step with a reading of the ship: at most 24. Each is drawn over the cockpit's picture as a back colour, an optional frame a unit wide and the part that is lit.",
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["area", "source", "colour", "back"],
+        "properties": {
+          "area": {"description": "Where the bar is, inside the space.", "$ref": "#/$defs/rect"},
+          "grows": {"description": "The way the lit part grows: up from the bottom, or right from the left (default right).", "enum": ["up", "right"]},
+          "source": {"description": "What it reads: gauge (the working share of the ship's gauge `index`), power, shield_front, shield_back, drive, plating (the ship's own), fuel (the tank, 500 when full) or item (how many of the ship's spares are of the item named).", "enum": ["gauge", "power", "shield_front", "shield_back", "drive", "plating", "fuel", "item"]},
+          "index": {"description": "Which gauge, for a `gauge` bar (default 0).", "type": "integer", "minimum": 0, "maximum": 63},
+          "item": {"description": "The id of the item, for an `item` bar (and only for one).", "type": "string", "pattern": "^[A-Za-z0-9_-]{1,31}$"},
+          "full": {"description": "The reading at which the bar is full (needed, except for `fuel`, where it is 500); a reading above it fills the bar, any reading above 0 lights at least one unit.", "type": "integer", "minimum": 1, "maximum": 32767},
+          "colour": {"description": "The lit part.", "$ref": "#/$defs/colour"},
+          "back": {"description": "The rest of it.", "$ref": "#/$defs/colour"},
+          "frame": {"description": "A border a unit wide, inside the area (which is then at least 3 units each way); default none.", "$ref": "#/$defs/colour"}
+        }
+      }
+    },
     "glow_first": {"description": "The first of the five palette entries of the red glow (default 26).", "type": "integer", "minimum": 0, "maximum": 251},
     "sight_colour": {"description": "The sight (default 7).", "$ref": "#/$defs/colour"},
     "glare_colour": {"description": "The view when a ray has done its harm (default 16).", "$ref": "#/$defs/colour"},

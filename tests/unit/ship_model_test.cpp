@@ -20,6 +20,7 @@
 #include "games/common/hooks/ship_rules.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
@@ -1477,3 +1478,109 @@ TEST(ship_mirror, a_ship_with_more_parts_than_the_originals_is_mirrored_in_every
 }
 
 } // namespace
+
+TEST(ship_model, the_panels_filled_lights_and_bars_follow_the_ship_as_it_changes) {
+    const auto data = game_with(ship_text);
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    // A layout that fills the nine sockets' lights (3 x 3 each, 4 apart) and has bars for the
+    // drive's working share, the coils in the hold, the power the ship gives and the tank.
+    const auto layout = screens::read_cockpit_layout(R"({
+      "lights": {"fill": true, "colours": [10, 11, 12, 13]},
+      "bars": [
+        {"area": {"x": 10, "y": 100, "w": 22, "h": 6}, "source": "gauge", "index": 0, "full": 4,
+         "colour": 100, "back": 101, "frame": 102},
+        {"area": {"x": 10, "y": 110, "w": 20, "h": 4}, "source": "item", "item": "coil",
+         "full": 8, "colour": 103, "back": 101},
+        {"area": {"x": 40, "y": 100, "w": 20, "h": 4}, "source": "power", "full": 80,
+         "colour": 104, "back": 101},
+        {"area": {"x": 40, "y": 110, "w": 20, "h": 4}, "source": "fuel", "colour": 105,
+         "back": 101}]})",
+                                                     "layouts/cockpit.json");
+    ASSERT_TRUE(layout) << layout.error().message;
+    auto picture = std::make_shared<content::image>();
+    picture->width = 320, picture->height = 200;
+    picture->pixels.assign(320 * 200, 0x55); // (no cells of any colour: the lights are filled)
+    screens::cockpit_panel::assets a;
+    a.picture = picture;
+    a.layout = *layout;
+    for (int i = 0; i < 9; ++i)
+        a.lights.push_back({4 + 4 * i, 150, 3, 3});
+    content::palette colours{};
+    screens::cockpit_panel panel(a, colours);
+    panel.refresh_lights(ship);
+    screens::instrument_readings readings;
+    readings.model = &ship;
+    readings.fuel = 500;
+    const auto shown = [&](int light) {
+        return panel.compose(readings)[static_cast<std::size_t>(151 * 320 + 5 + 4 * light)];
+    };
+    const auto lit = [&](int x, int y, int w, int h, std::uint8_t colour) {
+        int found = 0;
+        const auto& picture_now = panel.compose(readings);
+        for (int j = y; j < y + h; ++j)
+            for (int i = x; i < x + w; ++i)
+                found += picture_now[static_cast<std::size_t>(j * 320 + i)] == colour;
+        return found;
+    };
+    // Every socket but the lance bay's third holds a working part, and the whole 3 x 3 of a light
+    // is its colour.
+    for (int light = 0; light < 9; ++light)
+        EXPECT_EQ(shown(light), light == 6 ? 10 : 12) << light;
+    EXPECT_EQ(lit(4, 150, 36, 3, 12), 8 * 9);
+    EXPECT_EQ(lit(4, 150, 36, 3, 10), 9);
+    EXPECT_EQ(lit(11, 101, 20, 4, 100), 20 * 4) << "the drive's four coils and bells all work";
+    EXPECT_EQ(lit(10, 110, 20, 4, 103), 20 * 2 / 8 * 4) << "two coils of eight in the hold";
+    EXPECT_EQ(lit(40, 100, 20, 4, 104), 10 * 4) << "the power bay gives a half of 80";
+    EXPECT_EQ(lit(40, 110, 20, 4, 105), 20 * 4) << "the tank is full";
+    // The first coil is hit out of its socket: that light is the colour of a hit, the drive's bar
+    // falls to three quarters, and the others are as they were.
+    ship.declared()->bays[0][0].part = -1;
+    ship.declared()->bays[0][0].hit = true;
+    ship.declared()->refresh();
+    panel.refresh_lights(ship);
+    EXPECT_EQ(shown(0), 13);
+    EXPECT_EQ(shown(1), 12);
+    EXPECT_EQ(lit(11, 101, 20, 4, 100), 15 * 4);
+    // A part fitted that does not work: the dim colour. An empty socket: the colour of nothing.
+    ship.declared()->bays[0][1].working = false;
+    ship.declared()->bays[0][2].part = -1;
+    ship.declared()->bays[0][2].hit = false;
+    panel.refresh_lights(ship);
+    EXPECT_EQ(shown(1), 11);
+    EXPECT_EQ(shown(2), 10);
+    // The hold's coils and the tank move their bars.
+    ship.add_spare(0, 4);
+    readings.fuel = 125;
+    EXPECT_EQ(lit(10, 110, 20, 4, 103), 15 * 4) << "six coils of eight";
+    EXPECT_EQ(lit(40, 110, 20, 4, 105), 5 * 4) << "a quarter of a tank";
+    // The power bay loses its cell: the bar of power empties.
+    ship.declared()->bays[2][0].part = -1;
+    ship.declared()->bays[2][1].part = -1;
+    ship.declared()->refresh();
+    EXPECT_EQ(lit(40, 100, 20, 4, 104), 0);
+}
+
+TEST(ship_model, a_bar_that_names_an_item_the_ship_lacks_reads_nothing) {
+    const auto data = game_with(ship_text);
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    const auto layout = screens::read_cockpit_layout(
+        R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 4}, "source": "item", "item": "lance",
+            "full": 3, "colour": 1, "back": 2},
+           {"area": {"x": 0, "y": 8, "w": 10, "h": 4}, "source": "item", "item": "coil",
+            "full": 3, "colour": 1, "back": 2},
+           {"area": {"x": 0, "y": 16, "w": 10, "h": 4}, "source": "plating", "full": 6,
+            "colour": 1, "back": 2},
+           {"area": {"x": 0, "y": 24, "w": 10, "h": 4}, "source": "shield_back", "full": 6,
+            "colour": 1, "back": 2},
+           {"area": {"x": 0, "y": 32, "w": 10, "h": 4}, "source": "shield_front", "full": 6,
+            "colour": 1, "back": 2}]})",
+        "c.json");
+    ASSERT_TRUE(layout) << layout.error().message;
+    // (The ship holds two coils and three plates; the rules say shields of 1 and 2.)
+    EXPECT_EQ(screens::bar_readings(*layout, ship, 500), (std::vector<int>{0, 2, 3, 2, 1}));
+    // The original games' ship has no items: nothing is read of one.
+    combat::original_ship_model original;
+    EXPECT_EQ(screens::bar_readings(*layout, original, 500).at(1), 0);
+}

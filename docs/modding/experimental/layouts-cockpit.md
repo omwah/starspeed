@@ -29,11 +29,42 @@ size is not drawn (a cockpit picture of another size gives the plain view instea
 from places of the cockpit picture (`slider.cut`, `fuel.cut_x`), and those of the missile's panel from places of its
 picture (`missile.hull`, `missile.speed`, `missile.charge`).
 
+## The ship's lights and bars
+
+The cockpit shows how the ship stands as it is flown. Two optional keys say how; the original games' cockpit has neither.
+
+The panels' **lights**, one for each socket of the ship (or as many as the ship's `roles.lights` name, see
+[ship content](ship-content.md)), are placed by `lights` of `content/cockpit.json`. A light holds nothing, is fitted
+but does not work, works, or has been hit, and takes the colour of that state. By default a light is painted by
+changing the pixels of its place that have the colour of an unlit light, so the cockpit's picture has to be made with
+such cells. The `lights` key of the layout changes that: with `"fill": true` the whole place is painted, wherever the
+picture has it, and `"colours"` names the four palette entries.
+
+```json
+"lights": {"fill": true, "colours": [1, 164, 213, 220]}
+```
+
+The **bars** (`bars`, at most 24) fill from one end by a reading of the ship. A bar has its `area`, the way it
+`grows` (`right` or `up`), its `source`, the reading at which it is `full`, its `colour` over a `back` colour and an
+optional `frame` of one unit:
+
+| `source` | Reads |
+|---|---|
+| `gauge` | the working share of the ship's gauge `index` (a bay's, as the ship's roles say) |
+| `power`, `shield_front`, `shield_back`, `drive` | what the ship's parts give, by the game's own rules |
+| `plating` | the ship's own plating |
+| `fuel` | the tank (`full` is 500 when left out) |
+| `item` | how many of the spares are of the item named by `item` (its id): a kind of craft, plating |
+
+A bar that reads anything shows at least one unit; one that reads its full count or more is whole. The lights and the
+bars are drawn on the cockpit's picture, so they show on the pages drawn over it too (the bars' fuel reading is the
+full tank there).
+
 ## What is checked
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file
 and the place in it. So is a record with a place outside its space: every rectangle, the slider's and the fuel gauge's
-pieces and columns, the missile's instruments and pieces, and the crosses. The crosses are drawn four units to a
+pieces and columns, the missile's instruments and pieces, and the crosses, and the bars (a bar with a frame is at least 3 units each way). The crosses are drawn four units to a
 missile, five to a row, in two rows four units high and six apart, so `crosses` must be at least 20 units wide and 10
 high. The
 stars' field is at most 511 units each way (the stars keep their places in 64ths of a unit in 16 bits); in a larger

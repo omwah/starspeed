@@ -892,6 +892,9 @@ private:
     void shake_screen(render::renderer& r, int pixels);
     void draw_radar(render::renderer& r, int eye, int x0, int y0);
     void refresh_lights();
+    /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the
+    /// presentation draws meshes; `fresh` empties it, otherwise what was drawn on it is kept.
+    void use_mesh_layer(present::paint_target& target, bool fresh);
     void draw_target_model();
     void draw_target_model_into(std::uint8_t* pixels, int stride);
     void draw_target_hull(render::renderer& r);

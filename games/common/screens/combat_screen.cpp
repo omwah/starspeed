@@ -125,6 +125,9 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         glow_ = flight::palette_cycle(start, shades);
         blink_ = flight::palette_blink(assets_.blink_tables);
         blink_.set_entries(assets_.layout.blink);
+        // (A layout may name the colours of its lights.)
+        if (assets_.layout.lights.colours)
+            assets_.light_colours = *assets_.layout.lights.colours;
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
@@ -1110,10 +1113,15 @@ void combat_screen::refresh_lights() {
         const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
                                     : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
                                                  : assets_.light_colours[3];
+        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
+        if (assets_.layout.lights.fill) {
+            // (A light whose place is filled is painted whole each time: it has no cells to find.)
+            compositor_.fill_light(panel_, rect.x, rect.y, rect.w, rect.h, colour);
+            continue;
+        }
         auto& now = light_now_[static_cast<std::size_t>(light)];
         if (state == now)
             continue;
-        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
         compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
         now = colour;
     }
@@ -1146,7 +1154,9 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     model.animation = shown.animation;
     model.lit = shown.lit;
     model.plain = detail() < 2;
-    target_painter_->begin(target_view_, {pixels, stride});
+    present::paint_target target{pixels, stride};
+    use_mesh_layer(target, false);
+    target_painter_->begin(target_view_, target);
     target_painter_->draw(model);
     target_painter_->end();
 }
@@ -1278,6 +1288,31 @@ void combat_screen::settle_view() {
     }
 }
 
+void combat_screen::use_mesh_layer(present::paint_target& target, bool fresh) {
+    // A presentation that draws meshes has them drawn on a layer of the picture's pixels, which is
+    // put over the cockpit's picture, under the sight and the displays: only what is drawn on the
+    // cockpit's own picture has it. The view the pilot flies in starts the layer afresh; the
+    // target's display, drawn after it, draws on the same one.
+    const auto* const drawing = assets_.player.presentation;
+    if (!drawing || !drawing->draws_meshes() || target.pixels != compositor_.picture().data())
+        return;
+    const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));
+    const int width = assets_.layout.space.width * per_unit;
+    const int height = assets_.layout.space.height * per_unit;
+    if (fresh || !mesh_layer_ready_ || mesh_layer_.width != width || mesh_layer_.height != height) {
+        mesh_layer_.width = width;
+        mesh_layer_.height = height;
+        mesh_layer_.format = content::pixel_format::rgba8;
+        mesh_layer_.pixels.assign(
+            static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4, 0);
+    }
+    target.rgba = mesh_layer_.pixels.data();
+    target.width = width;
+    target.height = height;
+    target.per_unit = per_unit;
+    mesh_layer_ready_ = true;
+}
+
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     draw_objects_into(compositor_.picture().data(), compositor_.width(), eye, look, window);
 }
@@ -1300,24 +1335,7 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
     present::paint_target target{pixels, stride};
-    // (A presentation that draws meshes has them drawn on a layer of the picture's pixels, which
-    // is put over the cockpit's picture where the view is: only the view the pilot flies in has
-    // it.)
-    const auto* const drawing = assets_.player.presentation;
-    if (drawing && drawing->draws_meshes() && pixels == compositor_.picture().data()) {
-        const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));
-        mesh_layer_.width = assets_.layout.space.width * per_unit;
-        mesh_layer_.height = assets_.layout.space.height * per_unit;
-        mesh_layer_.format = content::pixel_format::rgba8;
-        mesh_layer_.pixels.assign(static_cast<std::size_t>(mesh_layer_.width) *
-                                      static_cast<std::size_t>(mesh_layer_.height) * 4,
-                                  0);
-        target.rgba = mesh_layer_.pixels.data();
-        target.width = mesh_layer_.width;
-        target.height = mesh_layer_.height;
-        target.per_unit = per_unit;
-        mesh_layer_ready_ = true;
-    }
+    use_mesh_layer(target, true);
     painter_->begin(scene_view_, target);
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
@@ -1672,6 +1690,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (assets_.cockpit) {
         compositor_.compose_panel(panel_, *assets_.cockpit, panel_readings(),
                                   assets_.light_colours);
+        // The bars of the ship's power, shields, plating and stores, where the layout has them.
+        if (assets_.layout.bar_count > 0)
+            compositor_.draw_bars(bar_readings(assets_.layout, *ship_, panel_readings().fuel));
         // The stars, before the ships.
         compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h);
     } else

@@ -1,5 +1,7 @@
 #include "games/common/screens/cockpit_panel.h"
 
+#include "games/common/screens/cockpit_instruments.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +50,8 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
     glow_ = flight::palette_cycle(start, shades);
     blink_ = flight::palette_blink(assets_.blink_tables);
     blink_.set_entries(assets_.layout.blink);
+    if (assets_.layout.lights.colours)
+        assets_.light_colours = *assets_.layout.lights.colours;
     // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
     light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
 }
@@ -63,10 +67,14 @@ void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
         const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
                                     : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
                                                  : assets_.light_colours[3];
+        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
+        if (assets_.layout.lights.fill) {
+            compositor_.fill_light(panel_, rect.x, rect.y, rect.w, rect.h, colour);
+            continue;
+        }
         auto& now = light_now_[static_cast<std::size_t>(light)];
         if (state == now)
             continue;
-        const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
         compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
         now = colour;
     }
@@ -79,6 +87,8 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
                                .speed = readings.speed,
                                .fuel = readings.fuel},
                               assets_.light_colours);
+    if (assets_.layout.bar_count > 0 && readings.model)
+        compositor_.draw_bars(bar_readings(assets_.layout, *readings.model, readings.fuel));
     return compositor_.picture();
 }
 

@@ -8,8 +8,10 @@
 #include "games/common/flight/radar.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace starspeed::games::screens {
 
@@ -29,6 +31,38 @@ struct cockpit_cut {
 struct cockpit_swap {
     std::uint8_t from = 0, to = 0;
     friend constexpr bool operator==(const cockpit_swap&, const cockpit_swap&) = default;
+};
+
+/// What a bar on the cockpit's panel shows of the ship (see `cockpit_layout::bars`).
+enum class bar_source : std::uint8_t {
+    gauge,        ///< the working share of the ship's gauge `index` (a bay's, as the ship says)
+    power,        ///< the power the ship's parts give
+    shield_front, ///< the shield before the ship
+    shield_back,  ///< the shield behind it
+    drive,        ///< how much of the drive works
+    plating,      ///< the ship's own plating
+    fuel,         ///< what is in the tank (500 is a full one)
+    item          ///< how many of the ship's spares are of the item named
+};
+
+/// One bar on the cockpit's panel: a place that fills from one end in step with a reading of the
+/// ship, in a colour over a back colour, with an optional frame.
+struct cockpit_bar {
+    /// The most characters of an item's id, and the most bars a layout has.
+    static constexpr std::size_t most_item = 31;
+    static constexpr std::size_t most = 24;
+    cockpit_rect area{};
+    bool upright = false; ///< filling from the bottom up (otherwise from the left)
+    bar_source from = bar_source::gauge;
+    int index = 0; ///< which gauge, for `gauge`
+    int full = 1;  ///< the reading at which the bar is full (more than it)
+    std::uint8_t colour = 0, back = 0;
+    std::optional<std::uint8_t> frame;      ///< a border a unit wide, inside `area`
+    std::array<char, most_item + 1> item{}; ///< the id of the item, for `item`
+
+    /// The item's id.
+    std::string_view item_id() const { return std::string_view(item.data()); }
+    friend constexpr bool operator==(const cockpit_bar&, const cockpit_bar&) = default;
 };
 
 /// The layout record of the cockpit and its views.
@@ -95,6 +129,20 @@ struct cockpit_layout {
         std::uint8_t line_colour = 0x81;
         friend constexpr bool operator==(const fuel_place&, const fuel_place&) = default;
     } fuel;
+    /// How the panels' lights are painted: by default each pixel of a light's place that is the
+    /// colour of an unlit light becomes the colour of its state; with `fill` the whole place is
+    /// painted in it, which needs no cells in the picture. `colours` (palette entries) are the
+    /// colours of a light that holds nothing, one that is fitted but does not work, one that
+    /// works and one that was hit; none given: the cockpit's own data's.
+    struct light_paint {
+        bool fill = false;
+        std::optional<std::array<std::uint8_t, 4>> colours;
+        friend constexpr bool operator==(const light_paint&, const light_paint&) = default;
+    } lights;
+    /// Bars on the panel that show the ship's power, shields, drive, plating, tank and stores, the
+    /// first `bar_count` of them; none in the original games' cockpit.
+    std::array<cockpit_bar, cockpit_bar::most> bars{};
+    int bar_count = 0;
     /// The first of the five palette entries of the red glow along the panels.
     int glow_first = 26;
     /// The sight's colour.
