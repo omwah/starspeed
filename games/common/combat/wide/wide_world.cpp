@@ -1,6 +1,7 @@
 #include "games/common/combat/wide/wide_world.h"
 
 #include "core/fnv.h"
+#include "games/common/combat/wide/gyro.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -86,6 +87,11 @@ void shrink(vec& v, i64 by) {
 /// The part `k` of `n` of a turn of `total` (2^32 to the turn, signed), as an angle.
 angle share_of(i64 total, int k, int n) {
     return static_cast<angle>(static_cast<std::uint32_t>(static_cast<i64>(divide(total * k, n))));
+}
+
+/// The part `k` of `n` of a turn about the body's axes.
+vec64 part_of(const vec64& total, int k, int n) {
+    return {divide(total.x * k, n), divide(total.y * k, n), divide(total.z * k, n)};
 }
 
 } // namespace
@@ -925,6 +931,48 @@ void wide_world::keep_centre(body& o, plan& p, const shape& s, int k, int parts)
     p.shifted = total;
 }
 
+/// With `gyro_terms`: the spin of the body at `index` precesses over the frame about to be moved
+/// (see `precess`): the frame's turn is what was asked of it and the mean of the spin over the
+/// frame, made together as one turn about their sum, and the spin it ends with is kept in the plan
+/// for `end_precession`. A body whose shape has the same radius of gyration about every axis, or
+/// that spins about one axis alone, is left as it was.
+void wide_world::begin_precession(int index, plan& p) {
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    const auto result = precess(shape_of_body(index).gyration2, o.spin, o.spin_frac);
+    if (!result.done)
+        return;
+    p.gyro = true;
+    p.spin_from = o.spin;
+    p.spin_to = result.spin;
+    p.frac_to = result.fraction;
+    const i64 yaw = clamp_to(p.ask_yaw + result.mid.z, 0x7FFFFFFF);
+    const i64 pitch = clamp_to(p.ask_pitch + result.mid.x, 0x7FFFFFFF);
+    const i64 roll = clamp_to(p.ask_roll + result.mid.y, 0x7FFFFFFF);
+    p.yaw = yaw, p.pitch = pitch, p.roll = roll;
+    p.turn = {pitch, roll, -yaw};
+    p.turns = yaw != 0 || pitch != 0 || roll != 0;
+}
+
+/// The spin a precessing body ends the frame with: the change the precession made, added to the
+/// spin it has now (a bump in the frame has changed that), held to the spin cap (which only takes
+/// energy away), and the part below the whole units kept.
+void wide_world::end_precession(body& o, const plan& p) {
+    const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
+    vec frac = p.frac_to;
+    const auto settle = [&](i32 now, i32 from, i32 to, i32& fraction) -> i32 {
+        const i64 sum = static_cast<i64>(now) + to - from;
+        if (cap > 0 && abs64(sum) > cap) {
+            fraction = 0;
+            return narrow(clamp_to(sum, cap));
+        }
+        return narrow(clamp_to(sum, 0x7FFFFFFF));
+    };
+    o.spin = {settle(o.spin.x, p.spin_from.x, p.spin_to.x, frac.x),
+              settle(o.spin.y, p.spin_from.y, p.spin_to.y, frac.y),
+              settle(o.spin.z, p.spin_from.z, p.spin_to.z, frac.z)};
+    o.spin_frac = frac;
+}
+
 /// Everything moves one frame: the turn and the travel of each body are cut into parts, and after
 /// each part the bodies that touch are bumped apart.
 void wide_world::move_all() {
@@ -993,6 +1041,8 @@ void wide_world::move_all() {
         p.ask_yaw = angle_of(yaw_total, 0);
         p.ask_pitch = angle_of(pitch_total, 0);
         p.ask_roll = angle_of(roll_total, 0);
+        if (numbers_.gyro_terms != 0 && (o.category == 3 || o.category == 5 || o.category == 6))
+            begin_precession(i, p);
         p.linear = abs64(static_cast<i64>(o.speed) * fine_per_speed) + length(widen(o.drift));
         if (p.turns && !(o.category == 1 || o.category == 2)) {
             const i64 sum =
@@ -1080,9 +1130,10 @@ void wide_world::move_all() {
             p.emitted = emitted;
             o.at = held_in_world(plus(widen(o.at), step));
             if (p.turns) {
-                o.facing =
-                    orthonormal(turned(p.start, share_of(p.yaw, k, parts),
-                                       share_of(p.pitch, k, parts), share_of(p.roll, k, parts)));
+                o.facing = p.gyro ? orthonormal(rotated_by(p.start, part_of(p.turn, k, parts)))
+                                  : orthonormal(turned(p.start, share_of(p.yaw, k, parts),
+                                                       share_of(p.pitch, k, parts),
+                                                       share_of(p.roll, k, parts)));
                 if (numbers_.spin_about_centre != 0 && shape_ptr_[static_cast<std::size_t>(i)])
                     keep_centre(o, p, *shape_ptr_[static_cast<std::size_t>(i)], k, parts);
             }
@@ -1123,6 +1174,8 @@ void wide_world::move_all() {
             shrink(o.drift, std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
             shrink(o.drift, numbers_.drift_decay);
+        if (static_cast<std::size_t>(i) < plans.size() && plans[static_cast<std::size_t>(i)].gyro)
+            end_precession(o, plans[static_cast<std::size_t>(i)]);
         // (A decay of 0 frames is no decay: the spin stays, with its rate and axis.)
         const int decay = numbers_.spin_decay_frames;
         auto dying = [decay](i32 s) -> i32 {
@@ -1206,6 +1259,8 @@ void wide_world::test_between(int k, int parts) {
             if (!p.turns)
                 return o.facing;
             const int at = (k - 1) * m + j, of = parts * m;
+            if (p.gyro)
+                return orthonormal(rotated_by(p.start, part_of(p.turn, at, of)));
             return orthonormal(turned(p.start, share_of(p.yaw, at, of), share_of(p.pitch, at, of),
                                       share_of(p.roll, at, of)));
         };
@@ -1934,6 +1989,10 @@ std::uint64_t wide_world::hash() const {
         // did.)
         if (o.spin_aim.x != 0 || o.spin_aim.y != 0 || o.spin_aim.z != 0)
             add(h, o.spin_aim);
+        // (Only a spin with a part below its units is told apart, so that a fight without the
+        // gyroscopic terms hashes as it did.)
+        if (o.spin_frac.x != 0 || o.spin_frac.y != 0 || o.spin_frac.z != 0)
+            add(h, o.spin_frac);
         add(h, o.spin), add(h, o.speed), add(h, o.top_speed), add(h, o.want_speed), add(h, o.accel);
         add(h, o.step), add(h, o.want_yaw), add(h, o.want_pitch), add(h, o.turn_rate);
         add(h, o.bank_gain), add(h, o.bank_limit), add(h, o.bank);

@@ -101,6 +101,10 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   (`unpowered_drift_decay`, which brought such a ship to a stop in a few seconds, is not set for this game, though the
   key stays for other packs). A tug that has lost its engines can only wait for the fight to end; there is no timeout and
   no automatic brake, by the owner's decision, so a fight against a drifting tug is a matter of physics.
+  A spin is not the same from frame to frame for a hull whose inertia differs about its axes (`gyro_terms` 1): a ship or the
+  tug that a ram has set spinning about its middle axis tumbles end over end instead of turning as it was, and one spun about
+  its longest or its shortest axis turns steadily; the hold and the decay still end the spin. A cube-like ship, or any spin about
+  one axis alone, is as it was. The energy and the angular momentum of the spin are kept by the terms themselves.
   The tug flies by thrust (`thrust_accel` 96 fine units a frame, `thrust_power_ref` 72, the top speed of its three working
   cells: `96 * min(top speed, 72) / 72`, so the thrust goes with the cells and `thrust_cancel` no longer acts on the tug,
   only on the other ships). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.

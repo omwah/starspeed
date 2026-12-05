@@ -685,6 +685,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"thrust_power_ref", &fight_world::thrust_power_ref, 0, 32767},
         {"reverse_fraction", &fight_world::reverse_fraction, 0, 1000},
         {"scenery_bodies", &fight_world::scenery_bodies, 0, 16},
+        {"gyro_terms", &fight_world::gyro_terms, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

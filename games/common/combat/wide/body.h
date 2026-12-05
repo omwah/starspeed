@@ -39,6 +39,10 @@ struct body {
     /// The spin the attitude hold brings `spin` to (same units). Reserved: it is 0 in every fight
     /// today, nothing in a game sets it, and only the unit tests do.
     vec spin_aim;
+    /// The part of `spin` below its whole units, in 2^-16 of one (0 to 65535 on each axis), which
+    /// the gyroscopic terms keep so that a spin precesses without rounding away; 0 in every fight
+    /// without them.
+    vec spin_frac;
     std::int32_t speed = 0, top_speed = 0; ///< along the nose (speed units)
     std::int32_t want_speed = 0;           ///< the speed it chases when `accel` is above 0
     std::int32_t accel = 0;                ///< speed units a frame it chases by; 0: `speed` as set

@@ -377,8 +377,17 @@ private:
         /// The turn that was asked for (the frame's turn without the spin), as `yaw` and the rest.
         std::int64_t ask_yaw = 0, ask_pitch = 0, ask_roll = 0;
         vec64 shifted; ///< what the origin has been moved by so far, to keep the centre of mass
+        /// With `gyro_terms`: the spin precesses this frame. `turn` is the frame's turn about the
+        /// body's own axes, right-handed (the pitch, the roll and minus the yaw, 2^32 to the turn,
+        /// signed), `spin_from` the spin it began with and `spin_to` and `frac_to` the spin it
+        /// comes to.
+        bool gyro = false;
+        vec64 turn;
+        vec spin_from, spin_to, frac_to;
     };
     void keep_centre(body& o, plan& p, const shape& s, int k, int parts);
+    void begin_precession(int index, plan& p);
+    void end_precession(body& o, const plan& p);
     void part_follows(int index, int parent);
     void settle_parts();
     void test_between(int k, int parts);

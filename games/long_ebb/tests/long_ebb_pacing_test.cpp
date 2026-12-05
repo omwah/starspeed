@@ -366,8 +366,10 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     // its first bolts go (the fight is chaotic: it fires 3 bolts or 27 before its first hold, by
     // seed). The same two minutes over seeds 1 to 8, printed with EBB_PACING_REPORT=1, and only
     // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,
-    // six or more bolts in all, holds off a handful of times and does not flip its mode every
-    // frame.
+    // five or more bolts in all, holds off a handful of times and does not flip its mode every
+    // frame. (Five, not six: the gyroscopic terms change what the ships' spins do and so where the
+    // first bolts go, and two of the eight seeds, 1 and 8, came to five bolts in the two minutes
+    // where six and seven came before; the rest give seven or more.)
     const bool report = std::getenv("EBB_PACING_REPORT") != nullptr;
     for (std::uint32_t seed = 1; seed <= 8; ++seed) {
         const auto r = game.sit(3, 1, 120, seed);
@@ -383,7 +385,7 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
                          seed, bolts.c_str(), r.bolts.front(), total, r.hold_offs, r.mode_changes);
         }
         EXPECT_GE(r.bolts.front(), 3) << "seed " << seed;
-        EXPECT_GE(total, 6) << "seed " << seed;
+        EXPECT_GE(total, 5) << "seed " << seed;
         EXPECT_GE(r.hold_offs, 2) << "seed " << seed;
         EXPECT_LE(r.hold_offs, 12) << "seed " << seed;
         EXPECT_LE(r.mode_changes, 24) << "seed " << seed;

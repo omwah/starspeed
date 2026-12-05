@@ -84,6 +84,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
+| `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 
 Inertia:
 
@@ -246,6 +247,30 @@ the shape's own, so it is not kept about the contact in that case; the energy of
 is not made either, though a body that was already spinning has that old spin counted with its raised inertia, so
 slowing it can give back half the difference of the two inertias times its old spin squared. With friction a body can
 end up turning somewhat less than the cap (its inertia is raised more than it need be).
+
+## Gyroscopic terms
+
+A body whose inertia is the same about every axis keeps its spin from one frame to the next. One whose inertia
+differs does not: with `gyro_terms` at 1, each ship and craft (categories 3, 5 and 6) turns by Euler's equations for a
+free body, `K_x dw_x = (K_y - K_z) w_y w_z` and the other two the same way round, where `K_x`, `K_y`, `K_z` are the
+squared radii of gyration of the shape's boxes about the body's own axes through its centre of mass (the shape's
+`gyration2`, the numbers the rigid bump uses; the mass divides out) and `w` is the spin about those axes. The effects
+are the ones of a spinning book or a tennis racket: a spin about the longest or the shortest axis of a hull is
+steady; one about the middle axis is not, and a spin a little off it swings round onto the other axes and the hull
+flips, over and over; a spin about two axes at once swings between them. A body whose three radii are alike (a cube,
+a sphere) or whose spin is about one axis only does not change.
+
+The equations are worked out once a frame in whole numbers, by the implicit midpoint rule, with sixteen more bits
+below the whole units of the spin (kept in the body, `spin_frac`, and part of the fight's hash once it is not 0), so
+that the energy `sum K_i w_i^2` and the size of the angular momentum stay what they were to a few parts in a
+billion over thousands of frames, with no drift from rounding. A frame is cut into more steps when a spin is fast (a
+sixteenth of a radian a step at most, up to 64), and a result that would have more energy than the spin began with
+is thrown away (the spin stays as it was that frame); a spin of a quarter of a turn a frame or more about an axis is
+left as it is. The attitude turns by the mean of the spin over the frame (and whatever turn was asked of the body)
+as one turn about its axis, so the angular momentum keeps its direction in the world to a few parts in 10,000
+over thousands of frames. The spin cap still holds: a spin the precession carries past `rigid_spin_cap` is held to
+it (which takes energy away, never adds). A bump in the frame changes the spin as it does without the terms; the
+hold and the decay act after the precession.
 
 ## Attitude hold
 

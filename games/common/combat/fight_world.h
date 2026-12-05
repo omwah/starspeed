@@ -153,6 +153,18 @@ struct fight_world {
     /// the ships' own thinking. 0 (the default): none, and a fight is as it was.
     int scenery_bodies = 0;
 
+    // Rigid bodies, further: the turning of a body whose inertia differs about its axes.
+    /// 1: a body's spin precesses as a free rigid body's does: with the squared radii of gyration
+    /// `K` of its shape about its own axes (from its boxes), the spin `w`
+    /// changes by `K_x dw_x = (K_y - K_z) w_y w_z` (and the cyclic others) in a frame, worked out
+    /// by the implicit midpoint rule, which keeps the energy and the size of the angular momentum
+    /// (a long hull spun about its middle axis flips over and over, one spun about its shortest or
+    /// longest axis turns steadily). The attitude is turned by the mean of the spin over the frame
+    /// as one turn about its axis. Ships and craft only; the hold and the decay then act on the
+    /// result. 0: a spin is the same every frame, and the attitude takes its three parts one
+    /// after another.
+    int gyro_terms = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 
