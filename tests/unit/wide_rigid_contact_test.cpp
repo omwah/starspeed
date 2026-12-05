@@ -450,6 +450,15 @@ audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_m
         const bool held = held_a || held_b;
         ++out.bumps;
         out.capped += held ? 1 : 0;
+        // (A body's spin is held to 2^31 in the world: a bump that would take a body past it is
+        // not one the laws are asked of, the sum of the spins does not fit the test's integers.)
+        const auto fits = [](const thing& t, const wide::vec& d) {
+            return std::abs(static_cast<i64>(t.spin.x) + d.x) < (i64{1} << 31) &&
+                   std::abs(static_cast<i64>(t.spin.y) + d.y) < (i64{1} << 31) &&
+                   std::abs(static_cast<i64>(t.spin.z) + d.z) < (i64{1} << 31);
+        };
+        if (!fits(a, r.dspin_a) || !fits(b, r.dspin_b))
+            continue;
         const thing a2 = after(a, r.dv_a, r.dspin_a), b2 = after(b, r.dv_b, r.dspin_b);
         // What a held body's old spin is worth in energy that its raised inertia counts and its
         // real one does not (the energy a bump may give back when it slows that spin).
