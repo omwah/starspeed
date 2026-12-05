@@ -28,7 +28,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/vellid.json"]
-sha256 = "19c833c4953efbf97f2043834d37c5cc76712fede32403c54a91ea31b9130c1d"
+sha256 = "836f247c99a063bd2747aed389a0539bacdc59f2092f9e2e4cdee237471e907c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -91,5 +91,5 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "e2c2463a0f7093ba7428691360aa3e2bff2e27a73fd0030b1236d788f03b8aa8"
+sha256 = "ea62d159417d2cc1c959211cc05612f714fbf5b693177a855327bb0e4db32cfd"
 licence = "CC0-1.0"
