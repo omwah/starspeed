@@ -155,8 +155,9 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   which cannot thrust, drifts on from its recoil like anything else that cannot (about 0.07 m/s a bolt). The numbers were chosen
   as the least that is felt in a burst and that does not take the aim away; `bolt_mass` 700 is one of the few values (250 and 700 of the
   250, 500, 700, 800, 1000, 1200, 1500, 2000, 3000, 4000, 6000 tried) with which `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes`
-  holds on all eight seeds: the test is chaotic, and any bolt mass moves seeds 4 and 6 between the hammer's two regimes (27 bolts and 5 hold-offs,
-  or 3 to 15 bolts and 1 to 2). A destroyed ship pushes the ships near it away
+  holds on all eight seeds: the test is chaotic, and any bolt mass moved seeds 4 and 6 between the hammer's two regimes (a tug thrown by a ram at nearly the hammer's own speed, which the hammer chased firing without a pause,
+  or a hammer circling the still tug inside its turning circle). Both are ended in the hammer's script now (see `fights.md`): a charge lasts 300 frames at most, and the hammer comes about
+  only with the tug 3000 off, so the test does not rest on the bolt mass. A destroyed ship pushes the ships near it away
   (`blast_impulse` 3000 thousandths of a speed unit times the dead ship's mass at its middle, falling to nothing at
   `blast_radius` 3000 units): a hammer's death throws the tug 19 speed units (1.7 m/s) at its middle and half that at 1500
   units; a kite's 5. It acts at the middle of the nearest box of the ship it pushes, so a blast beside a hull turns it.

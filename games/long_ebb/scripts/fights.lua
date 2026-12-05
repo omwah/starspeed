@@ -210,21 +210,30 @@ ss.species_maker("ebb_kites", {
 -- The Orrow's hammer and sparks. `leader` is the hammer's place in the table, or -1 when there is none; `passes` is how
 -- many passes it has made, `hold` the heading it holds on the one it is making (16 bits) and `across` which side of the
 -- tug it passes on (1 or -1).
-local hammers = { leader = -1, passes = 0, hold = 0, across = 1 }
+local hammers = { leader = -1, passes = 0, hold = 0, across = 1, charge = 0 }
 
 -- The gap at which the hammer stops charging and holds off to pass, and how near it may fire from.
 local HOLD_OFF_GAP, HAMMER_RANGE = 1800, 4000
 -- The hammer holds off only with the tug within this of its nose (it will pass it), and for no longer than this many frames
--- (seven seconds): a tug that drifts beside it or behind it does not keep it holding a heading that points away.
-local HOLD_OFF_AHEAD, HOLD_OFF_FRAMES = 0x2000, 120
+-- (eight seconds): a tug that drifts beside it or behind it does not keep it holding a heading that points away. It comes
+-- about once the tug is well behind it (further than 0x6000 off the nose) and at least COME_ABOUT_GAP off, so that it turns
+-- with room to line up for the next charge; its turning circle is a radius of some 1000 units, and it coming about with the
+-- tug still near put the tug inside the circle.
+local HOLD_OFF_AHEAD, HOLD_OFF_FRAMES = 0x2000, 135
+local COME_ABOUT_GAP = 3000
 -- How far from the tug's middle the hammer's middle passes, in quarters of the hammer's radius: the first pass of a fight is
 -- the close one (three quarters of the radius: its flank goes by with the tug's whole hull to spare, a near miss), the
 -- rest give it a radius and a half.
 local CLOSE_PASS, WIDE_PASS = 4, 6
+-- The most frames a hammer spends on a charge. Its turning circle (a radius of some 1000 units) is wider than the hold-off gap,
+-- so a hammer that has the tug inside it circles for ever, and one that is chasing a tug thrown away at nearly its own speed
+-- never closes the gap: after this many frames without a hold-off it holds off as it is, on the heading it has, and comes
+-- about for a fresh charge from a distance. (The first charge, from 9000 off, takes about 210 frames.)
+local CHARGE_FRAMES = 300
 
 ss.species_maker("ebb_hammers", {
   spawn = function(_, level)
-    hammers.leader, hammers.passes = -1, 0
+    hammers.leader, hammers.passes, hammers.charge = -1, 0, 0
     struck = {}
     if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 9000, 0, 0x8000) or -1 end
     -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
@@ -247,7 +256,7 @@ ss.species_maker("ebb_hammers", {
         s.want_yaw = urge(wrap(hammers.hold - s.heading), 2)
         s.want_pitch = urge(-wrap(s.pitch), 1)
         s.timer = s.timer - 1
-        if abs(a.yaw_error) > 0x6000 or s.timer <= 0 then s.mode = 0 end
+        if (abs(a.yaw_error) > 0x6000 and a.gap >= COME_ABOUT_GAP) or s.timer <= 0 then s.mode = 0 end
         return
       end
       a = face(i, 0, 2)
@@ -258,6 +267,14 @@ ss.species_maker("ebb_hammers", {
         hammers.across = (hammers.passes & 1) == 0 and 1 or -1
         hammers.hold = (s.heading + a.yaw_error + hammers.across * angle) & 0xFFFF
         hammers.passes = hammers.passes + 1
+        s.mode, s.timer = 1, HOLD_OFF_FRAMES
+        hammers.charge = 0
+        return
+      end
+      hammers.charge = hammers.charge + 1
+      if hammers.charge >= CHARGE_FRAMES then
+        hammers.charge = 0
+        hammers.hold = s.heading & 0xFFFF
         s.mode, s.timer = 1, HOLD_OFF_FRAMES
         return
       end
