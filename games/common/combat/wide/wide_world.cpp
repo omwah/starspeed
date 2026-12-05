@@ -1904,8 +1904,11 @@ std::uint64_t wide_world::hash() const {
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);
-        for (const auto m : o.facing)
-            add(h, m);
+        // (A body of scenery is only drawn as it faces: it is set from the pack's data, which a
+        // machine may round as it will, and nothing in the fight reads it, so it is left out.)
+        if (o.category != 8)
+            for (const auto m : o.facing)
+                add(h, m);
         // (Only an aim that is not nothing is told apart, so that a fight with no hold hashes as it
         // did.)
         if (o.spin_aim.x != 0 || o.spin_aim.y != 0 || o.spin_aim.z != 0)

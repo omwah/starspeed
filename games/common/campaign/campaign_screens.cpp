@@ -11,9 +11,11 @@
 #include "games/common/world/species_ids.h"
 #include "render/indexed_renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -79,17 +81,39 @@ std::array<std::int32_t, 3> placed_along(const std::array<int, 3>& direction,
 std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
                                            std::int64_t world_distance, std::int64_t resting,
                                            const std::array<int, 3>& place) {
-    const auto right = screens::world_direction(direction, {1, 0, 0});
-    const auto above = screens::world_direction(direction, {0, 1, 0});
-    const auto back = screens::world_direction(direction, {0, 0, 1});
+    namespace wide = combat::wide;
+    // (All in whole numbers, as the fight's space is: a level ship's right, up and back, in Q30.)
+    const auto d = wide::unit30({direction[0], direction[1], direction[2]});
+    const auto cross = [](const wide::vec& a, const wide::vec& b) {
+        return wide::vec64{wide::mul30(a.y, b.z) - wide::mul30(a.z, b.y),
+                           wide::mul30(a.z, b.x) - wide::mul30(a.x, b.z),
+                           wide::mul30(a.x, b.y) - wide::mul30(a.y, b.x)};
+    };
+    auto right = wide::unit30(cross(d, {0, 0, wide::one}));
+    if (right == wide::vec{})
+        right = {wide::one, 0, 0};
+    auto above = wide::unit30(cross(right, d));
+    if (above == wide::vec{})
+        above = {0, 0, wide::one};
+    const wide::vec back{-d.x, -d.y, -d.z};
     const auto world = placed_along(direction, world_distance);
-    const double k = static_cast<double>(world_distance) /
-                     static_cast<double>(std::max<std::int64_t>(1, resting));
+    // (The place is scaled by `world_distance / resting` as a Q30 ratio; the pack's reader keeps
+    // the result within the fight's space.)
+    const std::int64_t ratio =
+        (world_distance * wide::one + resting / 2) / std::max<std::int64_t>(1, resting);
+    const auto along = [&](std::int32_t r, std::int32_t u, std::int32_t b) {
+        const std::int64_t sum =
+            std::int64_t{place[0]} * r + std::int64_t{place[1]} * u + std::int64_t{place[2]} * b;
+        return wide::mul30(wide::mul30(sum, ratio), 256);
+    };
+    const std::array<std::int64_t, 3> moved{along(right.x, above.x, back.x),
+                                            along(right.y, above.y, back.y),
+                                            along(right.z, above.z, back.z)};
     std::array<std::int32_t, 3> out{};
-    for (std::size_t i = 0; i < 3; ++i) {
-        const double moved = k * (place[0] * right[i] + place[1] * above[i] + place[2] * back[i]);
-        out[i] = world[i] + static_cast<std::int32_t>(std::lround(moved)) * 256;
-    }
+    for (std::size_t i = 0; i < 3; ++i)
+        out[i] = static_cast<std::int32_t>(
+            std::clamp<std::int64_t>(world[i] + moved[i], std::numeric_limits<std::int32_t>::min(),
+                                     std::numeric_limits<std::int32_t>::max()));
     return out;
 }
 

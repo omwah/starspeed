@@ -116,6 +116,23 @@ TEST(wide_scenery, a_set_that_is_taken_out_leaves_the_fight_as_if_none_had_been_
     EXPECT_GE(placed.sphere(500, 3000), 0);
 }
 
+TEST(wide_scenery, only_the_place_and_size_of_a_body_are_in_the_hash_not_its_facing) {
+    sortie a(numbers_with(2), 100), b(numbers_with(2), 100);
+    wide::scenery_spec spec;
+    spec.at = {256 * 3000, 256 * 4000, 0};
+    spec.radius = 500;
+    spec.model = 4;
+    ASSERT_GE(a.w.add_scenery(spec), 0);
+    // (The same body, its attitude off by what another machine's rounding might make it.)
+    spec.facing[0] += 3, spec.facing[4] -= 2;
+    ASSERT_GE(b.w.add_scenery(spec), 0);
+    EXPECT_EQ(a.w.hash(), b.w.hash());
+    spec.at.x += 1;
+    sortie c(numbers_with(2), 100);
+    ASSERT_GE(c.w.add_scenery(spec), 0);
+    EXPECT_NE(a.w.hash(), c.w.hash());
+}
+
 TEST(wide_scenery, the_world_hash_gains_words_only_while_bodies_exist) {
     sortie none(numbers_with(2), 100), one(numbers_with(2), 100);
     const auto before = one.w.hash();
