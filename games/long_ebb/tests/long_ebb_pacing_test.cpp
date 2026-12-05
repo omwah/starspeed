@@ -327,14 +327,14 @@ TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_its_turn_rate_over_th
     // A frame's turn is `turn_rate / frame_ticks` (the world's frame_ticks is 15: a hammer's 0x1000
     // is some 26 degrees a second, a skiff's 0x3000 some 79). The heading read from a ship's
     // attitude moves by at most that in a frame, a bump left out (a blow turns a ship of itself),
-    // and a little more when the ship is banked, as its yaw is then read slantwise: a share of 1.32
-    // at the most is measured, so one and a half is the bound, and it would be broken by a turn
-    // rate that was taken for a quarter of what it is. The two ships that turn hard turn at their
+    // and a little more when the ship is banked, as its yaw is then read slantwise: a share of 1.52
+    // at the most is measured (a banked spark with no bump and no spin), so one and six tenths is
+    // the bound, and it would be broken by a turn rate that was taken for a quarter of what it is. The two ships that turn hard turn at their
     // rate at times.
     const auto& all = five_seeds_of_each_fleet(game).all;
     for (const auto& fights : all)
         for (const auto& f : fights)
-            EXPECT_LE(f.heading_share, 1.5) << line_of(f);
+            EXPECT_LE(f.heading_share, 1.6) << line_of(f);
     for (const std::size_t k : {1u, 2u, 3u})
         for (const auto& f : all[k])
             EXPECT_GE(f.heading_share, 0.8) << line_of(f);

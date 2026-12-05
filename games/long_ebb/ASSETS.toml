@@ -1606,7 +1606,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "9f36ca61091bb1bd4adb67fce31f53416aa03771f76afac51ae1f4944a2b2d0b"
+sha256 = "aa33eb2b6ade818d3aee8d1269407e1b50582420013b401427778b81875e48a1"
 licence = "MIT"
 
 [[file]]
