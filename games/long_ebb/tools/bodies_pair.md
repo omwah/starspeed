@@ -4,9 +4,15 @@ The tug arrives at a place people live at or come to, not at a star. So the cock
 in every system: the system's **world**, large and lit (a moon, a world, a comet, and at Harbour the ark, which is
 all Harbour has), and the system's **sun**, small and far off on the side the world's light comes from.
 
-**The game draws one disc today and nothing here changes that.** The art is made and checked; this file is the
-contract for the code: the pack's data to add, the rule for the sun's direction, the sizes, the order, the fade, and
-what it costs. At the end are the choices that were made where the pack's story says nothing, for the owner to
+**The game draws both discs now** (`content/cockpit.json` has the `world` and `sun` entries below, and the code of
+"What the code has to change" is written: the sun's direction is `screens::sun_direction`, in whole numbers from a
+table of the sines of the whole degrees, with the long double rule as the test's reference: its largest error over the
+tests' sweep is 0.03 of a pixel at the window's 832; `tests/unit/scenery_view_test.cpp`, suite `scenery_pair`). This
+file is the contract: the pack's data, the rule for the sun's direction, the sizes, the order, the fade, and what it
+costs. Where the code goes beyond it: `sun.folder`, `sun.body_radius` and `sun.offset_degrees` are needed when `sun`
+is given; the window is 3/4 as high as the engine's pixels are wide, so a sun above or below the world is 3/4 of
+`focal / 2 * tan(offset)` away on the screen; and where the pack has no `directions` the sun's radius is the world's
+fixed radius in the ratio of the two body radii. At the end are the choices that were made where the pack's story says nothing, for the owner to
 change.
 
 ## What there is
@@ -268,10 +274,11 @@ gold sun small and far off and no world behind her.
 
 ## Not verified
 
-- **Nothing here was drawn by the game.** The preview is a Python composer that imitates `cockpit_compositor::disc`
-  and the projection; the positions in the table are its, for a level ship at heading 0. That a ship arrives level
-  at heading 0 was assumed, not read from the code.
-- The sun's direction rule was run only in that composer, in floating point. The integer form asked for above is
-  not written.
+- The game now draws both discs (`long_ebb_cockpit.the_window_shows_each_systems_world_and_its_sun_on_arrival` flies
+  the seven arrivals and finds the world and the sun within 8 pixels of the table's places for a level ship at
+  heading 0; `EBB_COCKPIT_SHOTS` writes the pictures). The preview's composer and the game agree on the places; the
+  game's discs are drawn by the cockpit's compositor, every second pixel at rest, and have the cockpit's crosshair
+  over them.
+- The integer form of the sun's direction is written and held to the rule in floating point by a test.
 - The models were not read or drawn by the game (`tools/bodies3d.md`, "Not verified").
 - The pictures and models were built on one machine only.
