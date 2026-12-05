@@ -183,6 +183,28 @@ struct fight_world {
     /// share of mass and its centre of mass and its radii of gyration follow the boxes that are
     /// left. 0: every box weighs its volume, and a body keeps all its boxes.
     int part_mass = 0;
+    // Momentum of shots and blasts (all off by default: a shot that strikes moves nothing, a blast
+    // pushes nothing and firing gives the shooter no kick).
+    /// The mass of a bolt, and of a missile a ship launches, in thousandths of a mass
+    /// unit (the units of `player_mass` and of a ship's mass). A shot that strikes a ship, craft or
+    /// the player's ship gives it momentum: the body takes the shot's momentum against its own,
+    /// `mu * v` for the reduced mass `mu` of the two and their closing velocity `v` (the shot
+    /// is spent or tumbles away on the strike), at the place the shot struck, so that the body's
+    /// velocity and its spin change as a bump's would (the same cap holds the spin). 0: that shot
+    /// moves nothing and has no recoil.
+    int bolt_mass = 0, missile_mass = 0;
+    /// How much of the momentum of what a ship fires or launches it takes back, the other way, at
+    /// the muzzle, in per mille (1000: all of it, as momentum is kept; the shot's momentum is its
+    /// mass times its muzzle speed along its nose). Needs `bolt_mass` or `missile_mass`. 0: none.
+    int recoil_fraction = 0;
+    /// A body that is destroyed (a ship, or a missile that bursts) pushes the ships, craft and the
+    /// player's ship near it away: at its middle the impulse is its mass times this many
+    /// thousandths of a speed unit, and it falls in proportion to the distance to nothing at
+    /// `blast_radius` units, so a body at the middle of a ship's blast gains that much speed times
+    /// the ratio of the two masses. It acts at the middle of the nearest box of the body it pushes,
+    /// so it turns a body as well as moving it. 0: no blast pushes. Needs `blast_radius`.
+    int blast_impulse = 0;
+    int blast_radius = 0; ///< whole units; 0: no blast pushes
     /// 1: a ram costs damage by the energy its bump takes out of the two bodies (what the normal
     /// impulse of the bump takes out along the normal: `(1 - e) * J * closing / 2` for the
     /// impulse `J`), against the energy the reference ram (`damage_ref_mass` at

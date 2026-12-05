@@ -1152,4 +1152,51 @@ int ram_damage_lost(const response& r, const contact_numbers& n) {
     return static_cast<int>(clamp64(points, 0, n.damage_cap));
 }
 
+impulse_effect impulse_on(const motion& m, const vec& point, const vec64& impulse,
+                          const contact_numbers& n) {
+    impulse_effect out;
+    const i64 mass = clamp64(m.mass, 1, 65535);
+    constexpr i64 most = i64{1} << 48;
+    const vec64 j{clamp64(impulse.x, -most, most), clamp64(impulse.y, -most, most),
+                  clamp64(impulse.z, -most, most)};
+    out.dv = narrow({round_div(j.x, mass), round_div(j.y, mass), round_div(j.z, mass)});
+    if (n.spin_cap <= 0 || (j.x == 0 && j.y == 0 && j.z == 0))
+        return out;
+    const i64 cap = n.spin_cap;
+    const auto held_to_cap = [&](const vec64& d) {
+        return vec{static_cast<std::int32_t>(clamp64(d.x, -cap, cap)),
+                   static_cast<std::int32_t>(clamp64(d.y, -cap, cap)),
+                   static_cast<std::int32_t>(clamp64(d.z, -cap, cap))};
+    };
+    if (n.rigid) {
+        const rigid_side s = rigid_side_of(m, point, true);
+        vec64 c;
+        give_of(s, unit30(j), c);
+        const i64 size = length(j);
+        // (The yaw's sign as a rigid bump has it: yaw to the right turns the other way.)
+        out.dspin = held_to_cap({spin_change(size, c.x, 0, 0, s.mass, s.radius2.x),
+                                 spin_change(size, c.y, 0, 0, s.mass, s.radius2.y),
+                                 -spin_change(size, c.z, 0, 0, s.mass, s.radius2.z)});
+        return out;
+    }
+    if (n.spin_scale <= 0)
+        return out;
+    // The scaled kick: the moment of the change of velocity about the body's origin over the
+    // radius of gyration squared, as a bump's (see `resolve`).
+    const vec64 arm{static_cast<i64>(point.x) - m.where.at.x,
+                    static_cast<i64>(point.y) - m.where.at.y,
+                    static_cast<i64>(point.z) - m.where.at.z};
+    const vec64 moment = cross(arm, widen(out.dv));
+    const i64 k = clamp64(m.gyration, 1, i64{1} << 26);
+    const i64 factor = round_div(clamp64(n.spin_scale, 0, 1000) * turn_units_per_radian, 1000);
+    const auto turn = [&](i64 c) {
+        const i64 q = clamp64(c / k, -(i64{1} << 32), i64{1} << 32), r = c % k;
+        return round_div(q * factor + round_div(r * factor, k), k);
+    };
+    const vec64 world{turn(moment.x), turn(moment.y), turn(moment.z)};
+    const vec64 body = unrotate(m.where.facing, world);
+    out.dspin = held_to_cap({body.x, body.y, -body.z});
+    return out;
+}
+
 } // namespace starspeed::games::combat::wide

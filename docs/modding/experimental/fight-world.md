@@ -83,7 +83,12 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
-| `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Damage by energy"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
+| `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
+| `missile_mass` | the same for a missile a ship launches (its strike and its recoil; a pod or a probe is put out, not fired, and gives no kick). 0: none | 0 to 1000000 | 0 |
+| `recoil_fraction` | per mille of the momentum of what a ship fires or launches that the ship takes back, the other way. Needs `bolt_mass` or `missile_mass`. 0: none | 0 to 1000 | 0 |
+| `blast_impulse` | a destroyed body pushes the bodies near it away: at its middle its mass times this many thousandths of a speed unit. Needs `blast_radius`. 0: none | 0 to 100000 | 0 |
+| `blast_radius` | the reach of that push, in whole units | 0 to 32767 | 0 |
+| `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Shots, blasts and recoil"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 | `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
@@ -490,7 +495,27 @@ it slides along the surface and is never stopped dead or caught. The nose speed 
 scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
 hash of a fight gains words only while bodies exist.
 
-## Damage by energy
+## Shots, blasts and recoil
+
+With `bolt_mass` (or `missile_mass`) above 0 a shot that strikes a ship, a craft or the player's ship gives it
+momentum. The shot is spent (or tumbles away) on the strike, so the two stick for that moment: the body takes
+`mu * v`, with `mu` the reduced mass of the shot and the body (the shot's mass is the pack's thousandths of a mass
+unit, the body's is the mass a bump uses) and `v` the shot's velocity against the body's (the shot's velocity
+includes the shooter's with `shots_inherit_velocity`). What the body gains the shot loses: the momentum of the pair is
+kept. The impulse acts at the place the shot struck, so it changes the body's drift and its spin as a bump's
+impulse would (with `rigid_contacts` by the body's inertia about its centre of mass, without it by `spin_scale`; the
+cap on a bump's spin holds). A shot hits only once, however many bodies its path crosses.
+
+With `recoil_fraction` above 0 a ship that fires a bolt, or launches a missile, takes
+`recoil_fraction / 1000` of the shot's momentum in its own frame (its mass times its muzzle speed along its nose)
+the other way, at the muzzle. A barrel off the ship's centre line turns the ship as well as pushing it. With
+`recoil_fraction` 1000 the momentum of ship and shot together is kept.
+
+With `blast_impulse` and `blast_radius` above 0 a body that is destroyed (a ship, or a missile that bursts) pushes the
+ships, craft and the player's ship within `blast_radius` units of it away. At its middle the impulse is the destroyed
+body's mass times `blast_impulse` thousandths of a speed unit; it falls in proportion to the distance to nothing at the
+radius. It acts at the middle of the nearest box of the body that is pushed, away from the blast, so a blast beside a
+ship turns it too. Parts, shots and scenery are not pushed.
 
 With `damage_by_energy` 1 a ram costs by the kinetic energy its bump takes out of the two bodies along the normal,
 `(1 - e) * J * closing / 2` for the normal impulse `J` and the restitution `e`, against the energy that the reference

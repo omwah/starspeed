@@ -220,6 +220,7 @@ bool wide_world::keeps_drift(const body& o) const {
 /// An explosion where the victim was (its two angles from the fight's generator, as the flat
 /// world's).
 void wide_world::explode(int victim) {
+    blast_from(victim);
     const int n = allocate();
     if (n < 0)
         return;
@@ -740,7 +741,7 @@ void wide_world::thrust_player() {
 
 /// The body as the contact library sees it: its velocity (the nose's and the drift), its spin, its
 /// mass and where it is.
-static motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_speed) {
+motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_speed) {
     motion m;
     const i64 sp = static_cast<i64>(o.speed) * fine_per_speed;
     m.velocity = {narrow(mul30(sp, o.facing[1]) + o.drift.x),
@@ -1767,6 +1768,7 @@ int wide_world::launch_missile(int type, int target) {
         unguided.push_back(n);
     if (launched.size() < static_cast<std::size_t>(env_.numbers.launched_limit))
         launched.push_back(n);
+    recoil_from(0, n);
     emit(event::kind::sound, 5);
     return n;
 }
@@ -1831,6 +1833,7 @@ int wide_world::fire_main_gun(int damage) {
     b.timer = env_.frame_ticks * env_.numbers.gun_life_ticks;
     fired_now = true;
     alarm_frames = env_.frame_ticks * env_.numbers.gun_alarm_ticks;
+    recoil_from(0, n);
     emit(event::kind::sound, 6);
     return n;
 }
@@ -1885,6 +1888,7 @@ int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, s
     const angle yaw = atan2_turn(ty, tx);
     const angle pitch = atan2_turn(level, tz);
     s.set_facing(turned(turned(s.facing, yaw, 0, 0), 0, pitch, 0));
+    recoil_from(index, n);
     emit(event::kind::sound, 3);
     return n;
 }
@@ -1914,7 +1918,7 @@ void wide_world::shot_step(int index) {
         self.want_pitch = a.pitch_error;
         self.want_yaw = a.yaw_error;
     }
-    bool stop = false;
+    bool stop = false, pushed = false;
     for (int i = 0; i < count && !stop; ++i) {
         auto& other = bodies[static_cast<std::size_t>(i)];
         if (other.state() == 0 || i == index || (other.owner & 0x80) || other.category == 1 ||
@@ -1936,6 +1940,10 @@ void wide_world::shot_step(int index) {
         if (!hit.hit)
             continue;
         self.timer = 1;
+        if (!pushed) {
+            pushed = true;
+            shot_strikes(index, i, from, to, hit.t);
+        }
         if (i == 0) {
             const vec64 local = unrotate(other.facing, minus(self.previous, other.at));
             hit_player(self.damage_dealt, signed16(atan2_turn(local.y, local.x)));

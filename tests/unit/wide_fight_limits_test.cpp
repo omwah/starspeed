@@ -67,6 +67,16 @@ std::vector<documented> documented_numbers() {
     return out;
 }
 
+/// The numbers a file must give with `key` for the pack to be read (a blast needs its reach, a
+/// recoil a mass to take it from).
+std::vector<std::pair<std::string, long long>> partners_of(const std::string& key) {
+    if (key == "blast_impulse")
+        return {{"blast_radius", 1000}};
+    if (key == "recoil_fraction")
+        return {{"bolt_mass", 1000}};
+    return {};
+}
+
 /// The text of a file that gives `values` (a key and a number each).
 std::string file_of(const std::vector<std::pair<std::string, long long>>& values) {
     json j = {{"world", "wide"}};
@@ -283,11 +293,13 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 46u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 51u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
             std::vector<std::pair<std::string, long long>> values{{d.key, v}};
+            for (const auto& p : partners_of(d.key))
+                values.push_back(p);
             if (d.key == "shake_least")
                 values.push_back({"shake_most", 255});
             if (d.key == "shake_most")
@@ -318,6 +330,8 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
     for (const auto& d : numbers)
         for (const bool most : {false, true}) {
             std::vector<std::pair<std::string, long long>> values{{d.key, most ? d.most : d.least}};
+            for (const auto& p : partners_of(d.key))
+                values.push_back(p);
             if (d.key == "shake_least")
                 values.push_back({"shake_most", 255});
             if (d.key == "shake_most" && !most)
@@ -330,7 +344,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 94u);
+    ASSERT_EQ(files.size(), 104u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));
@@ -347,7 +361,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
         EXPECT_EQ(hard.broken, "") << name;
         EXPECT_EQ(hard.hashes, fly_hard(*given, 100).hashes) << name;
     }
-    // (No hang: 88 files of 5 short fights.)
+    // (No hang: 98 files of 5 short fights.)
     EXPECT_LT(seconds_since(start), 600.0);
 }
 

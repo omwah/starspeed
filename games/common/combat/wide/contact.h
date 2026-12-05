@@ -250,4 +250,19 @@ int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mas
 /// reduced mass) or strikes at a slant costs what energy it really took out. 0 below
 /// `damage_floor_speed` and for a pair that was not closing; at most `damage_cap`.
 int ram_damage_lost(const response& r, const contact_numbers& n);
+
+/// What an impulse does to one body: the change of velocity (world) and of spin (the body's axes,
+/// as `response::dspin_a` is), each axis of the spin held to `n.spin_cap` (0: no spin).
+struct impulse_effect {
+    vec dv, dspin;
+};
+
+/// An impulse `impulse` (mass times fine units a frame, world axes, each within 2^48) applied to
+/// the body `m` at `point` (world, fine units, within 2^28 of its centre of mass). The change of
+/// velocity is `impulse / mass`; the spin is the impulse's moment about the centre of mass over the
+/// inertia of each axis with `n.rigid` (as a rigid bump's), and the scaled kick of `n.spin_scale`
+/// about the body's origin without. Momentum is kept to within the mass on each axis.
+impulse_effect impulse_on(const motion& m, const vec& point, const vec64& impulse,
+                          const contact_numbers& n);
+
 } // namespace starspeed::games::combat::wide

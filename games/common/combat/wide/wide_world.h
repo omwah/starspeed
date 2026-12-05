@@ -406,6 +406,12 @@ private:
     bool may_touch(int a, int b) const;
     void bump(int a, int b, const overlap& o);
     void bump_extra(int a, int b, const overlap& o, const manifold& points);
+    // Shots, blasts and recoil (`wide_impulse.cpp`).
+    void push_body(int index, const vec& point, const vec64& impulse);
+    std::int64_t shot_mass_milli(const body& shot) const;
+    void shot_strikes(int shot, int target, const vec& from, const vec& to, std::uint32_t t);
+    void recoil_from(int index, int shot);
+    void blast_from(int victim);
     void wound(int index, std::int32_t amount);
     void spawn_debris();
     std::int32_t to_fine_speed(std::int32_t speed) const;

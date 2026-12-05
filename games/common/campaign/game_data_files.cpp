@@ -688,6 +688,11 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"gyro_terms", &fight_world::gyro_terms, 0, 1},
         {"contact_points", &fight_world::contact_points, 0, 8},
         {"part_mass", &fight_world::part_mass, 0, 1},
+        {"bolt_mass", &fight_world::bolt_mass, 0, 1000000},
+        {"missile_mass", &fight_world::missile_mass, 0, 1000000},
+        {"recoil_fraction", &fight_world::recoil_fraction, 0, 1000},
+        {"blast_impulse", &fight_world::blast_impulse, 0, 100000},
+        {"blast_radius", &fight_world::blast_radius, 0, 32767},
         {"damage_by_energy", &fight_world::damage_by_energy, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
@@ -708,6 +713,10 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         throw std::runtime_error("the numbers of the wide world need \"world\": \"wide\"");
     if (made.shake_least > made.shake_most)
         throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
+    if (made.blast_impulse > 0 && made.blast_radius <= 0)
+        throw std::runtime_error("\"blast_impulse\" needs a \"blast_radius\" above 0");
+    if (made.recoil_fraction > 0 && made.bolt_mass <= 0 && made.missile_mass <= 0)
+        throw std::runtime_error("\"recoil_fraction\" needs a \"bolt_mass\" or a \"missile_mass\"");
     world = made;
 }
 

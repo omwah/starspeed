@@ -1,0 +1,362 @@
+// Momentum of shots, blasts and recoil in the wide world: a bolt that strikes gives the body its
+// momentum at the place it struck (momentum kept, a spin from a hit off the middle, nothing when
+// the pack gives no mass), firing gives the shooter the equal and opposite recoil, and a blast
+// pushes by distance and nothing beyond its reach.
+#include "games/common/combat/wide/contact.h"
+#include "games/common/combat/wide/wide_world.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+namespace wide = starspeed::games::combat::wide;
+
+namespace {
+
+using real = long double;
+
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90,          0x01, 100, 0, 0, 0, /*parts*/ 0, 0, 2, 0, /*guidance*/ 0, 1, 0, 0,
+            /*speed*/ 100, 100,  200, 0};
+}
+
+hit_box box_of(int x, int y, int z, int dx, int dy, int dz) {
+    hit_box b;
+    b.x = static_cast<std::int16_t>(x), b.y = static_cast<std::int16_t>(y),
+    b.z = static_cast<std::int16_t>(z);
+    b.dx = static_cast<std::int16_t>(dx), b.dy = static_cast<std::int16_t>(dy),
+    b.dz = static_cast<std::int16_t>(dz);
+    return b;
+}
+
+/// The test's own species: model 0 a long ship, model 1 a cube of 100 units a side about its
+/// origin (its centre of mass is at its origin).
+hit_boxes::lists lists_for_the_test() {
+    hit_boxes::lists lists;
+    lists.player.push_back({box_of(-20, -60, -20, 40, 120, 40)});
+    lists.species.assign(3, {});
+    lists.species[2] = {
+        {box_of(-150, -800, -150, 300, 1600, 300), box_of(-500, 500, -150, 1000, 300, 300)},
+        {box_of(-50, -50, -50, 100, 100, 100)}};
+    return lists;
+}
+
+struct rig {
+    weapon_stats weapons{weapon_table()};
+    hit_boxes boxes;
+    core::msc_lcg rng{1};
+    environment env;
+    rig() : boxes(lists_for_the_test()), env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons} {
+        env.shape.objects = 64;
+    }
+    rig(const rig&) = delete;
+    rig& operator=(const rig&) = delete;
+};
+
+/// A fight in which only what is tested acts: bumps are rigid, nothing decays, nothing is
+/// thrust-cancelled.
+fight_world base_numbers() {
+    fight_world n;
+    n.drift_decay = 0, n.unpowered_drift_decay = 0, n.spin_decay_frames = 0, n.thrust_cancel = 0;
+    n.rigid_contacts = 1;
+    n.spin_cap = n.rigid_spin_cap = 4000;
+    return n;
+}
+
+struct arena {
+    rig r;
+    wide::wide_world w;
+    explicit arena(const fight_world& n) : w(r.env, n) {
+        wide::spawn_player(w);
+        w.bodies[0].at = {-100000000, 0, 0}; // (far away)
+    }
+    wide::body& at(int i) { return w.bodies[static_cast<std::size_t>(i)]; }
+    /// A still ship of the test's model `model` (owner 2, category 5) of mass `mass`.
+    int ship(int model, int mass, wide::vec where) {
+        const int n = w.allocate();
+        auto& o = at(n);
+        o.set_state(0x205);
+        o.model = static_cast<std::uint16_t>(0x100 | model);
+        o.hull = 20000;
+        o.mass = mass;
+        o.at = o.previous = where;
+        o.radius = static_cast<std::int32_t>(w.shape_of_body(n).bound >> 8);
+        return n;
+    }
+    /// A bolt of owner 1 at `where` flying along +y at `speed`.
+    int bolt(wide::vec where, int speed) {
+        const int n = w.allocate();
+        auto& o = at(n);
+        o.set_state(0x101);
+        o.model = 3;
+        o.at = o.previous = where;
+        o.speed = speed;
+        o.radius = 4;
+        o.timer = 100;
+        o.damage_dealt = 1;
+        return n;
+    }
+    void frame() {
+        frame_input in;
+        w.step(in, nullptr);
+    }
+};
+
+std::int64_t momentum(const arena& a, int i, int axis, std::int64_t mass) {
+    const auto v = a.w.velocity_of(a.w.bodies[static_cast<std::size_t>(i)]);
+    return mass * (axis == 0 ? v.x : axis == 1 ? v.y : v.z);
+}
+
+constexpr int fps = 32; // fine units a frame in a speed unit (the rig's `move_ticks` 4)
+
+} // namespace
+
+TEST(wide_impulse,
+     a_bolt_of_the_mass_of_a_ship_head_on_shares_its_momentum_with_it_to_the_rounding) {
+    auto n = base_numbers();
+    n.bolt_mass = 3200 * 1000; // as heavy as the ship it strikes
+    arena a(n);
+    const int ship = a.ship(1, 3200, {0, 3000 * 256, 0});
+    a.bolt({0, 2800 * 256, 0}, 100);
+    const std::int64_t bolt_before = std::int64_t{3200} * 100 * fps; // the bolt's momentum
+    for (int f = 0; f < 20 && a.at(ship).drift.y == 0; ++f)
+        a.frame();
+    // The two stick: each ends at half the bolt's speed, and what the ship gained the bolt lost.
+    const std::int64_t gained = momentum(a, ship, 1, 3200);
+    EXPECT_NEAR(static_cast<double>(gained), static_cast<double>(bolt_before) / 2, 3200);
+    EXPECT_NEAR(static_cast<double>(a.at(ship).drift.y), 100.0 * fps / 2, 1);
+    EXPECT_EQ(a.at(ship).drift.x, 0);
+    EXPECT_EQ(a.at(ship).drift.z, 0);
+    // A hit through the middle of a cube turns nothing.
+    EXPECT_EQ(a.at(ship).spin, (wide::vec{}));
+}
+
+TEST(wide_impulse, a_lighter_bolt_gives_the_reduced_mass_times_the_speed_and_a_heavier_body_less) {
+    auto n = base_numbers();
+    n.bolt_mass = 4000; // 4 mass units
+    arena a(n);
+    const int light = a.ship(1, 512, {0, 3000 * 256, 0});
+    const int heavy = a.ship(1, 3200, {20000 * 256, 3000 * 256, 0});
+    a.bolt({0, 2800 * 256, 0}, 1000);
+    a.bolt({20000 * 256, 2800 * 256, 0}, 1000);
+    for (int f = 0; f < 4; ++f)
+        a.frame();
+    const double v = 1000.0 * fps;
+    EXPECT_NEAR(static_cast<double>(a.at(light).drift.y), v * 4 / (4 + 512), 2);
+    EXPECT_NEAR(static_cast<double>(a.at(heavy).drift.y), v * 4 / (4 + 3200), 2);
+    EXPECT_GT(a.at(light).drift.y, 5 * a.at(heavy).drift.y);
+}
+
+TEST(wide_impulse, a_bolt_off_the_middle_turns_the_body_the_other_way_for_the_other_side) {
+    auto n = base_numbers();
+    n.bolt_mass = 200000;
+    arena a(n);
+    const int right = a.ship(1, 1000, {0, 3000 * 256, 0});
+    const int left = a.ship(1, 1000, {20000 * 256, 3000 * 256, 0});
+    const int centred = a.ship(1, 1000, {40000 * 256, 3000 * 256, 0});
+    a.bolt({40 * 256, 2800 * 256, 0}, 500);
+    a.bolt({20000 * 256 - 40 * 256, 2800 * 256, 0}, 500);
+    a.bolt({40000 * 256, 2800 * 256, 0}, 500);
+    for (int f = 0; f < 6; ++f)
+        a.frame();
+    EXPECT_NE(a.at(right).spin.z, 0);
+    EXPECT_EQ(a.at(left).spin.z, -a.at(right).spin.z) << "the mirror hit turns it the other way";
+    EXPECT_EQ(a.at(right).spin.x, 0);
+    EXPECT_EQ(a.at(centred).spin, (wide::vec{}));
+    // Both are pushed along the bolt just the same.
+    EXPECT_EQ(a.at(right).drift.y, a.at(left).drift.y);
+    EXPECT_EQ(a.at(right).drift.y, a.at(centred).drift.y);
+}
+
+TEST(wide_impulse, the_spin_a_bolt_gives_is_held_to_the_spin_cap) {
+    auto n = base_numbers();
+    n.bolt_mass = 60000 * 1000;
+    n.rigid_spin_cap = n.spin_cap = 10;
+    arena a(n);
+    const int s = a.ship(1, 600, {0, 3000 * 256, 0});
+    a.bolt({45 * 256, 2800 * 256, 0}, 1000);
+    for (int f = 0; f < 6; ++f)
+        a.frame();
+    EXPECT_EQ(std::abs(a.at(s).spin.z), 10 << 16);
+}
+
+TEST(wide_impulse, a_pack_without_masses_moves_nothing_and_the_fight_is_as_it_was) {
+    // The numbers all 0: a bolt strikes, firing and a blast do nothing to the motion, and the
+    // world hashes as one made without the keys.
+    arena with(base_numbers()), without(base_numbers());
+    for (auto* a : {&with, &without}) {
+        a->ship(1, 1000, {0, 3000 * 256, 0});
+        a->bolt({0, 2800 * 256, 0}, 1000);
+    }
+    for (int f = 0; f < 10; ++f) {
+        with.frame();
+        without.frame();
+    }
+    EXPECT_EQ(with.at(2).drift, (wide::vec{}));
+    EXPECT_EQ(with.w.hash(), without.w.hash());
+    const fight_world d;
+    EXPECT_EQ(d.bolt_mass, 0);
+    EXPECT_EQ(d.missile_mass, 0);
+    EXPECT_EQ(d.recoil_fraction, 0);
+    EXPECT_EQ(d.blast_impulse, 0);
+    EXPECT_EQ(d.blast_radius, 0);
+}
+
+TEST(wide_impulse, firing_gives_the_shooter_the_equal_and_opposite_recoil) {
+    auto n = base_numbers();
+    n.bolt_mass = 5000;
+    n.recoil_fraction = 1000;
+    arena a(n);
+    const int ship = a.ship(0, 2000, {0, 0, 0});
+    const int before = a.w.count;
+    a.w.fire_cannon(ship, 0, 2000);
+    int shot = -1;
+    for (int i = before; i < a.w.count; ++i)
+        if (a.at(i).category == 1)
+            shot = i;
+    ASSERT_GE(shot, 0);
+    // The ship's momentum and the bolt's (what the bolt carries of the ship's velocity apart, the
+    // ship was still): equal and opposite on every axis, to a rounding of the ship's mass.
+    const auto v = a.w.velocity_of(a.at(shot));
+    EXPECT_GT(std::abs(v.y), 0);
+    EXPECT_NEAR(static_cast<double>(a.at(ship).drift.x) * 2000.0, -static_cast<double>(v.x) * 5.0,
+                2000);
+    EXPECT_NEAR(static_cast<double>(a.at(ship).drift.y) * 2000.0, -static_cast<double>(v.y) * 5.0,
+                2000);
+    EXPECT_NEAR(static_cast<double>(a.at(ship).drift.z) * 2000.0, -static_cast<double>(v.z) * 5.0,
+                2000);
+    EXPECT_LT(a.at(ship).drift.y, 0) << "the ship is pushed back";
+    // Half the recoil gives half the push.
+    auto half = n;
+    half.recoil_fraction = 500;
+    arena b(half);
+    const int ship_b = b.ship(0, 2000, {0, 0, 0});
+    b.w.fire_cannon(ship_b, 0, 2000);
+    EXPECT_NEAR(static_cast<double>(b.at(ship_b).drift.y), a.at(ship).drift.y / 2.0, 1);
+    // No recoil without the fraction, and none without a mass.
+    for (const auto& numbers : {[&] {
+                                    auto m = n;
+                                    m.recoil_fraction = 0;
+                                    return m;
+                                }(),
+                                [&] {
+                                    auto m = n;
+                                    m.bolt_mass = 0;
+                                    return m;
+                                }()}) {
+        arena c(numbers);
+        const int s = c.ship(0, 2000, {0, 0, 0});
+        c.w.fire_cannon(s, 0, 2000);
+        EXPECT_EQ(c.at(s).drift, (wide::vec{}));
+    }
+}
+
+TEST(wide_impulse, a_launched_craft_kicks_the_player_back_and_the_player_is_struck_like_a_ship) {
+    auto n = base_numbers();
+    n.missile_mass = 20000; // 20 mass units
+    n.recoil_fraction = 1000;
+    n.player_mass = 512;
+    arena a(n);
+    a.at(0).at = {0, 0, 0};
+    const int m = a.w.launch_missile(0, -1);
+    ASSERT_GE(m, 0);
+    const auto v = a.w.velocity_of(a.at(m));
+    const double expect = -static_cast<double>(v.y) * 20.0 / 512.0;
+    EXPECT_NEAR(static_cast<double>(a.at(0).drift.y), expect, 1.5);
+    EXPECT_LT(a.at(0).drift.y, 0);
+    // A pod or a probe is put out, not fired: no kick.
+    arena b(n);
+    b.at(0).at = {0, 0, 0};
+    ASSERT_GE(b.w.launch_pod(), 0);
+    EXPECT_EQ(b.at(0).drift, (wide::vec{}));
+    ASSERT_GE(b.w.launch_probe(), 0);
+    EXPECT_EQ(b.at(0).drift, (wide::vec{}));
+}
+
+TEST(wide_impulse, a_blast_pushes_by_distance_away_from_itself_and_nothing_beyond_its_reach) {
+    auto n = base_numbers();
+    n.blast_impulse = 2000;
+    n.blast_radius = 1000;
+    arena a(n);
+    const int victim = a.ship(1, 3200, {0, 0, 0});
+    const int near = a.ship(1, 1000, {500 * 256, 0, 0});
+    const int nearer = a.ship(1, 1000, {0, 0, 250 * 256});
+    const int far = a.ship(1, 1000, {0, -1100 * 256, 0});
+    const int edge = a.ship(1, 1000, {-1000 * 256, 0, 0});
+    a.w.explode(victim);
+    // The impulse at the middle: mass 3200 times 2 speed units (64 fine units): 3200 * 2 * 32.
+    const double whole = 3200.0 * 2 * fps;
+    EXPECT_NEAR(static_cast<double>(a.at(near).drift.x), whole * 0.5 / 1000, 1);
+    EXPECT_EQ(a.at(near).drift.y, 0);
+    EXPECT_EQ(a.at(near).drift.z, 0);
+    EXPECT_NEAR(static_cast<double>(a.at(nearer).drift.z), whole * 0.75 / 1000, 1);
+    EXPECT_EQ(a.at(far).drift, (wide::vec{})) << "past the radius";
+    EXPECT_EQ(a.at(edge).drift, (wide::vec{})) << "at the radius the push has fallen to nothing";
+    // (A body pushed through its middle is not turned.)
+    EXPECT_EQ(a.at(near).spin, (wide::vec{}));
+    // Without the pack's numbers nothing moves.
+    arena off(base_numbers());
+    const int v2 = off.ship(1, 3200, {0, 0, 0});
+    const int n2 = off.ship(1, 1000, {500 * 256, 0, 0});
+    off.w.explode(v2);
+    EXPECT_EQ(off.at(n2).drift, (wide::vec{}));
+}
+
+TEST(wide_impulse, a_blast_beside_a_long_ship_turns_it_as_well_as_pushing_it) {
+    auto n = base_numbers();
+    n.blast_impulse = 20000;
+    n.blast_radius = 4000;
+    arena a(n);
+    const int victim = a.ship(1, 3200, {0, 0, 0});
+    // The long ship lies along y with its middle 1200 units off the blast on x, the blast level
+    // with its forward end (box 2 sticks out ahead of its middle).
+    const int ship = a.ship(0, 1000, {1200 * 256, -600 * 256, 0});
+    a.w.explode(victim);
+    EXPECT_GT(a.at(ship).drift.x, 0);
+    EXPECT_NE(a.at(ship).spin, (wide::vec{}));
+}
+
+TEST(wide_impulse, an_impulse_on_a_body_is_a_change_of_velocity_and_the_moment_of_its_spin) {
+    wide::motion m;
+    m.mass = 1000;
+    m.gyration = 100 * 256;
+    m.where.at = {1000, 2000, 3000};
+    wide::contact_numbers n;
+    n.spin_cap = 0x7FFF0000;
+    n.spin_scale = 250;
+    for (const bool rigid : {false, true}) {
+        n.rigid = rigid;
+        // Through the origin: only a change of velocity (the impulse over the mass, to a rounding).
+        const auto through = wide::impulse_on(m, m.where.at, {5000000, -2500000, 750000}, n);
+        EXPECT_EQ(through.dv, (wide::vec{5000, -2500, 750}));
+        EXPECT_EQ(through.dspin, (wide::vec{}));
+        // Off to the right (+x), pushed ahead (+y): a turn about z, and equal and opposite for the
+        // mirror.
+        const wide::vec side{m.where.at.x + 50 * 256, m.where.at.y, m.where.at.z};
+        const wide::vec other{m.where.at.x - 50 * 256, m.where.at.y, m.where.at.z};
+        const auto a = wide::impulse_on(m, side, {0, 1000000, 0}, n);
+        const auto b = wide::impulse_on(m, other, {0, 1000000, 0}, n);
+        EXPECT_NE(a.dspin.z, 0) << rigid;
+        EXPECT_EQ(a.dspin.z, -b.dspin.z) << rigid;
+        EXPECT_EQ(a.dspin.x, 0);
+        EXPECT_EQ(a.dv, b.dv);
+        // No spin cap, no spin.
+        auto none = n;
+        none.spin_cap = 0;
+        EXPECT_EQ(wide::impulse_on(m, side, {0, 1000000, 0}, none).dspin, (wide::vec{}));
+        // The cap holds.
+        auto held = n;
+        held.spin_cap = 1000;
+        const auto c = wide::impulse_on(m, side, {0, 100000000, 0}, held);
+        EXPECT_EQ(std::abs(c.dspin.z), 1000);
+    }
+}
