@@ -1210,7 +1210,8 @@ namespace {
 /// (a launched craft is not steered), and what the first frames' way is, in the tug's frame.
 struct launch_flight {
     double off_nose_degrees = 0;
-    std::array<double, 3> first_way{}; ///< the craft's velocity less the tug's, tug's frame, frame 19
+    std::array<double, 3>
+        first_way{}; ///< the craft's velocity less the tug's, tug's frame, frame 19
 };
 
 launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving = true) {
@@ -1218,8 +1219,8 @@ launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving 
     turn_body(world, 0, 0x2000, 0x0800, 0);
     world.bodies[0].speed = 0;
     world.bodies[0].spin = {};
-    world.bodies[0].drift = moving ? games::combat::wide::vec{1000, -2000, 3000}
-                                   : games::combat::wide::vec{};
+    world.bodies[0].drift =
+        moving ? games::combat::wide::vec{1000, -2000, 3000} : games::combat::wide::vec{};
     const auto way = world.velocity_of(world.bodies[0]);
     const int made = world.launch_missile(kind, -1);
     EXPECT_GE(made, 2);
@@ -1236,10 +1237,10 @@ launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving 
     for (int f = 0; f < frames; ++f) {
         if (f == 19) {
             const auto v = relative();
-            const auto in_tug = games::combat::wide::unrotate(
-                world.bodies[0].facing, {static_cast<std::int64_t>(v[0]),
-                                         static_cast<std::int64_t>(v[1]),
-                                         static_cast<std::int64_t>(v[2])});
+            const auto in_tug = games::combat::wide::unrotate(world.bodies[0].facing,
+                                                              {static_cast<std::int64_t>(v[0]),
+                                                               static_cast<std::int64_t>(v[1]),
+                                                               static_cast<std::int64_t>(v[2])});
             out.first_way = {static_cast<double>(in_tug.x), static_cast<double>(in_tug.y),
                              static_cast<double>(in_tug.z)};
         }
@@ -1249,8 +1250,9 @@ launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving 
     const std::array<double, 3> nose{craft.facing[1] / 1073741824.0, craft.facing[4] / 1073741824.0,
                                      craft.facing[7] / 1073741824.0};
     const double dot = v[0] * nose[0] + v[1] * nose[1] + v[2] * nose[2];
-    const double cross = std::hypot(v[1] * nose[2] - v[2] * nose[1], v[2] * nose[0] - v[0] * nose[2],
-                                    v[0] * nose[1] - v[1] * nose[0]);
+    const double cross =
+        std::hypot(v[1] * nose[2] - v[2] * nose[1], v[2] * nose[0] - v[0] * nose[2],
+                   v[0] * nose[1] - v[1] * nose[0]);
     out.off_nose_degrees = dot <= 0 ? 180 : std::atan2(cross, dot) * 180 / std::acos(-1.0);
     world.remove(made);
     return out;

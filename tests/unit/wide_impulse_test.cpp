@@ -492,7 +492,8 @@ TEST(wide_impulse, a_craft_pushed_out_of_its_bay_does_not_steer_until_the_push_i
     EXPECT_NE(a.at(m).heading16(), heading);
 }
 
-TEST(wide_impulse, a_pushed_craft_takes_its_push_back_in_equal_steps_and_the_tug_feels_nothing_more) {
+TEST(wide_impulse,
+     a_pushed_craft_takes_its_push_back_in_equal_steps_and_the_tug_feels_nothing_more) {
     auto n = base_numbers();
     n.shots_inherit_velocity = 1;
     n.recoil_fraction = 1000;
