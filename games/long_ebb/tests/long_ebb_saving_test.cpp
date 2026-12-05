@@ -339,6 +339,40 @@ TEST(long_ebb_saving, a_load_from_the_chart_over_the_cockpit_leaves_no_old_cockp
     }
 }
 
+// (Not about saving: the pause menu's pages are reached here with the helpers above.)
+TEST(long_ebb_saving, the_fight_keys_page_offers_the_attitude_hold_where_the_pack_has_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_keys_page");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Keys"));
+    ASSERT_TRUE(choose(game, "Fight"));
+    ASSERT_NE(menu_of(game), nullptr);
+    bool found = false;
+    for (const auto& item : menu_of(game)->items())
+        found = found || item.label.find("spin hold") != std::string::npos;
+    EXPECT_TRUE(found) << "the pack's fights have a hold, and its key is listed";
+}
+
+TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_hold_words");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    with_alt(game, "key:h");
+    EXPECT_EQ(cockpit->banner(), "Spin hold off.");
+    with_alt(game, "key:h");
+    EXPECT_EQ(cockpit->banner(), "Spin hold on.");
+}
+
 TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_drive");

@@ -356,6 +356,9 @@ TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_change
     auto* keys = dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top());
     ASSERT_NE(keys, nullptr);
     ASSERT_NE(keys, groups);
+    // (The attitude hold's key does nothing in the original's fights, and is not offered.)
+    for (const auto& item : keys->items())
+        EXPECT_EQ(item.label.find("spin hold"), std::string::npos) << item.label;
     const auto fire = [] {
         const auto& table = games::ui::binding_table();
         int at = 0;

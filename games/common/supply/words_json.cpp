@@ -30,8 +30,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_hal
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(hail_lines, closing, passing)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
-                                   frame_rate, probe_launched, probe_no_reply, hails, former_name,
-                                   new_name, salvage)
+                                   frame_rate, probe_launched, probe_no_reply, hold_on, hold_off,
+                                   hails, former_name, new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
                                    reclaimed_colony, given_in_talks, second_cluster, third_cluster,

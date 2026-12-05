@@ -632,6 +632,7 @@ private:
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
+    std::string hold_on_text_, hold_off_text_;              ///< the attitude hold key's lines
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or

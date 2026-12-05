@@ -804,6 +804,9 @@ public:
         /// layout's own); read only where the layout lets it be chosen.
         std::shared_ptr<int> field_of_view;
         std::string detail_text;
+        /// What the attitude hold key says when it switches the hold on and off (empty: "Attitude
+        /// hold on" and "Attitude hold off").
+        std::string hold_on, hold_off;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {

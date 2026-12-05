@@ -20,6 +20,8 @@
   "pod_needs_home": "The pod has nowhere to go.",
   "probe_launched": "Hail buoy away.",
   "probe_no_reply": "No reply to the hail buoy.",
+  "hold_on": "Spin hold on.",
+  "hold_off": "Spin hold off.",
   "hails": {
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press a key to hail them.",

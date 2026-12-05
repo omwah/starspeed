@@ -80,6 +80,12 @@
     "probe_no_reply": {
       "type": "string"
     },
+    "hold_on": {
+      "type": "string"
+    },
+    "hold_off": {
+      "type": "string"
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

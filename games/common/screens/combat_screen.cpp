@@ -1332,7 +1332,10 @@ screen_action combat_screen::step(screen_context& ctx) {
             if (const auto* const wide = sim_->wide();
                 wide && wide->world_ref().numbers().hold_torque > 0) {
                 hold_on_ = !hold_on_;
-                banner_ = hold_on_ ? "Attitude hold on" : "Attitude hold off";
+                const auto& words = hold_on_ ? assets_.hold_on : assets_.hold_off;
+                banner_ = !words.empty() ? words
+                          : hold_on_     ? "Attitude hold on"
+                                         : "Attitude hold off";
                 banner_clock_ = 3 * 15;
             }
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)

@@ -401,6 +401,8 @@ void campaign::load_ship_assets() {
     frame_rate_text_ = fight.frame_rate;
     probe_launched_text_ = fight.probe_launched;
     probe_no_reply_text_ = fight.probe_no_reply;
+    hold_on_text_ = fight.hold_on;
+    hold_off_text_ = fight.hold_off;
     const auto& screen_words = content_->screens();
     menu_words_ = screen_words.menus.cockpit;
     word_pages_ = screen_words.menus.pages;
