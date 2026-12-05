@@ -330,3 +330,23 @@ TEST(wide_gravity, the_product_and_quotient_are_worked_out_in_128_bits_and_cut_a
               ~std::uint64_t{0}) << "(cut: the quotient is about 2^65)";
     EXPECT_EQ(wide::mul_div(~std::uint64_t{0}, 3, 3), ~std::uint64_t{0});
 }
+
+TEST(wide_gravity, the_share_of_a_pull_in_64_bits_is_what_the_128_bit_product_gives) {
+    // (A component of a pull: the unit vector's part, at most 2^30, times a pull of at most 2^32,
+    // over 2^30; the product is below 2^62.)
+    std::uint64_t state = 12345;
+    const auto next = [&state] {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        return state >> 11;
+    };
+    const std::uint64_t most_n = std::uint64_t{1} << 30, most_pull = std::uint64_t{1} << 32;
+    const std::uint64_t n_edges[] = {0, 1, 2, most_n - 1, most_n};
+    const std::uint64_t pull_edges[] = {0, 1, 2, most_pull - 1, most_pull};
+    for (const auto n : n_edges)
+        for (const auto pull : pull_edges)
+            EXPECT_EQ(wide::mul_shr30(n, pull), wide::mul_div(n, pull, most_n)) << n << " " << pull;
+    for (int i = 0; i < 20000; ++i) {
+        const std::uint64_t n = next() % (most_n + 1), pull = next() % (most_pull + 1);
+        ASSERT_EQ(wide::mul_shr30(n, pull), wide::mul_div(n, pull, most_n)) << n << " " << pull;
+    }
+}

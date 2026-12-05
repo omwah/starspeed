@@ -63,6 +63,12 @@ std::int64_t mul30(std::int64_t a, std::int64_t b);
 /// that does not fit in 64 bits is cut to UINT64_MAX.
 std::uint64_t mul_div(std::uint64_t a, std::uint64_t b, std::uint64_t c);
 
+/// `a * b / 2^30` rounded down for `a` up to 2^30 and `b` up to 2^32 (a unit vector's part times a
+/// pull): the product is below 2^62, so this is `mul_div(a, b, 2^30)` in plain 64 bits.
+inline std::uint64_t mul_shr30(std::uint64_t a, std::uint64_t b) {
+    return (a * b) >> 30;
+}
+
 /// The length of `v`, rounded down: the square root of the sum of its squares, exact for components
 /// within +-2^31 and good to a part in 2^31 beyond (the components are shifted down to fit, and the
 /// result back up). A length that does not fit (components of about 2^62 / sqrt(3) and more, when

@@ -22,8 +22,8 @@
 /// and the quotient by `r` is then at least 2^47, far above `pull_cap` (2^32 sub units, 65536 fine
 /// units a frame a frame), so a cut quotient is held to the cap as the true value would be. The
 /// components of a pull are the unit vector's (Q30, at most 2^30) times the pull over 2^30, below
-/// 2^32 each; at most 80 pulls are added (16 bodies of scenery and 64 of the table): below 2^39 in
-/// a signed 64-bit number. The part of the velocity below a fine unit is kept in the same unit
+/// 2^32 each (the product is below 2^62, worked out in 64 bits by `mul_shr30`); at most 80 pulls
+/// are added (16 bodies of scenery and 64 of the table): below 2^39 in a signed 64-bit number. The part of the velocity below a fine unit is kept in the same unit
 /// (`drift_frac`, 0 to 65535); what rounds off is whole fine units a frame, added to the drift
 /// held to what 32 bits take.
 namespace starspeed::games::combat::wide {
@@ -116,9 +116,9 @@ void wide_world::pull_by_gravity() {
             // (The direction from the sizes alone, then the signs: the pair's two ends are exact
             // opposites.)
             const vec n = unit30({static_cast<i64>(ax), static_cast<i64>(ay), static_cast<i64>(az)});
-            sum.x += (d.x < 0 ? -1 : 1) * static_cast<i64>(mul_div(static_cast<u64>(n.x), pull, one));
-            sum.y += (d.y < 0 ? -1 : 1) * static_cast<i64>(mul_div(static_cast<u64>(n.y), pull, one));
-            sum.z += (d.z < 0 ? -1 : 1) * static_cast<i64>(mul_div(static_cast<u64>(n.z), pull, one));
+            sum.x += (d.x < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.x), pull));
+            sum.y += (d.y < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.y), pull));
+            sum.z += (d.z < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.z), pull));
         }
         const auto apply = [](std::int32_t& velocity, std::int32_t& part, i64 pull) {
             const i64 total = static_cast<i64>(part) + pull;
