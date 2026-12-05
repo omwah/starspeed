@@ -405,7 +405,7 @@ private:
     contact_numbers contact_numbers_of() const;
     bool may_touch(int a, int b) const;
     void bump(int a, int b, const overlap& o);
-    void bump_extra(int a, int b, const overlap& o, const manifold& points);
+    int bump_extra(int a, int b, const overlap& o, const manifold& points);
     // Shots, blasts and recoil (`wide_impulse.cpp`).
     void push_body(int index, const vec& point, const vec64& impulse);
     std::int64_t shot_mass_milli(const body& shot) const;

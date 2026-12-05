@@ -1133,7 +1133,7 @@ int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mas
     return static_cast<int>(clamp64(points, 0, n.damage_cap));
 }
 
-int ram_damage_lost(const response& r, const contact_numbers& n) {
+int ram_damage_lost(const response& r, const contact_numbers& n, int applied_restitution) {
     if (r.closing < n.damage_floor_speed || r.closing <= 0 || r.normal_impulse <= 0 ||
         n.damage_cap <= 0)
         return 0;
@@ -1141,12 +1141,22 @@ int ram_damage_lost(const response& r, const contact_numbers& n) {
     const i64 ref = clamp64(n.damage_ref, 0, i64{1} << 15);
     const i64 ref_speed = clamp64(n.damage_ref_speed, 1, i64{1} << 24);
     const i64 ref_mass = clamp64(n.damage_ref_mass, 1, 65535);
+    const i64 applied = applied_restitution < 0 ? e : clamp64(applied_restitution, 0, 1000);
     // (1 - e) * J * c / 2 over (1 - e^2) * M * v^2 / 2 is J * c / ((1 + e) * M * v^2). For a
     // centred head-on bump J is (1 + e) * mu * c, which then costs `ref` times (mu / M) *
     // (c / v)^2, as `ram_damage` does. The impulse is divided by the mass first so that no product
-    // passes 2^71 (each step is in 128 bits).
-    const i64 per_mass = mul_div_wide(clamp64(r.normal_impulse, 0, i64{1} << 48), ref * 1000,
-                                      {0, static_cast<std::uint64_t>((1000 + e) * ref_mass)});
+    // passes 2^71 (each step is in 128 bits). An impulse applied at another restitution (the
+    // further points of a patch, at 0) takes out (1 - applied) * J * c / 2 against the same
+    // reference.
+    const i64 impulse = clamp64(r.normal_impulse, 0, i64{1} << 48);
+    i64 per_mass = 0;
+    if (applied == e) {
+        per_mass = mul_div_wide(impulse, ref * 1000,
+                                {0, static_cast<std::uint64_t>((1000 + e) * ref_mass)});
+    } else if (e < 1000) {
+        per_mass = mul_div_wide(impulse, ref * (1000 - applied) * 1000,
+                                {0, static_cast<std::uint64_t>((1000000 - e * e) * ref_mass)});
+    }
     const i64 points = mul_div_wide(clamp64(per_mass, 0, i64{1} << 40), r.closing,
                                     {0, static_cast<std::uint64_t>(ref_speed * ref_speed)});
     return static_cast<int>(clamp64(points, 0, n.damage_cap));

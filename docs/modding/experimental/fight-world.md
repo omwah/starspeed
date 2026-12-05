@@ -523,4 +523,4 @@ ram (the reduced mass `damage_ref_mass` at `damage_ref_speed`) takes out, `(1 - 
 damage_ref_speed^2 / 2`. `damage_ref` is still what the reference costs, `damage_cap` and `damage_floor_speed` hold, and
 a head-on ram of two bodies through their centres costs what it does by speed and reduced mass (to a point of rounding). A ram that turns a
 body (with `rigid_contacts` part of the closing goes into the spin, and the effective mass of the contact is less than the
-reduced mass) or strikes slanted takes out less, and costs less.
+reduced mass) or strikes slanted takes out less, and costs less. With `contact_points` above 1 the energy is what all the points' impulses take out together (the further points' at restitution 0, `J * closing / 2` each), so a body slapped flat onto another costs what it took out, not only what the first point did.

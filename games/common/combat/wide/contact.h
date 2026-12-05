@@ -249,7 +249,10 @@ int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mas
 /// `ram_damage` says; a ram that turns the bodies (rigid bumps: the effective mass is less than the
 /// reduced mass) or strikes at a slant costs what energy it really took out. 0 below
 /// `damage_floor_speed` and for a pair that was not closing; at most `damage_cap`.
-int ram_damage_lost(const response& r, const contact_numbers& n);
+///
+/// `applied_restitution` (-1: the pack's) is the restitution the impulse `r` was worked out at: the
+/// energy it took out is `(1 - applied) * normal_impulse * closing / 2` against the same reference.
+int ram_damage_lost(const response& r, const contact_numbers& n, int applied_restitution = -1);
 
 /// What an impulse does to one body: the change of velocity (world) and of spin (the body's axes,
 /// as `response::dspin_a` is), each axis of the spin held to `n.spin_cap` (0: no spin).

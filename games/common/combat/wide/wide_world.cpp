@@ -826,8 +826,11 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     drifted(b, r.dv_b);
     spun(a, r.dspin_a);
     spun(b, r.dspin_b);
+    // (What the further points of a patch cost, in damage points: the energy their impulses take
+    // out.)
+    int extra_damage = 0;
     if (points.count > 1)
-        bump_extra(ia, ib, o, points);
+        extra_damage = bump_extra(ia, ib, o, points);
     a.at = held_in_world(plus(widen(a.at), widen(r.push_a)));
     b.at = held_in_world(plus(widen(b.at), widen(r.push_b)));
     if (r.impulse <= 0 && !r.scrape)
@@ -855,8 +858,9 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
             announce = true;
         }
         if (!found->costly) {
-            const int dmg =
-                n.damage_energy ? ram_damage_lost(r, n) : ram_damage(r.closing, mass_a, mass_b, n);
+            const int dmg = n.damage_energy ? std::min(ram_damage_lost(r, n) + extra_damage,
+                                                       std::max(0, n.damage_cap))
+                                            : ram_damage(r.closing, mass_a, mass_b, n);
             if (dmg > 0) {
                 found->costly = true;
                 found->left = std::max(1, numbers_.bump_rest_frames);
@@ -935,16 +939,20 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
 /// `bump` has dealt with), each an impulse of its own with the velocities and spins the earlier
 /// ones left, in three rounds over all the points (the first point comes again from the second
 /// round). They restore nothing (the restitution is 0): a point that is still closing is stopped,
-/// one that is parting is left, so that a pair never gains energy from them. No push, damage or
-/// sound: those are the first point's.
-void wide_world::bump_extra(int ia, int ib, const overlap& o, const manifold& points) {
+/// one that is parting is left, so that a pair never gains energy from them. No push or sound:
+/// those are the first point's. The damage points of the energy their impulses take out (with
+/// `damage_by_energy`, else 0) are given back for the bump to add to the first point's, so that a
+/// ram that lands on a patch costs what all its impulses took out, not only the first's.
+int wide_world::bump_extra(int ia, int ib, const overlap& o, const manifold& points) {
     auto& a = bodies[static_cast<std::size_t>(ia)];
     auto& b = bodies[static_cast<std::size_t>(ib)];
-    auto n = contact_numbers_of();
+    const auto pack = contact_numbers_of();
+    auto n = pack;
     n.restitution = 0;
     const i32 fine_per_speed = to_fine_speed(1);
     const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
     const i64 cap = static_cast<i64>(n.spin_cap);
+    i64 damage = 0;
     const auto motion_for = [&](const body& x, int index, i32 mass) {
         auto m = motion_of(x, shape_of_body(index), mass, fine_per_speed);
         if (static_cast<std::size_t>(index) < plans_.size()) {
@@ -978,11 +986,14 @@ void wide_world::bump_extra(int ia, int ib, const overlap& o, const manifold& po
             // into a spin.)
             if (r.impulse <= 0 || r.closing < fine_per_speed / 2)
                 continue;
+            if (n.damage_energy)
+                damage += ram_damage_lost(r, pack, 0);
             drifted(a, r.dv_a);
             drifted(b, r.dv_b);
             spun(a, r.dspin_a);
             spun(b, r.dspin_b);
         }
+    return static_cast<int>(std::min<i64>(damage, std::max(0, n.damage_cap)));
 }
 
 /// The debris the frame's bumps threw off: each piece is a spark (a body of state 0x8001 in the

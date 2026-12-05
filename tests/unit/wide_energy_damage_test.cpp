@@ -145,3 +145,62 @@ TEST(wide_energy_damage, energy_damage_keeps_the_floor_the_cap_and_a_pair_that_i
     const auto rl = wide::resolve(capless.o, capless.a, capless.b, capless.n);
     EXPECT_EQ(wide::ram_damage_lost(rl, capless.n), 0);
 }
+
+TEST(wide_energy_damage, the_further_points_of_a_patch_cost_what_their_impulses_took_out) {
+    // A plate that lands flat on another with two points of contact, one each side of its middle,
+    // the pack's restitution at the first and none at the second (as a bump with a patch does):
+    // the first impulse alone turns the plate and costs little, and the second stops what still
+    // closes. The damage counted over both is the energy the two took out together, from the
+    // velocities and spins before and after, against the reference ram's.
+    for (const int offset : {120, 250}) {
+        ram_case first(true, 900, 1700, 330 * 32, offset);
+        first.n.friction = 0;
+        const auto r1 = wide::resolve(first.o, first.a, first.b, first.n);
+        ASSERT_GT(r1.closing, 0);
+        // The pair as the first impulse leaves it, then the second point on the far side.
+        ram_case second = first;
+        second.a.velocity = {first.a.velocity.x + r1.dv_a.x, first.a.velocity.y + r1.dv_a.y,
+                             first.a.velocity.z + r1.dv_a.z};
+        second.b.velocity = {first.b.velocity.x + r1.dv_b.x, first.b.velocity.y + r1.dv_b.y,
+                             first.b.velocity.z + r1.dv_b.z};
+        second.a.spin = {first.a.spin.x + r1.dspin_a.x, first.a.spin.y + r1.dspin_a.y,
+                         first.a.spin.z + r1.dspin_a.z};
+        second.b.spin = {first.b.spin.x + r1.dspin_b.x, first.b.spin.y + r1.dspin_b.y,
+                         first.b.spin.z + r1.dspin_b.z};
+        second.o.point = {-offset * 256, -200 * 256, 0};
+        auto at_rest = second.n;
+        at_rest.restitution = 0;
+        const auto r2 = wide::resolve(second.o, second.a, second.b, at_rest);
+        ASSERT_GT(r2.impulse, 0) << "the far point is still closing after the first impulse";
+        // Both together as one response, against the pair as it was before the first.
+        wide::response both;
+        const auto add = [](wide::vec x, wide::vec y) {
+            return wide::vec{x.x + y.x, x.y + y.y, x.z + y.z};
+        };
+        both.dv_a = add(r1.dv_a, r2.dv_a), both.dv_b = add(r1.dv_b, r2.dv_b);
+        both.dspin_a = add(r1.dspin_a, r2.dspin_a), both.dspin_b = add(r1.dspin_b, r2.dspin_b);
+        const real lost = first.lost(both);
+        const real e = 0.3L;
+        const real ref_energy = 0.5L * (1 - e * e) * 441 * (330.0L * 32) * (330.0L * 32);
+        const real expect = 80 * lost / ref_energy;
+        const int only_first = wide::ram_damage_lost(r1, first.n);
+        const int together = only_first + wide::ram_damage_lost(r2, first.n, 0);
+        // (A second impulse that takes out next to nothing, below the floor, adds nothing.)
+        EXPECT_GE(together, only_first) << "offset " << offset;
+        if (offset > 200)
+            EXPECT_GT(together, only_first) << "the far point took energy out too";
+        EXPECT_NEAR(static_cast<double>(together),
+                    std::min<double>(static_cast<double>(expect), 120),
+                    std::max(1.5, static_cast<double>(expect) * 0.04))
+            << "offset " << offset;
+    }
+}
+
+TEST(wide_energy_damage, an_impulse_at_the_packs_own_restitution_costs_what_it_always_did) {
+    ram_case c(true, 900, 1700, 330 * 32, 90);
+    const auto r = wide::resolve(c.o, c.a, c.b, c.n);
+    EXPECT_EQ(wide::ram_damage_lost(r, c.n, c.n.restitution), wide::ram_damage_lost(r, c.n));
+    EXPECT_EQ(wide::ram_damage_lost(r, c.n, -1), wide::ram_damage_lost(r, c.n));
+    // (One that took out nothing costs nothing: at 1000 nothing is lost.)
+    EXPECT_EQ(wide::ram_damage_lost(r, c.n, 1000), 0);
+}
