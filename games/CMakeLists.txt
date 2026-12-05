@@ -228,7 +228,7 @@ target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
-add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)
+add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/wide_gravity.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)
 add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
 target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)

@@ -694,6 +694,10 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"blast_impulse", &fight_world::blast_impulse, 0, 100000},
         {"blast_radius", &fight_world::blast_radius, 0, 32767},
         {"damage_by_energy", &fight_world::damage_by_energy, 0, 1},
+        {"gravity_constant", &fight_world::gravity_constant, 0, 1000000},
+        {"gravity_feel", &fight_world::gravity_feel, 0, 7},
+        {"gravity_reach", &fight_world::gravity_reach, 0, 8388607},
+        {"gravity_between", &fight_world::gravity_between, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

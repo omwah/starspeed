@@ -43,6 +43,10 @@ struct body {
     /// the gyroscopic terms keep so that a spin precesses without rounding away; 0 in every fight
     /// without them.
     vec spin_frac;
+    /// The part of the velocity below a fine unit a frame that gravity has added, in 2^-16 of one
+    /// (0 to 65535 on each axis, world axes), so that a pull far below a fine unit a frame adds up
+    /// instead of rounding away; 0 in every fight without gravity.
+    vec drift_frac;
     /// The boxes of the body's model that it has lost (bit `i` for box `i` of the model's list;
     /// see `wide_world::lose_part`). 0: it has them all.
     std::uint64_t parts_lost = 0;

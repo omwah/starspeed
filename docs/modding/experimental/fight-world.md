@@ -89,6 +89,10 @@ Rigid bumps (see "Rigid bumps" below):
 | `blast_impulse` | a destroyed body pushes the bodies near it away: at its middle its mass times this many thousandths of a speed unit. Needs `blast_radius`. 0: none | 0 to 100000 | 0 |
 | `blast_radius` | the reach of that push, in whole units | 0 to 32767 | 0 |
 | `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Shots, blasts and recoil"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
+| `gravity_constant` | the constant of gravity in thousandths, in whole units, mass units and frames (see "Gravity"): a body pulls another by `constant / 1000 * mass / distance^2`. 0: no gravity | 0 to 1000000 | 0 |
+| `gravity_feel` | with `gravity_constant`: which bodies feel the pull, the bits added: 1 ships (the player's too), 2 craft, 4 shots | 0 to 7 | 3 |
+| `gravity_reach` | with `gravity_constant`: the farthest a pull reaches, in whole units. 0: no limit | 0 to 8388607 | 0 |
+| `gravity_between` | with `gravity_constant`: 1: the bodies that feel the pull pull each other too, by their mass. 0: only the scenery pulls | 0 to 1 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 | `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
@@ -524,3 +528,28 @@ damage_ref_speed^2 / 2`. `damage_ref` is still what the reference costs, `damage
 a head-on ram of two bodies through their centres costs what it does by speed and reduced mass (to a point of rounding). A ram that turns a
 body (with `rigid_contacts` part of the closing goes into the spin, and the effective mass of the contact is less than the
 reduced mass) or strikes slanted takes out less, and costs less. With `contact_points` above 1 the energy is what all the points' impulses take out together (the further points' at restitution 0, `J * closing / 2` each), so a body slapped flat onto another costs what it took out, not only what the first point did.
+
+## Gravity
+
+With `gravity_constant` above 0 a body of scenery that has a mass pulls the ships, craft and (with `gravity_feel` 4)
+shots of the fight toward its middle, by Newton's law: a mass `m` pulls a body `r` units away by
+`gravity_constant / 1000 * m / r^2` units a frame, each frame, in the line between them. The mass of a body of scenery
+is given where the game places it (the pack's `scenery`; a body with no mass pulls nothing); with `gravity_between` 1
+the ships and craft (and shots, if they feel it) pull each other too, each by its mass as the fight weighs it (`mass_of`:
+`player_mass` for the player's ship, else the hull or the mass the body has), and the two of a pair take exactly
+opposite changes of velocity for equal masses. A body of scenery is never pulled and never moves.
+
+The pull is worked out from the places at the start of a frame, added to each body's velocity (its `drift`) before
+the frame's motion, in the order of the table, so the result does not depend on how the bodies are visited. A real
+pull at a real distance is far below one fine unit (1/256 of a unit) of velocity a frame, so each body keeps the part
+of its velocity below a fine unit (in 2^-16 of one, on each axis) and the pulls add up until they make whole fine units;
+that part is in the fight's hash once it is not 0 on any axis, so a fight without gravity hashes as it did. A body whose
+drift the pack's drift decay or thrust cancelling takes off each frame loses what gravity gave it in the same way as it
+loses any drift; a ship that coasts keeps it.
+
+Inside a body's own radius `R` (a body of scenery's `radius`, a ship's) the pull falls in proportion to the distance
+(`m * r / R^3`, as inside a ball of even density), so it never grows without end where bodies overlap, and it is 0 at the
+body's middle. A pull is held to 65536 fine units a frame, each frame; with `gravity_reach` a body farther than that many
+units from another does not feel it, which bounds the work of a crowded fight (the work is the number of pulling bodies
+times the number of bodies that feel it, at most 80 times 64). The arithmetic is whole numbers throughout; the bounds are
+in `games/common/combat/wide/wide_gravity.cpp`.

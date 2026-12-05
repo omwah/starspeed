@@ -150,6 +150,27 @@ angle atan2_turn(std::int64_t y, std::int64_t x) {
     return 0u - inside;
 }
 
+std::uint64_t mul_div(std::uint64_t a, std::uint64_t b, std::uint64_t c) {
+    constexpr std::uint64_t low = 0xFFFFFFFFull;
+    const std::uint64_t a0 = a & low, a1 = a >> 32, b0 = b & low, b1 = b >> 32;
+    const std::uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const std::uint64_t mid = (p00 >> 32) + (p01 & low) + (p10 & low);
+    const std::uint64_t lo = (p00 & low) | (mid << 32);
+    const std::uint64_t hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+    // (Schoolbook division a bit at a time: the remainder stays below `c`, so it is below 2^63
+    // and doubling it cannot wrap.)
+    std::uint64_t q_hi = 0, q_lo = 0, r = 0;
+    for (int i = 127; i >= 0; --i) {
+        const std::uint64_t bit = i >= 64 ? (hi >> (i - 64)) & 1 : (lo >> i) & 1;
+        r = (r << 1) | bit;
+        if (r >= c) {
+            r -= c;
+            (i >= 64 ? q_hi : q_lo) |= std::uint64_t{1} << (i & 63);
+        }
+    }
+    return q_hi != 0 ? ~std::uint64_t{0} : q_lo;
+}
+
 std::int64_t mul30(std::int64_t a, std::int64_t b) {
     constexpr std::uint64_t half = std::uint64_t{1} << 29, low = 0xFFFFFFFFull;
     const std::uint64_t ua = magnitude(a), ub = magnitude(b);

@@ -214,6 +214,28 @@ struct fight_world {
     /// 0: damage by the closing speed squared and the reduced mass.
     int damage_by_energy = 0;
 
+    // Gravity: bodies pull each other and the scenery pulls them, by Newton's law (all off by
+    // default: nothing pulls, and a fight is as it was).
+    /// The constant of gravity in thousandths, in whole units, mass units and frames: a body of
+    /// mass `m` pulls another at a distance of `r` units by `gravity_constant / 1000 * m / r^2`
+    /// units a frame, each frame, toward it (the acceleration) (inside the body's own radius `R` the pull falls in
+    /// proportion to the distance, `m * r / R^3`, as inside a ball of even density, so that it never
+    /// grows without end). The pull is a tiny part of a fine unit a frame, so a body keeps the part
+    /// of its velocity below a fine unit (`body::drift_frac`) and the pulls add up instead of
+    /// rounding away. The scenery pulls by the `mass` it is given (`scenery_spec::mass`, mass units
+    /// up to 2^31 - 1; a body of scenery is pulled by nothing and never moves); a body of the fight
+    /// pulls by its mass (`mass_of`) where `gravity_between` is 1. 0: no gravity.
+    int gravity_constant = 0;
+    /// With `gravity_constant`: which bodies feel the pull, the bits added: 1 ships (the player's
+    /// too), 2 craft, 4 shots. 3, ships and craft, by default.
+    int gravity_feel = 3;
+    /// With `gravity_constant`: the farthest a pull reaches, whole units; a body farther from
+    /// another than this does not feel it, which bounds the work of a crowded fight. 0: no limit.
+    int gravity_reach = 0;
+    /// With `gravity_constant`: 1: the bodies that feel the pull pull one another too (each by its
+    /// mass; the two take equal and opposite momentum from each other). 0: only the scenery pulls.
+    int gravity_between = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

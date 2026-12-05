@@ -59,6 +59,10 @@ angle atan2_turn(std::int64_t y, std::int64_t x);
 /// larger result is cut to +-INT64_MAX.
 std::int64_t mul30(std::int64_t a, std::int64_t b);
 
+/// `a * b / c` rounded down, the product worked out in 128 bits. `c` from 1 to 2^63 - 1; a result
+/// that does not fit in 64 bits is cut to UINT64_MAX.
+std::uint64_t mul_div(std::uint64_t a, std::uint64_t b, std::uint64_t c);
+
 /// The length of `v`, rounded down: the square root of the sum of its squares, exact for components
 /// within +-2^31 and good to a part in 2^31 beyond (the components are shifted down to fit, and the
 /// result back up). A length that does not fit (components of about 2^62 / sqrt(3) and more, when

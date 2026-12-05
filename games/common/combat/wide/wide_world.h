@@ -100,6 +100,9 @@ struct scenery_spec {
     mat facing = identity(); ///< its attitude: the model's right, nose and up in the world
     angle turn = 0;          ///< its turn about its own up in a frame (2^32 to the turn)
     bool solid = true;       ///< ships and craft are kept out of its sphere
+    /// What it weighs for the pull of gravity (`gravity_constant`), mass units; 0: it pulls
+    /// nothing. Scenery is never pulled.
+    std::int32_t mass = 0;
 };
 
 /// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
@@ -419,6 +422,8 @@ private:
     void thrust_player();
     void turn_scenery();
     void keep_out_of_scenery();
+    void pull_by_gravity(); // (`wide_gravity.cpp`)
+    bool feels_gravity(const body& o) const;
 
     int scenery_ = 0;
     environment env_;
@@ -450,6 +455,7 @@ private:
     };
     std::vector<spray> spray_;
     std::vector<std::int32_t> ram_damage_;
+    std::vector<std::int32_t> pulls_; ///< the sources of a frame's gravity (a frame's buffer)
     mutable std::map<std::pair<std::uint64_t, std::uint64_t>, shape> shapes_;
 };
 

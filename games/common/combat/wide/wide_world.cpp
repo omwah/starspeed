@@ -305,6 +305,7 @@ int wide_world::add_scenery(const scenery_spec& spec) {
     o.radius = spec.radius;
     o.kind = spec.solid ? 1 : 0;
     o.spin = {0, 0, static_cast<i32>(spec.turn)};
+    o.mass = std::max(spec.mass, 0);
     ++scenery_;
     return n;
 }
@@ -1147,6 +1148,8 @@ void wide_world::move_all() {
     }
     if (scenery_ > 0)
         turn_scenery();
+    if (numbers_.gravity_constant > 0)
+        pull_by_gravity();
 
     // 1. What each body is asked to do this frame.
     for (int i = 0; i < count; ++i) {
@@ -2170,6 +2173,9 @@ std::uint64_t wide_world::hash() const {
             add(h, o.spin_frac);
         if (o.parts_lost != 0)
             add(h, static_cast<std::int64_t>(o.parts_lost));
+        // (The same for the part of the velocity gravity keeps below a fine unit.)
+        if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0)
+            add(h, o.drift_frac);
         add(h, o.spin), add(h, o.speed), add(h, o.top_speed), add(h, o.want_speed), add(h, o.accel);
         add(h, o.step), add(h, o.want_yaw), add(h, o.want_pitch), add(h, o.turn_rate);
         add(h, o.bank_gain), add(h, o.bank_limit), add(h, o.bank);
