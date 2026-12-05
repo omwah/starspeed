@@ -183,6 +183,14 @@ struct fight_world {
     /// share of mass and its centre of mass and its radii of gyration follow the boxes that are
     /// left. 0: every box weighs its volume, and a body keeps all its boxes.
     int part_mass = 0;
+    /// 1: a ram costs damage by the energy its bump takes out of the two bodies (what the normal
+    /// impulse of the bump takes out along the normal: `(1 - e) * J * closing / 2` for the
+    /// impulse `J`), against the energy the reference ram (`damage_ref_mass` at
+    /// `damage_ref_speed`) takes out, so that `damage_ref` is still what the reference costs and
+    /// a head-on ram through the centres costs as before; a ram that turns a body (`rigid_contacts`
+    /// puts some of the closing into its spin) or strikes slanted costs less, for it took less out.
+    /// 0: damage by the closing speed squared and the reduced mass.
+    int damage_by_energy = 0;
 
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;

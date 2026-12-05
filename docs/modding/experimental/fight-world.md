@@ -83,6 +83,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
+| `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Damage by energy"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 | `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
@@ -488,3 +489,13 @@ inside it is put on the surface along the line from its middle and loses the dri
 it slides along the surface and is never stopped dead or caught. The nose speed is not touched. Shots pass through
 scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
 hash of a fight gains words only while bodies exist.
+
+## Damage by energy
+
+With `damage_by_energy` 1 a ram costs by the kinetic energy its bump takes out of the two bodies along the normal,
+`(1 - e) * J * closing / 2` for the normal impulse `J` and the restitution `e`, against the energy that the reference
+ram (the reduced mass `damage_ref_mass` at `damage_ref_speed`) takes out, `(1 - e^2) * damage_ref_mass *
+damage_ref_speed^2 / 2`. `damage_ref` is still what the reference costs, `damage_cap` and `damage_floor_speed` hold, and
+a head-on ram of two bodies through their centres costs what it does by speed and reduced mass (to a point of rounding). A ram that turns a
+body (with `rigid_contacts` part of the closing goes into the spin, and the effective mass of the contact is less than the
+reduced mass) or strikes slanted takes out less, and costs less.

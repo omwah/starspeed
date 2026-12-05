@@ -1014,6 +1014,7 @@ void rigid_bump(response& out, const overlap& o, const motion& a, const motion& 
         }
     }
     out.impulse = length(r.j);
+    out.normal_impulse = r.j_normal;
     out.dv_a = narrow({round_div(r.j.x, ma), round_div(r.j.y, ma), round_div(r.j.z, ma)});
     out.dv_b = narrow({-round_div(r.j.x, mb), -round_div(r.j.y, mb), -round_div(r.j.z, mb)});
     if (turns) {
@@ -1082,6 +1083,7 @@ response resolve(const overlap& o, const motion& a, const motion& b, const conta
     const vec64 jn = along(nv, j_normal), js = along(slide_dir, j_slide);
     const vec64 j{jn.x - js.x, jn.y - js.y, jn.z - js.z};
     out.impulse = length(j);
+    out.normal_impulse = j_normal;
     out.dv_a = narrow({round_div(j.x, ma), round_div(j.y, ma), round_div(j.z, ma)});
     out.dv_b = narrow({-round_div(j.x, mb), -round_div(j.y, mb), -round_div(j.z, mb)});
 
@@ -1128,6 +1130,25 @@ int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mas
     const i64 ref = clamp64(n.damage_ref, 0, i64{1} << 15);
     const i64 den = (i64{1} << 20) * std::max<i64>(n.damage_ref_mass, 1);
     const i64 points = round_div(ref * ratio * ratio * reduced, den);
+    return static_cast<int>(clamp64(points, 0, n.damage_cap));
+}
+
+int ram_damage_lost(const response& r, const contact_numbers& n) {
+    if (r.closing < n.damage_floor_speed || r.closing <= 0 || r.normal_impulse <= 0 ||
+        n.damage_cap <= 0)
+        return 0;
+    const i64 e = clamp64(n.restitution, 0, 1000);
+    const i64 ref = clamp64(n.damage_ref, 0, i64{1} << 15);
+    const i64 ref_speed = clamp64(n.damage_ref_speed, 1, i64{1} << 24);
+    const i64 ref_mass = clamp64(n.damage_ref_mass, 1, 65535);
+    // (1 - e) * J * c / 2 over (1 - e^2) * M * v^2 / 2 is J * c / ((1 + e) * M * v^2). For a
+    // centred head-on bump J is (1 + e) * mu * c, which then costs `ref` times (mu / M) *
+    // (c / v)^2, as `ram_damage` does. The impulse is divided by the mass first so that no product
+    // passes 2^71 (each step is in 128 bits).
+    const i64 per_mass = mul_div_wide(clamp64(r.normal_impulse, 0, i64{1} << 48), ref * 1000,
+                                      {0, static_cast<std::uint64_t>((1000 + e) * ref_mass)});
+    const i64 points = mul_div_wide(clamp64(per_mass, 0, i64{1} << 40), r.closing,
+                                    {0, static_cast<std::uint64_t>(ref_speed * ref_speed)});
     return static_cast<int>(clamp64(points, 0, n.damage_cap));
 }
 

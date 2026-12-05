@@ -630,6 +630,7 @@ contact_numbers wide_world::contact_numbers_of() const {
     n.damage_floor_speed = to_fine_speed(numbers_.damage_floor_speed);
     n.damage_ref_mass = std::max(1, numbers_.damage_ref_mass);
     n.rigid = numbers_.rigid_contacts != 0;
+    n.damage_energy = numbers_.damage_by_energy != 0;
     return n;
 }
 
@@ -853,7 +854,8 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
             announce = true;
         }
         if (!found->costly) {
-            const int dmg = ram_damage(r.closing, mass_a, mass_b, n);
+            const int dmg =
+                n.damage_energy ? ram_damage_lost(r, n) : ram_damage(r.closing, mass_a, mass_b, n);
             if (dmg > 0) {
                 found->costly = true;
                 found->left = std::max(1, numbers_.bump_rest_frames);

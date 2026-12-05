@@ -46,6 +46,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_centre_spin_test.cpp) # a spinning body turns about its centre of mass: the straight line of the centre, the attitude, the turn that is asked for, the eye
 target_sources(starspeed_unit_tests PRIVATE unit/wide_manifold_test.cpp) # contact points and part masses: a manifold of the patch two hulls share, a body at rest on another, boxes that weigh what the model gives, a body that loses a box
 target_sources(starspeed_unit_tests PRIVATE unit/wide_gyro_test.cpp) # gyroscopic terms: a body with unequal moments precesses, keeps its energy and angular momentum, flips about its middle axis
+target_sources(starspeed_unit_tests PRIVATE unit/wide_energy_damage_test.cpp) # damage by the energy a ram takes out of the pair
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hold_test.cpp) # the attitude hold: a ship's steering stops its spin at a limited torque, tied to its mass, the player's power and switch
 target_sources(starspeed_unit_tests PRIVATE unit/wide_scenery_test.cpp) # scenery in the wide world: bodies with a place and a size, solid to ships as a sphere they slide along, never a target, struck or removed
 target_sources(starspeed_unit_tests PRIVATE unit/wide_thrust_test.cpp) # the player's thrust and flight assist: a velocity of its own, pushed by engines scaled by the working power cells, the throttle a speed (assist on) or a thrust setting (off)

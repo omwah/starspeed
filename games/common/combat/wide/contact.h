@@ -172,6 +172,9 @@ struct contact_numbers {
     std::int32_t damage_ref_mass = 1;
     /// A rigid bump: see `resolve`. False: the bump described there as the scaled kick.
     bool rigid = false;
+    /// Damage by the energy a bump takes out of the pair: see `ram_damage_lost`. False: by the
+    /// closing speed squared and the reduced mass, as `ram_damage` says.
+    bool damage_energy = false;
 };
 
 /// What a bump does. `dv_*` are changes of velocity (world), `dspin_*` changes of spin (body axes),
@@ -185,6 +188,8 @@ struct contact_numbers {
 struct response {
     vec dv_a, dv_b, dspin_a, dspin_b, push_a, push_b;
     std::int64_t impulse = 0;
+    /// The normal part of the impulse alone (0 when the pair was not closing).
+    std::int64_t normal_impulse = 0;
     std::int32_t closing = 0;
     bool scrape = false;
 };
@@ -236,4 +241,13 @@ response resolve(const overlap& o, const motion& a, const motion& b, const conta
 int ram_damage(std::int32_t closing_speed, std::int32_t mass_a, std::int32_t mass_b,
                const contact_numbers& n);
 
+/// The damage points of the bump `r` by the kinetic energy it took out of the pair along the
+/// normal: `(1 - e) * normal_impulse * closing / 2` (the energy lost by a bump that parts the two
+/// contact points at `e` times the speed they closed at), against the energy a head-on bump of two
+/// bodies of `damage_ref_mass` (reduced) at `damage_ref_speed` takes out, `(1 - e^2) * mass *
+/// speed^2 / 2`, so that `damage_ref` points are that bump's. A centred head-on ram costs what
+/// `ram_damage` says; a ram that turns the bodies (rigid bumps: the effective mass is less than the
+/// reduced mass) or strikes at a slant costs what energy it really took out. 0 below
+/// `damage_floor_speed` and for a pair that was not closing; at most `damage_cap`.
+int ram_damage_lost(const response& r, const contact_numbers& n);
 } // namespace starspeed::games::combat::wide
