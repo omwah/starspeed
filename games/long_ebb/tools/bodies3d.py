@@ -1,19 +1,21 @@
-"""Builds the far-off body of each system of the Shoal as a model: what the cockpit could show in its
-window in place of the flat disc, turning and lit from its sun.
+"""Builds the world and the sun of each system of the Shoal as models: what the cockpit could show in
+its window in place of the two flat discs, the world turning and lit from its sun.
 
     bodies3d.py <game dir> [name ...]
 
-Writes <game dir>/models/<name>.glb for the nine models of the seven places (or the named ones),
-<game dir>/models/bodies.json (the list of the set `bodies`) and <game dir>/tools/scenery_next.json
-(how each place's model is turned and lit: the keys the cockpit's `scenery` would take). Nothing
-reads the set or those keys yet: the cockpit goes on drawing the discs of pictures/bodies. How the
-models are made, what they hold and what would draw them is in tools/bodies3d.md.
+Writes <game dir>/models/<name>.glb for the fifteen models of the seven places (or the named ones):
+each place's world (at Harbour the ark, `ark`; Shepherd's has its tails as a second model) and its
+sun (`<place>_sun`); <game dir>/models/bodies.json (the list of the set `bodies`); and
+<game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` would take for a world and a
+sun in every system: tools/bodies_pair.md). Nothing reads the set or those keys yet: the cockpit goes
+on drawing the one disc of pictures/bodies. How the models are made, what they hold and what would
+draw them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved
-(craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it, every face given
-its colours from the palette by the same noise as the pictures (bodies.py, with a seed for each
-place), and the file written directly, so a run gives the same files again.
-Needs numpy, and scipy and Pillow through bodies.py.
+(craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it; the ark's shape
+comes from ark.py. Every face is given its colours from the palette by the same noise as the
+pictures (bodies.py, with a seed for each place), and the file is written directly, so a run gives
+the same files again. Needs numpy, and scipy and Pillow through bodies.py.
 """
 import json
 import os
@@ -24,13 +26,18 @@ sys.dont_write_bytecode = True
 
 import numpy as np
 
+import ark as A
 import bodies as B
+import suns as S
 
 P = B.P
 PLACES = B.PLACES
-# The models, in the order of the set's list: a place's own, and for two of them a second that
-# does not turn with it.
-MODELS = ("harbour", "margin", "lectern", "anvil", "slag", "slag_world", "shepherd", "shepherd_tail", "lowwater")
+# The models, in the order of the set's list: each place's world (Harbour's is the ark; Shepherd's
+# comet has its tails as a second model, which does not turn with it), then each place's sun.
+MODELS = ("ark", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
+    tuple(place + "_sun" for place in PLACES)
+# The model of each place's world.
+WORLDS = {place: "ark" if place == "harbour" else place for place in PLACES}
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
 # origin. The set's list gives the game 100 units to 1 (see bodies3d.md for why that few).
 SCALE = 100
@@ -40,31 +47,45 @@ LIMIT = 2000
 MOST_COLOURS = 40
 # The ramps each place's models are coloured from.
 RAMPS = {
-    "harbour": ("glow",),
+    "harbour": ("steel", "paint", "grey", "glow"),
     "margin": ("vellid", "dust", "glow"),
     "lectern": ("vellid", "dust", "glow"),
     "anvil": ("grey", "orrow", "glow"),
-    "slag": ("glow", "grey", "orrow", "ice"),
+    "slag": ("orrow", "grey", "glow", "ice"),
     "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
     "lowwater": ("ice", "warden", "steel"),
 }
 # The seed of each place's noise.
 SEEDS = {name: 211 + 41 * at for at, name in enumerate(PLACES)}
-# How each place's model is turned and lit, as the ship sees the body when it is level and faces
-# it: x to the right, y up, z towards the ship. `axis` is the way the model's +y (what it turns
-# about) points; `light` is the way to the place's sun, or "eye" for a body that is a sun itself
-# (it is lit from the ship, so it is bright in the middle and darker to its limb); `turn_seconds`
-# is how long one turn takes; `still` is a second model that keeps its place while the first turns.
+# How each place's world is turned and lit, as the ship sees it when it is level and faces it: x to
+# the right, y up, z towards the ship. `axis` is the way the model's +y (what it turns about)
+# points; `light` is the way to the place's sun, the picture's own (bodies.py: from the left);
+# `turn_seconds` is how long one turn takes (0: it lies still); `turned` is how far it is turned
+# already when the turn begins, as a share of a whole turn; `still` is a second model that keeps
+# its place while the first turns.
 LOOKS = {
-    "harbour": {"axis": (0.12, 0.98, 0.15), "light": "eye", "turn_seconds": 480},
-    "margin": {"axis": (-0.18, 0.95, 0.25), "light": (-0.72, 0.38, 0.4), "turn_seconds": 300},
-    "lectern": {"axis": (0.2, 0.9, 0.36), "light": (-0.84, 0.36, 0.2), "turn_seconds": 240},
-    "anvil": {"axis": (0.1, 0.97, 0.2), "light": (-0.5, 0.56, 0.6), "turn_seconds": 360},
-    "slag": {"axis": (-0.1, 0.98, 0.15), "light": "eye", "turn_seconds": 600, "still": "slag_world"},
-    "shepherd": {"axis": (0.16, 0.9, 0.4), "light": (-0.74, -0.6, 0.3), "turn_seconds": 120,
-                 "still": "shepherd_tail"},
-    "lowwater": {"axis": (-0.3, 0.88, 0.34), "light": (0.66, 0.4, 0.5), "turn_seconds": 420},
+    "harbour": {"axis": B.ARK_VIEW["axis"], "turn_seconds": 0, "turned": B.ARK_VIEW["turned"]},
+    "margin": {"axis": (-0.18, 0.95, 0.25), "turn_seconds": 300},
+    "lectern": {"axis": (0.2, 0.9, 0.36), "turn_seconds": 240},
+    "anvil": {"axis": (0.1, 0.97, 0.2), "turn_seconds": 360},
+    "slag": {"axis": (-0.1, 0.98, 0.15), "turn_seconds": 600},
+    "shepherd": {"axis": (0.16, 0.9, 0.4), "turn_seconds": 120, "still": "shepherd_tail"},
+    "lowwater": {"axis": (-0.3, 0.88, 0.34), "turn_seconds": 420},
 }
+for _place, _look in LOOKS.items():
+    _look["light"] = B.LIGHTS[_place]
+# How long a sun's one turn takes. A sun is lit from the ship ("eye"): bright in its middle, darker
+# to its limb.
+SUN_TURN_SECONDS = 900
+# The pair: how many degrees the sun stands from the world, on the world's lit side (the ship's left
+# when it is level), and the radius a sun and a world are given in the world's units (the disc's
+# radius is that times the view's focal length over the distance).
+SUN_OFFSET_DEGREES = 25
+# A place whose sun stands nearer than that: Anvil's world lies so far to the left of a ship that
+# has just arrived that its sun would be cut by the window's edge.
+SUN_OFFSETS = {"anvil": 21}
+SUN_RADIUS = 1700
+WORLD_RADIUS = 5000
 # A lit face's colours, darkest first: the entry it has turned from the light, then the four it
 # steps through as it turns to face it. Each is this share of the face's own place on its ramp.
 STEPS = (0.16, 0.4, 0.62, 0.82, 1.0)
@@ -128,10 +149,10 @@ def lamp(glow, ground):
     return (entry("glow", glow), entry("glow", glow * 0.72)) + tuple(ground[2:])
 
 
-def sun_face(t, dark, bright):
-    """A sun's face, lit from the ship: `dark` and `bright` are the places on the glow ramp of the
+def sun_face(name, t, dark, bright):
+    """A sun's face, lit from the ship: `dark` and `bright` are the places on the ramp `name` of the
     dullest and brightest face's middle."""
-    first, count = P["ramps"]["glow"]
+    first, count = P["ramps"][name]
     t = whole(min(1.0, max(0.0, float(t))) * 10) / 10            # (eleven tones, to keep the colours few)
     top = (dark + (bright - dark) * t) * (count - 1)
     return tuple(first + min(count - 1, max(0, whole(top * k))) for k in SUN_STEPS)
@@ -299,33 +320,41 @@ def ground(dirs, radius, moved=None):
 # ---------------------------------------------------------------------------------------------
 # The seven places
 # ---------------------------------------------------------------------------------------------
-def a_sun(seed, radius, freq, dark, bright, spots, swell, busy):
-    """A sun: a ball that swells and sinks a little, grained, with spots; its faces step from
-    their limb colour to their middle colour as they turn to the ship."""
-    dirs = icosphere(freq)
+def a_sun(place):
+    """A place's sun: a ball as wide as the sun's own disc in its picture (suns.py), which swells
+    and sinks a little, grained, with spots; its faces step from their limb colour to their middle
+    colour as they turn to the ship. It has no corona: a model has nothing see-through."""
+    look, seed = S.SUNS[place], S.SEEDS[place]
+    busy = look["busy"]
+    dirs = icosphere(4)
     lumps = B.fbm(dirs.astype(np.float32) * 2.4 * busy + seed, seed + 7, 3).astype(np.float64)
     mesh = Mesh()
     c = middles(dirs)
-    f1, f2, _ = B.cells(c * 7.0 * busy + seed, seed + 1)
-    grain = B.smooth(0.02, 0.22, f2 - f1)
-    wash = B.fbm(c * 2.2 + seed, seed + 2, 4)
-    tone = (0.74 + 0.26 * grain) + 0.34 * (wash - 0.5)
-    rows = B.numbers(seed + 3, spots).astype(np.float64)
-    for u, v, w, q in rows:
+    f1, f2, _ = B.cells(c * 5.0 * busy + seed, seed + 1)
+    grain = B.smooth(0.02, 0.24, f2 - f1)
+    wash = B.fbm(c * 2.2 + seed, seed + 2, 3)
+    tone = (0.8 + 0.2 * grain) + 0.3 * (wash - 0.5)
+    for u, v, w, q in B.numbers(seed + 3, 2 * len(look["spots"])).astype(np.float64):
         z = 2 * u - 1
         a = 2 * np.pi * v
         at = np.array([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z])
-        size = 0.1 + 0.16 * w
-        away = np.sqrt(((c - at) ** 2).sum(-1)) * (1 + 0.5 * (B.fbm(c * 9.0, seed + 4, 3) - 0.5))
-        tone = tone * (1 - 0.4 * B.smooth(size * 1.7, size * 1.1, away)) * (1 - 0.8 * B.smooth(size, size * 0.7, away))
-    mesh.add(ground(dirs, radius, swell * (lumps - 0.5)), [sun_face(t, dark, bright) for t in np.clip(tone, 0, 1)],
-             away_from=(0, 0, 0))
+        size = 0.16 + 0.2 * w
+        away = np.sqrt(((c - at) ** 2).sum(-1))
+        tone = tone * (1 - 0.4 * B.smooth(size * 1.7, size * 1.1, away)) * (1 - 0.7 * B.smooth(size, size * 0.7, away))
+    mesh.add(ground(dirs, look["disc"], 0.04 * busy * (lumps - 0.5)),
+             [sun_face(look["ramp"], t, look["dark"], look["bright"]) for t in np.clip(tone, 0, 1)], away_from=(0, 0, 0))
     return mesh
 
 
 def harbour(frame, seed):
-    """Harbour's gold sun."""
-    return {"harbour": a_sun(seed, 0.6, 9, 0.42, 1.0, 5, 0.05, 1.0)}
+    """Harbour: the ark Patient Hand, crippled (ark.py has her shape): a face of hers is lit by the
+    sun, a lamp shows one colour however it is lit."""
+    parts = A.build(1)
+    mesh = Mesh()
+    tris = np.array(parts.tris)
+    mats = [steady(name, tone) if kind == "lamp" else lit(name, tone) for kind, name, tone in parts.mats]
+    mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
+    return {"ark": mesh}
 
 
 def margin(frame, seed):
@@ -451,41 +480,38 @@ def anvil(frame, seed):
 
 
 def slag(frame, seed):
-    """Slag: the dull red sun, heavily spotted, and the ore ground before it: a small scorched
-    world, slag running in its seams and old ice at its pole, lit by the sun behind it."""
-    sun = a_sun(seed, 0.5, 8, 0.1, 0.52, 9, 0.07, 1.3)
-    # the world keeps its place while the sun turns: down and to the right, nearer the ship
-    centre = frame.model((0.52, -0.45, 0.3))
-    r = 0.22
-    dirs = icosphere(4)
+    """Slag: the Orrow's ore ground: a scorched world worked into pits, slag running in its seams
+    (one colour however it is lit, so it shows by night) and old ice at its pole."""
+    r = 0.8
+    dirs = icosphere(9)
+    moved, _ = craters(dirs, seed + 24, 26, 0.07, 0.24)
     c = middles(dirs)
+    _, floor = craters(c, seed + 24, 26, 0.07, 0.24)
     rough = B.fbm(c * 3.6 + 1, seed + 20, 5)
     f1, f2, plate = B.cells(c * 3.4 + 2, seed + 21)
-    to_sun = unit(-centre)
-    shone = np.clip((c * to_sun).sum(-1) + 0.35 * (rough - 0.5), 0, 1)
-    light = B.smooth(-0.02, 0.2, (c * to_sun).sum(-1)) * (0.3 + 0.7 * shone ** 0.8)
-    pole = unit(frame.model((-0.3, 0.8, 0.5)))
-    cap = (c * pole).sum(-1) + 0.12 * (rough - 0.5) > 0.66
-    hot = B.smooth(0.4, 0.62, B.fbm(c * 1.9 + 7, seed + 22, 3))
-    tone = (0.5 + 0.3 * (rough - 0.5) + 0.15 * (plate - 0.5)) * (0.12 + 0.88 * light)
+    pole = unit(frame.model((-0.42, 0.8, 0.42)))
+    cap = (c * pole).sum(-1) + 0.12 * (rough - 0.5) > 0.83
+    hot = B.smooth(0.36, 0.6, B.fbm(c * 1.9 + 7, seed + 22, 3))
+    tone = np.clip(0.62 + 0.3 * (rough - 0.5) + 0.2 * (plate - 0.5) - floor, 0.15, 1)
     mats = []
     for k in range(len(c)):
         if cap[k]:
-            mats.append(steady("ice", (0.62 + 0.3 * rough[k]) * (0.14 + 0.86 * light[k])))
-        elif f2[k] - f1[k] < 0.11 and hot[k] > 0.5:
-            mats.append(steady("glow", 0.45 + 0.4 * B.smooth(0.08, 0.0, f2[k] - f1[k])))
-        elif plate[k] > 0.4:
-            mats.append(steady("orrow", tone[k] * 0.75))
+            mats.append(lit("ice", 0.66 + 0.3 * rough[k], night=entry("ice", 0.12)))
+        elif f2[k] - f1[k] < 0.05 and hot[k] > 0.5:
+            mats.append(steady("glow", 0.36 + 0.36 * B.smooth(0.05, 0.0, f2[k] - f1[k])))
+        elif plate[k] > 0.45:
+            mats.append(lit("orrow", tone[k] * 0.8))
         else:
-            mats.append(steady("grey", tone[k] * 0.8))
-    world = Mesh()
-    world.add(ground(dirs, r) + centre, mats, away_from=centre)
-    return {"slag": sun, "slag_world": world}
+            mats.append(lit("grey", tone[k] * 0.85))
+    mesh = Mesh()
+    mesh.add(ground(dirs, r, moved), mats, away_from=(0, 0, 0))
+    return {"slag": mesh}
 
 
 def shepherd(frame, seed):
     """Shepherd: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer one),
-    and, keeping their place while it turns, its two tails going off away from the green sun."""
+    and, keeping their place while it turns, its two tails going off away from the green sun (to
+    the ship's right)."""
     dirs = icosphere(5)
     d32 = dirs.astype(np.float32)
     lump = 0.8 + 0.5 * (B.fbm(d32 * 1.3 + 2, seed + 3, 3).astype(np.float64) - 0.3) \
@@ -508,7 +534,7 @@ def shepherd(frame, seed):
     # the tails, straight away from the sun: seven streamers of dust that spread and bend, and a
     # thin straight one of gas a little off them
     away = unit(frame.model(-np.asarray(LOOKS["shepherd"]["light"])))
-    bend = unit(np.cross(away, unit(frame.model((0.0, 0.0, 1.0)))))
+    bend = unit(np.cross(unit(frame.model((0.0, 0.0, 1.0))), away))        # (up, as the picture's dust bends)
     out = np.cross(away, bend)
     tail = Mesh()
     rows = B.numbers(seed + 9, 7).astype(np.float64)
@@ -595,7 +621,13 @@ MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anv
 
 def place_of(model):
     """The place a model belongs to."""
-    return model.split("_")[0]
+    return "harbour" if model == "ark" else model.split("_")[0]
+
+
+def ramps_of(model):
+    """The ramps a model's colours may come from: its place's, or for a sun its sun's own."""
+    place = place_of(model)
+    return (S.SUNS[place]["ramp"],) if model.endswith("_sun") else RAMPS[place]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -670,24 +702,35 @@ def thousandths(v):
 
 
 def looks():
-    """tools/scenery_next.json: the keys the cockpit's `scenery` would take for the models."""
+    """tools/scenery_next.json: the keys the cockpit's `scenery` would take for a world and a sun in
+    every system (tools/bodies_pair.md says what each means)."""
     rows = []
     for place in PLACES:
         look = LOOKS[place]
-        parts = ["\"model\": \"%s\"" % place]
+        parts = ["\"model\": \"%s\"" % WORLDS[place]]
         if "still" in look:
             parts.append("\"still\": \"%s\"" % look["still"])
+        parts.append("\"sun\": \"%s_sun\"" % place)
         parts.append("\"axis\": %s" % json.dumps(thousandths(look["axis"])))
-        parts.append("\"light\": %s" % json.dumps(look["light"] if look["light"] == "eye" else thousandths(look["light"])))
+        parts.append("\"light\": %s" % json.dumps(thousandths(look["light"])))
         parts.append("\"turn_seconds\": %d" % look["turn_seconds"])
+        if look.get("turned"):
+            parts.append("\"turned\": %d" % whole(look["turned"] * 65536))
         rows.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
-    return "{\n \"scenery\": {\n  \"models\": {\n   \"set\": \"bodies\",\n   \"places\": {\n" + ",\n".join(rows) + \
-        "\n   }\n  }\n }\n}\n"
+    return ("{\n \"scenery\": {\n"
+            "  \"world\": {\"folder\": \"bodies\", \"body_radius\": %d, \"light\": %s},\n"
+            "  \"sun\": {\"folder\": \"suns\", \"body_radius\": %d, \"offset_degrees\": %d, \"offsets\": %s, \"turn_seconds\": %d},\n"
+            "  \"models\": {\n   \"set\": \"bodies\",\n   \"places\": {\n" % (
+                WORLD_RADIUS, json.dumps(list(B.LIGHT_ON_PICTURE)), SUN_RADIUS, SUN_OFFSET_DEGREES, json.dumps(SUN_OFFSETS),
+                SUN_TURN_SECONDS)) + \
+        ",\n".join(rows) + "\n   }\n  }\n }\n}\n"
 
 
 def build(place):
-    """The models of a place, by name."""
-    return MAKERS[place](Frame(LOOKS[place]["axis"]), SEEDS[place])
+    """The models of a place, by name: its world's and its sun's."""
+    made = MAKERS[place](Frame(LOOKS[place]["axis"]), SEEDS[place])
+    made[place + "_sun"] = a_sun(place)
+    return made
 
 
 def main():

@@ -16,7 +16,8 @@ SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwate
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
                  "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-BODY_INPUTS = ["tools/quantise.py", "tools/palette.json"]
+BODY_INPUTS = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
+SUN_INPUTS = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
@@ -31,10 +32,15 @@ def entries():
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
                     "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
                     SYSTEM_INPUTS, sum(scene.encode())))
-    # the far-off bodies of the cockpit's window (the seeds are bodies.py's own)
+    # the worlds of the cockpit's window (the seeds are bodies.py's own), and their suns (suns.py's)
     for at, n in enumerate(SYSTEMS):
         out.append(("pictures/bodies/%s.png" % n, "tools/bodies.py", "python3 tools/bodies.py . %s" % n, BODY_INPUTS,
                     101 + 37 * at))
+    out.append(("pictures/bodies/bodies.cuts.json", "tools/bodies.py", "python3 tools/bodies.py .", BODY_INPUTS, None))
+    for at, n in enumerate(SYSTEMS):
+        out.append(("pictures/suns/%s.png" % n, "tools/suns.py", "python3 tools/suns.py . %s" % n, SUN_INPUTS,
+                    503 + 29 * at))
+    out.append(("pictures/suns/suns.cuts.json", "tools/suns.py", "python3 tools/suns.py .", SUN_INPUTS, None))
     out.append(("pictures/chart_table.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/chart_table.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",

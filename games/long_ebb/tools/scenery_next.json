@@ -1,15 +1,17 @@
 {
  "scenery": {
+  "world": {"folder": "bodies", "body_radius": 5000, "light": [-1, 0]},
+  "sun": {"folder": "suns", "body_radius": 1700, "offset_degrees": 25, "offsets": {"anvil": 21}, "turn_seconds": 900},
   "models": {
    "set": "bodies",
    "places": {
-    "harbour": {"model": "harbour", "axis": [120, 981, 150], "light": "eye", "turn_seconds": 480},
-    "margin": {"model": "margin", "axis": [-180, 951, 250], "light": [-794, 419, 441], "turn_seconds": 300},
-    "lectern": {"model": "lectern", "axis": [202, 909, 364], "light": [-898, 385, 214], "turn_seconds": 240},
-    "anvil": {"model": "anvil", "axis": [100, 974, 201], "light": [-520, 583, 624], "turn_seconds": 360},
-    "slag": {"model": "slag", "still": "slag_world", "axis": [-100, 983, 151], "light": "eye", "turn_seconds": 600},
-    "shepherd": {"model": "shepherd", "still": "shepherd_tail", "axis": [160, 902, 401], "light": [-741, -601, 300], "turn_seconds": 120},
-    "lowwater": {"model": "lowwater", "axis": [-303, 889, 343], "light": [718, 435, 544], "turn_seconds": 420}
+    "harbour": {"model": "ark", "sun": "harbour_sun", "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124},
+    "margin": {"model": "margin", "sun": "margin_sun", "axis": [-180, 951, 250], "light": [-974, 0, 226], "turn_seconds": 300},
+    "lectern": {"model": "lectern", "sun": "lectern_sun", "axis": [202, 909, 364], "light": [-979, 0, 206], "turn_seconds": 240},
+    "anvil": {"model": "anvil", "sun": "anvil_sun", "axis": [100, 974, 201], "light": [-854, 0, 521], "turn_seconds": 360},
+    "slag": {"model": "slag", "sun": "slag_sun", "axis": [-100, 983, 151], "light": [-935, 0, 353], "turn_seconds": 600},
+    "shepherd": {"model": "shepherd", "still": "shepherd_tail", "sun": "shepherd_sun", "axis": [160, 902, 401], "light": [-935, 0, 353], "turn_seconds": 120},
+    "lowwater": {"model": "lowwater", "sun": "lowwater_sun", "axis": [-303, 889, 343], "light": [-884, 0, 468], "turn_seconds": 420}
    }
   }
  }

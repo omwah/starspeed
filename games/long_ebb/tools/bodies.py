@@ -1,22 +1,32 @@
-"""Draws the far-off body of each system of the Shoal: what the cockpit shows as a disc in the window.
+"""Draws the world of each system of the Shoal: what the cockpit shows as a disc in the window.
 
     bodies.py <game dir> [name ...] [--sheet <picture.png>]
 
 Writes <game dir>/pictures/bodies/<place>.png for the seven places (or the named ones): 334 x 334,
 on the shared palette, clear (entry 0) wherever there is no body, and nothing outside the circle
-that touches the picture's four sides (the cockpit draws only that circle). With --sheet it also
-writes a contact sheet of the pictures as the cockpit's disc samples them, from its resting size
-down to a speck, over a dark sky; that sheet is to look at and is not shipped.
+that touches the picture's four sides (the cockpit draws only that circle); and
+<game dir>/pictures/bodies/bodies.cuts.json, which says what the pictures are and where their light
+comes from. With --sheet it also writes a contact sheet of the pictures as the cockpit's disc
+samples them, from its resting size down to a speck, over a dark sky; that sheet is to look at and
+is not shipped.
+
+A picture is the place's world alone: the thing the tug has come to (a moon, a world, a comet, and
+at Harbour the ark herself), lit from the left, with its night side to the right. Its sun is not in
+it: the suns are pictures of their own (suns.py), which the cockpit is to draw to the left of the
+world. Every picture's light comes from exactly the left (LIGHTS: no part of it up or down), so
+that one rule places every sun.
 
 Nothing is rendered: every body is worked out point by point from the sums below (spheres, rings
-and hollows met by the line of sight, noise from a whole-number hash with fixed seeds), drawn at
-three times the size, reduced, and put on the palette by quantise.py. A soft thing (a corona, a
+and hollows met by the line of sight, the ark's triangles from ark.py met the same way, noise from
+a whole-number hash with fixed seeds), drawn at three times the size, reduced, and put on the
+palette by quantise.py. A soft thing (a corona, a
 comet's tail, a ring's thin parts) is not see-through: it is an ordered pattern of drawn and clear
 points. The pattern's cells, and the dither's, are two pixels wide, because the cockpit's disc at
 rest takes every second pixel of the picture: there they are one pixel wide.
 Needs numpy, scipy and Pillow (through quantise.py).
 """
 import itertools
+import json
 import os
 import sys
 
@@ -24,6 +34,7 @@ sys.dont_write_bytecode = True
 
 import numpy as np
 
+import ark as A
 import quantise as Q
 
 P = Q.pal()
@@ -34,16 +45,34 @@ EDGE = 0.985        # nothing is drawn farther than this from the middle (1 is t
 PLACES = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 # The ramps each body is drawn in.
 RAMPS = {
-    "harbour": ("glow",),
+    "harbour": ("steel", "paint", "grey", "glow"),
     "margin": ("vellid", "dust", "glow"),
     "lectern": ("vellid", "dust", "glow"),
     "anvil": ("grey", "orrow", "glow"),
-    "slag": ("glow", "stop", "orrow", "grey", "ice"),
+    "slag": ("orrow", "grey", "glow", "ice"),
     "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
     "lowwater": ("ice", "warden", "steel"),
 }
 # The seed of each body's noise.
 SEEDS = {name: 101 + 37 * at for at, name in enumerate(PLACES)}
+# The way from each world to its sun, as the picture is seen: x to the right, y up, z to the eye.
+# Every one is from the left with nothing up or down; how far it is turned to the eye is the
+# picture's own (it sets how much of the world is in daylight).
+LIGHTS = {
+    "harbour": (-0.86, 0.0, 0.5),
+    "margin": (-0.95, 0.0, 0.22),
+    "lectern": (-0.95, 0.0, 0.2),
+    "anvil": (-0.82, 0.0, 0.5),
+    "slag": (-0.9, 0.0, 0.34),
+    "shepherd": (-0.9, 0.0, 0.34),
+    "lowwater": (-0.85, 0.0, 0.45),
+}
+# The same for all seven, as the cockpit's picture has it (x to the right, y down): the lit limb is
+# the left one.
+LIGHT_ON_PICTURE = (-1, 0)
+# How the ark lies in her picture: the way her mast points (as LIGHTS gives a way) and how far she is
+# turned about it from bow-on, as a share of a whole turn (what faces the eye goes to the right).
+ARK_VIEW = {"axis": (0.1, 0.96, 0.26), "turned": 0.185}
 
 N = SIZE * OVER
 PX = 2.0 / N
@@ -296,55 +325,100 @@ def craters(n, seed, count, small, large):
 
 
 # ---------------------------------------------------------------------------------------------
-# A sun
+# A shape of triangles (the ark)
 # ---------------------------------------------------------------------------------------------
-def sun(cv, cx, cy, r, name, dark, bright, seed, spots=(), reach=None, busy=1.0, rays=0.5, crown=0.8):
-    """A sun: darker to its limb, grained, spotted, with tongues of fire at its edge and a corona
-    that thins out to `reach` from its middle. `dark` and `bright` are the places on the ramp `name`
-    of its limb and of its middle."""
-    reach = reach or EDGE - np.hypot(cx, cy)
-    dx, dy = X - cx, Y - cy
-    d = np.sqrt(dx * dx + dy * dy)
-    angle = np.arctan2(dy, dx)
-    # the edge: a low swell and short tongues
-    tongues = np.clip(round_noise(angle, seed + 5, 9.0, 3) - 0.5, 0, 1) * 0.22
-    edge = r * (1 + 0.02 * (round_noise(angle, seed, 3.0) - 0.5) + tongues * busy)
-    cover = np.clip((edge - d) / PX + 0.5, 0, 1)
-    mu = np.sqrt(np.clip(1 - (d / np.maximum(edge, 1e-6)) ** 2, 0, 1))
-    n = unit(np.stack([dx, dy, np.sqrt(np.clip(r * r - d * d, 1e-6, None))], -1))
-    # the corona, behind: streamers that thin with distance
-    out = np.clip((d - r) / (reach - r), 0, 1)
-    stream = 0.55 + rays * 2.2 * (round_noise(angle, seed + 9, 2.2, 3) - 0.45) \
-        + rays * 0.9 * (round_noise(angle, seed + 11, 11.0, 2) - 0.5)
-    glow = np.clip((1 - out) ** 2.4 * (0.5 + stream), 0, 1) * smooth(1.0, 0.9, out) * crown
-    glow = np.where(d < r * 0.98, 1.0, glow)
-    cv.over(ramp(name, dark + (bright - dark) * (0.62 - 0.55 * out)), glow)
-    # the face
-    f1, f2, _ = cells(n * 7.0 * busy + seed, seed + 1)
-    grain = smooth(0.02, 0.22, f2 - f1)
-    wash = fbm(n * 2.2 + seed, seed + 2, 4)
-    face = (0.16 + 0.84 * mu ** 0.55) * (0.8 + 0.2 * grain) + 0.3 * (wash - 0.5)
-    for sx, sy, size in spots:
-        c = unit((sx, sy, np.sqrt(max(0.0, 1 - sx * sx - sy * sy))))
-        away = np.sqrt(((n - c) ** 2).sum(-1)) * (1 + 0.5 * (fbm(n * 9.0, seed + 3, 3) - 0.5))
-        face = face * (1 - 0.45 * smooth(size * 1.7, size * 1.1, away)) * (1 - 0.75 * smooth(size, size * 0.7, away))
-        face = face + 0.12 * smooth(size * 2.6, size * 1.8, away) * smooth(size * 1.6, size * 1.9, away)
-    cv.over(ramp(name, dark + (bright - dark) * np.clip(face, 0, 1)), cover)
+def view_axes(axis):
+    """A model's own axes as rows, as the eye sees them at the start of a turn: +y along `axis`, +z
+    turned to the eye as far as that allows, +x to the right."""
+    y = np.asarray(axis, dtype=np.float64)
+    y = y / np.sqrt((y * y).sum())
+    to_eye = np.array([0.0, 0.0, 1.0])
+    z = to_eye - (to_eye * y).sum() * y
+    z = z / np.sqrt((z * z).sum())
+    return np.stack([np.cross(y, z), y, z])
+
+
+def turned_y(points, share):
+    """Points of a model turned about its +y by `share` of a whole turn: what faces the eye goes to
+    the right."""
+    c, s = np.cos(2 * np.pi * share), np.sin(2 * np.pi * share)
+    x, y, z = points[..., 0], points[..., 1], points[..., 2]
+    return np.stack([c * x + s * z, y, -s * x + c * z], -1)
+
+
+def raster(tris):
+    """Which triangle the line of sight meets first at each point of the grid (-1: none), and how
+    near the eye it is there. `tris` is T x 3 x 3 as the eye sees them."""
+    which = np.full((N, N), -1, dtype=np.int32)
+    near = np.full((N, N), -np.inf, dtype=np.float64)
+    col = (tris[..., 0] + 1) / 2 * N - 0.5
+    row = (1 - tris[..., 1]) / 2 * N - 0.5
+    for k in range(len(tris)):
+        x, y, z = col[k], row[k], tris[k, :, 2]
+        x0, x1 = max(0, int(np.floor(x.min()))), min(N - 1, int(np.ceil(x.max())))
+        y0, y1 = max(0, int(np.floor(y.min()))), min(N - 1, int(np.ceil(y.max())))
+        area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
+        if x0 > x1 or y0 > y1 or abs(area) < 1e-12:
+            continue
+        px, py = np.meshgrid(np.arange(x0, x1 + 1, dtype=np.float64), np.arange(y0, y1 + 1, dtype=np.float64))
+        wa = ((x[1] - px) * (y[2] - py) - (x[2] - px) * (y[1] - py)) / area
+        wb = ((x[2] - px) * (y[0] - py) - (x[0] - px) * (y[2] - py)) / area
+        wc = 1 - wa - wb
+        deep = wa * z[0] + wb * z[1] + wc * z[2]
+        part = near[y0:y1 + 1, x0:x1 + 1]
+        on = (wa >= 0) & (wb >= 0) & (wc >= 0) & (deep > part)
+        part[on] = deep[on]
+        which[y0:y1 + 1, x0:x1 + 1][on] = k
+    return which, near
 
 
 # ---------------------------------------------------------------------------------------------
 # The seven places
 # ---------------------------------------------------------------------------------------------
 def harbour(cv, seed):
-    """Harbour's gold sun, which the ark lies before: a wide corona in long streamers."""
-    sun(cv, 0.0, 0.0, 0.54, "glow", 0.42, 1.0, seed, spots=((-0.28, 0.2, 0.1), (0.36, -0.3, 0.07), (0.1, 0.42, 0.045)),
-        rays=0.6)
+    """Harbour: the ark Patient Hand, crippled: seen from off her right bow with her stern to the
+    sun, the wound amidships open on her dark inside and bare frames, the sail furled, the drive
+    cold, a few windows, five of the ring's lamps and the tug dock's four still lit."""
+    light = unit(LIGHTS["harbour"])
+    parts = A.build(3)
+    axes = view_axes(ARK_VIEW["axis"])
+    tris = turned_y(np.array(parts.tris), ARK_VIEW["turned"]) @ axes
+    which, near = raster(tris)
+    cover = (which >= 0).astype(np.float32)
+    k = np.clip(which, 0, None)
+    face = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    face = (face / np.sqrt((face * face).sum(-1, keepdims=True))).astype(np.float32)
+    n = face[k]
+    at = np.stack([X, Y, near.clip(-2, 2).astype(np.float32)], -1)
+    own = at @ axes.T.astype(np.float32)                    # (the grain is the hull's own, not the picture's)
+    grain = fbm(own * 9.0 + 3, seed, 4)
+    streak = fbm(own * (40.0, 40.0, 3.0) + 7, seed + 1, 3)
+    lit = daylight(unit(n + (grain[..., None] - 0.5) * 0.18), light, 0.05)
+    wear = 0.86 + 0.34 * (grain - 0.5) + 0.2 * (streak - 0.5)
+    lamps = np.array([m[0] == "lamp" for m in parts.mats])[k]
+    tones = np.array([m[2] for m in parts.mats], dtype=np.float32)[k]
+    names = np.array([m[1] for m in parts.mats])[k]
+    tone = np.where(lamps, tones, tones * wear * (0.13 + 0.87 * lit))
+    rgb = np.zeros((N, N, 3), dtype=np.float32)
+    for name in sorted(set(m[1] for m in parts.mats)):
+        mine = names == name
+        rgb[mine] = ramp(name, tone)[mine]
+    cv.over(rgb, cover)
+    # the lamps' glow on what is about them, where the eye sees the lamp itself
+    for place, size, glow in parts.lamps:
+        p = turned_y(np.asarray(place), ARK_VIEW["turned"]) @ axes
+        c, r = int((p[0] + 1) / 2 * N), int((1 - p[1]) / 2 * N)
+        if not (0 <= c < N and 0 <= r < N) or near[r, c] > p[2] + 0.012:
+            continue
+        cv.light(ramp("glow", 0.5), halo(p[0], p[1], size * 7.0, 1.6) * 0.5)
+        cv.over(ramp("glow", 0.6), halo(p[0], p[1], size * 3.2, 1.5) * 0.6)
+        cv.over(ramp("glow", glow), spot(p[0], p[1], size * 1.1))
 
 
 def margin(cv, seed):
-    """Margin: a small pale moon, half lit, pocked, with the Vellid copy houses' lanterns strung
+    """Margin: a small pale moon, lit from the left, pocked, with the Vellid copy houses' lanterns strung
     along its night side."""
-    r, light = 0.8, unit((-0.72, 0.38, 0.4))
+    r, light = 0.8, unit(LIGHTS["margin"])
     cover, n = ball(0, 0, r)
     lean, floor = craters(n, seed, 70, 0.05, 0.33)
     rough = fbm(n * 5.0 + 3, seed + 1, 5)
@@ -375,7 +449,7 @@ def margin(cv, seed):
 def lectern(cv, seed):
     """Lectern: the library-world, banded in cloud, its night side ruled with the lamps of the
     stacks, and a necklace of archive lanterns round it with one great lantern near."""
-    r, light = 0.6, unit((-0.84, 0.36, 0.2))
+    r, light = 0.6, unit(LIGHTS["lectern"])
     ring = Ring(0, 0, (0.2, 0.9, 0.36))
     beads = 26
 
@@ -433,7 +507,7 @@ def lectern(cv, seed):
 def anvil(cv, seed):
     """Anvil: the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom,
     and fire in the cracks of the crust."""
-    r, light = 0.76, unit((-0.5, 0.56, 0.6))
+    r, light = 0.76, unit(LIGHTS["anvil"])
     bite_dir = unit((0.74, 0.34, 0.5))
     bite, bite_r = bite_dir * (r * 1.02), r * 0.47
     dx, dy = X, Y
@@ -497,55 +571,56 @@ def anvil(cv, seed):
 
 
 def slag(cv, seed):
-    """Slag: the Orrow's ore ground, a small scorched world with slag still running in its seams and
-    old ice at one pole, before its dull red sun."""
-    sx, sy, sr = -0.2, 0.14, 0.5
-    sun(cv, sx, sy, sr, "glow", 0.1, 0.5, seed, busy=1.3, rays=0.35, crown=0.75, reach=0.74,
-        spots=((-0.3, -0.25, 0.16), (0.3, 0.32, 0.13), (-0.12, 0.45, 0.08), (0.45, -0.2, 0.1), (0.02, -0.02, 0.07),
-               (-0.55, 0.2, 0.07)))
-    wx, wy, r = 0.5, -0.44, 0.27
-    light = unit((sx - wx, sy - wy, -0.38))                 # the sun is beyond it: a crescent
-    cover, n = ball(wx, wy, r)
-    rough = fbm(n * 3.6 + 1, seed + 20, 5)
-    f1, f2, plate = cells(n * 3.4 + 2, seed + 21)
-    lit = daylight(unit(n + (rough[..., None] - 0.5) * 0.35), light, 0.1)
-    cap = smooth(0.6, 0.72, dot(n, unit((-0.3, 0.8, 0.5))) + 0.12 * (rough - 0.5))
-    tone = (0.5 + 0.3 * (rough - 0.5) + 0.15 * (plate - 0.5)) * (0.1 + 0.9 * lit)
-    ground = mix(ramp("grey", tone * 0.8), ramp("orrow", tone * 0.75), 0.6)
-    ground = mix(ground, ramp("ice", (0.62 + 0.3 * rough) * (0.1 + 0.9 * lit)), cap)
+    """Slag: the Orrow's ore ground, a scorched world worked into pits, with slag still running in
+    its seams (they glow on its night side) and old ice at one pole."""
+    r, light = 0.8, unit(LIGHTS["slag"])
+    cover, n = ball(0, 0, r)
+    world = turned(n, 16, -12)
+    rough = fbm(world * 3.6 + 1, seed + 20, 5)
+    f1, f2, plate = cells(world * 3.4 + 2, seed + 21)
+    g1, g2, _ = cells(world * 7.5 + 4, seed + 23)
+    lean, floor = craters(n, seed + 24, 26, 0.05, 0.22)
+    bumped = unit(n + lean + (rough[..., None] - 0.5) * 0.3)
+    lit = daylight(bumped, light, 0.08) * smooth(-0.06, 0.1, dot(n, light))
+    cap = smooth(0.8, 0.87, dot(n, unit((-0.42, 0.8, 0.42))) + 0.12 * (rough - 0.5))
+    tone = (0.62 + 0.34 * (rough - 0.5) + 0.2 * (plate - 0.5) - floor) * (0.09 + 0.91 * lit)
+    ground = mix(ramp("grey", tone * 0.85), ramp("orrow", tone * 0.8), 0.35 + 0.4 * plate)
+    ground = mix(ground, ramp("ice", (0.66 + 0.3 * rough) * (0.1 + 0.9 * lit)), cap)
     cv.over(ground, cover)
-    hot = smooth(0.4, 0.62, fbm(n * 1.9 + 7, seed + 22, 3)) * (1 - cap)
-    seam = smooth(0.085, 0.03, f2 - f1) * hot
-    cv.light(ramp("glow", 0.4), smooth(0.2, 0.0, f2 - f1) * hot * 0.35)
-    cv.over(ramp("glow", 0.45 + 0.4 * smooth(0.06, 0.0, f2 - f1)), seam * cover)
+    # slag in the seams: wide runs between the plates and thin ones across them, brightest by night
+    hot = smooth(0.36, 0.6, fbm(world * 1.9 + 7, seed + 22, 3)) * (1 - cap)
+    night = 0.45 + 0.55 * smooth(0.25, -0.1, dot(n, light))
+    seam = np.maximum(smooth(0.075, 0.03, f2 - f1), 0.7 * smooth(0.045, 0.015, g2 - g1) * smooth(0.5, 0.7, rough)) * hot
+    cv.light(ramp("glow", 0.42), smooth(0.2, 0.0, f2 - f1) * hot * 0.4 * night)
+    cv.over(ramp("glow", 0.36 + 0.5 * smooth(0.06, 0.0, f2 - f1) * night), seam * cover * (0.35 + 0.65 * night))
 
 
 def shepherd(cv, seed):
     """Shepherd: no world, but a comet held in a Sesh riding-ring: three hoops with lamps round the
     outer one, and the comet's tails going off across the sky."""
-    cx, cy, r = -0.36, -0.3, 0.21
-    light = unit((-0.62, -0.5, 0.6))                        # the green sun is down and to the left
-    away = unit((0.78, 0.62))
+    cx, cy, r = -0.38, 0.0, 0.25
+    light = unit(LIGHTS["shepherd"])                        # the green sun is to the left
+    away = unit((1.0, 0.0))
     u = (X - cx) * away[0] + (Y - cy) * away[1]             # along the tail
     v = -(X - cx) * away[1] + (Y - cy) * away[0]            # across it
     inside = smooth(EDGE, EDGE - 0.1, RR)
     # the dust tail: wide, bending, in streaks
     bend = v - 0.3 * u * u
-    wide = 0.13 + 0.3 * np.clip(u, 0, 2)
+    wide = 0.16 + 0.3 * np.clip(u, 0, 2)
     streak = fbm(np.stack([bend / wide * 2.6, u * 0.7, u * 0 + 3], -1), seed, 4)
-    dust = np.exp(-(bend / wide) ** 2 * 2.2) * smooth(-0.05, 0.12, u) * np.clip(1 - u / 1.75, 0, 1) ** 0.9
+    dust = np.exp(-(bend / wide) ** 2 * 2.2) * smooth(-0.05, 0.12, u) * np.clip(1 - u / 1.42, 0, 1) ** 0.9
     dust = np.clip(dust * (0.6 + 1.5 * streak), 0, 1) * inside
     cv.over(mix(ramp("sesh", 0.62 + 0.3 * dust), ramp("ice", 0.9), smooth(0.5, 1.0, dust)), dust * 0.9)
     # the thin straight tail, a little off the other
     turn = np.radians(-13)
     u2, v2 = u * np.cos(turn) - v * np.sin(turn), u * np.sin(turn) + v * np.cos(turn)
-    gas = np.exp(-(v2 / (0.018 + 0.035 * np.clip(u2, 0, 2))) ** 2) * smooth(0.0, 0.1, u2) * np.clip(1 - u2 / 1.5, 0, 1)
+    gas = np.exp(-(v2 / (0.018 + 0.035 * np.clip(u2, 0, 2))) ** 2) * smooth(0.0, 0.1, u2) * np.clip(1 - u2 / 1.3, 0, 1)
     cv.over(ramp("signal", 0.6 + 0.4 * gas), gas * 0.85 * inside)
     # the coma
-    cv.over(mix(ramp("sesh", 0.8), ramp("ice", 1.0), halo(cx, cy, 0.3, 1.0)[..., None]), halo(cx, cy, 0.4, 2.2) * 0.95)
+    cv.over(mix(ramp("sesh", 0.8), ramp("ice", 1.0), halo(cx, cy, 0.36, 1.0)[..., None]), halo(cx, cy, 0.48, 2.2) * 0.95)
     # the hoops' far halves, the comet, the hoops' near halves
-    hoops = [(Ring(cx, cy, (0.5, 0.78, 0.38)), 0.3, "paint"), (Ring(cx, cy, (-0.42, 0.8, 0.42)), 0.4, "paint"),
-             (Ring(cx, cy, (0.16, 0.9, 0.4)), 0.5, "paint")]
+    hoops = [(Ring(cx, cy, (0.5, 0.78, 0.38)), 0.35, "paint"), (Ring(cx, cy, (-0.42, 0.8, 0.42)), 0.46, "paint"),
+             (Ring(cx, cy, (0.16, 0.9, 0.4)), 0.57, "paint")]
 
     def draw_hoops(front):
         for at, (ring, radius, name) in enumerate(hoops):
@@ -581,7 +656,7 @@ def shepherd(cv, seed):
 
 def lowwater(cv, seed):
     """Lowwater: a world of cracked ice with a broken ring, bergs of free ice by it, and nothing built."""
-    r, light = 0.5, unit((0.66, 0.4, 0.5))
+    r, light = 0.5, unit(LIGHTS["lowwater"])
     ring = Ring(0, 0, (-0.3, 0.88, 0.34))
     inner, outer = 0.66, 0.955
 
@@ -675,6 +750,16 @@ def disc(picture, radius, fade=16):
     return out
 
 
+def cuts():
+    """pictures/bodies/bodies.cuts.json: what the pictures are, and where each one's light comes
+    from, so that the game can put the place's sun on that side."""
+    rows = ["  \"%s\": {\"file\": \"%s.png\", \"light\": %s, \"to_sun\": %s}" % (
+        name, name, json.dumps(list(LIGHT_ON_PICTURE)),
+        json.dumps([int(np.floor(float(v) * 1000 + 0.5)) for v in unit(LIGHTS[name])])) for name in PLACES]
+    return ("{\n \"size\": [%d, %d],\n \"rest_radius\": %d,\n \"light\": %s,\n \"bodies\": {\n" % (
+        SIZE, SIZE, (SIZE // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)))) + ",\n".join(rows) + "\n }\n}\n"
+
+
 def sheet(game, path):
     """A contact sheet: each body as the disc shows it at rest (radius 83), half faded, and at the
     radii it passes through on the way in, down to the speck (radius 2), over a dark sky."""
@@ -711,6 +796,8 @@ def main():
     for name in args[1:] or PLACES:
         Q.write_indexed(os.path.join(game, "pictures", "bodies", name + ".png"), indexed(name), P)
         print(name)
+    with open(os.path.join(game, "pictures", "bodies", "bodies.cuts.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(cuts())
     if out:
         sheet(game, out)
         print(out)

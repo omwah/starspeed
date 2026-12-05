@@ -132,63 +132,142 @@ licence = "CC0-1.0"
 path = "pictures/bodies/harbour.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . harbour"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 101
-sha256 = "d00613e71e11e174702287e5a5263b583d9b8203be3456d80ea5b96340b50f53"
+sha256 = "8cad886fca107c552e9366e9b68c4650315a6ee2ebcd886f1eb8e3d5aa412f22"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/margin.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . margin"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 138
-sha256 = "539a825d777f0e61b1ecb67e33ebab068bf315e2f01982d4884d25f436304218"
+sha256 = "ed1c2ad19e3adfb2dd2b5ecc1e5932fd6e5bb04bc785f50bbb2ec6a70d4edae3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/lectern.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . lectern"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 175
-sha256 = "50f3f24d880d776d5ecca0748bf1653309932199a7f02e9d647e48d845ba4727"
+sha256 = "c19bf9ea39aedf267ae5d9b51fd3d4a4d8a8aaefe6eb0102c43469cafee3fc74"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/anvil.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . anvil"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 212
-sha256 = "6cad998248d7cb174440a75aaa86244af07bfae1b762318aa84e1214cbbe1a6a"
+sha256 = "30c8386f59cd95e04fd626f77ba8f4e47460f47e70a91a84c3c7cb27f7fc1d66"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/slag.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . slag"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 249
-sha256 = "26f756007ef7abcad7580cc1a13a4e89b20a8c9a9106ec6bbcdea4437f8e40bf"
+sha256 = "18728889b9efbb685cf0c3cf93dc45079db005403045a717cb12f4618259ab23"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/shepherd.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . shepherd"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 286
-sha256 = "41b129abc4f0be778596c1617e2da3e09ac8b5e382117454a6f0fdc94dfbb78a"
+sha256 = "269a6c0ac557e87e4b4258df5f8340357f7e1833e49b4f8414f2becf4eabe540"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/bodies/lowwater.png"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . lowwater"
-inputs = ["tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 323
-sha256 = "341d5d309200a3f87c9495417f2b94ce752c6165f51e6db24d854d6dc519e359"
+sha256 = "86a38f45c01938dc94c9270bb40d5823ac6c70cc7394cc6e02a94d8947b9ba24"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bodies/bodies.cuts.json"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py ."
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "3a0c8fd232591fc9391294ec05870df5d0972bccd5e81f71c5fde99620d0f52b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/harbour.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . harbour"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 503
+sha256 = "b1d9b6a4fcf41310551c212fbb181e289d52feb8740139c1520f81873d209acf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/margin.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . margin"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 532
+sha256 = "74bd79079f0b6d1bc38f5a36b6d11ada83833780a13306367032ea9bea67ebcf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/lectern.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . lectern"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 561
+sha256 = "a6c0b625abfd2d2db771e6dde2eba75e70218d8847a57369bdfdf2750612fe0c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/anvil.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . anvil"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 590
+sha256 = "4d6cc3a43c72b33cddd562dffa62cb2aeca53591d9738e33d0d2c5580e27f5c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/slag.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . slag"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 619
+sha256 = "bbf05b09108596a11a3c168114bb012f3ac042aca885de8dc53967d14e612208"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/shepherd.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . shepherd"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 648
+sha256 = "2693126afe4d01bbc53f79368366bcbfea2f148e97563cef591ce8a891261f2a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/lowwater.png"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py . lowwater"
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+seed = 677
+sha256 = "23894d292325e3e7d2572f48891d854d12ce144eebc05a05c3f45b10b7b5c8c6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/suns.cuts.json"
+generator = "tools/suns.py"
+command = "python3 tools/suns.py ."
+inputs = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "82aa2ffe383c3a42680b0eaac7798f4250ae9c67f3de3afa2558073d438c1c26"
 licence = "CC0-1.0"
 
 [[file]]

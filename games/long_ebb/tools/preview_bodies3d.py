@@ -1,11 +1,12 @@
-"""Pictures of the far-off bodies' models, to look at: a contact sheet and a turning strip.
+"""Pictures of the worlds' and suns' models, to look at: a contact sheet and a turning strip.
 
     preview_bodies3d.py <game dir> <out dir>
 
-Writes <out dir>/bodies3d_sheet.png (the seven places: the disc the cockpit draws today, the model
-lit from the left at the disc's resting size, the model as the pack would turn and light it at
-twice that, and the model as the game's painter shades a mesh today) and
-<out dir>/bodies3d_turn.png (two places through one turn). Neither is shipped.
+Writes <out dir>/bodies3d_sheet.png (the seven places: the world's disc with its sun's disc beside
+it, the world's model as the pack turns and lights it at the disc's resting size with its sun's
+model beside it, the same at twice that, and the model as the game's painter shades a mesh today)
+and <out dir>/bodies3d_turn.png (two places through one turn). Neither is shipped. The arrival
+views, with the two bodies where the cockpit would put them, are preview_pair.py's.
 
 The game does not draw these models yet, so this draws them itself, the way the game's software
 painter draws a mesh (flat triangles, a depth for every pixel, a pixel drawn where its middle is
@@ -32,7 +33,7 @@ P = M.P
 REST = 83                 # the disc's radius at rest, in the cockpit's units
 FAR = 10.0                # how many of its own radii off the body rests (`resting` over `body_radius`)
 SKY = (5, 5, 14)
-LEFT = (-0.85, 0.3, 0.42)  # the sheet's light: from the left, a little above and before
+SUN_REST = 28             # a sun's disc's radius at rest
 
 
 def read(game, name):
@@ -62,17 +63,17 @@ def step(run, towards):
     return run[1 + min(len(run) - 2, int(towards * (len(run) - 1)))]
 
 
-def draw(picture, depth, game, place, radius, cx, cy, angle=0.0, light=None, plain=False):
-    """Draws a place's models into `picture` (H x W x 3), its middle at (cx, cy), the picture's
-    circle `radius` pixels: turned by `angle`, lit from `light` (as the ship sees it; None: the
-    pack's own), in the colour runs or, `plain`, as the painter shades a mesh today."""
+def draw(picture, depth, game, place, radius, cx, cy, angle=0.0, plain=False, sun=False):
+    """Draws a place's world (or, `sun`, its sun) into `picture` (H x W x 3), its middle at (cx, cy),
+    the picture's circle `radius` pixels: turned by `angle` more than the pack turns it to begin
+    with, lit as the pack lights it (a sun from the ship), in the colour runs or, `plain`, as the
+    painter shades a mesh today."""
     look = M.LOOKS[place]
-    frame = M.Frame(look["axis"])
-    if light is None or look["light"] == "eye":
-        light = look["light"]
-    to_light = np.array([0.0, 0.0, 1.0]) if isinstance(light, str) else M.unit(light)
+    frame = M.Frame((0.0, 1.0, 0.0) if sun else look["axis"])
+    to_light = np.array([0.0, 0.0, 1.0]) if sun else M.unit(look["light"])
+    angle = angle + (0.0 if sun else 2 * np.pi * look.get("turned", 0.0))
     high, wide = depth.shape
-    for name, turns in ((place, True), (look.get("still"), False)):
+    for name, turns in ((place + "_sun", True),) if sun else ((M.WORLDS[place], True), (look.get("still"), False)):
         if not name:
             continue
         tris, runs, base = read(game, name)
@@ -116,9 +117,10 @@ def sky(high, wide, seed):
 
 def sheet(game, path):
     cell, head = 2 * (2 * REST + 1) + 12, 26
-    rows = [("the disc today", 2 * REST + 13), ("the model, lit from the left, at the disc's size", 2 * REST + 13),
-            ("the model as the pack turns and lights it, at two pixels to a unit", cell),
-            ("the model as the painter shades a mesh today (no colour runs), lit from the left", 2 * REST + 13)]
+    rows = [("the two discs: the sun's, and the world's", 2 * REST + 13),
+            ("the two models, the world's as the pack turns and lights it, at the discs' size", 2 * REST + 13),
+            ("the world's model at two pixels to a unit", cell),
+            ("the models as the painter shades a mesh today (no colour runs)", 2 * REST + 13)]
     high = sum(head + h for _, h in rows) + 22
     picture = sky(high, cell * len(M.PLACES), 5)
     depth = np.full(picture.shape[:2], np.inf)
@@ -127,13 +129,17 @@ def sheet(game, path):
         tops.append(y + head)
         y += head + h
     for at, place in enumerate(M.PLACES):
-        cx = at * cell + cell // 2
-        disc = B.disc(Q.read_indexed(os.path.join(game, "pictures", "bodies", place + ".png")), REST, 16)
-        part = picture[tops[0] + 6:tops[0] + 6 + disc.shape[0], cx - REST:cx - REST + disc.shape[1]]
-        part[disc != 0] = Q.to_rgb(disc)[disc != 0]
-        draw(picture, depth, game, place, REST, cx + 0.5, tops[1] + 6 + REST + 0.5, light=LEFT)
-        draw(picture, depth, game, place, 2 * REST + 1, cx + 0.5, tops[2] + cell // 2 + 0.5)
-        draw(picture, depth, game, place, REST, cx + 0.5, tops[3] + 6 + REST + 0.5, light=LEFT, plain=True)
+        cx = at * cell + cell // 2 + 2 * SUN_REST
+        sx = cx - REST - 2 * SUN_REST
+        for folder, radius, x in (("suns", SUN_REST, sx), ("bodies", REST, cx)):
+            disc = B.disc(Q.read_indexed(os.path.join(game, "pictures", folder, place + ".png")), radius, 16)
+            part = picture[tops[0] + 6 + REST - radius:tops[0] + 6 + REST - radius + disc.shape[0], x - radius:x - radius + disc.shape[1]]
+            part[disc != 0] = Q.to_rgb(disc)[disc != 0]
+        for top, size, plain in ((tops[1] + 6 + REST, 1, False), (tops[2] + cell // 2, 2, False), (tops[3] + 6 + REST, 1, True)):
+            mid = cx if size == 1 else at * cell + cell // 2
+            if size == 1:
+                draw(picture, depth, game, place, SUN_REST, sx + 0.5, top + 0.5, plain=plain, sun=True)
+            draw(picture, depth, game, place, size * REST + (size - 1), mid + 0.5, top + 0.5, plain=plain)
     out = Image.fromarray(picture)
     pen = ImageDraw.Draw(out)
     for at, place in enumerate(M.PLACES):

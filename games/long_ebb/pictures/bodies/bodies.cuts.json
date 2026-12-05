@@ -1,0 +1,14 @@
+{
+ "size": [334, 334],
+ "rest_radius": 83,
+ "light": [-1, 0],
+ "bodies": {
+  "harbour": {"file": "harbour.png", "light": [-1, 0], "to_sun": [-865, 0, 503]},
+  "margin": {"file": "margin.png", "light": [-1, 0], "to_sun": [-974, 0, 226]},
+  "lectern": {"file": "lectern.png", "light": [-1, 0], "to_sun": [-979, 0, 206]},
+  "anvil": {"file": "anvil.png", "light": [-1, 0], "to_sun": [-854, 0, 521]},
+  "slag": {"file": "slag.png", "light": [-1, 0], "to_sun": [-935, 0, 353]},
+  "shepherd": {"file": "shepherd.png", "light": [-1, 0], "to_sun": [-935, 0, 353]},
+  "lowwater": {"file": "lowwater.png", "light": [-1, 0], "to_sun": [-884, 0, 468]}
+ }
+}

@@ -1,13 +1,19 @@
 {
  "meshes": [
-  {"name": "harbour", "file": "harbour.glb", "scale": 100.0, "radius": 100},
+  {"name": "ark", "file": "ark.glb", "scale": 100.0, "radius": 100},
   {"name": "margin", "file": "margin.glb", "scale": 100.0, "radius": 100},
   {"name": "lectern", "file": "lectern.glb", "scale": 100.0, "radius": 100},
   {"name": "anvil", "file": "anvil.glb", "scale": 100.0, "radius": 100},
   {"name": "slag", "file": "slag.glb", "scale": 100.0, "radius": 100},
-  {"name": "slag_world", "file": "slag_world.glb", "scale": 100.0, "radius": 100},
   {"name": "shepherd", "file": "shepherd.glb", "scale": 100.0, "radius": 100},
   {"name": "shepherd_tail", "file": "shepherd_tail.glb", "scale": 100.0, "radius": 100},
-  {"name": "lowwater", "file": "lowwater.glb", "scale": 100.0, "radius": 100}
+  {"name": "lowwater", "file": "lowwater.glb", "scale": 100.0, "radius": 100},
+  {"name": "harbour_sun", "file": "harbour_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "margin_sun", "file": "margin_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "lectern_sun", "file": "lectern_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "anvil_sun", "file": "anvil_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "slag_sun", "file": "slag_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "shepherd_sun", "file": "shepherd_sun.glb", "scale": 100.0, "radius": 100},
+  {"name": "lowwater_sun", "file": "lowwater_sun.glb", "scale": 100.0, "radius": 100}
  ]
 }

@@ -1,0 +1,13 @@
+{
+ "size": [114, 114],
+ "rest_radius": 28,
+ "suns": {
+  "harbour": {"file": "harbour.png", "ramp": "glow", "disc": 0.44},
+  "margin": {"file": "margin.png", "ramp": "vellid", "disc": 0.30},
+  "lectern": {"file": "lectern.png", "ramp": "dust", "disc": 0.42},
+  "anvil": {"file": "anvil.png", "ramp": "orrow", "disc": 0.50},
+  "slag": {"file": "slag.png", "ramp": "glow", "disc": 0.60},
+  "shepherd": {"file": "shepherd.png", "ramp": "sesh", "disc": 0.38},
+  "lowwater": {"file": "lowwater.png", "ramp": "ice", "disc": 0.32}
+ }
+}

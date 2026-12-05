@@ -1,4 +1,4 @@
-"""Checks the ship models against content/ships.json, and the far-off bodies' models.
+"""Checks the ship models against content/ships.json, and the models of the systems' worlds and suns.
 
     python3 tools/check_models.py
 
@@ -7,14 +7,15 @@ triangles (the tug under 3,000: see tools/models.md), as many as ships.json says
 one of its written boxes; every colour is one of the shared colours. Needs trimesh, numpy and
 gltf_validator on the path. Exits 1 on any failure.
 
-For each model of a far-off body (tools/bodies3d.py, tools/bodies3d.md): the validator reports nothing; it
+For each model of a world or a sun (tools/bodies3d.py, tools/bodies3d.md): the validator reports nothing; it
 has under 2,000 triangles and no more colours than bodies3d.py allows; no point is further than 1 from its
 origin; every triangle has an area, its own three points, and normals that are its own face's, the way its
 corners wind; every material is named by its colour run, its base colour is the run's last entry in the
-shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place may
-use; a face that is lit steps from
-dark to light. The set's list (models/bodies.json) and the keys for the cockpit (tools/scenery_next.json)
-are what bodies3d.py writes and name the models there are, and each place still has its disc.
+shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place (or,
+for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is as long as ark.py says, along
+its +z, with its mast along +y. The set's list (models/bodies.json) and the keys for the cockpit
+(tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
+place; and each place still has its two discs (pictures/bodies and pictures/suns).
 """
 
 import json
@@ -31,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
+import ark  # noqa: E402
 import bodies3d  # noqa: E402
 
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
@@ -59,12 +61,12 @@ def normals_of(data, doc):
 
 
 def bodies():
-    """The far-off bodies' models: what is wrong with them."""
+    """The models of the systems' worlds and suns: what is wrong with them."""
     failures = []
     palette = bodies3d.P
     for name in bodies3d.MODELS:
         path = os.path.join(ROOT, "models", name + ".glb")
-        ramps = bodies3d.RAMPS[bodies3d.place_of(name)]
+        ramps = bodies3d.ramps_of(name)
         bad = []
         report = json.loads(subprocess.run(["gltf_validator", "-o", path], capture_output=True, text=True).stdout)
         issues = report["issues"]
@@ -83,6 +85,7 @@ def bodies():
         if len(doc["nodes"]) != 1 or any(k in doc["nodes"][0] for k in ("matrix", "translation", "rotation", "scale")):
             bad.append("its node moves it")
         triangles, far, colours = 0, 0.0, 0
+        low, high = np.full(3, np.inf), np.full(3, -np.inf)
         for part, normal in zip(glb_read.read(path), normals_of(data, doc)):
             colours += 1
             run = part["extras"].get("ramp")
@@ -108,6 +111,7 @@ def bodies():
                 bad.append("material %s: triangles share points" % part["name"])
                 continue
             far = max(far, float(np.sqrt((points * points).sum(-1)).max()))
+            low, high = np.minimum(low, points.min(axis=0)), np.maximum(high, points.max(axis=0))
             corners = points[order]
             face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
             area = np.sqrt((face * face).sum(-1))
@@ -124,6 +128,12 @@ def bodies():
             bad.append("%d colours" % colours)
         if far > 1.0:
             bad.append("reaches %.4f from its origin" % far)
+        if name == "ark":
+            size = high - low
+            if abs(size[2] - ark.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
+                bad.append("is %.4f long about %.4f, not %.4f about its origin" % (size[2], (high[2] + low[2]) / 2, ark.LENGTH))
+            if not (high[1] > 2 * max(high[0], -low[0], -low[1]) and size[2] > 1.7 * size[1]):
+                bad.append("its mast is not along +y or its hull not along z")
         if len(trimesh.load(path, force="mesh").faces) != triangles:
             bad.append("trimesh reads another number of triangles")
         print("%-14s %4d triangles  %2d colours  reach %.3f  %s" % (
@@ -138,12 +148,18 @@ def bodies():
         places = json.load(f)["scenery"]["models"]["places"]
     if list(places) != list(bodies3d.PLACES):
         failures.append("scenery_next.json does not name the seven places in order")
-    named = [m for look in places.values() for m in (look["model"], look.get("still")) if m]
+    named = [m for look in places.values() for m in (look["model"], look.get("still"), look.get("sun")) if m]
     if sorted(named) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
+    for place, look in places.items():
+        if look.get("sun") != place + "_sun":
+            failures.append("scenery_next.json: %s has no sun of its own" % place)
+        if look["light"][0] >= 0 or look["light"][1] != 0:
+            failures.append("scenery_next.json: %s is not lit from exactly the left" % place)
     for place in bodies3d.PLACES:
-        if not os.path.isfile(os.path.join(ROOT, "pictures", "bodies", place + ".png")):
-            failures.append("pictures/bodies/%s.png, the disc the model falls back to, is missing" % place)
+        for folder in ("bodies", "suns"):
+            if not os.path.isfile(os.path.join(ROOT, "pictures", folder, place + ".png")):
+                failures.append("pictures/%s/%s.png, the disc the model falls back to, is missing" % (folder, place))
     return failures
 
 

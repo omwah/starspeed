@@ -5,21 +5,28 @@
     check_ledger_pictures.py --systems       (only the system page's seven pictures)
     check_ledger_pictures.py --compass       (only the star compass's sheet)
 
-    check_ledger_pictures.py --bodies        (only the seven far-off bodies of the cockpit's window)
+    check_ledger_pictures.py --bodies        (only the seven worlds of the cockpit's window)
+    check_ledger_pictures.py --suns          (only the seven suns of the cockpit's window)
 
 For each ledger: every file it lists must be there with the SHA-256 it gives, and every file in
 the directories the ledger names (`directories`) must be listed. With the pictures' ledger, and
 alone with --systems, the seven pictures of the system page (pictures/systems/<place>.png) are
 also read: each must be there, 864 x 552, 8 bits to a pixel on the shared palette, and name only
 the palette's steady colours (not the clear entry, the cycled runs, the unused entries or the
-toolkit's). So are the seven far-off bodies the cockpit shows as a disc (pictures/bodies/<place>.png),
+toolkit's). So are the seven worlds the cockpit shows as a disc (pictures/bodies/<place>.png),
 alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
 and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
-four sides (the disc shows nothing else). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
+four sides (the disc shows nothing else); pictures/bodies/bodies.cuts.json must give their size and
+say that each is lit from exactly the left, and the five that are balls must be brighter in their
+left third than in their right. So are the seven suns (pictures/suns/<place>.png with
+pictures/suns/suns.cuts.json), alone with --suns: 114 x 114, the same rules, each in the one ramp
+its cuts name, a whole disc in the middle as wide as the cuts say, darker to its limb, and a corona
+that opens evenly under the cockpit's ordered fade (at a quarter, a half and three quarters of the
+fade that share of what the whole disc draws is drawn, to within a twelfth). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
 is read too, and alone with --compass: its size, palette and entries, that every frame is where the
 cuts say, that each needle frame points where its number says and keeps inside the glass, that the
 frames astern and no others are in the warning colour, that the bead climbs with its number and that
-the plate's well is plain black. Fails, naming each fault; with --systems, --bodies or --compass, ends with
+the plate's well is plain black. Fails, naming each fault; with --systems, --bodies, --suns or --compass, ends with
 status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
 import glob
@@ -38,6 +45,11 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 SYSTEM_SIZE = (864, 552)
 BODY_SIZE = (334, 334)
+SUN_SIZE = (114, 114)
+# The worlds that are balls: lit from the left, the left third of each is the brighter.
+BALLS = ("margin", "lectern", "anvil", "slag", "lowwater")
+# The cockpit's ordered fade: a pixel of a disc is drawn where its number here is under the fade.
+FADE = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 POINTER = b"version https://git-lfs"
 
 
@@ -96,9 +108,108 @@ def check_systems():
     return check_places("systems", SYSTEM_SIZE, False)
 
 
+def rows_of(path):
+    """A picture's rows of entries, or None if it cannot be read (check_places says why)."""
+    try:
+        with open(os.path.join(GAME, path), "rb") as f:
+            got = read_indexed(f.read())
+    except OSError:
+        return None
+    return None if isinstance(got, str) else got[3]
+
+
+def lightness(pal, entry):
+    red, green, blue = pal["colours"][entry]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
 def check_bodies():
-    """The far-off bodies' pictures: the same three."""
-    return check_places("bodies", BODY_SIZE, True)
+    """The worlds' pictures: the same three."""
+    count, faults, pointers = check_places("bodies", BODY_SIZE, True)
+    if pointers:
+        return count, faults, pointers
+    with open(os.path.join(GAME, "tools", "palette.json")) as f:
+        pal = json.load(f)
+    path = "pictures/bodies/bodies.cuts.json"
+    try:
+        with open(os.path.join(GAME, path)) as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        return count, faults + ["%s: %s" % (path, e)], pointers
+    if doc.get("size") != list(BODY_SIZE) or doc.get("light") != [-1, 0] or list(doc.get("bodies", {})) != list(SYSTEMS):
+        faults.append("%s: not the seven pictures of %d x %d lit from the left" % ((path,) + BODY_SIZE))
+    for place, cut in doc.get("bodies", {}).items():
+        to_sun = cut.get("to_sun", [0, 0, 0])
+        if cut.get("file") != place + ".png" or cut.get("light") != [-1, 0] or to_sun[0] >= 0 or to_sun[1] != 0:
+            faults.append("%s: %s is not lit from exactly the left" % (path, place))
+    for place in BALLS:
+        rows = rows_of("pictures/bodies/%s.png" % place)
+        if rows is None:
+            continue
+        third = len(rows[0]) // 3
+        left = [lightness(pal, e) for row in rows for e in row[:third] if e]
+        right = [lightness(pal, e) for row in rows for e in row[-third:] if e]
+        if not left or not right or sum(left) / len(left) < 1.3 * sum(right) / len(right):
+            faults.append("pictures/bodies/%s.png: its left third is not the lit one" % place)
+    return count, faults, pointers
+
+
+def check_suns():
+    """The suns' pictures: the same three."""
+    count, faults, pointers = check_places("suns", SUN_SIZE, True)
+    if pointers:
+        return count, faults, pointers
+    with open(os.path.join(GAME, "tools", "palette.json")) as f:
+        pal = json.load(f)
+    path = "pictures/suns/suns.cuts.json"
+    try:
+        with open(os.path.join(GAME, path)) as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        return count, faults + ["%s: %s" % (path, e)], pointers
+    rest = doc.get("rest_radius", 0)
+    if doc.get("size") != list(SUN_SIZE) or SUN_SIZE[0] != 2 * (2 * rest + 1) or list(doc.get("suns", {})) != list(SYSTEMS):
+        faults.append("%s: not the seven pictures of %d x %d, twice the resting disc" % ((path,) + SUN_SIZE))
+        return count, faults, pointers
+    for place, cut in doc["suns"].items():
+        rows = rows_of("pictures/suns/%s.png" % place)
+        if rows is None or cut.get("ramp") not in pal["ramps"]:
+            faults.append("%s: %s names no picture or no ramp" % (path, place))
+            continue
+        first, many = pal["ramps"][cut["ramp"]]
+        side = len(rows)
+        if any(e and not first <= e < first + many for row in rows for e in row):
+            faults.append("pictures/suns/%s.png: names entries outside the ramp %s" % (place, cut["ramp"]))
+
+        def away(x, y):
+            return math.hypot(x + 0.5 - side / 2, y + 0.5 - side / 2)
+
+        # (the sun's own disc: whole to a pixel inside its edge, and brighter in its middle than at its limb)
+        disc = cut.get("disc", 0) * side / 2
+        inside = [(x, y) for y in range(side) for x in range(side) if away(x, y) < disc - 1.5]
+        if not inside or any(not rows[y][x] for x, y in inside):
+            faults.append("pictures/suns/%s.png: the sun's disc is not whole" % place)
+            continue
+        middle = [lightness(pal, rows[y][x]) for x, y in inside if away(x, y) < disc * 0.4]
+        limb = [lightness(pal, rows[y][x]) for x, y in inside if away(x, y) > disc * 0.85]
+        if not middle or not limb or sum(middle) / len(middle) <= sum(limb) / len(limb):
+            faults.append("pictures/suns/%s.png: the sun is not darker to its limb" % place)
+        # (the corona under the fade, as the disc draws the picture at rest)
+        wide = 2 * rest + 1
+        shown = {}
+        for fade in (4, 8, 12, 16):
+            shown[fade] = sum(
+                1 for dy in range(-rest, rest + 1) for dx in range(-rest, rest + 1)
+                if (disc / 2 + 1) ** 2 < dx * dx + dy * dy <= rest * rest
+                and FADE[((dy + rest) & 3) * 4 + ((dx + rest) & 3)] < fade
+                and rows[(dy + rest) * side // wide][(dx + rest) * side // wide])
+        if shown[16] < 300:
+            faults.append("pictures/suns/%s.png: has next to no corona" % place)
+        for fade in (4, 8, 12):
+            if abs(shown[fade] / max(1, shown[16]) - fade / 16) > 1 / 12:
+                faults.append("pictures/suns/%s.png: its corona does not open evenly (%d of %d at fade %d)" % (
+                    place, shown[fade], shown[16], fade))
+    return count, faults, pointers
 
 
 def check_places(folder, size, clear):
@@ -360,7 +471,7 @@ def check(area):
                 if rel not in listed:
                     faults.append("%s: in a ledger directory but not listed" % rel)
     if area == "pictures":
-        faults += check_systems()[1] + check_bodies()[1]
+        faults += check_systems()[1] + check_bodies()[1] + check_suns()[1]
         faults += check_compass()[1]
     return len(listed), faults
 
@@ -377,6 +488,12 @@ def main():
         for fault in faults:
             print("bodies: %s" % fault)
         print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 334 x 334 on the palette"))
+        sys.exit(77 if pointers else 1 if faults else 0)
+    if sys.argv[1:] == ["--suns"]:
+        count, faults, pointers = check_suns()
+        for fault in faults:
+            print("suns: %s" % fault)
+        print("suns: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 114 x 114 on the palette"))
         sys.exit(77 if pointers else 1 if faults else 0)
     if sys.argv[1:] == ["--compass"]:
         count, faults, pointers = check_compass()

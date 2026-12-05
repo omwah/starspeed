@@ -15,6 +15,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
+    python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
@@ -84,7 +85,8 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
-| `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the far-off body of the system, drawn as a disc (seven) |
+| `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the world of the system, drawn as a disc (seven) |
+| `pictures/suns/<place>.png` | 114 x 114 | the cockpit's window: the sun of the system, for a second, smaller disc (seven; the game does not draw them yet) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
@@ -145,20 +147,36 @@ The three peoples are told apart by what they build:
 | `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
 | `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
-## The far-off bodies (`tools/bodies.py`, `pictures/bodies/<place>.png`)
+## The worlds (`tools/bodies.py`, `pictures/bodies/<place>.png`)
 
 Seven pictures, one for each system of the Shoal: what the cockpit shows in its window as the far-off body of the
 system the tug is at (`content/cockpit.json`, `scenery`, whose `folder` is `bodies`; the picture is found by the
 system's name in lower case). The cockpit draws the picture as a disc: only the circle that touches the picture's four
 sides, entry 0 clear, scaled by taking the nearest pixel, and opened and closed by a fixed ordered pattern. So each
 picture is 334 x 334 with everything inside that circle, clear wherever there is no body, and on the palette's steady
-colours. `check_ledger_pictures.py --bodies` reads the seven and fails if one is missing, of another size, on another
-palette, names another entry, has anything outside the circle or has next to nothing in it.
+colours.
+
+A picture is the place's **world alone**: the thing the tug has come to, since a system is visited for what is in
+it. That is a moon, a world or a comet, and at Harbour, which has nothing else, the ark herself. The place's sun is
+not in the picture: it is a picture of its own (the next section), to be drawn as a second, smaller disc to the left
+of the world. For that every world is **lit from exactly the left**: its lit limb is the left one and its night side,
+with its lamps, forge or lanterns, is to the right. `pictures/bodies/bodies.cuts.json` says so for the game: `light`
+is `[-1, 0]` (across and down the picture, towards the sun), the same for all seven, with the pictures' size, the
+radius the disc rests at, and for each place `to_sun`, the picture's own light in thousandths (x to the right, y up,
+z to the eye: how far the light is turned to the eye sets how much of the world is in daylight, and is a choice
+made for each picture, not the true angle to the sun; see `tools/bodies_pair.md`).
+
+`check_ledger_pictures.py --bodies` (the test `long_ebb.body_pictures`) reads the seven and fails if one is missing,
+of another size, on another palette, names another entry, has anything outside the circle or has next to nothing in
+it; if the cuts do not say that each is lit from the left; or if one of the five that are balls is not brighter in
+its left third than in its right.
 
 Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
-gives the same files again. Each is drawn at three times its size, reduced, and put on a few ramps (`RAMPS`) by
-`quantise.py`. Nothing is see-through, since the pictures are indexed: a corona, a comet's tail, a lamp's glow and
+gives the same files again. The ark is the one made of triangles: `tools/ark.py` gives her shape (the same builder
+gives the model `ark`, with fewer sides), and `bodies.py` finds the triangle each line of sight meets first and
+lights it as it lights a world. Each picture is drawn at three times its size, reduced, and put on a few ramps
+(`RAMPS`) by `quantise.py`. Nothing is see-through, since the pictures are indexed: a comet's tail, a lamp's glow and
 a body's last edge are an ordered pattern of drawn and clear pixels.
 
 The size is twice the disc's width at rest. The disc rests at a radius of 83 pixels (`distances` in `scenery`:
@@ -167,23 +185,63 @@ exactly every second pixel of the picture. For that the patterns' cells, the dit
 `quantise`), are two pixels wide, which makes them one pixel wide at rest, and nothing is drawn thinner than three
 pixels, so that no line is lost. On the way in and out the disc is smaller, down to a speck of radius 2, and the
 patterns then show coarser for a moment. The disc never turns and its light never moves: what a flat disc cannot
-show is listed under `scenery` in `docs/modding/experimental/ship-content.md`. Models of the same seven places, which
-could turn and be lit, are made by `tools/bodies3d.py` (`tools/bodies3d.md`); the game does not draw them yet, and
-these discs stay as what is drawn where a model is not.
+show is listed under `scenery` in `docs/modding/experimental/ship-content.md`. Models of the same seven worlds and
+of their suns, which could turn and be lit, are made by `tools/bodies3d.py` (`tools/bodies3d.md`); the game does not
+draw them yet, and these discs stay as what is drawn where a model is not.
 
 | Place | What is seen | Ramps |
 |---|---|---|
-| `harbour` | the ark's gold sun: darker and redder to its limb, grained, three spots, tongues of fire at the edge, a wide corona in streamers | `glow` |
-| `margin` | a small pale moon, half lit from the upper left, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
-| `lectern` | the library-world banded in lilac cloud, lit from the left; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
-| `anvil` | the Orrow's grey moon with a great hollow bitten out of its limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |
-| `slag` | the dull red sun, heavily spotted, and before it the ore ground itself: a small scorched world seen as a crescent, slag running in its seams, old ice at its pole | `glow`, `stop`, `orrow`, `grey`, `ice` |
-| `shepherd` | no world: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer), its coma, a wide bending tail of dust and a thin straight one, away from the green sun | `ice`, `sesh`, `signal`, `glow`, `paint` |
+| `harbour` | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long drum of her hull with its bands, the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring on its spokes, the sail furled on its mast under lashings, the wide stern band and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, and the four lamps of the tug dock under her | `steel`, `paint`, `grey`, `glow` |
+| `margin` | a small pale moon, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
+| `lectern` | the library-world banded in lilac cloud; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
+| `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |
+| `slag` | the ore ground itself, alone: a scorched world of iron-red and grey plates worked into pits, slag running in the seams between the plates (brightest on its night side), old ice at its upper left pole | `orrow`, `grey`, `glow`, `ice` |
+| `shepherd` | no world: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer), its coma, a wide bending tail of dust and a thin straight one, going off to the right, away from the green sun | `ice`, `sesh`, `signal`, `glow`, `paint` |
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice | `ice`, `warden`, `steel` |
 
 Remade with `python3 tools/bodies.py .` (or `python3 tools/bodies.py . lectern` for one), then
 `pictures_ledger.py`. `python3 tools/bodies.py . --sheet <a picture>` also writes a contact sheet to look at, which
 is not shipped: each body as the disc samples it at rest, at rest half faded, and at radii 48, 24, 12, 6 and 2.
+
+## The suns (`tools/suns.py`, `pictures/suns/<place>.png`)
+
+Seven more pictures, one sun for each system, made for a second disc in the cockpit's window: the sun, small and far
+off, to the left of the world it lights. **The game does not draw them yet**: `tools/bodies_pair.md` says what it
+has to read and do. They are made as the worlds are (no Blender, point by point, a seed for each place, three times
+the size and reduced, the same on every run) and follow the same rules: on the shared palette, entry 0 clear,
+nothing outside the circle that touches the picture's sides.
+
+A sun's picture is 114 x 114: twice the width of a disc of radius 28, a third of a world's 83, so that at rest the
+disc takes every second pixel, as a world's does. The sun itself takes the middle (its `disc` in
+`pictures/suns/suns.cuts.json`: its radius as a share of the circle's, 0.30 to 0.60, so 8 to 17 pixels at rest), is
+darker to its limb, grained and spotted. The rest of the circle is its corona.
+
+**The corona is solid.** A world's soft edges are an ordered pattern of drawn and clear pixels, and the cockpit opens
+and closes a disc with an ordered pattern of its own: one pattern under the other comes and goes in blocks instead
+of thinning evenly. So a sun's corona is a filled shape with a hard edge, in steps of the sun's own ramp that darken
+outward until they are nearly the sky's, ending in rays; nothing in the picture is dithered, each picture is in one
+ramp, and nothing thinner than three pixels is kept. `check_ledger_pictures.py --suns` (the test
+`long_ebb.sun_pictures`) holds this: the size, the palette, the one ramp, a whole disc that is darker to its limb,
+and that at a quarter, a half and three quarters of the fade the corona shows that share of its pixels, to within a
+twelfth.
+
+The colours follow the system page's suns (`tools/systems.py`, the colour the chart's star has) where the pack
+gives one, and are told apart by their coronas as well:
+
+| Place | The sun | Ramp | Its disc | Its corona |
+|---|---|---|---|---|
+| `harbour` | gold, two spots | `glow`, upper | 0.44 | twelve long streamers of unequal length |
+| `margin` | small, pale, nearly white | `vellid`, upper | 0.30 | a four-pointed star |
+| `lectern` | lilac going to rose, one spot | `dust`, upper | 0.42 | six round petals |
+| `anvil` | forge orange, three spots | `orrow`, upper | 0.50 | nine ragged tongues |
+| `slag` | dull red, large, five heavy spots | `glow`, lower | 0.60 | a low ragged fringe |
+| `shepherd` | green, one spot | `sesh`, upper | 0.38 | two long spikes, as a lens of light |
+| `lowwater` | cold blue-white, small | `ice`, upper | 0.32 | a short fringe and a thin ring standing off it |
+
+Remade with `python3 tools/suns.py .` (or one by name), then `pictures_ledger.py`. `python3 tools/suns.py . --sheet
+<a picture>` writes a contact sheet at twice the size, which is not shipped: each sun as the disc shows it at rest,
+at three quarters, a half and a quarter of the fade, and at radii 18, 10, 5 and 2. `python3 tools/preview_pair.py .
+<a picture>` draws the seven arrivals with a world and its sun where the cockpit would put them.
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the

@@ -1,7 +1,7 @@
 # Models: how they are made and what they follow
 
 Ten ship models in `models/*.glb` and their collision boxes in `content/ships.json`, all written by `tools/ships.py`.
-(The nine models of the far-off bodies are at the end, under "The far-off bodies".)
+(The fifteen models of the systems' worlds and suns are at the end, under "The worlds and the suns".)
 
 ## Rebuild
 
@@ -193,11 +193,15 @@ The tug's five boxes are not cut: its cabin box holds the eye of the view (`eye`
 - `tools/check_ledger.py` checks any area's ledger, or all of them: a ledger may list `directories` whose every
   file must be listed in it.
 
-## The far-off bodies
+## The worlds and the suns
 
-Nine more models in `models/`, the set `bodies` (`models/bodies.json`), are the far-off body of each system: suns,
-moons and worlds for the cockpit's window. `tools/bodies3d.py` writes them without Blender (`python3 tools/bodies3d.py .`),
-with a seed for each place, and `check_models.py` and `models_ledger.py` take them in beside the ships. They follow
-other rules than the ships (1 unit is the radius of the picture's circle, +y is the axis a body turns about, and
-every material is a run of palette entries from its unlit colour to its lit one), and the game does not draw them
-yet: `tools/bodies3d.md` has the rules, what the game can draw today and what it would have to do.
+Fifteen more models in `models/`, the set `bodies` (`models/bodies.json`), are the world of each system (moons,
+worlds, a comet with its tails, and at Harbour the ark, `ark.glb`) and the sun of each (`<place>_sun.glb`), for the
+cockpit's window. `tools/bodies3d.py` writes them without Blender (`python3 tools/bodies3d.py .`), with a seed for
+each place, and `check_models.py` and `models_ledger.py` take them in beside the ships. They follow other rules than
+the ships (1 unit is the radius of the picture's circle, +y is the axis a body turns about, and every material is a
+run of palette entries from its unlit colour to its lit one), and the game does not draw them yet:
+`tools/bodies3d.md` has the rules, what the game can draw today and what it would have to do, and
+`tools/bodies_pair.md` the pack's data for a world and a sun together. The ark alone keeps the ships' axes (+y up,
++z forward), so that she can be used as a ship or as scenery later; her length, origin and parts are in
+`tools/bodies3d.md`.

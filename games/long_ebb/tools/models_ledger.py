@@ -1,5 +1,5 @@
 """Writes ledger/models.toml: every shipped model file with its generator and SHA-256: the ships'
-(tools/ships.py), their sets' lists (tools/fight_tables.py), and the far-off bodies' with their set's list
+(tools/ships.py), their sets' lists (tools/fight_tables.py), and the systems' worlds' and suns' with their set's list
 (tools/bodies3d.py).
 
     python3 tools/models_ledger.py
@@ -11,10 +11,12 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 BLENDER = "blender --background --factory-startup --python tools/ships.py --"
-# The far-off bodies' models, the place each belongs to and its seed (as tools/bodies3d.py has them).
-BODIES = [("harbour", "harbour", 211), ("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
-          ("slag", "slag", 375), ("slag_world", "slag", 375), ("shepherd", "shepherd", 416),
-          ("shepherd_tail", "shepherd", 416), ("lowwater", "lowwater", 457)]
+# The models of the systems' worlds, the place each belongs to and its seed (as tools/bodies3d.py has them), and
+# of their suns (whose seeds are tools/suns.py's).
+PLACES = ["harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater"]
+BODIES = [("ark", "harbour", 211), ("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
+          ("slag", "slag", 375), ("shepherd", "shepherd", 416), ("shepherd_tail", "shepherd", 416),
+          ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)]
 
 
 def digest(path):
@@ -50,7 +52,7 @@ def main():
                   "path = \"%s\"" % path,
                   "generator = \"tools/bodies3d.py\"",
                   "command = \"%s\"" % command,
-                  "inputs = [\"tools/bodies.py\", \"tools/palette.json\"]",
+                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/palette.json\"]",
                   "seed = %d" % seed,
                   "sha256 = \"%s\"" % digest(path),
                   "licence = \"CC0-1.0\"",
