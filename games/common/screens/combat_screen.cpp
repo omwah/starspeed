@@ -471,6 +471,7 @@ void combat_screen::place_scenery_bodies() {
                 (std::int64_t{1} << 32) /
                 (std::int64_t{item.turn_seconds} * std::max<int>(1, timing.rate)));
         spec.solid = item.solid;
+        spec.mass = item.mass;
         scenery_index_.push_back(world.add_scenery(spec));
     }
     bodies_in_space_ = std::ranges::none_of(scenery_index_, [](int n) { return n < 0; });

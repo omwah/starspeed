@@ -621,3 +621,41 @@ TEST(scenery_models, the_pack_file_reads_a_second_body_and_refuses_what_does_not
     ASSERT_FALSE(huge);
     EXPECT_NE(huge.error().message.find("8388607"), std::string::npos) << huge.error().message;
 }
+
+TEST(scenery_models, the_masses_of_the_bodies_for_gravity_are_read_and_kept_in_range) {
+    const auto with = [](const std::string& bodies, const std::string& place = "") {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "world": {"body_radius": 5000},
+                "sun": {"folder": "t", "body_radius": 1700, "offset_degrees": 25},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}},
+                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                           "body_radius": 1000, "place": [0, 0, 1])" +
+                place + R"(}}},
+                "bodies": )" +
+                bodies + "}}",
+            "content/cockpit.json");
+    };
+    const auto read = with(
+        R"({"world_distance": 25000, "sun_distance": 1000000, "world_mass": 5000000, "sun_mass": 2000000000})",
+        R"(, "body_mass": 2000000)");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->scenery.bodies.world_mass, 5000000);
+    EXPECT_EQ(read->scenery.bodies.sun_mass, 2000000000);
+    EXPECT_EQ(read->scenery.second.places.at("harbour").body_mass, 2000000);
+    const auto none = with(R"({"world_distance": 25000, "sun_distance": 1000000})");
+    ASSERT_TRUE(none);
+    EXPECT_EQ(none->scenery.bodies.world_mass, 0);
+    EXPECT_EQ(none->scenery.bodies.sun_mass, 0);
+    EXPECT_EQ(none->scenery.second.places.at("harbour").body_mass, 0);
+    EXPECT_TRUE(with(R"({"world_distance": 1, "sun_distance": 1, "world_mass": 2147483647})"));
+    for (const char* bad : {R"("world_mass": 2147483648)", R"("world_mass": -1)",
+                            R"("sun_mass": 2147483648)", R"("sun_mass": 1.5)"}) {
+        const auto r = with(std::string(R"({"world_distance": 1, "sun_distance": 1, )") + bad + "}");
+        EXPECT_FALSE(r) << bad;
+    }
+    EXPECT_FALSE(
+        with(R"({"world_distance": 1, "sun_distance": 1})", R"(, "body_mass": 2147483648)"));
+}

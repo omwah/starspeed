@@ -153,6 +153,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     auto first =
         make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
              screens::axes_of_model(direction, place.axis), place.turned, place.turn_seconds);
+    first.mass = bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
         first.light = screens::world_direction(direction, place.light);
@@ -162,6 +163,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             make(still, look.view.body_radius, placed_along(direction, bodies.world_distance),
                  screens::axes_of_model(direction, place.axis), 0, 0);
         second.solid = false;
+        second.mass = 0; // (the world's mass is its first body's)
         second.eye_lit = first.eye_lit, second.light = first.light;
         out.items.push_back(second);
     }
@@ -172,6 +174,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                 make(mesh, ark->body_radius,
                      second_body_at(direction, bodies.world_distance, look.view.distance, ark->at),
                      screens::axes_of_model(direction, ark->axis), ark->turned, ark->turn_seconds);
+            body.mass = ark->body_mass;
             body.eye_lit = ark->lit_from_eye;
             if (!ark->lit_from_eye)
                 body.light = screens::world_direction(direction, ark->light);
@@ -180,10 +183,12 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     if (const int sun = mesh_number(list, place.sun);
         sun >= 0 && a.scenery_sun && a.scenery_sun_view.has_direction) {
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
-        out.items.push_back(make(sun, radius,
-                                 placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
-                                 screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
-                                 look.sun.turn_seconds));
+        auto body = make(sun, radius,
+                         placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
+                         screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
+                         look.sun.turn_seconds);
+        body.mass = bodies.sun_mass;
+        out.items.push_back(body);
     }
 }
 

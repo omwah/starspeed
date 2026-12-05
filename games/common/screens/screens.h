@@ -830,6 +830,7 @@ public:
                 std::array<std::int32_t, 3> at{};
                 std::array<std::int32_t, 9> facing{};
                 int turn_seconds = 0;
+                std::int32_t mass = 0; ///< what it weighs for gravity (mass units; 0: nothing)
                 bool solid = true, eye_lit = true;
                 std::array<double, 3> light{0, 0, 1};
             };

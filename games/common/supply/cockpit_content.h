@@ -90,6 +90,8 @@ struct cockpit_content {
                 std::array<int, 3> light{0, 0, 1};
                 bool lit_from_eye = true;
                 int turn_seconds = 0, turned = 0;
+                /// What it weighs for the fight's gravity (mass units; 0: it pulls nothing).
+                std::int32_t body_mass = 0;
             };
             bool present = false;
             std::string folder;
@@ -103,6 +105,9 @@ struct cockpit_content {
         struct bodies_look {
             bool present = false;
             int world_distance = 0, sun_distance = 0;
+            /// What the world and the sun weigh for the fight's gravity (`gravity_constant` of
+            /// `rules/fight_world.json`), mass units, 0 to 2^31 - 1; 0: it pulls nothing.
+            std::int32_t world_mass = 0, sun_mass = 0;
         } bodies;
     } scenery;
 };

@@ -347,7 +347,7 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return false;
         if (!r.keys(body,
                     {"picture", "model", "body_radius", "place", "axis", "light", "turn_seconds",
-                     "turned"},
+                     "turned", "body_mass"},
                     where))
             return false;
         cockpit_content::scenery_look::second_look::place place;
@@ -408,6 +408,11 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
                 return false;
             place.turned = static_cast<int>(n);
         }
+        if (const auto* a = list_at(body, "body_mass")) {
+            if (!r.whole(*a, 0, 2147483647, n, where + " 'body_mass'"))
+                return false;
+            place.body_mass = static_cast<std::int32_t>(n);
+        }
         if (!s.second.places.emplace(lower_case(name), std::move(place)).second)
             return r.fail(where, "names a system twice (the case of a name does not count)");
     }
@@ -423,7 +428,7 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
     if (!b)
         return true;
     const std::string top = "'scenery' 'bodies'";
-    if (!r.keys(*b, {"world_distance", "sun_distance"}, top))
+    if (!r.keys(*b, {"world_distance", "sun_distance", "world_mass", "sun_mass"}, top))
         return false;
     auto& s = out.scenery;
     long long n = 0;
@@ -435,6 +440,15 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
         if (!r.whole(*a, 1, 4000000, n, top + " '" + key + "'"))
             return false;
         *to = static_cast<int>(n);
+    }
+    for (const auto& [key, to] : {std::pair{"world_mass", &s.bodies.world_mass},
+                                  std::pair{"sun_mass", &s.bodies.sun_mass}}) {
+        const auto* a = list_at(*b, key);
+        if (!a)
+            continue;
+        if (!r.whole(*a, 0, 2147483647, n, top + " '" + key + "'"))
+            return false;
+        *to = static_cast<std::int32_t>(n);
     }
     if (s.bodies.sun_distance < s.bodies.world_distance)
         return r.fail(top + " 'sun_distance'", "must be at least 'world_distance'");
