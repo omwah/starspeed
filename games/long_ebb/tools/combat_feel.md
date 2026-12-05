@@ -70,7 +70,7 @@ game, 0 elsewhere) lets a craft pass through its own ship for that long. What bl
 flying at, which with a fleet dead ahead 3300 units off was a few seconds of flight; with the fleets far off it is the long
 run it should be. The ram is pushed out of its bay first: for 20 frames (`eject_frames`) its drive is off and its steering locked and it
 goes on with the tug's way plus 80 speed units (`eject_speed`, about 10 units a frame) straight down in the tug's frame;
-then the drive lights and it accelerates forward under the pilot's throttle from a standstill. It stays clear of the
+then the drive lights and it accelerates forward under the pilot's throttle from a standstill. The push's drift is taken back over the next 15 frames (`eject_release_frames`, in equal steps), so that after that the ram flies where its nose and crosshairs point, as the hornet does, and not about 18 degrees below them (the angle of 80 against 250); it still leaves downward and then goes forward. It stays clear of the
 tug's boxes throughout (a test flies it). Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60.
 
 ## The wide world

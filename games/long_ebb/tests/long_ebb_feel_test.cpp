@@ -1203,6 +1203,142 @@ TEST(long_ebb_feel, each_craft_starts_from_its_own_bay_in_the_tugs_frame_with_th
     }
 }
 
+namespace {
+
+/// How a craft launched from the tug (at rest, nose along its heading) goes: the angle in degrees
+/// between its velocity relative to the tug's at the launch and its nose, after the frames given
+/// (a launched craft is not steered), and what the first frames' way is, in the tug's frame.
+struct launch_flight {
+    double off_nose_degrees = 0;
+    std::array<double, 3> first_way{}; ///< the craft's velocity less the tug's, tug's frame, frame 19
+};
+
+launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving = true) {
+    put_body(world, 0, 100, 200, 300);
+    turn_body(world, 0, 0x2000, 0x0800, 0);
+    world.bodies[0].speed = 0;
+    world.bodies[0].spin = {};
+    world.bodies[0].drift = moving ? games::combat::wide::vec{1000, -2000, 3000}
+                                   : games::combat::wide::vec{};
+    const auto way = world.velocity_of(world.bodies[0]);
+    const int made = world.launch_missile(kind, -1);
+    EXPECT_GE(made, 2);
+    launch_flight out;
+    if (made < 2)
+        return out;
+    const auto& craft = world.bodies[static_cast<std::size_t>(made)];
+    const auto relative = [&] {
+        const auto v = world.velocity_of(craft);
+        return std::array<double, 3>{static_cast<double>(v.x - way.x),
+                                     static_cast<double>(v.y - way.y),
+                                     static_cast<double>(v.z - way.z)};
+    };
+    for (int f = 0; f < frames; ++f) {
+        if (f == 19) {
+            const auto v = relative();
+            const auto in_tug = games::combat::wide::unrotate(
+                world.bodies[0].facing, {static_cast<std::int64_t>(v[0]),
+                                         static_cast<std::int64_t>(v[1]),
+                                         static_cast<std::int64_t>(v[2])});
+            out.first_way = {static_cast<double>(in_tug.x), static_cast<double>(in_tug.y),
+                             static_cast<double>(in_tug.z)};
+        }
+        step_world(world);
+    }
+    const auto v = relative();
+    const std::array<double, 3> nose{craft.facing[1] / 1073741824.0, craft.facing[4] / 1073741824.0,
+                                     craft.facing[7] / 1073741824.0};
+    const double dot = v[0] * nose[0] + v[1] * nose[1] + v[2] * nose[2];
+    const double cross = std::hypot(v[1] * nose[2] - v[2] * nose[1], v[2] * nose[0] - v[0] * nose[2],
+                                    v[0] * nose[1] - v[1] * nose[0]);
+    out.off_nose_degrees = dot <= 0 ? 180 : std::atan2(cross, dot) * 180 / std::acos(-1.0);
+    world.remove(made);
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_feel, a_launched_kamikaze_flies_along_its_nose_once_the_push_is_over) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The kamikaze (the maul) is pushed down out of its bay with its drive off, then lit. Taken
+    // back, the push does not stay in its velocity: it flies where its nose points, as the
+    // fighter does (the hornet is not pushed and the gnat flies as it did).
+    std::ifstream shape(game_dir + "/rules/fight_shape.json");
+    const auto bays = nlohmann::json::parse(shape).at("launch_types");
+    int maul = -1;
+    for (std::size_t k = 0; k < bays.size(); ++k)
+        if (bays.at(k).value("item", "") == "maul")
+            maul = static_cast<int>(k);
+    ASSERT_GE(maul, 0);
+    ASSERT_GT(bays.at(static_cast<std::size_t>(maul)).value("eject_release_frames", 0), 0);
+    feel_game game("starspeed_long_ebb_feel_true");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    kite_at(world, 9000, 9000, 0);
+    const int pushed_for = bays.at(static_cast<std::size_t>(maul)).value("eject_frames", 0);
+    const auto flown = fly_launched(world, maul, pushed_for + 90);
+    EXPECT_LT(flown.off_nose_degrees, 1.0) << "the maul flies along its nose";
+    // The push itself is as it was: straight down in the tug's frame for its first frames.
+    EXPECT_NEAR(flown.first_way[0], 0, 3);
+    EXPECT_NEAR(flown.first_way[1], 0, 3);
+    EXPECT_LT(flown.first_way[2], -2000) << "down while pushed";
+    for (std::size_t kind = 0; kind < bays.size(); ++kind)
+        if (static_cast<int>(kind) != maul && bays.at(kind).value("eject_frames", 0) == 0) {
+            const auto other = fly_launched(world, static_cast<int>(kind), 60, false);
+            EXPECT_LT(other.off_nose_degrees, 1.0) << "kind " << kind << " flies as it did";
+        }
+}
+
+TEST(long_ebb_feel, a_kamikaze_steered_onto_a_target_dead_ahead_reaches_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_reach");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    const int target = kite_at(world, 0, 7000, 0);
+    ASSERT_GE(target, 2);
+    put_body(world, 0, 0, 0, 0);
+    turn_body(world, 0, 0, 0, 0);
+    world.bodies[0].speed = 0;
+    world.bodies[0].drift = {};
+    int maul = -1;
+    {
+        std::ifstream shape(game_dir + "/rules/fight_shape.json");
+        const auto bays = nlohmann::json::parse(shape).at("launch_types");
+        for (std::size_t k = 0; k < bays.size(); ++k)
+            if (bays.at(k).value("item", "") == "maul")
+                maul = static_cast<int>(k);
+    }
+    ASSERT_GE(maul, 0);
+    const int made = world.launch_missile(maul, -1);
+    ASSERT_GE(made, 2);
+    // (Past the push and the taking back of it, the maul is turned onto the target as a flown
+    // craft's crosshairs are, then let fly with no more steering.)
+    for (int f = 0; f < 60; ++f)
+        step_world(world);
+    for (int f = 0; f < 40; ++f) {
+        const auto aim = world.aim_at(made, target);
+        world.bodies[static_cast<std::size_t>(made)].want_yaw = aim.yaw_error;
+        world.bodies[static_cast<std::size_t>(made)].want_pitch = aim.pitch_error;
+        step_world(world);
+    }
+    const auto aim = world.aim_at(made, target);
+    EXPECT_LT(std::abs(aim.yaw_error), 200);
+    EXPECT_LT(std::abs(aim.pitch_error), 200);
+    std::int32_t nearest = world.distance(made, target);
+    for (int f = 0; f < 150 && world.bodies[static_cast<std::size_t>(made)].state() != 0; ++f) {
+        step_world(world);
+        if (world.bodies[static_cast<std::size_t>(made)].state() != 0)
+            nearest = std::min(nearest, world.distance(made, target));
+        else
+            nearest = 0;
+    }
+    EXPECT_LT(nearest, 300) << "the maul goes where its crosshairs pointed";
+}
+
 TEST(long_ebb_feel,
      a_kamikaze_and_a_fighter_are_flown_from_the_moment_they_leave_and_the_stars_move) {
     SKIP_WITHOUT_LARGE_FILES();

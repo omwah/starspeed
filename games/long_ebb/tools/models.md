@@ -134,7 +134,7 @@ tug's). The hornet at the cradle is 3 units under the hull's box. `homing_drop` 
 fight's old single drop for a homing craft (50 units) and is no longer used. A launched craft keeps the tug's heading
 and its view, only its start differs. The maul is pushed down out of its bay before it flies (`eject_speed` 80 and
 `eject_frames` 20 of its kind in `rules/fight_shape.json`: about 10 units a frame straight down in the tug's frame, 200
-units in all, with its drive off and its steering locked; then it lights and is flown from a speed of 0 up to 250).
+units in all, with its drive off and its steering locked; then it lights and is flown from a speed of 0 up to 250; the push's drift is then taken back over `eject_release_frames`, 15, so it flies along its nose).
 
 **Its centre of mass** is kept where the first model of the tug had it (`TUG_CENTRE` in `ships.py`: 4.09 m below the deck and
 22.23 m aft of the bow), because the boxes and the launch
