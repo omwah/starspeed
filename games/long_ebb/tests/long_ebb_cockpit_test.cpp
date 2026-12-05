@@ -2081,3 +2081,210 @@ TEST(long_ebb_cockpit, a_world_in_space_is_lit_on_the_side_the_pack_gives) {
         EXPECT_GT(left, right * 12 / 10) << "the sun is to the left";
     }
 }
+
+namespace {
+
+/// The pack's direction for each system (an index of `directions`, by the contract).
+std::array<int, 3> world_direction_of(const std::string& name) {
+    const int picked = name == "harbour"    ? 0
+                       : name == "margin"   ? 3
+                       : name == "lectern"  ? 0
+                       : name == "anvil"    ? 5
+                       : name == "slag"     ? 2
+                       : name == "shepherd" ? 2
+                                            : 4;
+    const auto listed = json_of("content/cockpit.json").at("scenery").at("directions");
+    const auto& d = listed.at(static_cast<std::size_t>(picked));
+    return {d.at(0).get<int>(), d.at(1).get<int>(), d.at(2).get<int>()};
+}
+
+/// Points the tug (body 0) along `direction` and puts it `away` units from the middle of the world
+/// of that direction, whose place is `world_at` (fine units), with no speed and no drift.
+void put_tug_before(games::combat::wide::wide_world& world, const std::array<int, 3>& direction,
+                    const games::combat::wide::vec& world_at, double away) {
+    const double n =
+        std::sqrt(double(direction[0]) * direction[0] + double(direction[1]) * direction[1] +
+                  double(direction[2]) * direction[2]);
+    auto& tug = world.bodies[0];
+    const auto along = [&](int part, int centre) {
+        return static_cast<std::int32_t>(std::lround(centre - away * 256.0 * part / n));
+    };
+    tug.at = tug.previous = {along(direction[0], world_at.x), along(direction[1], world_at.y),
+                             along(direction[2], world_at.z)};
+    tug.drift = {};
+    tug.speed = 0;
+    using games::combat::wide::angle;
+    const auto heading = games::combat::wide::atan2_turn(direction[1], direction[0]);
+    const auto level = static_cast<std::int64_t>(std::lround(
+        std::sqrt(double(direction[0]) * direction[0] + double(direction[1]) * direction[1])));
+    const auto pitch = games::combat::wide::atan2_turn(level, direction[2]);
+    tug.set_angles(heading, pitch, 0);
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit,
+     flown_at_the_world_the_tug_grows_it_stops_at_the_surface_and_cannot_reach_the_sun) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_probe_fly", bodies::space);
+    ASSERT_TRUE(game.begin());
+    for (const char* const name : {"harbour", "anvil"}) {
+        SCOPED_TRACE(name);
+        auto* const cockpit = open_cockpit(game, name);
+        ASSERT_NE(cockpit, nullptr);
+        game.walk->run_ticks(700); // (the way in)
+        auto& world = wide_world_of(*cockpit);
+        const auto bodies = scenery_of(*cockpit);
+        ASSERT_GE(bodies.size(), 2u);
+        const auto world_at = bodies[0]->at;
+        const auto sun_at = bodies.back()->at;
+        const auto direction = world_direction_of(name);
+        put_tug_before(world, direction, world_at, 25000);
+        ASSERT_TRUE(press(*game.walk, "key:+")); // (full throttle; the assist is on)
+        const std::int64_t least = std::int64_t{5000} * 256 + world.shape_of_body(0).bound;
+        std::int64_t nearest = std::int64_t{1} << 40, last = nearest;
+        std::int64_t fastest = 0;
+        int frames = 0, stopped_at = -1;
+        for (; frames < 4000; ++frames) {
+            game.walk->run_ticks(4);
+            const auto& tug = world.bodies[0];
+            const auto gap = games::combat::wide::length({std::int64_t{tug.at.x} - world_at.x,
+                                                          std::int64_t{tug.at.y} - world_at.y,
+                                                          std::int64_t{tug.at.z} - world_at.z});
+            ASSERT_GE(gap, least) << "inside the world at frame " << frames;
+            const auto v = world.velocity_of(tug);
+            fastest = std::max(fastest, games::combat::wide::length({v.x, v.y, v.z}));
+            nearest = std::min(nearest, gap);
+            // (Resting on the surface: the gap no longer shrinks.)
+            if (stopped_at < 0 && gap < least + 64 * 256 && last - gap < 8)
+                stopped_at = frames;
+            last = gap;
+            if (stopped_at >= 0 && frames > stopped_at + 20)
+                break;
+        }
+        EXPECT_GE(stopped_at, 0) << "it came to the surface";
+        EXPECT_LT(nearest - least, 64 * 256);
+        // The tug's own top speed carried it: well under the world's radius a frame.
+        EXPECT_LT(fastest, std::int64_t{5000} * 256 / 100);
+        // The sun is a thousand thousand units off, 68,000 across: the engines at the best speed
+        // would need more than an hour of frames to reach its surface.
+        const auto sun_gap =
+            games::combat::wide::length({std::int64_t{sun_at.x} - world.bodies[0].at.x,
+                                         std::int64_t{sun_at.y} - world.bodies[0].at.y,
+                                         std::int64_t{sun_at.z} - world.bodies[0].at.z});
+        const std::int64_t hour_of_frames = 60 * 60 * 17;
+        EXPECT_GT((sun_gap - std::int64_t{68000} * 256) / std::max<std::int64_t>(1, fastest),
+                  hour_of_frames);
+        if (std::getenv("EBB_PROBE_REPORT"))
+            std::fprintf(stderr,
+                         "PROBE %s: surface after %d frames, top pace %lld fine a frame, sun %lld "
+                         "frames off\n",
+                         name, stopped_at, static_cast<long long>(fastest),
+                         static_cast<long long>((sun_gap - std::int64_t{68000} * 256) /
+                                                std::max<std::int64_t>(1, fastest)));
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit,
+     the_world_grows_in_the_window_as_the_tug_nears_it_and_the_close_views_are_shot) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game space("starspeed_long_ebb_probe_grow", bodies::space);
+    cockpit_game bare("starspeed_long_ebb_probe_grow_none", bodies::none);
+    for (auto* game : {&space, &bare})
+        ASSERT_TRUE(game->begin());
+    const auto window = cockpit_window();
+    for (const char* const name : {"harbour", "anvil"}) {
+        SCOPED_TRACE(name);
+        auto* const with = open_cockpit(space, name);
+        auto* const without = open_cockpit(bare, name);
+        ASSERT_NE(with, nullptr);
+        ASSERT_NE(without, nullptr);
+        space.walk->run_ticks(700);
+        bare.walk->run_ticks(700);
+        const auto world_at = scenery_of(*with)[0]->at;
+        const auto direction = world_direction_of(name);
+        double last = 0;
+        for (const double away : {25000.0, 16000.0, 10000.0, 7000.0, 6000.0, 5600.0}) {
+            put_tug_before(wide_world_of(*with), direction, world_at, away);
+            put_tug_before(wide_world_of(*without), direction, world_at, away);
+            space.walk->run_ticks(12);
+            bare.walk->run_ticks(12);
+            const auto a = space.walk->picture(), b = bare.walk->picture();
+            const auto marks = marks_between(a, b, window, 16);
+            ASSERT_FALSE(marks.empty()) << away;
+            double biggest = 0;
+            for (const auto& m : marks)
+                biggest = std::max(biggest, m.radius);
+            // (Out to 10,000 units: nearer, it fills the window and its width stops growing.)
+            if (away >= 10000)
+                EXPECT_GT(biggest, last * 1.15) << "it grows as the tug nears: " << away;
+            last = biggest;
+            shoot(a, std::string("approach_") + name + "_" +
+                         std::to_string(static_cast<int>(away)) + ".png");
+        }
+        space.run.session->screens().pop();
+        bare.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit, fights_with_a_world_in_the_arena_leave_no_ship_inside_it_and_none_stuck) {
+    SKIP_WITHOUT_LARGE_FILES();
+    struct outcome {
+        int closest = 1 << 30, moving = 0;
+    };
+    // One fight with the world's middle at `world_x` units to the side of the tug.
+    const auto fight = [](int species, int level, int world_x) {
+        outcome out;
+        cockpit_game game("starspeed_long_ebb_probe_arena", bodies::space);
+        if (!game.begin())
+            return out;
+        entt::entity system = entt::null;
+        for (const auto entity : game.run.game->world().view<games::star_system_info>())
+            if (game.run.game->world().get<games::star_system_info>(entity).name == "Lectern")
+                system = entity;
+        auto screen = game.run.game->make_combat(species, level, false, system);
+        auto* const combat = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        if (!combat)
+            return out;
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(2000); // (the way in)
+        auto& world = cockpit_game::world_of(*combat);
+        const auto bodies = scenery_of(*combat);
+        if (bodies.size() < 2)
+            return out;
+        auto& sphere = const_cast<games::combat::wide::body&>(*bodies[0]);
+        sphere.at = {world_x * 256, 800 * 256, 0};
+        const std::int64_t reach = std::int64_t{5000} * 256;
+        for (int frame = 0; frame < 900; ++frame) {
+            game.walk->run_ticks(4);
+            for (int i = 2; i < world.count; ++i) {
+                const auto& b = world.bodies[static_cast<std::size_t>(i)];
+                if (b.state() == 0 || b.category != 5 || b.owner < 2)
+                    continue;
+                const auto from_world = games::combat::wide::length(
+                    {std::int64_t{b.at.x} - sphere.at.x, std::int64_t{b.at.y} - sphere.at.y,
+                     std::int64_t{b.at.z} - sphere.at.z});
+                EXPECT_GE(from_world, reach) << "a ship inside the world at frame " << frame;
+                const auto to_tug =
+                    games::combat::wide::length({std::int64_t{b.at.x} - world.bodies[0].at.x,
+                                                 std::int64_t{b.at.y} - world.bodies[0].at.y,
+                                                 std::int64_t{b.at.z} - world.bodies[0].at.z});
+                out.closest = std::min<int>(out.closest, static_cast<int>(to_tug / 256));
+                out.moving += frame > 800 && b.speed != 0;
+            }
+        }
+        return out;
+    };
+    for (const int species : {2, 3, 4}) {
+        for (const int level : {1, 2}) {
+            SCOPED_TRACE("species " + std::to_string(species) + " level " + std::to_string(level));
+            const auto near_world = fight(species, level, 6500);
+            const auto no_world = fight(species, level, 300000);
+            // (They come for the tug as they do without a world there: as near, and as lively.)
+            EXPECT_LE(near_world.closest, no_world.closest + 1500);
+            EXPECT_GT(near_world.moving * 2 + 2, no_world.moving)
+                << "no ship is standing against the world";
+        }
+    }
+}
