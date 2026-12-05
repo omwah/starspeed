@@ -41,7 +41,7 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 | `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
 | `cell_stack` | Cell stack | each working stack gives 20 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
-| `star_compass` | Star compass | the rules give it no job: nothing in the flying, the fight or the journey reads it. It is a part of the EYES bay (and so a socket a hit can fall on) | nothing the rules can show; but the Vellid prize it | nobody | Vellid 8, Sesh 2 |
+| `star_compass` | Star compass | the rules give it no job in the flying or the fight, but the cockpit's compass dial reads it: while one is fitted and working, the dial points at the system chosen on the chart (its bearing and elevation, and its name on a plate); with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the compass dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
 | `range_eye` | Range eye | the same as the compass: no rule reads it | nothing the rules can show | nobody | Vellid 6, Orrow 1, Sesh 2 |
 
 Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
@@ -93,6 +93,5 @@ lines for the player (`words/screens.json`) are short and plain ("No working coi
 ## What the descriptions must do
 
 Each is one or two sentences (at most about 190 letters: two lines of the tip), says what the item is and does, and what
-the player loses or risks without it or by selling it, in the plain voice above. A part the rules do not read (the compass
-and the range eye) must not be said to do a job; say what is true (the Vellid prize it, a hit can fall on its socket). An
+the player loses or risks without it or by selling it, in the plain voice above. A part the rules do not read (the range eye) must not be said to do a job; say what is true (the Vellid prize it, a hit can fall on its socket). An
 item the drive cannot fly without (coil and bell: a pair) is to be said to be essential.

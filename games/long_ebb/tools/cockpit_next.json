@@ -1,0 +1,489 @@
+{
+ "space": [
+  960,
+  540
+ ],
+ "shape": "square",
+ "window": {
+  "x": 64,
+  "y": 12,
+  "w": 832,
+  "h": 330
+ },
+ "star_field": [
+  511,
+  329
+ ],
+ "stars": 48,
+ "star_spread": 1,
+ "streak": {
+  "sublight": 0,
+  "light": 100
+ },
+ "sky": {
+  "stars": 1536,
+  "seed": 7,
+  "bright": 4,
+  "band": 10,
+  "stretch": 45,
+  "colours": [
+   234,
+   235,
+   236,
+   237,
+   238
+  ],
+  "rgb": [
+   [
+    62,
+    68,
+    92
+   ],
+   [
+    104,
+    112,
+    140
+   ],
+   [
+    150,
+    158,
+    184
+   ],
+   [
+    204,
+    210,
+    228
+   ],
+   [
+    252,
+    250,
+    244
+   ]
+  ]
+ },
+ "dust": {
+  "count": 192,
+  "box": 512,
+  "near": 40,
+  "trail": 50,
+  "drive_speed": 400,
+  "colours": [
+   234,
+   235,
+   236
+  ]
+ },
+ "eye": {
+  "x": 0,
+  "y": 468,
+  "z": 152
+ },
+ "focal": 832,
+ "radar": {
+  "x": 560,
+  "y": 398,
+  "w": 200,
+  "h": 120,
+  "field": [
+   100,
+   75
+  ]
+ },
+ "display": {
+  "x": 200,
+  "y": 398,
+  "w": 200,
+  "h": 120,
+  "focal": 410
+ },
+ "hull_bar": {
+  "y": 383,
+  "middle": 480,
+  "clear_from": 300,
+  "clear_to": 659,
+  "whole_colour": 212,
+  "left_colour": 171
+ },
+ "message": {
+  "clear": {
+   "x": 150,
+   "y": 354,
+   "w": 660,
+   "h": 20
+  },
+  "text": [
+   154,
+   356
+  ],
+  "colour": 14
+ },
+ "meter": {
+  "x": 888,
+  "y": 380,
+  "w": 24,
+  "h": 120,
+  "full": 60
+ },
+ "crosses": {
+  "x": 420,
+  "y": 492,
+  "w": 120,
+  "h": 20
+ },
+ "slider": {
+  "x": 28,
+  "top": 380,
+  "w": 24,
+  "h": 120,
+  "cut": [
+   72,
+   210
+  ],
+  "max_y": 500,
+  "travel": 100,
+  "full": 80
+ },
+ "fuel": {
+  "x": 60,
+  "w": 28,
+  "h": 120,
+  "cut_x": 100,
+  "cut_w": 12,
+  "line_x": 86,
+  "max_y": 500,
+  "travel": 100,
+  "line_colour": 224
+ },
+ "lights": {
+  "fill": true,
+  "colours": [
+   1,
+   164,
+   213,
+   220
+  ]
+ },
+ "bars": [
+  {
+   "area": {
+    "x": 918,
+    "y": 380,
+    "w": 18,
+    "h": 120
+   },
+   "grows": "up",
+   "source": "power",
+   "full": 80,
+   "colour": 173,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 398,
+    "w": 72,
+    "h": 8
+   },
+   "grows": "right",
+   "source": "drive",
+   "full": 4,
+   "colour": 212,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 409,
+    "w": 72,
+    "h": 8
+   },
+   "grows": "right",
+   "source": "shield_front",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 420,
+    "w": 72,
+    "h": 8
+   },
+   "grows": "right",
+   "source": "shield_back",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 431,
+    "w": 72,
+    "h": 8
+   },
+   "grows": "right",
+   "source": "item",
+   "full": 8,
+   "colour": 44,
+   "back": 2,
+   "frame": 8,
+   "item": "plating"
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 452,
+    "w": 72,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "gnat",
+   "full": 6,
+   "colour": 213,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 461,
+    "w": 72,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "hornet",
+   "full": 6,
+   "colour": 29,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 780,
+    "y": 470,
+    "w": 72,
+    "h": 7
+   },
+   "grows": "right",
+   "source": "item",
+   "item": "maul",
+   "full": 6,
+   "colour": 220,
+   "back": 2,
+   "frame": 8
+  }
+ ],
+ "dials": [
+  {
+   "kind": "compass",
+   "at": [
+    112,
+    386
+   ],
+   "picture": "compass_sheet",
+   "frame": [
+    64,
+    64
+   ],
+   "needles": {
+    "count": 64,
+    "columns": 16,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "face": [
+    0,
+    256
+   ],
+   "face_dim": [
+    64,
+    256
+   ],
+   "stowed": [
+    128,
+    256
+   ],
+   "pip": [
+    192,
+    256
+   ],
+   "elevations": {
+    "count": 9,
+    "cut": [
+     256,
+     256
+    ],
+    "step": 1024
+   },
+   "item": "star_compass",
+   "plate": {
+    "at": [
+     100,
+     452
+    ],
+    "cut": [
+     832,
+     256
+    ],
+    "cut_dim": [
+     832,
+     280
+    ],
+    "size": [
+     88,
+     22
+    ],
+    "text": [
+     4,
+     2
+    ],
+    "colour": 14,
+    "dim_colour": 8,
+    "idle": "NO COURSE"
+   }
+  },
+  {
+   "kind": "gauge",
+   "at": [
+    104,
+    482
+   ],
+   "picture": "gauge_sheet",
+   "frame": [
+    36,
+    36
+   ],
+   "needles": {
+    "count": 24,
+    "columns": 8,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "face": [
+    0,
+    108
+   ],
+   "source": "speed",
+   "full": 80
+  },
+  {
+   "kind": "gauge",
+   "at": [
+    148,
+    482
+   ],
+   "picture": "gauge_sheet",
+   "frame": [
+    36,
+    36
+   ],
+   "needles": {
+    "count": 24,
+    "columns": 8,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "face": [
+    0,
+    108
+   ],
+   "source": "integrity",
+   "full": 28
+  }
+ ],
+ "blink_entries": {
+  "flash": 225,
+  "pulse": 226,
+  "amber": 227,
+  "blue": 228
+ },
+ "glow_first": 229,
+ "sight_colour": 224,
+ "glare_colour": 14,
+ "doors": [
+  0,
+  0
+ ],
+ "missile": {
+  "view_h": 330,
+  "radar": [
+   430,
+   424
+  ],
+  "flash_colour": 14,
+  "gauges": {
+   "x": 720,
+   "y": 420,
+   "w": 100,
+   "h": 80
+  },
+  "gauges_max_y": 500,
+  "piece_base": 496,
+  "piece": [
+   30,
+   72
+  ],
+  "filler": {
+   "x": 818,
+   "y": 420,
+   "w": 2,
+   "h": 80
+  },
+  "filler_colour": 1,
+  "charge": {
+   "cut": [
+    432,
+    426
+   ],
+   "x": 722
+  },
+  "speed": {
+   "cut": [
+    464,
+    426
+   ],
+   "x": 754
+  },
+  "hull": {
+   "cut": [
+    496,
+    426
+   ],
+   "x": 786
+  },
+  "dark_bar": [
+   [
+    212,
+    1
+   ],
+   [
+    220,
+    1
+   ]
+  ],
+  "system_name": {
+   "x": 130,
+   "y": 452,
+   "w": 200,
+   "h": 16
+  },
+  "name_colours": [
+   14,
+   1
+  ]
+ }
+}

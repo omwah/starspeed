@@ -4,7 +4,19 @@ them out beside the sheets' cuts, so a layout record can put its instruments whe
 them. Screens laid out in 1920 x 1080 double every number."""
 import math as _math
 
-COCKPIT = {
+# The cockpit has two sets of places. `COCKPIT_NOW` is the one the picture (pictures/cockpit.png) and the
+# live layout (layouts/cockpit.json) are made for. `COCKPIT_NEXT` is the redesigned console: larger
+# displays, the stick and the throttle levers gone, the lance's meter and a power bar at the far right,
+# a star compass with its plate and two gauge dials at the left. Its pieces are cut from inside the
+# view (the game clears the view each frame, so a piece there is never seen), which frees the far right.
+# Nothing is drawn for the next set until the art is made for it; layouts.py writes its layout to
+# tools/cockpit_next.json beside the live one, and the tests hold both to the rules `check_cockpit`
+# (below) names. TO MAKE THE NEXT SET LIVE, in one commit: set NEXT_IS_LIVE to True, make the art from it
+# (tools/cockpit_art.py and pictures.py read COCKPIT), and run rooms.py, pictures.py, sheets.py,
+# layouts.py, pictures_ledger.py and assets_ledger.py. Nothing else names a place of the cockpit.
+NEXT_IS_LIVE = False
+
+COCKPIT_NOW = {
     "window": (64, 12, 832, 330),
     "message": (180, 352, 600, 18),
     "hull_bar": (300, 385, 360, 7),
@@ -21,6 +33,27 @@ COCKPIT = {
     "slider_piece": (936, 384, 24, 120),
 }
 
+COCKPIT_NEXT = {
+    "window": (64, 12, 832, 330),
+    "message": (150, 354, 660, 20),
+    "hull_bar": (300, 380, 360, 7),
+    "display": (200, 398, 200, 120),
+    "radar": (560, 398, 200, 120),
+    "meter": (888, 380, 24, 120),
+    "power_bar": (918, 380, 18, 120),
+    "crosses": (420, 492, 120, 20),
+    "slider": (28, 380, 24, 120),
+    "fuel": (60, 380, 28, 120),
+    # the pieces are cut from inside the view
+    "fuel_piece": (100, 210, 12, 120),
+    "slider_piece": (72, 210, 24, 120),
+    # the star compass: its dial (64 x 64), its plate for words, and the two gauge dials (36 x 36) under them
+    "compass": (112, 386, 64, 64),
+    "compass_plate": (100, 452, 88, 22),
+    "gauge_speed": (104, 482, 36, 36),
+    "gauge_integrity": (148, 482, 36, 36),
+}
+
 # The cockpit's ship lights and bars are laid over its picture as fills of palette colours (no art is made
 # for them, so they are not in `as_dict`). The lights are the sockets of the five bays, one column of the
 # dash's keypad for each bay (the keys are 19 wide, 23 apart, from x 424), two to a row and 10 down a row, from
@@ -28,8 +61,67 @@ COCKPIT = {
 # x 686) and the three craft the tug carries (36 wide, from x 690, under the vent on the panel beside the stick).
 PANEL_LIGHTS = tuple((424 + 23 * bay + 10 * (socket % 2), 419 + 10 * (socket // 2), 9, 9)
                      for bay, count in enumerate((8, 6, 6, 4, 4)) for socket in range(count))
-VENT_BARS = tuple((686, 384 + 9 * k, 50, 7) for k in range(5))
-CRAFT_BARS = tuple((690, 431 + 7 * k, 36, 6) for k in range(3))
+VENT_BARS_NOW = tuple((686, 384 + 9 * k, 50, 7) for k in range(5))
+CRAFT_BARS_NOW = tuple((690, 431 + 7 * k, 36, 6) for k in range(3))
+# (the redesigned console: power is an upright bar of its own, so the four others are the drive, the fore and aft
+# screens and the plating, moved to the right of the radar with the three craft)
+VENT_BARS_NEXT = tuple((780, 398 + 11 * k, 72, 8) for k in range(4))
+CRAFT_BARS_NEXT = tuple((780, 452 + 9 * k, 72, 7) for k in range(3))
+
+COCKPIT, VENT_BARS, CRAFT_BARS = ((COCKPIT_NEXT, VENT_BARS_NEXT, CRAFT_BARS_NEXT) if NEXT_IS_LIVE
+                                  else (COCKPIT_NOW, VENT_BARS_NOW, CRAFT_BARS_NOW))
+# The runtime places of a cockpit: the ones the game draws in or reads each frame, which must lie apart. (The
+# pieces `slider_piece` and `fuel_piece` are only cut from, and the lights are a sheet of their own.)
+RUNTIME = ("message", "hull_bar", "display", "radar", "meter", "power_bar", "crosses", "slider", "fuel", "compass",
+           "compass_plate", "gauge_speed", "gauge_integrity")
+
+
+def cockpit_problems(c, vent, craft):
+    """What is wrong with a cockpit's places (a dict like COCKPIT_NEXT, its vent bars and its craft bars): a
+    runtime place outside the 960 x 540 space, in the view, or over another (the bars, the lights and the crosses
+    included), or a piece cut from outside the view that stays clear of the others. Empty if nothing is."""
+    problems = []
+    window = c["window"]
+    named = [(k, c[k]) for k in RUNTIME if k in c]
+    named += [("vent bar %d" % i, r) for i, r in enumerate(vent)] + [("craft bar %d" % i, r) for i, r in enumerate(craft)]
+    named += [("light %d" % i, r) for i, r in enumerate(PANEL_LIGHTS)]
+
+    def apart(a, b):
+        return a[0] >= b[0] + b[2] or b[0] >= a[0] + a[2] or a[1] >= b[1] + b[3] or b[1] >= a[1] + a[3]
+
+    for name, r in named:
+        x, y, w, h = r
+        if x < 0 or y < 0 or x + w > 960 or y + h > 540:
+            problems.append("%s %s is outside the space" % (name, r))
+        if not apart(r, window):
+            problems.append("%s %s is in the view" % (name, r))
+    for i, (na, ra) in enumerate(named):
+        for nb, rb in named[:i]:
+            if na.startswith("light") and nb.startswith("light"):
+                continue
+            if not apart(ra, rb):
+                problems.append("%s %s overlaps %s %s" % (na, ra, nb, rb))
+    # (the pieces are cut from the picture where nothing is read at run time: inside the view they cannot be seen)
+    pieces = [(k, c[k]) for k in ("slider_piece", "fuel_piece")]
+    for name, r in pieces:
+        inside = (window[0] <= r[0] and r[0] + r[2] <= window[0] + window[2] and
+                  window[1] <= r[1] and r[1] + r[3] <= window[1] + window[3])
+        if "pieces" not in c and not inside:
+            problems.append("%s %s is not cut from inside the view" % (name, r))
+    if not apart(pieces[0][1], pieces[1][1]):
+        problems.append("the slider's and the tank's pieces overlap")
+    return problems
+
+
+if __name__ == "__main__":
+    import sys
+    bad = []
+    for label, c, vent, craft in (("COCKPIT_NOW", COCKPIT_NOW, VENT_BARS_NOW, CRAFT_BARS_NOW),
+                                  ("COCKPIT_NEXT", COCKPIT_NEXT, VENT_BARS_NEXT, CRAFT_BARS_NEXT)):
+        for p in cockpit_problems(c, vent, craft):
+            bad.append("%s: %s" % (label, p))
+    print("\n".join(bad) if bad else "the places of both cockpits lie inside the space, outside the view and apart")
+    sys.exit(1 if bad else 0)
 
 HORNET = {
     "view_h": 330,

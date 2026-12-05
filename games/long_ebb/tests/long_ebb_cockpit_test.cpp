@@ -10,6 +10,7 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/replay.h"
 #include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -29,6 +30,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -608,24 +610,75 @@ TEST(long_ebb_cockpit, the_sky_and_the_dust_are_drawn_in_entries_nothing_else_us
     }
 }
 
-TEST(long_ebb_cockpit, the_bars_lie_clear_of_each_other_and_none_is_laid_on_the_sticks_plate) {
+namespace {
+
+/// The places a layout draws in or reads at run time, with the names to say which: the 3D view,
+/// the radar, the display, the hull bar's row, the message bar, the meter, the missile crosses,
+/// the slider's and the tank's columns, every bar and every dial (and its plate).
+std::vector<std::pair<std::string, games::screens::cockpit_rect>>
+runtime_places(const games::screens::cockpit_layout& l) {
+    using games::screens::cockpit_rect;
+    std::vector<std::pair<std::string, cockpit_rect>> out;
+    out.push_back({"radar", l.radar});
+    out.push_back({"display", l.display});
+    out.push_back({"hull bar",
+                   {l.hull_bar.clear_from, l.hull_bar.y,
+                    l.hull_bar.clear_to - l.hull_bar.clear_from + 1, 1}});
+    out.push_back({"message", l.message.clear});
+    out.push_back({"meter", l.meter});
+    out.push_back({"crosses", l.crosses});
+    out.push_back(
+        {"slider", {l.slider.x, l.slider.top, l.slider.w, l.slider.max_y - l.slider.top}});
+    out.push_back({"fuel", {l.fuel.x, l.slider.top, l.fuel.w, l.fuel.max_y - l.slider.top}});
+    for (int i = 0; i < l.bar_count; ++i)
+        out.push_back({"bar " + std::to_string(i), l.bars[static_cast<std::size_t>(i)].area});
+    for (int i = 0; i < l.dial_count; ++i) {
+        const auto& d = l.dials[static_cast<std::size_t>(i)];
+        out.push_back({"dial " + std::to_string(i), {d.at.x, d.at.y, d.frame_w, d.frame_h}});
+        if (d.plate.has)
+            out.push_back({"dial " + std::to_string(i) + "'s plate",
+                           {d.plate.at.x, d.plate.at.y, d.plate.w, d.plate.h}});
+    }
+    return out;
+}
+
+/// What is wrong with the places of a layout: one outside the space, in the 3D view, or over
+/// another.
+std::vector<std::string> place_problems(const games::screens::cockpit_layout& l) {
+    const auto apart = [](const games::screens::cockpit_rect& a,
+                          const games::screens::cockpit_rect& b) {
+        return a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
+    };
+    std::vector<std::string> problems;
+    const auto places = runtime_places(l);
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        const auto& [name, r] = places[i];
+        if (r.x < 0 || r.y < 0 || r.x + r.w > l.space.width || r.y + r.h > l.space.height)
+            problems.push_back(name + " is outside the space");
+        if (!apart(r, l.window))
+            problems.push_back(name + " is in the view");
+        for (std::size_t j = 0; j < i; ++j)
+            if (!apart(r, places[j].second))
+                problems.push_back(name + " overlaps " + places[j].first);
+    }
+    return problems;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit,
+     no_place_the_cockpit_draws_in_lies_over_another_or_the_view_in_either_layout) {
     SKIP_WITHOUT_LARGE_FILES();
-    const auto bars = json_of("layouts/cockpit.json").at("bars");
-    for (std::size_t i = 0; i < bars.size(); ++i) {
-        const auto& a = bars[i].at("area");
-        // (The plate the stick stands on is the dark box below y 478 at the right of the panel.)
-        const bool on_plate = a.at("x").get<int>() + a.at("w").get<int>() > 680 &&
-                              a.at("y").get<int>() + a.at("h").get<int>() > 478;
-        EXPECT_FALSE(on_plate) << "bar " << i << " is laid on the stick's plate";
-        for (std::size_t j = 0; j < i; ++j) {
-            const auto& b = bars[j].at("area");
-            const bool apart =
-                a.at("x").get<int>() >= b.at("x").get<int>() + b.at("w").get<int>() ||
-                b.at("x").get<int>() >= a.at("x").get<int>() + a.at("w").get<int>() ||
-                a.at("y").get<int>() >= b.at("y").get<int>() + b.at("h").get<int>() ||
-                b.at("y").get<int>() >= a.at("y").get<int>() + a.at("h").get<int>();
-            EXPECT_TRUE(apart) << "bars " << j << " and " << i << " overlap";
-        }
+    // The layout the game has, and the one the redesigned console will have: each is read as a
+    // pack's record is, and holds the same rules.
+    for (const char* const path : {"layouts/cockpit.json", "tools/cockpit_next.json"}) {
+        const auto read = games::screens::read_cockpit_layout(text_of(path), path);
+        ASSERT_TRUE(read) << path << ": " << read.error().message;
+        EXPECT_EQ(read->space.width, 960) << path;
+        EXPECT_EQ(read->space.height, 540) << path;
+        const auto problems = place_problems(*read);
+        for (const auto& p : problems)
+            ADD_FAILURE() << path << ": " << p;
     }
 }
 
@@ -739,4 +792,86 @@ TEST(long_ebb_cockpit, the_tugs_top_speed_is_twenty_for_each_working_cell_and_th
     declared.refresh();
     game.walk->run_ticks(6);
     EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 60);
+}
+
+TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitted_and_working) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_compass");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    auto& ship = cockpit_game::tug(*screen);
+    auto& declared = *ship.declared();
+    const auto read = games::screens::read_cockpit_layout(text_of("tools/cockpit_next.json"),
+                                                          "tools/cockpit_next.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_GE(read->dial_count, 1);
+    ASSERT_EQ(read->dials[0].item_id(), "star_compass");
+    games::screens::compass_reading chosen;
+    chosen.chosen = true;
+    const auto fitted = [&] {
+        return games::screens::dial_states(*read, &ship, 0, 0, chosen)[0].fitted;
+    };
+    // The tug starts with two compasses in the eyes' bay (and two range eyes).
+    EXPECT_TRUE(fitted());
+    const int compass = game.item("star_compass");
+    int first = -1, second = -1;
+    for (std::size_t s = 0; s < declared.bays[4].size(); ++s)
+        if (declared.bays[4][s].part == compass)
+            (first < 0 ? first : second) = static_cast<int>(s);
+    ASSERT_GE(second, 0);
+    // One destroyed, the other still works.
+    declared.bays[4][static_cast<std::size_t>(first)].working = false;
+    EXPECT_TRUE(fitted());
+    // Both destroyed: the empty seat.
+    declared.bays[4][static_cast<std::size_t>(second)].working = false;
+    EXPECT_FALSE(fitted());
+    // One taken out and put back working.
+    declared.bays[4][static_cast<std::size_t>(second)].working = true;
+    EXPECT_TRUE(fitted());
+    // Both taken out: the same.
+    declared.bays[4][static_cast<std::size_t>(first)].part = -1;
+    declared.bays[4][static_cast<std::size_t>(second)].part = -1;
+    declared.refresh();
+    EXPECT_FALSE(fitted());
+}
+
+TEST(long_ebb_cockpit, the_compass_reads_the_system_chosen_on_the_chart_in_the_ships_own_frame) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_bearing");
+    ASSERT_TRUE(game.begin());
+    const auto choose = [&](int number) {
+        for (const auto e : game.run.game->world().view<games::variables>())
+            game.run.game->world().get<games::variables>(e).values["chart.selected"] = number;
+    };
+    // No place is chosen: nothing is read.
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    EXPECT_FALSE(screen->compass_reading_now().chosen);
+    // Two systems that are not the one the ship is at: each is read, by its name, at a bearing
+    // and an elevation of the frame the ship's camera turns the world by; the readings differ
+    // between systems whose bodies are in different directions.
+    std::set<std::pair<int, int>> seen;
+    std::set<std::string> names;
+    for (int number = 1; number <= 7; ++number) {
+        choose(number);
+        const auto reading = screen->compass_reading_now();
+        if (!reading.chosen)
+            continue; // (the system the ship is at)
+        EXPECT_FALSE(reading.name.empty());
+        EXPECT_GE(reading.bearing, 0);
+        EXPECT_LT(reading.bearing, 65536);
+        EXPECT_LE(std::abs(reading.elevation), 16384);
+        seen.insert({reading.bearing, reading.elevation});
+        names.insert(reading.name);
+    }
+    EXPECT_GE(names.size(), 5u);
+    EXPECT_GE(seen.size(), 2u);
+    // A turn of the ship moves the bearing the opposite way: the world has not moved.
+    choose(2);
+    const auto before = screen->compass_reading_now();
+    ASSERT_TRUE(before.chosen);
+    game.walk->run_ticks(1);
+    const auto after = screen->compass_reading_now();
+    EXPECT_EQ(after.name, before.name);
 }

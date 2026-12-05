@@ -2,7 +2,7 @@
 
 The tug's cockpit is to have a star compass: a dial whose needle points at the system chosen on the chart, so that
 the pilot can turn the ship to face it before the drive. This page is what the pictures are and what a program needs
-to show them. The pictures are made (`tools/compass.py`, see [pictures.md](pictures.md)); nothing draws them yet.
+to show them. The pictures are made (`tools/compass.py`, see [pictures.md](pictures.md)); the engine draws them through a `compass` dial of the layout record (see `docs/modding/experimental/layouts-cockpit.md`, "Dials"), which the redesigned console's layout (`tools/cockpit_next.json`) has and the live layout does not yet.
 
 ## What the cockpit can draw today
 
@@ -123,3 +123,44 @@ tape. The picture has no seat sunk for them; `compass.py --sheet` shows the two 
 size, the palette, the entries, that each needle frame points where its number says and keeps inside the glass, that
 the frames astern and no others are red, that the bead climbs with its number and is level at place 4, and that the
 plate's well is plain black. `tools/compass.py . --check` says whether the two files are what the script writes.
+
+## What the engine does with them (the compass dial)
+
+The dial is the layout's `compass` kind; `tools/layouts.py` writes it into `tools/cockpit_next.json` from the cuts
+above. Each frame the engine works out three states and lays, in this order:
+
+1. The ship has no star compass fitted and working (the `item`, `star_compass`): the empty seat only (below). No
+   needle, bead, lamp or words.
+2. A compass works and no system is chosen on the chart (or the chosen one is where the ship is): `face_dim`, then
+   `needle_stowed`; the plate dim, with the words `NO COURSE`.
+3. A compass works and a system is chosen: `face`, then the bead, then the needle, then (when the nose is on it)
+   the `pip`; the plate lit, with the system's name.
+
+The direction is that of the system's far-off body (the same FNV-1a of its lower-case name that `draw_scenery` and the
+chart use), turned into the ship's frame by the camera of the fight:
+
+- `needle = ((bearing + 512) >> 10) & 63`, `bearing` in 65536ths of a turn, 0 dead ahead, positive to the right;
+- `place = 4 + clamp((elevation + 512) >> 10, -4, 4)`, `elevation` in 65536ths of a turn above the level plane;
+- the lamp is lit when both `bearing` and `elevation` are within 512 of the nose;
+- the draw order is face, bead, needle, pip, then the plate.
+
+A compass in a flat original fight reads nothing: only the wide world has the whole-number camera the sums need.
+
+### Art still to make (the sheet has none of it)
+
+- **The empty seat**, `socket`: a 64 x 64 frame, the dial's bezel with dark, empty glass and no ticks, no needle peg
+  and no lamp, the look of a socket with its instrument taken out. Cut it at `[960, 256]` of `compass_sheet.png`
+  (the cell after the plate's two; the sheet grows to 1088 wide there, or it can go on a row of its own: say so in
+  `compass.cuts.json` as `socket`, and set `SOCKET_ART_EXISTS = True` in `tools/layouts.py`). Until it exists the layout
+  leaves `socket` out and the engine lays the dim face in its place.
+- **The blank plate**: the same 88 x 22 plate as `strip_dim` but with no well, or the dark plate, shown under an empty
+  seat. The engine draws the dim plate with no words there, so `strip_dim` serves until the art says otherwise.
+- **The two gauge dials**, `tools/gauge_sheet.png`, a sheet of 36 x 36 frames in the shared palette (entry 0 clear;
+  pixels are units of the 960 x 540 cockpit), the same for both dials with two sheets (or one sheet used twice):
+  - 24 needle frames at cell `(k % 8, k / 8)` for k = 0..23 (rows 0 to 2, from `[0, 0]`), the needle sweeping 270
+    degrees from the lowest left (k = 0, reading 0) clockwise to the lowest right (k = 23, the full reading);
+  - the dial face lit at `[0, 108]` (row 3): bezel, ticks, a red zone for the last tenth;
+  - the speed dial reads the tug's speed against 80 (20 a working cell, four cells), the integrity dial the number of
+    working fitted parts against 28, the number of sockets of the tug; the needle frame is
+    `(reading * 46 + full) / (2 * full)`.
+  The two dials sit at `gauge_speed` and `gauge_integrity` in `tools/places.py` (36 x 36 each).

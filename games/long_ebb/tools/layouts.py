@@ -1,4 +1,4 @@
-"""Writes layouts/trade.json, layouts/engine_room.json, layouts/system_view.json, layouts/talk.json and layouts/chart.json from the places the
+"""Writes tools/cockpit_next.json (the redesigned console's layout), layouts/trade.json, layouts/engine_room.json, layouts/system_view.json, layouts/talk.json and layouts/chart.json from the places the
 pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page, the engine room
 and the conversation are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py (units of
 960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080 units too, and
@@ -466,18 +466,68 @@ FULL_POWER = 20 * 4
 FULL_GUN_WAIT = 60
 
 
-def panel_bars():
+def panel_bars(upright_power=None, vent=None, craft=None):
     """The bars of the cockpit's panel: what the tug's power, drive, screens and plating are, and the craft it carries
-    (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar."""
-    vent = (("power", {}, FULL_POWER, 173), ("drive", {}, 4, 212), ("shield_front", {}, 4, 169),
-            ("shield_back", {}, 4, 169), ("item", {"item": "plating"}, 8, 44))
+    (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar. The live set of
+    places has the five of the vent in a column of bars lying across; the redesigned one has power as an upright
+    bar of its own (`upright_power`, a place) and the vent's four others."""
+    vent = places.VENT_BARS if vent is None else vent
+    craft = places.CRAFT_BARS if craft is None else craft
+    readings = (("drive", {}, 4, 212), ("shield_front", {}, 4, 169), ("shield_back", {}, 4, 169),
+                ("item", {"item": "plating"}, 8, 44))
+    if upright_power is None:
+        readings = (("power", {}, FULL_POWER, 173),) + readings
     out = []
-    for (x, y, w, h), (source, extra, full, colour) in zip(places.VENT_BARS, vent):
+    if upright_power is not None:
+        x, y, w, h = upright_power
+        out.append({"area": {"x": x, "y": y, "w": w, "h": h}, "grows": "up", "source": "power", "full": FULL_POWER,
+                    "colour": 173, "back": BAR_BACK, "frame": BAR_FRAME})
+    for (x, y, w, h), (source, extra, full, colour) in zip(vent, readings):
         out.append(dict({"area": {"x": x, "y": y, "w": w, "h": h}, "grows": "right", "source": source, "full": full,
                          "colour": colour, "back": BAR_BACK, "frame": BAR_FRAME}, **extra))
-    for (x, y, w, h), (item, colour) in zip(places.CRAFT_BARS, (("gnat", 213), ("hornet", 29), ("maul", 220))):
+    for (x, y, w, h), (item, colour) in zip(craft, (("gnat", 213), ("hornet", 29), ("maul", 220))):
         out.append({"area": {"x": x, "y": y, "w": w, "h": h}, "grows": "right", "source": "item", "item": item,
                     "full": 6, "colour": colour, "back": BAR_BACK, "frame": BAR_FRAME})
+    return out
+
+
+# The dials of the redesigned console (see compass.md and dials.md for their pictures). The compass dial and its
+# plate are cut from compass_sheet.png as compass.cuts.json says; its empty seat is the cell at SOCKET_CUT, which the
+# sheet does not draw yet (until it does the dim face stands in for it). The two gauge dials are cut from
+# gauge_sheet.png, which is not drawn yet either.
+SOCKET_CUT = [960, 256]
+SOCKET_ART_EXISTS = False
+GAUGE_FRAME, GAUGE_NEEDLES, GAUGE_COLUMNS = (36, 36), 24, 8
+
+
+def dial_sockets():
+    """How many sockets the tug's bays have."""
+    return sum(socket.get("repeat", 1) for bay in SHIP["bays"] for socket in bay["sockets"])
+
+
+def panel_dials(c):
+    """The compass dial, its plate and the speed and integrity gauges, where the redesigned places put them."""
+    cuts = json.load(open(os.path.join(ROOT, "pictures", "compass.cuts.json")))
+    cut = cuts["cuts"]
+    needle = cut["needle_0"]
+    compass = {
+        "kind": "compass", "at": c["compass"][:2], "picture": cuts["sheet"], "frame": cuts["frame"],
+        "needles": {"count": cuts["needles"], "columns": 16, "cut": needle[:2]},
+        "face": cut["face"][:2], "face_dim": cut["face_dim"][:2], "stowed": cut["needle_stowed"][:2],
+        "pip": cut["pip"][:2],
+        "elevations": {"count": cuts["elevations"], "cut": cut["elevation_0"][:2], "step": 1024},
+        "item": "star_compass",
+        "plate": {"at": c["compass_plate"][:2], "cut": cut["strip"][:2], "cut_dim": cut["strip_dim"][:2],
+                  "size": cut["strip"][2:], "text": [cuts["strip"]["well"][0], cuts["strip"]["well"][1]],
+                  "colour": TEXT, "dim_colour": 8, "idle": "NO COURSE"},
+    }
+    if SOCKET_ART_EXISTS:
+        compass["socket"] = SOCKET_CUT
+    out = [compass]
+    for key, source, full in (("gauge_speed", "speed", FULL_POWER), ("gauge_integrity", "integrity", dial_sockets())):
+        out.append({"kind": "gauge", "at": c[key][:2], "picture": "gauge_sheet", "frame": list(GAUGE_FRAME),
+                    "needles": {"count": GAUGE_NEEDLES, "columns": GAUGE_COLUMNS, "cut": [0, 0]},
+                    "face": [0, GAUGE_FRAME[1] * (GAUGE_NEEDLES // GAUGE_COLUMNS)], "source": source, "full": full})
     return out
 
 
@@ -497,10 +547,16 @@ def cockpit_content_text(content):
     return "{\n" + ",\n".join(lines) + "\n}\n"
 
 
-def cockpit():
+def cockpit(which=None):
     """The cockpit: the canopy picture's window, the lance's meter, the missiles' crosses, the speed slider and fuel
-    gauge, the target's display and radar, and the hornet's panel (what is flown away from the tug)."""
-    c, h = places.COCKPIT, places.HORNET
+    gauge, the target's display and radar, and the hornet's panel (what is flown away from the tug). `which` is
+    "now" or "next" for one of the two sets of places (by default the live one, places.COCKPIT)."""
+    if which is None:
+        which = "next" if places.NEXT_IS_LIVE else "now"
+    c = places.COCKPIT_NEXT if which == "next" else places.COCKPIT_NOW
+    vent = places.VENT_BARS_NEXT if which == "next" else places.VENT_BARS_NOW
+    craft = places.CRAFT_BARS_NEXT if which == "next" else places.CRAFT_BARS_NOW
+    h = places.HORNET
     x, y, w, hh = c["hull_bar"]
     gx, gy, gw, gh = h["gauges"]
     pw, ph = h["piece"]
@@ -525,8 +581,8 @@ def cockpit():
         # the radar go from there; what touches what is still tested on the tug's boxes.)
         "eye": {"x": 0, "y": 468, "z": 152},
         "focal": 832,
-        "radar": dict(zip("xywh", c["radar"])),
-        "display": dict(zip("xywh", c["display"])),
+        "radar": dict(zip("xywh", c["radar"]), **({"field": [100, 75]} if which == "next" else {})),
+        "display": dict(zip("xywh", c["display"]), **({"focal": 410} if which == "next" else {})),
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
                      "whole_colour": GO, "left_colour": MARK_ALT},
         "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],
@@ -540,7 +596,8 @@ def cockpit():
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
         "lights": {"fill": True, "colours": list(PANEL_LIGHT_COLOURS)},
-        "bars": panel_bars(),
+        "bars": panel_bars(c["power_bar"] if which == "next" else None, vent, craft),
+        **({"dials": panel_dials(c)} if which == "next" else {}),
         # (The engine animates the five entries of the red glow and the four of the blinking lights. The cockpit's
         # picture and the ships are drawn in the palette's 224 colours, so these nine are entries nothing is drawn
         # in (225 to 239 are left black): nothing in the cockpit flashes. The palette's own glow ramp, from 64, is
@@ -618,6 +675,16 @@ def main():
                 bad = True
         else:
             open(path, "w").write(text)
+    # (The redesigned console's layout, which nothing reads until its art is made: see places.py. It is a tools file
+    # that the tests read, and holds both layouts to the same rules.)
+    text = json.dumps(cockpit("next"), indent=1) + "\n"
+    path = os.path.join(HERE, "cockpit_next.json")
+    if check:
+        if not os.path.exists(path) or open(path).read() != text:
+            print("tools/cockpit_next.json differs from what layouts.py writes")
+            bad = True
+    else:
+        open(path, "w").write(text)
     # (The cockpit's content names the places of the lights the layout paints.)
     path = os.path.join(ROOT, "content", "cockpit.json")
     content = json.load(open(path))
