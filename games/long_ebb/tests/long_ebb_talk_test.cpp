@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
@@ -933,4 +934,38 @@ TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
     ship->bays[4][static_cast<std::size_t>(first)].hit = false;
     ship->refresh();
     EXPECT_EQ(count(), 2);
+}
+
+namespace {
+
+/// What starting the game says when its conversations' index is changed by `change`, mounted over
+/// the pack's: empty if it starts.
+std::string start_message_with(const char* saves, const std::function<void(json&)>& change) {
+    long_ebb_run run(fresh_dir(saves));
+    json index = json_of("dialog/conversations.json");
+    change(index);
+    auto over = std::make_unique<vfs::memory_source>();
+    over->add("dialog/conversations.json", index.dump());
+    // (A terrain scene of another size than the ship terrains: the pack's picture of the ending.)
+    over->add("scenes/odd.json", R"({"kind": "terrain", "picture": "ending_cast.png"})");
+    run.files.mount("changed", std::move(over));
+    const auto started = run.start();
+    return started ? std::string() : std::string(started.message());
+}
+
+} // namespace
+
+TEST(long_ebb_talk, a_ship_terrain_needs_a_terrain_and_the_size_of_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    EXPECT_EQ(start_message_with("starspeed_long_ebb_ship_terrain_ok", [](json&) {}), "");
+    const auto lone = start_message_with("starspeed_long_ebb_ship_terrain_lone", [](json& index) {
+        index[0].erase("terrain");
+        index[0].erase("terrain_number");
+    });
+    EXPECT_NE(lone.find("'ship_terrain'"), std::string::npos) << lone;
+    EXPECT_NE(lone.find("no 'terrain'"), std::string::npos) << lone;
+    const auto odd = start_message_with("starspeed_long_ebb_ship_terrain_odd", [](json& index) {
+        index[0]["ship_terrain"] = "odd";
+    });
+    EXPECT_NE(odd.find("is not the size of its 'terrain'"), std::string::npos) << odd;
 }

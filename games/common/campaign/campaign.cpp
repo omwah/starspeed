@@ -231,6 +231,13 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         g->talks_part().talk_scenes[species] = entry.value("pan", "");
         // (A game may give a conversation a terrain picture of its own, with the number of the
         // terrain whose colours turn; the original games name theirs by the system's kind.)
+        // (A ship terrain stands in for the terrain, so it needs one, and is its size.)
+        if (const std::string ship = entry.value("ship_terrain", "");
+            !ship.empty() && entry.value("terrain", "").empty())
+            return fail(errc::bad_format,
+                        "dialog/" + conversations + ".json: the conversation of species " +
+                            std::to_string(species % 100) +
+                            " gives a 'ship_terrain' and no 'terrain'");
         if (const std::string terrain = entry.value("terrain", ""); !terrain.empty()) {
             if (!g->content_->terrain(terrain))
                 return fail(errc::not_found, "dialog/" + conversations + ".json: the terrain '" +
@@ -245,6 +252,14 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                                 "dialog/" + conversations + ".json: the ship terrain '" + ship +
                                     "' of the conversation of species " +
                                     std::to_string(species % 100) + " cannot be read");
+                const auto hall = g->content_->terrain(terrain);
+                const auto aboard = g->content_->terrain(ship);
+                if (hall->width != aboard->width || hall->height != aboard->height)
+                    return fail(errc::bad_format,
+                                "dialog/" + conversations + ".json: the 'ship_terrain' '" + ship +
+                                    "' of the conversation of species " +
+                                    std::to_string(species % 100) +
+                                    " is not the size of its 'terrain' '" + terrain + "'");
                 g->talks_part().talk_ship_terrains[species] = ship;
             }
         }

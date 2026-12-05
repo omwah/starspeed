@@ -93,7 +93,7 @@ for a talk that is a call from ship to ship: one opened by a fleet hailed on a j
 `terrain` (and under the same `terrain_number`), and only for an entry that gives `terrain`. Such a call also leaves out
 the offers to trade: a button, or a line of a state's own list, whose choice runs an action that starts with `trade`
 (`trade`, `trade_special:...`) is not shown, and the buttons after it move up. A talk at a system, and every entry
-without `ship_terrain`, is as before. A ship terrain an entry names that cannot be read stops the launcher.
+without `ship_terrain`, is as before. A ship terrain an entry names that cannot be read, that is not the size of the entry's `terrain`, or that comes with no `terrain`, stops the launcher.
 
 A game that keeps variables the words read (what the ship holds, where it is) may make them afresh as a talk opens and
 before each choice: `talk_actions::refresh` is told the variables and does so.
