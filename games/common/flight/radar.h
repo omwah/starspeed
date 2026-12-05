@@ -55,6 +55,13 @@ public:
     int field_width() const { return field_w_; }
     int field_height() const { return field_h_; }
     int level() const { return level_; }
+    /// How far the radar sees as a percent of its tables' ranges (100: as they are; more where the
+    /// ship's fittings lengthen it). The field shows the longer range in the same size: a mark is
+    /// that much nearer the middle, and a thing is out of sight past the longer range.
+    void set_reach(int percent) { reach_percent_ = percent < 1 ? 1 : percent; }
+    int reach() const { return reach_percent_; }
+    /// How far the radar sees at its level now, along any axis.
+    int range() const;
     void zoom_out() { level_ = level_ < highest_level ? level_ + 1 : highest_level; }
     void zoom_in() { level_ = level_ > lowest_level ? level_ - 1 : lowest_level; }
 
@@ -71,9 +78,13 @@ public:
 
 private:
     void ellipse(radar_canvas& out, int a, int b, int cx, int cy) const;
+    /// The mark of a thing that is in range.
+    void place(radar_canvas& out, const flight_math& math, const matrix& camera,
+               const contact& c) const;
     tables tables_;
     int field_w_ = width, field_h_ = height;
     int level_ = default_level;
+    int reach_percent_ = 100;
 };
 
 } // namespace starspeed::games::flight

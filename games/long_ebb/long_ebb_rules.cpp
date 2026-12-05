@@ -104,6 +104,9 @@ public:
     int power_capacity(const declared_ship& ship) const override {
         return ship_numbers::power_per_cell * working_of(ship, "cell_stack");
     }
+    int radar_reach(const declared_ship& ship) const override {
+        return 100 + ship_numbers::radar_percent_per_eye * working_of(ship, "range_eye");
+    }
     int shield_front(const declared_ship& ship) const override {
         return std::min(ship_numbers::screen_per_working * working_of(ship, "fore_screen"),
                         ship_numbers::most_screen);

@@ -367,6 +367,69 @@ TEST(radar, a_wide_contact_is_drawn_as_a_narrow_one_and_one_beyond_the_range_is_
     EXPECT_EQ(none.plots + none.lines, 0);
 }
 
+namespace {
+/// Where the marks of a radar are put.
+struct placing_canvas final : radar_canvas {
+    std::vector<std::pair<int, int>> plotted;
+    void plot(int x, int y, int) override { plotted.push_back({x, y}); }
+    void line(int, int, int, int, int) override {}
+};
+flight_math sine_math() {
+    std::vector<std::uint8_t> table(flight_math::table_bytes);
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF),
+                  table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    return flight_math(table);
+}
+} // namespace
+
+TEST(radar, a_longer_reach_sees_further_and_puts_a_mark_nearer_the_middle) {
+    const auto math = sine_math();
+    radar r;
+    ASSERT_EQ(r.reach(), 100);
+    ASSERT_EQ(r.range(), 6400) << "the middle level";
+    const auto drawn = [&](const radar& radar_at, std::int32_t dx) {
+        placing_canvas canvas;
+        radar_at.draw_contact_wide(canvas, math, identity(), {dx, 0, 0, 5, false});
+        return canvas.plotted;
+    };
+    // Past the range: not there; with a reach of 150 percent (9600): there.
+    EXPECT_TRUE(drawn(r, 8000).empty());
+    r.set_reach(150);
+    EXPECT_EQ(r.range(), 9600);
+    EXPECT_FALSE(drawn(r, 8000).empty());
+    EXPECT_TRUE(drawn(r, 10000).empty());
+    // A thing at 3000 is drawn nearer the middle the longer the reach: the same field shows more.
+    const auto first_x = [&](int percent) {
+        radar longer;
+        longer.set_reach(percent);
+        const auto marks = drawn(longer, 3000);
+        return marks.empty() ? -1 : marks.front().first;
+    };
+    const int middle = (radar::width - 1) / 2;
+    EXPECT_EQ(first_x(100) - middle, 3000 >> 7);
+    EXPECT_EQ(first_x(150) - middle, 2000 >> 7);
+    EXPECT_EQ(first_x(200) - middle, 1500 >> 7);
+    // The edge of the field stays the edge of the range: a mark at the range is as far out as one
+    // at the usual range was.
+    radar edge;
+    edge.set_reach(200);
+    ASSERT_EQ(edge.range(), 12800);
+    const auto at_edge = drawn(edge, 12800);
+    ASSERT_FALSE(at_edge.empty());
+    EXPECT_NEAR(at_edge.front().first - middle, 6400 >> 7, 1);
+    // A reach cannot be below a hundredth, and a longer one than the narrow numbers hold is cut.
+    edge.set_reach(0);
+    EXPECT_EQ(edge.reach(), 1);
+    radar far;
+    far.set_reach(400);
+    EXPECT_TRUE(drawn(far, 40000).empty());
+    EXPECT_FALSE(drawn(far, 25000).empty()) << "(level 7 at four times: 25600)";
+}
+
 TEST(palette_cycle, the_first_entry_takes_a_shade_and_the_rest_move_along) {
     using cycle = starspeed::games::flight::palette_cycle;
     auto c = [](int v) { return cycle::colour{static_cast<std::uint8_t>(v), 0, 0}; };

@@ -379,6 +379,8 @@ void combat_screen::probe_arrives() {
 }
 
 void combat_screen::apply_engines() {
+    // (The radar's range goes with the fittings too.)
+    radar_.set_reach(ship_->radar_reach());
     const int power = ship_->power_capacity();
     if (power == engines_)
         return;

@@ -214,7 +214,9 @@ What the fittings give in a fight is worked out by `main_gun_delay` (how long be
 the original's timer ticks: shorter for each working item of the gun group), `main_gun_damage` (a base, more for a damage item and for each working
 item of the fourth group) and `power_capacity` (the power gauge; with nothing to supply it the ship has no
 power and cannot even be warned off, see the approach). The ship's top speed in a fight is what its engines
-give (`power_capacity`).
+give (`power_capacity`). A game with a ship of its own shape may also say how far the radar sees with the fittings
+(`ship_rules::radar_reach`, a percent of the radar's usual range, 100 when the game does not say): the radar's field
+then shows that much more, a mark nearer the middle by as much, and a thing is out of sight past the longer range.
 
 When an enemy has made a demand (the species that ask for components: the original
 counts it up), the player can answer with `J` (jettison): `world::surrender` ends the fight (the enemy

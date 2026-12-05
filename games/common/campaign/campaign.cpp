@@ -72,6 +72,9 @@ public:
     int power_capacity(const combat::declared_ship& ship) const override {
         return service_().power_capacity(ship);
     }
+    int radar_reach(const combat::declared_ship& ship) const override {
+        return service_().radar_reach(ship);
+    }
     int shield_front(const combat::declared_ship& ship) const override {
         return service_().shield_front(ship);
     }

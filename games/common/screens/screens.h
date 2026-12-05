@@ -921,6 +921,8 @@ public:
     /// The ship, whatever shape it is.
     const combat::ship_model& ship_model() const { return *ship_; }
     int hits_taken() const { return hits_; }
+    /// The radar as the cockpit draws it (its range, which the ship's fittings may lengthen).
+    const flight::radar& radar() const { return radar_; }
     bool won() const { return won_; }
     /// The line the fight shows under the view (the end of it says what became of the enemy).
     const std::string& banner() const { return banner_; }

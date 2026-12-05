@@ -1067,3 +1067,43 @@ TEST(long_ebb_cockpit, the_compass_reads_the_system_chosen_on_the_chart_in_the_s
     const auto after = screen->compass_reading_now();
     EXPECT_EQ(after.name, before.name);
 }
+
+TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_quarter) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_range_eye");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    auto& declared = *cockpit_game::tug(*screen).declared();
+    const int eyes = 4, range_eye = game.item("range_eye");
+    const auto reach = [&] {
+        declared.refresh();
+        game.walk->run_ticks(6);
+        return std::pair{screen->ship_model().radar_reach(), screen->radar().range()};
+    };
+    // The starting tug has two range eyes (and two compasses) in the eyes' bay: a reach of 150
+    // percent, the radar's middle level of 6400 seen to 9600.
+    ASSERT_EQ(declared.bays[4].size(), static_cast<std::size_t>(eyes));
+    EXPECT_EQ(reach(), (std::pair{150, 9600}));
+    // One knocked out by a hit still stands in its socket but does not work: it gives nothing.
+    int hit_one = -1;
+    for (int i = 0; i < eyes; ++i)
+        if (declared.bays[4][static_cast<std::size_t>(i)].part == range_eye && hit_one < 0)
+            hit_one = i;
+    ASSERT_GE(hit_one, 0);
+    declared.bays[4][static_cast<std::size_t>(hit_one)].hit = true;
+    declared.bays[4][static_cast<std::size_t>(hit_one)].working = false;
+    EXPECT_EQ(screen->ship_model().radar_reach(), 125);
+    game.walk->run_ticks(6);
+    EXPECT_EQ(screen->radar().range(), 8000);
+    // Taken out of its socket: the same, and with the other one gone too, the usual reach.
+    declared.bays[4][static_cast<std::size_t>(hit_one)].part = -1;
+    for (auto& socket : declared.bays[4])
+        if (socket.part == range_eye)
+            socket.part = -1;
+    EXPECT_EQ(reach(), (std::pair{100, 6400}));
+    // All four sockets fitted with range eyes: twice the reach.
+    for (auto& socket : declared.bays[4])
+        socket.part = range_eye;
+    EXPECT_EQ(reach(), (std::pair{200, 12800}));
+}

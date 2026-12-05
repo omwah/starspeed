@@ -42,7 +42,7 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
 | `cell_stack` | Cell stack | each working stack gives 24 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
 | `star_compass` | Star compass | the rules give it no job in the flying or the fight, but the cockpit's compass dial reads it: while one is fitted and working, the dial points at the system chosen on the chart (its bearing and elevation, and its name on a plate); with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the compass dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
-| `range_eye` | Range eye | the same as the compass: no rule reads it | nothing the rules can show | nobody | Vellid 6, Orrow 1, Sesh 2 |
+| `range_eye` | Range eye | lengthens the radar's scans: each working eye adds 25 percent to how far the radar sees (`radar_percent_per_eye`), at all three of its levels, and the marks are drawn nearer the middle by as much, so the field shows the longer range; two eyes (the starting tug) 150 percent, four 200: the middle level's 6400 units become 9600 and 12800. A fitted eye that was hit, or taken out, adds nothing | the radar sees its usual 3800, 6400 and 16384 | nobody | Vellid 6, Orrow 1, Sesh 2 |
 
 Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
 treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one compass given with the line "I spoke

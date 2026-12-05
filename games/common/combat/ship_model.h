@@ -36,6 +36,9 @@ public:
     virtual int shield_front(const declared_ship& ship) const = 0;
     virtual int shield_back(const declared_ship& ship) const = 0;
     virtual int drive_working(const declared_ship& ship) const = 0;
+    /// How far the radar sees with these fittings, as a percent of its usual range (100: no
+    /// fitting changes it).
+    virtual int radar_reach(const declared_ship&) const { return 100; }
     /// The fuel a leg of this length takes; any number above what the tank holds means the ship
     /// cannot go.
     virtual int fuel_for(const declared_ship& ship, int length) const = 0;
@@ -116,6 +119,8 @@ public:
     virtual int main_gun_delay() const = 0;
     virtual int main_gun_damage() const = 0;
     virtual int power_capacity() const = 0;
+    /// How far the radar sees, as a percent of its usual range.
+    virtual int radar_reach() const { return 100; }
     virtual int shield_front() const = 0;
     virtual int shield_back() const = 0;
     /// How many working parts the drive has: what the fuel of a leg is asked by.
@@ -241,6 +246,7 @@ public:
     int main_gun_delay() const override { return rules_->gun_delay(ship_); }
     int main_gun_damage() const override { return rules_->gun_damage(ship_); }
     int power_capacity() const override { return rules_->power_capacity(ship_); }
+    int radar_reach() const override { return rules_->radar_reach(ship_); }
     int shield_front() const override { return rules_->shield_front(ship_); }
     int shield_back() const override { return rules_->shield_back(ship_); }
     int drive_working() const override { return rules_->drive_working(ship_); }

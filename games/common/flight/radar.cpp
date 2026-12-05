@@ -1,7 +1,10 @@
 #include "games/common/flight/radar.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <utility>
 
 namespace starspeed::games::flight {
 
@@ -27,7 +30,25 @@ int isqrt(i32 v) {
         ++root;
     return root;
 }
+
+// The estimate of the distance that `flight_math::distance` makes (the longer leg, a quarter of
+// the shorter and a share of what the legs are alike in), in 64 bits, for offsets that are long.
+std::int64_t long_distance(std::int64_t x, std::int64_t y) {
+    std::int64_t a = std::abs(x), b = std::abs(y);
+    if (a < b)
+        std::swap(a, b);
+    std::int64_t d = a + (b >> 2);
+    if (2 * b > a)
+        d += (3 * (2 * b - a)) >> 4;
+    return d - (d >> 6);
+}
 } // namespace
+
+int radar::range() const {
+    const int base = tables_.range[static_cast<std::size_t>(level_ - lowest_level)];
+    return static_cast<int>(
+        std::min<std::int64_t>(std::int64_t{base} * reach_percent_ / 100, 0x7FFFFFFF));
+}
 
 void radar::ellipse(radar_canvas& out, int a, int b, int cx, int cy) const {
     // The midpoint ellipse, in two stretches (where the curve is flatter than 45 degrees, then
@@ -98,12 +119,17 @@ void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const 
                               const contact_wide& c) const {
     // A thing past the range on any axis is out of sight, whatever its distance (a distance is
     // never shorter than its longest side), so only offsets that fit are narrowed.
-    const std::int32_t range = tables_.range[static_cast<std::size_t>(level_ - lowest_level)];
-    if (std::abs(c.dx) > range || std::abs(c.dy) > range || std::abs(c.dz) > range)
+    const std::int32_t reach_max = range();
+    if (std::abs(c.dx) > reach_max || std::abs(c.dy) > reach_max || std::abs(c.dz) > reach_max ||
+        std::abs(c.dx) > 0x7FFF || std::abs(c.dy) > 0x7FFF || std::abs(c.dz) > 0x7FFF)
         return;
-    draw_contact(out, math, camera,
-                 {static_cast<i16>(c.dx), static_cast<i16>(c.dy), static_cast<i16>(c.dz),
-                  c.category, c.chosen});
+    // (The distance is estimated as the original's radar does, without a 16-bit limit, so that a
+    // longer range keeps the same cut.)
+    if (long_distance(c.dx, long_distance(c.dy, c.dz)) > reach_max)
+        return;
+    place(out, math, camera,
+          {static_cast<i16>(c.dx), static_cast<i16>(c.dy), static_cast<i16>(c.dz), c.category,
+           c.chosen});
 }
 
 void radar::draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
@@ -113,6 +139,11 @@ void radar::draw_contact(radar_canvas& out, const flight_math& math, const matri
     const auto reach = static_cast<i16>(flight_math::distance(c.dx, flat));
     if (tables_.range[static_cast<std::size_t>(level_index)] < reach)
         return;
+    place(out, math, camera, c);
+}
+
+void radar::place(radar_canvas& out, const flight_math& math, const matrix& camera,
+                  const contact& c) const {
     // The position through the camera, then tipped about the sideways axis.
     const i16 v[3] = {c.dx, c.dz, c.dy};
     i32 p[3];
@@ -124,7 +155,11 @@ void radar::draw_contact(radar_canvas& out, const flight_math& math, const matri
         p[k] = static_cast<i32>(sum);
     }
     const auto hi = [](i32 v32) { return static_cast<i16>(static_cast<std::uint32_t>(v32) >> 16); };
-    const i16 across = hi(p[0]), up = hi(p[1]), depth = hi(p[2]);
+    // (Where the ship's fittings lengthen the radar, a place is that much nearer the middle.)
+    const auto nearer = [this](i16 v16) {
+        return reach_percent_ == 100 ? v16 : static_cast<i16>(i32{v16} * 100 / reach_percent_);
+    };
+    const i16 across = nearer(hi(p[0])), up = nearer(hi(p[1])), depth = nearer(hi(p[2]));
     const i32 rise = doubled_product(depth, math.sin(tilt));
     const i16 elevation = hi(rise);
     const i16 tipped =
