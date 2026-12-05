@@ -1066,7 +1066,7 @@ campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::s
     vars["hostile"] = 0;
     vars[hooks::journey_meeting_variable] = 1;
     talks_part().teleported = false;
-    auto contact = make_conversation(species, 1, false);
+    auto contact = make_conversation(species, 1, false, true);
     if (!contact) {
         vars[hooks::journey_meeting_variable] = 0;
         return fight();

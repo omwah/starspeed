@@ -290,6 +290,12 @@ public:
     /// The tune variant for the current state (its `music`, plus its `music_var` if any).
     int music() const;
     const std::string& previous() const { return previous_; }
+    /// Takes away the offers whose choice runs an action that starts with one of `prefixes`: a
+    /// line of a state's own list with such a choice is not shown (a button is the screen's to
+    /// leave out; see `hides`).
+    void hide_actions(std::vector<std::string> prefixes);
+    /// Whether the choice runs an action `hide_actions` takes away.
+    bool hides(const conv_choice& choice) const;
     /// Whether option `n` may be taken now: a line of the state's own list whose conditions no
     /// longer hold is not (the lines shown are then made again); every other option is.
     bool still_holds(std::size_t n);
@@ -305,6 +311,7 @@ private:
     void enter(const std::string& id);
     void run_actions(const std::vector<std::string>& actions);
     void refresh_derived();
+    void make_lines();
     void finish();
     bool ended_ = false;
 
@@ -314,6 +321,7 @@ private:
     const conv_state* current_ = nullptr;
     std::string previous_; ///< the last state with `remember` set
     std::vector<std::size_t> lines_;
+    std::vector<std::string> hidden_;
 };
 
 } // namespace starspeed::games::dialog

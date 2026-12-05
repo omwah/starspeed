@@ -149,13 +149,18 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
 
 // The original's translator display for a species: the terrain picture its system's record names, the
 // species' animation over it, the buttons' sprites and the two fonts.
-std::optional<screens::conversation_screen::translator> campaign::make_translator(int key, int kind) {
+std::optional<screens::conversation_screen::translator>
+campaign::make_translator(int key, int kind, bool between_ships) {
     const auto scene = talks_part().talk_scenes.find(key);
     if (scene == talks_part().talk_scenes.end() || scene->second.empty())
         return std::nullopt;
     // (A conversation may name its terrain picture; else the system's kind chooses it.)
     const auto named_terrain = talks_part().talk_terrains.find(key);
     const bool named = named_terrain != talks_part().talk_terrains.end();
+    // (A call between ships is held over the ship terrain, where the conversation has one.)
+    const auto ship_terrain = talks_part().talk_ship_terrains.find(key);
+    const bool ship =
+        between_ships && named && ship_terrain != talks_part().talk_ship_terrains.end();
     const auto* terrain =
         named ? nullptr : strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
     if (!terrain && !named)
@@ -175,7 +180,9 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
         t.label_font = t.layout.label_font == 1 ? font_ : message_font_;
         talks_part().talk_view = std::move(t);
     }
-    auto pic = named ? content_->terrain(named_terrain->second) : content_->picture(*terrain);
+    auto pic = ship    ? content_->terrain(ship_terrain->second)
+               : named ? content_->terrain(named_terrain->second)
+                       : content_->picture(*terrain);
     const auto loaded = content_->animation(scene->second);
     if (!pic || !loaded)
         return std::nullopt;
@@ -194,13 +201,15 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     t.backdrop = std::move(pic);
     t.pan = std::move(pan);
     t.terrain = kind;
+    t.ship_talk = ship;
     if (const auto number = talks_part().talk_terrain_numbers.find(key);
         number != talks_part().talk_terrain_numbers.end())
         t.terrain = number->second;
     return t;
 }
 
-std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after) {
+std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after,
+                                                        bool between_ships) {
     const int key = current_cluster_ * 100 + species;
     auto it = talks_part().conversations.find(key);
     auto bin = talks_part().dialog_files.find(key);
@@ -344,7 +353,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     const auto shown = traits ? traits->presentation : hooks::presentation_traits{};
     const int own = traits ? number(std::string(cues::talk_prefix) + traits->name) : 0;
     talk->set_tunes(shown.talk_tune.value_or(own), number(cues::silence));
-    if (auto translator = make_translator(key, kind)) {
+    if (auto translator = make_translator(key, kind, between_ships)) {
         // (Some conversations never set the flag the original reads, and the port gives them none:
         // they always offer FIGHT.)
         if (!traits || !traits->flagless_in_clusters.contains(current_cluster_))

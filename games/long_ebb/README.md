@@ -81,6 +81,12 @@ Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the O
 they signal a warning and the fight begins. Stand still for ten seconds and the fleet's attack is rolled: the Vellid never
 attack, the Sesh by their grievance and a coin, the Orrow by their grievance. While the tug keeps moving nothing is rolled.
 
+Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
+(the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey
+calls from its own ship, and the talk is held over that ship from inside (`scenes/vellid_ship`, `orrow_ship`,
+`sesh_ship`, the conversations' `ship_terrain`); no goods are traded on such a call, and the entries that offer a trade
+are not shown.
+
 To look at the game without a window:
 
     starspeed --data games/long_ebb --keys key:return --shot chart.png --save-dir /tmp/saves --settings /tmp/settings.json

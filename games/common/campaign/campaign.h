@@ -653,9 +653,12 @@ private:
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
     /// world). `flow_after`: whether the end of the talk is told to the game's flow, which may name
     /// the screen that follows (a caller that goes on by itself says no).
-    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1,
-                                                  bool flow_after = true);
-    std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
+    /// `between_ships`: the talk is a call from ship to ship (a hail met on a journey), not with a
+    /// place; a conversation that has a ship terrain is then shown over it and offers no trade.
+    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1, bool flow_after = true,
+                                                  bool between_ships = false);
+    std::optional<screens::conversation_screen::translator>
+    make_translator(int key, int kind, bool between_ships = false);
     void load_ship_assets();
     /// Gives the player a ship of the game's own shape when the game declares one.
     void fit_ship_to_game();

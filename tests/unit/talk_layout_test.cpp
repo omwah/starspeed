@@ -1020,3 +1020,83 @@ TEST(talk_layout, a_layout_names_its_buttons_picture_font_and_right_hand_sprites
     refuses([](auto& j) { j["buttons_picture"] = "../x"; }, "'buttons_picture'");
     refuses([](auto& j) { j["sprites"].erase("right_button_lit"); }, "right_button");
 }
+
+// A call between ships offers no trade: a line of the state's own list and a button whose choice
+// runs a trade are not shown, the buttons after it move up, and a choice taken is the one that is
+// shown.
+namespace {
+struct trade_talk {
+    std::map<std::string, std::int64_t> vars;
+    std::unique_ptr<session> s;
+    screens::conversation_screen* talk = nullptr;
+    layout l = base_layout();
+
+    explicit trade_talk(bool between_ships) {
+        const auto conversation = dialog::parse_conversation(nlohmann::json::parse(R"({
+          "bin": "x.bin", "start": [ { "state": "hub" } ],
+          "states": {
+            "hub": { "node": 0,
+              "list": [ { "text": 1, "target": "hub", "effects": [ { "var": "a", "set": 1 } ] },
+                        { "text": 2, "target": "hub", "actions": [ "trade_special:x" ],
+                          "effects": [ { "var": "b", "set": 1 } ] },
+                        { "text": 3, "target": "hub", "effects": [ { "var": "c", "set": 1 } ] } ],
+              "choices": [ { "target": "hub", "actions": [ "trade" ], "effects": [ { "var": "trade", "set": 1 } ] },
+                           { "target": "$end", "effects": [ { "var": "end", "set": 1 } ] } ] } } })"));
+        EXPECT_TRUE(conversation);
+        s = std::make_unique<session>(make_font(), ui::default_bindings(), content::font{},
+                                      nullptr);
+        auto made = std::make_unique<screens::conversation_screen>(
+            std::make_shared<const dialog::conversation>(*conversation), make_bin(), vars, "TESTER",
+            nullptr);
+        talk = made.get();
+        auto t = translator_for(l);
+        t.ship_talk = between_ships;
+        talk->set_translator(std::move(t), 3);
+        s->screens().push(std::move(made));
+        s->feed({input::input_event::kind::pointer,
+                 {},
+                 false,
+                 0,
+                 0}); // (the first place is not a move)
+        for (int i = 0; i < 8; ++i)
+            s->tick();
+        s->draw();
+    }
+    void click_place(int n) {
+        const auto& p = l.places[static_cast<std::size_t>(n - 1)];
+        const int x = (p.left + p.right) / 2, y = (p.top + p.bottom) / 2;
+        s->feed({input::input_event::kind::pointer, {}, false, x, y});
+        s->tick();
+        s->feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+        s->tick();
+        s->feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+        for (int i = 0; i < 30; ++i) {
+            s->tick();
+            s->draw();
+        }
+    }
+    std::int64_t var(const std::string& name) { return vars.contains(name) ? vars[name] : 0; }
+};
+} // namespace
+
+TEST(talk_layout, a_talk_on_a_place_offers_its_trade_as_it_always_did) {
+    trade_talk talk(false);
+    EXPECT_EQ(talk.talk->runner().lines().size(), 3u);
+    talk.click_place(talk.l.first_button());
+    EXPECT_EQ(talk.var("trade"), 1);
+    EXPECT_EQ(talk.var("end"), 0);
+}
+
+TEST(talk_layout, a_call_between_ships_leaves_out_the_offers_to_trade) {
+    trade_talk talk(true);
+    EXPECT_EQ(talk.talk->runner().lines().size(), 2u) << "the line that trades is not shown";
+    EXPECT_EQ(talk.talk->offers(), (std::vector<std::string>{"A", "C", "S"}))
+        << "the trade button is not shown and the one after it is the first";
+    talk.click_place(talk.l.first_choice() + 1);
+    EXPECT_EQ(talk.var("c"), 1) << "the second line shown is the third of the state's";
+    EXPECT_EQ(talk.var("b"), 0);
+    talk.click_place(talk.l.first_button());
+    EXPECT_EQ(talk.var("trade"), 0) << "the first button is the one that ends the talk";
+    EXPECT_EQ(talk.var("end"), 1);
+    EXPECT_TRUE(talk.talk->runner().finished());
+}

@@ -2,6 +2,7 @@
 // the talk decides between a fight and flying on (paying, a bluff, or leaving); a fight against
 // each fleet can be won, the gauntlet pays a wake line, and the cockpit's stars and names are in
 // place.
+#include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
@@ -11,6 +12,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/supply/cockpit_content_json.h"
+#include "games/common/supply/flipbook_scene.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_story.h"
@@ -23,6 +25,7 @@
 #include <cstdint>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -154,12 +157,20 @@ struct hail_game {
                 t->pick(k);
                 return walk->run_ticks(30);
             }
+        // (A button the talk leaves out is not counted: the ones after it move up.)
         const auto& right = words.at("nodes").at(static_cast<std::size_t>(state.node)).at("right");
-        for (std::size_t b = 0; b < right.size(); ++b)
+        std::size_t shown = 0;
+        for (std::size_t b = 0; b < right.size(); ++b) {
+            if (!state.list.empty() && b < state.choices.size() &&
+                t->runner().hides(state.choices[b]) && t->shown_translator() &&
+                t->shown_translator()->ship_talk)
+                continue;
             if (right[b] == label) {
-                t->pick(lines.size() + b);
+                t->pick(lines.size() + shown);
                 return walk->run_ticks(30);
             }
+            ++shown;
+        }
         return false;
     }
 
@@ -621,4 +632,79 @@ TEST(long_ebb_hail, a_tug_that_stands_still_has_the_attack_rolled_again_by_each_
         ASSERT_TRUE(game.begin());
         EXPECT_TRUE(orrow_attack_follows(game, true));
     }
+}
+
+namespace {
+/// The picture the pack's terrain scene `name` is.
+std::vector<std::uint8_t> terrain_pixels(const std::string& name) {
+    const auto text = [](const std::string& file) {
+        std::ifstream in(long_ebb_tests::game_dir + "/" + file, std::ios::binary);
+        std::ostringstream out;
+        out << in.rdbuf();
+        return out.str();
+    };
+    const auto scene = games::supply::read_terrain_scene(
+        text("scenes/" + name + ".json"), name,
+        [&](const std::string& file) -> core::result<content::image> {
+            const auto bytes = text("scenes/" + file);
+            return formats::decode_png(
+                {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        });
+    EXPECT_TRUE(scene) << name;
+    return scene ? scene->pixels : std::vector<std::uint8_t>{};
+}
+
+/// Whether an offer of the talk is a trade.
+bool offers_trade(const games::screens::conversation_screen& talk) {
+    const auto offers = talk.offers();
+    return std::ranges::find(offers, "Trade") != offers.end();
+}
+} // namespace
+
+TEST(long_ebb_hail, a_hail_met_on_a_journey_is_held_over_the_callers_ship_and_offers_no_trade) {
+    SKIP_WITHOUT_LARGE_FILES();
+    struct caller {
+        const char* saves;
+        int species;
+        const char* hub;
+        const char* ship;
+    };
+    for (const auto& c : {caller{"starspeed_long_ebb_hail_ship_orrow", 3, "hall", "orrow_ship"},
+                          caller{"starspeed_long_ebb_hail_ship_vellid", 2, "hub", "vellid_ship"}}) {
+        SCOPED_TRACE(c.ship);
+        hail_game game(c.saves);
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, c.species));
+        ASSERT_TRUE(game.meets());
+        ASSERT_TRUE(press(*game.walk, "key:p"));
+        auto* const talk = game.talk();
+        ASSERT_NE(talk, nullptr);
+        ASSERT_NE(talk->shown_translator(), nullptr);
+        EXPECT_TRUE(talk->shown_translator()->ship_talk);
+        EXPECT_EQ(talk->shown_translator()->backdrop->pixels, terrain_pixels(c.ship));
+        talk->jump(c.hub);
+        game.walk->run_ticks(6);
+        EXPECT_FALSE(offers_trade(*talk)) << "the hub of the talk has no trade";
+        EXPECT_EQ(talk->offers().back(), "Leave");
+        EXPECT_EQ(talk->runner().lines().size() + 1, talk->offers().size());
+    }
+}
+
+TEST(long_ebb_hail, a_talk_at_a_place_keeps_its_hall_and_offers_trade) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_hall");
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.numbers["species"] = 3;
+    auto screen = game.run.game->make_named("talk", args);
+    auto* const talk = dynamic_cast<games::screens::conversation_screen*>(screen.get());
+    ASSERT_NE(talk, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(4);
+    ASSERT_NE(talk->shown_translator(), nullptr);
+    EXPECT_FALSE(talk->shown_translator()->ship_talk);
+    EXPECT_EQ(talk->shown_translator()->backdrop->pixels, terrain_pixels("anvil"));
+    talk->jump("hall");
+    game.walk->run_ticks(6);
+    EXPECT_TRUE(offers_trade(*talk)) << "a talk with a place trades";
 }

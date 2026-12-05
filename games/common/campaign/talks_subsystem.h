@@ -40,6 +40,9 @@ public:
     /// number of the terrain whose colours turn under it (the layout's `terrains`).
     std::map<int, std::string> talk_terrains;
     std::map<int, int> talk_terrain_numbers;
+    /// The terrain picture of a conversation held between ships (a hail met on a journey), where a
+    /// game gives one; the conversation's `terrain` is for a talk with a place.
+    std::map<int, std::string> talk_ship_terrains;
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files;                      // the species' dialogue file
     std::set<std::string> unknown_actions; ///< actions no layer knew, each told of once

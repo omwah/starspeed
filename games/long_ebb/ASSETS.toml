@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "91656cbafc9ef5552a94ceb03626e6747fe9d59939d0636ddf9c80f3028821f4"
+sha256 = "2bd7c40e473e27ecd25eda139c0d8f77dc6d8b76acd310b43f6e82c03b9d9b08"
 licence = "CC0-1.0"
 
 [[file]]
@@ -202,7 +202,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "dialog/conversations.json"
 generator = "hand-written"
-sha256 = "f6693050536859f35b5fbfaae562a305cc9a53714573caa510ed7d447d97ff02"
+sha256 = "e123973ec21fe2fe77a0d91944f3a3ee4f740e490252b7e6858c57892f163933"
 licence = "CC0-1.0"
 
 [[file]]
@@ -421,7 +421,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "87882e6b9d158bc2c6662055293aa587044cfcfec9e6b9122f4a74760f4ff50c"
+sha256 = "807d883342efcdb17a57871fea516fdb2695a2bd517f3cb11cc96eca2f656ce4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1588,7 +1588,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "4903df11d9d4980827dca926cd6f31558a24c8cf710a234903219d044d583219"
+sha256 = "d1837b54cc597672432d2a82e70c15a0895c632f85be8e9af2062abbee4bd564"
 licence = "MIT"
 
 [[file]]

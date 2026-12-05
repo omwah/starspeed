@@ -648,18 +648,36 @@ void conversation_runner::enter(const std::string& id) {
         }
         current_ = st;
         refresh_derived();
-        lines_.clear();
-        for (std::size_t i = 0; i < st->list.size(); ++i) {
-            bool ok = true;
-            for (const auto& w : st->list[i].when)
-                ok = ok && holds(w, *variables_);
-            if (ok)
-                lines_.push_back(i);
-        }
+        make_lines();
         return;
     }
     current_ = nullptr;
     finish();
+}
+
+void conversation_runner::make_lines() {
+    lines_.clear();
+    if (!current_)
+        return;
+    for (std::size_t i = 0; i < current_->list.size(); ++i) {
+        const auto& line = current_->list[i];
+        const bool ok = std::all_of(line.when.begin(), line.when.end(),
+                                    [&](const condition& w) { return holds(w, *variables_); });
+        if (ok && !hides(line.choice))
+            lines_.push_back(i);
+    }
+}
+
+void conversation_runner::hide_actions(std::vector<std::string> prefixes) {
+    hidden_ = std::move(prefixes);
+    make_lines();
+}
+
+bool conversation_runner::hides(const conv_choice& choice) const {
+    return std::any_of(choice.actions.begin(), choice.actions.end(), [&](const std::string& a) {
+        return std::any_of(hidden_.begin(), hidden_.end(),
+                           [&](const std::string& p) { return a.starts_with(p); });
+    });
 }
 
 bool conversation_runner::still_holds(std::size_t n) {
@@ -674,10 +692,7 @@ bool conversation_runner::still_holds(std::size_t n) {
     };
     if (holding(current_->list[lines_[n]].when))
         return true;
-    lines_.clear();
-    for (std::size_t i = 0; i < current_->list.size(); ++i)
-        if (holding(current_->list[i].when))
-            lines_.push_back(i);
+    make_lines();
     return false;
 }
 

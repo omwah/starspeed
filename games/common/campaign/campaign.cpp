@@ -238,6 +238,15 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                                                  std::to_string(species % 100) + " cannot be read");
             g->talks_part().talk_terrains[species] = terrain;
             g->talks_part().talk_terrain_numbers[species] = entry.value("terrain_number", 1);
+            // (And the terrain of the same conversation as a call between ships.)
+            if (const std::string ship = entry.value("ship_terrain", ""); !ship.empty()) {
+                if (!g->content_->terrain(ship))
+                    return fail(errc::not_found,
+                                "dialog/" + conversations + ".json: the ship terrain '" + ship +
+                                    "' of the conversation of species " +
+                                    std::to_string(species % 100) + " cannot be read");
+                g->talks_part().talk_ship_terrains[species] = ship;
+            }
         }
         g->talks_part().talk_font[species] = entry.value("font", species % 100 - 2);
         g->talks_part().talk_graph[species] = graph;

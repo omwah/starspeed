@@ -752,7 +752,56 @@ std::string conversation_screen::inserted(std::string text) const {
     return text;
 }
 
+// The buttons a call between ships leaves out: those whose choice runs a trade (the first of the
+// node's buttons is the node's option `left_count`).
+std::vector<std::size_t> conversation_screen::hidden_buttons() const {
+    std::vector<std::size_t> out;
+    const auto* const st = runner_.current();
+    const int at = runner_.node();
+    if (!tr_ || !tr_->ship_talk || !st || at < 0 ||
+        static_cast<std::size_t>(at) >= bin_->nodes.size())
+        return out;
+    const auto node = listed_node(static_cast<std::size_t>(at));
+    for (std::size_t j = 0; j < node.right_count; ++j) {
+        const std::size_t option = st->list.empty() ? node.left_count + j : j;
+        if (option < st->choices.size() && runner_.hides(st->choices[option]))
+            out.push_back(j);
+    }
+    return out;
+}
+
+std::size_t conversation_screen::option_of(std::size_t k) const {
+    const auto hidden = hidden_buttons();
+    if (hidden.empty())
+        return k;
+    const int at = runner_.node();
+    const auto left = listed_node(static_cast<std::size_t>(at)).left_count;
+    if (k < left)
+        return k;
+    std::size_t j = 0, shown = 0;
+    for (;; ++j) {
+        if (std::ranges::find(hidden, j) != hidden.end())
+            continue;
+        if (shown++ == k - left)
+            break;
+    }
+    return left + j;
+}
+
 formats::dialog_node conversation_screen::shown_node(std::size_t n) const {
+    auto node = listed_node(n);
+    const auto hidden = hidden_buttons();
+    if (hidden.empty())
+        return node;
+    std::size_t kept = 0;
+    for (std::size_t j = 0; j < node.right_count; ++j)
+        if (std::ranges::find(hidden, j) == hidden.end())
+            node.right[kept++] = node.right[j];
+    node.right_count = static_cast<decltype(node.right_count)>(kept);
+    return node;
+}
+
+formats::dialog_node conversation_screen::listed_node(std::size_t n) const {
     formats::dialog_node node = bin_->nodes.at(n);
     const auto* st = runner_.current();
     if (!st || st->list.empty())
@@ -816,6 +865,19 @@ void conversation_screen::tell_choice(int option) const {
         }
     }
     observer_.chose(std::move(taken));
+}
+
+std::vector<std::string> conversation_screen::offers() const {
+    std::vector<std::string> out;
+    const int at = runner_.node();
+    if (!runner_.current() || at < 0 || static_cast<std::size_t>(at) >= bin_->nodes.size())
+        return out;
+    const auto node = shown_node(static_cast<std::size_t>(at));
+    for (std::size_t k = 0; k < node.left_count; ++k)
+        out.push_back(inserted(formats::unwrap_text(bin_->text_at(node.left[k]))));
+    for (std::size_t k = 0; k < node.right_count; ++k)
+        out.push_back(inserted(formats::unwrap_text(bin_->text_at(node.right[k]))));
+    return out;
 }
 
 void conversation_screen::rebuild_menu() {
@@ -990,8 +1052,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
         picked_ = -1;
     }
     // (A line whose conditions have stopped holding is not taken, and is not heard being taken.)
-    if (chosen >= 0 &&
-        !runner_.still_holds(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen))) {
+    if (chosen >= 0 && !runner_.still_holds(
+                           option_count_ == 0 ? 0 : option_of(static_cast<std::size_t>(chosen)))) {
         rebuild_menu();
         tell_words();
         chosen = -1;
@@ -1024,7 +1086,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (sync_)
             sync_(false);
         tell_choice(option_count_ == 0 ? 0 : chosen);
-        runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen));
+        runner_.choose(option_count_ == 0 ? 0 : option_of(static_cast<std::size_t>(chosen)));
         if (sync_)
             sync_(true);
         if (runner_.finished()) {

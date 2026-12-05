@@ -261,6 +261,9 @@ public:
     const dialog::conversation_runner& runner() const { return runner_; }
     /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
     void pick(std::size_t n) { picked_ = static_cast<int>(n); }
+    /// The words of the offers the talk shows now: the left-hand list, then the buttons (for
+    /// tests).
+    std::vector<std::string> offers() const;
     /// Sets a variable of the species' animation script (for tests).
     void set_pan_variable(int i, int v);
     /// Goes to a state of the conversation (for scripts and tests).
@@ -321,11 +324,16 @@ public:
         bool centred = false;
         /// Runs of the picture's own colours shown in other places (one species colours its picture so).
         std::vector<dialog::colour_run> recolour;
+        /// The talk is a call between ships, not with a place: the offers to trade are left out
+        /// (a game that gives such talks a terrain of their own sets it).
+        bool ship_talk = false;
     };
     /// `terrain` is the system's record byte that chose the picture.
     void set_translator(translator t, int terrain);
     /// Whether the original's translator display is what is drawn.
     bool has_translator() const { return tr_.has_value() && scene_ != nullptr; }
+    /// The translator the talk is shown in, if it has one (for tests).
+    const translator* shown_translator() const { return tr_ ? &*tr_ : nullptr; }
     /// The translator's space (its layout's), or the plain conversation's 320 by 200.
     core::layout_space layout() const override {
         return has_translator() ? tr_->layout.space : core::layout_space{};
@@ -336,6 +344,13 @@ private:
     std::string inserted(std::string text) const;
     /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
     formats::dialog_node shown_node(std::size_t n) const;
+    /// Node `n` with the state's own list in place of its left one, and every button shown.
+    formats::dialog_node listed_node(std::size_t n) const;
+    /// The right-hand buttons of the node shown that the talk leaves out (a call between ships
+    /// offers no trade).
+    std::vector<std::size_t> hidden_buttons() const;
+    /// The runner's option for the one numbered `k` among those shown.
+    std::size_t option_of(std::size_t k) const;
     /// What node `n` says, with the words and figures set into it.
     std::string said(std::size_t n) const;
     void tell_words() const;

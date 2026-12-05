@@ -41,6 +41,11 @@ void conversation_screen::set_translator(translator t, int terrain) {
                 crop(b, l.button_lit_cut),
                 crop(b, l.right_button_cut.value_or(l.button_cut)),
                 crop(b, l.right_button_lit_cut.value_or(l.button_lit_cut))};
+    // (A call between ships offers no trade: the offers are taken from what is shown.)
+    if (tr_->ship_talk) {
+        runner_.hide_actions({"trade"});
+        rebuild_menu();
+    }
 }
 
 const talk_layout::terrain_colours* conversation_screen::terrain_colours() const {
