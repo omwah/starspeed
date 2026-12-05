@@ -8,6 +8,8 @@
 #include "games/common/screens/screens.h"
 
 #include <array>
+#include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,6 +39,23 @@ struct cockpit_content {
         /// combat screen's assets. No directions: the fixed disc.
         std::vector<std::array<int, 3>> directions;
         screens::combat_screen::assets::scenery_placing view;
+        /// The system's world, when it is not the whole of the body: the folder of its picture
+        /// (empty: `folder`) and the way from the world to its sun on that picture (x right, y
+        /// down; its radius in world units is `view.body_radius`).
+        std::string world_folder;
+        std::array<int, 2> light{-1, 0};
+        /// The system's sun, drawn small and far off beside the world, under it: the folder of its
+        /// pictures, its radius in world units (at the world's distance), how far from the world
+        /// it stands in whole degrees (`offsets` has a system's own, by its name in lower case) and
+        /// how long its model takes to turn once (not read by the discs).
+        struct sun_look {
+            bool present = false;
+            std::string folder;
+            std::int64_t body_radius = 0;
+            int offset_degrees = 0;
+            std::map<std::string, int> offsets;
+            int turn_seconds = 0;
+        } sun;
     } scenery;
 };
 

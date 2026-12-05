@@ -6,6 +6,7 @@
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 #include "games/common/supply/cockpit_content_json.h"
 #include "games/common/ui/ui.h"
@@ -31,6 +32,7 @@ using scenery_placing = screens::combat_screen::assets::scenery_placing;
 using places_t = std::set<std::pair<int, int>>;
 
 constexpr std::uint8_t body_colour = 255;
+constexpr std::uint8_t sun_colour = 200;
 
 /// A species with nothing in either world (it flies the wide one if the fight does).
 class wide_empty final : public combat::enemy_species {
@@ -56,11 +58,17 @@ std::shared_ptr<content::image> solid_body() {
     return image;
 }
 
+/// A sun to give a rig: where it stands and how big it is (its picture is of its own colour).
+struct sun_setup {
+    screens::combat_screen::assets::sun_placing view;
+};
+
 /// A cockpit with a body, and the same cockpit without one, run side by side so that the body's
 /// pixels are those that differ.
 class rig {
 public:
-    rig(const scenery_placing& view, bool wide, int drive_frames = 0, int dx = 0, int dy = 0) {
+    rig(const scenery_placing& view, bool wide, int drive_frames = 0, int dx = 0, int dy = 0,
+        const sun_setup* sun = nullptr) {
         for (int with = 0; with < 2; ++with) {
             auto a = test::cockpit_assets(screens::original_cockpit_layout());
             a.approach = true;
@@ -76,6 +84,12 @@ public:
                 a.scenery = solid_body();
                 a.scenery_radius = 30, a.scenery_dx = dx, a.scenery_dy = dy;
                 a.scenery_view = view;
+                if (sun) {
+                    auto picture = solid_body();
+                    std::ranges::fill(picture->pixels, sun_colour);
+                    a.scenery_sun = picture;
+                    a.scenery_sun_view = sun->view;
+                }
             }
             screen_[with] =
                 std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
@@ -86,7 +100,7 @@ public:
     void hold_shift(bool down) { press("key:left_shift", down); }
 
     /// Runs one frame of both (with `key` held, if any) and gives the places the body is drawn.
-    places_t frame(const char* key = nullptr) {
+    places_t frame(const char* key = nullptr, std::uint8_t colour = body_colour) {
         if (key)
             press(key, true);
         std::vector<std::uint8_t> shown[2];
@@ -104,7 +118,7 @@ public:
             press(key, false);
         places_t places;
         for (std::size_t i = 0; i < shown[0].size(); ++i)
-            if (shown[0][i] != shown[1][i] && shown[1][i] == body_colour)
+            if (shown[0][i] != shown[1][i] && shown[1][i] == colour)
                 places.insert({static_cast<int>(i) % width, static_cast<int>(i) / width});
         return places;
     }
@@ -533,4 +547,439 @@ TEST(scenery_view, a_flown_view_without_a_body_picture_draws_nothing_of_one) {
         shown[with] = r.snapshot().pixels;
     }
     EXPECT_EQ(shown[0], shown[1]);
+}
+
+// A world and its sun: the second, smaller body beside the first, drawn first so that the world is
+// over it.
+
+namespace {
+
+/// A world and its sun, as a view and a sun to give a rig.
+struct pair_view {
+    scenery_placing world;
+    sun_setup sun;
+};
+
+/// A world at `d` (radius `world_r` at `distance`, in world units) and its sun `degrees` off on the
+/// side `light` says, `sun_r` in radius at the same distance; both with a direction.
+pair_view pair_at(std::array<int, 3> d, std::array<int, 2> light, int degrees,
+                  std::int64_t world_r = 20, std::int64_t sun_r = 20,
+                  std::int64_t distance = 1000) {
+    pair_view p;
+    p.world = looking(d[0], d[1], d[2]);
+    p.world.body_radius = world_r,
+    p.world.distance = p.world.arrival = p.world.departure = distance;
+    p.sun.view.body_radius = sun_r;
+    p.sun.view.light = light;
+    p.sun.view.offset_degrees = degrees;
+    p.sun.view.has_direction = true;
+    const auto s = screens::sun_direction(d, light, degrees);
+    p.sun.view.direction = s;
+    return p;
+}
+
+/// How far in pixels an angle is from the middle of the window: half the layout's focal length
+/// times the tangent.
+double reach(int degrees) {
+    return screens::original_cockpit_layout().focal / 2.0 *
+           std::tan(degrees * 3.14159265358979323846 / 180.0);
+}
+
+} // namespace
+
+TEST(scenery_pair, the_sun_stands_its_offset_from_the_world_on_the_lit_side) {
+    struct way {
+        std::array<int, 2> light;
+        double across, down; ///< the step on the screen (the engine's pixels are taller: 3/4)
+    };
+    for (const way& w : {way{{-1, 0}, -1, 0}, way{{1, 0}, 1, 0}, way{{0, -1}, 0, -0.75}}) {
+        for (const int degrees : {10, 25, 40}) {
+            if (w.light[1] != 0 && degrees > 25)
+                continue; // (over the window's top)
+            const auto p = pair_at({0, 1, 0}, w.light, degrees);
+            rig r(p.world, false, 0, 0, 0, &p.sun);
+            const auto world = middle(r.frame());
+            const auto sun = middle(r.frame(nullptr, sun_colour));
+            EXPECT_NEAR(sun.first - world.first, w.across * reach(degrees), 1.5)
+                << w.light[0] << " " << w.light[1] << " " << degrees;
+            EXPECT_NEAR(sun.second - world.second, w.down * reach(degrees), 1.5)
+                << w.light[0] << " " << w.light[1] << " " << degrees;
+        }
+    }
+}
+
+TEST(scenery_pair, a_world_with_no_direction_has_its_sun_the_offset_along_the_light) {
+    const auto& l = screens::original_cockpit_layout();
+    for (const auto& light : {std::array<int, 2>{-1, 0}, std::array<int, 2>{0, 1}}) {
+        const int degrees = light[0] ? 25 : 10; // (the window is not as high as it is wide)
+        sun_setup sun;
+        sun.view.offset_degrees = degrees, sun.view.light = light, sun.view.body_radius = 100;
+        scenery_placing view;
+        view.body_radius = 100, view.distance = view.arrival = view.departure = 4000;
+        rig r(view, false, 0, 20, 5, &sun);
+        const auto world = middle(r.frame());
+        const auto at = middle(r.frame(nullptr, sun_colour));
+        EXPECT_NEAR(at.first - world.first, light[0] * reach(degrees), 1.5);
+        EXPECT_NEAR(at.second - world.second, light[1] * reach(degrees), 1.5);
+        EXPECT_NEAR(world.first, l.window.x + (l.window.w - 1) / 2.0 + 20, 1.5);
+    }
+}
+
+TEST(scenery_pair, the_pair_turns_with_the_stars_and_each_is_dropped_while_behind) {
+    // Turned one way, both slide the same way and stay about as far apart.
+    const auto p = pair_at({0, 1, 0}, {-1, 0}, 25);
+    rig turning(p.world, false, 0, 0, 0, &p.sun);
+    const auto world0 = middle(turning.frame()), sun0 = middle(turning.frame(nullptr, sun_colour));
+    for (int i = 0; i < 20; ++i)
+        (void)turning.frame("key:right");
+    const auto world1 = middle(turning.frame()), sun1 = middle(turning.frame(nullptr, sun_colour));
+    EXPECT_GT(std::abs(world1.first - world0.first), 8);
+    EXPECT_GT(std::abs(sun1.first - sun0.first), 8);
+    EXPECT_GT((world1.first - world0.first) * (sun1.first - sun0.first), 0);
+    EXPECT_NEAR(sun1.first - world1.first, sun0.first - world0.first, 12);
+
+    // A world well off to the side and its sun far round it: as the ship turns, the world is in
+    // the view with the sun not, and the sun with the world not, each dropped on its own.
+    bool world_only = false, sun_only = false;
+    for (const bool left : {false, true}) {
+        const auto q = pair_at({-1000, 200, 0}, {-1, 0}, 60);
+        rig r(q.world, false, 0, 0, 0, &q.sun);
+        for (int i = 0; i < 700; ++i) {
+            const bool world = !r.frame(left ? "key:left" : "key:right").empty();
+            const bool sun = !r.frame(nullptr, sun_colour).empty();
+            world_only = world_only || (world && !sun);
+            sun_only = sun_only || (sun && !world);
+        }
+    }
+    EXPECT_TRUE(world_only);
+    EXPECT_TRUE(sun_only);
+}
+
+TEST(scenery_pair, the_sun_is_drawn_first_and_the_world_is_over_it) {
+    // A sun larger than the world and one degree from it, so that the world covers its middle.
+    const auto p = pair_at({0, 1, 0}, {-1, 0}, 1, 20, 40);
+    rig both(p.world, false, 0, 0, 0, &p.sun);
+    const auto world = both.frame();
+    const auto sun = both.frame(nullptr, sun_colour);
+    rig alone(p.world, false);
+    EXPECT_EQ(world, alone.frame()); // (the world is whole)
+    ASSERT_FALSE(sun.empty());
+    for (const auto& at : sun)
+        EXPECT_EQ(world.count(at), 0u);
+    // The sun shows round the world, and under it there is only the world.
+    EXPECT_GT(sun.size(), world.size());
+    const auto [wx, wy] = middle(world);
+    EXPECT_EQ(sun.count({static_cast<int>(std::lround(wx)), static_cast<int>(std::lround(wy))}),
+              0u);
+}
+
+TEST(scenery_pair, both_open_and_close_by_the_same_fade) {
+    // The same radius for both, so that only the fade changes what is drawn.
+    auto p = pair_at({0, 1, 0}, {-1, 0}, 25);
+    p.world.fade = true;
+    std::size_t full_world = 0, full_sun = 0;
+    {
+        auto whole = p;
+        whole.world.fade = false;
+        rig r(whole.world, false, 0, 0, 0, &whole.sun);
+        full_world = r.frame().size();
+        full_sun = r.frame(nullptr, sun_colour).size();
+    }
+    ASSERT_GT(full_world, 20u);
+    ASSERT_GT(full_sun, 20u);
+    rig arriving(p.world, false, 0, 0, 0, &p.sun);
+    arriving.body().come_out_of_drive();
+    places_t last_world, last_sun;
+    int frames = 0;
+    while (arriving.body().coming_in() && frames++ < 2000) {
+        const auto world = arriving.frame();
+        const auto sun = arriving.frame(nullptr, sun_colour);
+        EXPECT_TRUE(
+            std::includes(world.begin(), world.end(), last_world.begin(), last_world.end()));
+        EXPECT_TRUE(std::includes(sun.begin(), sun.end(), last_sun.begin(), last_sun.end()));
+        // (Each shows the part of its disc that the mask lets through: the same part of both.)
+        EXPECT_NEAR(static_cast<double>(world.size()) / static_cast<double>(full_world),
+                    static_cast<double>(sun.size()) / static_cast<double>(full_sun), 0.15)
+            << frames;
+        last_world = world, last_sun = sun;
+    }
+    EXPECT_GT(frames, 4);
+    EXPECT_EQ(arriving.frame().size(), full_world);
+    EXPECT_EQ(arriving.frame(nullptr, sun_colour).size(), full_sun);
+}
+
+TEST(scenery_pair, the_radii_keep_their_ratio_at_every_distance) {
+    for (const std::int64_t distance : {2000, 4000, 8000}) {
+        // (The world's radius is 5 times the sun's in world units, so its area is 25 times.)
+        const auto p = pair_at({0, 1, 0}, {-1, 0}, 25, 500, 100, distance);
+        rig r(p.world, false, 0, 0, 0, &p.sun);
+        const auto world = static_cast<double>(r.frame().size());
+        const auto sun = static_cast<double>(r.frame(nullptr, sun_colour).size());
+        ASSERT_GT(sun, 20.0) << distance;
+        EXPECT_NEAR(world / sun, 25.0, 25.0 * 0.25) << distance;
+    }
+    // On arrival both come in from the arrival's distance: neither falls in size.
+    auto p = pair_at({0, 1, 0}, {-1, 0}, 25, 500, 100, 2000);
+    p.world.arrival = 20000, p.world.departure = 20000;
+    rig r(p.world, false, 0, 0, 0, &p.sun);
+    r.body().come_out_of_drive();
+    std::size_t last_world = 0, last_sun = 0;
+    for (int i = 0; r.body().coming_in() && i < 2000; ++i) {
+        const auto world = r.frame().size();
+        const auto sun = r.frame(nullptr, sun_colour).size();
+        EXPECT_GE(world, last_world);
+        EXPECT_GE(sun, last_sun);
+        last_world = world, last_sun = sun;
+    }
+    EXPECT_GT(last_sun, 20u);
+}
+
+TEST(scenery_pair, a_flown_craft_sees_both_bodies) {
+    const auto& l = screens::original_cockpit_layout();
+    for (const bool wide : {false, true}) {
+        const auto p = pair_at({0, 1, 0}, {-1, 0}, 25);
+        rig flown(p.world, wide, 0, 0, 0, &p.sun);
+        launch_craft(flown, "key:k");
+        ASSERT_GT(flown.body().sim().viewpoint(), 1) << wide;
+        const auto world = flown.frame();
+        const auto sun = flown.frame(nullptr, sun_colour);
+        ASSERT_GT(world.size(), 20u) << wide;
+        ASSERT_GT(sun.size(), 20u) << wide;
+        // (The sun to the left of the world and level with it, in the craft's view.)
+        EXPECT_LT(middle(sun).first, middle(world).first - 20) << wide;
+        EXPECT_NEAR(middle(sun).second, middle(world).second, 3) << wide;
+        for (const auto& at : sun) {
+            EXPECT_LT(at.first, l.space.width) << wide;
+            EXPECT_LT(at.second, l.missile.view_h) << wide;
+        }
+    }
+}
+
+TEST(scenery_pair, a_sun_over_the_edge_is_drawn_in_part_and_only_in_the_window) {
+    const auto& w = screens::original_cockpit_layout().window;
+    const auto p = pair_at({-1, 3, 0}, {-1, 0}, 25, 20, 100);
+    rig r(p.world, false, 0, 0, 0, &p.sun);
+    const auto sun = r.frame(nullptr, sun_colour);
+    ASSERT_FALSE(sun.empty());
+    for (const auto& at : sun) {
+        EXPECT_GE(at.first, w.x);
+        EXPECT_LT(at.first, w.x + w.w);
+        EXPECT_GE(at.second, w.y);
+        EXPECT_LT(at.second, w.y + w.h);
+    }
+}
+
+TEST(scenery_pair, a_pack_without_a_sun_is_drawn_as_before) {
+    // A view that names a sun's size and place but has no picture of one draws what the one body
+    // alone draws: the frames are the same, pixel for pixel, through an arrival.
+    std::vector<std::vector<std::uint8_t>> shown[2];
+    for (int with = 0; with < 2; ++with) {
+        auto a = test::cockpit_assets(screens::original_cockpit_layout());
+        a.approach = true;
+        a.species = std::make_shared<wide_empty>();
+        a.weapons = std::make_shared<combat::weapon_stats>(weapon_table());
+        a.scenery = solid_body();
+        a.scenery_radius = 30;
+        a.scenery_view = looking(1, 5, 0);
+        a.scenery_view.body_radius = 100, a.scenery_view.distance = 1000;
+        a.scenery_view.arrival = 4000, a.scenery_view.departure = 4000, a.scenery_view.fade = true;
+        if (with)
+            a.scenery_sun_view = pair_at({1, 5, 0}, {-1, 0}, 25).sun.view;
+        screens::combat_screen screen(std::move(a), core::shared_rng(5));
+        screen.come_out_of_drive();
+        content::font font = test::block_font();
+        ui::theme theme;
+        input::bindings bindings = ui::default_bindings();
+        input::input_state input{bindings};
+        render::indexed_renderer r{screens::original_cockpit_layout().space};
+        ui::screen_context ctx{r, input, font, theme};
+        for (int i = 0; i < 60; ++i) {
+            (void)screen.update(ctx);
+            screen.draw(ctx);
+            shown[with].push_back(r.snapshot().pixels);
+            input.end_tick();
+        }
+    }
+    EXPECT_EQ(shown[0], shown[1]);
+}
+
+TEST(scenery_pair, the_pack_file_reads_the_world_and_the_sun) {
+    const auto read = supply::read_cockpit_content_json(
+        R"({"scenery": {"folder": "bodies",
+            "world": {"folder": "worlds", "body_radius": 5000, "light": [-3, 4]},
+            "sun": {"folder": "suns", "body_radius": 1700, "offset_degrees": 25,
+                    "offsets": {"anvil": 21}, "turn_seconds": 900}}})",
+        "content/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& s = read->scenery;
+    EXPECT_EQ(s.world_folder, "worlds");
+    EXPECT_EQ(s.view.body_radius, 5000);
+    EXPECT_EQ(s.light, (std::array<int, 2>{-3, 4}));
+    EXPECT_TRUE(s.sun.present);
+    EXPECT_EQ(s.sun.folder, "suns");
+    EXPECT_EQ(s.sun.body_radius, 1700);
+    EXPECT_EQ(s.sun.offset_degrees, 25);
+    EXPECT_EQ(s.sun.offsets.at("anvil"), 21);
+    EXPECT_EQ(s.sun.turn_seconds, 900);
+    // Absent: no sun, the light from the left, the world as the keys of 'scenery' say.
+    const auto plain =
+        supply::read_cockpit_content_json(R"({"scenery": {"folder": "s"}})", "c.json");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->scenery.sun.present);
+    EXPECT_TRUE(plain->scenery.world_folder.empty());
+    EXPECT_EQ(plain->scenery.light, (std::array<int, 2>{-1, 0}));
+}
+
+TEST(scenery_pair, the_pack_file_refuses_a_bad_world_or_sun) {
+    const auto fails = [](const std::string& body, const std::string& expect) {
+        const auto r = supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", )" + body + "}}", "content/cockpit.json");
+        ASSERT_FALSE(r) << body;
+        EXPECT_NE(r.error().message.find(expect), std::string::npos) << r.error().message;
+    };
+    const std::string sun = R"("sun": {"folder": "suns", "body_radius": 9, "offset_degrees": 25)";
+    fails(R"("world": 1)", "'scenery' 'world': must be an object");
+    fails(R"("world": {"colour": 1})", "'scenery' 'world': 'colour' is not a key here");
+    fails(R"("world": {"folder": "a/b"})", "'scenery' 'world' 'folder': must be a plain name");
+    fails(R"("world": {"body_radius": 0})", "'scenery' 'world' 'body_radius': must be a whole");
+    fails(R"("world": {"light": [0, 0]})", "'scenery' 'world' 'light': must not be both zero");
+    fails(R"("world": {"light": [1]})", "'scenery' 'world' 'light': must be a list of 2");
+    fails(R"("world": {"light": [1, 40000]})", "'scenery' 'world' 'light' 1: must be a whole");
+    fails(R"("sun": 3)", "'scenery' 'sun': must be an object");
+    fails(R"("sun": {"folder": "suns"})", "'scenery' 'sun': 'body_radius' is needed");
+    fails(R"("sun": {"body_radius": 9, "offset_degrees": 5})",
+          "'scenery' 'sun': 'folder' is needed");
+    fails(R"("sun": {"folder": "suns", "body_radius": 9})",
+          "'scenery' 'sun': 'offset_degrees' is needed");
+    fails(R"("sun": {"folder": "s", "body_radius": 0, "offset_degrees": 5})",
+          "'scenery' 'sun' 'body_radius': must be a whole");
+    fails(R"("sun": {"folder": "s", "body_radius": 99999999, "offset_degrees": 5})",
+          "'scenery' 'sun' 'body_radius': must be a whole");
+    fails(R"("sun": {"folder": "s", "body_radius": 9, "offset_degrees": 0})",
+          "'scenery' 'sun' 'offset_degrees': must be a whole number from 1 to 89");
+    fails(R"("sun": {"folder": "s", "body_radius": 9, "offset_degrees": 90})",
+          "'scenery' 'sun' 'offset_degrees': must be a whole number from 1 to 89");
+    fails(sun + R"(, "offsets": 1})", "'scenery' 'sun' 'offsets': must be an object");
+    fails(sun + R"(, "offsets": {"anvil": 0}})",
+          "'scenery' 'sun' 'offsets' 'anvil': must be a whole");
+    fails(sun + R"(, "offsets": {"an vil": 5}})",
+          "'scenery' 'sun' 'offsets' 'an vil': must be a plain");
+    fails(sun + R"(, "turn_seconds": 86401})", "'scenery' 'sun' 'turn_seconds': must be a whole");
+    fails(sun + R"(, "colour": 1})", "'scenery' 'sun': 'colour' is not a key here");
+}
+
+// The sun's direction is worked out in whole numbers: the same on every machine.
+
+namespace {
+
+/// The reference: the rule in long double, the world's direction `d` and the light `light`.
+std::array<long double, 3> reference_sun(std::array<int, 3> d, std::array<int, 2> light,
+                                         int degrees) {
+    using ld = long double;
+    const ld pi = 3.14159265358979323846264338327950288L;
+    const auto unit = [](std::array<ld, 3> v) {
+        const ld n = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return std::array<ld, 3>{v[0] / n, v[1] / n, v[2] / n};
+    };
+    const auto cross = [](std::array<ld, 3> a, std::array<ld, 3> b) {
+        return std::array<ld, 3>{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                                 a[0] * b[1] - a[1] * b[0]};
+    };
+    const auto dh = unit({static_cast<ld>(d[0]), static_cast<ld>(d[1]), static_cast<ld>(d[2])});
+    auto right = cross(dh, {0, 0, 1});
+    right = (right[0] == 0 && right[1] == 0) ? std::array<ld, 3>{1, 0, 0} : unit(right);
+    const auto above = unit(cross(right, dh));
+    const ld ln =
+        std::sqrt(static_cast<ld>(light[0]) * light[0] + static_cast<ld>(light[1]) * light[1]);
+    std::array<ld, 3> s{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const ld side = (light[0] * right[i] - light[1] * above[i]) / ln;
+        s[i] = std::cos(degrees * pi / 180) * dh[i] + std::sin(degrees * pi / 180) * side;
+    }
+    const ld most = std::max({std::abs(s[0]), std::abs(s[1]), std::abs(s[2])});
+    return {s[0] * 30000 / most, s[1] * 30000 / most, s[2] * 30000 / most};
+}
+
+/// How far in pixels (of a 832 wide window: focal 832) two directions' projections are apart, at
+/// most: both scaled by their depth, in front of the ship.
+double pixels_apart(const std::array<std::int32_t, 3>& a, const std::array<long double, 3>& b) {
+    const auto at = [](double x, double y, double z) {
+        return std::array<double, 2>{416.0 * x / y, 416.0 * z / y};
+    };
+    const auto p = at(a[0], a[1], a[2]);
+    const auto q =
+        at(static_cast<double>(b[0]), static_cast<double>(b[1]), static_cast<double>(b[2]));
+    return std::max(std::abs(p[0] - q[0]), std::abs(p[1] - q[1]));
+}
+
+} // namespace
+
+TEST(scenery_pair, the_suns_direction_is_the_same_on_every_run) {
+    // The pack's eight directions with the light from the left, 25 degrees (21 at the fifth):
+    // the whole numbers are fixed here.
+    struct row {
+        std::array<int, 3> world;
+        int degrees;
+        std::array<std::int32_t, 3> sun;
+    };
+    for (const row& r : {row{{300, 1000, -40}, 25, {-4385, 30000, -1053}},
+                         row{{-60, 1000, -80}, 25, {-16291, 30000, -2469}},
+                         row{{-340, 1000, -30}, 21, {-24982, 30000, -1035}},
+                         row{{120, 1000, 100}, 25, {-9901, 30000, 2840}},
+                         row{{380, 1000, 60}, 25, {-2217, 30000, 1529}}}) {
+        const auto got = screens::sun_direction(r.world, {-1, 0}, r.degrees);
+        EXPECT_EQ(got, r.sun) << r.world[0];
+        // (And the real numbers' answer is within a unit of 30000.)
+        const auto want = reference_sun(r.world, {-1, 0}, r.degrees);
+        for (std::size_t i = 0; i < 3; ++i)
+            EXPECT_NEAR(got[i], static_cast<double>(want[i]), 1.0) << r.world[0] << " " << i;
+    }
+    // (Whole numbers for one, so that a change of the rule is seen.)
+    EXPECT_EQ(screens::sun_direction({0, 1, 0}, {-1, 0}, 30),
+              (std::array<std::int32_t, 3>{-17320, 30000, 0}));
+    EXPECT_EQ(screens::sun_direction({0, 1, 0}, {0, -1}, 45),
+              (std::array<std::int32_t, 3>{0, 30000, 30000}));
+}
+
+TEST(scenery_pair, the_integer_rule_agrees_with_the_reference_over_a_sweep) {
+    // Every offset and a sweep of directions in front of the ship (and the four lights); the error
+    // is counted in pixels of a 832 wide window, and must stay under a tenth of one.
+    double worst = 0;
+    int n = 0;
+    for (const auto& light : {std::array<int, 2>{-1, 0}, std::array<int, 2>{1, 0},
+                              std::array<int, 2>{0, -1}, std::array<int, 2>{-7, 3}})
+        for (int degrees = 1; degrees <= 30; degrees += 1)
+            for (int yaw = -60; yaw <= 60; yaw += 6)
+                for (int lift = -30; lift <= 30; lift += 6) {
+                    const std::array<int, 3> d{
+                        static_cast<int>(std::lround(1000 * std::tan(yaw * 0.0174533))), 1000,
+                        static_cast<int>(std::lround(1000 * std::tan(lift * 0.0174533)))};
+                    const auto got = screens::sun_direction(d, light, degrees);
+                    const auto want = reference_sun(d, light, degrees);
+                    if (got[1] < std::abs(got[0]) || 4 * got[1] < 3 * std::abs(got[2]))
+                        continue; // (outside the 90 by 67 degrees of the window: not seen)
+                    worst = std::max(worst, pixels_apart(got, want));
+                    ++n;
+                }
+    EXPECT_GT(n, 1000);
+    RecordProperty("worst_pixels", std::to_string(worst));
+    EXPECT_LT(worst, 0.1);
+    // Straight up and down, and a direction of the largest size.
+    for (const auto& d : {std::array<int, 3>{0, 0, 1}, std::array<int, 3>{0, 0, -32768},
+                          std::array<int, 3>{32767, 32767, 32767}}) {
+        const auto got = screens::sun_direction(d, {-1, 0}, 25);
+        const auto want = reference_sun(d, {-1, 0}, 25);
+        for (std::size_t i = 0; i < 3; ++i)
+            EXPECT_NEAR(got[i], static_cast<double>(want[i]), 2.0) << i;
+    }
+}
+
+TEST(scenery_pair, the_sine_and_cosine_tables_are_the_angles_to_a_32768th) {
+    for (int degrees = 0; degrees <= 90; ++degrees) {
+        EXPECT_NEAR(screens::sun_sine(degrees),
+                    std::sin(degrees * 3.14159265358979323846 / 180) * 32768, 0.5);
+        EXPECT_EQ(screens::sun_cosine(degrees), screens::sun_sine(90 - degrees));
+    }
+    EXPECT_EQ(screens::sun_sine(-5), 0);
+    EXPECT_EQ(screens::sun_sine(200), 32768);
 }

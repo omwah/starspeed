@@ -3,6 +3,7 @@
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/screens/scenery_sun.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/species_ids.h"
@@ -323,12 +324,29 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         std::ranges::transform(name, name.begin(), [](unsigned char ch) {
             return static_cast<char>(std::tolower(ch));
         });
-        a.scenery = content_->picture(look.folder + "/" + name);
+        a.scenery = content_->picture(
+            (look.world_folder.empty() ? look.folder : look.world_folder) + "/" + name);
         a.scenery_radius = look.radius, a.scenery_dx = look.dx, a.scenery_dy = look.dy;
         a.scenery_view = look.view;
-        if (const auto direction = scenery_direction(name)) {
+        const auto direction = scenery_direction(name);
+        if (direction) {
             a.scenery_view.direction = *direction;
             a.scenery_view.has_direction = true;
+        }
+        // (A system with a sun and a picture of it shows both: the sun stands beside the world on
+        // the side the world's light comes from, by whole numbers alone.)
+        if (look.sun.present) {
+            a.scenery_sun = content_->picture(look.sun.folder + "/" + name);
+            auto& sun = a.scenery_sun_view;
+            sun.body_radius = look.sun.body_radius;
+            sun.light = look.light;
+            const auto own = look.sun.offsets.find(name);
+            sun.offset_degrees =
+                own != look.sun.offsets.end() ? own->second : look.sun.offset_degrees;
+            if (direction) {
+                sun.direction = screens::sun_direction(*direction, look.light, sun.offset_degrees);
+                sun.has_direction = true;
+            }
         }
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)

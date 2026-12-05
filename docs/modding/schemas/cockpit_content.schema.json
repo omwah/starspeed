@@ -75,7 +75,30 @@
             "departure": {"type": "integer", "minimum": 1, "maximum": 16777216}
           }
         },
-        "fade": {"description": "The disc opens over the arrival and closes over the drive's rush as an ordered dither.", "type": "boolean"}
+        "fade": {"description": "The disc opens over the arrival and closes over the drive's rush as an ordered dither.", "type": "boolean"},
+        "world": {
+          "description": "The system's main body, when it is not the whole of scenery's disc. folder: where its picture is (default scenery's folder); body_radius: its radius in world units, which takes the place of distances' body_radius; light: the way from the world to its sun on the world's picture (x right, y down, whole numbers, not both zero; default [-1, 0], the lit limb is the left one).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "folder": {"type": "string"},
+            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
+            "light": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}
+          }
+        },
+        "sun": {
+          "description": "The system's sun, a second and smaller disc drawn first so that the world is over it, at the same distance and with the same fade, offset_degrees from the world in the sky on the side the world's light comes from (a system without a picture of its sun in the folder has none). offsets: a system's own number of degrees by its name in lower case. turn_seconds: for a model of the sun only, not read by the disc.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folder", "body_radius", "offset_degrees"],
+          "properties": {
+            "folder": {"type": "string"},
+            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
+            "offset_degrees": {"type": "integer", "minimum": 1, "maximum": 89},
+            "offsets": {"type": "object", "maxProperties": 64, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 89}},
+            "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}
+          }
+        }
       }
     }
   },

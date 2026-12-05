@@ -754,6 +754,21 @@ public:
             /// Whether the disc fades in over the arrival and out over the rush (ordered dither).
             bool fade = false;
         } scenery_view;
+        /// A second, smaller body beside the first (a system's sun: `scenery` is then its world),
+        /// drawn first so that the world is over it, at the same distance and with the same fade.
+        /// Null: none. `body_radius` is in world units as `scenery_view`'s is; `direction` (used
+        /// with the world's own, whole numbers as it is) is where it stands; without one it stands
+        /// `offset_degrees` from the world along `light` (x right, y down) by the view's focal
+        /// length. Its radius is set in the same way as the world's when sized by distance, and
+        /// else the world's `scenery_radius` in the ratio of the two body radii.
+        std::shared_ptr<const content::image> scenery_sun;
+        struct sun_placing {
+            std::int64_t body_radius = 0;
+            bool has_direction = false;
+            std::array<int, 3> direction{0, 1, 0};
+            std::array<int, 2> light{-1, 0};
+            int offset_degrees = 0;
+        } scenery_sun_view;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1116,10 +1131,11 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
-    /// Draws the system's far-off body (`assets_.scenery`) in the view `left`, `top`, `w_across`,
-    /// `h_down` as seen from `look` through a picture plane `focal` away (the ship's attitude in
-    /// the cockpit, the craft's in its own view): where, how large and how faded the assets and
-    /// the ship's state say. It is drawn in that view only.
+    /// Draws the system's far-off body (`assets_.scenery`, and under it its sun
+    /// `assets_.scenery_sun`) in the view `left`, `top`, `w_across`, `h_down` as seen from `look`
+    /// through a picture plane `focal` away (the ship's attitude in the cockpit, the craft's in its
+    /// own view): where, how large and how faded the assets and the ship's state say. It is drawn
+    /// in that view only.
     void draw_scenery(const flight::attitude& look, int left, int top, int w_across, int h_down,
                       int focal);
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the

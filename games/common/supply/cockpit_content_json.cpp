@@ -149,6 +149,75 @@ bool read_scenery_world(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
+/// The two bodies of a system, each optional: `world` (the folder of its picture, its radius in
+/// world units, the way to its sun on the picture) and `sun` (its folder, radius, distance from
+/// the world in degrees, a system's own distances and the turn of its model).
+bool read_scenery_pair(reader& r, const json& v, cockpit_content& out) {
+    auto& s = out.scenery;
+    if (const auto* w = list_at(v, "world")) {
+        if (!r.keys(*w, {"folder", "body_radius", "light"}, "'scenery' 'world'"))
+            return false;
+        if (const auto* f = list_at(*w, "folder");
+            f && !r.plain_name(*f, s.world_folder, "'scenery' 'world' 'folder'"))
+            return false;
+        if (const auto* n = list_at(*w, "body_radius")) {
+            long long value = 0;
+            if (!r.whole(*n, 1, 1 << 24, value, "'scenery' 'world' 'body_radius'"))
+                return false;
+            s.view.body_radius = value;
+        }
+        if (const auto* l = list_at(*w, "light")) {
+            if (!r.numbers(*l, 2, -32768, 32767, s.light.data(), "'scenery' 'world' 'light'"))
+                return false;
+            if (s.light[0] == 0 && s.light[1] == 0)
+                return r.fail("'scenery' 'world' 'light'", "must not be both zero");
+        }
+    }
+    if (const auto* d = list_at(v, "sun")) {
+        auto& sun = s.sun;
+        if (!r.keys(*d, {"folder", "body_radius", "offset_degrees", "offsets", "turn_seconds"},
+                    "'scenery' 'sun'"))
+            return false;
+        const auto* folder = list_at(*d, "folder");
+        const auto* radius = list_at(*d, "body_radius");
+        const auto* offset = list_at(*d, "offset_degrees");
+        if (!folder)
+            return r.fail("'scenery' 'sun'", "'folder' is needed");
+        if (!radius)
+            return r.fail("'scenery' 'sun'", "'body_radius' is needed");
+        if (!offset)
+            return r.fail("'scenery' 'sun'", "'offset_degrees' is needed");
+        long long n = 0;
+        if (!r.plain_name(*folder, sun.folder, "'scenery' 'sun' 'folder'") ||
+            !r.whole(*radius, 1, 1 << 24, n, "'scenery' 'sun' 'body_radius'"))
+            return false;
+        sun.body_radius = n;
+        if (!r.whole(*offset, 1, 89, n, "'scenery' 'sun' 'offset_degrees'"))
+            return false;
+        sun.offset_degrees = static_cast<int>(n);
+        if (const auto* o = list_at(*d, "offsets")) {
+            if (!o->is_object())
+                return r.fail("'scenery' 'sun' 'offsets'", "must be an object");
+            if (o->size() > 64)
+                return r.fail("'scenery' 'sun' 'offsets'", "must have at most 64 systems");
+            for (const auto& [name, value] : o->items()) {
+                const auto place = "'scenery' 'sun' 'offsets' '" + name + "'";
+                std::string plain;
+                if (!r.plain_name(json(name), plain, place) || !r.whole(value, 1, 89, n, place))
+                    return false;
+                sun.offsets[name] = static_cast<int>(n);
+            }
+        }
+        if (const auto* t = list_at(*d, "turn_seconds")) {
+            if (!r.whole(*t, 0, 86400, n, "'scenery' 'sun' 'turn_seconds'"))
+                return false;
+            sun.turn_seconds = static_cast<int>(n);
+        }
+        sun.present = true;
+    }
+    return true;
+}
+
 bool read_stars(reader& r, const json& v, cockpit_content& out) {
     if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
         return false;
@@ -257,8 +326,10 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();
     if (const auto* v = list_at(in, "scenery")) {
-        if (!r.keys(*v, {"folder", "radius", "dx", "dy", "directions", "distances", "fade"},
-                    "'scenery'"))
+        if (!r.keys(
+                *v,
+                {"folder", "radius", "dx", "dy", "directions", "distances", "fade", "world", "sun"},
+                "'scenery'"))
             return done();
         const auto* folder = list_at(*v, "folder");
         if (!folder || !r.plain_name(*folder, out.scenery.folder, "'scenery' 'folder'")) {
@@ -282,7 +353,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
             }
         if (out.scenery.radius == 0)
             out.scenery.radius = 64;
-        if (!read_scenery_world(r, *v, out))
+        if (!read_scenery_world(r, *v, out) || !read_scenery_pair(r, *v, out))
             return done();
     }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))

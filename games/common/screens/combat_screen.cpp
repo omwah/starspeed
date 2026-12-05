@@ -6,6 +6,7 @@
 #include "games/common/screens/bay_doors.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 
@@ -798,12 +800,12 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
     const struct {
         int x, y, w, h;
     } w{left, top, w_across, h_down};
-    int radius = 0, fade = cockpit_compositor::fade_full;
+    int fade = cockpit_compositor::fade_full;
+    std::int64_t distance = v.distance;
+    int grown_now = 0;
     if (!sized) {
-        const int grown = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
-        radius = std::max(2, assets_.scenery_radius * grown / coming_in_frames);
+        grown_now = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
     } else {
-        std::int64_t distance = v.distance;
         if (coming_in_ > 0) {
             const int grown = coming_in_frames - coming_in_;
             distance = v.arrival + (v.distance - v.arrival) * grown / coming_in_frames;
@@ -818,36 +820,72 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
             if (v.fade)
                 fade = cockpit_compositor::fade_full * left / assets_.drive_frames;
         }
-        // (No nearer disc covers more than the window, and none is less than a speck.)
-        const std::int64_t apparent = v.body_radius * focal / std::max<std::int64_t>(1, distance);
-        radius = static_cast<int>(
-            std::clamp<std::int64_t>(apparent, 2, std::max(2, std::min(w.w, w.h) / 2)));
     }
-    int x = (w.w - 1) / 2, y = (w.h - 1) / 2;
-    if (!v.has_direction)
-        x += assets_.scenery_dx, y += assets_.scenery_dy;
-    else {
+    // (The radius of a body of `body_radius` and `fixed` pixels: for a sized body the nearest disc
+    // covers no more than the window and none is less than a speck.)
+    const auto radius_of = [&](std::int64_t body_radius, int fixed) {
+        if (!sized)
+            return std::max(2, fixed * grown_now / coming_in_frames);
+        const std::int64_t apparent = body_radius * focal / std::max<std::int64_t>(1, distance);
+        return static_cast<int>(
+            std::clamp<std::int64_t>(apparent, 2, std::max(2, std::min(w.w, w.h) / 2)));
+    };
+    // (Where a direction of the world falls in the view, if it is in front of the ship: the same
+    // for both bodies.)
+    const auto camera = [&]() {
+        if (sim_->wide())
+            return sim_->wide()->projection(&look == &missile_attitude_ ? sim_->viewpoint() : 0);
+        const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
+        return flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch),
+                                          neg(look.roll));
+    };
+    flight::matrix projection;
+    if (v.has_direction)
+        projection = camera();
+    const auto project = [&](const std::array<int, 3>& direction, std::pair<int, int>& at) -> bool {
         // (Scaled so that the largest part is 30000: only the direction matters.)
-        const std::int64_t most = std::max(
-            {std::abs(v.direction[0]), std::abs(v.direction[1]), std::abs(v.direction[2]), 1});
+        const std::int64_t most =
+            std::max({std::abs(direction[0]), std::abs(direction[1]), std::abs(direction[2]), 1});
         const auto part = [&](int n) {
             return static_cast<std::int32_t>(std::int64_t{n} * 30000 / most);
         };
-        flight::matrix camera;
-        if (sim_->wide())
-            camera = sim_->wide()->projection(&look == &missile_attitude_ ? sim_->viewpoint() : 0);
-        else {
-            const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
-            camera = flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch),
-                                                neg(look.roll));
-        }
-        const auto at = flight::project_point_wide(
-            camera, part(v.direction[0]), part(v.direction[1]), part(v.direction[2]), 0, 0, focal);
-        if (!at.in_front)
-            return;
-        x = (w.w - 1) / 2 + at.x, y = (w.h - 1) / 2 + at.y;
+        const auto p = flight::project_point_wide(
+            projection, part(direction[0]), part(direction[1]), part(direction[2]), 0, 0, focal);
+        if (!p.in_front)
+            return false;
+        at = {(w.w - 1) / 2 + p.x, (w.h - 1) / 2 + p.y};
+        return true;
+    };
+    std::pair<int, int> world_at{(w.w - 1) / 2, (w.h - 1) / 2};
+    if (!v.has_direction)
+        world_at.first += assets_.scenery_dx, world_at.second += assets_.scenery_dy;
+    else if (!project(v.direction, world_at))
+        world_at.first = std::numeric_limits<int>::min();
+    // The sun first, so that the world is over it where they overlap. Each is dropped whole while
+    // it is behind the ship, whatever the other does.
+    const auto& sv = assets_.scenery_sun_view;
+    if (assets_.scenery_sun && (sized || assets_.scenery_radius > 0)) {
+        std::pair<int, int> at = world_at;
+        bool seen = true;
+        if (v.has_direction && sv.has_direction)
+            seen = project(sv.direction, at);
+        else if (world_at.first != std::numeric_limits<int>::min()) {
+            const auto shift = sun_shift(focal, sv.light, sv.offset_degrees);
+            at.first += shift[0], at.second += shift[1];
+        } else
+            seen = false;
+        // (Without distances the sun is the world's fixed radius in the ratio of the two bodies.)
+        const int fixed = v.body_radius > 0
+                              ? static_cast<int>(std::max<std::int64_t>(
+                                    1, assets_.scenery_radius * sv.body_radius / v.body_radius))
+                              : std::max(1, assets_.scenery_radius / 3);
+        if (seen)
+            compositor_.disc(*assets_.scenery_sun, radius_of(sv.body_radius, fixed), at.first,
+                             at.second, w.x, w.y, w.w, w.h, fade);
     }
-    compositor_.disc(*assets_.scenery, radius, x, y, w.x, w.y, w.w, w.h, fade);
+    if (world_at.first != std::numeric_limits<int>::min())
+        compositor_.disc(*assets_.scenery, radius_of(v.body_radius, assets_.scenery_radius),
+                         world_at.first, world_at.second, w.x, w.y, w.w, w.h, fade);
 }
 
 // Where the layout gives the sky's and the dust's colours as values, they are put in their entries.

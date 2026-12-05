@@ -9,7 +9,9 @@
     "directions": [[300, 1000, -40], [-250, 1000, 30], [120, 1000, 100], [-60, 1000, -80],
                    [380, 1000, 60], [-340, 1000, -30], [0, 1000, 20], [200, 1000, -100]],
     "distances": {"body_radius": 5000, "resting": 50000, "arrival": 400000, "departure": 400000},
-    "fade": true
+    "fade": true,
+    "world": {"folder": "bodies", "body_radius": 5000, "light": [-1, 0]},
+    "sun": {"folder": "suns", "body_radius": 1700, "offset_degrees": 25, "offsets": {"anvil": 21}, "turn_seconds": 900}
   },
   "lights": [
     {"x": 424, "y": 419, "width": 9, "height": 9},
