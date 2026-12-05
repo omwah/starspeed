@@ -33,6 +33,9 @@ ROOT = os.path.dirname(HERE)
 # leaving from it.
 LAUNCH_DROP = 100 / 24
 HOMING_DROP = 50 / 24
+# The maul is the larger craft: its boxes reach 34 units above its centre, so it starts 102 under the centre of
+# mass, where its top just meets the underside of the hull's box (68 under it) and no more of it lies inside the tug.
+MAUL_DROP = 102 / 24
 # The tug's centre of mass (up, forward) in the frame its parts are written in, which has the deck 4.7 up and the
 # bow 22 forward. Its ballast is placed to keep it here, so the boxes the fights are tuned on stay where they are.
 TUG_CENTRE = (0.6138, -0.2347)
@@ -1052,7 +1055,7 @@ def tug():
     m.pair(box((4.42, -5.7, z0 + 0.3), (0.16, 0.5, 9.0)), hazard, "keel_left", "keel_right")
     m.pair(box((4.3, -1.45, z0 + 4.4), (0.3, 0.3, 0.3)), lamp, "hull")
     m.marks = {"cradle": (0.0, y0, z0), "homing_drop": (0.0, TUG_CENTRE[0] - HOMING_DROP, z0),
-               "gnat_magazine": (6.5, -3.65, 16.4), "maul_bay": (-6.5, -3.65, 18.8),
+               "gnat_magazine": (6.5, -3.65, 16.4), "maul_bay": (0.0, TUG_CENTRE[0] - MAUL_DROP, z0),
                "pod_hatch": (-8.82, 1.6, 13.2)}
 
     # Ballast inside the hull, unseen, trims the centre of mass to where the cradle was built about.

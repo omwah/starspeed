@@ -204,6 +204,8 @@ vec wide_world::velocity_of(const body& o) const {
 /// `explosion_keeps_velocity` is on. A spark (a shot that struck and tumbles away) is not a shot
 /// here.
 bool wide_world::keeps_drift(const body& o) const {
+    if (o.eject > 0)
+        return true; // (a craft being pushed out of its bay coasts on the push it was given)
     if ((o.owner & 0x80) == 0 && (o.category == 1 || o.category == 2))
         return numbers_.shots_inherit_velocity != 0 && o.kind == 0;
     return o.category == 0 && (o.owner & 0x80) != 0 && numbers_.explosion_keeps_velocity != 0;
@@ -961,6 +963,11 @@ void wide_world::move_all() {
         o.want_yaw -= yaw16;
         o.want_pitch -= pitch16;
         auto& asked = asked_[static_cast<std::size_t>(i)];
+        if (o.eject > 0) {
+            // (Pushed out of its bay: no drive, no steering.)
+            o.speed = 0;
+            asked = {};
+        }
         const i64 yaw_total = static_cast<i64>(yaw16) + asked.yaw;
         const i64 pitch_total = static_cast<i64>(pitch16) + asked.pitch;
         i64 roll_total = asked.roll;
@@ -1143,6 +1150,9 @@ void wide_world::move_all() {
         o.step = narrow(length(minus(o.at, o.previous)) >> fine_shift);
         if (o.category == 3 && o.owner == 1 && i > 1 && o.grace > 0)
             --o.grace;
+        if (o.eject > 0 && --o.eject == 0 && i != viewpoint)
+            o.speed =
+                o.top_speed; // (the drive lights; a flown craft is brought up by the throttle)
     }
     settle_parts();
     for (int i = 0; i < count; ++i) {
@@ -1545,6 +1555,17 @@ int wide_world::launch_missile(int type, int target) {
     }
     if (numbers_.shots_inherit_velocity != 0)
         m.drift = velocity_of(p);
+    if (ws.eject_frames[t] > 0) {
+        // Pushed out of the bay: the drive is off for the frames of the push, and the craft goes
+        // down in the ship's own frame as well as on with the ship's way.
+        const i64 push = static_cast<i64>(ws.eject_speed[t]) * to_fine_speed(1);
+        const vec64 down = rotate(p.facing, {0, 0, -push});
+        m.drift = {narrow(static_cast<i64>(m.drift.x) + down.x),
+                   narrow(static_cast<i64>(m.drift.y) + down.y),
+                   narrow(static_cast<i64>(m.drift.z) + down.z)};
+        m.speed = 0;
+        m.eject = ws.eject_frames[t];
+    }
     m.target = target;
     m.turn_rate = env_.numbers.missile_turn_rate;
     m.timer = -1;
@@ -1921,6 +1942,9 @@ std::uint64_t wide_world::hash() const {
         add(h, o.last_bump.strength), add(h, o.last_bump.other), add(h, o.last_bump.frames);
         add(h, o.category), add(h, o.owner), add(h, o.flag_36), add(h, o.mode), add(h, o.light);
         add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
+        if (o.eject !=
+            0) // (only a craft being pushed out is told apart, so other fights hash as they did)
+            add(h, o.eject);
         for (const auto part : o.part_offset)
             add(h, part);
     }

@@ -29,6 +29,13 @@ struct launch_type {
     /// units (x across, y ahead, z up), instead of the one place under the ship that every kind
     /// leaves from. A game takes it from the bay the craft leaves from. Not given: the one place.
     std::optional<std::array<int, 3>> launch_at;
+    /// The wide fight only: a craft that is pushed out of its bay before it flies. For
+    /// `eject_frames` frames (0: not at all, the craft flies from the first frame) its drive is off
+    /// and its steering locked, and it goes on with the ship's velocity plus a push of
+    /// `eject_speed` (speed units, 0 to 255) straight down in the ship's own frame; then the drive
+    /// lights and it is flown as any craft is, from a speed of 0 up to its own.
+    int eject_speed = 0;
+    int eject_frames = 0;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 

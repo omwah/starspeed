@@ -189,7 +189,11 @@ Lua `fight.size` reports it), and `launch_types`, one to three kinds of launched
 kind of craft may also give `launch_at`, three whole numbers (-4000 to 4000) for where it starts relative to the ship's
 centre, in the ship's own axes and units (x across, y ahead, z up, as in `content/hit_boxes.json`): the craft is turned
 with the ship and starts there, so a bay on the ship's keel can launch its own craft; it keeps the ship's heading and
-its view. The pack must keep the place clear of the ship's boxes: the engine does not check it. Without it every kind
+its view. The pack must keep the place clear of the ship's boxes: the engine does not check it. In the wide fight a kind
+may also give `eject_frames` and `eject_speed` (whole numbers, 0 to 1000 and 0 to 255; both 0 when left out): the craft is
+pushed out of its bay, so for that many frames its drive is off and its steering locked and it goes on with the ship's
+velocity plus a push of that speed (in speed units) straight down in the ship's own frame, then its drive lights and it
+is flown as any craft is, from a speed of 0 up to its own. Without them it flies from the first frame. Without `launch_at` every kind
 leaves from one place under the ship, as in the original games. A kind of craft may also name an `item` (the id of an
 item the ship fits) and the file a `probe_item`: with them a launch of that craft, or of the probe, spends one of the
 ship's spares of the item and is refused when there is none, a craft given back (or still flying when a fight is won)

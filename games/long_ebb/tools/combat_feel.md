@@ -61,14 +61,17 @@ pacing table is in `fights.md`.
 
 ## A launched craft and the tug
 
-Straight launches were read and flown (the feel test): the ram leaves from the starboard keel's nose, the homing craft from
-the port keel's, the flown craft from under the hull, each a little outside the boxes; the craft keeps the tug's heading and so
+Straight launches were read and flown (the feel test): the ram and the flown craft leave from under the hull (the ram 102 units
+under the centre, the flown craft 100), the homing craft from the port keel's nose, each a little outside the boxes; the craft keeps the tug's heading and so
 moves along the tug's own axis, never into it, whatever the tug's heading, pitch, roll and speed. A ram is not hurt by its own
 ship at all: a shot never touches a ship of its own side. A craft of the tug's own kind that is checked against the tug (the
 hornet) did meet it when the tug turned or pitched across its path in the first frames; `launch_grace_frames` (60 for this
 game, 0 elsewhere) lets a craft pass through its own ship for that long. What blows a ram up, ahead, is the ship it is
 flying at, which with a fleet dead ahead 3300 units off was a few seconds of flight; with the fleets far off it is the long
-run it should be. Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60.
+run it should be. The ram is pushed out of its bay first: for 20 frames (`eject_frames`) its drive is off and its steering locked and it
+goes on with the tug's way plus 80 speed units (`eject_speed`, about 10 units a frame) straight down in the tug's frame;
+then the drive lights and it accelerates forward under the pilot's throttle from a standstill. It stays clear of the
+tug's boxes throughout (a test flies it). Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60.
 
 ## The wide world
 

@@ -2182,7 +2182,8 @@ void combat_screen::fly_missile(int index) {
     missile_attitude_.roll = m.roll;
     missile_attitude_.orientation =
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
-    missile_throttle_.target = static_cast<std::int16_t>(m.speed);
+    // (A craft still being pushed out of its bay has no speed yet: its throttle is at its own.)
+    missile_throttle_.target = static_cast<std::int16_t>(m.speed > 0 ? m.speed : m.top_speed);
     fire_ready_ = false; // the fire key has to be let go and pressed again
     missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
     if (assets_.layout.dust.count > 0) {

@@ -170,7 +170,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "4bdc2259c36e77d9b56e07d8769dee2a8250cd225dacd2a9a7d56a3dde2ebccc"
+sha256 = "898e21bc80276d4cd05e748fbac2da9c4ab1ea6ee69e98b4a74679e29f9e6b94"
 licence = "CC0-1.0"
 
 [[file]]
@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "bfe67bd3a91543f31310870658c8e2f7f39b76a4c179469c8c2c49083c9057a9"
+sha256 = "ff488768b36043dd47e8a53ae4f6419cc6990469fe7488104742c05f7380b21e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1231,7 +1231,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
-sha256 = "6e1971707588309c0799dbb793ab8a9bd7b49ace67cbd22d73024d6fc9aeefc6"
+sha256 = "f8871a017cef68fbafe88c0526bd6c7cc13dd661204ff253b7a26ee5a4b8ef9d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1570,13 +1570,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "bf20065cdc6851d7e2bf6c051e2133bd967f901dc3c0f4f8271f121737bb7cef"
+sha256 = "71bba0be85858ce0a517d2422716a46f2f6a6a1f1254d0b8ae9ebbb45d2fdea3"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_fights_test.cpp"
 generator = "hand-written"
-sha256 = "aedc29d2c2c0a9868fea1e60f11c5b7f8dc0943dcf7763070b2e51d862a74b03"
+sha256 = "597e5adf6a7d1016ecc9654552d6bb4cea7f150b633ebd37a07413a558146833"
 licence = "MIT"
 
 [[file]]
@@ -1846,7 +1846,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "de3a05ffef319f7b66ea95216eda3054c7747ebf945f6afa0025d8d18c4e99b8"
+sha256 = "d71bef73e849dfc136f408a278e472a9102cf6d825c0a1f6867ee0479939db89"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1948,7 +1948,7 @@ licence = "MIT"
 [[file]]
 path = "tools/models.md"
 generator = "hand-written"
-sha256 = "6042757f716d2e2d41a51ac2ac0f067c7ada655b7909f4f8580c325a566f570c"
+sha256 = "45a70917ae9c71df3b3b908f0a20cbe0cd29c3b5001aca222e7b8099021c2142"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2064,7 +2064,7 @@ licence = "MIT"
 [[file]]
 path = "tools/ships.py"
 generator = "hand-written"
-sha256 = "d5522ffcdfefe40b4301edf16f05936734f0bb37aa4d87471af901a0a98c426c"
+sha256 = "70a3a6c130204e35a2f8307ef98688ef323d7fe57cd5f60b4ffd60971a5ea821"
 licence = "MIT"
 
 [[file]]

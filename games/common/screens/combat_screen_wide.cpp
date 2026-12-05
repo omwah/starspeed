@@ -80,6 +80,9 @@ void combat_screen::move_flown_wide() {
             return;
         }
     }
+    // (A craft pushed out of its bay has its drive off until the push is done.)
+    if (viewpoint >= 2 && world.bodies[static_cast<std::size_t>(viewpoint)].eject > 0)
+        return;
     const auto flown = sim_->at(viewpoint);
     flight::space_object ship;
     ship.speed = static_cast<std::int16_t>(flown.speed);

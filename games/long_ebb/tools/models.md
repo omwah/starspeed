@@ -111,7 +111,7 @@ The launch bays, one for each kind of craft (the store holds six craft: four gna
 |---|---|---|
 | hornet (6.5 across, 2.0 high, 6.2 long) | the cradle: two rails under the roof of the tunnel between the keels, an arm that holds the craft by its back, a launch rail running forward to a hazard stop at the tunnel's mouth, hazard lips along the keels and a lamp at each corner. The tunnel is 9 m wide and 4.7 m high and open below and ahead, so the craft has 1.25 m each side, 1.1 m above and 1.6 m below | under the hull on the centre line, amidships |
 | gnat (1.3 across, 3.5 long) | the magazine: a white block of six tubes 1.4 m apart, four with a red seeker showing and the lower two empty (the store's six craft could all be gnats) | the nose of the port keel |
-| maul (2.8 across, 5.1 long) | a short heavy tube 3.2 m across inside, its hatch shut, between two hazard jaws | the nose of the starboard keel |
+| maul (2.8 across, 5.1 long) | the hornet's cradle (it leaves from the same tunnel, 2 units lower); the short heavy tube between two hazard jaws on the nose of the starboard keel is only stowage now, its hatch shut | under the hull on the centre line, amidships |
 
 The pod's round hatch is in the starboard side forward; the crew's lock (2.1 m high, under a hazard lintel) is opposite
 it in the port side, with a step. Hatches are shut; only the cradle is open. The model has no craft in it (`preview.py` seats the
@@ -126,13 +126,15 @@ hornet's own model in the cradle for `tug_cradle.png`).
 |---|---|---|
 | hornet | `cradle` (0, -4.1667, 0): 100 units straight under the centre, as the fight dropped every craft before, so the hornet appears seated in the cradle and flies out of the tunnel's mouth (`ships.py` builds the cradle about it: `LAUNCH_DROP`) | 0, 0, -100 |
 | gnat | `gnat_magazine` (6.5, -4.2638, 16.6347): the port keel's nose, the gnat's centre 2.15 m ahead of the keel's tip so the whole 3.5 m of it is clear of the keel | 156, 399, -102 |
-| maul | `maul_bay` (-6.5, -4.2638, 19.0347): the starboard keel's nose, the maul's centre 3.35 m ahead of the tip (its box lies mostly ahead of its centre) | -156, 457, -102 |
+| maul | `maul_bay` (0, -4.25, 0): the hornet's tunnel, straight under the centre like the cradle's mark but 102 units down: the maul's boxes reach 34 units above its centre, so at 102 their top just meets the underside of the hull's box (68 under the centre) and none of it lies inside the tug; at the cradle's 100 it did | 0, 0, -102 |
 
 Each mark lies ahead of the bay's tip, not inside the keel: a craft must not start inside a box of the tug
 (`long_ebb_fights.each_craft_starts_clear_of_the_tug_at_the_bay_it_leaves_from` checks each craft's own boxes against the
 tug's). The hornet at the cradle is 3 units under the hull's box. `homing_drop` (0, -2.0833, 0) is the place of the
 fight's old single drop for a homing craft (50 units) and is no longer used. A launched craft keeps the tug's heading
-and its view, only its start differs.
+and its view, only its start differs. The maul is pushed down out of its bay before it flies (`eject_speed` 80 and
+`eject_frames` 20 of its kind in `rules/fight_shape.json`: about 10 units a frame straight down in the tug's frame, 200
+units in all, with its drive off and its steering locked; then it lights and is flown from a speed of 0 up to 250).
 
 **Its centre of mass** is kept where the first model of the tug had it (`TUG_CENTRE` in `ships.py`: 4.09 m below the deck and
 22.23 m aft of the bow), because the boxes and the launch

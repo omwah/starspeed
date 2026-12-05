@@ -37,6 +37,8 @@ weapon_stats::weapon_stats(std::span<const launch_type> given) {
         guidance[n] = static_cast<std::uint8_t>(given[n].guidance);
         speed[n] = static_cast<std::uint8_t>(given[n].speed);
         launch_at[n] = given[n].launch_at;
+        eject_speed[n] = given[n].eject_speed;
+        eject_frames[n] = given[n].eject_frames;
     }
 }
 

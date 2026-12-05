@@ -372,13 +372,84 @@ TEST(long_ebb_fights, each_craft_starts_clear_of_the_tug_at_the_bay_it_leaves_fr
                 EXPECT_FALSE(overlap(hull, mine, places[kind]))
                     << names[kind] << ": the craft does not start inside the tug's boxes";
     }
-    // The three bays are told apart: the homing craft's on the port side forward, the ram's on the
-    // starboard side further forward, the flown craft's on the centre line amidships.
+    // The bays are told apart: the homing craft's is on the port keel forward; the ram and the
+    // flown craft leave from the same tunnel under the hull, on the centre line amidships, the ram
+    // (the larger craft, whose top just meets the hull's box) two units lower.
     EXPECT_GT(places[1][0], 100);
-    EXPECT_LT(places[0][0], -100);
-    EXPECT_GT(places[0][1], places[1][1]);
     EXPECT_GT(places[1][1], 300);
+    EXPECT_EQ(places[0][0], 0);
     EXPECT_EQ(places[2][0], 0);
+    EXPECT_EQ(places[0][1], places[2][1]);
+    EXPECT_EQ(places[0][2], places[2][2] - 2);
+}
+
+TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_forward) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_eject");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    // The gnat and the fighter have no push: their drive is on from the first frame.
+    for (const int kind : {1, 2}) {
+        const int made = world.launch_missile(kind, -1);
+        ASSERT_GE(made, 2);
+        const auto& craft = world.bodies[static_cast<std::size_t>(made)];
+        EXPECT_EQ(craft.eject, 0) << kind;
+        EXPECT_EQ(craft.speed, craft.top_speed) << kind;
+        world.remove(made);
+    }
+    const auto tug_boxes = player_boxes(1);
+    const auto maul_boxes = player_boxes(14);
+    ASSERT_TRUE(press(*game.walk, "key:k"));
+    game.walk->run_ticks(1);
+    const int made = world.viewpoint;
+    ASSERT_GE(made, 2) << "the maul is flown from the moment it leaves";
+    const auto at_made = [&]() { return world.bodies[static_cast<std::size_t>(made)]; };
+    // (Where the craft is in the tug's frame, in whole units.)
+    const auto offset = [&]() {
+        const auto& tug = world.bodies[0];
+        const auto craft = at_made();
+        const auto o = games::combat::wide::unrotate(
+            tug.facing, {static_cast<std::int64_t>(craft.at.x) - tug.at.x,
+                         static_cast<std::int64_t>(craft.at.y) - tug.at.y,
+                         static_cast<std::int64_t>(craft.at.z) - tug.at.z});
+        return std::array<int, 3>{static_cast<int>(o.x >> 8), static_cast<int>(o.y >> 8),
+                                  static_cast<int>(o.z >> 8)};
+    };
+    ASSERT_GT(at_made().eject, 0);
+    const auto start = offset();
+    const auto heading = at_made().heading;
+    int lowest = start[2], ignited = -1;
+    for (int step = 0; step < 400 && ignited < 0; ++step) {
+        const auto here = offset();
+        for (const auto& mine : maul_boxes)
+            for (const auto& hull : tug_boxes)
+                ASSERT_FALSE(overlap(hull, mine, here))
+                    << "the maul clears the tug as it is pushed";
+        if (at_made().eject > 0) {
+            // (Steering is locked and the drive is off while it is pushed.)
+            EXPECT_EQ(at_made().speed, 0);
+            EXPECT_EQ(at_made().heading, heading);
+            EXPECT_EQ(here[0], start[0]);
+            EXPECT_EQ(here[1], start[1]) << "it goes straight down";
+            EXPECT_LE(here[2], lowest);
+            lowest = here[2];
+        } else {
+            ignited = step;
+        }
+        game.walk->run_ticks(1);
+    }
+    ASSERT_GE(ignited, 0) << "the drive lights";
+    EXPECT_LT(lowest, start[2] - 100) << "it is well below the bay when it lights";
+    // Then it accelerates forward, from a standstill, under the pilot's throttle.
+    game.walk->run_ticks(4);
+    const int slow = at_made().speed;
+    EXPECT_GT(slow, 0);
+    EXPECT_LT(slow, 250);
+    game.walk->run_ticks(200);
+    EXPECT_GT(at_made().speed, slow);
+    EXPECT_GT(offset()[1], start[1] + 500) << "and flies forward";
 }
 
 TEST(long_ebb_fights, a_launched_craft_starts_within_a_unit_of_its_bay_and_keeps_the_heading) {

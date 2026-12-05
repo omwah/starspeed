@@ -1145,9 +1145,9 @@ TEST(long_ebb_feel, pictures_of_a_fleet_far_off_and_then_close) {
 
 TEST(long_ebb_feel, each_craft_starts_from_its_own_bay_in_the_tugs_frame_with_the_tugs_way) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The bays are the game's own (rules/fight_shape.json): the kamikaze (the maul) leaves from the
-    // starboard keel's nose, the guided craft from the port keel's and the fighter (the hornet)
-    // from under the hull. Each starts at its bay turned with the tug, and with the tug's velocity.
+    // The bays are the game's own (rules/fight_shape.json): the kamikaze (the maul) and the fighter
+    // (the hornet) leave from under the hull, the guided craft from the port keel's nose. Each
+    // starts at its bay turned with the tug, and with the tug's velocity.
     std::ifstream shape(game_dir + "/rules/fight_shape.json");
     const auto bays = nlohmann::json::parse(shape).at("launch_types");
     ASSERT_EQ(bays.size(), 3u);
@@ -1180,8 +1180,20 @@ TEST(long_ebb_feel, each_craft_starts_from_its_own_bay_in_the_tugs_frame_with_th
                 EXPECT_NEAR(static_cast<double>(across[static_cast<std::size_t>(axis)]) / 256,
                             bay.at(static_cast<std::size_t>(axis)).get<int>(), 1.5)
                     << "kind " << kind << " axis " << axis << " heading " << a.heading;
-            EXPECT_EQ(craft.drift, world.velocity_of(tug))
-                << "the craft goes on with the tug's way, kind " << kind;
+            // (A craft pushed out of its bay goes on with the tug's way and the push, straight down
+            // in the tug's frame: `eject_speed` speed units, 32 fine units a frame each.)
+            const auto& kind_json = bays.at(static_cast<std::size_t>(kind));
+            const std::int64_t push =
+                kind_json.value("eject_frames", 0) > 0 ? kind_json.value("eject_speed", 0) * 32 : 0;
+            const auto way = world.velocity_of(tug);
+            const auto extra = games::combat::wide::unrotate(
+                tug.facing, {static_cast<std::int64_t>(craft.drift.x) - way.x,
+                             static_cast<std::int64_t>(craft.drift.y) - way.y,
+                             static_cast<std::int64_t>(craft.drift.z) - way.z});
+            EXPECT_NEAR(static_cast<double>(extra.x), 0, 2) << "kind " << kind;
+            EXPECT_NEAR(static_cast<double>(extra.y), 0, 2) << "kind " << kind;
+            EXPECT_NEAR(static_cast<double>(extra.z), -static_cast<double>(push), 2)
+                << "the craft goes on with the tug's way (and its push), kind " << kind;
             world.remove(made);
         }
         game.run.session->screens().pop();
