@@ -20,10 +20,11 @@ namespace starspeed::test::toys {
 using namespace starspeed::games;
 using namespace starspeed::games::combat;
 
-/// A collision table where every model is one 100-unit box around its centre.
+/// A collision table where every model is one 100-unit box around its centre (or, with `away`
+/// above 0, a box that far toward the back of the model's origin: the centre of mass is off it).
 constexpr std::uint16_t box_base = 0x100, box_pointers = box_base + 0x888;
 
-inline std::vector<std::uint8_t> box_table() {
+inline std::vector<std::uint8_t> box_table(int away = 0) {
     std::vector<std::uint8_t> d(0x8B2, 0);
     auto put = [&](std::uint16_t addr, int v) {
         const std::size_t at = addr - box_base;
@@ -32,7 +33,7 @@ inline std::vector<std::uint8_t> box_table() {
     };
     const std::uint16_t box = box_base, pointers = box_base + 0x98,
                         species_pointers = box_base + 0x144;
-    const int values[6] = {-50, -50, -50, 100, 100, 100};
+    const int values[6] = {-50, -50 - away, -50, 100, 100, 100};
     for (int i = 0; i < 6; ++i)
         put(static_cast<std::uint16_t>(box + 2 * i), values[i]);
     put(box + 12, -0x8000);
@@ -59,8 +60,9 @@ struct rig {
     flight::flight_math math{space3d::computed_sine_table()};
     space3d::trig trig{space3d::computed_trig_tables().tables,
                        space3d::computed_trig_tables().octants};
-    hit_boxes boxes{box_table(), box_base, box_pointers};
+    hit_boxes boxes;
     core::msc_lcg rng{7};
+    explicit rig(int away = 0) : boxes(box_table(away), box_base, box_pointers) {}
     environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons}; }
 };
 

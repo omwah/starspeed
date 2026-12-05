@@ -203,8 +203,8 @@ constexpr int every = 100;
 
 /// Flies `frames` frames of random orders in a wide fight of `species` with `numbers`.
 flown fly_random(const fight_world& numbers, const enemy_species& species, std::uint64_t seed,
-                 int frames, int objects = 64) {
-    toys::rig rig;
+                 int frames, int objects = 64, int away = 0) {
+    toys::rig rig(away);
     auto env = rig.env();
     env.shape.objects = objects;
     wide_fight sim(env, numbers);
@@ -465,6 +465,31 @@ TEST(wide_fight_limits,
         EXPECT_EQ(flown.hashes, fly_random(centred, hammers, 77, 10000).hashes) << mode;
         EXPECT_EQ(flown.hashes, rigid_rammed.hashes) << mode;
     }
+}
+
+TEST(wide_fight_limits, with_ships_whose_centres_of_mass_are_off_their_origins_the_modes_differ) {
+    // The same fight with the ships' boxes 300 units behind their origins (so the centre of mass of
+    // each is off it): as steady and as bounded in each way of turning, and not the same fight in
+    // the three ways (the comparison above, of ships with their centres at their origins, says
+    // nothing of what the switch does).
+    const toys::wide_species hammers(toys::kind::hammer, 30000);
+    fight_world rigid;
+    rigid.world = fight_world::kind::wide;
+    rigid.rigid_contacts = 1, rigid.restitution = 1000, rigid.spin_cap = 0x7FFF;
+    rigid.spin_decay_frames = 10000, rigid.friction = 1000, rigid.debris_most = 64;
+    std::vector<std::vector<std::uint64_t>> by_mode;
+    for (const int mode : {0, 1, 2}) {
+        auto numbers = rigid;
+        numbers.spin_about_centre = mode;
+        const auto flown = fly_random(numbers, hammers, 77, 6000, 64, 300);
+        EXPECT_EQ(flown.broken, "") << mode;
+        EXPECT_GT(flown.impacts, 0) << mode;
+        EXPECT_EQ(flown.hashes, fly_random(numbers, hammers, 77, 6000, 64, 300).hashes) << mode;
+        by_mode.push_back(flown.hashes);
+    }
+    EXPECT_NE(by_mode[0], by_mode[1]);
+    EXPECT_NE(by_mode[0], by_mode[2]);
+    EXPECT_NE(by_mode[1], by_mode[2]);
 }
 
 TEST(wide_fight_limits, a_copy_taken_in_the_middle_of_a_random_fight_runs_on_to_the_same_hashes) {

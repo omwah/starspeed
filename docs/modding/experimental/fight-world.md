@@ -222,8 +222,11 @@ shove and the spin that physics gives:
   that it only ever takes energy away.
 
 Total energy (linear and rotational) never rises in a bump, up to rounding, and `restitution` 1000 keeps it;
-linear momentum is kept to within the two masses a bump, and angular momentum about any point as well, as long as
-no cap holds.
+linear momentum is kept to within the two masses a bump. Angular momentum about any point is kept to the rounding only
+in a bump that no cap holds (neither the bump's own turn nor a body's total spin is over `spin_cap`, or
+`rigid_spin_cap`); in a bump the cap holds it is kept for the raised inertia only (below), and the spin that dies away
+(`spin_decay_frames`) and the turn a ship is asked to make (its yaw, pitch and roll) are not part of the bump's
+balance at all.
 
 When the cap holds (the bump would turn a body about one axis by more than `spin_cap`, or `rigid_spin_cap` when it is
 given), the bump is not the free one with a clipped turn, which would push as if the body turned freely and then not

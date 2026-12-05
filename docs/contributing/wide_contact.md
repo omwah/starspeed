@@ -63,10 +63,24 @@ description is in `docs/modding/experimental/fight-world.md`). The method, in wh
 - Overflow: velocities are held to 2^24 on each axis and spins to 2^31, arms to 2^28, so that a contact point's speed is
   below 2^31 and the cross product `spin x arm` below 2^60. `c` is below 2^35 (64ths of a unit), `c^2 * 4096` is
   below 2^82 (the products are made in 128 bits by `mul_div`, `spin_change` and `divide_twice`, a portable 128-bit
-  type with no compiler extension, so the code builds the same under MSVC). A gain is held to 2^38 a term, so
-  `mb * G` is below 2^16 * 2^40 and the impulse (below 2^48 with the masses to 65535) follows; the change of spin's
-  numerator is below 2^113. Quotients round to the nearest, halves away from zero, so that swapping the bodies gives the mirror
+  type with no compiler extension, so the code builds the same under MSVC). A gain's terms are each held to 2^60
+  (`give_of`), so `G` is below 2^62 and `mb * G` below 2^78, worked out in 128 bits; the impulse follows below 2^50
+  with the masses to 65535 (the largest seen in a fuzz of the extreme speeds and spins is about 2^49.3: the closing
+  speed of two points each at 2^31 or more, times 1 + e, times the reduced mass); the change of spin's numerator is
+  below 2^113. The spin a bump leaves a body with is held to 2^31 on each axis before it is used for any
+  product (the friction test, and the total spin of the body in the world), so the cross products stay below 2^60. Quotients round to the nearest, halves away from zero, so that swapping the bodies gives the mirror
   result exactly.
+
+Known simplifications of the rigid bump (what it does not model; not to be fixed with Euler's equations here):
+
+- The inertia of a shape is taken as diagonal in the body's axes. The full tensor has products of inertia: the tug's
+  are up to 24 percent of its smallest diagonal term, and its principal axes are tilted 1.5 to 4 degrees from the
+  body's axes.
+- A free spin is constant in the body's axes (no torque-free precession, no Euler's equations): a body that is not
+  turning about a principal axis would tumble in life and does not here.
+- A blast's push is applied at the body's origin, not at its centre of mass, so it gives no spin through the arm.
+- A shot's velocity does not include the shooter's spin crossed with the muzzle's arm (no omega x r).
+- Angular momentum is kept only by a bump no cap holds (see above); with a cap it is kept for the raised inertia.
 
 Every number of a bump (restitution, friction, spin scale, spin cap, scrape speed, the damage numbers)
 is in `contact_numbers`, so that a pack can set them. A spin cap of 0 gives no spin.
