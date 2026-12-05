@@ -352,10 +352,13 @@ TEST(long_ebb_saving, the_fight_keys_page_offers_the_attitude_hold_where_the_pac
     ASSERT_TRUE(choose(game, "Keys"));
     ASSERT_TRUE(choose(game, "Fight"));
     ASSERT_NE(menu_of(game), nullptr);
-    bool found = false;
-    for (const auto& item : menu_of(game)->items())
+    bool found = false, assist = false;
+    for (const auto& item : menu_of(game)->items()) {
         found = found || item.label.find("spin hold") != std::string::npos;
+        assist = assist || item.label.find("flight assist") != std::string::npos;
+    }
     EXPECT_TRUE(found) << "the pack's fights have a hold, and its key is listed";
+    EXPECT_TRUE(assist) << "and thrust, and the flight assist's key is listed";
 }
 
 TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {

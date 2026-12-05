@@ -62,9 +62,22 @@ void combat_screen::steer_wide() {
 }
 
 /// The speed of what is flown goes toward the throttle; the world turns and moves it. The turret
-/// has no motion of its own: it takes the heading the screen turned.
+/// has no motion of its own: it takes the heading the screen turned. A ship in a fight whose
+/// numbers give it thrust is not set a speed: the throttle goes to the world, whose engines push
+/// the ship's velocity (the ship is not worked while a craft is flown, and coasts).
 void combat_screen::move_flown_wide() {
     const int viewpoint = sim_->viewpoint();
+    auto& world = sim_->wide()->world_ref();
+    if (world.numbers().thrust_accel > 0) {
+        world.assist_player = assist_on_;
+        world.player_throttle = viewpoint == 0 ? throttle_.target : -1;
+        if (viewpoint == 0) {
+            // (The engines' note follows the throttle: the speed along the nose is not theirs.)
+            engine_sound(thrust_throttle_, throttle_.target);
+            thrust_throttle_ = throttle_.target;
+            return;
+        }
+    }
     const auto flown = sim_->at(viewpoint);
     flight::space_object ship;
     ship.speed = static_cast<std::int16_t>(flown.speed);

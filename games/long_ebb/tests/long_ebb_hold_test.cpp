@@ -134,6 +134,7 @@ struct ram_game {
         s.drift = {0, -fine_of_speed(closing), 0};
         w.bumped_by = -1;
         w.events.clear();
+        w.player_throttle = -1; // (the tug's engines idle: it is rammed at rest and coasts)
         ram_result out;
         int bump = -1;
         int tug_last = -1, ship_last = -1;

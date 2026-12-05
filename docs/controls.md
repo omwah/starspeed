@@ -97,6 +97,17 @@ spin a bump has left it with, as hard as its torque allows. The player's ship ha
 Alt-H switches it off and on again for the rest of that fight (it is not saved, and in a game without a hold in its
 numbers, the originals among them, the key does nothing). A ship with no power left has no torque to hold with.
 
+## Flight assist
+
+A game whose fights are flown in the wide world can give the player's ship thrust (`thrust_accel` in
+[the fight's world](modding/experimental/fight-world.md#thrust-and-the-flight-assist)): its velocity is its own, and
+only its engines and impacts change it, so turning the ship does not turn its velocity. With the flight assist on
+(the start of each fight) the throttle is the speed you want along the nose, and the engines push the velocity there
+as hard as they can, taking off any sideways motion too. Alt-B switches the assist off and on again for the rest of the
+fight (it is not saved, and in a game without thrust in its numbers, the originals among them, the key does nothing):
+with it off the throttle is the engines' thrust setting (full is all of it, and there is no braking), the ship coasts,
+and to stop it you turn it against its velocity and burn. Other ships fly as they did.
+
 ## Actions
 
 | Action | Default keys and buttons | What it does |
@@ -151,6 +162,7 @@ numbers, the originals among them, the key does nothing). A ship with no power l
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
 | `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
 | `flight.attitude_hold` | `key:h` | Fight: with Alt held, switch the ship's attitude hold (its steering stopping a spin) on or off, in a game whose fights have one |
+| `flight.flight_assist` | `key:b` | Fight: with Alt held, switch the ship's flight assist (the throttle sets a speed; off, it sets the engines' thrust and the ship coasts) on or off, in a game whose fights have thrust |
 | `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) |
 | `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every species) |
 | `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |

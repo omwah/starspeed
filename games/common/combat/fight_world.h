@@ -124,6 +124,27 @@ struct fight_world {
     /// not steer itself. 0: the torque does not depend on power. Other ships are not tied to it.
     int hold_power_ref = 0;
 
+    // Thrust: the player's ship has a velocity of its own that only its engines and impacts
+    // change, so that it turns without its velocity turning. With the flight assist on, the
+    // throttle is a speed along the nose and the engines push the velocity toward it; with the
+    // assist off the throttle is a thrust setting and the ship coasts. Other ships keep their
+    // speed-set flight.
+    /// The most the engines change the player's velocity in a frame (fine units a frame: 256 are
+    /// one unit; a speed of 1 is 32 of them), along the nose with the assist off and in any
+    /// direction with it on. 0: the speed-set flight (the default: the throttle sets a speed along
+    /// the nose and `thrust_cancel` takes the drift off), which the assist key does not change.
+    int thrust_accel = 0;
+    /// With `thrust_accel`: the power capacity (the player's top speed: what the working power
+    /// cells give) at which the engines have the whole thrust; with `p` they have
+    /// `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`, so a ship whose power is gone
+    /// does not thrust. 0: the thrust does not depend on power.
+    int thrust_power_ref = 0;
+    /// With `thrust_accel` and the assist off: the share (per mille of the thrust) the engines
+    /// have pointing backward, used while the throttle is at its least and the ship still moves
+    /// forward along its nose; it takes that motion off and no more. 0: no reverse thrust (the
+    /// default: the ship is braked only by being turned against its velocity).
+    int reverse_fraction = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

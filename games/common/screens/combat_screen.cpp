@@ -534,6 +534,9 @@ void combat_screen::frame() {
         in.shield_back = ship_->shield_back();
         in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         in.power = sim_->at(0).speed != 0;
+        if (const auto* const wide = sim_->wide();
+            wide && wide->world_ref().numbers().thrust_accel > 0)
+            in.power = in.power || throttle_.target > 0; // (the engines are at work)
         if (auto* const wide = sim_->wide())
             wide->world_ref().hold_player = hold_on_;
         sim_->step(in, assets_.species.get());
@@ -1474,6 +1477,17 @@ screen_action combat_screen::step(screen_context& ctx) {
                 banner_ = !words.empty() ? words
                           : hold_on_     ? "Attitude hold on"
                                          : "Attitude hold off";
+                banner_clock_ = 3 * 15;
+            }
+        // The flight assist (a fight in the wide world with thrust in its numbers has it).
+        if (asked.toggle_assist)
+            if (const auto* const wide = sim_->wide();
+                wide && wide->world_ref().numbers().thrust_accel > 0) {
+                assist_on_ = !assist_on_;
+                const auto& words = assist_on_ ? assets_.assist_on : assets_.assist_off;
+                banner_ = !words.empty() ? words
+                          : assist_on_   ? "Flight assist on"
+                                         : "Flight assist off";
                 banner_clock_ = 3 * 15;
             }
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)

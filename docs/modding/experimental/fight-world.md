@@ -80,6 +80,9 @@ Rigid bumps (see "Rigid bumps" below):
 | `hold_torque` | the attitude hold (see "Attitude hold"): the most a ship's flight assist changes its spin about one axis in a frame, in sixteenths of a 16-bit angle unit (16 is one unit, as `spin_cap` counts). 0: no hold, a spin goes only by `spin_decay_frames` | 0 to 1000000 | 0 |
 | `hold_mass_ref` | with `hold_torque`: the mass at which a ship has the whole torque; a ship of mass `m` has `hold_torque * hold_mass_ref / m`. 0: every ship has the whole torque | 0 to 65535 | 0 |
 | `hold_power_ref` | with `hold_torque`: the power capacity (the player's top speed) at which the player's ship has the whole torque; with power `p` it has `hold_torque * min(p, hold_power_ref) / hold_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
+| `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
+| `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
+| `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 
 Inertia:
 
@@ -275,6 +278,36 @@ frame from the player's key: see [controls](../../controls.md#attitude-hold)); t
 With `hold_torque` 0 (the default) nothing is added to a fight or its hash. A fight with the player's hold off adds one
 word to its hash. (The hash would also tell a body with a spin aim apart, but the aim is reserved and always 0 in a
 fight today, so that part is not used outside the unit tests.)
+
+## Thrust and the flight assist
+
+With `thrust_accel` above 0 the player's ship (only that one: the other ships keep their speed-set flight, and so does
+every ship of a fight with no thrust) has a velocity of its own that only its engines and impacts change. Turning the
+ship turns its nose and leaves its velocity where it was. Each frame the world holds the velocity whole while the ship
+moves and bumps, and at the end of the frame the engines act on it, and it is put back as a speed along the nose
+(forward, to the whole speed) and a drift (the rest).
+
+The engines' thrust is `thrust_accel` fine units a frame, times `min(power, thrust_power_ref) / thrust_power_ref` when
+`thrust_power_ref` is above 0 (the power is the player's top speed, which the working power cells give): with the cells
+gone there is no thrust and the ship coasts for ever (the decays of `drift_decay` and `unpowered_drift_decay` still act
+on it). In the assist's two settings the throttle (a speed, 0 to the top speed, which the cockpit passes in each frame
+as `wide_world::player_throttle`; -1 when another craft is flown, and the ship then coasts) means:
+
+| Assist | The throttle | Each frame |
+|---|---|---|
+| on (the start of every fight) | the speed wanted along the nose | the velocity moves toward the nose times that speed by at most the thrust, from wherever it is: braking, speeding up and burning off sideways motion are all the same push, so a turn or a ram leaves a velocity that takes `distance / thrust` frames to take off |
+| off | the thrust setting: `throttle / top speed` of the thrust | that share of the thrust is added along the nose; nothing brakes (the throttle at nothing is a coast), so to stop, the ship is turned against its velocity and burned. The engines add nothing once the speed is at the top speed, though a speed a ram gave stays |
+
+With the assist off and `reverse_fraction` above 0 the throttle at nothing also pushes backward by that share of the
+thrust, but only while the ship moves forward along its nose, and by no more than that motion: it never carries the
+ship backward.
+
+The player's key switches the assist (Alt-B, `flight.flight_assist`: see [controls](../../controls.md#flight-assist);
+`wide_world::assist_player`, which the cockpit sets each frame). It is not saved, and a fight with no thrust ignores
+it. With `thrust_accel` 0 (the default) nothing is added to a fight or its hash, and the original games' fights are
+flown as they were; with thrust, a fight with the assist off adds one word to its hash. The words of the key's banner
+are `assist_on` and `assist_off` in `fight_words.json` (English if absent), and the key is listed on the Keys page only
+in a game whose fight numbers have thrust.
 
 ## How fast it is
 

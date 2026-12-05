@@ -40,6 +40,7 @@ struct fight_words {
     std::string detail_level, frame_rate;
     std::string probe_launched, probe_no_reply; ///< the probe key's lines
     std::string hold_on, hold_off; ///< what the attitude hold key says (empty: English)
+    std::string assist_on, assist_off; ///< what the flight assist key says (empty: English)
     /// What each hailable species' cockpit says as it is met on a journey, by the species' name in
     /// `species.json`.
     std::map<std::string, hail_lines> hails;

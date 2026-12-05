@@ -310,8 +310,10 @@ constexpr int fine_of_speed(int speed) {
 }
 
 /// One frame of the fight's world by itself, the ships not thinking and nothing coming in from
-/// the ship (no shields): what the bodies do is what the bumps do to them.
+/// the ship (no shields, and the tug's engines idle): what the bodies do is what the bumps do to
+/// them.
 void step_world(wide_world& world) {
+    world.player_throttle = -1;
     world.step(games::combat::frame_input{}, nullptr);
 }
 
@@ -493,22 +495,20 @@ TEST(long_ebb_feel,
     kite_at(powered, 9000, 9000, 0);
     // (A light ram leaves the tug drifting at about 5.7 metres a second; 2000 fine units a frame.)
     const games::combat::wide::vec thrown{0, -2000, 0};
-    // With its engines the tug drifts on with the throttle closed, and the drift goes once it
-    // thrusts.
+    // With its engines the tug's flight assist (on as a fight starts) burns the drift off by the
+    // thrust, a frame's worth at a time, even with the throttle closed (with the assist off it
+    // drifts on: the thrust test of the unit tests has that).
     ASSERT_GT(powered.bodies[0].top_speed, 0);
     fly_tug(powered, 0, -3000, 0);
     powered.bodies[0].drift = thrown;
-    game.walk->run_ticks(4 * 70);
-    EXPECT_EQ(powered.bodies[0].drift, thrown) << "true inertia: four seconds on, the same drift";
-    ASSERT_TRUE(press(*game.walk, "key:+"));
     int cancelled = -1;
     for (int f = 0; f < 70 && cancelled < 0; ++f) {
         game.walk->run_ticks(4);
-        if (powered.bodies[0].drift == games::combat::wide::vec{})
+        if (powered.bodies[0].drift == games::combat::wide::vec{} && powered.bodies[0].speed == 0)
             cancelled = f;
     }
-    EXPECT_GE(cancelled, 0) << "thrust cancels the drift";
-    EXPECT_GT(powered.bodies[0].speed, 0);
+    EXPECT_GE(cancelled, 0) << "the assist burns the drift off";
+    EXPECT_GE(cancelled, 2000 / 96 - 2) << "by the thrust, not at once";
     game.run.session->screens().pop();
     // The engines have no power (every cell of the power bay is gone): the tug has no top speed
     // and cannot thrust, so nothing takes its drift away: it drifts on at the speed it was thrown.

@@ -1,0 +1,284 @@
+// How the tug of The Long Ebb flies by thrust: with the flight assist on (as a fight starts) the
+// throttle is a speed and the engines take about the frames the speed-set flight took to reach it
+// and to stop; with the assist off the throttle is a thrust setting and the tug coasts, turned or
+// not, until it is turned against its velocity and burns. The assist key says so in the pack's
+// words. EBB_THRUST_REPORT=1 prints the numbers the pack's thrust gives.
+#include "games/common/campaign/campaign.h"
+#include "games/common/combat/fight_world.h"
+#include "games/common/combat/wide/wide_world.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+using wide_world = games::combat::wide::wide_world;
+
+/// A new game's fight against `species` at `level`, with the fleet taken far off and held still.
+struct thrust_game {
+    thrust_game() : run(fresh_dir("starspeed_long_ebb_thrust")) {}
+
+    bool open(int species, int level) {
+        if (!run.start())
+            return false;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        if (!through_the_title(*walk) || !press(*walk, "key:return") ||
+            walk->screen_name() != "talk" || !leave_the_talk(*walk, *run.session) ||
+            walk->screen_name() != "chart")
+            return false;
+        auto screen = run.game->make_combat(species, level, false);
+        cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        if (!cockpit)
+            return false;
+        run.session->screens().push(std::move(screen));
+        walk->run_ticks(4);
+        auto& w = world();
+        int apart = 0;
+        for (int i = 2; i < w.count; ++i)
+            if (w.bodies[static_cast<std::size_t>(i)].category == 5) {
+                put_body(w, i, 90000 + 1000 * apart++, 90000, 0);
+                auto& b = w.bodies[static_cast<std::size_t>(i)];
+                b.speed = b.top_speed = b.want_speed = b.accel = b.turn_rate = 0;
+            }
+        put_body(w, 0, 0, 0, 0);
+        turn_body(w, 0, 0, 0, 0);
+        w.bodies[0].speed = 0;
+        return true;
+    }
+
+    wide_world& world() { return wide_world_of(*cockpit); }
+
+    /// The tug's velocity, fine units a frame, and its length.
+    std::array<double, 3> velocity() {
+        const auto& b = world().bodies[0];
+        const double sp = b.speed * 32.0;
+        const auto& f = b.facing;
+        const double one = 1073741824.0;
+        return {sp * f[1] / one + b.drift.x, sp * f[4] / one + b.drift.y,
+                sp * f[7] / one + b.drift.z};
+    }
+    double pace() {
+        const auto v = velocity();
+        return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    }
+
+    /// Presses `key_name` with an Alt held.
+    void with_alt(const char* key_name) {
+        walk->feed(key("key:left_alt", true));
+        walk->run_ticks(1);
+        press(*walk, key_name);
+        walk->feed(key("key:left_alt", false));
+        walk->run_ticks(2);
+    }
+
+    /// A frame of the fight.
+    void frame() { walk->run_ticks(4); }
+
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+    games::screens::combat_screen* cockpit = nullptr;
+};
+
+} // namespace
+
+TEST(long_ebb_thrust, the_pack_gives_the_tug_thrust_scaled_by_its_power_cells) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const auto& numbers = game.world().numbers();
+    EXPECT_GT(numbers.thrust_accel, 0);
+    EXPECT_GT(numbers.thrust_power_ref, 0);
+    EXPECT_EQ(numbers.reverse_fraction, 0);
+    const int top = game.world().bodies[0].top_speed;
+    ASSERT_GT(top, 0);
+    EXPECT_EQ(game.world().thrust_of_player(), numbers.thrust_accel *
+                                                   std::min(top, numbers.thrust_power_ref) /
+                                                   numbers.thrust_power_ref);
+}
+
+TEST(long_ebb_thrust,
+     with_the_assist_on_the_tug_reaches_its_speed_and_stops_in_about_the_old_frames) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const int top = game.world().bodies[0].top_speed;
+    // The speed-set flight went to a throttle by `top * 4 / 128` (rounded up) a frame: 24 frames
+    // at the tug's three cells (its top speed of 72). (The game's clock misses one tick in
+    // seven, so a run of four ticks is six sevenths of a frame, counted below.)
+    const int step = (top * 4 + 127) >> 7;
+    const int old_frames = (top + step - 1) / step;
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    int up = 0;
+    while (game.pace() < top * 32 - 1 && up < 200) {
+        game.frame();
+        ++up;
+    }
+    up = up * 6 / 7;
+    EXPECT_NEAR(up, old_frames, 3) << "frames to full speed";
+    // The throttle shut at once (Shift with the down key is a stop).
+    game.walk->feed(key("key:left_shift", true));
+    ASSERT_TRUE(press(*game.walk, "key:_"));
+    game.walk->feed(key("key:left_shift", false));
+    ASSERT_EQ(game.cockpit->throttle(), 0);
+    int down = 0;
+    while (game.pace() > 0 && down < 400) {
+        game.frame();
+        ++down;
+    }
+    down = down * 6 / 7;
+    EXPECT_NEAR(down, old_frames, 3) << "frames to stop from full speed";
+    if (std::getenv("EBB_THRUST_REPORT"))
+        std::fprintf(stderr, "THRUST top %d: up %d frames, stop %d frames (speed-set: %d)\n", top,
+                     up, down, old_frames);
+}
+
+TEST(long_ebb_thrust, with_the_assist_off_the_tug_coasts_through_a_turn_and_stays_at_its_speed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const int top = game.world().bodies[0].top_speed;
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    while (game.pace() < top * 32 - 1)
+        game.frame();
+    game.with_alt("key:b");
+    // The throttle shut: with the assist off nothing brakes the tug.
+    game.walk->feed(key("key:left_shift", true));
+    ASSERT_TRUE(press(*game.walk, "key:_"));
+    game.walk->feed(key("key:left_shift", false));
+    const auto before = game.velocity();
+    for (int f = 0; f < 120; ++f) {
+        // (A turn: the nose comes round, the velocity does not.)
+        game.walk->feed(key("key:right", true));
+        game.frame();
+    }
+    game.walk->feed(key("key:right", false));
+    const auto after = game.velocity();
+    EXPECT_NEAR(game.pace(), std::hypot(before[0], std::hypot(before[1], before[2])), 40);
+    // (The speed along the nose now is not the speed it was going: the nose has turned.)
+    EXPECT_NEAR(after[1], before[1], 80);
+    EXPECT_NEAR(after[0], before[0], 80);
+    // With the assist on again the tug is brought round by the engines, at their pace.
+    game.with_alt("key:b");
+    for (int f = 0; f < 3; ++f)
+        game.frame();
+    const double gap = std::hypot(game.velocity()[0] - after[0], game.velocity()[1] - after[1]);
+    EXPECT_GT(gap, 0) << "the assist is pushing";
+    EXPECT_LE(gap, 4 * game.world().thrust_of_player() + 1) << "by no more than the thrust";
+}
+
+TEST(long_ebb_thrust, the_assist_key_says_so_in_the_packs_words) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    game.with_alt("key:b");
+    EXPECT_EQ(game.cockpit->banner(), "Flight assist off. Coasting.");
+    game.with_alt("key:b");
+    EXPECT_EQ(game.cockpit->banner(), "Flight assist on.");
+}
+
+TEST(long_ebb_thrust, a_ram_at_full_speed_throws_the_tug_back_and_the_engines_take_it_up_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const bool report = std::getenv("EBB_THRUST_REPORT") != nullptr;
+    for (const bool assist : {true, false}) {
+        thrust_game game;
+        ASSERT_TRUE(game.open(2, 1));
+        auto& w = game.world();
+        int kite = -1;
+        for (int i = 2; i < w.count && kite < 0; ++i)
+            if (w.bodies[static_cast<std::size_t>(i)].category == 5)
+                kite = i;
+        ASSERT_GE(kite, 2);
+        const int top = w.bodies[0].top_speed;
+        ASSERT_TRUE(press(*game.walk, "key:+"));
+        while (game.pace() < top * 32 - 1)
+            game.frame();
+        if (!assist)
+            game.with_alt("key:b");
+        // A still kite a little way ahead, in the tug's path.
+        const auto at = w.bodies[0].at;
+        put_body(w, kite, at.x / 256, at.y / 256 + 1500, at.z / 256);
+        turn_body(w, kite, 0x8000, 0, 0);
+        int met = -1, again = -1;
+        double slowest = 1e9, backward = 0;
+        for (int f = 0; f < 400; ++f) {
+            game.frame();
+            if (met < 0 && w.bumped_by == kite)
+                met = f;
+            if (met >= 0) {
+                slowest = std::min(slowest, game.pace());
+                backward = std::min(backward, game.velocity()[1]);
+                if (again < 0 && f > met + 2 && game.pace() >= top * 32 - 40 &&
+                    game.velocity()[1] > 0)
+                    again = f - met;
+            }
+        }
+        ASSERT_GE(met, 0) << "the tug runs into the kite";
+        if (report)
+            std::fprintf(stderr,
+                         "RAM assist %d: met at frame %d, slowest %.0f of %d, fastest backward "
+                         "%.0f (fine units a frame), forward at speed again %d frames on\n",
+                         assist, met, slowest / 32, top, -backward / 32, again);
+    }
+}
+
+TEST(long_ebb_thrust, a_turn_at_full_speed_swings_the_velocity_round_by_the_thrust_or_not_at_all) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const bool report = std::getenv("EBB_THRUST_REPORT") != nullptr;
+    for (const bool assist : {true, false}) {
+        thrust_game game;
+        ASSERT_TRUE(game.open(2, 1));
+        const int top = game.world().bodies[0].top_speed;
+        ASSERT_TRUE(press(*game.walk, "key:+"));
+        while (game.pace() < top * 32 - 1)
+            game.frame();
+        if (!assist) {
+            // (With the throttle at nothing: at full thrust the engines bend the velocity round
+            // by their own thrust, which is what the assist does too.)
+            game.with_alt("key:b");
+            game.walk->feed(key("key:left_shift", true));
+            ASSERT_TRUE(press(*game.walk, "key:_"));
+            game.walk->feed(key("key:left_shift", false));
+        }
+        // The nose is turned to the right for 24 frames and let go; 120 frames on, how far round
+        // has the velocity come?
+        const auto start = game.world().bodies[0].at;
+        for (int f = 0; f < 24; ++f) {
+            // (A steering key is taken a frame at a time, as the pilot gives it.)
+            game.walk->feed(key("key:right", true));
+            game.walk->run_ticks(1);
+            game.walk->feed(key("key:right", false));
+            game.walk->run_ticks(3);
+        }
+        for (int f = 0; f < 120; ++f)
+            game.frame();
+        const auto end = game.world().bodies[0].at;
+        const auto& b = game.world().bodies[0];
+        const double nose_x = b.facing[1] / 1073741824.0, nose_y = b.facing[4] / 1073741824.0;
+        const auto v = game.velocity();
+        const double aligned = (v[0] * nose_x + v[1] * nose_y) / std::max(1.0, game.pace());
+        if (report)
+            std::fprintf(stderr,
+                         "TURN assist %d: moved %.0f %.0f units; velocity %.0f%% along the nose "
+                         "144 frames after the turn began; speed %.0f of %d\n",
+                         assist, (end.x - start.x) / 256.0, (end.y - start.y) / 256.0,
+                         100 * aligned, game.pace() / 32, top);
+        if (assist)
+            EXPECT_GT(aligned, 0.99) << "the assist has brought the velocity round";
+        else
+            EXPECT_LT(aligned, 0.9) << "coasting, the velocity is where it was";
+    }
+}

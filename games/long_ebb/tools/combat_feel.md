@@ -98,6 +98,30 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   (`unpowered_drift_decay`, which brought such a ship to a stop in a few seconds, is not set for this game, though the
   key stays for other packs). A tug that has lost its engines can only wait for the fight to end; there is no timeout and
   no automatic brake, by the owner's decision, so a fight against a drifting tug is a matter of physics.
+  The tug flies by thrust (`thrust_accel` 96 fine units a frame, `thrust_power_ref` 72, the top speed of its three working
+  cells: `96 * min(top speed, 72) / 72`, so the thrust goes with the cells and `thrust_cancel` no longer acts on the tug,
+  only on the other ships). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.
+  With the flight assist on (the start of every fight; Alt-B) the throttle is a speed along the nose and the engines push
+  the velocity toward it by at most the thrust, in any direction, so a speed change, a stop and the burning off of a ram's
+  drift take `distance / thrust` frames. With the assist off the throttle is a share of the thrust along the nose, nothing
+  brakes (`reverse_fraction` is 0), the speed is held at the top speed by the engines, and the tug coasts for ever until it
+  is turned against its velocity and burned. The values were chosen so that the assist feels as the speed-set flight did:
+
+  | Working cells (top speed) | Thrust (fine units a frame) | Frames to stop from top, assist | Speed-set flight (frames) |
+  |---|---|---|---|
+  | 1 (20) | 26 | 25 | 20 |
+  | 2 (40) | 53 | 25 | 20 |
+  | 3 (72, the new tug) | 96 | 24 | 24 |
+  | 60 | 80 | 24 | 30 |
+  | 80 or more | 96 | 27 | 27 |
+
+  At top speed (9 units a frame) the thrust bends the velocity at most 0.375 units a frame a frame: a turn of the velocity
+  has a radius of at least 216 units (9 m; the speed-set flight turned at once, in about 46 units), and takes about 38 frames
+  (2.2 s) for 90 degrees. A ram of a still kite at top speed slows the tug to 16 of 72 and it is back at its top speed 46 frames
+  on, under full throttle in either setting. Other values were tried against
+  `the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time`, which is sensitive to what the tug does after a ram:
+  of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed (the test is chaotic); with the reference at 72
+  96 passes, and is exactly the speed-set flight's pace at the tug's own top speed.
 - A ram costs `damage_ref` 80 (two parts) at a closing speed of 330 (30 metres a second) between the tug and a hammer,
   with the square of the speed and in proportion to the two masses' reduced mass, at most 120 (reached at 404, 37 m/s),
   nothing below 220 (20 m/s);

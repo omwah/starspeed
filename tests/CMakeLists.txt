@@ -26,6 +26,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tal
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_feel_test.cpp) # how its fights feel: launches clear the tug, bumps rebound, ships are far
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hold_test.cpp) # how its ships come out of a ram: the attitude hold ends the tumble in a time the torque gives, and the tug's goes with its power and its switch
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_thrust_test.cpp) # how the tug flies by thrust: the assist stops it in about the old frames, off it coasts, and the key says so in the pack's words
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cockpit_test.cpp) # its cockpit: lights, bars, the target display, a launched craft's view
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hail_test.cpp) # a fleet met on a journey: hail, pay, bluff, fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
@@ -44,6 +45,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide 
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_centre_spin_test.cpp) # a spinning body turns about its centre of mass: the straight line of the centre, the attitude, the turn that is asked for, the eye
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hold_test.cpp) # the attitude hold: a ship's steering stops its spin at a limited torque, tied to its mass, the player's power and switch
+target_sources(starspeed_unit_tests PRIVATE unit/wide_thrust_test.cpp) # the player's thrust and flight assist: a velocity of its own, pushed by engines scaled by the working power cells, the throttle a speed (assist on) or a thrust setting (off)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_rigid_contact_test.cpp) # the rigid bump of the contacts: the contact point's velocity, the rotational effective mass, the inertia about the centre of mass; momentum, energy and mirror laws
 target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage
 target_sources(starspeed_unit_tests PRIVATE unit/wide_world_test.cpp) # the wide world: bodies, motion, inertia, bumps, shots and the rules of a fight

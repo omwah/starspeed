@@ -143,6 +143,13 @@ const std::vector<binding_entry>& binding_table() {
          "Fight: with Alt held, switch the ship's attitude hold (its steering stopping a spin) on "
          "or off, in a game whose fights have one",
          1},
+        {"flight.flight_assist",
+         {"key:b"},
+         "Fight: with Alt held, switch the ship's flight assist (the throttle sets a speed; off, "
+         "it "
+         "sets the engines' thrust and the ship coasts) on or off, in a game whose fights have "
+         "thrust",
+         1},
         {"flight.detail",
          {"key:d"},
          "Fight: with Alt held, the next lower graphics detail (after the least, the most)",
@@ -226,7 +233,8 @@ bool meant_to_share(const std::string& a, const std::string& b,
                     const std::vector<binding_entry>& table) {
     const auto with_alt = [](const std::string& action) {
         return action == "flight.load" || action == "flight.airplane" ||
-               action == "flight.detail" || action == "flight.attitude_hold";
+               action == "flight.detail" || action == "flight.attitude_hold" ||
+               action == "flight.flight_assist";
     };
     const auto opens_page = [&](const std::string& action) {
         return std::any_of(table.begin(), table.end(),
@@ -313,6 +321,7 @@ std::string binding_label(const std::string& action) {
         {"flight.airplane", "Alt: airplane"},
         {"flight.detail", "Alt: detail"},
         {"flight.attitude_hold", "Alt: spin hold"},
+        {"flight.flight_assist", "Alt: flight assist"},
         {"flight.stick_roll", "Stick roll (hold)"},
         {"flight.origin", "Go to middle"},
         {"flight.jettison", "Jettison"},

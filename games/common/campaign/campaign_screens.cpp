@@ -461,6 +461,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.probe_launched = probe_launched_text_;
     a.hold_on = hold_on_text_;
     a.hold_off = hold_off_text_;
+    a.assist_on = assist_on_text_;
+    a.assist_off = assist_off_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
     // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).

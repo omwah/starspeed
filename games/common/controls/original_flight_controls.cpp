@@ -27,6 +27,7 @@ flight_orders original_orders(const input::input_state& in) {
     o.lower_detail = alt && in.pressed("flight.detail");
     o.toggle_airplane = alt && in.pressed("flight.airplane");
     o.toggle_hold = alt && in.pressed("flight.attitude_hold");
+    o.toggle_assist = alt && in.pressed("flight.flight_assist");
     o.fire = in.down("flight.fire");
     o.jettison = in.pressed("flight.jettison");
     o.next_target = in.pressed("flight.target_next");

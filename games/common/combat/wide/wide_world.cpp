@@ -513,6 +513,90 @@ std::int32_t wide_world::hold_torque_of(int index) const {
     return narrow(std::min<i64>(torque, 0x7FFFFFFF));
 }
 
+/// The most the engines change the player's velocity in a frame (fine units). The pack's number is
+/// scaled by the working power (the player's top speed) against `thrust_power_ref`.
+std::int32_t wide_world::thrust_of_player() const {
+    if (numbers_.thrust_accel <= 0 || count <= 0)
+        return 0;
+    i64 thrust = numbers_.thrust_accel;
+    if (numbers_.thrust_power_ref > 0)
+        thrust = thrust * std::clamp(bodies[0].top_speed, 0, numbers_.thrust_power_ref) /
+                 numbers_.thrust_power_ref;
+    return narrow(thrust);
+}
+
+/// Whether the player's ship flies by thrust: the pack gives it, and the ship is a ship that is
+/// there. Its velocity is then held whole in its drift for the frame (`move_all`), so that
+/// turning does not turn it, and is put back as a speed along the nose and a drift at the end.
+bool wide_world::thrust_flown() const {
+    return numbers_.thrust_accel > 0 && count > 0 &&
+           (bodies[0].category == 5 || bodies[0].category == 6) && bodies[0].state() != 0;
+}
+
+/// The engines' work on the player's velocity, held whole in its drift, at the end of a frame (the
+/// nose is where the ship now points). With the assist on the velocity moves toward the throttle's
+/// speed along the nose by at most the thrust, whatever the direction. With it off the throttle's
+/// share of the thrust is added along the nose and never takes speed off, except that the share
+/// `reverse_fraction` gives is used, with the throttle at its least, to take off motion along the
+/// nose (and no more than that). Pushing never raises the speed past the top speed: the engines
+/// give no more than that, though a ram can. Without power or a worked throttle there is no push,
+/// and the pack's decays act on the velocity as on any drift.
+void wide_world::thrust_player() {
+    auto& o = bodies[0];
+    const i64 fps = to_fine_speed(1);
+    const i64 limit = thrust_of_player();
+    const i64 top = std::max(0, o.top_speed);
+    const vec64 nose{o.facing[1], o.facing[4], o.facing[7]};
+    vec64 v = widen(o.drift);
+    const i64 asked = std::max<i64>(player_throttle, 0);
+    const bool engaged = limit > 0 && player_throttle >= 0 && (assist_player || asked > 0);
+    if (limit > 0 && player_throttle >= 0) {
+        if (assist_player) {
+            const i64 want = asked * fps;
+            const vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
+            const vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
+            const i64 len = length(gap);
+            if (len <= limit)
+                v = goal;
+            else
+                v = {v.x + gap.x * limit / len, v.y + gap.y * limit / len,
+                     v.z + gap.z * limit / len};
+        } else if (asked > 0) {
+            const i64 push = limit * std::min(asked, top) / std::max<i64>(1, top);
+            vec64 next{v.x + mul30(push, nose.x), v.y + mul30(push, nose.y),
+                       v.z + mul30(push, nose.z)};
+            const i64 now = length(v), then = length(next);
+            const i64 cap = std::max(top * fps, now);
+            if (then > cap && then > now)
+                next = {next.x * cap / then, next.y * cap / then, next.z * cap / then};
+            v = next;
+        } else if (numbers_.reverse_fraction > 0) {
+            const i64 along = mul30(v.x, nose.x) + mul30(v.y, nose.y) + mul30(v.z, nose.z);
+            const i64 back = std::min(along, limit * numbers_.reverse_fraction / 1000);
+            if (back > 0)
+                v = {v.x - mul30(back, nose.x), v.y - mul30(back, nose.y),
+                     v.z - mul30(back, nose.z)};
+        }
+    }
+    if (!engaged) {
+        // (No engines at work: the velocity decays as a drift does, by the larger of the two
+        // without power.)
+        vec held{narrow(v.x), narrow(v.y), narrow(v.z)};
+        shrink(held, o.top_speed <= 0
+                         ? std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay)
+                         : numbers_.drift_decay);
+        v = widen(held);
+    }
+    // The speed along the nose, forward and to the nearest whole speed; the rest is the drift
+    // (motion backward, or sideways, is all drift).
+    const i64 along = mul30(v.x, nose.x) + mul30(v.y, nose.y) + mul30(v.z, nose.z);
+    const i64 speed = along > 0 ? (along + fps / 2) / fps : 0;
+    const i64 sp = speed * fps;
+    o.speed = narrow(speed);
+    o.drift = {narrow(v.x - mul30(sp, nose.x)), narrow(v.y - mul30(sp, nose.y)),
+               narrow(v.z - mul30(sp, nose.z))};
+}
+
 /// The body as the contact library sees it: its velocity (the nose's and the drift), its spin, its
 /// mass and where it is.
 static motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_speed) {
@@ -771,6 +855,15 @@ void wide_world::move_all() {
     const int ticks = std::max(1, env_.frame_ticks);
     const i64 fine_per_speed = to_fine_speed(1);
 
+    // 0. A ship that flies by thrust has its velocity held whole in its drift for the frame (its
+    // turns then leave it alone); the end of the frame puts it back as a speed and a drift.
+    const bool thrust_ship = thrust_flown();
+    if (thrust_ship) {
+        auto& o = bodies[0];
+        o.drift = velocity_of(o);
+        o.speed = 0;
+    }
+
     // 1. What each body is asked to do this frame.
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
@@ -927,7 +1020,11 @@ void wide_world::move_all() {
         // craft whose engines are gone. It takes the larger of the two decays.)
         const bool thrusting = o.speed != 0 || o.want_speed != 0;
         const bool unpowered = o.top_speed <= 0;
-        if (keeps_drift(o)) {
+        if (i == 0 && thrust_ship) {
+            // (The engines' work, or the decay when they do none: the pack's thrust cancelling
+            // belongs to the speed-set flight.)
+            thrust_player();
+        } else if (keeps_drift(o)) {
             // (a shot or blast that carries its launcher's or victim's velocity)
         } else if (thrusting)
             shrink(o.drift, numbers_.thrust_cancel);
@@ -1717,6 +1814,8 @@ std::uint64_t wide_world::hash() const {
             add(h, r.a), add(h, r.b), add(h, 1);
     if (!hold_player)
         add(h, 0x484F4C44); // (the player's hold is off)
+    if (!assist_player && numbers_.thrust_accel > 0)
+        add(h, 0x41535354); // (the player's flight assist is off)
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

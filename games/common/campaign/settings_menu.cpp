@@ -125,9 +125,12 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
         a.instruments = instruments();
     std::vector<std::string> actions;
     // (The attitude hold's key is offered only where the game's fights have a hold to switch.)
+    // (The flight assist's, only where they have thrust to set.)
     const bool has_hold = data().fight_world.hold_torque > 0;
+    const bool has_thrust = data().fight_world.thrust_accel > 0;
     for (const auto& e : actions_->table())
-        if (e.action.starts_with(group) && (has_hold || e.action != "flight.attitude_hold"))
+        if (e.action.starts_with(group) && (has_hold || e.action != "flight.attitude_hold") &&
+            (has_thrust || e.action != "flight.flight_assist"))
             actions.push_back(e.action);
     const auto kept = preferences_;
     const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));

@@ -824,6 +824,8 @@ public:
         /// What the attitude hold key says when it switches the hold on and off (empty: "Attitude
         /// hold on" and "Attitude hold off").
         std::string hold_on, hold_off;
+        /// What the flight assist key says (empty: "Flight assist on" and "Flight assist off").
+        std::string assist_on, assist_off;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {
@@ -1047,6 +1049,10 @@ private:
     /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
     /// it off and on again for the rest of the fight, and it is not saved).
     bool hold_on_ = true;
+    /// The player has the flight assist on (it is, at the start of each fight; Alt-B turns it off
+    /// and on again for the rest of the fight, and it is not saved).
+    bool assist_on_ = true;
+    int thrust_throttle_ = 0; ///< the throttle the engines' note last followed (thrust only)
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     /// A blow of the wide world: the shake it starts (never one that is weaker than what is left

@@ -86,6 +86,12 @@
     "hold_off": {
       "type": "string"
     },
+    "assist_on": {
+      "type": "string"
+    },
+    "assist_off": {
+      "type": "string"
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

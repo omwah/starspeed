@@ -22,6 +22,8 @@
   "probe_no_reply": "No reply to the hail buoy.",
   "hold_on": "Spin hold on.",
   "hold_off": "Spin hold off.",
+  "assist_on": "Flight assist on.",
+  "assist_off": "Flight assist off. Coasting.",
   "hails": {
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press a key to hail them.",

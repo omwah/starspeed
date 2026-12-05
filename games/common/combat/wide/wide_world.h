@@ -199,6 +199,19 @@ public:
     /// Whether the player's ship (index 0) has its attitude hold on. The ships of the fight
     /// always have theirs.
     bool hold_player = true;
+    /// Whether the player's ship has its flight assist on (with `thrust_accel` in the pack's
+    /// numbers: the throttle is a speed along the nose and the engines push the velocity toward it;
+    /// off, the throttle is the thrust setting and the ship coasts). The cockpit sets it each frame
+    /// from the player's key; the other ships never use it.
+    bool assist_player = true;
+    /// The throttle the cockpit has set for the player's ship (speed units: 0 to its top speed),
+    /// or -1 when its engines are not being worked (another craft is flown). Set each frame; it
+    /// is an input, not part of the fight's state.
+    std::int32_t player_throttle = -1;
+    /// The most the engines change the player's velocity in a frame (fine units): the pack's
+    /// `thrust_accel` made to fit the working power cells (0 with no thrust in the pack, or no
+    /// power).
+    std::int32_t thrust_of_player() const;
     /// What last happened to the body at `index` if a bump struck it within `bump_rest_frames`.
     std::optional<bump_record> impact_of(int index) const;
     /// The ship that last bumped the player's ship (-1: none) and the frames since.
@@ -348,6 +361,8 @@ private:
     void wound(int index, std::int32_t amount);
     void spawn_debris();
     std::int32_t to_fine_speed(std::int32_t speed) const;
+    bool thrust_flown() const;
+    void thrust_player();
 
     environment env_;
     fight_world numbers_;
