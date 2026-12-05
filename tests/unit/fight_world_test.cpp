@@ -170,6 +170,10 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": 1})", "world"},
         {R"({"restitution": 300})", "world"},
         {R"({"world": "narrow", "restitution": 300})", "wide"},
+        {R"({"world": "narrow", "spin_about_centre": 1})", "wide"},
+        {R"({"world": "narrow", "rigid_contacts": 1})", "wide"},
+        {R"({"world": "narrow", "rigid_spin_cap": 400})", "wide"},
+        {R"({"spin_about_centre": 1})", "world"},
         {R"([])", "object"},
         {R"({)", ""},
     };
@@ -204,14 +208,15 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "debris_speed": 300, "debris_model": 5, "bump_sound": 10, "heavy_sound": -1,
             "scrape_sound": -1, "heavy_impulse": 0, "shake_least": 4, "shake_most": 24,
             "shake_frames": 8, "shots_inherit_velocity": 0,
-            "explosion_keeps_velocity": 0, "rigid_contacts": 0})";
+            "explosion_keeps_velocity": 0, "rigid_contacts": 0, "spin_about_centre": 0,
+            "rigid_spin_cap": 0})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1ull << 33) - 1); // (33 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, (1ull << 35) - 1); // (35 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {
