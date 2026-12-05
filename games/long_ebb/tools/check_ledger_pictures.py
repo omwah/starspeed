@@ -251,7 +251,83 @@ def check_compass():
             faults.append("%s: %s is not the plate's size" % (path, name))
         elif any(rows[y + wy + j][x + wx + i] != black for j in range(wh) for i in range(ww)):
             faults.append("%s: the well of %s is not plain black" % (path, name))
-    return len(names) + 2, faults, False
+    # the empty seat: a whole disc as the faces are, with nothing of a lit dial in it
+    if "socket" not in cuts:
+        faults.append("%s: no cut 'socket'" % path)
+    else:
+        x, y, w, h = cuts["socket"]
+        whole = [w, h] == [side, side] and all(
+            bool(rows[y + j][x + i]) if away <= 31 else not rows[y + j][x + i]
+            for j in range(side) for i in range(side)
+            for away in [math.hypot(i + 0.5 - middle, j + 0.5 - middle)] if away <= 31 or away >= 33)
+        if not whole:
+            faults.append("%s: socket is not a whole disc, clear round it" % path)
+        go = range(pal["ramps"]["go"][0], pal["ramps"]["go"][0] + pal["ramps"]["go"][1])
+        if any(v in go for _, _, v in pixels("socket")):
+            faults.append("%s: the empty seat has a lamp or a gate in it" % path)
+    gauge_count, gauge_faults = check_gauges(pal, steady)
+    return len(names) + 3 + gauge_count, faults + gauge_faults, False
+
+
+def check_gauges(pal, steady):
+    """The two gauges' sheet: (how many frames were read, the faults)."""
+    path = "pictures/gauge_sheet.png"
+    try:
+        with open(os.path.join(GAME, "pictures", "gauge.cuts.json")) as f:
+            doc = json.load(f)
+        with open(os.path.join(GAME, path), "rb") as f:
+            data = f.read()
+    except (OSError, ValueError) as e:
+        return 0, ["the gauges' files: %s" % e]
+    if data.startswith(POINTER):
+        return 0, []
+    got = read_indexed(data)
+    if isinstance(got, str):
+        return 0, ["%s: %s" % (path, got)]
+    width, height, plte, rows = got
+    faults = []
+    if [width, height] != doc["size"]:
+        return 0, ["%s: %d x %d, not the cuts' %s" % (path, width, height, doc["size"])]
+    if plte != bytes(v for c in pal["colours"] for v in c):
+        faults.append("%s: its palette is not the shared palette" % path)
+    used = set()
+    for row in rows:
+        used.update(row)
+    if sorted(used) != doc["entries"]:
+        faults.append("%s: the entries it names are not the cuts' list" % path)
+    if used - steady:
+        faults.append("%s: names entries that are not the palette's steady colours: %s" % (path, sorted(used - steady)[:12]))
+    side, count, columns, cuts = doc["frame"][0], doc["needles"], doc["columns"], doc["cuts"]
+    middle, black = side / 2.0, pal["ramps"]["grey"][0]
+    faces = [name for name in cuts if name.startswith("face_")]
+    if len(faces) < 1 or cuts.get("face_speed") != [0, side * (count // columns), side, side]:
+        faults.append("%s: the speed's face is not the first cell under the needles" % path)
+    for k in range(count):
+        name = "needle_%d" % k
+        if cuts.get(name) != [(k % columns) * side, (k // columns) * side, side, side]:
+            faults.append("%s: %s is not at cell (%d, %d)" % (path, name, k % columns, k // columns))
+            continue
+        x, y = cuts[name][:2]
+        got = [(i, j, rows[y + j][x + i]) for j in range(side) for i in range(side) if rows[y + j][x + i]]
+        blade = [(i + 0.5 - middle, j + 0.5 - middle) for i, j, v in got if v != black]
+        if not blade or any(math.hypot(i + 0.5 - middle, j + 0.5 - middle) > 13.4 for i, j, _ in got):
+            faults.append("%s: %s is empty or reaches over the bezel" % (path, name))
+            continue
+        # (the needles sweep from the lowest left to the lowest right, over the top)
+        mx, my = sum(p[0] for p in blade) / len(blade), sum(p[1] for p in blade) / len(blade)
+        want = -doc["sweep"] / 2 + doc["sweep"] * k / (count - 1)
+        off = (math.degrees(math.atan2(mx, -my)) - want + 180) % 360 - 180
+        if math.hypot(mx, my) < 1.5 or abs(off) > doc["sweep"] / (count - 1) / 2:
+            faults.append("%s: %s points %.1f degrees from its place" % (path, name, off))
+    for name in faces:
+        x, y, w, h = cuts[name]
+        whole = [w, h] == [side, side] and all(
+            bool(rows[y + j][x + i]) if away <= 17 else not rows[y + j][x + i]
+            for j in range(side) for i in range(side)
+            for away in [math.hypot(i + 0.5 - middle, j + 0.5 - middle)] if away <= 17 or away >= 19)
+        if not whole:
+            faults.append("%s: %s is not a whole disc, clear round it" % (path, name))
+    return count + len(faces), faults
 
 
 def check(area):

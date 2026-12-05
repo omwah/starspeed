@@ -13,6 +13,7 @@ import math
 import random
 
 import bmesh
+import bpy
 import mathutils
 
 import blend as B
@@ -335,10 +336,10 @@ def dash_top(px):
     return 349.0 + 33.0 * t * t * (3 - 2 * t)
 
 
-def dash(K, far, zb, depth, top, face, coaming, seams=True):
+def dash(K, far, zb, depth, top, face, coaming, seams=True, roll=True, lean=0.25):
     """A dash: a face that curves towards the seat (`depth` across the cabin), its top edge at the row
     `top` gives for a column, a padded roll along it and the coaming that falls away from it to the foot of
-    the glass. Returns the edge's points."""
+    the glass; its foot is `lean` nearer the seat than its edge. Returns the edge's points."""
     V, M = K.V, K.M
     cols = []
     n = 96
@@ -351,7 +352,7 @@ def dash(K, far, zb, depth, top, face, coaming, seams=True):
     # the face: from the top edge down out of sight
     pts, faces = [], []
     for x, y, z in cols:
-        pts += [(x, y, z), (x, y - 0.25, -6.0), (x, y + 0.5, -6.0), (x, y + 0.12, z - 0.04)]
+        pts += [(x, y, z), (x, y - lean, -6.0), (x, y + 0.5, -6.0), (x, y + 0.12, z - 0.04)]
     for i in range(n):
         a, b = 4 * i, 4 * i + 4
         faces += [(a, a + 1, b + 1, b), (a + 3, a, b, b + 3)]
@@ -370,7 +371,8 @@ def dash(K, far, zb, depth, top, face, coaming, seams=True):
         if seams:
             B.tube([(x, y + 0.1, z - 0.012 - 0.1 * (z - zb) / (far - y)), (x, far - 0.34, zb + 0.05)], 0.012,
                    M["black"])
-    B.tube([(x, y - 0.005, z - 0.015) for x, y, z in cols], 0.04, M["pad"], name="roll")
+    if roll:
+        B.tube([(x, y - 0.005, z - 0.015) for x, y, z in cols], 0.04, M["pad"], name="roll")
     return cols
 
 
@@ -559,6 +561,8 @@ def stick(K):
 
 def cockpit(common):
     """The tug's cockpit from the seat: says how to render it."""
+    if places.NEXT_IS_LIVE:
+        return cockpit_next(common)
     L = places.COCKPIT
     win = L["window"]
     V = View(win[0] + win[2] / 2, win[1] + win[3] / 2)
@@ -591,6 +595,520 @@ def cockpit(common):
     point(V, 760, 560, 3.8, 5.0, pal("glow", 20), 0.25)
     point(V, 902, 410, 3.6, 1.2, pal("stop", 6), 0.1)
     return dict(width=1920, height=1080, samples=64, clear=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# The tug's redesigned cockpit: a shaped canopy round the view and one console under it. Everything is
+# laid out on the screen (pixels of 960 x 540) and given a depth, so a housing's outline, its chamfer and
+# its wells are where places.py and the numbers below put them, and the depths only light and shade them.
+
+
+def inset(poly, d):
+    """A polygon (pixels) moved in by d, its corners mitred."""
+    n = len(poly)
+
+    def moved(sign):
+        lines = []
+        for i in range(n):
+            (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % n]
+            length = math.hypot(x1 - x0, y1 - y0) or 1.0
+            nx, ny = -(y1 - y0) / length * sign, (x1 - x0) / length * sign
+            lines.append((x0 + nx * d, y0 + ny * d, x1 - x0, y1 - y0))
+        out = []
+        for i in range(n):
+            ax, ay, adx, ady = lines[i - 1]
+            bx, by, bdx, bdy = lines[i]
+            den = adx * bdy - ady * bdx
+            if abs(den) < 1e-9:
+                out.append((bx, by))
+            else:
+                t = ((bx - ax) * bdy - (by - ay) * bdx) / den
+                out.append((ax + adx * t, ay + ady * t))
+        return out
+
+    def area(p):
+        return abs(sum(p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1] for i in range(n)))
+
+    a, b = moved(1.0), moved(-1.0)
+    return a if area(a) < area(b) else b
+
+
+def chamfered(x, y, w, h, c):
+    """A rectangle with its corners cut by c pixels (one number, or top left, top right, bottom right,
+    bottom left)."""
+    tl, tr, br, bl = c if isinstance(c, tuple) else (c, c, c, c)
+    pts = [(x + tl, y), (x + w - tr, y), (x + w, y + tr), (x + w, y + h - br), (x + w - br, y + h), (x + bl, y + h),
+           (x, y + h - bl), (x, y + tl)]
+    out = []
+    for p in pts:
+        if not out or math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > 1e-6:
+            out.append(p)
+    if math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) < 1e-6:
+        out.pop()
+    return out
+
+
+def disc_of(cx, cy, r, n=40):
+    """A circle of radius r pixels about a pixel, as a polygon."""
+    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def other_side(poly):
+    """A polygon of the left half of the screen, as it lies in the right half."""
+    return [(960.0 - x, y) for x, y in reversed(poly)]
+
+
+def worn(name, col, wear, radius, rough=0.55, metal=0.0, edge=0.05, chips=0.8, scale=9.0, bump=0.2, bscale=40.0,
+         grain=0.3):
+    """A painted or blued surface worn to `wear` at its edges (as far in as `radius`) and in a few chips
+    elsewhere: where the surface turns the paint is gone, more in some places than in others."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(b.outputs[0], out.inputs[0])
+    co = nt.nodes.new("ShaderNodeTexCoord")
+
+    def maths(op, a, c=None, d=None):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for at, v in ((0, a), (1, c), (2, d)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[at].default_value = v
+            else:
+                nt.links.new(v, n.inputs[at])
+        return n.outputs[0]
+
+    def noise(size, detail):
+        n = nt.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = size
+        n.inputs["Detail"].default_value = detail
+        n.inputs["Roughness"].default_value = 0.7
+        nt.links.new(co.outputs["Object"], n.inputs["Vector"])
+        return n.outputs[0]
+
+    def step(value, at, width=0.02):
+        r = nt.nodes.new("ShaderNodeValToRGB")
+        r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = at, (0, 0, 0, 1)
+        r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = min(1.0, at + width), (1, 1, 1, 1)
+        nt.links.new(value, r.inputs[0])
+        return r.outputs[0]
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    bev = nt.nodes.new("ShaderNodeBevel")
+    bev.samples = 6
+    bev.inputs["Radius"].default_value = radius
+    dot = nt.nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    nt.links.new(geo.outputs["True Normal"], dot.inputs[0])
+    nt.links.new(bev.outputs["Normal"], dot.inputs[1])
+    turned = maths("SUBTRACT", 1.0, maths("ABSOLUTE", dot.outputs["Value"]))
+    at_edges = step(maths("MULTIPLY", turned, maths("MULTIPLY_ADD", noise(scale, 5.0), 1.7, 0.15)), edge)
+    in_chips = step(noise(scale * 0.4, 6.0), chips, 0.03)
+    mask = maths("MAXIMUM", at_edges, in_chips)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(mask, mix.inputs[0])
+    mix.inputs[6].default_value = B.lin(col)
+    mix.inputs[7].default_value = B.lin(wear)
+    colour = mix.outputs[2]
+    if grain:
+        mx = nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        mx.blend_type = "MULTIPLY"
+        mx.inputs[0].default_value = grain
+        nt.links.new(colour, mx.inputs[6])
+        nt.links.new(noise(bscale * 0.5, 4.0), mx.inputs[7])
+        colour = mx.outputs[2]
+    nt.links.new(colour, b.inputs["Base Color"])
+    nt.links.new(maths("MULTIPLY_ADD", mask, 0.75 - metal, metal), b.inputs["Metallic"])
+    nt.links.new(maths("MULTIPLY_ADD", mask, -0.18, rough), b.inputs["Roughness"])
+    if bump:
+        bp = nt.nodes.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = bump
+        nt.links.new(noise(bscale, 5.0), bp.inputs["Height"])
+        nt.links.new(bp.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def console_materials(M):
+    """The redesigned cockpit's materials, added to the cockpit's."""
+    M = materials(M)
+    M.update({
+        # burnt orange paint and dark gunmetal, both worn to bare steel where they turn
+        "orange": worn("orange", pal("paint", 8), pal("steel", 9), 0.024, 0.55, edge=0.03, chips=0.82, scale=11.0),
+        "orange_far": worn("orange_far", pal("paint", 8), pal("steel", 9), 0.05, 0.55, edge=0.04, chips=0.8,
+                           scale=6.0),
+        "gun": worn("gun", pal("grey", 7), pal("steel", 12), 0.02, 0.5, 0.1, edge=0.05, chips=0.9, scale=12.0,
+                    bump=0.12, grain=0.25),
+        "gun_far": worn("gun_far", pal("grey", 7), pal("steel", 12), 0.045, 0.5, 0.1, edge=0.05, chips=0.88,
+                        scale=6.0, bump=0.12, grain=0.25),
+        "gun_dark": B.mat("gun_dark", pal("grey", 4), 0.65, 0.1, bump=0.15, bscale=50, grain=0.3),
+        "bare": B.mat("bare", pal("steel", 10), 0.35, 0.8, grain=0.2),
+        "copper": B.mat("copper", pal("paint", 10), 0.32, 0.9, grain=0.2),
+        "uphol": B.mat("uphol", pal("grey", 4), 0.6, bump=0.6, bscale=140, grain=0.3),
+        "stitch": B.mat("stitch", pal("grey", 10), 0.8),
+        "cyan": B.glow("cyan", pal("signal", 11), 1.5),
+        "lamp_warm": B.glow("lamp_warm", pal("glow", 27), 5.0),
+        "well": B.mat("well", (4, 4, 6), 0.9),
+        "hazard": B.mat("hazard", pal("mark", 0), 0.6, emit=0.45, wear=pal("grey", 2), wscale=14.0, wamount=0.66),
+        "key": B.mat("key", pal("grey", 5), 0.7, bump=0.2, bscale=90),
+    })
+    return M
+
+
+class Builder(Maker):
+    """The solids of the redesigned cockpit: housings with chamfers and wells, seats, fasteners."""
+
+    def mouth(self, P, yf, k):
+        """The mouth of a well whose floor is seen exactly in P: the floor lies k of the face's depth behind
+        it, so the walls away from the view's middle show, each a few pixels wide."""
+        g = self.opening(P, yf, yf * (1.0 + k))
+        return (P[0] - g[0], P[1] - g[1], P[2] + g[0] + g[2], P[3] + g[1] + g[3])
+
+    def raised(self, outline, yb, rise, chamfer, m, wells=(), seats=(), k=0.008, bevel=0.5, floor=None,
+               name="housing"):
+        """A housing: its outline (pixels) lies at depth yb, its face `chamfer` pixels inside that and `rise`
+        nearer. `wells` are screen rectangles sunk in the face (each seen exactly, its floor plain); `seats`
+        are round ones (x, y, radius). Returns the face's depth."""
+        V, M = self.V, self.M
+        yf = yb - rise
+        top = inset(outline, chamfer) if chamfer else list(outline)
+        n = len(outline)
+        pts = [V.S(px, py, yb) for px, py in outline] if chamfer else []
+        faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] if chamfer else []
+        first = len(pts)
+        loops = [top]
+        for P in wells:
+            mo = self.mouth(P, yf, k)
+            loops.append([(mo[0], mo[1]), (mo[0] + mo[2], mo[1]), (mo[0] + mo[2], mo[1] + mo[3]),
+                          (mo[0], mo[1] + mo[3])])
+        for cx, cy, r in seats:
+            loops.append(disc_of(cx, cy, r))
+        for loop in loops:
+            pts += [V.S(px, py, yf) for px, py in loop]
+        tris = mathutils.geometry.tessellate_polygon(
+            [[mathutils.Vector((px, py, 0.0)) for px, py in loop] for loop in loops])
+        faces += [tuple(first + i for i in t) for t in tris]
+        # the wells' walls, and their floors
+        at = first + len(top)
+        yw = yf * (1.0 + k)
+        for P in wells:
+            deep = len(pts)
+            pts += V.rect(P, yw, 0.5)
+            faces += [(at + i, at + (i + 1) % 4, deep + (i + 1) % 4, deep + i) for i in range(4)]
+            at += 4
+            hexa(V.rect(P, yw, 3.0), V.rect(P, yw + 0.05, 3.0), floor or M["well"], name=name + "_floor")
+        for cx, cy, r in seats:
+            under = disc_of(cx, cy, r + 3.0)
+            mesh([V.S(px, py, yf + 0.05) for px, py in under], [tuple(range(len(under)))], floor or M["well"],
+                 name=name + "_seat")
+        mesh(pts, faces, m, V.px(bevel, yf), name=name)
+        return yf
+
+    def border(self, P, yf, k, m, width=1.5, gap=0.2):
+        """A thin lit line round a well's mouth, on the face."""
+        V = self.V
+        mo = self.mouth(P, yf, k)
+        inner, outer = V.rect(mo, yf - 0.004, gap), V.rect(mo, yf - 0.004, gap + width)
+        mesh(outer + inner, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], m, name="border")
+
+    def fastener(self, cx, cy, y, r=1.5, chip=None):
+        """A recessed fastener on a face at depth y: a dark seat with a head in it, and (on paint) the bare
+        metal the paint has left round it."""
+        V, M = self.V, self.M
+        c = V.S(cx, cy, y)
+        rr = V.px(r, y)
+        if chip is not None:
+            B.cyl((c[0] + rr * 0.3, y - 0.002, c[2] - rr * 0.2), rr * 2.3, 0.004, chip, rot=(R(90), 0, 0), verts=7,
+                  smooth=False)
+        B.cyl((c[0], y - 0.004, c[2]), rr * 1.55, 0.008, M["black"], rot=(R(90), 0, 0), verts=14)
+        B.cyl((c[0], y - 0.008, c[2]), rr, 0.016, M["steel_light"], rot=(R(90), 0, 0), verts=12, bevel=rr * 0.2)
+
+    def hazard(self, r, yf, step=9.0):
+        """A hazard band on a face: slanted yellow bars on a dark plate."""
+        V, M = self.V, self.M
+        self.block(r, yf, yf + 0.06, M["black"], 0.3)
+        for i in range(0, int(r[2] // step), 2):
+            x0 = r[0] + i * step
+            near = [V.S(x0 + 3, r[1] + 0.6, yf - 0.006), V.S(x0 + step + 1, r[1] + 0.6, yf - 0.006),
+                    V.S(x0 + step - 2, r[1] + r[3] - 0.6, yf - 0.006), V.S(x0, r[1] + r[3] - 0.6, yf - 0.006)]
+            hexa(near, [back(p, yf + 0.01) for p in near], M["hazard"])
+
+    def switch(self, cx, cy, y, up=True):
+        """A small toggle switch on its nut."""
+        V, M = self.V, self.M
+        c = V.S(cx, cy, y)
+        s = V.px(1, y)
+        B.cyl((c[0], y - 0.008, c[2]), 2.6 * s, 0.02, M["steel_light"], rot=(R(90), 0, 0), verts=6, smooth=False)
+        B.cyl((c[0], y - 0.05, c[2] + (0.02 if up else -0.02)), 0.9 * s, 0.1, M["steel_light"],
+              rot=(R(112 if up else 68), 0, 0), verts=10, r2=1.5 * s)
+
+    def slots(self, r, y, count, m=None, upright=False):
+        """Dark slots in a face: a vent."""
+        V, M = self.V, self.M
+        for i in range(count):
+            if upright:
+                step = r[2] / count
+                part = (r[0] + i * step + step * 0.22, r[1], step * 0.56, r[3])
+            else:
+                step = r[3] / count
+                part = (r[0], r[1] + i * step + step * 0.22, r[2], step * 0.56)
+            hexa(V.rect(part, y - 0.004), V.rect(part, y + 0.03), m or M["black"], name="slot")
+
+
+def console_depth(x):
+    """How far the redesigned dash's face is from the eye, across the cabin: level under the view, so that
+    its housings lie in one plane, and nearer the seat at its two ends."""
+    return max(4.2, 5.6 - 0.9 * max(0.0, abs(x) - 3.75) ** 2)
+
+
+def console_top(px):
+    """The row of the redesigned dash's top edge: level under the view, a little lower at its ends, where
+    the dash comes towards the seat."""
+    t = min(1.0, max(0.0, (abs(px - 480) - 330) / 100.0))
+    return 348.4 + 10.0 * t * t * (3 - 2 * t)
+
+
+def pillar_edge(y):
+    """The column of the left pillar's inner edge at a row: wide under the brow, waisted, wide again at
+    its foot."""
+    if y <= 190.0:
+        return 44.0 - 8.0 * (y - 50.0) / 140.0
+    if y <= 300.0:
+        t = (y - 190.0) / 110.0
+        return 36.0 + 10.0 * t * t * (3 - 2 * t)
+    return 46.0
+
+
+def console_canopy(K, win, far):
+    """The canopy round the glass: the hull's wall and the glass's dark seal, a reveal that slopes from the
+    glass out towards the seat, and over it the frame: two pillars that are waisted and turn into the brow
+    through a rounded corner, the brow with the cabin lamp and vents, conduits, fasteners and hazard marks.
+    Nothing of it is nearer the view's middle than the seal, so nothing of it stands in the view."""
+    V, M = K.V, K.M
+    big = (-3000, -3000, 6960, 6540)
+    ring(V.rect(big, far), V.rect(win, far), V.rect(win, far + 0.4), V.rect(big, far + 0.4), M["black"], name="hull")
+    seal = 3.0
+    ring(V.rect(win, far - 0.05, seal), V.rect(win, far - 0.05), V.rect(win, far + 0.05),
+         V.rect(win, far + 0.05, seal), M["glass"], name="glass_edge")
+    # the reveal: from the seal, sloping out and towards the seat
+    near, grow = 9.5, (38.0, 16.0, 38.0, 12.0)
+    inner, outer = V.rect(win, far - 0.06, seal), V.rect(win, near, grow)
+    mesh(inner + outer, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], M["orange_far"], name="reveal")
+
+    def reveal_depth(out):
+        """The reveal's depth `out` pixels from the glass, at a pillar."""
+        return (far - 0.06) - (far - 0.06 - near) * (out - seal) / (grow[0] - seal)
+
+    # the frame's outline, from the middle of the brow down the left pillar, and the same on the right
+    left = [(480.0, 5.5), (100.0, 5.5), (84.0, 5.8), (72.0, 6.6), (64.5, 8.2), (58.0, 11.0), (53.5, 15.5),
+            (49.5, 22.0), (46.5, 32.0), (44.6, 42.0)]
+    left += [(pillar_edge(y), float(y)) for y in range(50, 301, 10)] + [(46.0, 400.0), (-10.0, 400.0), (-10.0, -10.0)]
+    outline = left + [(960.0 - x, y) for x, y in reversed(left[1:])]
+    yf = K.raised(outline, 9.42, 0.22, 2.2, M["gun_far"], name="frame")
+    # the cabin lamp in the middle of the brow, caged, and vents either side of it
+    K.raised([(426, -6), (534, -6), (529, 8.6), (431, 8.6)], yf, 0.12, 1.2, M["steel"], name="lamp_housing")
+    K.block((438, 1.6, 84, 5.0), yf - 0.14, yf - 0.08, M["lamp_warm"], 0.4, name="cabin_lamp")
+    for k in range(7):
+        K.block((443.5 + k * 12, 0.8, 1.6, 6.6), yf - 0.18, yf - 0.12, M["steel_dark"], 0.0)
+    for side in (-1, 1):
+        for k in range(8):
+            K.block((480 + side * (150 + k * 9) - 3, 1.2, 6, 2.6), yf - 0.003, yf + 0.03, M["black"], 0.0)
+        for px in (70, 230, 330):
+            K.fastener(480 + side * px, 2.8, yf, 1.2)
+    for side in (-1, 1):
+        def at(px, side=side):
+            return 480.0 + side * (480.0 - px)
+
+        def poly(pts, side=side):
+            return pts if side > 0 else other_side(pts)
+        # conduits up the pillar and away over the corner, clipped to it
+        for px, r, m in ((9.0, 2.3, M["copper"]), (15.5, 1.5, M["rubber"])):
+            way = [(px, 400), (px, 250), (px, 96), (px + 2, 64), (px + 10, 38), (px + 26, 18), (px + 52, -8)]
+            B.tube([V.S(at(x), y, yf - 0.06) for x, y in way], V.px(r, yf), m)
+        for py in (118, 214, 308):
+            K.block((at(12.5) - 8.5, py - 3, 17, 6), yf - 0.13, yf, M["steel"], 0.8)
+            for dx in (-6, 6):
+                K.screw(at(12.5) + dx, py, yf - 0.13, 1.0, M["steel_light"])
+        # a vent in the pillar's face, a service plate, and fasteners down its edge
+        K.raised(poly(chamfered(21, 132, 13, 34, 2)), yf, 0.03, 0.8, M["gun_dark"], name="vent_plate")
+        K.slots((at(27.5) - 4.5, 135, 9, 28), yf - 0.03, 7)
+        K.raised(poly(chamfered(21, 62, 15, 26, 3)), yf, 0.04, 1.0, M["orange_far"], name="service_plate")
+        for sx, sy in ((23.5, 65), (33.5, 65), (23.5, 85), (33.5, 85)):
+            K.fastener(at(sx), sy, yf - 0.04, 0.9, M["bare"])
+        for py in (56, 104, 176, 232, 288):
+            K.fastener(at(pillar_edge(py) - 6.5), py, yf, 1.4)
+        for px, py in ((60, 2.8), (30, 12), (22, 34)):
+            K.fastener(at(px), py, yf, 1.3)
+        # hazard marks on the reveal, at the pillar's waist
+        x0, x1 = 40.0, 59.5
+        plate = [(x0, 206), (x1, 206), (x1, 272), (x0, 272)]
+        mesh([V.S(at(x), y, reveal_depth(64 - x) - 0.02) for x, y in plate], [(0, 1, 2, 3)], M["black"], name="mark")
+        for i in range(5):
+            y0 = 209 + i * 12.5
+            bar = [(x0 + 1, y0 + 7), (x1 - 1, y0), (x1 - 1, y0 + 5.5), (x0 + 1, y0 + 12.5)]
+            mesh([V.S(at(x), y, reveal_depth(64 - x) - 0.03) for x, y in bar], [(0, 1, 2, 3)], M["hazard"], name="mark")
+        # fasteners along the reveal by the glass
+        for py in range(40, 340, 60):
+            K.fastener(at(57.5), py, reveal_depth(6.5) - 0.01, 0.9, M["bare"])
+        # the pillar's foot, where it turns into the dash
+        foot = [(-6, 298), (20, 311), (47, 333), (59.5, 345), (110, 349.5), (110, 384), (-6, 384)]
+        yfoot = K.raised(poly(foot), 6.4, 0.3, 2.6, M["gun"], name="foot")
+        K.raised(poly([(4, 318), (22, 326), (44, 345), (44, 362), (4, 362)]), yfoot, 0.05, 1.2, M["orange"],
+                 name="foot_plate")
+        for sx, sy in ((9, 326), (38, 348), (9, 356), (38, 356)):
+            K.fastener(at(sx), sy, yfoot - 0.05, 1.2, M["bare"])
+        K.fastener(at(98), 357, yfoot, 1.5)
+        K.fastener(at(64), 353, yfoot, 1.5)
+    return V.S(0, win[1] + win[3] + seal, far)[2]
+
+
+def console_pad(K, cols):
+    """The padded coaming along the dash's top edge: a fat roll of dark upholstery in segments, stitched
+    along its upper side."""
+    V, M = K.V, K.M
+    r = 0.045
+    B.tube([(x, y - 0.005, z) for x, y, z in cols], r, M["uphol"], name="pad")
+    for i, (x, y, z) in enumerate(cols):
+        if i % 5 == 0 and abs(V.f * x / y) <= 372:
+            B.torus((x, y - 0.005, z), r * 1.01, 0.0055, M["black"], rot=(0, R(90), 0))
+    x, a = -3.6, R(40)
+    while x < 3.6:
+        y = console_depth(x)
+        z = (V.vy - console_top(V.vx + V.f * x / y)) / V.f * y
+        B.box((x, y - 0.005 - r * math.cos(a) - 0.002, z + r * math.sin(a)), (0.03, 0.006, 0.009), M["stitch"],
+              rot=(R(-50), 0, 0))
+        x += 0.056
+
+
+def console_instruments(K, L, vent, craft):
+    """The console's housings, each with the wells places.py gives it: the strip for the lines over the hull's
+    bar, the two screens either side of the middle cluster, the dials' panel, the bars' panel and the two
+    reinforced housings at the ends."""
+    V, M = K.V, K.M
+    mid = console_depth(0.0)
+    base = mid - 0.02
+
+    # the dials' panel (left) and the bars' panel (right): painted, their inner edges under the screens' housings
+    yl = K.proud(console_depth, 96, 196)
+    seats = [(L["compass"][0] + 32, L["compass"][1] + 32, 33.0)]
+    for key in ("gauge_speed", "gauge_integrity"):
+        seats.append((L[key][0] + 18, L[key][1] + 18, 19.0))
+    yd = K.raised(chamfered(96.5, 380, 100, 150, (9, 0, 0, 9)), yl, 0.08, 1.5, M["orange"],
+                  wells=[L["compass_plate"]], seats=seats, k=0.001, name="dials")
+    for sx, sy in ((102, 392), (186, 392), (102, 442), (186, 442), (144, 478), (102, 524), (186, 524), (144, 524)):
+        K.fastener(sx, sy, yd, 1.3, M["bare"])
+    yr = K.proud(console_depth, 764, 864)
+
+    def group(rows):
+        """The well a column of bars lies in."""
+        return (rows[0][0] - 2, rows[0][1] - 2, rows[0][2] + 4, rows[-1][1] + rows[-1][3] - rows[0][1] + 4)
+
+    yb = K.raised(chamfered(763.5, 380, 100, 150, (0, 9, 9, 0)), yr, 0.08, 1.5, M["orange"],
+                  wells=[group(vent), group(craft)], k=0.004, name="bars")
+    for k, m in enumerate((M["lamp_red"], M["lamp_amber"], M["lamp_off"], M["lamp_green"])):
+        K.lamp(791 + k * 17, 387.5, 2.7, yb - 0.01, m)
+    for k in range(3):
+        K.switch(794 + k * 22, 492, yb - 0.01, k != 1)
+    K.raised(chamfered(777, 503, 78, 21, 2), yb, 0.03, 0.8, M["gun_dark"], name="vent_plate")
+    K.slots((781, 506, 70, 15), yb - 0.03, 4)
+    for sx, sy in ((858, 392), (858, 446), (858, 524), (772, 446), (772, 524)):
+        K.fastener(sx, sy, yb, 1.3, M["bare"])
+
+    # the strip for the lines, and under it the hull's bar: one stepped housing
+    strip = [(142, 351), (818, 351), (826, 358.5), (826, 378.5), (675, 378.5), (668, 391.5), (292, 391.5),
+             (285, 378.5), (134, 378.5), (134, 358.5)]
+    ys = K.raised(strip, base, 0.1, 1.5, M["gun"], wells=[L["message"], L["hull_bar"]], k=0.009, name="strip")
+    K.border(L["message"], ys, 0.009, M["cyan"], 0.8, 0.1)
+    for sx in (139, 821):
+        K.fastener(sx, 368, ys, 1.2)
+
+    # the two screens: cast housings with cut corners, a lit line round the well, a shield over it
+    for key, cut in (("display", (7, 6, 10, 11)), ("radar", (6, 7, 11, 10))):
+        P = L[key]
+        x0 = 190.0 if key == "display" else 551.0
+        yf = K.raised(chamfered(x0, 392.5, 219, 137, cut), base, 0.16, 2.0, M["gun"], wells=[P], k=0.008, bevel=0.7,
+                      name=key)
+        K.border(P, yf, 0.008, M["cyan"], 1.1, 0.15)
+        K.block((x0 + 6, 392.6, 207, 2.2), yf - 0.07, yf, M["pad"], 0.5, name="shield")
+        for sx in (x0 + 14, x0 + 205):
+            K.fastener(sx, 526, yf, 1.2)
+
+    # the middle cluster: lamps, the keys the ship's lights are painted on, toggles, the craft's well; it
+    # narrows to its foot
+    cluster = [(412, 392.5), (548, 392.5), (551, 396.5), (551, 488), (546, 520), (530, 535.5), (430, 535.5),
+               (414, 520), (409, 488), (409, 396.5)]
+    yc = K.raised(cluster, base, 0.12, 2.0, M["gun"], wells=[L["crosses"]], k=0.01, name="cluster")
+    for k, m in enumerate((M["lamp_amber"], M["lamp_red"], M["lamp_green"], M["lamp_green"], M["lamp_off"])):
+        K.lamp(432 + k * 24, 405.5, 3.0, yc - 0.01, m)
+    lights = places.PANEL_LIGHTS
+    for x in sorted({x for x, _, _, _ in lights})[::2]:
+        for y in sorted({y for _, y, _, _ in lights}):
+            K.block((x - 0.2, y - 0.2, 19.4, 9.4), yc - 0.045, yc, M["key"], 0.7, name="key")
+    for k in range(6):
+        K.switch(428 + k * 20.8, 476, yc - 0.01, k not in (1, 4))
+    for sx, sy in ((415, 398), (545, 398), (417, 518), (543, 518)):
+        K.fastener(sx, sy, yc, 1.2)
+    K.raised(chamfered(446, 521, 68, 10, 2), yc, 0.03, 0.8, M["gun_dark"], name="foot_plate")
+    K.slots((450, 523, 60, 6), yc - 0.03, 10, upright=True)
+
+    # the two reinforced housings at the ends: the throttle's and the tank's wells, the lance's meter and power
+    for keys, x0, w in ((("slider", "fuel"), 12.0, 84.0), (("meter", "power_bar"), 878.0, 71.0)):
+        ye = K.proud(console_depth, x0, x0 + w, 0.22)
+        yf = K.raised(chamfered(x0, 368, w, 146, 8), ye, 0.14, 2.5, M["gun"], wells=[L[k] for k in keys], k=0.006,
+                      bevel=0.7, name="end")
+        for sy in (374.5, 507.5):
+            for t in (0.14, 0.5, 0.86):
+                K.fastener(x0 + w * t, sy, yf, 1.4)
+        # a strap across its head and its foot, and a hazard band under it
+        for sy in (364.5, 511.5):
+            K.raised(chamfered(x0 - 3, sy, w + 6, 4.5, 1.5), ye - 0.02, 0.2, 0.8, M["steel"], name="strap")
+        K.hazard((x0 + 4, 519.5, w - 8, 7.5), ye - 0.02, 9.0)
+
+    # the skirt along the foot of the dash
+    skirt = [(-6, 531.5), (398, 531.5), (406, 537.5), (554, 537.5), (562, 531.5), (966, 531.5), (966, 560), (-6, 560)]
+    ysk = K.raised(skirt, base + 0.01, 0.05, 1.2, M["steel_dark"], name="skirt")
+    for px in list(range(30, 390, 60)) + list(range(570, 960, 60)):
+        K.fastener(px, 536.5, ysk, 1.1)
+
+
+def console_room(common, L, vent, craft):
+    """The tug's redesigned cockpit from the seat, made for a set of places (places.COCKPIT_NEXT, its vent
+    bars and its craft bars): says how to render it."""
+    win = L["window"]
+    V = View(win[0] + win[2] / 2, win[1] + win[3] / 2)
+    K = Builder(V, console_materials(common))
+    far = 11.0
+    zb = console_canopy(K, win, far)
+    cols = dash(K, far, zb, console_depth, console_top, K.M["gun_dark"], K.M["uphol"], seams=False, roll=False,
+                lean=-0.2)
+    console_pad(K, cols)
+    console_instruments(K, L, vent, craft)
+    V.camera()
+    # the cabin's lamp in the brow, warm on the tops of things; the star through the glass; the instruments'
+    # glow from below, faint, so that the foot of the dash is the darker
+    B.world((60, 72, 100), 0.26)
+    B.lamp((0.0, 2.2, 3.1), 1300, (255, 226, 190), kind="AREA", size=2.2, rot=(R(38), 0, 0))
+    B.lamp((0.0, 0.6, -0.3), 650, (255, 236, 214), radius=1.0)
+    B.lamp(V.S(480, 20, 8.6), 70, (255, 214, 160), radius=0.3)
+    for side in (-1, 1):
+        B.lamp((side * 5.2, 9.2, 1.4), 170, (255, 226, 196), radius=0.5)
+    star_light(0.8, pal("glow", 28), way=(0.5, -1.0, -0.36))
+    mid = console_depth(0.0)
+    for px in (300, 660):
+        point(V, px, 456, mid - 0.8, 7.0, pal("signal", 11), 0.25)
+    point(V, 480, 362, mid - 0.6, 1.4, pal("signal", 10), 0.2)
+    return dict(width=1920, height=1080, samples=64, clear=True)
+
+
+def cockpit_next(common):
+    """The redesigned cockpit, made for the redesigned places."""
+    return console_room(common, places.COCKPIT_NEXT, places.VENT_BARS_NEXT, places.CRAFT_BARS_NEXT)
 
 
 # ---------------------------------------------------------------------------------------------

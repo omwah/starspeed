@@ -15,6 +15,9 @@ and which frame is a whole number worked out from the ship's attitude. Nothing i
 
 ## The files
 
+(The two gauges' files, `pictures/gauge_sheet.png` and `pictures/gauge.cuts.json`, are described under "The empty
+seat and the gauges" below.)
+
 - `pictures/compass_sheet.png`: 1024 x 320, 8 bits to a pixel on the shared palette, entry 0 clear. Its pixels are
   units of the 960 x 540 cockpit.
 - `pictures/compass.cuts.json`: every frame by name as `[x, y, width, height]` (`cuts`), with `frame` (`[64, 64]`),
@@ -33,6 +36,7 @@ The sheet is a grid of 64 x 64 cells, 16 to a row:
 | `elevation_0` to `elevation_8` | `4 + e`, 4 | the bead in the slot down the right of the bezel: 0 lowest, 4 level, 8 highest; clear but for the bead |
 | `strip` | at `[832, 256]`, 88 x 22 | a brass plate with a plain black well `[4, 2, 80, 18]` for words |
 | `strip_dim` | at `[832, 280]`, 88 x 22 | the same plate, dark |
+| `socket` | 15, 4 (at `[960, 256]`) | the dial's seat with no compass in it: a dark bezel round an empty housing; clear outside the disc |
 
 Every 64 x 64 frame is laid with its corner at the same place, so the dial's middle is 32 across and 32 down from
 that corner. A needle keeps inside the glass (25.5 units from the middle), so it never covers the bezel, the lamp or
@@ -121,8 +125,10 @@ tape. The picture has no seat sunk for them; `compass.py --sheet` shows the two 
 
 `tools/check_ledger_pictures.py --compass` (the test `long_ebb.compass_pictures`) reads the sheet and the cuts: the
 size, the palette, the entries, that each needle frame points where its number says and keeps inside the glass, that
-the frames astern and no others are red, that the bead climbs with its number and is level at place 4, and that the
-plate's well is plain black. `tools/compass.py . --check` says whether the two files are what the script writes.
+the frames astern and no others are red, that the bead climbs with its number and is level at place 4, that the
+plate's well is plain black, and that the empty seat is a whole disc with no lamp or gate in it.
+`tools/compass.py . --check` says whether the four files (the compass's two and the gauges' two) are what the script
+writes.
 
 ## What the engine does with them (the compass dial)
 
@@ -146,21 +152,27 @@ chart use), turned into the ship's frame by the camera of the fight:
 
 A compass in a flat original fight reads nothing: only the wide world has the whole-number camera the sums need.
 
-### Art still to make (the sheet has none of it)
+### The empty seat and the gauges
 
-- **The empty seat**, `socket`: a 64 x 64 frame, the dial's bezel with dark, empty glass and no ticks, no needle peg
-  and no lamp, the look of a socket with its instrument taken out. Cut it at `[960, 256]` of `compass_sheet.png`
-  (the cell after the plate's two; the sheet grows to 1088 wide there, or it can go on a row of its own: say so in
-  `compass.cuts.json` as `socket`, and set `SOCKET_ART_EXISTS = True` in `tools/layouts.py`). Until it exists the layout
-  leaves `socket` out and the engine lays the dim face in its place.
-- **The blank plate**: the same 88 x 22 plate as `strip_dim` but with no well, or the dark plate, shown under an empty
-  seat. The engine draws the dim plate with no words there, so `strip_dim` serves until the art says otherwise.
-- **The two gauge dials**, `tools/gauge_sheet.png`, a sheet of 36 x 36 frames in the shared palette (entry 0 clear;
-  pixels are units of the 960 x 540 cockpit), the same for both dials with two sheets (or one sheet used twice):
-  - 24 needle frames at cell `(k % 8, k / 8)` for k = 0..23 (rows 0 to 2, from `[0, 0]`), the needle sweeping 270
-    degrees from the lowest left (k = 0, reading 0) clockwise to the lowest right (k = 23, the full reading);
-  - the dial face lit at `[0, 108]` (row 3): bezel, ticks, a red zone for the last tenth;
+- **The empty seat**, `socket`: a 64 x 64 frame at `[960, 256]` of `compass_sheet.png` (the cell after the plate's
+  two), listed in `compass.cuts.json`: the bezel left dark on the dash and, inside it, the housing with its instrument
+  taken out (its wall, four lugs with empty threads, the plug and two leads cut short). No glass, no ticks, no peg,
+  no lamp. `tools/layouts.py` writes its cut into the layout as `socket` (`SOCKET_ART_EXISTS`), and the engine lays it
+  alone when no star compass is fitted and working.
+- **The plate under an empty seat** is `strip_dim` with no words: the engine has no other cut for it, and the dark
+  plate with an empty well reads as a label with nothing to say. No blank plate is drawn.
+- **The two gauge dials**, `pictures/gauge_sheet.png` (288 x 144, the shared palette, entry 0 clear, pixels units of
+  the 960 x 540 cockpit) with `pictures/gauge.cuts.json`, drawn by `tools/compass.py` in the compass's style (the same
+  brass bezel, dark glass, pale ticks and pale gold needle with a black line round it):
+  - 24 needle frames of 36 x 36 at cell `(k % 8, k / 8)` for k = 0..23 (rows 0 to 2, from `[0, 0]`), the needle
+    sweeping 270 degrees from the lowest left (k = 0, a reading of nothing) over the top to the lowest right (k = 23,
+    the full reading); a needle keeps inside the glass (13.4 units from the middle);
+  - the faces in row 3: `face_speed` at `[0, 108]`, with a red zone over the last tenth of the sweep and two chevrons
+    under the hub, and `face_integrity` at `[36, 108]`, with a red zone over the first fifth (few parts left working),
+    a green one over the last fifth and a bolted plate under the hub. Both dials turn the one run of needles;
   - the speed dial reads the tug's speed against 80 (20 a working cell, four cells), the integrity dial the number of
     working fitted parts against 28, the number of sockets of the tug; the needle frame is
     `(reading * 46 + full) / (2 * full)`.
-  The two dials sit at `gauge_speed` and `gauge_integrity` in `tools/places.py` (36 x 36 each).
+  The two dials sit at `gauge_speed` and `gauge_integrity` in `tools/places.py` (36 x 36 each), in round seats of the
+  dials' panel. `tools/check_ledger_pictures.py --compass` reads the gauges' sheet too: every needle is at its cell,
+  points where its number says and keeps inside the glass, and each face is a whole disc, clear round it.

@@ -15,7 +15,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
-    python3 tools/compass.py .                                 # pictures/compass_sheet.png, pictures/compass.cuts.json
+    python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -41,6 +41,11 @@ the size with the view and every place outlined and named. It knows the wells of
 (`places.COCKPIT_NEXT`, with `next`), which the room made for them is to pass. The live cockpit was made before this
 check and does not pass it: the tops and walls of its pods stand a little way into five of its wells (the message's,
 the hull bar's, the meter's, the slider's and the tank's), which `pictures.py` paints over.
+The redesigned console's room is the scene `cockpit_next` of `rooms.py` (built by `cockpit_art.py` from
+`places.COCKPIT_NEXT`); `pictures.py tools/build . cockpit_next` puts its render on the palette as
+`tools/build/cockpit_next.indexed.png`, to look at, and `silhouette.py tools/build/cockpit_next.flat.png <a png> next`
+holds its shapes against its places. The game's own picture stays the live cockpit's until the places are switched
+(`places.NEXT_IS_LIVE`).
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
@@ -437,7 +442,10 @@ averages them and puts them on the palette, with a black line round whatever lie
 left to chance and Blender is not needed, so two runs give the same bytes. The sheet (1024 x 320, in units of the
 960 x 540 cockpit) is a grid of 64 x 64 frames that are laid over each other at one place: 64 needles a 64th of a
 turn apart (pale gold, and red from more than a quarter turn off), the dial lit and dark, the needle stowed, the lamp
-at the top lit, the elevation bead at nine places, and a plate of 88 x 22 with a black well for words, lit and dark.
+at the top lit, the elevation bead at nine places, a plate of 88 x 22 with a black well for words, lit and dark,
+and the dial's empty seat, shown when no compass is fitted. The same script draws the two gauges' sheet
+(`pictures/gauge_sheet.png`, 288 x 144, with `pictures/gauge.cuts.json`): 24 needles of 36 x 36 that sweep three
+quarters of a turn, and a face for the speed and one for the working parts, in the compass's style.
 [compass.md](compass.md) gives the cuts, which frame is shown for which bearing and elevation, the order they are
 laid in and the entries they name. The cockpit does not draw it yet.
 

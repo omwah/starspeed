@@ -350,7 +350,11 @@
     "colour": 14,
     "dim_colour": 8,
     "idle": "NO COURSE"
-   }
+   },
+   "socket": [
+    960,
+    256
+   ]
   },
   {
    "kind": "gauge",
@@ -398,7 +402,7 @@
     ]
    },
    "face": [
-    0,
+    36,
     108
    ],
    "source": "integrity",

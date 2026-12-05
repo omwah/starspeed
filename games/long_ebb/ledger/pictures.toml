@@ -335,7 +335,7 @@ path = "pictures/compass_sheet.png"
 generator = "tools/compass.py"
 command = "python3 tools/compass.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "ad4b66cba4f472d781d07553078398f3bc9d9036f7cf0b39e9f7fc7238818b7a"
+sha256 = "6a423ed03b6b5b44f05f1e0ee46f9b451679d27644ad728778298b4a2d2941c7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -343,7 +343,23 @@ path = "pictures/compass.cuts.json"
 generator = "tools/compass.py"
 command = "python3 tools/compass.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "608c5e08a999f8e5c4322640be7b77aef94e6d0247ac3cb8d54490d25952109b"
+sha256 = "64ee44b5d84a806da3d9d6d67f9c59d480935e972cba952e96a15f2949752612"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/gauge_sheet.png"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "3210856ba0d4049568584618d7ca47736d0fa9b3702ddb65b679084253faebbb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/gauge.cuts.json"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "69f6bdf6022bf59cef9ace71ca0ddc0ed582d44ad1a2c81248f417631927289d"
 licence = "CC0-1.0"
 
 [[file]]

@@ -1,8 +1,11 @@
-"""Draws the star compass of the tug's cockpit: a round dial whose needle points at the system chosen
-on the chart, as a sheet of frames to lay over each other, and the plate its words are written on.
+"""Draws the dials of the tug's cockpit. The star compass: a round dial whose needle points at the
+system chosen on the chart, as a sheet of frames to lay over each other, the plate its words are
+written on, and the empty seat shown when no compass is fitted. The two gauges (the speed and the
+working parts): a smaller dial in the compass's style, a needle that sweeps three quarters of a
+turn, and a face for each.
 
-    compass.py <game dir>                 # pictures/compass_sheet.png, pictures/compass.cuts.json
-    compass.py <game dir> --check         # exits 1 if the two files are not what this would write
+    compass.py <game dir>                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
+    compass.py <game dir> --check         # exits 1 if the four files are not what this would write
     compass.py <game dir> --sheet <png>   # a contact sheet of every frame and state, to look at
 
 Everything is drawn here, from shapes and the palette alone (no renders, no chance: two runs give
@@ -63,9 +66,10 @@ class Canvas:
     """A frame being drawn: colour and cover for every sample, with where each sample is from the
     middle (dx, dy), how far (r) and at what angle clockwise from straight up (degrees, -180 to 180)."""
 
-    def __init__(self):
-        n = FRAME * FINE
-        at = (np.arange(n, dtype=np.float32) + 0.5) / FINE - MIDDLE
+    def __init__(self, frame=FRAME):
+        self.frame = frame
+        n = frame * FINE
+        at = (np.arange(n, dtype=np.float32) + 0.5) / FINE - frame / 2.0
         self.dx, self.dy = np.meshgrid(at, at)
         self.r = np.hypot(self.dx, self.dy)
         self.angle = np.degrees(np.arctan2(self.dx, -self.dy))
@@ -92,7 +96,7 @@ class Canvas:
     def entries(self, dither=0.0, outline=False):
         """The frame as palette entries: averaged, put on the palette, clear where less than half
         covered, and (for what lies over the face) with a black line round it."""
-        n = FRAME
+        n = self.frame
         rgb = self.rgb.reshape(n, FINE, n, FINE, 3).mean(axis=(1, 3))
         cover = self.cover.reshape(n, FINE, n, FINE).mean(axis=(1, 3))
         solid = cover >= 0.5
@@ -197,6 +201,146 @@ def bead(place):
     return c.entries()
 
 
+def bezel(c, outer, inner, low, span, gloss=0.0):
+    """Paints a rounded brass band between two radii, lit from the lamp: the `glow` ramp from `low` up
+    by `span`."""
+    band = (c.r > inner) & (c.r <= outer)
+    across = np.clip((c.r - (outer + inner) / 2) / ((outer - inner) / 2), -1, 1)
+    safe = np.maximum(c.r, 1e-3)
+    nx, ny, nz = across * c.dx / safe * 0.9, across * c.dy / safe * 0.9, np.sqrt(1 - 0.81 * across * across)
+    light = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, 1)
+    c.paint(band, shade("glow", low + span * light + np.clip(light - 0.86, 0, 1) * gloss))
+    return safe
+
+
+def socket():
+    """The compass's seat with no compass in it: the bezel left dark on the dash, and inside it the empty
+    housing, its wall lit where the lamp reaches in, the four lugs the instrument was bolted to, the plug
+    that fed it and two leads cut short. No glass, no ticks, no needle, no lamp."""
+    c = Canvas()
+    c.paint(c.r <= OUTER + 0.6, shade("grey", 0))
+    safe = bezel(c, OUTER, BEZEL_IN, 3, 7)
+    c.paint((c.r > BEZEL_IN) & (c.r <= BEZEL_IN + 0.9), shade("glow", 2))
+    # the housing's wall, seen inside the bezel: lit on the side away from the lamp
+    inside = c.r <= BEZEL_IN
+    faces = np.clip(-(c.dx * LIGHT[0] + c.dy * LIGHT[1]) / safe, 0, 1)
+    c.paint(inside & (c.r > 20.5), shade("grey", 1.2 + 4.5 * faces))
+    c.paint(inside & (c.r > 20.5) & (c.r <= 21.3), shade("grey", 0))
+    # its floor, the lugs and their empty threads, the plug and its pins
+    c.paint(c.r <= 20.5, shade("grey", 1.4 - 0.9 * np.clip((c.dx * LIGHT[0] + c.dy * LIGHT[1]) / 20.5, 0, 1)))
+    for degrees in (45.0, 135.0, 225.0, 315.0):
+        c.paint(c.disc(15.2, degrees, 3.3), shade("grey", 5))
+        c.paint(c.disc(15.2, degrees, 2.4), shade("grey", 7))
+        c.paint(c.disc(15.2, degrees, 1.3), shade("grey", 0))
+    c.paint((np.abs(c.dx) <= 7.5) & (np.abs(c.dy) <= 5.2), shade("grey", 0))
+    plug = (np.abs(c.dx) <= 6.5) & (np.abs(c.dy) <= 4.2)
+    c.paint(plug, shade("steel", 4))
+    c.paint(plug & (c.dy < -3.2), shade("steel", 7))
+    for k in range(4):
+        c.paint((np.abs(c.dx - (-4.5 + 3 * k)) <= 0.75) & (np.abs(c.dy) <= 1.8), shade("glow", 14))
+    for side, col, step in ((-1.0, "stop", 3), (1.0, "ice", 6)):
+        u, v = c.along(180.0 + side * 28.0)
+        c.paint((u >= 5.5) & (u <= 13.0) & (np.abs(v + side) <= 0.7), shade(col, step))
+    return c.entries(dither=0.02)
+
+
+# The gauges: frames of 36 x 36, a needle of 24 places over 270 degrees (the first lowest on the left), and a
+# face for each of the two dials.
+GAUGE = 36
+GAUGE_NEEDLES, GAUGE_COLUMNS, GAUGE_SWEEP = 24, 8, 270.0
+GAUGE_SHEET = (GAUGE_COLUMNS * GAUGE, 4 * GAUGE)
+GAUGE_OUTER, GAUGE_GLASS, GAUGE_REACH = 17.3, 13.4, 11.6
+GAUGE_FACES = ("speed", "integrity")
+
+
+def gauge_angle(k):
+    """Where needle frame k points, in degrees clockwise from straight up."""
+    return -GAUGE_SWEEP / 2 + GAUGE_SWEEP * k / (GAUGE_NEEDLES - 1)
+
+
+def gauge_face(kind):
+    """A gauge's face, lit, in the compass's style: a brass bezel round dark glass, ticks round three
+    quarters of it, and its mark under the hub. `speed` has a red zone over its last tenth (the drive at
+    its limit) and two chevrons; `integrity` has a red zone over its first fifth (few parts left working),
+    a green one over its last, and a plate with a bolt."""
+    c = Canvas(GAUGE)
+    c.paint(c.r <= GAUGE_OUTER + 0.5, shade("grey", 0))
+    safe = bezel(c, GAUGE_OUTER, GAUGE_GLASS, 9, 15, 30)
+    c.paint((c.r > GAUGE_GLASS) & (c.r <= GAUGE_GLASS + 0.7), shade("glow", 6))
+    glass = c.r <= GAUGE_GLASS
+    shadow = np.clip((c.r - 8) / 5.4, 0, 1) * np.clip((c.dx * LIGHT[0] + c.dy * LIGHT[1]) / safe, 0, 1)
+    c.paint(glass, shade("steel", 2.6 - 1.2 * c.r / GAUGE_GLASS - 1.4 * shadow))
+    rim = glass & (c.r > 11.0) & (c.r <= 12.7)
+    low, high = -GAUGE_SWEEP / 2, GAUGE_SWEEP / 2
+    if kind == "speed":
+        c.paint(rim & (c.angle >= high - 0.1 * GAUGE_SWEEP) & (c.angle <= high), shade("stop", 4))
+    else:
+        c.paint(rim & (c.angle >= low) & (c.angle <= low + 0.2 * GAUGE_SWEEP), shade("stop", 4))
+        c.paint(rim & (c.angle >= high - 0.2 * GAUGE_SWEEP) & (c.angle <= high), shade("go", 4))
+    for k in range(11):
+        u, v = c.along(low + GAUGE_SWEEP * k / 10)
+        major = k % 5 == 0
+        c.paint(glass & (u >= (8.6 if major else 9.8)) & (u <= 12.7) & (np.abs(v) <= (0.75 if major else 0.5)),
+                shade("ice", 14 if major else 10))
+    if kind == "speed":
+        for dy in (7.0, 10.0):
+            c.paint(glass & (np.abs(np.abs(c.dx) - (c.dy - dy) - 1.6) <= 0.62) & (np.abs(c.dx) <= 3.0),
+                    shade("ice", 12))
+    else:
+        c.paint(glass & (np.abs(c.dx) <= 3.2) & (np.abs(c.dy - 8.0) <= 2.4), shade("ice", 11))
+        c.paint(glass & (np.abs(c.dx) <= 2.2) & (np.abs(c.dy - 8.0) <= 1.4), shade("steel", 3))
+        c.paint(glass & (np.hypot(c.dx, c.dy - 8.0) <= 0.8), shade("ice", 13))
+    c.paint(glass & (c.r > 7.6) & (c.r <= 10.2) & (c.angle > -70) & (c.angle < -30), shade("ice", 10), 0.25)
+    return c.entries(dither=0.02)
+
+
+def gauge_needle(degrees):
+    """A gauge's needle and hub: pale gold, with the black line round it."""
+    c = Canvas(GAUGE)
+    u, v = c.along(degrees)
+    blade = (u >= 1.5) & (u <= GAUGE_REACH) & (np.abs(v) <= np.maximum(1.75 * (GAUGE_REACH - u) / 10.0, 0.55))
+    tail = (u >= -4.0) & (u < 1.5) & (np.abs(v) <= 1.1)
+    s, co = math.sin(math.radians(degrees)), math.cos(math.radians(degrees))
+    faces_lamp = (co * LIGHT[0] + s * LIGHT[1]) * np.where(v >= 0, 1.0, -1.0) > 0
+    c.paint((blade | tail) & faces_lamp, shade("glow", 31))
+    c.paint((blade | tail) & ~faces_lamp, shade("glow", 22))
+    c.paint(c.r <= 2.2, shade("glow", 21))
+    c.paint(np.hypot(c.dx + 0.5, c.dy + 0.5) <= 0.9, shade("glow", 28))
+    return c.entries(outline=True)
+
+
+def build_gauges():
+    """The gauges' sheet and the record of its cuts."""
+    sheet = np.zeros((GAUGE_SHEET[1], GAUGE_SHEET[0]), dtype=np.uint8)
+    cuts = {}
+    for k in range(GAUGE_NEEDLES):
+        x, y = (k % GAUGE_COLUMNS) * GAUGE, (k // GAUGE_COLUMNS) * GAUGE
+        sheet[y:y + GAUGE, x:x + GAUGE] = gauge_needle(gauge_angle(k))
+        cuts["needle_%d" % k] = [x, y, GAUGE, GAUGE]
+    row = (GAUGE_NEEDLES // GAUGE_COLUMNS) * GAUGE
+    for at, kind in enumerate(GAUGE_FACES):
+        sheet[row:row + GAUGE, at * GAUGE:(at + 1) * GAUGE] = gauge_face(kind)
+        cuts["face_" + kind] = [at * GAUGE, row, GAUGE, GAUGE]
+    record = {
+        "about": "The gauges' frames in pictures/gauge_sheet.png: cuts are [x, y, width, height] in the sheet's "
+                 "pixels, which are units of a 960 x 540 screen. tools/compass.md says how a needle is chosen.",
+        "sheet": "gauge_sheet", "size": list(GAUGE_SHEET), "frame": [GAUGE, GAUGE],
+        "needles": GAUGE_NEEDLES, "columns": GAUGE_COLUMNS, "sweep": GAUGE_SWEEP,
+        "entries": sorted(int(v) for v in np.unique(sheet)), "cuts": cuts,
+    }
+    return sheet, record
+
+
+def gauge_dial(gauges, cuts, kind, k):
+    """A gauge as the game lays it: its face, then needle k."""
+    def cut(name):
+        x, y, w, h = cuts[name]
+        return gauges[y:y + h, x:x + w]
+    out = cut("face_" + kind).copy()
+    over(out, cut("needle_%d" % k))
+    return out
+
+
 def strip(lit):
     """The plate for the compass's words: a brass rim round a plain black well."""
     w, h = STRIP
@@ -240,6 +384,7 @@ def build():
         put("elevation_%d" % e, 4 + e, 4, bead(e))
     put("strip", 13, 4, strip(True))
     put("strip_dim", 13, 4, strip(False), dy=STRIP[1] + 2)
+    put("socket", 15, 4, socket())
     used = sorted(int(v) for v in np.unique(sheet))
     record = {
         "about": "The star compass's frames in pictures/compass_sheet.png: cuts are [x, y, width, height] in the "
@@ -276,10 +421,13 @@ def dial(sheet, cuts, needle_name, lit=True, lamp=False, elevation=None):
     return out
 
 
-def contact_sheet(game, sheet, record, path):
-    """Every needle frame on the lit face at three times its size, the states, the frames at their
-    own size on the dash's paint, and the dial and the plate laid on the cockpit's picture."""
+def contact_sheet(game, sheet, record, gauges, gauge_record, path):
+    """Every needle frame on the lit face at three times its size, the states (the empty seat first), the
+    two gauges at every place of their needle, the frames at their own size on the dash's paint, and, once
+    the cockpit's picture is the redesigned one, the dials laid on it where places.py puts them: with a
+    place chosen, and with no compass fitted."""
     from PIL import Image
+    import places
     cuts = record["cuts"]
     pad, big = 4, 3
     cell = FRAME + pad
@@ -291,7 +439,9 @@ def contact_sheet(game, sheet, record, path):
         over(top, dial(sheet, cuts, "needle_%d" % k, lamp=k == 0, elevation=ELEVATIONS // 2),
              pad + (k % COLUMNS) * cell, pad + (k // COLUMNS) * cell)
     y = pad + (NEEDLES // COLUMNS) * cell
-    states = [dial(sheet, cuts, "needle_stowed", lit=False), dial(sheet, cuts, "needle_0", lamp=True, elevation=4)]
+    x0, y0, w, h = cuts["socket"]
+    states = [sheet[y0:y0 + h, x0:x0 + w], dial(sheet, cuts, "needle_stowed", lit=False),
+              dial(sheet, cuts, "needle_0", lamp=True, elevation=4)]
     states += [dial(sheet, cuts, "needle_%d" % (5 + 6 * e), elevation=e) for e in range(ELEVATIONS)]
     for i, d in enumerate(states):
         over(top, d, pad + i * cell, y)
@@ -306,13 +456,34 @@ def contact_sheet(game, sheet, record, path):
     for i, d in enumerate(states):
         if pad + (32 + i) * cell + FRAME <= width:
             over(small, d, pad + (32 + i) * cell, pad)
-    cockpit = Q.read_indexed(os.path.join(game, "pictures", "cockpit.png")).copy()
-    over(cockpit, dial(sheet, cuts, "needle_9", elevation=6), 789, 382)
-    x0, y0, w, h = cuts["strip"]
-    over(cockpit, sheet[y0:y0 + h, x0:x0 + w], 777, 448)
-    mock = np.repeat(np.repeat(cockpit[340:540, 480:960], 2, 0), 2, 1)
-    mock = np.pad(mock, ((0, 0), (0, max(0, width - mock.shape[1]))), constant_values=ground)[:, :width]
-    whole = np.concatenate([top, small, mock], axis=0)
+    # the gauges: every needle on each face, at three times their size and at their own
+    gcuts = gauge_record["cuts"]
+    gcell = GAUGE + pad
+    gtop = np.full((len(GAUGE_FACES) * gcell + pad, width // big), ground, dtype=np.uint8)
+    for row, kind in enumerate(GAUGE_FACES):
+        for k in range(GAUGE_NEEDLES):
+            over(gtop, gauge_dial(gauges, gcuts, kind, k), pad + k * gcell, pad + row * gcell)
+    gbig = np.repeat(np.repeat(gtop, big, 0), big, 1)
+    gsmall = np.pad(gtop, ((0, 0), (0, width - gtop.shape[1])), constant_values=ground)
+    parts = [top, gbig, small, gsmall]
+    if places.NEXT_IS_LIVE:
+        L = places.COCKPIT
+        cockpit = Q.read_indexed(os.path.join(game, "pictures", "cockpit.png"))
+
+        def panel(fitted):
+            c = cockpit.copy()
+            x0, y0, w, h = cuts["socket"]
+            over(c, dial(sheet, cuts, "needle_9", elevation=6) if fitted else sheet[y0:y0 + h, x0:x0 + w],
+                 *L["compass"][:2])
+            x0, y0, w, h = cuts["strip" if fitted else "strip_dim"]
+            over(c, sheet[y0:y0 + h, x0:x0 + w], *L["compass_plate"][:2])
+            over(c, gauge_dial(gauges, gcuts, "speed", 17 if fitted else 0), *L["gauge_speed"][:2])
+            over(c, gauge_dial(gauges, gcuts, "integrity", 21 if fitted else 6), *L["gauge_integrity"][:2])
+            return np.repeat(np.repeat(c[366:540, 0:260], 3, 0), 3, 1)
+
+        mock = np.concatenate([panel(True), panel(False)], axis=1)
+        parts.append(np.pad(mock, ((0, 0), (0, max(0, width - mock.shape[1]))), constant_values=ground)[:, :width])
+    whole = np.concatenate(parts, axis=0)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     Image.fromarray(Q.to_rgb(whole, P)).save(path)
 
@@ -320,20 +491,27 @@ def contact_sheet(game, sheet, record, path):
 def main():
     game = sys.argv[1]
     sheet, record = build()
-    picture = os.path.join(game, "pictures", "compass_sheet.png")
-    cuts = os.path.join(game, "pictures", "compass.cuts.json")
+    gauges, gauge_record = build_gauges()
+    made = (("compass_sheet.png", "compass.cuts.json", sheet, record),
+            ("gauge_sheet.png", "gauge.cuts.json", gauges, gauge_record))
     if "--sheet" in sys.argv:
-        contact_sheet(game, sheet, record, sys.argv[sys.argv.index("--sheet") + 1])
+        contact_sheet(game, sheet, record, gauges, gauge_record, sys.argv[sys.argv.index("--sheet") + 1])
         return
     if "--check" in sys.argv:
-        ok = os.path.isfile(picture) and os.path.isfile(cuts) and np.array_equal(Q.read_indexed(picture), sheet)
-        with open(cuts) as f:
-            ok = ok and f.read() == record_text(record)
-        print("the compass's sheet and cuts are %s" % ("as written" if ok else "not what compass.py writes"))
+        ok = True
+        for picture, cuts, entries, rec in made:
+            picture, cuts = os.path.join(game, "pictures", picture), os.path.join(game, "pictures", cuts)
+            ok = (ok and os.path.isfile(picture) and os.path.isfile(cuts) and
+                  np.array_equal(Q.read_indexed(picture), entries))
+            if ok:
+                with open(cuts) as f:
+                    ok = f.read() == record_text(rec)
+        print("the dials' sheets and cuts are %s" % ("as written" if ok else "not what compass.py writes"))
         sys.exit(0 if ok else 1)
-    Q.write_indexed(picture, sheet, P)
-    with open(cuts, "w", newline="\n") as f:
-        f.write(record_text(record))
+    for picture, cuts, entries, rec in made:
+        Q.write_indexed(os.path.join(game, "pictures", picture), entries, P)
+        with open(os.path.join(game, "pictures", cuts), "w", newline="\n") as f:
+            f.write(record_text(rec))
 
 
 if __name__ == "__main__":

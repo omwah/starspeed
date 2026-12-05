@@ -491,13 +491,10 @@ def panel_bars(upright_power=None, vent=None, craft=None):
     return out
 
 
-# The dials of the redesigned console (see compass.md and dials.md for their pictures). The compass dial and its
-# plate are cut from compass_sheet.png as compass.cuts.json says; its empty seat is the cell at SOCKET_CUT, which the
-# sheet does not draw yet (until it does the dim face stands in for it). The two gauge dials are cut from
-# gauge_sheet.png, which is not drawn yet either.
-SOCKET_CUT = [960, 256]
-SOCKET_ART_EXISTS = False
-GAUGE_FRAME, GAUGE_NEEDLES, GAUGE_COLUMNS = (36, 36), 24, 8
+# The dials of the redesigned console (see compass.md for their pictures, which tools/compass.py draws). The compass
+# dial, its plate and its empty seat (`socket`) are cut from compass_sheet.png as compass.cuts.json says; the two
+# gauge dials from gauge_sheet.png as gauge.cuts.json says: one run of needles, and a face for each dial.
+SOCKET_ART_EXISTS = True
 
 
 def dial_sockets():
@@ -522,12 +519,14 @@ def panel_dials(c):
                   "colour": TEXT, "dim_colour": 8, "idle": "NO COURSE"},
     }
     if SOCKET_ART_EXISTS:
-        compass["socket"] = SOCKET_CUT
+        compass["socket"] = cut["socket"][:2]
     out = [compass]
+    gauges = json.load(open(os.path.join(ROOT, "pictures", "gauge.cuts.json")))
     for key, source, full in (("gauge_speed", "speed", FULL_POWER), ("gauge_integrity", "integrity", dial_sockets())):
-        out.append({"kind": "gauge", "at": c[key][:2], "picture": "gauge_sheet", "frame": list(GAUGE_FRAME),
-                    "needles": {"count": GAUGE_NEEDLES, "columns": GAUGE_COLUMNS, "cut": [0, 0]},
-                    "face": [0, GAUGE_FRAME[1] * (GAUGE_NEEDLES // GAUGE_COLUMNS)], "source": source, "full": full})
+        out.append({"kind": "gauge", "at": c[key][:2], "picture": gauges["sheet"], "frame": gauges["frame"],
+                    "needles": {"count": gauges["needles"], "columns": gauges["columns"],
+                                "cut": gauges["cuts"]["needle_0"][:2]},
+                    "face": gauges["cuts"]["face_" + source][:2], "source": source, "full": full})
     return out
 
 

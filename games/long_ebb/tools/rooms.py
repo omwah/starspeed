@@ -70,6 +70,11 @@ def cockpit():
     return cockpit_art.cockpit(common_mats())
 
 
+def cockpit_next():
+    """The tug's redesigned cockpit, made for places.COCKPIT_NEXT: built in cockpit_art.py."""
+    return cockpit_art.cockpit_next(common_mats())
+
+
 def hornet_panel():
     """The launched craft's panel from its seat: built in cockpit_art.py."""
     return cockpit_art.hornet_panel(common_mats())
@@ -158,7 +163,7 @@ def chart_table():
     return table.relief(B, pal, common_mats(), rivets)
 
 
-SCENES = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
+SCENES = {"cockpit": cockpit, "cockpit_next": cockpit_next, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
           "frame": frame, "chart_table": chart_table}
 
 try:

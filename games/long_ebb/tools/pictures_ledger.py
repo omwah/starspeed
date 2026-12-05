@@ -49,8 +49,8 @@ def entries():
     for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
         out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
     out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))
-    # the star compass: drawn, not rendered, so it has no seed
-    for n in ("compass_sheet.png", "compass.cuts.json"):
+    # the star compass and the two gauges: drawn, not rendered, so they have no seed
+    for n in ("compass_sheet.png", "compass.cuts.json", "gauge_sheet.png", "gauge.cuts.json"):
         out.append(("pictures/" + n, "tools/compass.py", "python3 tools/compass.py .", ["tools/quantise.py", "tools/palette.json"], None))
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         for n in (terrain, speaker):
