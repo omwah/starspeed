@@ -153,7 +153,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     auto first =
         make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
              screens::axes_of_model(direction, place.axis), place.turned, place.turn_seconds);
-    first.mass = bodies.world_mass;
+    first.mass = place.world_mass >= 0 ? place.world_mass : bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
         first.light = screens::world_direction(direction, place.light);
@@ -187,7 +187,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                          placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
                          screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
                          look.sun.turn_seconds);
-        body.mass = bodies.sun_mass;
+        body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
         out.items.push_back(body);
     }
 }

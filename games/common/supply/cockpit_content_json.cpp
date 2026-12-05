@@ -256,7 +256,9 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
         std::string plain;
         if (!r.plain_name(json(name), plain, where))
             return false;
-        if (!r.keys(body, {"model", "still", "sun", "axis", "light", "turn_seconds", "turned"},
+        if (!r.keys(body,
+                    {"model", "still", "sun", "axis", "light", "turn_seconds", "turned", "world_mass",
+                     "sun_mass"},
                     where))
             return false;
         cockpit_content::scenery_look::models_look::place place;
@@ -304,6 +306,15 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
             if (!r.whole(*a, 0, 65535, n, where + " 'turned'"))
                 return false;
             place.turned = static_cast<int>(n);
+        }
+        for (const auto& [key, to] : {std::pair{"world_mass", &place.world_mass},
+                                      std::pair{"sun_mass", &place.sun_mass}}) {
+            const auto* a = list_at(body, key);
+            if (!a)
+                continue;
+            if (!r.whole(*a, 0, 2147483647, n, where + " '" + key + "'"))
+                return false;
+            *to = static_cast<std::int32_t>(n);
         }
         // (A system is named in lower case: a name in capitals is read as that name.)
         if (!models.places.emplace(lower_case(name), std::move(place)).second)

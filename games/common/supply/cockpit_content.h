@@ -69,6 +69,9 @@ struct cockpit_content {
                 std::array<int, 3> light{0, 0, 1};
                 bool lit_from_eye = true;
                 int turn_seconds = 0, turned = 0;
+                /// What the place's world and sun weigh for the fight's gravity, mass units; -1:
+                /// what `bodies` gives (the same for every system).
+                std::int32_t world_mass = -1, sun_mass = -1;
             };
             bool present = false;
             std::string set;

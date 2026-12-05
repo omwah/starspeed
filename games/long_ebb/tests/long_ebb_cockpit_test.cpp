@@ -2691,6 +2691,24 @@ TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her
     EXPECT_EQ(differing_pixels(behind, none, window), 0) << "the ship behind her is hidden";
 }
 
+TEST(long_ebb_cockpit, a_place_that_gives_its_own_masses_has_them_and_the_others_have_the_shared_ones) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_place_masses", bodies::space, [](json& record) {
+        record.at("scenery") = json_of("content/cockpit.json").at("scenery");
+        auto& harbour = record.at("scenery").at("models").at("places").at("harbour");
+        harbour["world_mass"] = 777000;
+        harbour["sun_mass"] = 888000000;
+    });
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit = open_cockpit(game, "harbour");
+    ASSERT_NE(cockpit, nullptr);
+    const auto bodies_of = scenery_of(*cockpit);
+    ASSERT_EQ(bodies_of.size(), 3u) << "(the world, the ark and the sun)";
+    EXPECT_EQ(bodies_of[0]->mass, 777000) << "(the world: the place's own)";
+    EXPECT_EQ(bodies_of[1]->mass, 400000) << "(the ark's own, as it was)";
+    EXPECT_EQ(bodies_of[2]->mass, 888000000) << "(the sun: the place's own)";
+}
+
 TEST(long_ebb_cockpit, harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine_units_a_second) {
     SKIP_WITHOUT_LARGE_FILES();
     // (The pack's own scenery record, as it is shipped, masses and all.)

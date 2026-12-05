@@ -659,3 +659,30 @@ TEST(scenery_models, the_masses_of_the_bodies_for_gravity_are_read_and_kept_in_r
     EXPECT_FALSE(
         with(R"({"world_distance": 1, "sun_distance": 1})", R"(, "body_mass": 2147483648)"));
 }
+
+TEST(scenery_models, a_place_may_give_its_own_masses_of_world_and_sun_for_gravity) {
+    const auto with = [](const std::string& place) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "world": {"body_radius": 5000},
+                "sun": {"folder": "t", "body_radius": 1700, "offset_degrees": 25},
+                "models": {"set": "b", "places": {"a": {"model": "m")" +
+                place + R"(}, "b": {"model": "m"}}},
+                "bodies": {"world_distance": 25000, "sun_distance": 1000000,
+                           "world_mass": 5000000, "sun_mass": 2000000000}}})",
+            "content/cockpit.json");
+    };
+    const auto read = with(R"(, "world_mass": 7000000, "sun_mass": 0)");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& places = read->scenery.models.places;
+    EXPECT_EQ(places.at("a").world_mass, 7000000);
+    EXPECT_EQ(places.at("a").sun_mass, 0) << "(0 is a sun that pulls nothing)";
+    EXPECT_EQ(places.at("b").world_mass, -1) << "(left out: the shared mass)";
+    EXPECT_EQ(places.at("b").sun_mass, -1);
+    EXPECT_TRUE(with(R"(, "world_mass": 2147483647)"));
+    for (const char* bad : {R"(, "world_mass": 2147483648)", R"(, "world_mass": -1)",
+                            R"(, "sun_mass": 2147483648)", R"(, "sun_mass": 1.5)"})
+        EXPECT_FALSE(with(bad)) << bad;
+}

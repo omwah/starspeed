@@ -404,6 +404,18 @@
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 65535
+                                            },
+                                            "world_mass": {
+                                                "description": "What this place's world weighs for the fight's gravity (mass units; 0: it pulls nothing). Left out: bodies.world_mass.",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 2147483647
+                                            },
+                                            "sun_mass": {
+                                                "description": "What this place's sun weighs for the fight's gravity (mass units; 0: it pulls nothing). Left out: bodies.sun_mass.",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 2147483647
                                             }
                                         }
                                     }
@@ -493,6 +505,12 @@
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 65535
+                                            },
+                                            "body_mass": {
+                                                "description": "What this body weighs for the fight's gravity (mass units; 0: it pulls nothing).",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 2147483647
                                             }
                                         }
                                     }
@@ -518,6 +536,18 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 4000000
+                                },
+                                "world_mass": {
+                                    "description": "What the world weighs for the fight's gravity (mass units; 0 or left out: it pulls nothing); a place of models may give its own.",
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
+                                },
+                                "sun_mass": {
+                                    "description": "What the sun weighs for the fight's gravity (mass units; 0 or left out: it pulls nothing); a place of models may give its own.",
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
                                 }
                             }
                         }
