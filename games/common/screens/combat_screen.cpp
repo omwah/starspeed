@@ -1251,6 +1251,10 @@ screen_action combat_screen::step(screen_context& ctx) {
         const int before = frames_;
         throttle_.target = static_cast<std::int16_t>(
             std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
+        // (The drive is not the engines: in a fight with thrust its top speed goes with it, or the
+        // engines would hold the ship to theirs and the stars' streaks would shorten past it.)
+        if (sim_->wide() && sim_->wide()->world_ref().numbers().thrust_accel > 0)
+            sim_->set_top_speed(0, std::max<std::int32_t>(sim_->at(0).top_speed, throttle_.target));
         sim_->set_speed(0, throttle_.target);
         run_clock(ctx);
         drive_left_ -= frames_ - before;
