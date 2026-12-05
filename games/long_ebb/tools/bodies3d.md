@@ -3,8 +3,15 @@
 The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
 `tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
 the system's sun: what the game can draw today, fifteen models (a world and a sun for each system) and the pack's
-data for them, and what the game would have to do. **Nothing here is drawn by the game yet.** The discs stay,
-`content/cockpit.json` is as it was, and the set `bodies` and the file `tools/scenery_next.json` are read by nothing.
+data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
+key `scenery.models` of `content/cockpit.json` (written out in `tools/scenery_next.json`, which is the staged form)
+makes the cockpit and a flown craft's view draw each system's world and sun as these meshes in place of the discs,
+at the discs' places and sizes (stage 1 below, with no change to a painter or a shader; `tests/unit/
+scenery_models_test.cpp` and the `long_ebb_cockpit` tests of the bodies). The live `content/cockpit.json` does not
+have the key, so the discs stay: the models are flat shaded with one light and no colour runs (stage 2), and beside
+the discs' pictures (night sides, lamps, coronas) they look plainer. Setting `EBB_COCKPIT_SHOTS` to a folder when
+running the cockpit tests writes the arrivals of all seven systems, `bodies_<place>_rest_discs.png` beside
+`bodies_<place>_rest_models.png` (and `_middle_` for the way in).
 A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
 is in `tools/bodies_pair.md`.
 
@@ -329,13 +336,22 @@ The ships have no `extras` and are drawn as they are.
 
 ## Not verified
 
-- No model has been drawn by the game. The table under "What the game can draw today" is read from the code and
-  from the unit tests named in it; the half focal length is held by a test, the oval (the 0.75) was run and is
-  fixed (see its row above), and the far limit is read from `place_mesh` and was not run.
-- The game's glTF reader (`decode_gltf`) was run on the nine files there were before in a program made for the
-  purpose and not kept. It has not been run on the ten that are new or changed since (the ark, Slag's world,
-  Shepherd's tails and the seven suns; the other five files are the ones it read); `check_models.py` (the validator
-  and trimesh) reads all fifteen. The set's list was not read by the game, nor a mesh made or drawn from the files.
+- The models were drawn by the game's software painter in the cockpit tests (all seven arrivals, a ship in front,
+  the window's edge, the fade, the turn); the GPU painter was not run on them, and with a GPU the far limit
+  (65,538 units: a body is placed at most 41,600 off at 832 of focal and 2 pixels, and given up to its disc beyond
+  65,535) was read from `place_mesh` and not run.
+- The game's glTF reader (`decode_gltf`) now reads all fifteen files (`long_ebb_cockpit.the_packs_fifteen_bodies...`),
+  the pack's content source reads the set whole, and each file is under 2,000 triangles, within the list's radius,
+  and has normals; `check_models.py` (the validator and trimesh) reads them too.
 - The files were built on one machine only.
-- The turn times, the axes and the lights are first choices, made to match the pictures; none has been seen moving.
+- The turn times, the axes and the lights are first choices, made to match the pictures; they were seen move only
+  as pixel counts of a software picture (a turning world's picture differs after thousands of ticks, the ark's does
+  not), not looked at in motion.
+- The model of a body sits at the disc's circle's middle: Shepherd's comet has its head left of that in the disc's
+  picture, so its model's head is some 9 units right of the disc's. Where a world has rings, tails or lamps the
+  model's body is 0.8 to 0.95 of the disc's width in the tests (a ball's is the same to a pixel).
+- Where two bodies overlap, the world's pass is drawn over the sun's and a fade that clears the world's pixels
+  clears the sun's there too (they do not overlap at the pack's offsets).
+- Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
+  one light and the unlit side 35 % of it.
 - The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`.

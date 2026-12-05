@@ -179,7 +179,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
     present::paint_target target{pixels, stride};
-    use_mesh_layer(target, true);
+    use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
     for (auto item : view.wide_seen) {
         item.y += back;

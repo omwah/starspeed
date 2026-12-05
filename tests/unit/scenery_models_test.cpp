@@ -1,0 +1,374 @@
+// The far-off bodies of a system drawn as models: the attitude a body is given (its axes in the
+// world, turned about its own axis, seen through the ship's camera), where a model lands in the
+// view the pass of the painter makes for it, how it is lit, the disc's fade mask it shares, and the
+// pack keys that ask for it.
+#include "games/common/flight/flight_math.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/scenery_models.h"
+#include "games/common/supply/cockpit_content_json.h"
+#include "unit/mesh_scenes.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using test::rgba_canvas;
+
+namespace {
+
+/// The camera of a ship that has turned by `heading`, `pitch` and `roll`, as the cockpit makes it.
+flight::matrix camera_of(std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll) {
+    static const flight::flight_math math(space3d::computed_sine_table());
+    const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
+    return flight::matrix_from_angles(math, heading, neg(pitch), neg(roll));
+}
+
+/// The pixels (1 to a unit) and the camera of one pass of the painter as the cockpit makes it for a
+/// body of `radius_units` that is to look `radius` pixels from a middle (`cx`, `cy`) of a picture
+/// of 400 x 300 whose focal length is 400.
+struct pass {
+    static constexpr int focal = 400;
+    int cx = 200, cy = 150;
+    rgba_canvas canvas{400, 300, 1};
+    present::view3d view;
+
+    pass() {
+        view.camera = test::identity_q15();
+        view.wide_pixels = true;
+        view.shaded = true;
+        view.window = {0, 0, 399, 299, cx, cy, 2 * focal};
+    }
+
+    /// Draws `model` (one mesh made by `make_mesh_model` with a scale to `radius_units`) straight
+    /// ahead at the distance that makes it `radius` pixels across from its middle, with `axes`
+    /// seen through `camera` and the light `towards` (world axes), or from the eye.
+    void draw(const present::mesh_model& model, int radius_units, int radius,
+              const screens::model_axes& axes, const flight::matrix& camera,
+              const std::array<double, 3>* towards = nullptr) {
+        view.light =
+            towards ? screens::light_in_camera(*towards, camera) : space3d::vec3{0, 0, 16384};
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_software_painter(
+            test::computed_trig(), [&shown](const present::model_ref&) { return shown; });
+        painter->begin(view, canvas.target());
+        present::draw_object o;
+        o.model = {"bodies", 0};
+        o.z = static_cast<std::int32_t>(-(std::int64_t{focal} * radius_units / radius));
+        o.orientation = screens::mesh_orientation(axes, camera);
+        painter->draw(o);
+        painter->end();
+    }
+};
+
+/// A ball of radius `radius` (faces of two triangles each, 24 x 12), white, as a glTF model.
+present::mesh_model ball(float radius, float scale) {
+    formats::gltf_model model;
+    formats::gltf_mesh mesh;
+    constexpr int around = 24, down = 12;
+    constexpr double pi = 3.14159265358979323846;
+    for (int j = 0; j <= down; ++j)
+        for (int i = 0; i <= around; ++i) {
+            const double theta = pi * j / down, phi = 2 * pi * i / around;
+            mesh.positions.push_back(
+                {static_cast<float>(radius * std::sin(theta) * std::cos(phi)),
+                 static_cast<float>(radius * std::cos(theta)),
+                 static_cast<float>(radius * std::sin(theta) * std::sin(phi))});
+        }
+    for (int j = 0; j < down; ++j)
+        for (int i = 0; i < around; ++i) {
+            const auto a = static_cast<std::uint32_t>(j * (around + 1) + i), b = a + around + 1;
+            for (const auto k : {a, a + 1, b, a + 1, b + 1, b})
+                mesh.indices.push_back(k);
+        }
+    mesh.colour = {1, 1, 1, 1};
+    model.meshes.push_back(mesh);
+    return present::make_mesh_model(model, scale);
+}
+
+/// A model of two markers on a ball's skin, one at its +z (red) and one at (0, 0.8, 0) (green),
+/// each two small triangles square to each other (one across x and y, one across y and z) so that
+/// one faces the camera whichever way the model is turned a quarter at a time, as the glTF files of
+/// the bodies have their axes.
+present::mesh_model two_markers(float scale) {
+    formats::gltf_model model;
+    const auto marker = [](std::array<float, 3> at, std::array<float, 4> colour) {
+        formats::gltf_mesh m;
+        const auto point = [&](float dx, float dy, float dz) {
+            m.positions.push_back({at[0] + dx, at[1] + dy, at[2] + dz});
+        };
+        point(0, 0, 0), point(0.1f, 0, 0), point(0, 0.1f, 0);  // (across x and y)
+        point(0, 0, 0), point(0, 0.1f, 0), point(0, 0, -0.1f); // (across y and z)
+        m.indices = {0, 1, 2, 3, 4, 5};
+        m.colour = colour;
+        return m;
+    };
+    model.meshes.push_back(marker({0, 0, 1}, {1, 0, 0, 1}));
+    model.meshes.push_back(marker({0, 0.8f, 0}, {0, 1, 0, 1}));
+    return present::make_mesh_model(model, scale);
+}
+
+/// The middle (x, y) of the pixels of the canvas that are red (or green) lit or not: more than 40
+/// in the colour and under 20 in the others; nothing if there are none.
+std::optional<std::pair<double, double>> middle_of(const rgba_canvas& c, bool red) {
+    double sx = 0, sy = 0;
+    int n = 0;
+    for (int y = 0; y < c.height; ++y)
+        for (int x = 0; x < c.width; ++x) {
+            const auto p = c.at(x, y);
+            if (p[3] == 0)
+                continue;
+            const bool hit =
+                red ? p[0] > 40 && p[1] < 20 && p[2] < 20 : p[1] > 40 && p[0] < 20 && p[2] < 20;
+            if (hit)
+                sx += x, sy += y, ++n;
+        }
+    if (!n)
+        return std::nullopt;
+    return std::pair{sx / n, sy / n};
+}
+
+/// The model's axes at the world direction (0, 1, 0), +y up, as a ship level at heading 0 sees.
+screens::model_axes facing_ship() {
+    return screens::axes_of_model({0, 1, 0}, {0, 1, 0});
+}
+
+} // namespace
+
+TEST(scenery_models, the_axes_of_a_model_follow_the_ships_view_of_the_body) {
+    // A ship level at heading 0 sees a body straight ahead (world +y): its right is world +x, its
+    // up world +z, and the way to the ship world -y.
+    const auto axes = facing_ship();
+    const auto near = [](const std::array<double, 3>& a, const std::array<double, 3>& b) {
+        for (std::size_t i = 0; i < 3; ++i)
+            EXPECT_NEAR(a[i], b[i], 1e-9);
+    };
+    near(axes[1], {0, 0, 1});  // y: up
+    near(axes[2], {0, -1, 0}); // z: towards the ship
+    near(axes[0], {1, 0, 0});  // x: to the ship's right
+    // A quarter turn about y takes what faces the ship to its right, and the right to the back.
+    const auto quarter = screens::turned_about_y(axes, 32767, 0);
+    near(quarter[2], {1, 0, 0});
+    near(quarter[0], {0, 1, 0});
+    near(quarter[1], {0, 0, 1});
+    // An axis seen as pointing at the ship (z) has the ship's up for the model's z.
+    const auto polar = screens::axes_of_model({0, 1, 0}, {0, 0, 1});
+    near(polar[1], {0, -1, 0});
+    near(polar[2], {0, 0, 1});
+    // A body straight above the world has the ship's right and up as at the poles.
+    const auto above = screens::world_direction({0, 0, 1}, {1, 0, 0});
+    near(above, {1, 0, 0});
+}
+
+TEST(scenery_models, a_model_faces_the_ship_with_its_z_and_turns_to_the_right) {
+    const auto mesh = two_markers(100.0f);
+    const auto camera = flight::identity();
+    constexpr int radius = 60;
+    struct at_angle {
+        int sine, cosine;
+        double x_from_middle;
+    };
+    // At the start the +z marker faces the ship: the middle. A quarter turn takes it to the right
+    // edge, three quarters to the left edge; the +y marker stays on the top.
+    for (const auto& e : {at_angle{0, 32767, 0}, at_angle{32767, 0, radius}, at_angle{0, -32767, 0},
+                          at_angle{-32767, 0, -radius}}) {
+        pass p;
+        p.draw(mesh, 100, radius, screens::turned_about_y(facing_ship(), e.sine, e.cosine), camera);
+        const auto z = middle_of(p.canvas, true);
+        const auto y = middle_of(p.canvas, false);
+        ASSERT_TRUE(z && y) << e.sine << " " << e.cosine;
+        EXPECT_NEAR(z->first - p.cx, e.x_from_middle, 4) << e.sine << " " << e.cosine;
+        EXPECT_NEAR(y->first - p.cx, 0, 4);
+        EXPECT_NEAR(p.cy - y->second, 0.833 * radius, 4) << "the +y marker is at the top";
+    }
+}
+
+TEST(scenery_models, is_round_and_as_wide_as_the_disc_at_any_size_and_place_in_the_view) {
+    const auto mesh = ball(1.0f, 100.0f);
+    const auto camera = flight::identity();
+    struct place {
+        int radius, x, y;
+    };
+    for (const auto& e : {place{10, 200, 150}, place{40, 200, 150}, place{120, 200, 150},
+                          place{40, 90, 60}, place{10, 350, 250}}) {
+        {
+            const int radius = e.radius;
+            pass p;
+            p.cx = e.x, p.cy = e.y;
+            p.view.window.centre_x = p.cx, p.view.window.centre_y = p.cy;
+            p.draw(mesh, 100, radius, facing_ship(), camera);
+            int x0 = 1 << 20, x1 = -1, y0 = 1 << 20, y1 = -1;
+            for (int y = 0; y < p.canvas.height; ++y)
+                for (int x = 0; x < p.canvas.width; ++x)
+                    if (p.canvas.drawn(x, y))
+                        x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y),
+                        y1 = std::max(y1, y);
+            ASSERT_GE(x1, 0) << radius;
+            // (Round to a pixel across and up, and the disc's size: the middle's pixel and the
+            // ones each side of it, radius a side.)
+            // (A ball seen from near is a little wider than its radius says: by the tangent cone,
+            // 1 / sqrt(1 - (r / d)^2) with r / d the radius over the picture's focal length.)
+            const double tolerance = 2 + 0.1 * radius;
+            EXPECT_NEAR(x1 - x0 + 1, 2 * radius, tolerance) << radius;
+            EXPECT_NEAR(y1 - y0 + 1, 2 * radius, tolerance) << radius;
+            EXPECT_NEAR((x0 + x1 + 1) / 2.0, p.cx, 1.5) << radius;
+            EXPECT_NEAR((y0 + y1 + 1) / 2.0, p.cy, 1.5) << radius;
+        }
+    }
+}
+
+namespace {
+
+/// The brightness of the part of the ball in the canvas whose pixels are `left`, `right`, `top` or
+/// `bottom` of its middle by a quarter of its radius or more (the mean of the red).
+double mean_of_side(const pass& p, int radius, char side) {
+    double sum = 0;
+    int n = 0;
+    for (int y = 0; y < p.canvas.height; ++y)
+        for (int x = 0; x < p.canvas.width; ++x) {
+            const auto c = p.canvas.at(x, y);
+            if (!c[3])
+                continue;
+            const int dx = x - p.cx, dy = y - p.cy;
+            const bool in = side == 'l'   ? dx < -radius / 4
+                            : side == 'r' ? dx > radius / 4
+                            : side == 't' ? dy < -radius / 4
+                                          : dy > radius / 4;
+            if (in)
+                sum += c[0], ++n;
+        }
+    return n ? sum / n : 0;
+}
+
+} // namespace
+
+TEST(scenery_models, is_lit_from_its_sun_whatever_the_ship_does) {
+    const auto mesh = ball(1.0f, 100.0f);
+    constexpr int radius = 80;
+    const std::array<int, 3> direction{0, 1000, 0};
+    // The sun is to the left of the world as a level ship sees it.
+    const auto light = screens::world_direction(direction, {-1, 0, 0});
+    {
+        pass p;
+        p.draw(mesh, 100, radius, facing_ship(), flight::identity(), &light);
+        EXPECT_GT(mean_of_side(p, radius, 'l'), mean_of_side(p, radius, 'r') + 40);
+        EXPECT_NEAR(mean_of_side(p, radius, 't'), mean_of_side(p, radius, 'b'), 12);
+    }
+    {
+        // Rolled a quarter turn the same world light is above or below it, not at its side.
+        pass p;
+        p.draw(mesh, 100, radius, facing_ship(), camera_of(0, 0, 0x4000), &light);
+        EXPECT_NEAR(mean_of_side(p, radius, 'l'), mean_of_side(p, radius, 'r'), 12);
+        EXPECT_GT(std::abs(mean_of_side(p, radius, 't') - mean_of_side(p, radius, 'b')), 40);
+    }
+    {
+        // Lit from the eye: the middle is brighter than the limb, at any attitude.
+        pass p;
+        p.draw(mesh, 100, radius, facing_ship(), camera_of(0x1000, 0x0800, 0x4000));
+        const auto middle = p.canvas.at(p.cx, p.cy)[0],
+                   limb = p.canvas.at(p.cx + radius - 4, p.cy)[0];
+        EXPECT_GT(middle, limb + 30);
+    }
+}
+
+TEST(scenery_models, the_disc_and_the_model_share_one_fade_mask) {
+    // Every 4 x 4 cell of the view shows sixteen pixels at the full level, none at nought, and a
+    // level adds pixels to a level below it and takes none away.
+    for (int fade = 0; fade <= screens::cockpit_compositor::fade_full; ++fade) {
+        int shown = 0;
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x) {
+                const bool here = screens::cockpit_compositor::fade_shows(x + 8, y + 12, fade);
+                shown += here;
+                if (fade > 0)
+                    EXPECT_TRUE(!screens::cockpit_compositor::fade_shows(x, y, fade - 1) || here);
+            }
+        EXPECT_EQ(shown, fade);
+    }
+}
+
+TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_length) {
+    const auto left = screens::world_direction({0, 1000, 0}, {-1, 0, 0});
+    const auto level = screens::light_in_camera(left, flight::identity());
+    EXPECT_NEAR(level[0], -16384, 8);
+    EXPECT_NEAR(level[1], 0, 8);
+    EXPECT_NEAR(level[2], 0, 8);
+    // A ship that has turned a quarter to its left (heading) sees the same world direction ahead
+    // of it (or behind, by the sign): never at its side.
+    const auto turned = screens::light_in_camera(left, camera_of(0x4000, 0, 0));
+    EXPECT_NEAR(turned[0], 0, 8);
+    EXPECT_GT(std::abs(turned[2]), 16000);
+}
+
+TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fit) {
+    const auto with = [](const std::string& models) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "models": )" + models + "}}", "content/cockpit.json");
+    };
+    const auto read = with(R"({"set": "bodies", "places": {
+        "lectern": {"model": "lectern", "sun": "lectern_sun", "axis": [202, 909, 364],
+                    "light": [-979, 0, 206], "turn_seconds": 240},
+        "harbour": {"model": "ark", "turned": 12124}}})");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& m = read->scenery.models;
+    EXPECT_TRUE(m.present);
+    EXPECT_EQ(m.set, "bodies");
+    ASSERT_EQ(m.places.size(), 2u);
+    const auto& lectern = m.places.at("lectern");
+    EXPECT_EQ(lectern.model, "lectern");
+    EXPECT_EQ(lectern.sun, "lectern_sun");
+    EXPECT_EQ(lectern.axis, (std::array<int, 3>{202, 909, 364}));
+    EXPECT_EQ(lectern.light, (std::array<int, 3>{-979, 0, 206}));
+    EXPECT_FALSE(lectern.lit_from_eye);
+    EXPECT_EQ(lectern.turn_seconds, 240);
+    const auto& harbour = m.places.at("harbour");
+    EXPECT_TRUE(harbour.lit_from_eye);
+    EXPECT_EQ(harbour.axis, (std::array<int, 3>{0, 1, 0}));
+    EXPECT_EQ(harbour.turned, 12124);
+    // (The eye may be asked for by name.)
+    const auto eye = with(R"({"set": "b", "places": {"x": {"model": "m", "light": "eye"}}})");
+    ASSERT_TRUE(eye) << eye.error().message;
+    EXPECT_TRUE(eye->scenery.models.places.at("x").lit_from_eye);
+    // Absent: nothing.
+    const auto plain =
+        supply::read_cockpit_content_json(R"({"scenery": {"folder": "s"}})", "c.json");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->scenery.models.present);
+
+    const auto fails = [&](const std::string& models, const std::string& expect) {
+        const auto r = with(models);
+        ASSERT_FALSE(r) << models;
+        EXPECT_NE(r.error().message.find(expect), std::string::npos) << r.error().message;
+        EXPECT_NE(r.error().message.find("content/cockpit.json"), std::string::npos);
+    };
+    fails(R"({"places": {"a": {"model": "m"}}})", "'scenery' 'models': 'set' is needed");
+    fails(R"({"set": "b"})", "'scenery' 'models': 'places' is needed");
+    fails(R"({"set": "b", "places": {}})", "'scenery' 'models' 'places': must be an object");
+    fails(R"({"set": "../b", "places": {"a": {"model": "m"}}})", "'scenery' 'models' 'set'");
+    fails(R"({"set": "b", "places": {"a": {}}})",
+          "'scenery' 'models' 'places' 'a': 'model' is needed");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "spin": 1}}})",
+          "'scenery' 'models' 'places' 'a': 'spin' is not a key here");
+    fails(R"({"set": "b", "places": {"a": {"model": 3}}})",
+          "'scenery' 'models' 'places' 'a' 'model': must be a plain name");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "axis": [0, 0, 0]}}})",
+          "'axis': must not be all zero");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "axis": [1, 2]}}})",
+          "'axis': must be a list of 3");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "light": "sun"}}})",
+          "'light': must be \"eye\" or a list of 3");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "light": [0, 0, 0]}}})",
+          "'light': must not be all zero");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "turn_seconds": 86401}}})",
+          "'turn_seconds': must be a whole number from 0 to 86400");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "turned": 65536}}})",
+          "'turned': must be a whole number from 0 to 65535");
+}

@@ -554,6 +554,14 @@ public:
         }
         return std::shared_ptr<const supply::mesh_set>(std::move(set));
     }
+    /// The names and radii of the meshes the pack lists for the set.
+    std::vector<std::pair<std::string, int>> mesh_names(std::string_view name) const override {
+        std::vector<std::pair<std::string, int>> out;
+        if (const auto list = mesh_list_of(name); list && *list)
+            for (const auto& entry : (*list)->entries)
+                out.emplace_back(entry.name, entry.radius);
+        return out;
+    }
     /// The colours of a pack's models: the palette its cockpit's picture carries (a pack's pictures
     /// share one palette, and its meshes are coloured by entries of it).
     std::optional<formats::palette_range> colours(std::string_view) const override {

@@ -375,6 +375,13 @@ void cockpit_compositor::dust_specks(std::span<const flight::dust::speck> specks
     }
 }
 
+bool cockpit_compositor::fade_shows(int px, int py, int fade) {
+    // (A 4 x 4 Bayer mask: the thresholds 0 to 15 are spread so that each level adds a pixel to
+    // every cell of sixteen.)
+    static constexpr int mask[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    return mask[(py & 3) * 4 + (px & 3)] < fade;
+}
+
 void cockpit_compositor::disc(const content::image& picture, int radius, int x, int y, int left,
                               int top, int width, int height, int fade) {
     if (fade <= 0 || radius < 1 || picture.format != content::pixel_format::indexed8 ||
@@ -390,10 +397,7 @@ void cockpit_compositor::disc(const content::image& picture, int radius, int x, 
             const int px = x + dx, py = y + dy;
             if (px < 0 || px >= width || py < 0 || py >= height)
                 continue;
-            // (A 4 x 4 Bayer mask: the thresholds 0 to 15 are spread so that each level adds a
-            // pixel to every cell of sixteen.)
-            static constexpr int mask[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-            if (mask[(py & 3) * 4 + (px & 3)] >= fade)
+            if (!fade_shows(px, py, fade))
                 continue;
             const int sx = from_x + (dx + radius) * side / (2 * radius + 1),
                       sy = from_y + (dy + radius) * side / (2 * radius + 1);

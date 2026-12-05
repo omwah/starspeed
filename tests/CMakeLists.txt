@@ -39,6 +39,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pla
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_saving_test.cpp) # saving and loading a run with the keys a player uses
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_view_test.cpp) # the far-off body: direction, size from distance, fade, and the pack keys
+target_sources(starspeed_unit_tests PRIVATE unit/scenery_models_test.cpp) # the far-off bodies as models: their axes and turn, where they land, how they are lit, the shared fade mask, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_combat_wide)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_centre_spin_test.cpp) # a spinning body turns about its centre of mass: the straight line of the centre, the attitude, the turn that is asked for, the eye

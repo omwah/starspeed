@@ -98,6 +98,34 @@
             "offsets": {"type": "object", "maxProperties": 64, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 89}},
             "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}
           }
+        },
+        "models": {
+          "description": "The bodies as models (meshes of the set) in place of their discs, where the presentation draws meshes and the system has a direction and distances; a system not named in places, or whose mesh the set has not, keeps its discs. set: the name of the set of models (models/<set>.json). places: by a system's name in lower case, model (the world's mesh, which turns), still (a second mesh that does not), sun (the sun's mesh), axis (the way the model's +y points as a level ship that faces the world sees it: x right, y up, z towards the ship; default [0, 1, 0]), light (the way to the world's sun in the same axes, or \"eye\" for lit from the ship; default \"eye\"), turn_seconds (a turn's length, 0 to 86400, 0 for none) and turned (how far it is turned when it begins, 65536 to a turn).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["set", "places"],
+          "properties": {
+            "set": {"type": "string"},
+            "places": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 64,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["model"],
+                "properties": {
+                  "model": {"type": "string"},
+                  "still": {"type": "string"},
+                  "sun": {"type": "string"},
+                  "axis": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
+                  "light": {"oneOf": [{"const": "eye"}, {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}]},
+                  "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+                  "turned": {"type": "integer", "minimum": 0, "maximum": 65535}
+                }
+              }
+            }
+          }
         }
       }
     }

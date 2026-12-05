@@ -6,6 +6,7 @@
 #include "games/common/screens/bay_doors.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/scenery_models.h"
 #include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 
@@ -906,6 +907,18 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
         world_at.first += assets_.scenery_dx, world_at.second += assets_.scenery_dy;
     else if (!project(v.direction, world_at))
         world_at.first = std::numeric_limits<int>::min();
+    // The bodies as models, where the pack gives them and the presentation draws meshes: the
+    // turn of each is by the fight's frames, and the first drawn starts the layer of meshes.
+    const auto& m = assets_.scenery_meshes;
+    const bool meshes = !m.set.empty() && v.has_direction && sized;
+    bool fresh = true;
+    const auto turn_of = [&](int seconds, int start) {
+        std::int64_t angle = start;
+        if (seconds > 0)
+            angle += std::int64_t{65536} * frames_ / (std::int64_t{seconds} * timing.rate);
+        const auto a = static_cast<std::uint16_t>(angle);
+        return std::pair{int{assets_.player.trig->sin(a)}, int{assets_.player.trig->cos(a)}};
+    };
     // The sun first, so that the world is over it where they overlap. Each is dropped whole while
     // it is behind the ship, whatever the other does.
     const auto& sv = assets_.scenery_sun_view;
@@ -924,13 +937,97 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
                               ? static_cast<int>(std::max<std::int64_t>(
                                     1, assets_.scenery_radius * sv.body_radius / v.body_radius))
                               : std::max(1, assets_.scenery_radius / 3);
-        if (seen)
-            compositor_.disc(*assets_.scenery_sun, radius_of(sv.body_radius, fixed), at.first,
-                             at.second, w.x, w.y, w.w, w.h, fade);
+        if (seen) {
+            const int radius = radius_of(sv.body_radius, fixed);
+            const auto turned = turn_of(m.sun_turn_seconds, 0);
+            if (!meshes ||
+                !draw_scenery_meshes(m.sun, -1, m.sun_radius, radius, at.first, at.second,
+                                     {w.x, w.y, w.w, w.h}, focal, fade, fresh,
+                                     turned_about_y(m.sun_axes, turned.first, turned.second), {},
+                                     nullptr, projection))
+                compositor_.disc(*assets_.scenery_sun, radius, at.first, at.second, w.x, w.y, w.w,
+                                 w.h, fade);
+            else
+                fresh = false;
+        }
     }
-    if (world_at.first != std::numeric_limits<int>::min())
-        compositor_.disc(*assets_.scenery, radius_of(v.body_radius, assets_.scenery_radius),
-                         world_at.first, world_at.second, w.x, w.y, w.w, w.h, fade);
+    if (world_at.first != std::numeric_limits<int>::min()) {
+        const int radius = radius_of(v.body_radius, assets_.scenery_radius);
+        const auto turned = turn_of(m.world_turn_seconds, m.turned);
+        const auto still = turn_of(0, 0);
+        if (!meshes ||
+            !draw_scenery_meshes(m.world, m.still, m.world_radius, radius, world_at.first,
+                                 world_at.second, {w.x, w.y, w.w, w.h}, focal, fade, fresh,
+                                 turned_about_y(m.world_axes, turned.first, turned.second),
+                                 turned_about_y(m.world_axes, still.first, still.second),
+                                 m.lit_from_eye ? nullptr : &m.light, projection))
+            compositor_.disc(*assets_.scenery, radius, world_at.first, world_at.second, w.x, w.y,
+                             w.w, w.h, fade);
+    }
+}
+
+// One body of the system as meshes (see the header): a pass of the painter at the distance where
+// the model's radius is as wide on the picture as the disc, straight ahead of a level camera whose
+// picture plane is twice as far (meshes are projected at half of it) and whose middle is moved to
+// the body's, so that it is round and where the disc is, whatever the view's own shape.
+bool combat_screen::draw_scenery_meshes(int mesh, int still, int radius_units, int radius, int x,
+                                        int y, const std::array<int, 4>& view, int focal, int fade,
+                                        bool fresh,
+                                        const std::array<std::array<double, 3>, 3>& axes,
+                                        const std::array<std::array<double, 3>, 3>& still_axes,
+                                        const std::array<double, 3>* light,
+                                        const flight::matrix& camera) {
+    if (mesh < 0 || radius_units <= 0 || radius < 1 || focal < 1)
+        return false;
+    // (Depths are 32 bits, a unit 32767 of them, and the GPU cuts what lies further than 2^31: a
+    // body that small is left to its disc.)
+    const std::int64_t distance =
+        std::max<std::int64_t>(2 * radius_units, std::int64_t{focal} * radius_units / radius);
+    if (distance + radius_units >= 65535)
+        return false;
+    present::paint_target target{compositor_.picture().data(), compositor_.width()};
+    use_mesh_layer(target, fresh);
+    if (!target.rgba)
+        return false;
+    if (fade <= 0)
+        return true;
+    const int left = view[0], top = view[1], w = view[2], h = view[3];
+    present::view3d seen = scene_view_;
+    seen.camera = space3d::rotation_zyx(*assets_.player.trig, 0, 0, 0);
+    seen.wide_pixels = true;
+    seen.shaded = true;
+    seen.window = {left, top, left + w - 1, top + h - 1, left + x, top + y, 2 * focal};
+    seen.light = light ? light_in_camera(*light, camera) : space3d::vec3{0, 0, 16384};
+    painter_->begin(seen, target);
+    const auto put = [&](int index, const std::array<std::array<double, 3>, 3>& turned) {
+        present::draw_object o;
+        o.model = {assets_.scenery_meshes.set, index};
+        o.z = static_cast<std::int32_t>(-distance);
+        o.orientation = mesh_orientation(turned, camera);
+        painter_->draw(o);
+    };
+    put(mesh, axes);
+    if (still >= 0)
+        put(still, still_axes);
+    painter_->end();
+    scenery_on_layer_ = true;
+    if (fade < cockpit_compositor::fade_full) {
+        // (The disc's mask, by the unit's place in the view: what it does not show is made clear.)
+        const int k = std::max(1, target.per_unit);
+        for (int uy = std::max(0, y - radius - 1); uy <= std::min(h - 1, y + radius + 1); ++uy)
+            for (int ux = std::max(0, x - radius - 1); ux <= std::min(w - 1, x + radius + 1);
+                 ++ux) {
+                if (cockpit_compositor::fade_shows(ux, uy, fade))
+                    continue;
+                for (int j = 0; j < k; ++j)
+                    std::fill_n(target.rgba + (static_cast<std::size_t>((top + uy) * k + j) *
+                                                   static_cast<std::size_t>(target.width) +
+                                               static_cast<std::size_t>((left + ux) * k)) *
+                                                  4,
+                                static_cast<std::size_t>(k) * 4, std::uint8_t{0});
+            }
+    }
+    return true;
 }
 
 // Where the layout gives the sky's and the dust's colours as values, they are put in their entries.
@@ -1758,7 +1855,7 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
     present::paint_target target{pixels, stride};
-    use_mesh_layer(target, true);
+    use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
@@ -2037,6 +2134,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     compositor_.show(r);
     // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
     // craft that looks back at its ship sees the ship's own mesh among them.
+    scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     if (!turret && !leaving && system_name_clock_ > 0 && ship_->last_hit() >= 0 &&
@@ -2289,6 +2387,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     draw_doors();
     compositor_.show(r);
     // The meshes of the view go over the picture, under the sight and the displays.
+    scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     // The sight.

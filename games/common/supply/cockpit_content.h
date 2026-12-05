@@ -56,6 +56,24 @@ struct cockpit_content {
             std::map<std::string, int> offsets;
             int turn_seconds = 0;
         } sun;
+        /// The bodies as models (meshes of a set) in place of their discs, by a system's name in
+        /// lower case. Absent: the discs, as they were. Each place has its world's mesh, an
+        /// optional second mesh that does not turn, its sun's mesh, the way the world's +y points
+        /// and the way to its light, both as a level ship that faces the world sees them (x right,
+        /// y up, z towards the ship), how long a turn takes and how far it is turned at the start
+        /// (65536 to a whole turn).
+        struct models_look {
+            struct place {
+                std::string model, still, sun;
+                std::array<int, 3> axis{0, 1, 0};
+                std::array<int, 3> light{0, 0, 1};
+                bool lit_from_eye = true;
+                int turn_seconds = 0, turned = 0;
+            };
+            bool present = false;
+            std::string set;
+            std::map<std::string, place> places;
+        } models;
     } scenery;
 };
 

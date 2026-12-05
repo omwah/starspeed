@@ -27,6 +27,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::supply {
@@ -85,6 +86,12 @@ public:
     virtual core::result<std::shared_ptr<const mesh_set>> meshes(std::string_view name) const {
         (void)name;
         return std::shared_ptr<const mesh_set>{};
+    }
+    /// The name and radius of each mesh of the set's list, in the list's order, read from the list
+    /// alone (no model is decoded); empty if the game has no such set or its list is bad.
+    virtual std::vector<std::pair<std::string, int>> mesh_names(std::string_view name) const {
+        (void)name;
+        return {};
     }
     /// A named set of colours (the name's letters may be of either case).
     virtual std::optional<formats::palette_range> colours(std::string_view name) const = 0;

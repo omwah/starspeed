@@ -20,9 +20,9 @@ change.
 | What | Files | Made by | Notes |
 |---|---|---|---|
 | The worlds' discs | `pictures/bodies/<place>.png` (334 x 334), `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` | the world alone, lit from exactly the left; the game draws these today. `tools/pictures.md` |
-| The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; not drawn yet. `tools/pictures.md` |
-| The worlds' models | `models/ark.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` (the ark's shape: `tools/ark.py`) | no sun in any of them; not drawn yet. `tools/bodies3d.md` |
-| The suns' models | `models/<place>_sun.glb` (seven, 320 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; not drawn yet |
+| The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; drawn by the game. `tools/pictures.md` |
+| The worlds' models | `models/ark.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` (the ark's shape: `tools/ark.py`) | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
+| The suns' models | `models/<place>_sun.glb` (seven, 320 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
 | The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them, and the ark's model through a turn; not shipped |
 
@@ -280,5 +280,5 @@ gold sun small and far off and no world behind her.
   game's discs are drawn by the cockpit's compositor, every second pixel at rest, and have the cockpit's crosshair
   over them.
 - The integer form of the sun's direction is written and held to the rule in floating point by a test.
-- The models were not read or drawn by the game (`tools/bodies3d.md`, "Not verified").
+- The models are read and drawn by the game when `scenery.models` is set (`tools/bodies3d.md`, "Not verified").
 - The pictures and models were built on one machine only.

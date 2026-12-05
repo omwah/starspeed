@@ -3,17 +3,63 @@
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/screens/scenery_models.h"
 #include "games/common/screens/scenery_sun.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/species_ids.h"
 #include "render/indexed_renderer.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::common {
+
+namespace {
+
+/// The number of the mesh called `name` in a set's list, or -1.
+int mesh_number(const std::vector<std::pair<std::string, int>>& list, const std::string& name) {
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (list[i].first == name)
+            return static_cast<int>(i);
+    return -1;
+}
+
+/// Gives the combat screen the models of a system's bodies, if the set and the world's mesh are
+/// in the game: where the world lies in the world's axes (`direction`), how its axis and light are
+/// seen from the ship level and facing it, and the sun's own turn about the world's up.
+void give_scenery_meshes(screens::combat_screen::assets& a, const supply::content_source& content,
+                         const supply::cockpit_content::scenery_look& look,
+                         const supply::cockpit_content::scenery_look::models_look::place& place,
+                         const std::array<int, 3>& direction) {
+    const auto list = content.mesh_names(look.models.set);
+    auto& m = a.scenery_meshes;
+    m.world = mesh_number(list, place.model);
+    if (m.world < 0)
+        return;
+    m.set = look.models.set;
+    m.world_radius = list[static_cast<std::size_t>(m.world)].second;
+    m.still = mesh_number(list, place.still);
+    m.sun = a.scenery_sun && a.scenery_sun_view.has_direction ? mesh_number(list, place.sun) : -1;
+    if (m.sun >= 0) {
+        m.sun_radius = list[static_cast<std::size_t>(m.sun)].second;
+        m.sun_axes = screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0});
+        m.sun_turn_seconds = look.sun.turn_seconds;
+    }
+    m.world_axes = screens::axes_of_model(direction, place.axis);
+    m.lit_from_eye = place.lit_from_eye;
+    if (!place.lit_from_eye)
+        m.light = screens::world_direction(direction, place.light);
+    m.world_turn_seconds = place.turn_seconds;
+    m.turned = place.turned;
+}
+
+} // namespace
 
 /// A practice fight against the first enemy species (the first species), whose ships, palette and
 /// rules are done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2
@@ -348,6 +394,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 sun.has_direction = true;
             }
         }
+        // (Where the pack gives the system's bodies as models and the world has a direction and a
+        // size from its distance, they are drawn as meshes where the presentation draws them.)
+        if (look.models.present && direction && look.view.distance > 0 && look.view.body_radius > 0)
+            if (const auto place = look.models.places.find(name); place != look.models.places.end())
+                give_scenery_meshes(a, *content_, look, place->second, *direction);
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)
     a.dial_sheets = dial_sheets_in_use();

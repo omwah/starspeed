@@ -124,6 +124,8 @@ public:
               int height, int fade = fade_full);
     /// The level of `fade` at which the whole disc is drawn.
     static constexpr int fade_full = 16;
+    /// Whether the dither mask of `disc` lets the pixel (`px`, `py`) of a view show at `fade`.
+    static bool fade_shows(int px, int py, int fade);
     /// The stars as points over the top `view_h` rows of the whole width.
     void points(const flight::starfield& stars, int view_h);
 

@@ -1486,7 +1486,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "1a333bd368e2c334ce4c8f635056dd855ae2a693c2134e9eb00bcbb680550f41"
+sha256 = "e02c7960aa33c731991beff6ff6149f56af22b967eefc7a7572a672c9bf62df4"
 licence = "MIT"
 
 [[file]]
@@ -1666,7 +1666,7 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies3d.md"
 generator = "hand-written"
-sha256 = "0ffc832007c75f2b0f81f65c5701a3a85ec8a8311bc0fdef6ea464455f1d21e8"
+sha256 = "77da4a040398b17681d1609582dc25973557e09c04409b996004f27a4e706f3f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1678,7 +1678,7 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies_pair.md"
 generator = "hand-written"
-sha256 = "715438e2202d41602670371cb26bb2c92cbe93853e34995484e0c8e585344291"
+sha256 = "9e8b18a6aae1f25b7b1c31d1e7491036c960a6b8727db198b55509fac556b7f3"
 licence = "CC0-1.0"
 
 [[file]]

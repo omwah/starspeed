@@ -773,6 +773,22 @@ public:
             std::array<int, 2> light{-1, 0};
             int offset_degrees = 0;
         } scenery_sun_view;
+        /// The two bodies as models (meshes of the set `set`, each given by its number in the
+        /// set's list, -1 for none) in place of their discs, where the presentation draws meshes
+        /// and the body has a direction and a size from a distance (else the discs are drawn).
+        /// `radius` is the list's radius of the mesh in model units. The axes are the model's x,
+        /// y and z in the world's axes before any turn (see `scenery_models.h`); the world's
+        /// light is the world's direction to its sun, used unless `lit_from_eye`. A turn takes
+        /// `*_turn_seconds` (0: none) and the world's starts `turned` (65536 to a turn) in.
+        struct scenery_meshes_look {
+            std::string set;
+            int world = -1, still = -1, sun = -1;
+            int world_radius = 0, sun_radius = 0;
+            std::array<std::array<double, 3>, 3> world_axes{}, sun_axes{};
+            std::array<double, 3> light{0, 0, 1};
+            bool lit_from_eye = true;
+            int world_turn_seconds = 0, sun_turn_seconds = 0, turned = 0;
+        } scenery_meshes;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1154,6 +1170,18 @@ private:
     /// in that view only.
     void draw_scenery(const flight::attitude& look, int left, int top, int w_across, int h_down,
                       int focal);
+    /// Draws one body of the system as meshes in a pass of its own, over the layer of the picture's
+    /// meshes (which `fresh` starts anew): the mesh `mesh` of the set (and `still`, which does not
+    /// turn, if not -1) of `radius_units` in the view `left`, `top`, `w`, `h`, round, `radius`
+    /// pixels across from the middle `x`, `y` (the view's own), turned as `axes` say, lit from the
+    /// world's `light` (the way to the light in the world's axes) or from the eye, seen through
+    /// `camera`, with the disc's fade. False, drawing nothing, where the presentation draws no
+    /// meshes or the body is too small to stand far enough off.
+    bool draw_scenery_meshes(int mesh, int still, int radius_units, int radius, int x, int y,
+                             const std::array<int, 4>& view, int focal, int fade, bool fresh,
+                             const std::array<std::array<double, 3>, 3>& axes,
+                             const std::array<std::array<double, 3>, 3>& still_axes,
+                             const std::array<double, 3>* light, const flight::matrix& camera);
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).
@@ -1251,6 +1279,9 @@ private:
     /// transparent where nothing is drawn).
     content::image mesh_layer_;
     bool mesh_layer_ready_ = false;
+    /// Whether the layer holds the far-off bodies drawn as meshes this frame: the ships' pass
+    /// goes over them and does not start the layer afresh.
+    bool scenery_on_layer_ = false;
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
