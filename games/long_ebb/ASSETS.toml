@@ -996,7 +996,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "074c5526d9892df3878f0d241c75aace01d1ae81a437e44f501150653b069a26"
+sha256 = "34c1e055dd134a7e08de30014fdea0ca6fc99c1fe550f52e25777d63aebc4739"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1275,7 +1275,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "fe25d4c8e075c136faa8d0081c5643cd0e8295c6fe12ade95085e42655ed7b5d"
+sha256 = "7d4239f93a635c2de099ed7acda76cdc78ad4d4755223a2668cdd20a0b9c710d"
 licence = "MIT"
 
 [[file]]
@@ -1323,7 +1323,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "2ded567ee3b7c7f8bae1d46040168f99121d9957567c6755393509c36c05a55c"
+sha256 = "299d0e9497ed027db97fd653c578983f7a1e840639e3d0ae09c7bba162c26ead"
 licence = "MIT"
 
 [[file]]
@@ -1503,7 +1503,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "a3a676fb8c108445554514633cee92eecb1738f680bd8a5da6366b07d2b51d52"
+sha256 = "4fb8270c24991f16c7bbd0ddfc50d8781fe3f3c2ce33b9c000be978eb74e8d8c"
 licence = "CC0-1.0"
 
 [[file]]
