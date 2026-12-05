@@ -35,6 +35,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_ext
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_saving_test.cpp) # saving and loading a run with the keys a player uses
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_view_test.cpp) # the far-off body: direction, size from distance, fade, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices

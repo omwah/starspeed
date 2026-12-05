@@ -9,6 +9,8 @@
 #include "render/indexed_renderer.h"
 
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 namespace starspeed::games::common {
 
@@ -380,6 +382,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!may_save_on("cockpit"))
         a.not_saved_here =
             !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
+    if (data().saving.declared) {
+        a.save_at_rest_only = true;
+        if (a.not_saved_here.empty())
+            a.not_saved_here =
+                !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
+    }
     a.probe_launched = probe_launched_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
@@ -470,8 +478,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 });
         };
     }
-    a.on_navigate = [this](const combat::ship_model& ship, bool fighting) {
-        return navigate_from_fight(ship, fighting);
+    a.on_navigate = [this](const combat::ship_model& ship, bool fighting, bool no_save) {
+        return navigate_from_fight(ship, fighting, no_save);
     };
     a.on_spindrive = [this](const combat::ship_model& ship, int missiles) {
         return plain_spindrive(ship, missiles);
@@ -861,9 +869,11 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
     a.instruments = cockpits().cockpit_shown().expired() ? menu.instruments : instruments();
     const std::string title = dialog_words_[saving ? 4 : 6];
+    // (Where it saves from: the screen that asked, else the cockpit.)
+    const auto site = std::exchange(save_site_, std::nullopt);
     return std::make_unique<screens::file_dialog_screen>(
         std::move(a), title, dialog_words_[0], saved_names(),
-        [this, saving](const std::string& name) -> screens::file_dialog_screen::outcome {
+        [this, saving, site](const std::string& name) -> screens::file_dialog_screen::outcome {
             if (name.empty())
                 return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
             auto file = save_file_named(name);
@@ -884,8 +894,10 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
                     file.replace_extension(".json"); // (a saved game of the original is not written over)
                 // (A game that says where it may be saved has the cockpit's save resume there.)
                 hooks::screen_args at;
-                at.system = cockpit_system_;
-                if (!(data().saving.declared ? save_from("cockpit", at, file) : save_to(file)))
+                at.system = ship_system();
+                if (!(data().saving.declared ? (site ? save_from(site->screen, site->args, file)
+                                                     : save_from("cockpit", at, file))
+                                             : save_to(file)))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                 return {};
             }
@@ -898,6 +910,39 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
             return {"", std::move(*loaded)};
         },
         std::move(sink));
+}
+
+/// The system the ship is at, which a save from a screen resumes at (the one the cockpit was last
+/// made in where the ship is at none).
+entt::entity campaign::ship_system() {
+    for (const auto player : world_.view<player_tag, location>()) {
+        const auto at = world_.get<location>(player).system;
+        if (at != entt::null && world_.valid(at) && world_.all_of<star_system_info>(at))
+            return at;
+    }
+    return cockpit_system_;
+}
+
+/// The dialog's keys for the chart and a system's page: where the game says it may be saved, a
+/// save from the screen resumes at the checkpoint it is or is inside, at the system it shows;
+/// loading is asked for anywhere the keys work. A game that does not say has no such keys.
+screens::file_keys::opener campaign::page_file_keys() {
+    if (!data().saving.declared)
+        return {};
+    return
+        [this](bool saving, std::string_view screen, entt::entity system,
+               std::shared_ptr<std::unique_ptr<ui::screen>> sink) -> std::unique_ptr<ui::screen> {
+            if (saving) {
+                if (!may_save_on(screen))
+                    return nullptr;
+                resume_point site{std::string(screen), {}};
+                site.args.system = system;
+                save_site_ = std::move(site);
+            }
+            auto dialog = file_dialog_page(saving, std::move(sink));
+            save_site_.reset();
+            return dialog;
+        };
 }
 
 std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {

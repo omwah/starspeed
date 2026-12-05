@@ -27,6 +27,7 @@
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/fight_view_wide.h"
+#include "games/common/screens/file_keys.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
@@ -138,6 +139,8 @@ public:
     void set_miner(miner by) { miner_ = std::move(by); }
     /// Flying takes the page's place with the screen `leave` makes, when it makes one.
     void set_fly_leaves(leave_factory leave) { leave_ = std::move(leave); }
+    /// Lets the keys of the save and load dialog work on the page.
+    void set_file_dialog(file_keys::opener open) { file_keys_.set(std::move(open)); }
     /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
     void set_starting_pods(int pods) { starting_pods_ = pods; }
     /// The scan just made at this system was refused by its people (the page says so where the
@@ -191,6 +194,7 @@ private:
     trade_factory trade_;
     ship_factory ships_, flight_;
     leave_factory leave_;
+    file_keys file_keys_;
     std::vector<int>
         lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave
     fight_factory fight_;
@@ -701,6 +705,9 @@ public:
         std::string no_save_in_battle;
         /// What the save key says where the game declares that the cockpit may not be saved at.
         std::string not_saved_here;
+        /// A game that says where it may be saved is saved from a cockpit at rest only: the save
+        /// key says `not_saved_here` while the ship is in the drive or coming out of it.
+        bool save_at_rest_only = false;
         /// The status page (the C key): the screen to go over the cockpit.
         std::function<std::unique_ptr<screen>()> on_status;
         /// The probe key: what is said when it is launched, and what it finds when it has flown its
@@ -806,7 +813,10 @@ public:
             std::unique_ptr<screen> chart;
             std::shared_ptr<int> departure;
         };
-        std::function<navigation(const combat::ship_model&, bool fighting)> on_navigate;
+        /// Opens the chart over the cockpit; `fighting` is in a battle, `no_save` where a fleet is
+        /// closing (the chart then offers no save).
+        std::function<navigation(const combat::ship_model&, bool fighting, bool no_save)>
+            on_navigate;
         /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
         /// size).
         cockpit_layout layout = original_cockpit_layout();
@@ -976,6 +986,7 @@ private:
     void recharge_weapons(int ticks);
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting
+    bool underway() const;     ///< in the drive, going into it or coming out of it
     /// The drive is asked for: whether a trap in it went off instead.
     bool drive_trap_springs();
     /// The turns asked for are made (and remembered for the stars).

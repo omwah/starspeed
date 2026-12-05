@@ -1,0 +1,348 @@
+// Saving and loading a run of The Long Ebb with the keys a player uses: the pause menu over the
+// cockpit, the save and load keys on the chart and on a system's page, and Load game on the title.
+// Each test plays a few steps (a flight, a probe, a small trade), saves, goes back to the title,
+// loads the game by its name and holds what it finds against what was saved.
+#include "games/common/screens/chart_screen.h"
+#include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/file_keys.h"
+#include "games/common/screens/screens.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <ostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+
+/// What a saved game keeps of a run, read from the game as it is: the quantities the other save
+/// tests of the game compare, and a hash of everything a save holds.
+struct snapshot {
+    std::string
+        document; ///< what a save holds, but for the tick it was made at and where it resumes
+    std::int64_t day = 0;
+    std::int64_t selected = 0; ///< the system the chart's cursor is on
+    int fuel = 0;
+    long long pods = 0;
+    int where = -1;                        ///< the system the tug is at
+    std::vector<std::array<int, 6>> marks; ///< the record of each system (visited, scanned, ...)
+    std::vector<std::string> log;
+    bool operator==(const snapshot&) const = default;
+};
+
+/// Tells gtest how to show a snapshot.
+void PrintTo(const snapshot& s, std::ostream* out) {
+    *out << "document of " << s.document.size() << " letters, day " << s.day << " selected "
+         << s.selected << " fuel " << s.fuel << " pods " << s.pods << " where " << s.where
+         << " marks";
+    for (const auto& m : s.marks) {
+        *out << " [";
+        for (const int v : m)
+            *out << v << ' ';
+        *out << ']';
+    }
+    for (const auto& line : s.log)
+        *out << "\n  | " << line;
+}
+
+snapshot take(play& game) {
+    snapshot s;
+    // (A save of the game as it is, read back as text.)
+    const auto file = game.run.game->save_file_named("snapshot_of_the_game");
+    if (game.run.game->save_to(file)) {
+        std::ifstream in(file);
+        auto doc = nlohmann::json::parse(in, nullptr, false);
+        if (doc.is_object()) {
+            doc.erase("tick");
+            doc.erase("resume");
+            s.document = doc.dump();
+        }
+        in.close();
+        std::filesystem::remove(file);
+    }
+    s.day = game.var("mod.long-ebb.day");
+    s.selected = game.var("chart.selected");
+    s.fuel = game.fuel();
+    s.pods = game.held("scoop_pod");
+    const auto here = game.run.game->world().get<games::location>(game.player()).system;
+    s.where = game.run.game->world().get<games::star_system_info>(here).index;
+    for (int i = 0; i < 7; ++i) {
+        const auto& t = game.info(i).trailer;
+        s.marks.push_back({t[0], t[1], t[2], t[3], t[4], t[5]});
+    }
+    s.log = game.log_lines();
+    return s;
+}
+
+/// The menu on top, if one is.
+games::screens::cockpit_menu_screen* menu_of(play& game) {
+    return dynamic_cast<games::screens::cockpit_menu_screen*>(game.run.session->screens().top());
+}
+
+/// The index of the line called `label` in the menu on top (-1: none).
+int line_of(play& game, const std::string& label) {
+    const auto* const menu = menu_of(game);
+    if (!menu)
+        return -1;
+    for (std::size_t i = 0; i < menu->items().size(); ++i)
+        if (menu->items()[i].label == label)
+            return static_cast<int>(i);
+    return -1;
+}
+
+/// Chooses the line called `label` of the menu on top with the arrow keys and Return.
+::testing::AssertionResult choose(play& game, const std::string& label) {
+    const int want = line_of(game, label);
+    if (want < 0)
+        return ::testing::AssertionFailure()
+               << "no line '" << label << "' on " << game.walk->screen_name();
+    for (int step = 0; step < 12 && static_cast<int>(menu_of(game)->selected()) != want; ++step)
+        press(*game.walk, "key:down");
+    if (static_cast<int>(menu_of(game)->selected()) != want)
+        return ::testing::AssertionFailure() << "the arrows do not reach '" << label << "'";
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(6);
+    return ::testing::AssertionSuccess();
+}
+
+/// Types `name` into the dialog on top and takes it.
+::testing::AssertionResult name_it(play& game, const std::string& name) {
+    if (game.walk->screen_name() != "file_dialog")
+        return ::testing::AssertionFailure() << "no dialog; on top: " << game.walk->screen_name();
+    for (const char c : name)
+        press(*game.walk, ("key:" + std::string(1, c)).c_str());
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(8);
+    return ::testing::AssertionSuccess();
+}
+
+/// Presses `key_name` with an Alt held.
+void with_alt(play& game, const char* key_name) {
+    game.walk->feed(key("key:left_alt", true));
+    game.walk->run_ticks(1);
+    press(*game.walk, key_name);
+    game.walk->feed(key("key:left_alt", false));
+    game.walk->run_ticks(6);
+}
+
+/// Plays a few steps from the chart: flies to Margin, probes it, and buys a pod with a cell stack
+/// on the trade page, so that the day, the fuel, the hold, the marks of the systems and the log
+/// have all moved. Leaves the page of Margin on top.
+::testing::AssertionResult play_a_few_steps(play& game) {
+    if (auto flown = game.fly_to(1); !flown)
+        return flown;
+    if (auto probed = game.probe(); !probed)
+        return probed;
+    if (auto dealt = game.deal(2, "", {"cell_stack"}, {"scoop_pod"}); !dealt)
+        return dealt;
+    if (game.held("scoop_pod") != 1)
+        return ::testing::AssertionFailure() << "the pod was not bought";
+    return ::testing::AssertionSuccess();
+}
+
+/// Leaves the page on top for the cockpit and waits until the ship is at rest in it.
+::testing::AssertionResult back_to_the_cockpit(play& game) {
+    if (game.walk->screen_name() != "cockpit") {
+        press(*game.walk, "key:escape");
+        game.walk->run_ticks(10);
+    }
+    for (int i = 0; i < 400 && !game.at_rest(); ++i)
+        game.walk->run_ticks(5);
+    return game.at_rest() ? ::testing::AssertionSuccess()
+                          : ::testing::AssertionFailure()
+                                << "no cockpit at rest; on top: " << game.walk->screen_name();
+}
+
+/// Goes back to the title with the cockpit's pause menu (Main menu, then Y), and on to its first
+/// menu.
+::testing::AssertionResult to_the_title(play& game) {
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    if (game.walk->screen_name() != "pause_menu")
+        return ::testing::AssertionFailure()
+               << "no pause menu; on top: " << game.walk->screen_name();
+    if (auto chosen = choose(game, "Main menu"); !chosen)
+        return chosen;
+    press(*game.walk, "key:y");
+    game.walk->run_ticks(10);
+    if (!through_the_title(*game.walk))
+        return ::testing::AssertionFailure()
+               << "no first menu; on top: " << game.walk->screen_name();
+    return ::testing::AssertionSuccess();
+}
+
+/// Loads a game from the first menu: Load game (its second line), then the name typed.
+::testing::AssertionResult load_from_the_title(play& game, const std::string& name) {
+    press(*game.walk, "key:down");
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(6);
+    if (auto named = name_it(game, name); !named)
+        return named;
+    game.walk->run_ticks(30);
+    return ::testing::AssertionSuccess();
+}
+
+} // namespace
+
+TEST(long_ebb_saving, the_pause_menu_over_the_cockpit_saves_and_the_title_loads_it_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_cockpit");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(play_a_few_steps(game));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    // The cockpit's pause menu offers both, neither dimmed.
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_EQ(game.walk->screen_name(), "pause_menu");
+    ASSERT_GE(line_of(game, "Save game"), 0);
+    EXPECT_FALSE(menu_of(game)->items()[static_cast<std::size_t>(line_of(game, "Save game"))].dim);
+    EXPECT_FALSE(menu_of(game)->items()[static_cast<std::size_t>(line_of(game, "Load game"))].dim);
+    ASSERT_TRUE(choose(game, "Save game"));
+    ASSERT_TRUE(name_it(game, "harbourtwo"));
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the dialog closes on the cockpit";
+    ASSERT_TRUE(std::filesystem::exists(game.run.game->save_file_named("harbourtwo")));
+    const auto saved = take(game);
+    EXPECT_EQ(saved.where, 1);
+    EXPECT_EQ(saved.pods, 1);
+    // Back to the title, and the game is loaded from there.
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "harbourtwo"));
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the saved game resumes at its cockpit";
+    EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, the_pause_menu_loads_a_game_over_the_cockpit_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_pause_load");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(play_a_few_steps(game));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Save game"));
+    ASSERT_TRUE(name_it(game, "margin"));
+    const auto saved = take(game);
+    // Time moves on: three days and some fuel go.
+    game.vars()["mod.long-ebb.day"] += 3;
+    game.run.game->world().get<games::trade::ship_cargo>(game.player()).fuel -= 2;
+    ASSERT_NE(take(game), saved);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Load game"));
+    ASSERT_TRUE(name_it(game, "margin"));
+    game.walk->run_ticks(30);
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, the_chart_saves_with_the_alt_keys_and_resumes_on_the_chart) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_chart");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(play_a_few_steps(game));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    // The chart is one key (N) from the cockpit.
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "onchart"));
+    EXPECT_EQ(game.walk->screen_name(), "chart");
+    const auto saved = take(game);
+    // Back to the cockpit and the title, and load it.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "onchart"));
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "the saved game resumes on the chart";
+    EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, a_systems_page_saves_with_the_alt_keys_and_resumes_on_the_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_page");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.probe());
+    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "page"));
+    EXPECT_EQ(game.walk->screen_name(), "system_view");
+    const auto saved = take(game);
+    // On to the cockpit, the title, and the load.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "page"));
+    EXPECT_EQ(game.walk->screen_name(), "system_view")
+        << "the page of the system resumes as it was";
+    EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, the_load_key_works_on_the_chart) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_load_keys");
+    ASSERT_TRUE(game.begin());
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "start"));
+    const auto saved = take(game);
+    game.vars()["mod.long-ebb.day"] += 4;
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "start"));
+    game.walk->run_ticks(30);
+    EXPECT_EQ(game.var("mod.long-ebb.day"), saved.day);
+    EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_drive");
+    ASSERT_TRUE(game.begin());
+    // The chart sends the ship off; the save key in the drive is refused.
+    auto* const map =
+        dynamic_cast<games::screens::starmap_screen*>(game.run.session->screens().top());
+    ASSERT_NE(map, nullptr);
+    ASSERT_TRUE(map->select(game.system(1)));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    for (int i = 0; i < 60 && game.walk->screen_name() != "cockpit"; ++i)
+        game.walk->run_ticks(5);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    with_alt(game, "key:g");
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "no dialog in the drive";
+    EXPECT_TRUE(game.run.game->saved_names().empty());
+}
+
+TEST(long_ebb_saving, a_fleet_closing_refuses_both_and_the_pause_menu_says_why) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_battle");
+    ASSERT_TRUE(game.begin());
+    game.run.session->screens().push(game.run.game->make_combat(3, 1, false));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    with_alt(game, "key:g");
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    with_alt(game, "key:l");
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_EQ(game.walk->screen_name(), "pause_menu");
+    for (const char* label : {"Save game", "Load game"}) {
+        const int at = line_of(game, label);
+        ASSERT_GE(at, 0);
+        EXPECT_TRUE(menu_of(game)->items()[static_cast<std::size_t>(at)].dim) << label;
+        ASSERT_TRUE(choose(game, label));
+        EXPECT_EQ(game.walk->screen_name(), "pause_menu");
+        EXPECT_EQ(menu_of(game)->note(), "Not while a fleet is closing.") << label;
+    }
+    EXPECT_TRUE(game.run.game->saved_names().empty());
+}

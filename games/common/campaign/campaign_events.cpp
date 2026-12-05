@@ -54,7 +54,7 @@ void campaign::visit_home() {
 // each refused for the reasons the original gives; the destination chosen is the ship's.
 
 screens::combat_screen::assets::navigation
-campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting) {
+campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, bool no_save) {
     auto go = std::make_shared<int>(0);
     // (What the cockpit's ship was as the chart opened: the refusals are about that ship.)
     const auto kept = std::make_shared<const combat::ship_holder>(ship.clone());
@@ -78,6 +78,8 @@ campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting) {
     map->set_travel(asking(false));
     map->set_emergency(asking(true));
     map->set_close_when([go] { return *go != 0; });
+    if (!no_save)
+        map->set_file_dialog(page_file_keys()); // (not while a fleet is closing)
     return {std::move(chart), go};
 }
 

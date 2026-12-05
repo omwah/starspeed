@@ -69,6 +69,10 @@ In a cockpit that is taking orders, Escape (without Shift) or a gamepad's Start 
   a battle. Main menu asks first, since what is not saved is lost.
 - in a practice fight: Resume, Leave practice, Settings and Quit game.
 
+A game that says where it may be saved (a game of its own, see [the saved game](modding/experimental/saves.md)) also
+opens the save dialog with Alt and G, and the load dialog with Alt and L, on its star chart and on a system's page;
+the originals have them in the cockpit alone.
+
 Escape, the right mouse button or a gamepad's east button resumes. Nothing in the cockpit goes on while the menu is
 up. Shift with Escape is the escape pod.
 

@@ -350,6 +350,11 @@ bool combat_screen::save_refused() const {
     return sim_->status().phase != 0;
 }
 
+bool combat_screen::underway() const {
+    return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 || drive_left_ > 0 ||
+           flash_clock_ != 0;
+}
+
 bool combat_screen::can_pause() const {
     return assets_.on_pause && drive_hits_.empty() && passing_ == 0 && coming_in_ == 0 && drive_left_ <= 0 &&
            flash_clock_ == 0 && pod_phase_ < 0 && !over_;
@@ -1086,6 +1091,11 @@ screen_action combat_screen::step(screen_context& ctx) {
             // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
+        } else if (asked.save_game && assets_.save_at_rest_only && underway()) {
+            // (A game that says where it may be saved does not save in the drive.)
+            banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here
+                                                      : assets_.no_save_in_battle;
+            banner_clock_ = banner_seconds * 15;
         } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_)) {
             return open_over(std::move(dialog));
         } else if (asked.save_game && !assets_.not_saved_here.empty()) {
@@ -1178,7 +1188,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
-        auto nav = assets_.on_navigate(*ship_, sim_->status().phase == 2);
+        auto nav = assets_.on_navigate(*ship_, sim_->status().phase == 2, save_refused());
         departure_ = nav.departure;
         if (nav.chart)
             return open_over(std::move(nav.chart));

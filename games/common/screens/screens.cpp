@@ -285,6 +285,8 @@ std::optional<int> system_screen::line_under(int x, int y, int line_height) cons
 }
 
 screen_action system_screen::update(screen_context& ctx) {
+    if (auto filed = file_keys_.poll(ctx.input, name(), system_))
+        return std::move(*filed);
     if (talked_) {
         // Back from the conversation: if it ended in hostilities ("Fight"), the ship goes into
         // battle with the system's base.

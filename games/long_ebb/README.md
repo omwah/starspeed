@@ -60,7 +60,20 @@ From the root of the repository, with the program built:
 
     starspeed --data games/long_ebb
 
-Saved games go to a folder of their own (`packs/long-ebb` in the saves directory). To look at it without a window:
+Saved games go to a folder of their own (`packs/long-ebb` in the saves directory).
+
+**Saving and loading.** In the cockpit, with the ship at rest and no fleet closing, Escape opens the pause menu: Save
+game asks for a name and writes the file, Load game lists the saved games and takes one. Alt with G saves and Alt with L
+loads from the cockpit as well, and on the chart (N from the cockpit) and on a system's page (what a probe brings up).
+Load game is also on the first menu. In the drive, and while a fleet is closing, nothing is saved ("NOT HERE", or "Not
+while a fleet is closing."), and a game cannot be loaded in a battle. Talks, the trade page and the engine room are not
+places a game is saved from: leave them for the cockpit, which is one key away. A saved game holds the day, the tug's
+parts, hold and fuel, loans and grievances, the story's flags, which systems have been visited, scanned and taken,
+where the tug is, the system the chart's cursor is on, and what the Log says. It resumes where it was saved: at the
+cockpit by the system the tug is at (a fleet that was near, and had not turned on the tug, is not there when it
+resumes), on the chart, or, from a system's page, on that page again.
+
+To look at the game without a window:
 
     starspeed --data games/long_ebb --keys key:return --shot chart.png --save-dir /tmp/saves --settings /tmp/settings.json
 

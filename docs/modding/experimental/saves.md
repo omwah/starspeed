@@ -86,7 +86,21 @@ Every name must be a screen of the game's catalogue whose subsystem the game has
 refused when it starts, naming the file and the screen. Only the pack's own file counts; a mod cannot change it.
 
 * The Pause menu over the cockpit offers *Save game* only where `cockpit` is a checkpoint (the key that saves does
-  nothing elsewhere). A game without the file keeps the original rule.
+  nothing elsewhere). A game without the file keeps the original rule. Where the game has the file, the cockpit is
+  saved only at rest: in the drive and while it is coming out of it the key says the game's `refusal` instead of
+  opening the dialog, and while a fleet is closing both keys say the game's line for a battle.
+* The key that saves is Alt with the guided missile's key (G), and the key that loads is Alt with L, on the cockpit
+  and, in a game with the file, on the chart and on the page of a system (the screens `chart`, `system_page` and
+  `system_view`; the dialog opens where the game names the screen a checkpoint or inside one). A save made from the chart or from a page that is a checkpoint, or inside one, resumes there; a game
+  without the file has these keys on the cockpit alone. The chart opened over a fight has them only where nothing is
+  closing.
+* The cockpit resumes as a cockpit with nothing near it, at the system the ship is at (the system is in the saved
+  game's `resume`, found from where the ship is). A fleet that was near and had not turned on the ship is not there when
+  the game is loaded; a ship in the drive is not saved at all.
+* `system_view` (the page of a system by itself: the one a probe brings up) is a checkpoint a game may name; it resumes
+  as the page of the same system. `system_page` is the chart's page of a system, which a chart that shows the systems
+  on a picture of its own does not have: a game with such a chart names `system_view` and not `system_page`. A page
+  that is inside a checkpoint (`inside`) resumes at the checkpoint it names.
 * A screen or a module saves with `campaign::save_from(screen, args, file)`. It refuses a screen that is neither a
   checkpoint nor inside one, naming it, and writes nothing. Otherwise the saved game holds a `resume` object (the
   checkpoint's name, and the `numbers`, `texts` and `system` the checkpoint is made with, a system by its place in

@@ -321,6 +321,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
         return screen_action::pop();
     if (panel_)
         panel_->tick();
+    if (auto filed = file_keys_.poll(ctx.input, name(), selected()))
+        return std::move(*filed);
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
     const auto& in = ctx.input;

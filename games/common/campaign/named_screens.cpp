@@ -71,13 +71,15 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         auto page = make_chart();
         // (A game's flow may say where leaving the chart goes, as the `chart_left` event: the
         // original games' say nothing, and the chart is left to what was under it.)
-        if (auto* const chart = dynamic_cast<screens::starmap_screen*>(page.get()))
+        if (auto* const chart = dynamic_cast<screens::starmap_screen*>(page.get())) {
             chart->set_leave([this] {
                 entt::entity here = entt::null;
                 for (const auto p : world_.view<player_tag, location>())
                     here = world_.get<location>(p).system;
                 return raise_flow_event("chart_left", here);
             });
+            chart->set_file_dialog(page_file_keys());
+        }
         return page;
     }
     if (name == "system_page") { // (the chart with what it says of the system up)
@@ -86,6 +88,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         if (!chart || args.system == entt::null)
             return nullptr;
         chart->show_information(args.system);
+        chart->set_file_dialog(page_file_keys());
         return chart->informing() ? std::move(page) : nullptr;
     }
     if (name == "system_view") // (the page of a system by itself: talk, trade, mine, fly, leave)

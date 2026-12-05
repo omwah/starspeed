@@ -3,6 +3,7 @@
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
 
 #include <array>
@@ -112,6 +113,8 @@ public:
     /// Where leaving the chart goes: the screen `leave` makes takes the chart's place; when it
     /// makes none (or this is not set) the chart is popped, as the original games' is.
     void set_leave(std::function<std::unique_ptr<screen>()> leave) { leave_ = std::move(leave); }
+    /// Lets the keys of the save and load dialog work on the chart and on a system's page of it.
+    void set_file_dialog(file_keys::opener open) { file_keys_.set(std::move(open)); }
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
@@ -181,6 +184,7 @@ private:
     mine_fn mine_;
     std::function<bool()> close_when_;
     std::function<std::unique_ptr<screen>()> leave_;
+    file_keys file_keys_;
     std::function<state()> state_;
     std::function<int(entt::entity)> fuel_cost_;
     std::optional<assets> assets_;

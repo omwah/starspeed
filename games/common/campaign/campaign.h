@@ -637,7 +637,13 @@ private:
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
     screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_model& ship,
-                                                                   bool fighting);
+                                                                   bool fighting, bool no_save);
+    /// The keys of the save and load dialog on the chart and the pages of a system, in a game that
+    /// says where it may be saved (none in a game that does not: the original games' dialog is the
+    /// cockpit's alone). A save made with them resumes where the screen says (see `save_from`).
+    screens::file_keys::opener page_file_keys();
+    /// The system the ship is at (see `save_from`).
+    entt::entity ship_system();
     std::string travel_words(std::size_t index) const;
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
     /// world). `flow_after`: whether the end of the talk is told to the game's flow, which may name
@@ -681,6 +687,8 @@ private:
     std::optional<resume_point> pending_resume_;
     /// The system the cockpit was last made in (null: none), which a save from it resumes at.
     entt::entity cockpit_system_ = entt::null;
+    /// Where the save dialog being made saves from (empty: the cockpit); taken by the dialog.
+    std::optional<resume_point> save_site_;
     /// The `mod_state` of the game as it is now.
     nlohmann::json mod_state_now();
     /// What a save writes, as a document (the world, the ship, the prices and the mods' state).

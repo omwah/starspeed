@@ -45,6 +45,10 @@ public:
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    /// The line said below the choices.
+    const std::string& note() const { return note_; }
+    /// The lines the menu shows now.
+    const std::vector<item>& items() const { return items_; }
     /// The menu's layout.
     const window_pages_layout& page_layout() const { return assets_.layout; }
     bool uses_escape() const override { return has_back_; }

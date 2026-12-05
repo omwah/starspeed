@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "dff45f4ce9929233b2b3f4633527b1f80de703e0e600ebdb6402b2d6c6ec59ea"
+sha256 = "0bf04806917476ed5f563c28989865f71044d5393ce15bf8b82333ff597ea3ae"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1014,7 +1014,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/saving.json"
 generator = "hand-written"
-sha256 = "c5622d676295fb210e9d67ae492ed8d8f126aacf553bf7fbce82386492d23b0d"
+sha256 = "6a16eab0cf1afcf9af2f55b3558935b0ec183e1db0693e4a2f74846bbe3afd11"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1348,6 +1348,12 @@ licence = "MIT"
 path = "tests/long_ebb_run.h"
 generator = "hand-written"
 sha256 = "bb2980ea87dd5f663a7faa1c89fe9972f256d0f8f5c3e9972df45973f6b34c25"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_saving_test.cpp"
+generator = "hand-written"
+sha256 = "1f05772586e2a304aa57cd9f8d54c4f904175e7653aeb70980243e3d6585fa7f"
 licence = "MIT"
 
 [[file]]
