@@ -13,7 +13,7 @@ the discs' pictures (night sides, lamps, coronas) they look plainer. Setting `EB
 running the cockpit tests writes the arrivals of all seven systems, `bodies_<place>_rest_discs.png` beside
 `bodies_<place>_rest_models.png` (and `_middle_` for the way in).
 A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
-is in `tools/bodies_pair.md`, with Harbour's second body, the ark, which the game does not place yet.
+is in `tools/bodies_pair.md`, with Harbour's second body, the ark, which the game places in the fight's own space (not as a disc or a first-stage mesh).
 
 ## Rebuild
 
@@ -252,7 +252,8 @@ too, the pair's keys, which `tools/bodies_pair.md` explains:
 
 `tools/scenery_next.json` also has `second`, the staged keys of a place's second body (the ark at Harbour: her
 picture, her model with the same `axis`, `light`, `turn_seconds` and `turned`, her radius and her place from the
-world's middle). The game does not read them yet; `tools/bodies_pair.md` has their contract.
+world's middle). The game reads them (`scenery.second` of `content/cockpit.json` is these keys) and places the ark as a
+solid body of the fight's space; `tools/bodies_pair.md` has their contract.
 
 The axes are the ship's view of the body and not the world's on purpose: a system takes its direction in the world
 from `directions` by its name, and data in the world's axes would have to be worked out again whenever that list
@@ -363,10 +364,11 @@ The ships have no `extras` and are drawn as they are.
   clears the sun's there too (they do not overlap at the pack's offsets).
 - Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
   one light and the unlit side 35 % of it.
-- The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`.
-- The ark is not placed as Harbour's second body by the game. She was drawn by it only in the world's place (the
-  cockpit test of the turning worlds gives her that place to hold that she lies still); Harbour's own place now has
-  `harbour_world`, which turns.
+- The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`; the fight
+  keeps ships out of a sphere of her radius (`tools/bodies_pair.md`, "Bodies in the fight's own space").
+- The ark is placed as Harbour's second body only in the fight's own space. As a disc or a first-stage mesh the game
+  draws Harbour's world and sun and no ark (the cockpit test of the turning worlds gives her the world's place there
+  to hold that she lies still); Harbour's own place has `harbour_world`, which turns.
 
 ## Stage 3: the bodies in the fight's space
 

@@ -83,7 +83,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
-| `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
+| `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 
 Inertia:
 

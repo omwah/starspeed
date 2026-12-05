@@ -9,7 +9,7 @@ sun (`<place>_sun`), and the ark (`ark`), which lies at Harbour's world as a sec
 place; <game dir>/models/bodies.json (the list of the set `bodies`); and
 <game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` takes for a world and a sun in
 every system, and the staged ones for a place's second body: tools/bodies_pair.md). The game draws
-the models only where a pack's `scenery` has `models`, and no second body yet. How the models are
+the models only where a pack's `scenery` has `models`; a second body is placed only in the fight's own space. How the models are
 made, what they hold and what draws them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved

@@ -141,7 +141,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "17b8cc4d1cc6f2bc43645f01b19efde58cbd0cfcd366a60e884edc3c4f64ddca"
+sha256 = "03b275a2bdde1b7c4f49a0d6d846be54296ed41e1e9daa68aa2a8adb2a8a529f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "9e5ce038c69245320a38698ae517cf9c0e0e32da6a256b8b6b0315f97cf1ef24"
+sha256 = "a3c5b16519a2d279b2bed8a5571703beccc9390a66cc43ec8b4e11cd13014731"
 licence = "MIT"
 
 [[file]]
@@ -1744,19 +1744,19 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies3d.md"
 generator = "hand-written"
-sha256 = "845221d7547234acd17f1d23a82dcb22ad18db60dd2544e66cb45bb55d5a7cd7"
+sha256 = "873b1b9081fceb4bc1715484ecec466e323b45ce2155ea163e2d40340658ad4d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/bodies3d.py"
 generator = "hand-written"
-sha256 = "e94bfa4e0d0d40d92b39d2f626ff7b0be729fe7a4d49f36eefa6fbdbffdf1632"
+sha256 = "6dcf3a090ee82eb2429cddc65bd6c9a6f42e1ab981daa291c38f24e2f2abce51"
 licence = "MIT"
 
 [[file]]
 path = "tools/bodies_pair.md"
 generator = "hand-written"
-sha256 = "b0e2f6dd37a521bab8fae7f8852671f9c380b09e511a783e3aa800636b822750"
+sha256 = "9a164482e1fc7ef7c2e6357b1a6b36694b6f6b0b4487700b0a039e4d5e1d27c4"
 licence = "CC0-1.0"
 
 [[file]]

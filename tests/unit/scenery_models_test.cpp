@@ -502,3 +502,96 @@ TEST(scenery_models, the_pack_file_reads_the_bodies_in_space_and_refuses_what_do
     EXPECT_NE(bare.error().message.find("needs 'models'"), std::string::npos)
         << bare.error().message;
 }
+
+TEST(scenery_models, the_pack_file_reads_a_second_body_and_refuses_what_does_not_fit) {
+    const auto with = [](const std::string& second, const std::string& extra = "") {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}}, "second": )" +
+                second + extra + "}}",
+            "content/cockpit.json");
+    };
+    const auto read = with(R"({"folder": "bodies", "places": {"harbour": {
+        "picture": "harbour_ark", "model": "ark", "body_radius": 1000, "place": [2600, -1600, 30000],
+        "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124}}})");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& s = read->scenery.second;
+    EXPECT_TRUE(s.present);
+    EXPECT_EQ(s.folder, "bodies");
+    ASSERT_EQ(s.places.size(), 1u);
+    const auto& ark = s.places.at("harbour");
+    EXPECT_EQ(ark.picture, "harbour_ark");
+    EXPECT_EQ(ark.model, "ark");
+    EXPECT_EQ(ark.body_radius, 1000);
+    EXPECT_EQ(ark.at, (std::array<int, 3>{2600, -1600, 30000}));
+    EXPECT_EQ(ark.axis, (std::array<int, 3>{100, 960, 260}));
+    EXPECT_EQ(ark.light, (std::array<int, 3>{-865, 0, 503}));
+    EXPECT_FALSE(ark.lit_from_eye);
+    EXPECT_EQ(ark.turned, 12124);
+    // (A name in capitals is read as the name in lower case; the picture and the rest are
+    // optional.)
+    const auto minimal = with(
+        R"({"folder": "b", "places": {"HARBOUR": {"model": "ark", "body_radius": 7, "place": [0, 0, 1]}}})");
+    ASSERT_TRUE(minimal) << minimal.error().message;
+    EXPECT_EQ(minimal->scenery.second.places.count("harbour"), 1u);
+    EXPECT_TRUE(minimal->scenery.second.places.at("harbour").lit_from_eye);
+    // Absent: none.
+    const auto none =
+        supply::read_cockpit_content_json(R"({"scenery": {"folder": "s"}})", "c.json");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->scenery.second.present);
+
+    const auto fails = [&](const std::string& second, const std::string& expect) {
+        const auto r = with(second);
+        ASSERT_FALSE(r) << second;
+        EXPECT_NE(r.error().message.find(expect), std::string::npos) << r.error().message;
+        EXPECT_NE(r.error().message.find("content/cockpit.json"), std::string::npos);
+    };
+    const std::string at = R"("model": "ark", "body_radius": 1000, "place": [1, 2, 3])";
+    const auto one = [](const std::string& body) {
+        return R"({"folder": "b", "places": {"a": {)" + body + "}}}";
+    };
+    fails(R"({"places": {}})", "'scenery' 'second': 'folder' is needed");
+    fails(R"({"folder": "b"})", "'scenery' 'second': 'places' is needed");
+    fails(R"({"folder": "b", "places": {}})", "'places': must be an object");
+    fails(R"({"folder": "../b", "places": {"a": {)" + at + "}}}", "'scenery' 'second' 'folder'");
+    fails(one(R"("body_radius": 1000, "place": [1, 2, 3])"), "'a': 'model' is needed");
+    fails(one(R"("model": "m", "place": [1, 2, 3])"), "'a': 'body_radius' is needed");
+    fails(one(R"("model": "m", "body_radius": 5)"), "'a': 'place' is needed");
+    fails(one(at + R"(, "spin": 1)"), "'a': 'spin' is not a key here");
+    fails(one(R"("model": "m", "body_radius": 0, "place": [1, 2, 3])"), "'body_radius'");
+    fails(one(R"("model": "m", "body_radius": 16777217, "place": [1, 2, 3])"), "'body_radius'");
+    fails(one(R"("model": "m", "body_radius": 5, "place": [1, 2])"),
+          "'place': must be a list of 3");
+    fails(one(R"("model": "m", "body_radius": 5, "place": [16777217, 0, 1])"), "'place'");
+    // (It lies between the world and the resting ship.)
+    fails(one(R"("model": "m", "body_radius": 5, "place": [0, 0, 0])"), "'towards'");
+    fails(one(R"("model": "m", "body_radius": 5, "place": [0, 0, 50000])"), "'towards'");
+    fails(one(at + R"(, "axis": [0, 0, 0])"), "'axis': must not be all zero");
+    fails(one(at + R"(, "light": "sun")"), "'light': must be \"eye\" or a list of 3");
+    fails(one(at + R"(, "turn_seconds": 86401)"), "'turn_seconds'");
+    fails(one(at + R"(, "turned": 65536)"), "'turned'");
+    fails(R"({"folder": "b", "places": {"a": {)" + at + R"(}, "A": {)" + at + "}}}", "twice");
+    // It needs the models and the distances that place it.
+    const std::string place_a = R"("second": {"folder": "b", "places": {"a": {"model": "m",
+        "body_radius": 5, "place": [0, 0, 1]}}})";
+    const std::string distances =
+        R"("distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000, "departure": 90000},)";
+    const std::string models = R"("models": {"set": "b", "places": {"a": {"model": "m"}}},)";
+    for (const auto& without : {R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],)" +
+                                    distances + place_a + "}}",
+                                R"({"scenery": {"folder": "s", )" + models + place_a + "}}"}) {
+        const auto r = supply::read_cockpit_content_json(without, "content/cockpit.json");
+        ASSERT_FALSE(r) << without;
+        EXPECT_NE(r.error().message.find("'scenery' 'second': needs"), std::string::npos)
+            << r.error().message;
+    }
+    // In the fight's space it must be a body a keep-out sphere can have.
+    const auto huge = with(
+        R"({"folder": "b", "places": {"a": {"model": "m", "body_radius": 9000000, "place": [0, 0, 1]}}})",
+        R"(, "bodies": {"world_distance": 25000, "sun_distance": 1000000})");
+    ASSERT_FALSE(huge);
+    EXPECT_NE(huge.error().message.find("8388607"), std::string::npos) << huge.error().message;
+}

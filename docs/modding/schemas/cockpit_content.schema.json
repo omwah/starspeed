@@ -127,6 +127,35 @@
             }
           }
         },
+        "second": {
+          "description": "A second body of a system, smaller than its world and before it (Harbour's ark); needs models and distances. folder: where its picture is (pictures/<folder>/<picture>.png, for a disc). places: by a system's name in lower case, model (its mesh in the models' set) and body_radius (its radius in world units, the unit the world's and the distances are in) are needed; picture (its disc's picture); place ([right, above, towards] from the world's middle in the axes of a level ship that faces the world from where it arrives, in the units of the distances: whole numbers, towards over 0 and under distances.resting); axis, light, turn_seconds and turned as models' places have them. Placed in the fight's own space (see bodies), her place is scaled by world_distance over distances.resting as the world's is seen by half a disc's focal length, her radius is not; she is a solid keep-out sphere of her radius. A system not named has none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folder", "places"],
+          "properties": {
+            "folder": {"type": "string"},
+            "places": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 64,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["model", "body_radius", "place"],
+                "properties": {
+                  "picture": {"type": "string"},
+                  "model": {"type": "string"},
+                  "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
+                  "place": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -16777216, "maximum": 16777216}},
+                  "axis": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
+                  "light": {"oneOf": [{"const": "eye"}, {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}]},
+                  "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+                  "turned": {"type": "integer", "minimum": 0, "maximum": 65535}
+                }
+              }
+            }
+          }
+        },
         "bodies": {
           "description": "The bodies as bodies of the fight's own space (the pack's rules/fight_world.json must allow them with scenery_bodies; needs models, directions and distances): the world stands world_distance units from where the ship comes in, in its direction, of its body_radius; the sun stands sun_distance units away in its direction, of its body_radius in the ratio of the two distances. Ships can fly toward them and round them; they are solid keep-out spheres.",
           "type": "object",

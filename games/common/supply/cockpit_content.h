@@ -74,6 +74,27 @@ struct cockpit_content {
             std::string set;
             std::map<std::string, place> places;
         } models;
+        /// A second body in a system, smaller than its world and nearer the ship (Harbour's ark),
+        /// by the system's name in lower case; needs `models` (its mesh is in the set) and
+        /// `distances`. Each place has its picture's name (for a disc; the fight's space does not
+        /// use it), its mesh, its radius in world units, where its middle lies from the world's
+        /// (`at`: to the right and above a level ship that faces the world from where it arrives,
+        /// and towards the ship, in the units the disc's distances are in) and the mesh's axis,
+        /// light, turn time and start as `models_look::place` has them.
+        struct second_look {
+            struct place {
+                std::string picture, model;
+                std::int64_t body_radius = 0;
+                std::array<int, 3> at{};
+                std::array<int, 3> axis{0, 1, 0};
+                std::array<int, 3> light{0, 0, 1};
+                bool lit_from_eye = true;
+                int turn_seconds = 0, turned = 0;
+            };
+            bool present = false;
+            std::string folder;
+            std::map<std::string, place> places;
+        } second;
         /// The bodies as bodies of the fight's own space (`rules/fight_world.json` must allow
         /// them with `scenery_bodies`), needs `models`: the world stands `world_distance` units
         /// from where the ship comes in, in its direction, of the world's `body_radius`; the sun

@@ -22,9 +22,9 @@ change.
 |---|---|---|---|
 | The worlds' discs | `pictures/bodies/<place>.png` (334 x 334), `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` | the world alone, lit from exactly the left; the game draws these today. `tools/pictures.md` |
 | The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; drawn by the game. `tools/pictures.md` |
-| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game yet** |
+| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
 | The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
-| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark.py`) | Harbour's second body; in the set, not placed by the game yet |
+| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark.py`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
 | The suns' models | `models/<place>_sun.glb` (seven, 320 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
 | The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them (Harbour's with the ark), and the ark's model through a turn; not shipped |
@@ -185,11 +185,13 @@ Harbour has a world of its own, and the ark lies at it. So Harbour's sky has two
 the model `harbour_world`, placed and sized by everything above), and the **ark**, a second body: smaller, nearer to
 the ship, before the world's night limb, lit from the same side.
 
-**The game does not place a second body yet.** The picture, the model and the keys are made and staged:
-`tools/scenery_next.json` has them as `second` (the reader of `content/cockpit.json` refuses a key it does not know,
-so they are not copied in until it reads them), `pictures/bodies/bodies.cuts.json` has the picture's part under
-`seconds`, and `tools/preview_pair.py` draws the arrival by the rule below. Until then the live game shows Harbour's
-world and sun and no ark.
+**The game places the second body in the fight's own space, and nowhere else.** `content/cockpit.json` has the
+keys as `scenery.second` (`tools/scenery_next.json` is what `bodies3d.py` writes, and a test holds the two alike),
+`pictures/bodies/bodies.cuts.json` has the picture's part under `seconds`, and `tools/preview_pair.py` draws the
+arrival by the rule below. The discs and the first stage's meshes (the way the game draws a system whose bodies are
+not in its space) show Harbour's world and sun and no ark; the section "As discs" below is the contract for the
+disc, which the game does not draw. To take her away: remove `scenery.second` from `content/cockpit.json`; Harbour
+then has its world and its sun only.
 
 ```json
 "second": {
@@ -433,9 +435,9 @@ scale of the numbers above: there the world is three quarters of the ark's lengt
   over them.
 - The integer form of the sun's direction is written and held to the rule in floating point by a test.
 - The models are read and drawn by the game when `scenery.models` is set (`tools/bodies3d.md`, "Not verified").
-- The second body is not placed by the game: the rule above was run only by `tools/preview_pair.py`, and the
-  ark's model was drawn by the game only in the world's place (the cockpit test of the turning worlds puts her
-  there to hold that she lies still).
+- The second body is placed by the game in the fight's own space only: the rule of "As discs" was run only by
+  `tools/preview_pair.py`, and the ark is not drawn as a disc or as a first-stage mesh by the game (the cockpit test
+  of the turning worlds puts her in the world's place there to hold that she lies still).
 - The pictures and models were built on one machine only.
 
 ## Bodies in the fight's own space (stage 3)
@@ -456,10 +458,34 @@ round it) and the sun is lit from the eye. The discs and the first stage's meshe
 bodies are in space; a pack without `bodies` (or whose rules allow no scenery) draws the discs and meshes as before.
 To switch it off: remove `scenery.bodies` from `cockpit.json`, or set `scenery_bodies` to 0.
 
-What the ark will need when she is made solid and dockable (not done): collision boxes in `content/ships.json` and
-a body of her own kind in place of the sphere (the sphere would keep the tug 5,000 units from her middle, far from
-her hull), a dock point and a way to take the tug in, and her ring's turn as part of the body (here `turn_seconds`
-0 and a fixed `turned`). The keep-out is a sphere only; a station would want its boxes.
+**The ark** (Harbour's second body) is a third body of the fight there, after the world and before the sun
+(`scenery_bodies` is 4: the world, her, the sun, and room for a still mesh). Her middle is the world's moved by
+`second.places.harbour.place` as a level ship that faces the world from where it arrives sees it, **scaled by
+`world_distance / distances.resting`** (25,000 / 50,000, a half): a body in the fight's space is a mesh, seen by half
+the disc's focal length, so the world stands half as far as its disc's distance and the ark's place is halved with it,
+and she looks as her disc does. Her radius (1,000) is not scaled, as the world's (5,000) is not.
+
+| | In the discs' units | In the fight's space |
+| --- | --- | --- |
+| World | 50,000 from the ship at rest | 25,000 from where the ship comes in |
+| Ark, from the world's middle | 30,155 (30,000 towards the ship, 2,600 right, 1,600 below) | 15,078 |
+| Ark, off the world's ground | 25,155 | 10,078 |
+| Ark, from where the ship comes in | 20,232 at rest | 10,115, 8.7 degrees off the world's middle (to its right and low) |
+| Ark's radius | 1,000 | 1,000 |
+
+She is a solid keep-out sphere of 1,000 units, as the world is of 5,000: ships, craft and the tug are put on its
+surface and slide along it. Her hull is 1,826 long from spike to bells, so the sphere is her picture's circle (her
+ring is 680 across and her tips 913 from her middle): a ship rests on the sphere and not on her hull, up to some 870
+units off it amidships, where the drum is 260 across. She lies still (`turn_seconds` 0, `turned` 12124), is lit from the world's light as the world is, is drawn
+in the ships' pass with depth (a ship in front of her is in front, one behind her is hidden), and is not a target, a
+radar contact or struck by shots.
+
+What she will need when she is made dockable (not done): collision boxes in `content/ships.json` and a body of her own
+kind in place of the sphere (the sphere keeps the tug up to some 870 units from her hull amidships), a dock point and
+a way to take the tug in, and her ring's turn as part of the body. The keep-out is a sphere only; a station would
+want its boxes. The probe `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` flies the tug at her
+from where it arrives: it reaches her surface in about 1,100 frames at the tug's top speed and rests there with no
+tunnelling (its pace is 2,303 fine units, 9 units, a frame).
 
 Not verified for this stage: the GPU painter on a body (the far clip is handled by drawing a body that is too far
 nearer and smaller to the same picture), the same integer results on other compilers (the body's facing is worked

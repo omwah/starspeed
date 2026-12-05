@@ -70,13 +70,38 @@ std::array<std::int32_t, 3> placed_along(const std::array<int, 3>& direction,
     return {at(n.x), at(n.y), at(n.z)};
 }
 
+/// Where a second body's middle is in the fight's space (fine units): the world's middle, which is
+/// `world_distance` along `direction`, moved by the place's `[right, above, towards]` as a level
+/// ship that faces the world sees them. The place is given in the units the discs' distances are
+/// in, and the world stands `world_distance` and not `resting` off, as a mesh is seen by half the
+/// focal length a disc is: so the place is scaled by the same ratio, and the body looks where its
+/// disc does. Its radius is not scaled, as the world's is not.
+std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
+                                           std::int64_t world_distance, std::int64_t resting,
+                                           const std::array<int, 3>& place) {
+    const auto right = screens::world_direction(direction, {1, 0, 0});
+    const auto above = screens::world_direction(direction, {0, 1, 0});
+    const auto back = screens::world_direction(direction, {0, 0, 1});
+    const auto world = placed_along(direction, world_distance);
+    const double k = static_cast<double>(world_distance) /
+                     static_cast<double>(std::max<std::int64_t>(1, resting));
+    std::array<std::int32_t, 3> out{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const double moved = k * (place[0] * right[i] + place[1] * above[i] + place[2] * back[i]);
+        out[i] = world[i] + static_cast<std::int32_t>(std::lround(moved)) * 256;
+    }
+    return out;
+}
+
 /// Gives the combat screen the bodies of a system as bodies of the fight's space, where the pack's
 /// `scenery.bodies` asks for it and the set has the world's mesh: the world and its still mesh
-/// `world_distance` away, the sun `sun_distance` away of the size that looks as large as it does
-/// at the world's distance. The attitudes are those of the models of `give_scenery_meshes`.
+/// `world_distance` away, a second body of the place (Harbour's ark) where its place puts it, the
+/// sun `sun_distance` away of the size that looks as large as it does at the world's distance.
+/// The attitudes are those of the models of `give_scenery_meshes`.
 void give_scenery_bodies(screens::combat_screen::assets& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
+                         const supply::cockpit_content::scenery_look::second_look::place* ark,
                          const std::array<int, 3>& direction) {
     using item = screens::combat_screen::assets::scenery_bodies_look::item;
     const auto list = content.mesh_names(look.models.set);
@@ -86,14 +111,13 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     const auto& bodies = look.bodies;
     auto& out = a.scenery_bodies;
     out.set = look.models.set;
-    const auto make = [&](int mesh, std::int64_t radius, const std::array<int, 3>& towards,
-                          std::int64_t distance, const screens::model_axes& axes, int turned,
-                          int seconds) {
+    const auto make = [&](int mesh, std::int64_t radius, const std::array<std::int32_t, 3>& at,
+                          const screens::model_axes& axes, int turned, int seconds) {
         item i;
         i.mesh = mesh;
         i.list_radius = list[static_cast<std::size_t>(mesh)].second;
         i.radius = static_cast<std::int32_t>(radius);
-        i.at = placed_along(towards, distance);
+        i.at = at;
         // (The model is turned about its +y by `turned`, a turn being 65536.)
         const auto turn = static_cast<combat::wide::angle>(turned & 0xFFFF) << 16;
         const int sine = static_cast<int>(combat::wide::sin30(turn) >> 15);
@@ -103,23 +127,37 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         return i;
     };
     auto first =
-        make(world, look.view.body_radius, direction, bodies.world_distance,
+        make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
              screens::axes_of_model(direction, place.axis), place.turned, place.turn_seconds);
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
         first.light = screens::world_direction(direction, place.light);
     out.items.push_back(first);
     if (const int still = mesh_number(list, place.still); still >= 0) {
-        auto second = make(still, look.view.body_radius, direction, bodies.world_distance,
-                           screens::axes_of_model(direction, place.axis), 0, 0);
+        auto second =
+            make(still, look.view.body_radius, placed_along(direction, bodies.world_distance),
+                 screens::axes_of_model(direction, place.axis), 0, 0);
         second.solid = false;
         second.eye_lit = first.eye_lit, second.light = first.light;
         out.items.push_back(second);
     }
+    // (A second body, solid as the world is: ships are kept out of a sphere of its radius.)
+    if (ark)
+        if (const int mesh = mesh_number(list, ark->model); mesh >= 0) {
+            auto body =
+                make(mesh, ark->body_radius,
+                     second_body_at(direction, bodies.world_distance, look.view.distance, ark->at),
+                     screens::axes_of_model(direction, ark->axis), ark->turned, ark->turn_seconds);
+            body.eye_lit = ark->lit_from_eye;
+            if (!ark->lit_from_eye)
+                body.light = screens::world_direction(direction, ark->light);
+            out.items.push_back(body);
+        }
     if (const int sun = mesh_number(list, place.sun);
         sun >= 0 && a.scenery_sun && a.scenery_sun_view.has_direction) {
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
-        out.items.push_back(make(sun, radius, a.scenery_sun_view.direction, bodies.sun_distance,
+        out.items.push_back(make(sun, radius,
+                                 placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
                                  screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
                                  look.sun.turn_seconds));
     }
@@ -466,8 +504,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (const auto place = look.models.places.find(name); place != look.models.places.end())
                 give_scenery_meshes(a, *content_, look, place->second, *direction);
         if (look.bodies.present && direction && look.models.present)
-            if (const auto place = look.models.places.find(name); place != look.models.places.end())
-                give_scenery_bodies(a, *content_, look, place->second, *direction);
+            if (const auto place = look.models.places.find(name);
+                place != look.models.places.end()) {
+                const auto ark = look.second.places.find(name);
+                give_scenery_bodies(a, *content_, look, place->second,
+                                    ark != look.second.places.end() ? &ark->second : nullptr,
+                                    *direction);
+            }
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)
     a.dial_sheets = dial_sheets_in_use();
