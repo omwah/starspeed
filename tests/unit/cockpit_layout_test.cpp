@@ -2046,7 +2046,7 @@ namespace {
 struct meeting_rig {
     std::unique_ptr<drawn_cockpit> c;
     std::string led_to;
-    explicit meeting_rig(const std::string& approach_line, int gain = 10) {
+    explicit meeting_rig(const std::string& approach_line, int gain = 10, int max_frames = 0) {
         c = std::make_unique<drawn_cockpit>();
         auto a = test::cockpit_assets(games::screens::original_cockpit_layout());
         // (A ship with everything fitted, so that its engines give the throttle somewhere to go.)
@@ -2057,6 +2057,7 @@ struct meeting_rig {
         a.numbers.meeting_still_speed = 2;
         a.numbers.meeting_approach_gain = gain;
         a.numbers.meeting_approach_frames = 30;
+        a.numbers.meeting_max_frames = max_frames;
         c->screen =
             std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5));
         games::screens::combat_screen::meeting_plan plan;
@@ -2136,6 +2137,31 @@ TEST(cockpit_layout, a_ship_that_keeps_moving_is_not_rolled_for_however_long_it_
     rig.run(3, "key:=");
     rig.run(200);
     EXPECT_EQ(rig.led_to, "") << "while it moves the hold does not run";
+}
+
+TEST(cockpit_layout, a_slow_throttle_up_is_neither_still_nor_an_approach_and_the_limit_ends_it) {
+    // (One step of the throttle is a speed of 10; with a gain of 20 it is no approach, and it is
+    // not standing still either: such a ship could hold the fleet for ever.)
+    {
+        meeting_rig rig("", 20);
+        rig.run(3, "key:=");
+        rig.run(400);
+        EXPECT_EQ(rig.led_to, "") << "no limit, no end: the original rule";
+        EXPECT_TRUE(rig.c->screen->meeting());
+    }
+    meeting_rig rig("", 20, 150);
+    rig.run(3, "key:=");
+    rig.run(100);
+    EXPECT_EQ(rig.led_to, "") << "before the limit nothing is rolled";
+    rig.run(100);
+    EXPECT_EQ(rig.led_to, "still") << "at the limit the attack is rolled, as if it had stood";
+}
+
+TEST(cockpit_layout, an_approach_before_the_limit_leads_on_as_it_does_without_one) {
+    meeting_rig rig("", 10, 150);
+    rig.run(3, "key:=");
+    rig.run(40);
+    EXPECT_EQ(rig.led_to, "approach");
 }
 
 TEST(cockpit_layout, the_probe_key_hails_the_fleet_and_other_keys_do_not) {

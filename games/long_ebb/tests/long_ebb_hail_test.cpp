@@ -555,6 +555,9 @@ TEST(long_ebb_hail, the_orrow_warn_a_tug_that_speeds_up_toward_them_and_then_the
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_orrow_warning");
     ASSERT_TRUE(game.begin());
+    // (A grievance of 13: the patrol would not attack by the roll of standing still, so the fight
+    // that begins is the warning's and nothing else's.)
+    game.vars()["species.3.standing"] = 13;
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(throttle_up(game));
@@ -563,6 +566,9 @@ TEST(long_ebb_hail, the_orrow_warn_a_tug_that_speeds_up_toward_them_and_then_the
                game.holding()->banner() == "The Orrow signal: turn back or we fight.";
     })) << "the warning is put up";
     EXPECT_EQ(game.talk(), nullptr) << "a warrior does not hail";
+    // (Some thirty frames on, the warning is still being given.)
+    game.walk->run_ticks(100);
+    EXPECT_NE(game.holding(), nullptr) << "the warning comes first";
     EXPECT_EQ(game.fighting(), nullptr) << "the warning comes first";
     EXPECT_TRUE(game.until(600, [&] { return game.fighting() != nullptr; }))
         << "and then the fight begins";
@@ -580,6 +586,43 @@ TEST(long_ebb_hail,
     EXPECT_NE(game.holding()->banner(), "The Orrow signal: turn back or we fight.");
     // (Standing still, it is rolled by the standing, 16: the patrol attacks.)
     EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+    {
+        // At 13 the same hold rolls no attack, and the tug goes on: a turn ended nothing early and
+        // the hold reached its roll.
+        hail_game calm("starspeed_long_ebb_hail_orrow_turn_calm");
+        ASSERT_TRUE(calm.begin());
+        calm.vars()["species.3.standing"] = 13;
+        ASSERT_TRUE(calm.depart(3, 3));
+        ASSERT_TRUE(calm.meets());
+        ASSERT_TRUE(turn_the_tug(calm));
+        EXPECT_NE(calm.holding(), nullptr) << "a turn is not an approach";
+        EXPECT_FALSE(calm.until(1500, [&] { return calm.fighting() != nullptr; }));
+        EXPECT_TRUE(calm.arrives(3));
+    }
+    {
+        // The Vellid are never roused: the turn is no approach (no talk), and the hold ends in
+        // their roll, which lets the tug go on.
+        hail_game vellid("starspeed_long_ebb_hail_vellid_turn");
+        ASSERT_TRUE(vellid.begin());
+        ASSERT_TRUE(vellid.depart(3, 2));
+        ASSERT_TRUE(vellid.meets());
+        ASSERT_TRUE(turn_the_tug(vellid));
+        EXPECT_NE(vellid.holding(), nullptr);
+        EXPECT_EQ(vellid.talk(), nullptr) << "a turn does not make the Vellid hail";
+        EXPECT_FALSE(vellid.until(1500, [&] { return vellid.talk() || vellid.fighting(); }));
+        EXPECT_TRUE(vellid.arrives(3));
+    }
+}
+
+TEST(long_ebb_hail, a_meeting_that_is_flown_has_a_limit_of_a_minute_in_the_packs_numbers) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The limit is a unit test's, with the slow throttle-up it is for: here, the pack's value.)
+    std::ifstream in(game_dir + "/rules/fight.json");
+    std::ostringstream text;
+    text << in.rdbuf();
+    const auto numbers = json::parse(text.str());
+    EXPECT_EQ(numbers.at("meeting_max_frames"), 900) << "60 seconds at 15 frames to the second";
+    EXPECT_GT(numbers.at("meeting_still_frames"), 0);
 }
 
 TEST(long_ebb_hail, the_vellid_hail_a_tug_that_speeds_up_toward_them_and_ask_what_it_is_doing) {

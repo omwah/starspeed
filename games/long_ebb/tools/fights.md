@@ -43,7 +43,8 @@ Meeting a fleet on a journey (all three species are `hailable`):
 - Standing still: the tug at a speed of 2 or less for 150 frames (10 s; `meeting_still_speed`, `meeting_still_frames`) has the
   species' attack rule rolled then (`species.json` `attacks`): when it attacks the fight opens, else the tug goes on. The Vellid never
   attack; the Sesh by standing and a coin; the Orrow at a grievance of 14 or more (a new game starts them at 16). While the tug
-  moves the hold does not run.
+  moves the hold does not run, but a meeting is held at most 900 frames (60 s; `meeting_max_frames`): a tug that creeps along
+  below an approach, and is never still, has the same roll taken at the end of it.
 - The gauntlet: once asked for (`ebb.gauntlet`), every leg meets two skiffs, the small size, until they are broken, and they
   attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
   (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.

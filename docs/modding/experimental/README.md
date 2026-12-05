@@ -123,7 +123,10 @@ hails the ship and asks what it is doing: the `approach` line of its `hails` ent
 species' conversation opens as a hail does. A species with `"warrior": true` (true or false, default false; read with
 `hailable`) does not hail: its `approach` line is up for two seconds as a warning and the fight begins. If the ship stands
 still (at or below `meeting_still_speed`) for `meeting_still_frames` frames, the species' attack rule is rolled then: an
-attack opens the fight, anything else lets the ship go on; while the ship keeps moving the hold does not run. A game that
+attack opens the fight, anything else lets the ship go on; while the ship keeps moving the hold does not run. With
+`meeting_max_frames` above 0 the meeting is bounded: once it has been held that many frames with no approach and no
+standing still (a ship creeping along between `meeting_still_speed` and the rise of `meeting_approach_gain`), the attack
+rule is rolled as if the ship had stood. A game that
 leaves `meeting_still_frames` at 0 has the fixed hold as above, and a `warrior` does nothing in it.
 
 A game's species rules may also answer `after_fight(view, vars, species, level)`, run when a fight won against a species

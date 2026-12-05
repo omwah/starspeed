@@ -535,6 +535,7 @@ void combat_screen::meet(std::string line, meeting_plan plan) {
     throttle_.target = 0;
     apply_engines();              // (the throttle goes as far as the engines do)
     meeting_speeds_.assign(1, 0); // (the speed a rise is measured from: standing)
+    meeting_frames_ = 0;
     target_ = sim_->count() > 2 ? 2 : -1;
     cues_.push_back(cues::pass_by);
 }
@@ -567,6 +568,11 @@ void combat_screen::watch_meeting(int speed) {
     }
     meeting_still_ = speed <= n.meeting_still_speed ? meeting_still_ + 1 : 0;
     if (meeting_still_ >= n.meeting_still_frames)
+        meeting_stood_ = true;
+    // (A ship that goes on at a speed that is neither still nor an approach cannot hold the
+    // fleet for ever: at the pack's limit its attack is rolled as if the ship had stood.)
+    ++meeting_frames_;
+    if (n.meeting_max_frames > 0 && meeting_frames_ >= n.meeting_max_frames)
         meeting_stood_ = true;
 }
 

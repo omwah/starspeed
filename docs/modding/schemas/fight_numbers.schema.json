@@ -472,6 +472,12 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 1000
+    },
+    "meeting_max_frames": {
+      "description": "In a meeting that may be flown (meeting_still_frames above 0), the most frames it is held (15 to the second) with no approach and no standing still: at this many the species' attack rule is rolled as if the ship had stood still, so a ship cannot hold a fleet for ever by creeping along between meeting_still_speed and the rise of meeting_approach_gain. 0: no limit (original games).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000
     }
   },
   "additionalProperties": false

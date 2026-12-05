@@ -1179,6 +1179,7 @@ private:
     meeting_plan meeting_plan_;
     std::vector<int> meeting_speeds_; ///< the speeds of the last frames
     int meeting_still_ = 0;           ///< frames the ship has stood still
+    int meeting_frames_ = 0;          ///< frames the meeting has been held
     int meeting_approach_left_ = -1;  ///< frames until an approach leads on (-1: none has)
     bool meeting_stood_ = false;      ///< the ship has stood still for the hold
     void watch_meeting(int speed);

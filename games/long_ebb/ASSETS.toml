@@ -1225,7 +1225,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "2948d13d42f538bdefd392b493324f41f53e140b10afc66e351c6046ca862967"
+sha256 = "e4acb7ebe3abd98820f060581bd9aa209bead1ff6105ff4b9b8adad53c2dd294"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "a3c5b16519a2d279b2bed8a5571703beccc9390a66cc43ec8b4e11cd13014731"
+sha256 = "3c6eef143d7dfa23614b6acb4c69b957c33fd5c4ad2613557508ef06dd92bde1"
 licence = "MIT"
 
 [[file]]
@@ -1588,7 +1588,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "d1837b54cc597672432d2a82e70c15a0895c632f85be8e9af2062abbee4bd564"
+sha256 = "91033acdcc2f147b3fc2c9d0638865684a5af88438a353ce73ee24ef4686bba0"
 licence = "MIT"
 
 [[file]]
@@ -1678,7 +1678,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "dfbda9b1654bf96ac7dd65b0c67682a045cd31ab386ba7b714519827319eba38"
+sha256 = "88f3f21e3f0b70268679113dd8673e2612025baef239f37a52740f62215161db"
 licence = "MIT"
 
 [[file]]
@@ -1900,7 +1900,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "cf1a5390b1329d59d0eeb7d1e1201bcc5d2796c42d051f0e1fc6e1569d764dd3"
+sha256 = "266aef1f32dd31e0d0bf50f93e01e9f6f23a7f97b476f880819792c74c99edc6"
 licence = "CC0-1.0"
 
 [[file]]

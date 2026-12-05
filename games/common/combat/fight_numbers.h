@@ -120,6 +120,8 @@ struct fight_numbers {
     int meeting_approach_gain =
         0; ///< above 0: the ship has approached when its speed has risen by this much
     int meeting_approach_frames = 30; ///< ... within this many frames
+    int meeting_max_frames = 0; ///< above 0: a meeting held this many frames with no approach and no
+                                ///< standing still has the fleet's attack rolled as if it had stood
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 
