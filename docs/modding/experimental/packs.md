@@ -199,7 +199,8 @@ item the ship fits) and the file a `probe_item`: with them a launch of that craf
 ship's spares of the item and is refused when there is none, a craft given back (or still flying when a fight is won)
 returns aboard as one, and the cockpit (and the pages that show the craft) count the craft the ship holds in all: the
 spares of the items, and the ship's one store as well for any kind that names no item; without any the one store serves,
-as in the original games. The ids are checked against the game's list of items when the pack is read, and a pack that
+as in the original games. A wide fight whose eye is far from the ship's centre gives `probe_ahead` (a fight number) so that
+the probe leaves from that far ahead of the eye, to be seen going. The ids are checked against the game's list of items when the pack is read, and a pack that
 names an item here must give its own `rules/items.json` and `rules/ship.json` (whose spares hold the item), or it is
 refused. A species' own set-ups still place their ships by index, so a table smaller than a species needs keeps what
 fits: when the table is full the last place is handed out again, whatever is in it, as the original games do.

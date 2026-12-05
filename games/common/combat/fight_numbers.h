@@ -35,6 +35,7 @@ struct fight_numbers {
     int pod_radius = 1;             ///< size of the escape pod
     int pod_ticks = 2;              ///< the pod flies this many frames' ticks before it is ready
     int probe_drop = 0x32;          ///< how far under the ship the probe leaves from
+    int probe_ahead = 0; ///< wide fight: above 0 the probe leaves this far ahead of the eye
     int probe_speed = 150;          ///< speed of the probe
     int probe_radius = 1;           ///< size of the probe
     int probe_ticks = 3;            ///< frames' ticks the probe flies before it is gone

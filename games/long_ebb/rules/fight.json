@@ -17,6 +17,7 @@
  "pod_radius": 1,
  "pod_ticks": 2,
  "probe_drop": 50,
+ "probe_ahead": 150,
  "probe_speed": 150,
  "probe_radius": 1,
  "probe_ticks": 3,

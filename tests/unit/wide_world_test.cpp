@@ -1273,6 +1273,24 @@ TEST(wide_world, the_escape_pod_and_the_probe_fly_their_time_and_say_so) {
     EXPECT_EQ(w->bodies[static_cast<std::size_t>(probe)].state(), 0);
 }
 
+TEST(wide_world, the_probe_leaves_from_ahead_of_the_eye_where_the_pack_gives_probe_ahead) {
+    rig r(toy_lists());
+    auto w = make_world(r);
+    w->eye_offset = {0, 468, 152};
+    const int plain = w->launch_probe();
+    ASSERT_GT(plain, 1);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(plain)].at.y, 0) << "from under the centre";
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(plain)].at.z, -0x32 * 256);
+    rig ahead(toy_lists());
+    ahead.env.numbers.probe_ahead = 150;
+    auto v = make_world(ahead);
+    v->eye_offset = {0, 468, 152};
+    const int seen = v->launch_probe();
+    ASSERT_GT(seen, 1);
+    EXPECT_EQ(v->bodies[static_cast<std::size_t>(seen)].at.y, (468 + 150) * 256);
+    EXPECT_EQ(v->bodies[static_cast<std::size_t>(seen)].at.z, (152 - 0x32) * 256);
+}
+
 TEST(wide_world, an_explosion_runs_through_its_frames_and_goes) {
     rig r(toy_lists());
     auto w = make_world(r);

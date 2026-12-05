@@ -113,6 +113,13 @@
       "minimum": 0,
       "maximum": 2000
     },
+    "probe_ahead": {
+      "description": "The wide fight only. With more than 0 the probe leaves this far ahead of the eye (and probe_drop under it), so that a ship whose eye is far from its centre sees it go; 0 (the default): it leaves from under the ship's centre.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000,
+      "default": 0
+    },
     "probe_speed": {
       "description": "Speed of the probe (original games: 150).",
       "type": "integer",

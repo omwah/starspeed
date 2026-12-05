@@ -1897,7 +1897,13 @@ int wide_world::launch_probe() {
     const auto& p = bodies[0];
     m.want_yaw = m.want_pitch = 0;
     m.set_facing(p.facing);
-    m.at = m.previous = placed(p, 0, 0, -env_.numbers.probe_drop);
+    // (Where the eye is far from the ship's centre the buoy leaves from ahead of the eye, to be
+    // seen going; from under the centre it would start behind the camera.)
+    m.at = m.previous =
+        env_.numbers.probe_ahead > 0
+            ? placed(p, eye_offset[0], static_cast<i64>(eye_offset[1]) + env_.numbers.probe_ahead,
+                     static_cast<i64>(eye_offset[2]) - env_.numbers.probe_drop)
+            : placed(p, 0, 0, -env_.numbers.probe_drop);
     m.speed = m.top_speed = env_.numbers.probe_speed;
     m.radius = m.hull = env_.numbers.probe_radius;
     m.model = 13;

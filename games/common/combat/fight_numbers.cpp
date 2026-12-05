@@ -28,6 +28,7 @@ constexpr std::array fields = std::to_array<fight_number_field>({
     {"pod_radius", &fight_numbers::pod_radius, 1, 32767},
     {"pod_ticks", &fight_numbers::pod_ticks, 1, 1000},
     {"probe_drop", &fight_numbers::probe_drop, 0, 2000},
+    {"probe_ahead", &fight_numbers::probe_ahead, 0, 2000},
     {"probe_speed", &fight_numbers::probe_speed, 0, 32767},
     {"probe_radius", &fight_numbers::probe_radius, 1, 32767},
     {"probe_ticks", &fight_numbers::probe_ticks, 1, 1000},

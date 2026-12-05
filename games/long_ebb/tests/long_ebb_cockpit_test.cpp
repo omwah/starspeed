@@ -2774,3 +2774,33 @@ TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_
     EXPECT_GT(v[0] * dx + v[1] * dy + v[2] * dz,
               0.3 * gained * std::sqrt(dx * dx + dy * dy + dz * dz));
 }
+
+TEST(long_ebb_cockpit, a_launched_hail_buoy_is_seen_leaving_the_tug_in_the_view) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto window = cockpit_window();
+    // The Vellid's kites never fire, so nothing else moves in the view while the buoy goes. The
+    // same fight is flown twice, once with the probe key pressed and once without.
+    const auto picture = [&](bool launch, int frames) {
+        cockpit_game game("starspeed_long_ebb_buoy_seen");
+        if (!game.begin())
+            return content::image{};
+        auto* const fight = game.fight(2, 0, 4);
+        if (!fight)
+            return content::image{};
+        if (launch && !press(*game.walk, "key:p"))
+            return content::image{};
+        game.walk->run_ticks(static_cast<std::uint64_t>(frames));
+        return game.walk->picture();
+    };
+    for (const int frames : {10, 30, 60}) {
+        SCOPED_TRACE(frames);
+        const auto with = picture(true, frames);
+        const auto without = picture(false, frames);
+        ASSERT_FALSE(with.pixels.empty());
+        ASSERT_FALSE(without.pixels.empty());
+        shoot(with, "buoy_" + std::to_string(frames) + "_with.png");
+        shoot(without, "buoy_" + std::to_string(frames) + "_without.png");
+        EXPECT_GT(differing_pixels(with, without, window), 100)
+            << "the buoy is drawn in the view as it leaves";
+    }
+}

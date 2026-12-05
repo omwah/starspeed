@@ -105,6 +105,7 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"pod_radius", 1},
                                                                  {"pod_ticks", 2},
                                                                  {"probe_drop", 0x32},
+                                                                 {"probe_ahead", 0},
                                                                  {"probe_speed", 150},
                                                                  {"probe_radius", 1},
                                                                  {"probe_ticks", 3},
