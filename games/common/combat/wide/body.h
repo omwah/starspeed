@@ -62,7 +62,7 @@ struct body {
     std::int32_t bank = 0; ///< the roll it has banked now (16-bit units)
     std::int32_t timer = 0, cooldown = 0, radius = 0;
     std::int32_t damage_taken = 0, damage_dealt = 0, hull = 0;
-    std::int32_t mass = 0;     ///< mass units, 1 to 65535; 0: from the hull
+    std::int32_t mass = 0;     ///< mass units, 1 to 65535 for a ship, craft or shot (a body of scenery holds up to 2^31 - 1); 0: from the hull
     std::int32_t target = -1;  ///< index of what it is after
     /// 0 free; 1 shots; 2 missiles; 3 craft; 5 ships; 7 parts; 8 scenery
     /// (`wide_world::add_scenery`: `model` is the mesh drawn, `radius` its size and the keep-out
