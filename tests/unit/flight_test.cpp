@@ -170,6 +170,27 @@ TEST(projection, what_is_straight_ahead_lands_in_the_middle_and_what_is_behind_i
     EXPECT_EQ(behind.x, -1000);
 }
 
+TEST(projection, a_longer_focal_length_holds_a_point_far_off_the_axis_to_the_screens_numbers) {
+    const auto camera = identity();
+    // A point almost at right angles to the way the camera looks: its quotient does not fit in 16
+    // bits. At the original's focal length of 256 it wraps as the original's does (the same
+    // number as ever); at the longer ones a narrower field of view gives it is held to the
+    // screen's numbers, as the wide projection holds it, and not wrapped to the other side.
+    const auto original = project_point(camera, 20000, 40, 0, 128, 53, 256);
+    EXPECT_TRUE(original.in_front);
+    EXPECT_EQ(original.x, 128) << "wrapped, as the original has it (the number it always gave)";
+    for (const int focal : {1441, 3105}) {
+        const auto narrow = project_point(camera, 20000, 40, 0, 128, 53, focal);
+        EXPECT_TRUE(narrow.in_front) << focal;
+        EXPECT_EQ(narrow.x, 32767) << focal;
+        const auto left = project_point(camera, -20000, 40, 0, 128, 53, focal);
+        EXPECT_EQ(left.x, -32767) << focal;
+    }
+    // A point well inside the screen is as it was.
+    EXPECT_NEAR(project_point(camera, 500, 1000, 0, 128, 53, 1441).x,
+                project_point_wide(camera, 500, 1000, 0, 128, 53, 1441).x, 1);
+}
+
 TEST(projection, the_wide_projection_agrees_with_the_narrow_one_and_has_no_cap) {
     const auto camera = identity();
     for (const auto& p :
