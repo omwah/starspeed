@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1106,6 +1107,117 @@ TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_qu
     for (auto& socket : declared.bays[4])
         socket.part = range_eye;
     EXPECT_EQ(reach(), (std::pair{200, 12800}));
+}
+
+namespace {
+
+/// The columns of the window (in the picture's pixels) in which any pixel is in one of `colours`,
+/// as runs with at most `gap` clear columns inside one: the first and last column of each.
+std::vector<std::pair<int, int>> body_runs(const content::image& picture,
+                                           const games::screens::cockpit_rect& window,
+                                           const std::set<std::array<int, 3>>& colours, int gap) {
+    std::vector<std::pair<int, int>> runs;
+    for (int x = 2 * window.x; x < 2 * (window.x + window.w); ++x) {
+        bool found = false;
+        for (int y = 2 * window.y; y < 2 * (window.y + window.h) && !found; ++y) {
+            const auto c = at(picture, x, y);
+            found = colours.count({c.r, c.g, c.b}) > 0;
+        }
+        if (!found)
+            continue;
+        if (!runs.empty() && x - runs.back().second <= gap)
+            runs.back().second = x;
+        else
+            runs.push_back({x, x});
+    }
+    return runs;
+}
+
+/// The colours (as values) of the entries a picture of the pack's uses, leaving out its clear one.
+std::set<std::array<int, 3>> picture_colours(const std::vector<rgb>& colours,
+                                             const std::string& file) {
+    std::set<std::array<int, 3>> out;
+    for (const int entry : entries_of(file.c_str()).pixels)
+        if (entry > 0) {
+            const auto& c = colours.at(static_cast<std::size_t>(entry));
+            out.insert({c.r, c.g, c.b});
+        }
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_window_shows_each_systems_world_and_its_sun_on_arrival) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_pair");
+    ASSERT_TRUE(game.begin());
+    const auto colours = palette();
+    const auto frame = json_of("layouts/cockpit.json").at("window");
+    const games::screens::cockpit_rect window{frame.at("x").get<int>(), frame.at("y").get<int>(),
+                                              frame.at("w").get<int>(), frame.at("h").get<int>()};
+    // (Where the world and the sun stand for a level ship at heading 0, in the window's units: the
+    // world's middle, and the sun's, which is the offset to the left and level.)
+    struct expect {
+        const char* name;
+        int world, sun;
+    };
+    int seen = 0, way_in = 0;
+    for (const expect& e :
+         {expect{"harbour", 539, 355}, expect{"margin", 391, 190}, expect{"lectern", 539, 355},
+          expect{"anvil", 274, 69}, expect{"slag", 464, 278}, expect{"shepherd", 464, 278},
+          expect{"lowwater", 573, 385}}) {
+        entt::entity system = entt::null;
+        for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
+            std::string name = game.run.game->world().get<games::star_system_info>(entity).name;
+            std::ranges::transform(name, name.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            if (name == e.name)
+                system = entity;
+        }
+        ASSERT_TRUE(system != entt::null) << e.name;
+        auto screen = game.run.game->make_cockpit(system);
+        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        ASSERT_NE(cockpit, nullptr) << e.name;
+        cockpit->come_out_of_drive();
+        game.run.session->screens().push(std::move(screen));
+        const std::string name = e.name;
+        auto both = picture_colours(colours, "pictures/suns/" + name + ".png");
+        const auto world_colours = picture_colours(colours, "pictures/bodies/" + name + ".png");
+        both.insert(world_colours.begin(), world_colours.end());
+        // Half way in (by the ticks the way in takes), and at rest.
+        if (!way_in) {
+            while (cockpit->coming_in() && way_in < 2000) {
+                game.walk->run_ticks(1);
+                ++way_in;
+            }
+            ASSERT_GT(way_in, 4);
+            screen = game.run.game->make_cockpit(system);
+            cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+            cockpit->come_out_of_drive();
+            game.run.session->screens().pop();
+            game.run.session->screens().push(std::move(screen));
+        }
+        game.walk->run_ticks(static_cast<std::uint64_t>(way_in / 2));
+        shoot(game.walk->picture(), "arrival_" + name + "_middle.png");
+        game.walk->run_ticks(500);
+        const auto& picture = game.walk->picture();
+        shoot(picture, "arrival_" + name + "_rest.png");
+        const auto runs = body_runs(picture, window, both, 16);
+        ASSERT_EQ(runs.size(), 2u) << e.name;
+        const auto middle_of = [&](const std::pair<int, int>& run) {
+            return (run.first + run.second) / 4.0 - window.x; // (in the window's units)
+        };
+        // The world is the wide one, to the right; the sun is to its left, the offset away (Anvil's
+        // is cut by the window's edge).
+        EXPECT_NEAR(middle_of(runs[1]), e.world, 8) << e.name;
+        if (name != "anvil")
+            EXPECT_NEAR(middle_of(runs[0]), e.sun, 8) << e.name;
+        EXPECT_LT(runs[0].second - runs[0].first, runs[1].second - runs[1].first) << e.name;
+        ++seen;
+        game.run.session->screens().pop();
+    }
+    EXPECT_EQ(seen, 7);
 }
 
 namespace {
