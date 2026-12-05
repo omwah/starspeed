@@ -9,6 +9,7 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/contact.h"
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -25,6 +26,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -1122,6 +1124,97 @@ TEST(long_ebb_feel, pictures_of_a_fleet_far_off_and_then_close) {
             if (second == 1)
                 EXPECT_GT(nearest, 4000) << name << " starts a long way off";
         }
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_feel, each_craft_starts_from_its_own_bay_in_the_tugs_frame_with_the_tugs_way) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The bays are the game's own (rules/fight_shape.json): the kamikaze (the maul) leaves from the
+    // starboard keel's nose, the guided craft from the port keel's and the fighter (the hornet)
+    // from under the hull. Each starts at its bay turned with the tug, and with the tug's velocity.
+    std::ifstream shape(game_dir + "/rules/fight_shape.json");
+    const auto bays = nlohmann::json::parse(shape).at("launch_types");
+    ASSERT_EQ(bays.size(), 3u);
+    feel_game game("starspeed_long_ebb_feel_bays");
+    ASSERT_TRUE(game.begin());
+    struct attitude {
+        int heading, pitch, roll;
+    };
+    for (const attitude a :
+         {attitude{0, 0, 0}, attitude{0x2000, 0x0800, 0}, attitude{0xC000, 0xFA00, 0x1000}}) {
+        auto* const screen = game.fight(2, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = wide_world_of(*screen);
+        const int far_off = kite_at(world, 9000, 9000, 0);
+        put_body(world, 0, 100, 200, 300);
+        turn_body(world, 0, a.heading, a.pitch, a.roll);
+        world.bodies[0].speed = 40;
+        world.bodies[0].drift = {1000, -2000, 3000};
+        for (int kind = 0; kind < 3; ++kind) {
+            const auto& tug = world.bodies[0];
+            const int made = world.launch_missile(kind, far_off);
+            ASSERT_GE(made, 2) << kind;
+            const auto& craft = world.bodies[static_cast<std::size_t>(made)];
+            // (The tug's frame: x across, y ahead, z up, in fine units, 256 to a unit.)
+            const auto offset = games::combat::wide::unrotate(
+                tug.facing, {craft.at.x - tug.at.x, craft.at.y - tug.at.y, craft.at.z - tug.at.z});
+            const std::array<std::int64_t, 3> across{offset.x, offset.y, offset.z};
+            const auto& bay = bays.at(static_cast<std::size_t>(kind)).at("launch_at");
+            for (int axis = 0; axis < 3; ++axis)
+                EXPECT_NEAR(static_cast<double>(across[static_cast<std::size_t>(axis)]) / 256,
+                            bay.at(static_cast<std::size_t>(axis)).get<int>(), 1.5)
+                    << "kind " << kind << " axis " << axis << " heading " << a.heading;
+            EXPECT_EQ(craft.drift, world.velocity_of(tug))
+                << "the craft goes on with the tug's way, kind " << kind;
+            world.remove(made);
+        }
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_feel,
+     a_kamikaze_and_a_fighter_are_flown_from_the_moment_they_leave_and_the_stars_move) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The view goes to the craft as it leaves (F is the fighter, K the kamikaze), and in that view
+    // the sky and the dust go past as the craft flies, as they do in the cockpit; with the tug at
+    // rest in its own view nothing in the view moves.
+    feel_game game("starspeed_long_ebb_feel_flown");
+    ASSERT_TRUE(game.begin());
+    const auto moved = [](const content::image& a, const content::image& b) {
+        int changed = 0;
+        for (int y = 30; y < 640; ++y)
+            for (int x = 140; x < 1780; ++x) {
+                const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(a.width) +
+                                 static_cast<std::size_t>(x)) *
+                                4;
+                changed += a.pixels[at] != b.pixels[at] || a.pixels[at + 1] != b.pixels[at + 1] ||
+                           a.pixels[at + 2] != b.pixels[at + 2];
+            }
+        return changed;
+    };
+    for (const char* const key : {"key:k", "key:f"}) {
+        auto* const screen = game.fight(2, 1, 4);
+        ASSERT_NE(screen, nullptr) << key;
+        auto& world = wide_world_of(*screen);
+        // The fleet is put out of the way and the tug held still.
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5)
+                world.remove(i);
+        put_body(world, 0, 0, 0, 0);
+        turn_body(world, 0, 0, 0, 0);
+        world.bodies[0].speed = 0;
+        game.walk->run_ticks(12);
+        const auto rest_a = game.walk->picture();
+        game.walk->run_ticks(12);
+        EXPECT_EQ(moved(rest_a, game.walk->picture()), 0) << "the tug at rest sees a still sky";
+        ASSERT_TRUE(press(*game.walk, key));
+        EXPECT_GE(screen->sim().viewpoint(), 2) << key << ": the craft is flown as it leaves";
+        game.walk->run_ticks(12);
+        const auto flying_a = game.walk->picture();
+        game.walk->run_ticks(12);
+        EXPECT_GT(moved(flying_a, game.walk->picture()), 100)
+            << key << ": the sky and the dust go past the craft";
         game.run.session->screens().pop();
     }
 }
