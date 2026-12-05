@@ -1540,7 +1540,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "6865929f9fd090af9f1601998485f6b058767dadfbbbf1b7fd37781ba4e837c8"
+sha256 = "70c1e9511a0ff7e3df6574b3cbbeffcc6da0717cada244e7942d40be970c0497"
 licence = "MIT"
 
 [[file]]
