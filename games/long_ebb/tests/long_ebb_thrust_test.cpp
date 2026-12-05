@@ -372,3 +372,28 @@ TEST(long_ebb_thrust, losing_every_cell_at_speed_does_not_stop_the_tug_dead) {
     EXPECT_EQ(game.cockpit->throttle(), 0);
     EXPECT_NEAR(game.pace(), before, 2) << "without power it still goes the way it was going";
 }
+
+TEST(long_ebb_thrust, coming_back_from_the_turret_leaves_the_throttle_where_the_pilot_had_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    while (game.pace() < 72 * 32 - 1)
+        game.frame();
+    // The assist off and the throttle shut: the tug coasts with its engines idle.
+    game.with_alt("key:b");
+    game.walk->feed(key("key:left_shift", true));
+    ASSERT_TRUE(press(*game.walk, "key:_"));
+    game.walk->feed(key("key:left_shift", false));
+    ASSERT_EQ(game.cockpit->throttle(), 0);
+    // To the turret and back (the view key twice): the engines are not set going by it.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frame();
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frame();
+    EXPECT_EQ(game.cockpit->throttle(), 0);
+    const double kept = game.pace();
+    for (int f = 0; f < 10; ++f)
+        game.frame();
+    EXPECT_NEAR(game.pace(), kept, 2);
+}

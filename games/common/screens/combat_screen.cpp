@@ -1976,7 +1976,10 @@ void combat_screen::leave_missile(bool heard) {
     sim_->set_viewpoint(0);
     system_name_clock_ = 0;
     fire_ready_ = false;
-    throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
+    // (A ship flown by thrust keeps the throttle it had: with the assist off that is the engines'
+    // setting, and the ship's speed along its nose is not it.)
+    if (!thrust_fight() || assist_on_)
+        throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     if (heard)
         view_sound();
