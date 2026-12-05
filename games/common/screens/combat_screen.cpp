@@ -1056,7 +1056,7 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
             projection, part(direction[0]), part(direction[1]), part(direction[2]), 0, 0, focal);
         if (!p.in_front)
             return false;
-        at = {(w.w - 1) / 2 + p.x, (w.h - 1) / 2 + p.y};
+        at = {p.x + (w.w - 1) / 2, p.y + (w.h - 1) / 2};
         return true;
     };
     std::pair<int, int> world_at{(w.w - 1) / 2, (w.h - 1) / 2};
