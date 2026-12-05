@@ -1157,13 +1157,15 @@ void wide_world::move_all() {
         o.previous = o.at;
         p.start = o.facing;
         const i64 rate = abs64(o.turn_rate);
-        const i32 yaw16 = static_cast<i32>(clamp_to(o.want_yaw, rate) / ticks);
-        const i32 pitch16 = static_cast<i32>(clamp_to(o.want_pitch, rate) / ticks);
+        // (Pushed out of its bay: no drive, no steering. What a craft is asked to turn by is left
+        // as it is, to be turned by when the push ends.)
+        const bool pushed = o.eject > 0;
+        const i32 yaw16 = pushed ? 0 : static_cast<i32>(clamp_to(o.want_yaw, rate) / ticks);
+        const i32 pitch16 = pushed ? 0 : static_cast<i32>(clamp_to(o.want_pitch, rate) / ticks);
         o.want_yaw -= yaw16;
         o.want_pitch -= pitch16;
         auto& asked = asked_[static_cast<std::size_t>(i)];
-        if (o.eject > 0) {
-            // (Pushed out of its bay: no drive, no steering.)
+        if (pushed) {
             o.speed = 0;
             asked = {};
         }

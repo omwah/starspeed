@@ -428,3 +428,34 @@ TEST(wide_impulse, a_craft_that_bumps_a_ship_keeps_the_momentum_it_was_launched_
     }
 }
 
+TEST(wide_impulse, a_craft_pushed_out_of_its_bay_does_not_steer_until_the_push_is_over) {
+    // A guided craft (a homing missile) asked to turn while it is pushed out does not turn, and
+    // it turns once the push is over. (A homing craft aims itself each frame: what it is asked is
+    // its own.)
+    auto n = base_numbers();
+    n.shots_inherit_velocity = 1;
+    arena a(n);
+    a.r.weapons.eject_frames[1] = 8;
+    a.r.weapons.eject_speed[1] = 40;
+    a.at(0).at = {0, 0, 0};
+    const int m = a.w.launch_missile(1, -1);
+    ASSERT_GE(m, 2);
+    ASSERT_EQ(a.at(m).kind, 1) << "guided";
+    ASSERT_EQ(a.at(m).eject, 8);
+    a.at(m).turn_rate = 4000;
+    const auto heading = a.at(m).heading16();
+    for (int f = 0; f < 7; ++f) {
+        a.at(m).want_yaw = 3000;
+        a.at(m).want_pitch = 2000;
+        a.frame();
+        ASSERT_GT(a.at(m).eject, 0) << f;
+        EXPECT_EQ(a.at(m).heading16(), heading) << "no steering while it is pushed, frame " << f;
+        EXPECT_EQ(a.at(m).speed, 0);
+    }
+    // Then the drive lights and the craft steers as any does.
+    for (int f = 0; f < 4; ++f) {
+        a.at(m).want_yaw = 3000;
+        a.frame();
+    }
+    EXPECT_NE(a.at(m).heading16(), heading);
+}
