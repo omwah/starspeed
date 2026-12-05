@@ -142,26 +142,30 @@ def screens(game):
     marks, mrec = read(game, "pictures/room_marks.png"), cuts["room_marks"]
     fit = (("spin_coil", "thrust_bell"), ("lance_emitter", "lance_lens"), ("fore_screen", "aft_screen"), ("cell_stack",),
            ("star_compass", "range_eye"))
+    def put(c, im, x, y, w, h):
+        # (set in the middle of its well, as the game sets it)
+        over(c, im, *places.room_centre(x, y, w, h, im.shape[1]))
+
     for b, bay in enumerate(L["sockets"]):
         for k, (x, y) in enumerate(bay):
             part = fit[b][k % len(fit[b])]
             if (b * 3 + k) % 7 == 5:
-                over(c, cut(marks, mrec, "ghost." + part), 2 * x, 2 * y)
+                put(c, cut(marks, mrec, "ghost." + part), x, y, 40, 40)
             elif (b * 3 + k) % 11 == 4:
-                over(c, cut(marks, mrec, "knocked_out"), 2 * x, 2 * y)
-                over(c, cut(marks, mrec, "hit"), 2 * x, 2 * y)
+                put(c, cut(marks, mrec, "knocked_out"), x, y, 40, 40)
+                put(c, cut(marks, mrec, "hit"), x, y, 40, 40)
             else:
                 name = part + ".f%d" % (k % 3) if part in rec["lists"] else part
-                over(c, cut(sheet, rec, name), 2 * x, 2 * y)
+                put(c, cut(sheet, rec, name), x, y, 40, 40)
     for i, (x, y) in enumerate(L["spare_cells"]):
-        over(c, cut(sheet, rec, rec["spares"][i]), 2 * x, 2 * y)
+        put(c, cut(sheet, rec, rec["spares"][i]), x, y, 40, 36)
     for i, (x, y) in enumerate(L["lights"]):
-        over(c, cut(sheet, rec, "light_on" if i == 3 else "light_off"), 2 * x, 2 * y)
-    x, y, w = L["zone_name"]
-    centred(large, c, 2 * x, 2 * y + 4, 2 * w, "LANCE", ramp("signal", 12))
-    x, y, step = L["listing"]
+        put(c, cut(sheet, rec, "light_on" if i == 3 else "light_off"), x, y, 16, 16)
+    # (the tip is in screen pixels: the zone's name, then the listing under it)
+    tip = L["tip"]
+    centred(large, c, tip["x"], tip["y"], tip["width"], "LANCE", ramp("signal", 12))
     for i, t in enumerate(("2 ... Lance emitters", "1 ... Lance lens")):
-        large.draw(c, 2 * x, 2 * (y + i * step), t, TEXT if i else MARK)
+        large.draw(c, tip["x"], tip["y"] + (i + 1) * tip["step"], t, TEXT if i else MARK)
     out["engine_room"] = c
 
     # the four conversations
