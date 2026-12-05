@@ -119,6 +119,9 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     for (int i = 0; i < 256; ++i)
         assets_.player.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     scene_view_.colours = target_view_.colours = &assets_.player.colours;
+    // (A layout of square pixels that says so is drawn without the original's correction for
+    // pixels taller than wide: a ball is round.)
+    scene_view_.wide_pixels = target_view_.wide_pixels = assets_.layout.square_models;
     if (assets_.cockpit) {
         // The display looks down on the target from a slant.
         const auto& t = *assets_.player.trig;

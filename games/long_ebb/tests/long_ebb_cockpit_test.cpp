@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1111,111 +1110,72 @@ TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_qu
 
 namespace {
 
-/// The columns of the window (in the picture's pixels) in which any pixel is in one of `colours`,
-/// as runs with at most `gap` clear columns inside one: the first and last column of each.
-std::vector<std::pair<int, int>> body_runs(const content::image& picture,
-                                           const games::screens::cockpit_rect& window,
-                                           const std::set<std::array<int, 3>>& colours, int gap) {
-    std::vector<std::pair<int, int>> runs;
-    for (int x = 2 * window.x; x < 2 * (window.x + window.w); ++x) {
-        bool found = false;
-        for (int y = 2 * window.y; y < 2 * (window.y + window.h) && !found; ++y) {
-            const auto c = at(picture, x, y);
-            found = colours.count({c.r, c.g, c.b}) > 0;
+/// The box round the pixels of a part of the picture that differ between two pictures: its width
+/// and height in pixels (0 and 0 where they do not differ).
+struct pixel_box {
+    int width = 0, height = 0, pixels = 0;
+};
+pixel_box changed_box(const content::image& a, const content::image& b, int left, int top,
+                      int right, int bottom) {
+    int x0 = right, y0 = bottom, x1 = left - 1, y1 = top - 1, count = 0;
+    for (int y = top; y < bottom; ++y)
+        for (int x = left; x < right; ++x) {
+            if (at(a, x, y) == at(b, x, y))
+                continue;
+            x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y),
+            ++count;
         }
-        if (!found)
-            continue;
-        if (!runs.empty() && x - runs.back().second <= gap)
-            runs.back().second = x;
-        else
-            runs.push_back({x, x});
-    }
-    return runs;
-}
-
-/// The colours (as values) of the entries a picture of the pack's uses, leaving out its clear one.
-std::set<std::array<int, 3>> picture_colours(const std::vector<rgb>& colours,
-                                             const std::string& file) {
-    std::set<std::array<int, 3>> out;
-    for (const int entry : entries_of(file.c_str()).pixels)
-        if (entry > 0) {
-            const auto& c = colours.at(static_cast<std::size_t>(entry));
-            out.insert({c.r, c.g, c.b});
-        }
-    return out;
+    return count ? pixel_box{x1 - x0 + 1, y1 - y0 + 1, count} : pixel_box{};
 }
 
 } // namespace
 
-TEST(long_ebb_cockpit, the_window_shows_each_systems_world_and_its_sun_on_arrival) {
+TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_as_wide_as_it_is_high_in_square_pixels) {
     SKIP_WITHOUT_LARGE_FILES();
-    cockpit_game game("starspeed_long_ebb_cockpit_pair");
-    ASSERT_TRUE(game.begin());
-    const auto colours = palette();
-    const auto frame = json_of("layouts/cockpit.json").at("window");
-    const games::screens::cockpit_rect window{frame.at("x").get<int>(), frame.at("y").get<int>(),
-                                              frame.at("w").get<int>(), frame.at("h").get<int>()};
-    // (Where the world and the sun stand for a level ship at heading 0, in the window's units: the
-    // world's middle, and the sun's, which is the offset to the left and level.)
-    struct expect {
-        const char* name;
-        int world, sun;
-    };
-    int seen = 0, way_in = 0;
-    for (const expect& e :
-         {expect{"harbour", 539, 355}, expect{"margin", 391, 190}, expect{"lectern", 539, 355},
-          expect{"anvil", 274, 69}, expect{"slag", 464, 278}, expect{"shepherd", 464, 278},
-          expect{"lowwater", 573, 385}}) {
-        entt::entity system = entt::null;
-        for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
-            std::string name = game.run.game->world().get<games::star_system_info>(entity).name;
-            std::ranges::transform(name, name.begin(), [](unsigned char c) {
-                return static_cast<char>(std::tolower(c));
-            });
-            if (name == e.name)
-                system = entity;
+    // One ship straight ahead, seen with the tug level and then rolled a quarter turn about its
+    // line of sight: the picture of the ship turns a quarter in its plane, whatever its shape, so
+    // the box round it is as high at one roll as it is wide at the other. (The box is where the
+    // picture differs from the same view with the ship behind the tug; the hammers' fleet is left
+    // out, its hulls being as dark as the sky.)
+    const auto view = json_of("layouts/cockpit.json").at("window");
+    const int left = 2 * view.at("x").get<int>(), top = 2 * view.at("y").get<int>();
+    const int right = left + 2 * view.at("w").get<int>(),
+              bottom = top + 2 * view.at("h").get<int>();
+    for (const int species : {2, 4}) {
+        cockpit_game game("starspeed_long_ebb_cockpit_shape");
+        ASSERT_TRUE(game.begin());
+        auto* const screen = game.fight(species, 1, 4);
+        ASSERT_NE(screen, nullptr) << species;
+        auto& world = cockpit_game::world_of(*screen);
+        int ship = -1;
+        for (int i = world.count - 1; i >= 2; --i) {
+            auto& b = world.bodies[static_cast<std::size_t>(i)];
+            if (b.category == 5 && b.owner == species && ship < 0)
+                ship = i;
+            else if (b.category == 5 || b.category == 3)
+                world.remove(i);
         }
-        ASSERT_TRUE(system != entt::null) << e.name;
-        auto screen = game.run.game->make_cockpit(system);
-        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
-        ASSERT_NE(cockpit, nullptr) << e.name;
-        cockpit->come_out_of_drive();
-        game.run.session->screens().push(std::move(screen));
-        const std::string name = e.name;
-        auto both = picture_colours(colours, "pictures/suns/" + name + ".png");
-        const auto world_colours = picture_colours(colours, "pictures/bodies/" + name + ".png");
-        both.insert(world_colours.begin(), world_colours.end());
-        // Half way in (by the ticks the way in takes), and at rest.
-        if (!way_in) {
-            while (cockpit->coming_in() && way_in < 2000) {
-                game.walk->run_ticks(1);
-                ++way_in;
-            }
-            ASSERT_GT(way_in, 4);
-            screen = game.run.game->make_cockpit(system);
-            cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
-            cockpit->come_out_of_drive();
-            game.run.session->screens().pop();
-            game.run.session->screens().push(std::move(screen));
-        }
-        game.walk->run_ticks(static_cast<std::uint64_t>(way_in / 2));
-        shoot(game.walk->picture(), "arrival_" + name + "_middle.png");
-        game.walk->run_ticks(500);
-        const auto& picture = game.walk->picture();
-        shoot(picture, "arrival_" + name + "_rest.png");
-        const auto runs = body_runs(picture, window, both, 16);
-        ASSERT_EQ(runs.size(), 2u) << e.name;
-        const auto middle_of = [&](const std::pair<int, int>& run) {
-            return (run.first + run.second) / 4.0 - window.x; // (in the window's units)
+        ASSERT_GE(ship, 2) << species;
+        const auto shown = [&](int roll, int ahead) {
+            put_body(world, 0, 0, 0, 0);
+            turn_body(world, 0, 0, 0, roll);
+            world.bodies[0].speed = 0;
+            put_body(world, ship, 0, ahead, 0);
+            turn_body(world, ship, 0, 0, 0);
+            world.bodies[static_cast<std::size_t>(ship)].speed = 0;
+            game.walk->run_ticks(12);
+            return game.walk->picture();
         };
-        // The world is the wide one, to the right; the sun is to its left, the offset away (Anvil's
-        // is cut by the window's edge).
-        EXPECT_NEAR(middle_of(runs[1]), e.world, 8) << e.name;
-        if (name != "anvil")
-            EXPECT_NEAR(middle_of(runs[0]), e.sun, 8) << e.name;
-        EXPECT_LT(runs[0].second - runs[0].first, runs[1].second - runs[1].first) << e.name;
-        ++seen;
-        game.run.session->screens().pop();
+        const auto level = shown(0, 3000), level_without = shown(0, -3000);
+        const auto rolled = shown(0x4000, 3000), rolled_without = shown(0x4000, -3000);
+        const auto flat = changed_box(level, level_without, left, top, right, bottom);
+        const auto turned = changed_box(rolled, rolled_without, left, top, right, bottom);
+        ASSERT_GT(flat.pixels, 500) << "the ship is drawn, species " << species;
+        ASSERT_GT(turned.pixels, 500) << species;
+        EXPECT_NEAR(static_cast<double>(flat.height) / turned.width, 1.0, 0.08)
+            << "species " << species << ": " << flat.width << " x " << flat.height << " and "
+            << turned.width << " x " << turned.height;
+        EXPECT_NEAR(static_cast<double>(turned.height) / flat.width, 1.0, 0.08)
+            << "species " << species;
     }
-    EXPECT_EQ(seen, 7);
 }

@@ -517,6 +517,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "star_spread",
                   "focal",
                   "field_of_view_setting",
+                  "square_models",
                   "lights",
                   "bars",
                   "dials",
@@ -565,6 +566,11 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         if (!fov->is_boolean())
             return in.fail("", "'field_of_view_setting' must be true or false");
         l.field_of_view_setting = fov->get<bool>();
+    }
+    if (const auto square = at.find("square_models"); square != at.end()) {
+        if (!square->is_boolean())
+            return in.fail("", "'square_models' must be true or false");
+        l.square_models = square->get<bool>();
     }
     if (const auto streak = at.find("streak"); streak != at.end()) {
         if (!in.keys(*streak, {"sublight", "light"}, "streak") ||
@@ -855,6 +861,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["focal"] = l.focal;
     if (l.field_of_view_setting)
         out["field_of_view_setting"] = true;
+    if (l.square_models)
+        out["square_models"] = true;
     if (!(l.eye == cockpit_layout::eye_place{}))
         out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {

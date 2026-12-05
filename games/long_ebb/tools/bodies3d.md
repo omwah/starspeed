@@ -1,30 +1,26 @@
-# The worlds and the suns as models
+# The far-off bodies as models
 
 The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
 `tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
-the system's sun: what the game can draw today, fifteen models (a world and a sun for each system) and the pack's
-data for them, and what the game would have to do. **Nothing here is drawn by the game yet.** The discs stay,
-`content/cockpit.json` is as it was, and the set `bodies` and the file `tools/scenery_next.json` are read by nothing.
-A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
-is in `tools/bodies_pair.md`.
+the system's sun: what the game can draw today, nine models and the pack's data for them, and what the game would
+have to do. **Nothing here is drawn by the game yet.** The discs stay, `content/cockpit.json` is as it was, and the
+set `bodies` and the file `tools/scenery_next.json` are read by nothing.
 
 ## Rebuild
 
 From `games/long_ebb/` (no Blender):
 
-    python3 tools/bodies3d.py .                    # models/<the fifteen>.glb, models/bodies.json, tools/scenery_next.json
+    python3 tools/bodies3d.py .                    # models/<the nine>.glb, models/bodies.json, tools/scenery_next.json
     python3 tools/bodies3d.py . lectern            # one place's models (and the two lists)
     python3 tools/check_models.py                  # the ships' checks, then the bodies'
     python3 tools/models_ledger.py                 # ledger/models.toml
     python3 tools/check_ledger.py models
     python3 tools/preview_bodies3d.py . OUT_DIR    # bodies3d_sheet.png and bodies3d_turn.png, to look at
-    python3 tools/preview_pair.py . OUT.png        # the seven arrivals with a world and a sun, and the ark through a turn
 
-`bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses, with `suns.py` (the suns'
-looks) and `ark.py` (the ark's shape); the previews need numpy and Pillow; the check needs what the ships' check
-needs. The files come out the same on every run: the noise is a hash of whole numbers with a seed for each place
-(`SEEDS`: harbour 211, margin 252, lectern 293, anvil 334, slag 375, shepherd 416, lowwater 457; the suns' are
-`suns.py`'s, 503 and 29 more for each place after), the points are rounded to five places before they are written,
+`bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses; `preview_bodies3d.py`
+needs numpy and Pillow; the check needs what the ships' check needs. The files come out the same on every run:
+the noise is a hash of whole numbers with a seed for each place (`SEEDS`: harbour 211, margin 252, lectern 293,
+anvil 334, slag 375, shepherd 416, lowwater 457), the points are rounded to five places before they are written,
 and the file is laid out by the script itself. Another machine's sine and cosine could differ in a last bit, which
 the rounding hides unless a point lies exactly between two rounded values; that has not been tried on another
 machine.
@@ -46,7 +42,7 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 | Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
 | Depth's grain | Depths are 32-bit floats (`D32_FLOAT` on the GPU, 16 bits if the device has no such format). The grain is about distance squared over 3.6e10 units: 0.03 units at 1,000, 2 at 8,000, 75 at 50,000, 4,800 at 400,000. So a body 5,000 across its radius drawn at 400,000 units has its front and back in the same two depth steps, and its faces are sorted by the order they are drawn in | `fill_triangle`, `engine/platform/sdl_gpu.cpp` |
 | Size on the picture | A mesh is projected at **half** the view's focal length: a radius R at distance D is `focal / 2 * R / D` across (the unit test `a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis` holds this). The disc is `body_radius * focal / distance`, so with the pack's numbers (5,000 at 50,000, focal 832) the disc's radius is 83 and a mesh of the same radius at the same distance would be 41.6 | `mesh_placement::on_picture`, `combat_screen::draw_scenery` |
-| Shape on the picture | `view3d::wide_pixels` is false and the cockpit never sets it, so the up axis of the view is multiplied by 0.75: a ball drawn as a mesh in the cockpit's view is an oval three quarters as high as it is wide. (The ships' meshes are drawn the same way.) The disc is round | `view_matrix` in `mesh_painter.cpp`, `combat_screen::draw_objects_into` |
+| Shape on the picture | The painter multiplies the view's up axis by 0.75 unless `view3d::wide_pixels` is set: the original games' pixels are taller than wide, and their models are drawn that way to make up for it. On this game's square pixels the ships' meshes were drawn that way too, a ball as an oval three quarters as high as it is wide (measured in the cockpit's view: a ship's box 118 high where its width at a quarter turn about the line of sight was 159, 0.74 and 0.73 for the two fleets tried). The cockpit layout now has `"square_models": true` (`combat_screen` gives it to the view of the cockpit, of a craft and of the target's display as `wide_pixels`), and a ship is as high as it is wide. A layout without the key draws as the original games do. The disc is round | `view_matrix` in `mesh_painter.cpp`, `combat_screen::combat_screen` |
 | Culling | None. Both painters draw every triangle, front and back, and the depth test decides. A triangle wholly nearer than 2 units is dropped and one that crosses that depth is cut | `paint_flat`, `SDL_GPU_CULLMODE_NONE` |
 | Light | There is a lighting model, one light for a whole pass: `view3d::light` (a direction, not a place; the cockpit leaves it at `{-36, 36, 36}`), turned into each object's own axes by the object's orientation only. A face shows its base colour times `0.35 + 0.65 * max(0, n . l)`, never over 1. The software painter takes one normal for a triangle (flat); the GPU takes the points' normals, so a model with one normal a face is flat there too. With `view3d::shaded` false a face shows its base colour | `place_mesh`, `paint_flat`, `engine/platform/shaders/mesh.vert` |
 | Colour | True colour (the meshes go on an RGBA layer over the cockpit's indexed picture, under the sight). No palette, no ramp, no second colour for an unlit face, nothing that glows by itself: a lamp on a night side is drawn at 35 % | `combat_screen::use_mesh_layer` |
@@ -85,76 +81,38 @@ the next list.
 
 ## 2. The models
 
-Fifteen files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`. No
-world's model has a sun in it, and every world is built with its night side (its lamps, its forge) to the ship's
-right, as its picture has it:
+Nine files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`:
 
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
-| `ark.glb` | Harbour | the ark *Patient Hand*, crippled (below) | 1,422 | 14 |
+| `harbour.glb` | Harbour | the gold sun: a ball that swells and sinks a little, grained, five spots; lit from the ship, so bright in its middle and darker and redder to its limb | 1,620 | 10 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns, nine towers joined by lit walks, which are lamps by night and the ground's colour by day | 1,743 | 14 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis; the lamps of the stacks, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs and a cap) where the twenty-sixth would be | 1,864 | 26 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom, fourteen forge lights round its lip and fire in the seams of the crust near it | 1,662 | 28 |
-| `slag.glb` | Slag | the ore ground, alone: a scorched world of iron-red and grey plates with twenty-six pits pressed into it, slag in the seams between the plates (one colour however it is lit, so it shows by night) and old ice at its pole | 1,620 | 24 |
+| `slag.glb` | Slag | the dull red sun, nine heavy spots, lumpier than Harbour's | 1,280 | 10 |
+| `slag_world.glb` | Slag | the ore ground before the sun, down and to the right and nearer the ship: a small scorched world with its light worked out here from the sun behind it (so it is a crescent), slag in its seams and old ice at its pole. It keeps its place while the sun turns | 320 | 36 |
 | `shepherd.glb` | Shepherd | the comet, a lump with facets, in the Sesh riding-ring: three hoops, fourteen lamps round the outer one | 972 | 19 |
-| `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun (to the ship's right): seven streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 218 | 9 |
+| `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun: seven streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 218 | 9 |
 | `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker seams), the broken ring round its middle (two bands with a gap between, a third of it gone) and five bergs | 1,992 | 27 |
-| `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb | 320 each | 4 to 11 |
 
-### The ark (`ark.glb`, `tools/ark.py`)
-
-The ark is the one model here that is a ship, and it is made to be used as one later (a ship of a fight, or
-scenery nearer than a far-off body), so it keeps the ships' axes as well as the bodies' rules:
-
-- **Axes:** +y up (the mast), +z forward (the bow), so +x is her left, as the ships have them (`tools/models.md`).
-  +y is also what a body turns about, so the cockpit's keys turn her about her mast. Nothing is scaled or turned
-  by a node.
-- **Origin:** on the hull's axis, at the middle of her length.
-- **Length:** 1.8265 units from the tip of the bow's spike (z 0.913) to the mouths of the drive's bells (z -0.913),
-  `LENGTH` in `ark.py`, which `check_models.py` holds the file to. The hull's drum is 0.26 across, the stern band
-  0.325, the great ring 0.68; the mast's top is 0.70 above the axis. One unit is the radius of the picture's
-  circle, as for every model of the set, so she fits the disc her picture fits (her reach is 0.923). No size in
-  metres is given anywhere in the pack; as a ship she would be scaled by her set's list.
-- **Budget:** 1,422 triangles and 14 colours, under the 2,000 and 40 of the others.
-- **One builder, two shapes:** `ark.build(1)` is this model; `ark.build(3)` is the same ship with more sides and
-  every dark window, from which `bodies.py` draws her picture and `systems.py` builds her for Harbour's page. A change
-  to `ark.py` changes all three.
-
-| Part | Where (z along the hull, bow +) | Colours |
-|---|---|---|
-| Hull drum, fourteen-sided, in dark and lighter stretches | -0.57 to 0.60 | `steel` |
-| Bands, raised (three; her picture has four) | -0.49, 0.03, 0.48 | `paint` |
-| Bow: a taper to a ball, and a spike | 0.60 to 0.87, to 0.913 | `steel`, `paint` |
-| The wound: plate missing over up to half the girth, on her right and upper side; her dark inside, five frames, four stringers, four plates bent outward | -0.46 to -0.07 | `grey`, `paint`, `steel` |
-| Great ring (twenty pieces of four sides) on four spokes, five rim lamps lit | 0.17 | `steel`, `paint`, `glow` |
-| Mast and furled sail (seven rolls of foil under dark lashings), two folded yards | 0.41, up to y 0.70 | `paint`, `glow`, `grey` |
-| Stern band, drive block and four cold bells | -0.74 to -0.57, to -0.913 | `paint`, `grey` |
-| Tug dock: a cradle under the hull open to her right, two arms, four lamps | -0.06 to 0.11, y -0.12 to -0.25 | `steel`, `grey`, `paint`, `glow` |
-| Windows: ten lit, in three rows down each side | along the drum | `glow` |
-
-A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit. What
-was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md`.
-
-### Conventions (the same for all fifteen)
+### Conventions (the same for all nine)
 
 - **Scale:** 1 unit is the radius of the picture's circle, the one `body_radius` stands for. No point is further
   than 1 from the origin, as nothing in a picture is outside its circle, so the model takes the room the disc takes.
   The set's list multiplies by 100 and gives each a radius of 100 (why 100 is under "What the game can draw today").
 - **Axes:** glTF's: +y is the axis the model turns about. The model is built as the ship sees it at the start of a
   turn, with +z turned to the ship and +x to the ship's right. Nothing is scaled or turned by a node.
-- **Origin:** the middle of the body that turns (the world's, the comet's, the ark's hull, the sun's).
+- **Origin:** the middle of the body that turns (the sun's, the comet's, the world's).
 - **Shading:** flat. Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
-- **Size limit:** under 2,000 triangles a file, the ships' rule. The most a world's model has is 1,992 (Lowwater),
-  and with its sun's 320 a place draws at most 2,312. A world that is a ball is a twenty-sided solid with each face
-  cut 8 x 8 or 9 x 9 (1,280 or 1,620 triangles), which gives a rim of some 45 edges: at the disc's resting size it is
-  round to a fifth of a pixel. A sun's is cut 4 x 4 (320): its disc is 8 to 17 pixels in radius.
+- **Size limit:** under 2,000 triangles a file, the ships' rule. Two places have two files; the most a place draws is
+  1,992 (Lowwater). A ball is a twenty-sided solid with each face cut 8 x 8 or 9 x 9 (1,280 or 1,620 triangles),
+  which gives a rim of some 45 edges: at the disc's resting size it is round to a fifth of a pixel.
 - **Colours:** at most 40 a file (each is a material and so a draw of its own).
 
 ### Colour runs (the shading that is made here)
 
 Every material is a **colour run**: one or five entries of the shared palette (`tools/palette.json`), all in the
-ramps its place may use (`RAMPS` in `bodies3d.py`, the pictures' ramps for the same place; a sun's are its sun's one
-ramp, `SUNS` in `suns.py`). The material is named by
+ramps its place may use (`RAMPS` in `bodies3d.py`, the pictures' ramps for the same place). The material is named by
 them (`e98_102_105_108_110`), its glTF base colour is the **last** entry (the palette's value over 255, as the ships
 have theirs), and its `extras` hold the whole run twice over: `ramp`, the entries, and `colours`, the same as
 `[red, green, blue]` of 0 to 255, so that a painter needs no palette to use them.
@@ -164,8 +122,8 @@ have theirs), and its `extras` hold the whole run twice over: `ramp`, the entrie
   (16 %, 40 %, 62 %, 82 % and all of the face's own tone, `STEPS`) with the night's entry taken from a darker, bluer
   ramp. A **lamp** has a bright first entry: it is a lit window by night, still lit at dusk (the second entry), and
   its ground's colour by day. A sun's face is lit from the ship, and its five run from its limb to its middle.
-- A run of **one** shows that colour however it is lit: a lantern, a fire, a tail, slag in a seam, a lamp of the
-  ark's.
+- A run of **one** shows that colour however it is lit: a lantern, a fire, a tail, and the faces of Slag's small
+  world, whose light is worked out by the script because its sun is not where the pass's one light is.
 
 With `t = n . l` for a face (its normal and the way to the light, both of length 1), a run of five shows entry 0
 where `t <= 0`, and otherwise entry `1 + min(3, floor(t * 4))`. That rule is the preview's and is what stage 2 of
@@ -176,8 +134,7 @@ on the night side. The preview shows both.
 ### What a model does not show, that its picture does
 
 A model has no see-through part and casts no shadow, and a face is one colour. So: the suns have no corona and no
-rays, and are told apart by colour and size alone; the ark's lamps have no glow about them and her dark windows
-are not there; Shepherd has no coma and its tails are solid streamers; Lowwater's ring casts no shadow
+tongues of fire at the edge; Shepherd has no coma and its tails are solid streamers; Lowwater's ring casts no shadow
 on the world, nor the world on the ring; Anvil has no glow in the sky beyond its hollow, and its seams of fire are
 whole faces, not lines; Margin's and Lectern's lamps are faces and studs, not points with a spill of light; the great
 lantern of Lectern is on the necklace, not beside the world. The pictures are finer at rest. What the models give is
@@ -185,21 +142,16 @@ what the pictures cannot: the body turns, its lit side is where its sun is, a ho
 shapes, lamps come on as a place turns into its night, and a mesh is drawn at the window's own pixels (two to a unit
 in a window of 1920 x 1080, where the disc is one).
 
-## 3. The previews
+## 3. The preview
 
 `python3 tools/preview_bodies3d.py . OUT_DIR` writes two pictures, which are not shipped:
 
-- `bodies3d_sheet.png`: the seven places in four rows: the two discs, the sun's beside the world's; the two models
-  at the discs' resting sizes (167 and 57 pixels), the world's as `tools/scenery_next.json` turns and lights it;
-  the world's model at two pixels to a unit; and the models as the game's painter shades a mesh today, with no
-  colour runs.
+- `bodies3d_sheet.png`: the seven places in four rows: the disc the cockpit draws today; the model lit from the left
+  (the suns from the ship) at the disc's resting size, 167 pixels; the model as `tools/scenery_next.json` turns and
+  lights it at two pixels to a unit; and the model as the game's painter shades a mesh today, with no colour runs.
 - `bodies3d_turn.png`: Lectern and Shepherd at eight points of one turn.
 
-`python3 tools/preview_pair.py . OUT.png` writes one: the cockpit's window for each of the seven arrivals, with the
-world's disc and the sun's where `tools/bodies_pair.md` puts them, and under them the ark's model at eight points of
-a turn.
-
-The game does not draw the models, so the scripts do, in Python with numpy, the way the software painter draws a
+The game does not draw the models, so the script does, in Python with numpy, the way the software painter draws a
 mesh: flat triangles, a depth for every pixel, a pixel drawn where its middle is covered, no smoothing, both sides
 of every triangle, from ten radii off (the resting distance over the body's radius).
 
@@ -210,19 +162,15 @@ of every triangle, from ten radii off (the resting distance over the body's radi
 `models/bodies.json` is a set's list as the game reads one today; the number of a model is its place in the list.
 
 New keys in `content/cockpit.json`, `scenery` (they are written out in `tools/scenery_next.json`, to be copied in when
-the game reads them; `check_models.py` holds that file to what `bodies3d.py` writes). The file has `world` and `sun`
-too, the pair's keys, which `tools/bodies_pair.md` explains:
+the game reads them; `check_models.py` holds that file to what `bodies3d.py` writes):
 
 ```json
 "models": {
  "set": "bodies",
  "places": {
-  "harbour": {"model": "ark", "sun": "harbour_sun", "axis": [100, 960, 260], "light": [-865, 0, 503],
-              "turn_seconds": 0, "turned": 12124},
-  "lectern": {"model": "lectern", "sun": "lectern_sun", "axis": [202, 909, 364], "light": [-979, 0, 206],
-              "turn_seconds": 240},
-  "shepherd": {"model": "shepherd", "still": "shepherd_tail", "sun": "shepherd_sun", "axis": [160, 902, 401],
-               "light": [-935, 0, 353], "turn_seconds": 120}
+  "harbour": {"model": "harbour", "axis": [120, 981, 150], "light": "eye", "turn_seconds": 480},
+  "slag": {"model": "slag", "still": "slag_world", "axis": [-100, 983, 151], "light": "eye", "turn_seconds": 600},
+  "lectern": {"model": "lectern", "axis": [202, 909, 364], "light": [-898, 385, 214], "turn_seconds": 240}
  }
 }
 ```
@@ -233,11 +181,9 @@ too, the pair's keys, which `tools/bodies_pair.md` explains:
 | `places` | by a system's name in lower case, as the picture is found. A system that is not named, or whose model is not in the set, has its disc as before |
 | `model` | the name of a mesh in the set: the body, which turns |
 | `still` | optional: a second mesh drawn with it in the same place, which does not turn |
-| `sun` | optional: the mesh of the place's sun, drawn in the sun's place in a pass of its own, lit from the ship (`tools/bodies_pair.md`) |
 | `axis` | the way the model's +y points, as the ship sees the body when it is level and faces it: `[x, y, z]`, x to the ship's right, y up (the world's up), z towards the ship. Whole numbers from -32768 to 32767, not all zero; only the direction counts. Left out: `[0, 1, 0]` |
-| `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"`. The seven worlds' are from the left with nothing up or down, as their pictures are |
+| `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"` |
 | `turn_seconds` | how long one turn takes, 0 to 86400 whole seconds; 0 or left out: it does not turn |
-| `turned` | how far the model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0 |
 
 The axes are the ship's view of the body and not the world's on purpose: a system takes its direction in the world
 from `directions` by its name, and data in the world's axes would have to be worked out again whenever that list
@@ -249,7 +195,7 @@ stars, and its lit side stays towards its sun. `scenery` needs `directions` and 
 
 **The model's attitude.** Its +y is `axis`. Its +z is the way to the ship made square to the axis (if the axis points
 at the ship: the world's up made square to it). Its +x is `y x z`. The model is turned about its +y by the angle
-`turned + 65536 * frame / (turn_seconds * frames a second)` of a whole turn of 65536, right-handed: what faces the ship goes
+`65536 * frame / (turn_seconds * frames a second)` of a whole turn of 65536, right-handed: what faces the ship goes
 to the ship's right. `still` has the same attitude with the angle 0. (`make_mesh_model` turns a glTF model half a
 turn about its up axis into the game's object space, nose along -z; the attitude has to allow for that, and the
 first test below is there to catch it.) The frame is the fight's count of frames since the screen began, so a
@@ -314,14 +260,14 @@ The ships have no `extras` and are drawn as they are.
 
 ### What it costs
 
-- **Reading:** fifteen files, 1.27 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 13,733 triangles, 41,199 points). One place draws at most 2,312 triangles (Lowwater's world and its sun).
+- **Reading:** nine files, 1.1 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 12,000 triangles, 36,000 points). One place draws at most 1,992 triangles (Slag's two files 1,600).
 - **Software painter, a frame:** each triangle is turned and lit once (2,000 of them: tens of microseconds), and
   filled. At rest the body covers at most 21,600 units, and both sides of it are drawn: about 45,000 depth tests at
   one pixel to a unit, 175,000 at two (1920 x 1080). The second pass clears a depth buffer of its own, the size of
   the layer (2 million floats at 1920 x 1080); keeping one buffer for both passes and clearing only the body's square
   between them would save that, and gap 8 (dropping the faces turned away) halves the filling.
-- **GPU painter, a frame:** a draw for each colour (at most 40 a file; the most a place has is Anvil's 38, its world's 28 and its sun's 10), and one more
+- **GPU painter, a frame:** a draw for each colour (at most 40 a file; Slag's two files 46 together), and one more
   layer drawn and read back, since each pass of the painter is its own layer. If that is too dear, the body can be
   drawn in the ships' pass instead, which needs a scale on `draw_object` and a depth range of the pass's own.
 - **Fight's frame rate:** the angle steps once a frame of the fight; the quickest turn here (Shepherd's, 120
@@ -330,12 +276,10 @@ The ships have no `extras` and are drawn as they are.
 ## Not verified
 
 - No model has been drawn by the game. The table under "What the game can draw today" is read from the code and
-  from the unit tests named in it; the half focal length is held by a test, the oval (the 0.75) and the far limit
-  are read from `view_matrix` and `place_mesh` and were not run.
-- The game's glTF reader (`decode_gltf`) was run on the nine files there were before in a program made for the
-  purpose and not kept. It has not been run on the ten that are new or changed since (the ark, Slag's world,
-  Shepherd's tails and the seven suns; the other five files are the ones it read); `check_models.py` (the validator
-  and trimesh) reads all fifteen. The set's list was not read by the game, nor a mesh made or drawn from the files.
+  from the unit tests named in it; the half focal length is held by a test, the oval (the 0.75) was run and is
+  fixed (see its row above), and the far limit is read from `place_mesh` and was not run.
+- The game's glTF reader (`decode_gltf`) was run on the nine files in a program made for the purpose and not kept:
+  it takes each, with the parts and triangles the table gives and a normal for every point. The set's list was not
+  read by the game, nor a mesh made or drawn from the files.
 - The files were built on one machine only.
 - The turn times, the axes and the lights are first choices, made to match the pictures; none has been seen moving.
-- The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`.

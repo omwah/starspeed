@@ -179,6 +179,12 @@ struct cockpit_layout {
     /// `focal` says (`focal` is then what the game's own field of view is, and the setting's
     /// default).
     bool field_of_view_setting = false;
+    /// Whether the models (the ships' meshes and the original models alike) are drawn for square
+    /// pixels, in the cockpit's view, the craft's and the target's display. The original games'
+    /// pixels are taller than wide and the models are drawn a quarter lower to make up for it, so
+    /// that a ball is a little flat on a picture whose pixels are square; with this set a ball is
+    /// round there. A layout of square pixels (`space.shape`) that draws its own meshes sets it.
+    bool square_models = false;
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).

@@ -239,6 +239,39 @@ TEST(mesh_painter, software_draws_only_inside_the_views_window) {
             EXPECT_EQ(canvas.drawn(x, y), x >= 60 && x < 82 && y >= 20 && y < 32) << x << "," << y;
 }
 
+namespace {
+
+/// The width and height in pixels of what was drawn on the canvas.
+std::pair<int, int> drawn_size(const rgba_canvas& canvas) {
+    int x0 = canvas.width, y0 = canvas.height, x1 = -1, y1 = -1;
+    for (int y = 0; y < canvas.height; ++y)
+        for (int x = 0; x < canvas.width; ++x)
+            if (canvas.drawn(x, y))
+                x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y),
+                y1 = std::max(y1, y);
+    return {x1 - x0 + 1, y1 - y0 + 1};
+}
+
+} // namespace
+
+TEST(mesh_painter, a_square_is_a_quarter_lower_than_wide_unless_the_pixels_are_square) {
+    // The original games' pixels are taller than wide and the view's up axis is a quarter shorter;
+    // a view for square pixels draws a square as high as it is wide.
+    auto view = test::straight_view(200, 120);
+    view.window.focal = 200;
+    rgba_canvas tall(200, 120, 1);
+    paint(tall, test::square(120, {1, 0, 0, 1}), view, 0, 300, 0);
+    const auto [tall_w, tall_h] = drawn_size(tall);
+    ASSERT_GT(tall_w, 40);
+    EXPECT_NEAR(static_cast<double>(tall_h) / tall_w, 0.75, 0.03);
+    view.wide_pixels = true;
+    rgba_canvas square(200, 120, 1);
+    paint(square, test::square(120, {1, 0, 0, 1}), view, 0, 300, 0);
+    const auto [square_w, square_h] = drawn_size(square);
+    EXPECT_EQ(square_w, tall_w) << "the width is the same";
+    EXPECT_NEAR(static_cast<double>(square_h) / square_w, 1.0, 0.03);
+}
+
 TEST(mesh_painter, software_lights_a_face_by_the_games_light) {
     auto view = test::straight_view(64, 40);
     view.shaded = true;

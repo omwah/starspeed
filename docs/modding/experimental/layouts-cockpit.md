@@ -156,6 +156,13 @@ from the eye, in the cockpit's view, the craft's views (in proportion to their w
 far-off bodies and the target's bracket. It is only a view setting: the fight, the hit boxes and the radar do not read
 it. `focal` stays what the game's own view is, the setting's default.
 
+`square_models` (true or false, false in the original games) says the layout's pixels are square, as far as the models
+are concerned. The original games' pixels are taller than wide, and the renderer draws every model with its up axis
+three quarters as long to make up for it, so that on a picture of square pixels a ball is an oval three quarters as
+high as it is wide. With `square_models` the ships' meshes, the original models and the shield boxes are drawn
+as they are: a ball is round. It covers the cockpit's view, the craft's views and the target's display (the far-off
+bodies are drawn round already). Nothing of the fight depends on it.
+
 ## A sky and dust
 
 Two optional keys replace the stars' field with something nearer to what a ship in space sees. A layout without them

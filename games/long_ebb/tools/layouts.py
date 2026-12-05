@@ -581,6 +581,8 @@ def cockpit(which=None):
         "eye": {"x": 0, "y": 468, "z": 152},
         "focal": 832,
         "field_of_view_setting": True,
+        # (The meshes are drawn for square pixels: a ball is round.)
+        "square_models": True,
         "radar": dict(zip("xywh", c["radar"]), **({"field": [100, 75]} if which == "next" else {})),
         "display": dict(zip("xywh", c["display"]), **({"focal": 410} if which == "next" else {})),
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
