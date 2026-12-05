@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -446,10 +447,21 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
     if (s.sun.present &&
         s.sun.body_radius * s.bodies.sun_distance / s.bodies.world_distance > 8388607)
         return r.fail(top, "makes the sun larger than 8388607 units across its radius");
-    for (const auto& [name, place] : s.second.places)
+    for (const auto& [name, place] : s.second.places) {
         if (place.body_radius > 8388607)
             return r.fail(top,
                           "needs a second body 'body_radius' of at most 8388607 (" + name + ")");
+        // (The body stands the world's distance along, moved by the place scaled by the world's
+        // distance over `resting`; counted by the sum of the place's parts, which the move cannot
+        // pass, it must stay within the fight's space: 1.5 * 2^30 fine units, 256 to a unit.)
+        const std::int64_t moved =
+            (std::int64_t{std::abs(place.at[0])} + std::abs(place.at[1]) + std::abs(place.at[2])) *
+            s.bodies.world_distance / std::max<std::int64_t>(1, s.view.distance);
+        if ((s.bodies.world_distance + moved) * 256 > 3 * (std::int64_t{1} << 29))
+            return r.fail(top, "puts the second body of '" + name +
+                                   "' outside the fight's space: its 'place' scaled by "
+                                   "'world_distance' over 'resting' is too far");
+    }
     s.bodies.present = true;
     return true;
 }

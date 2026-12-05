@@ -1,176 +1,547 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "cockpit content",
-  "description": "The names of the cockpit's pictures and the tables its instruments work from, in content/cockpit.json of a pack. Experimental.",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "picture": {"$ref": "#/$defs/name"},
-    "bracket_picture": {"$ref": "#/$defs/name"},
-    "stars": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "colours": {"description": "Five palette entries, by how bright a star is.", "type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
-        "speeds": {"description": "How hard the ship's speed, in tens, pushes the stars out.", "type": "array", "minItems": 25, "maxItems": 25, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
-        "vga_ramp": {"description": "A star's colour is its brightness over the grey ramp.", "type": "boolean"}
-      }
-    },
-    "radar": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "range": {"description": "How far the radar sees at its three levels, nearest first, each further than the last.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 1, "maximum": 32767}},
-        "box_width": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
-        "box_height": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
-      }
-    },
-    "blink": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "pulse": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/colour"}},
-        "amber": {"type": "array", "minItems": 16, "maxItems": 16, "items": {"$ref": "#/$defs/colour"}},
-        "blue": {"type": "array", "minItems": 16, "maxItems": 16, "items": {"$ref": "#/$defs/colour"}}
-      }
-    },
-    "lights": {
-      "type": "array", "maxItems": 128,
-      "items": {
-        "type": "object", "additionalProperties": false, "required": ["x", "y", "width", "height"],
-        "properties": {
-          "x": {"type": "integer", "minimum": 0, "maximum": 4096},
-          "y": {"type": "integer", "minimum": 0, "maximum": 4096},
-          "width": {"type": "integer", "minimum": 1, "maximum": 4096},
-          "height": {"type": "integer", "minimum": 1, "maximum": 4096}
-        }
-      }
-    },
-    "gauge_bars": {"type": "array", "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
-    "system_names": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 32, "pattern": "^[ -~]*$"}},
-    "glow_shades": {"type": "array", "maxItems": 6, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
-    "scenery": {
-      "description": "A far-off body in the view of a system the ship is at: the picture pictures/<folder>/<system name in lower case>.png as a disc of radius pixels (4 to 512, default 64), its middle dx across and dy down from the middle of the view. It grows from a speck as the ship comes out of the drive. A future models/system_<n>.glb for a system is the place for a real model; today only the picture is drawn.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["folder"],
-      "properties": {
-        "folder": {"type": "string"},
-        "radius": {"type": "integer", "minimum": 4, "maximum": 512},
-        "dx": {"type": "integer", "minimum": -1024, "maximum": 1024},
-        "dy": {"type": "integer", "minimum": -1024, "maximum": 1024},
-        "directions": {
-          "description": "One to sixteen directions in the world's axes (x across, y ahead, z up); a system takes one by its name. The disc is projected through the ship's attitude as the stars are and is hidden when behind the ship; dx and dy are then not used.",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 16,
-          "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "cockpit content",
+    "description":
+        "The names of the cockpit's pictures and the tables its instruments work from, in content/cockpit.json of a pack. Experimental.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "picture": {
+            "$ref": "#/$defs/name"
         },
-        "distances": {
-          "description": "The disc's radius is body_radius * focal / distance (2 pixels at least, half the window's shorter side at most); the distance falls from arrival to resting as the ship comes out of the drive and rises to departure over the drive's rush, which is then drawn. arrival and departure are at least resting.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["body_radius", "resting", "arrival", "departure"],
-          "properties": {
-            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
-            "resting": {"type": "integer", "minimum": 1, "maximum": 16777216},
-            "arrival": {"type": "integer", "minimum": 1, "maximum": 16777216},
-            "departure": {"type": "integer", "minimum": 1, "maximum": 16777216}
-          }
+        "bracket_picture": {
+            "$ref": "#/$defs/name"
         },
-        "fade": {"description": "The disc opens over the arrival and closes over the drive's rush as an ordered dither.", "type": "boolean"},
-        "world": {
-          "description": "The system's main body, when it is not the whole of scenery's disc. folder: where its picture is (default scenery's folder); body_radius: its radius in world units, which takes the place of distances' body_radius; light: the way from the world to its sun on the world's picture (x right, y down, whole numbers, not both zero; default [-1, 0], the lit limb is the left one).",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "folder": {"type": "string"},
-            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
-            "light": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}
-          }
+        "stars": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "colours": {
+                    "description": "Five palette entries, by how bright a star is.",
+                    "type": "array",
+                    "minItems": 5,
+                    "maxItems": 5,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255
+                    }
+                },
+                "speeds": {
+                    "description": "How hard the ship's speed, in tens, pushes the stars out.",
+                    "type": "array",
+                    "minItems": 25,
+                    "maxItems": 25,
+                    "items": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 32767
+                    }
+                },
+                "vga_ramp": {
+                    "description": "A star's colour is its brightness over the grey ramp.",
+                    "type": "boolean"
+                }
+            }
         },
-        "sun": {
-          "description": "The system's sun, a second and smaller disc drawn first so that the world is over it, at the same distance and with the same fade, offset_degrees from the world in the sky on the side the world's light comes from (a system without a picture of its sun in the folder has none). offsets: a system's own number of degrees by its name in lower case. turn_seconds: for a model of the sun only, not read by the disc.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["folder", "body_radius", "offset_degrees"],
-          "properties": {
-            "folder": {"type": "string"},
-            "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
-            "offset_degrees": {"type": "integer", "minimum": 1, "maximum": 89},
-            "offsets": {"type": "object", "maxProperties": 64, "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 89}},
-            "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}
-          }
+        "radar": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "range": {
+                    "description":
+                        "How far the radar sees at its three levels, nearest first, each further than the last.",
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32767
+                    }
+                },
+                "box_width": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255
+                    }
+                },
+                "box_height": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255
+                    }
+                }
+            }
         },
-        "models": {
-          "description": "The bodies as models (meshes of the set) in place of their discs, where the presentation draws meshes and the system has a direction and distances; a system not named in places, or whose mesh the set has not, keeps its discs. set: the name of the set of models (models/<set>.json). places: by a system's name in lower case, model (the world's mesh, which turns), still (a second mesh that does not), sun (the sun's mesh), axis (the way the model's +y points as a level ship that faces the world sees it: x right, y up, z towards the ship; default [0, 1, 0]), light (the way to the world's sun in the same axes, or \"eye\" for lit from the ship; default \"eye\"), turn_seconds (a turn's length, 0 to 86400, 0 for none) and turned (how far it is turned when it begins, 65536 to a turn).",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["set", "places"],
-          "properties": {
-            "set": {"type": "string"},
-            "places": {
-              "type": "object",
-              "minProperties": 1,
-              "maxProperties": 64,
-              "additionalProperties": {
+        "blink": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "pulse": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                        "$ref": "#/$defs/colour"
+                    }
+                },
+                "amber": {
+                    "type": "array",
+                    "minItems": 16,
+                    "maxItems": 16,
+                    "items": {
+                        "$ref": "#/$defs/colour"
+                    }
+                },
+                "blue": {
+                    "type": "array",
+                    "minItems": 16,
+                    "maxItems": 16,
+                    "items": {
+                        "$ref": "#/$defs/colour"
+                    }
+                }
+            }
+        },
+        "lights": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["model"],
+                "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                ],
                 "properties": {
-                  "model": {"type": "string"},
-                  "still": {"type": "string"},
-                  "sun": {"type": "string"},
-                  "axis": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
-                  "light": {"oneOf": [{"const": "eye"}, {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}]},
-                  "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
-                  "turned": {"type": "integer", "minimum": 0, "maximum": 65535}
+                    "x": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4096
+                    },
+                    "y": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4096
+                    },
+                    "width": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4096
+                    },
+                    "height": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4096
+                    }
                 }
-              }
             }
-          }
         },
-        "second": {
-          "description": "A second body of a system, smaller than its world and before it (Harbour's ark); needs models and distances. folder: where its picture is (pictures/<folder>/<picture>.png, for a disc). places: by a system's name in lower case, model (its mesh in the models' set) and body_radius (its radius in world units, the unit the world's and the distances are in) are needed; picture (its disc's picture); place ([right, above, towards] from the world's middle in the axes of a level ship that faces the world from where it arrives, in the units of the distances: whole numbers, towards over 0 and under distances.resting); axis, light, turn_seconds and turned as models' places have them. Placed in the fight's own space (see bodies), her place is scaled by world_distance over distances.resting as the world's is seen by half a disc's focal length, her radius is not; she is a solid keep-out sphere of her radius. A system not named has none.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["folder", "places"],
-          "properties": {
-            "folder": {"type": "string"},
-            "places": {
-              "type": "object",
-              "minProperties": 1,
-              "maxProperties": 64,
-              "additionalProperties": {
+        "gauge_bars": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+            }
+        },
+        "system_names": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+                "type": "string",
+                "maxLength": 32,
+                "pattern": "^[ -~]*$"
+            }
+        },
+        "glow_shades": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+            }
+        },
+        "scenery":
+            {
+                "description":
+                    "A far-off body in the view of a system the ship is at: the picture pictures/<folder>/<system name in lower case>.png as a disc of radius pixels (4 to 512, default 64), its middle dx across and dy down from the middle of the view. It grows from a speck as the ship comes out of the drive. A future models/system_<n>.glb for a system is the place for a real model; today only the picture is drawn.",
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["model", "body_radius", "place"],
-                "properties": {
-                  "picture": {"type": "string"},
-                  "model": {"type": "string"},
-                  "body_radius": {"type": "integer", "minimum": 1, "maximum": 16777216},
-                  "place": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -16777216, "maximum": 16777216}},
-                  "axis": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
-                  "light": {"oneOf": [{"const": "eye"}, {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}}]},
-                  "turn_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
-                  "turned": {"type": "integer", "minimum": 0, "maximum": 65535}
-                }
-              }
+                "required": [
+                    "folder"
+                ],
+                "properties":
+                    {
+                        "folder": {
+                            "type": "string"
+                        },
+                        "radius": {
+                            "type": "integer",
+                            "minimum": 4,
+                            "maximum": 512
+                        },
+                        "dx": {
+                            "type": "integer",
+                            "minimum": -1024,
+                            "maximum": 1024
+                        },
+                        "dy": {
+                            "type": "integer",
+                            "minimum": -1024,
+                            "maximum": 1024
+                        },
+                        "directions": {
+                            "description":
+                                "One to sixteen directions in the world's axes (x across, y ahead, z up); a system takes one by its name. The disc is projected through the ship's attitude as the stars are and is hidden when behind the ship; dx and dy are then not used.",
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "items": {
+                                "type": "array",
+                                "minItems": 3,
+                                "maxItems": 3,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": -32768,
+                                    "maximum": 32767
+                                }
+                            }
+                        },
+                        "distances": {
+                            "description":
+                                "The disc's radius is body_radius * focal / distance (2 pixels at least, half the window's shorter side at most); the distance falls from arrival to resting as the ship comes out of the drive and rises to departure over the drive's rush, which is then drawn. arrival and departure are at least resting.",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "body_radius",
+                                "resting",
+                                "arrival",
+                                "departure"
+                            ],
+                            "properties": {
+                                "body_radius": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 16777216
+                                },
+                                "resting": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 16777216
+                                },
+                                "arrival": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 16777216
+                                },
+                                "departure": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 16777216
+                                }
+                            }
+                        },
+                        "fade": {
+                            "description":
+                                "The disc opens over the arrival and closes over the drive's rush as an ordered dither.",
+                            "type": "boolean"
+                        },
+                        "world":
+                            {
+                                "description":
+                                    "The system's main body, when it is not the whole of scenery's disc. folder: where its picture is (default scenery's folder); body_radius: its radius in world units, which takes the place of distances' body_radius; light: the way from the world to its sun on the world's picture (x right, y down, whole numbers, not both zero; default [-1, 0], the lit limb is the left one).",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties":
+                                    {
+                                        "folder":
+                                            {
+                                                "type": "string"
+                                            },
+                                        "body_radius":
+                                            {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 16777216
+                                            },
+                                        "light":
+                                            {
+                                                "type": "array",
+                                                "minItems": 2,
+                                                "maxItems": 2,
+                                                "items":
+                                                    {
+                                                        "type": "integer",
+                                                        "minimum": -32768,
+                                                        "maximum": 32767
+                                                    }
+                                            }
+                                    }
+                            },
+                        "sun":
+                            {
+                                "description":
+                                    "The system's sun, a second and smaller disc drawn first so that the world is over it, at the same distance and with the same fade, offset_degrees from the world in the sky on the side the world's light comes from (a system without a picture of its sun in the folder has none). offsets: a system's own number of degrees by its name in lower case. turn_seconds: for a model of the sun only, not read by the disc.",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "folder",
+                                    "body_radius",
+                                    "offset_degrees"
+                                ],
+                                "properties":
+                                    {
+                                        "folder": {
+                                            "type": "string"
+                                        },
+                                        "body_radius": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 16777216
+                                        },
+                                        "offset_degrees": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 89
+                                        },
+                                        "offsets":
+                                            {
+                                                "type": "object",
+                                                "maxProperties": 64,
+                                                "additionalProperties": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 89
+                                                }
+                                            },
+                                        "turn_seconds": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 86400
+                                        }
+                                    }
+                            },
+                        "models": {
+                            "description":
+                                "The bodies as models (meshes of the set) in place of their discs, where the presentation draws meshes and the system has a direction and distances; a system not named in places, or whose mesh the set has not, keeps its discs. set: the name of the set of models (models/<set>.json). places: by a system's name in lower case, model (the world's mesh, which turns), still (a second mesh that does not), sun (the sun's mesh), axis (the way the model's +y points as a level ship that faces the world sees it: x right, y up, z towards the ship; default [0, 1, 0]), light (the way to the world's sun in the same axes, or \"eye\" for lit from the ship; default \"eye\"), turn_seconds (a turn's length, 0 to 86400, 0 for none) and turned (how far it is turned when it begins, 65536 to a turn).",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "set",
+                                "places"
+                            ],
+                            "properties": {
+                                "set": {
+                                    "type": "string"
+                                },
+                                "places": {
+                                    "type": "object",
+                                    "minProperties": 1,
+                                    "maxProperties": 64,
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "model"
+                                        ],
+                                        "properties": {
+                                            "model": {
+                                                "type": "string"
+                                            },
+                                            "still": {
+                                                "type": "string"
+                                            },
+                                            "sun": {
+                                                "type": "string"
+                                            },
+                                            "axis": {
+                                                "type": "array",
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "items": {
+                                                    "type": "integer",
+                                                    "minimum": -32768,
+                                                    "maximum": 32767
+                                                }
+                                            },
+                                            "light": {
+                                                "oneOf": [
+                                                    {
+                                                        "const": "eye"
+                                                    },
+                                                    {
+                                                        "type": "array",
+                                                        "minItems": 3,
+                                                        "maxItems": 3,
+                                                        "items": {
+                                                            "type": "integer",
+                                                            "minimum": -32768,
+                                                            "maximum": 32767
+                                                        }
+                                                    }
+                                                ]
+                                            },
+                                            "turn_seconds": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 86400
+                                            },
+                                            "turned": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 65535
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "second": {
+                            "description":
+                                "A second body of a system, smaller than its world and before it (Harbour's ark); needs models and distances. folder: where its picture is (pictures/<folder>/<picture>.png, for a disc). places: by a system's name in lower case, model (its mesh in the models' set) and body_radius (its radius in world units, the unit the world's and the distances are in) are needed; picture (its disc's picture); place ([right, above, towards] from the world's middle in the axes of a level ship that faces the world from where it arrives, in the units of the distances: whole numbers, towards over 0 and under distances.resting); axis, light, turn_seconds and turned as models' places have them. Placed in the fight's own space (see bodies), her place is scaled by world_distance over distances.resting as the world's is seen by half a disc's focal length, her radius is not; she is a solid keep-out sphere of her radius. The file is refused if bodies.world_distance plus the sum of the place's three parts scaled so passes 6,291,456 units. A system not named has none.",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "folder",
+                                "places"
+                            ],
+                            "properties": {
+                                "folder": {
+                                    "type": "string"
+                                },
+                                "places": {
+                                    "type": "object",
+                                    "minProperties": 1,
+                                    "maxProperties": 64,
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "model",
+                                            "body_radius",
+                                            "place"
+                                        ],
+                                        "properties": {
+                                            "picture": {
+                                                "type": "string"
+                                            },
+                                            "model": {
+                                                "type": "string"
+                                            },
+                                            "body_radius": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 16777216
+                                            },
+                                            "place": {
+                                                "type": "array",
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "items": {
+                                                    "type": "integer",
+                                                    "minimum": -16777216,
+                                                    "maximum": 16777216
+                                                }
+                                            },
+                                            "axis": {
+                                                "type": "array",
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "items": {
+                                                    "type": "integer",
+                                                    "minimum": -32768,
+                                                    "maximum": 32767
+                                                }
+                                            },
+                                            "light": {
+                                                "oneOf": [
+                                                    {
+                                                        "const": "eye"
+                                                    },
+                                                    {
+                                                        "type": "array",
+                                                        "minItems": 3,
+                                                        "maxItems": 3,
+                                                        "items": {
+                                                            "type": "integer",
+                                                            "minimum": -32768,
+                                                            "maximum": 32767
+                                                        }
+                                                    }
+                                                ]
+                                            },
+                                            "turn_seconds": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 86400
+                                            },
+                                            "turned": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 65535
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "bodies": {
+                            "description":
+                                "The bodies as bodies of the fight's own space (the pack's rules/fight_world.json must allow them with scenery_bodies; needs models, directions and distances): the world stands world_distance units from where the ship comes in, in its direction, of its body_radius; the sun stands sun_distance units away in its direction, of its body_radius in the ratio of the two distances. Ships can fly toward them and round them; they are solid keep-out spheres.",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "world_distance",
+                                "sun_distance"
+                            ],
+                            "properties": {
+                                "world_distance": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 4000000
+                                },
+                                "sun_distance": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 4000000
+                                }
+                            }
+                        }
+                    }
             }
-          }
+    },
+    "$defs": {
+        "name": {
+            "description":
+                "A plain name: letters, digits, '.', '-' and '_', not beginning with '.'.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+            "maxLength": 64
         },
-        "bodies": {
-          "description": "The bodies as bodies of the fight's own space (the pack's rules/fight_world.json must allow them with scenery_bodies; needs models, directions and distances): the world stands world_distance units from where the ship comes in, in its direction, of its body_radius; the sun stands sun_distance units away in its direction, of its body_radius in the ratio of the two distances. Ships can fly toward them and round them; they are solid keep-out spheres.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["world_distance", "sun_distance"],
-          "properties": {
-            "world_distance": {"type": "integer", "minimum": 1, "maximum": 4000000},
-            "sun_distance": {"type": "integer", "minimum": 1, "maximum": 4000000}
-          }
+        "colour": {
+            "description": "Red, green and blue, 0 to 63 each.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+            }
         }
-      }
     }
-  },
-  "$defs": {
-    "name": {"description": "A plain name: letters, digits, '.', '-' and '_', not beginning with '.'.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
-    "colour": {"description": "Red, green and blue, 0 to 63 each.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 63}}
-  }
 }

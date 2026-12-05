@@ -503,6 +503,32 @@ TEST(scenery_models, the_pack_file_reads_the_bodies_in_space_and_refuses_what_do
         << bare.error().message;
 }
 
+TEST(scenery_models, a_second_body_must_stand_within_the_fights_space) {
+    const auto with = [](int world_distance, const std::string& place) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "world": {"body_radius": 5000},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}},
+                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                           "body_radius": 1000, "place": )" +
+                place + R"(}}},
+                "bodies": {"world_distance": )" +
+                std::to_string(world_distance) + R"(, "sun_distance": 4000000}}})",
+            "content/cockpit.json");
+    };
+    // The place scaled by 4,000,000 / 50,000 is 16,000,000 units out: beyond the space.
+    const auto far = with(4000000, "[200000, 0, 1000]");
+    ASSERT_FALSE(far);
+    EXPECT_NE(far.error().message.find("outside the fight's space"), std::string::npos)
+        << far.error().message;
+    EXPECT_NE(far.error().message.find("harbour"), std::string::npos);
+    // The same place at a nearer world, and a small place at a far one, are read.
+    EXPECT_TRUE(with(25000, "[200000, 0, 1000]"));
+    EXPECT_TRUE(with(3000000, "[2600, -1600, 30000]"));
+}
+
 TEST(scenery_models, the_pack_file_reads_a_second_body_and_refuses_what_does_not_fit) {
     const auto with = [](const std::string& second, const std::string& extra = "") {
         return supply::read_cockpit_content_json(
