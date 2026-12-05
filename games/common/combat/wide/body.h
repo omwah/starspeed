@@ -81,6 +81,10 @@ struct body {
     /// Frames still to go in which a craft pushed out of its bay has its drive off and its
     /// steering locked (it is held at speed 0 and its drift is left alone); 0 for everything else.
     std::int32_t eject = 0;
+    /// A craft whose push is to be taken back once `eject` runs out: the frames left to do it in
+    /// and the push still to take (a velocity in fine units, in the world's axes); 0 for the rest.
+    std::int32_t release_left = 0;
+    vec release_push; 
     std::array<std::int32_t, 3> part_offset{}; ///< for a part: where it sits from its ship (units)
     bump_record last_bump;                     ///< what happened to it last
 

@@ -1431,6 +1431,18 @@ void wide_world::move_all() {
         o.step = narrow(length(minus(o.at, o.previous)) >> fine_shift);
         if (o.category == 3 && o.owner == 1 && i > 1 && o.grace > 0)
             --o.grace;
+        if (o.release_left > 0 && o.eject == 0) {
+            // The push is over: the craft's own engine takes its drift back, an equal share of
+            // what is left each frame (the last takes all of it). This is not a reaction on the
+            // tug: the push's momentum was given to the tug at the launch (`recoil_from`), and
+            // the craft's engine is the craft's own, so nothing is given or taken again.
+            const vec share{o.release_push.x / o.release_left, o.release_push.y / o.release_left,
+                            o.release_push.z / o.release_left};
+            o.release_push = {o.release_push.x - share.x, o.release_push.y - share.y,
+                              o.release_push.z - share.z};
+            o.drift = {o.drift.x - share.x, o.drift.y - share.y, o.drift.z - share.z};
+            --o.release_left;
+        }
         if (o.eject > 0 && --o.eject == 0 && i != viewpoint)
             o.speed =
                 o.top_speed; // (the drive lights; a flown craft is brought up by the throttle)
@@ -1854,6 +1866,10 @@ int wide_world::launch_missile(int type, int target) {
                    narrow(static_cast<i64>(m.drift.z) + down.z)};
         m.speed = 0;
         m.eject = ws.eject_frames[t];
+        if (ws.eject_release_frames[t] > 0) {
+            m.release_left = ws.eject_release_frames[t];
+            m.release_push = {narrow(down.x), narrow(down.y), narrow(down.z)};
+        }
     }
     m.target = target;
     m.turn_rate = env_.numbers.missile_turn_rate;
@@ -2258,6 +2274,10 @@ std::uint64_t wide_world::hash() const {
         if (o.eject !=
             0) // (only a craft being pushed out is told apart, so other fights hash as they did)
             add(h, o.eject);
+        if (o.release_left != 0) { // (likewise, only a craft taking its push back)
+            add(h, o.release_left);
+            add(h, o.release_push.x), add(h, o.release_push.y), add(h, o.release_push.z);
+        }
         for (const auto part : o.part_offset)
             add(h, part);
     }

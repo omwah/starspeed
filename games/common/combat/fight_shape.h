@@ -36,6 +36,11 @@ struct launch_type {
     /// lights and it is flown as any craft is, from a speed of 0 up to its own.
     int eject_speed = 0;
     int eject_frames = 0;
+    /// The wide fight only, with `eject_frames`: when the push ends, the push's own drift (not the
+    /// ship's velocity the craft carries) is taken back in this many equal steps, one a frame, so
+    /// that the craft's velocity relative to the ship's way at the launch ends along its nose.
+    /// 0: the push stays in the craft's drift.
+    int eject_release_frames = 0;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 

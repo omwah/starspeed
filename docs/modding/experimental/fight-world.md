@@ -516,6 +516,13 @@ With `recoil_fraction` above 0 a ship that fires a bolt, or launches a missile, 
 the other way, at the muzzle. A barrel off the ship's centre line turns the ship as well as pushing it. With
 `recoil_fraction` 1000 the momentum of ship and shot together is kept.
 
+A kind of craft that is pushed out of its bay (`eject_speed` and `eject_frames` in `launch_types`) may also give
+`eject_release_frames`. When the push ends, the push's own drift (not the ship's velocity the craft carries) is taken back
+in that many equal steps, one a frame, the last taking what is left, so that the craft then goes where its nose points
+relative to the ship's way at the launch. The push's momentum was given to the ship at the launch; taking it back is the
+craft's own engine at work, not a reaction on the ship, so the ship takes nothing more. 0 or without it: the push stays in
+the craft's drift as before.
+
 With `blast_impulse` and `blast_radius` above 0 a body that is destroyed (a ship, or a missile that bursts) pushes the
 ships, craft and the player's ship within `blast_radius` units of it away (a launched missile weighs its `missile_mass`; pods and probes are exempt from the recoil and the strike: they weigh what a body of their hull does). At its middle the impulse is the destroyed
 body's mass times `blast_impulse` thousandths of a speed unit; it falls in proportion to the distance to nothing at the

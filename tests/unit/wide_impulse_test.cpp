@@ -491,3 +491,55 @@ TEST(wide_impulse, a_craft_pushed_out_of_its_bay_does_not_steer_until_the_push_i
     }
     EXPECT_NE(a.at(m).heading16(), heading);
 }
+
+TEST(wide_impulse, a_pushed_craft_takes_its_push_back_in_equal_steps_and_the_tug_feels_nothing_more) {
+    auto n = base_numbers();
+    n.shots_inherit_velocity = 1;
+    n.recoil_fraction = 1000;
+    n.missile_mass = 2000;
+    arena off(n), on(n);
+    int m_off = -1, m_on = -1;
+    const auto launch = [&](arena& a, int release) {
+        a.r.weapons.eject_frames[1] = 6;
+        a.r.weapons.eject_speed[1] = 40;
+        a.r.weapons.eject_release_frames[1] = release;
+        a.at(0).at = {0, 0, 0};
+        a.at(0).drift = {640, 1280, 0};
+        return a.w.launch_missile(1, -1);
+    };
+    m_off = launch(off, 0);
+    m_on = launch(on, 5);
+    ASSERT_GE(m_off, 2);
+    ASSERT_GE(m_on, 2);
+    EXPECT_EQ(off.at(0).drift, on.at(0).drift) << "the launch's recoil is the same";
+    const auto start = on.at(m_on).drift;
+    for (int f = 0; f < 6; ++f) {
+        off.frame(), on.frame();
+        EXPECT_EQ(on.at(m_on).drift, start) << "the push is held while the craft is pushed, " << f;
+    }
+    const auto tug_before = on.w.velocity_of(on.at(0));
+    for (int f = 0; f < 5; ++f)
+        on.frame();
+    EXPECT_EQ(on.at(m_on).release_left, 0);
+    EXPECT_EQ(on.at(m_on).release_push, (wide::vec{}));
+    // What is left in the drift is the tug's way alone; without the key the push stays.
+    EXPECT_EQ(on.at(m_on).drift, (wide::vec{640, 1280, 0}));
+    EXPECT_NE(off.at(m_off).drift, on.at(m_on).drift);
+    EXPECT_EQ(on.w.velocity_of(on.at(0)), tug_before) << "taking it back is no reaction on the tug";
+}
+
+TEST(wide_impulse, a_pack_that_leaves_the_release_out_hashes_as_it_did) {
+    auto n = base_numbers();
+    n.shots_inherit_velocity = 1;
+    arena with(n), without(n);
+    with.r.weapons.eject_frames[1] = 4, without.r.weapons.eject_frames[1] = 4;
+    with.r.weapons.eject_speed[1] = 40, without.r.weapons.eject_speed[1] = 40;
+    with.r.weapons.eject_release_frames[1] = 0;
+    with.at(0).at = {0, 0, 0};
+    without.at(0).at = {0, 0, 0};
+    ASSERT_GE(with.w.launch_missile(1, -1), 2);
+    ASSERT_GE(without.w.launch_missile(1, -1), 2);
+    for (int f = 0; f < 10; ++f)
+        with.frame(), without.frame();
+    EXPECT_EQ(with.w.hash(), without.w.hash());
+}

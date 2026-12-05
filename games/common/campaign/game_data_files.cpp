@@ -745,7 +745,7 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
         std::vector<combat::launch_type> kinds;
         for (const auto& kind : list) {
             fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
-                      {"item", "launch_at", "eject_speed", "eject_frames"});
+                      {"item", "launch_at", "eject_speed", "eject_frames", "eject_release_frames"});
             combat::launch_type made{whole(kind.at("damage"), "damage", 0, 32767),
                                      whole(kind.at("parts"), "parts", 0, 255),
                                      whole(kind.at("guidance"), "guidance", 0, 255),
@@ -766,6 +766,9 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
                 made.eject_speed = whole(kind.at("eject_speed"), "eject_speed", 0, 255);
             if (kind.contains("eject_frames"))
                 made.eject_frames = whole(kind.at("eject_frames"), "eject_frames", 0, 1000);
+            if (kind.contains("eject_release_frames"))
+                made.eject_release_frames =
+                    whole(kind.at("eject_release_frames"), "eject_release_frames", 0, 1000);
             kinds.push_back(std::move(made));
         }
         shape.launch_types = std::move(kinds);

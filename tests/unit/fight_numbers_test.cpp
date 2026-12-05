@@ -907,3 +907,20 @@ TEST(world_table, a_slot_handed_out_again_carries_no_grace_and_no_bump_of_the_la
     EXPECT_EQ(w.objects[static_cast<std::size_t>(last)].grace, 0);
     EXPECT_EQ(w.bumped_by, -1);
 }
+
+TEST(fight_shape, a_kind_of_craft_may_take_the_push_of_its_launch_back_and_the_reader_bounds_it) {
+    const auto read = [](const std::string& frames) {
+        hooks::game_data data;
+        const bool ok = static_cast<bool>(common::add_game_data(
+            data, common::fight_shape_file,
+            R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1, "eject_speed": 80, "eject_frames": 20)" +
+                frames + "}]}"));
+        return std::pair{ok, ok ? data.fight_shape.launch_types[0].eject_release_frames : -1};
+    };
+    EXPECT_EQ(read(""), (std::pair{true, 0})) << "left out: off";
+    EXPECT_EQ(read(R"(, "eject_release_frames": 15)"), (std::pair{true, 15}));
+    EXPECT_EQ(read(R"(, "eject_release_frames": 1000)"), (std::pair{true, 1000}));
+    EXPECT_FALSE(read(R"(, "eject_release_frames": 1001)").first);
+    EXPECT_FALSE(read(R"(, "eject_release_frames": -1)").first);
+    EXPECT_FALSE(read(R"(, "eject_release_frames": 2.5)").first);
+}

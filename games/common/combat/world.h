@@ -66,7 +66,7 @@ struct weapon_stats {
     std::array<std::optional<std::array<int, 3>>, types> launch_at{};
     /// The push out of the bay and the frames it lasts, of the wide fight (0: none; see
     /// `launch_type`).
-    std::array<int, types> eject_speed{}, eject_frames{};
+    std::array<int, types> eject_speed{}, eject_frames{}, eject_release_frames{};
     explicit weapon_stats(core::byte_view data);
     /// The kinds a game gives (at most three).
     explicit weapon_stats(std::span<const launch_type> given);
