@@ -304,6 +304,41 @@ TEST(long_ebb_saving, the_load_key_works_on_the_chart) {
     EXPECT_EQ(take(game), saved);
 }
 
+TEST(long_ebb_saving, a_load_from_the_chart_over_the_cockpit_leaves_no_old_cockpit_below) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_load_over_cockpit");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(play_a_few_steps(game));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Save game"));
+    ASSERT_TRUE(name_it(game, "overcockpit"));
+    const auto saved = take(game);
+    // Time moves on, and the chart is opened over the cockpit and asked to load.
+    game.vars()["mod.long-ebb.day"] += 3;
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    const auto before = game.run.session->screens().names();
+    ASSERT_EQ(std::count(before.begin(), before.end(), "cockpit"), 1)
+        << "the old game's cockpit is below the chart";
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "overcockpit"));
+    game.walk->run_ticks(30);
+    EXPECT_EQ(take(game), saved) << "the loaded game is the one shown";
+    // The old game's cockpit does not wait under the loaded game's screen.
+    const auto after = game.run.session->screens().names();
+    EXPECT_EQ(std::count(after.begin(), after.end(), "cockpit"), after.back() == "cockpit" ? 1 : 0)
+        << "a cockpit of the old game is left on the stack";
+    EXPECT_EQ(after.size(), 1u);
+    // Leaving the loaded game's screen does not bring the old game's cockpit up.
+    if (game.run.session->screens().size() > 1) {
+        game.run.session->screens().pop();
+        EXPECT_NE(game.walk->screen_name(), "cockpit");
+    }
+}
+
 TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_drive");

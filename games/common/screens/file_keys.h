@@ -14,7 +14,8 @@ namespace starspeed::games::screens {
 /// The keys that open the save and load dialog on a screen that is not the cockpit: Alt with the
 /// cockpit's save key (guided missile) or load key, as the original's cockpit has them. A screen
 /// that has them is given a way to open the dialog; it asks `poll` in each update and does what it
-/// answers. The game that loaded from the dialog takes the screen's place.
+/// answers. The game that loaded from the dialog takes the place of every screen on display (the
+/// chart may lie over the old game's cockpit, which must not stay below).
 class file_keys {
 public:
     /// Opens the dialog for saving or loading from the screen named, at `system` (null: none). It
@@ -34,7 +35,7 @@ public:
         if (!open_)
             return std::nullopt;
         if (*loaded_)
-            return ui::screen_action::replace(std::move(*loaded_));
+            return ui::screen_action::restart(std::move(*loaded_));
         const bool alt = in.down("flight.alt");
         const bool saving = alt && in.pressed("flight.guided_missile");
         if (!saving && !(alt && in.pressed("flight.load")))
