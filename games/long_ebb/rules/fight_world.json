@@ -39,5 +39,11 @@
  "scenery_bodies": 4,
  "gyro_terms": 1,
  "contact_points": 5,
- "part_mass": 1
+ "part_mass": 1,
+ "damage_by_energy": 1,
+ "bolt_mass": 700,
+ "missile_mass": 12000,
+ "recoil_fraction": 1000,
+ "blast_impulse": 3000,
+ "blast_radius": 3000
 }

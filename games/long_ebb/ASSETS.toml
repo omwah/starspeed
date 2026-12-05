@@ -155,7 +155,7 @@ path = "content/hit_boxes.json"
 generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["content/ships.json"]
-sha256 = "41bb833a7d3e73bf80f6f56aabf85de401b4b23d23872572b86c5c468bf4e8c1"
+sha256 = "17f52d538aad5e309967ef1b4e7f581fab431ccb8c30e5d5749fefde98229553"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1237,7 +1237,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "2fcb3c64ab5dd858c64773dc82a39abf71d9f1f82ec224f40aa41f8a2742d773"
+sha256 = "3b1cd5052785e437b1f0043ff0a12675208d9efc07be038dd5e8f0d2870dc545"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1570,7 +1570,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "bf20065cdc6851d7e2bf6c051e2133bd967f901dc3c0f4f8271f121737bb7cef"
+sha256 = "39a870523e37203fd62a900871b947f670492a82fe29d05f099a1395a3f7da61"
 licence = "MIT"
 
 [[file]]
@@ -1594,7 +1594,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hold_test.cpp"
 generator = "hand-written"
-sha256 = "649d3a13f017225e7af6e7a539e145a0fcfdc0c8d250b1ee46f7b87311fd5e7b"
+sha256 = "a758416e43b580808c6aa9a0fdb093d9a9bfe86d2a0e2f2cb33f2bd0edd7e96b"
 licence = "MIT"
 
 [[file]]
@@ -1606,7 +1606,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "88f7760360fc65e5ceccaff2d7a33c182c404d6ad90144fc32d1a3768be61f77"
+sha256 = "1e438c3331fc6ffb7248f2e3950ba1478c57273801454a2e87df53bc38925b0c"
 licence = "MIT"
 
 [[file]]
@@ -1624,7 +1624,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "399192680248bc3ca09a72d55d25123af3eb08cb3f7343dc09839757fd648fbd"
+sha256 = "e324bccc385525bf9af8be37c70572b7cc17c717968d1ecb879c23b360f6b2c3"
 licence = "MIT"
 
 [[file]]
@@ -1846,7 +1846,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "9f8cdfb2a6f9e36b2ef1f7c6f25942bc1a7e29d5c3a0cd8291ec5e2a5ee14baf"
+sha256 = "a622321c0f110a74a9e5faa3de3d524c05f914b52333fca611cb8abdd0ec9f66"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1894,7 +1894,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fight_tables.py"
 generator = "hand-written"
-sha256 = "50e8fb093d02cac02e213c784cf2924478b4c0c489c6a535bf0e770dddde2087"
+sha256 = "1fb86dc1f4db259766682023d85c2e4803f6961a8807fd4427411f7843beaee5"
 licence = "MIT"
 
 [[file]]
