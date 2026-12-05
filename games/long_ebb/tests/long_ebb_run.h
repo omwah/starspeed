@@ -74,6 +74,8 @@ struct long_ebb_run {
     std::optional<games::pack::pack_manifest> manifest;
     ext::player_mods mods;
     games::common::campaign* game = nullptr;
+    /// The player's settings as the game holds them (a test changes them as the Settings do).
+    std::shared_ptr<games::preferences> preferences;
 
     explicit long_ebb_run(std::filesystem::path saves) : saves_(std::move(saves)) {
         auto source = vfs::directory_source::open(game_dir);
@@ -127,7 +129,8 @@ struct long_ebb_run {
         game->use_services(host->services());
         game->use_events(host->events());
         game->use_game_data(host->data());
-        game->set_preferences(std::make_shared<games::preferences>(settings::settings{}));
+        preferences = std::make_shared<games::preferences>(settings::settings{});
+        game->set_preferences(preferences);
         auto& front = *ext::service_ref<games::hooks::front_end>(host->services());
         if (std::string why; !front.ready(*host, why))
             return ::testing::AssertionFailure() << why;

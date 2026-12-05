@@ -354,6 +354,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                         bool practice,
                         bool no_save) { return pause_page(std::move(asked), practice, no_save); };
     a.detail = detail_;
+    a.field_of_view = field_of_view_;
     if (preferences_)
         a.on_toggle = [this] {
             preferences_->change([this](settings::settings& s) {

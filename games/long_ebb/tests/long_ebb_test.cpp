@@ -188,3 +188,34 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     for (const int number : {5, 6, 9, 10, 15})
         EXPECT_TRUE(data.cues.by_number(number)) << number;
 }
+
+TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_fov_page"));
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    for (int i = 0; i < 3 && walk.screen_name() != "settings"; ++i)
+        ASSERT_TRUE(walk.run_ticks(1));
+    ASSERT_EQ(walk.screen_name(), "settings");
+    // (Controls, Keys, Sound, Display: the fourth page; its fifth line is the field of view.)
+    for (int i = 0; i < 3; ++i)
+        ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(press(walk, "key:down"));
+    EXPECT_EQ(run.preferences->values().video.field_of_view, 0);
+    ASSERT_TRUE(press(walk, "key:return"));
+    EXPECT_EQ(run.preferences->values().video.field_of_view, 95) << "the first step from 90";
+    ASSERT_TRUE(press(walk, "key:left"));
+    ASSERT_TRUE(press(walk, "key:left"));
+    EXPECT_EQ(run.preferences->values().video.field_of_view, 85) << "the arrows go both ways";
+    for (int i = 0; i < 30; ++i)
+        ASSERT_TRUE(press(walk, "key:right"));
+    const int last = run.preferences->values().video.field_of_view;
+    EXPECT_GE(last, 60);
+    EXPECT_LE(last, 120);
+    EXPECT_EQ(last % 5, 0);
+}

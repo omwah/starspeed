@@ -709,6 +709,8 @@ private:
     std::unique_ptr<ui::screen> make_keys_page(const std::string& title, const std::string& group);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
+    std::shared_ptr<int> field_of_view_ =
+        std::make_shared<int>(0); ///< the field of view chosen in the settings (0: the game's)
     std::string detail_text_;
     std::string frame_rate_text_;
     void load_trade_page();

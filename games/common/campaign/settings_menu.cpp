@@ -68,6 +68,16 @@ std::vector<int> window_percents(int largest) {
     return out;
 }
 
+/// The fields of view the Settings offer, in degrees across the window: from 60 to 120 in steps of
+/// 5, 90 until the player chooses.
+constexpr int field_of_view_smallest = 60, field_of_view_largest = 120, field_of_view_step = 5,
+              field_of_view_usual = 90;
+
+/// The field of view `s` says, in degrees (the usual one while none is chosen).
+int field_of_view_chosen(const settings::settings& s) {
+    return s.video.field_of_view > 0 ? s.video.field_of_view : field_of_view_usual;
+}
+
 /// The next of `count` values from `at`, going round.
 int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
 
@@ -272,7 +282,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                              (path.empty() ? std::string("software") : path);
                                   },
                                   [](settings::settings&, int) {}};
-        return std::vector<settings_line>{
+        std::vector<settings_line> lines{
             std::move(size),
             std::move(graphics),
             {[](const settings::settings& s) {
@@ -288,6 +298,24 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              -1},
         };
+        // (Only a game whose cockpit lets the player choose it has the field of view.)
+        if (cockpit_layout_in_use().field_of_view_setting)
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Field of view: " + std::to_string(field_of_view_chosen(s)) +
+                            " degrees";
+                 },
+                 [](settings::settings& s, int way) {
+                     const int steps =
+                         (field_of_view_largest - field_of_view_smallest) / field_of_view_step + 1;
+                     const int at = (std::clamp(field_of_view_chosen(s), field_of_view_smallest,
+                                                field_of_view_largest) -
+                                     field_of_view_smallest) /
+                                    field_of_view_step;
+                     s.video.field_of_view =
+                         field_of_view_smallest + round_about(at, way, steps) * field_of_view_step;
+                 }});
+        return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)
     top.push_back({named("Restore all defaults"), [](settings::settings& s, int) {

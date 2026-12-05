@@ -22,6 +22,9 @@ namespace starspeed::settings {
 ///                            # `scale`; the original games always use `scale`)
 ///     fullscreen = false
 ///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
+///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
+///                            # player choose it (left out: the game's own; the original games
+///                            # have a fixed view)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -54,6 +57,7 @@ struct settings {
             0; ///< 0: the window is `scale` times the picture's size; else that percent of it
         bool fullscreen = false;
         int detail = 3;
+        int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
     } video;
     struct {
         double volume = 0.8;

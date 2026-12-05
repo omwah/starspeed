@@ -580,6 +580,7 @@ def cockpit(which=None):
         # the radar go from there; what touches what is still tested on the tug's boxes.)
         "eye": {"x": 0, "y": 468, "z": 152},
         "focal": 832,
+        "field_of_view_setting": True,
         "radar": dict(zip("xywh", c["radar"]), **({"field": [100, 75]} if which == "next" else {})),
         "display": dict(zip("xywh", c["display"]), **({"focal": 410} if which == "next" else {})),
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,

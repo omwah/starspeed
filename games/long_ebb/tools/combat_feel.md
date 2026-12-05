@@ -24,6 +24,10 @@ by default (the original games' picture is untouched, byte for byte), 832 for th
 longer in proportion) read it. A ship 40 degrees off the axis at 2500 units is seen in `pictures` of the feel test as
 a true perspective of the same ship, not the thin sliver it was.
 
+The player may choose the field of view in the Settings (60 to 120 degrees across, 90 by default, `field_of_view_setting`
+in the layout): it moves only the picture plane (focal = window width / tan(half the field), 832 at 90, 1441 at 60, 480
+at 120). The fight does not read it; a test holds the world's state to the same at 60, 90 and 120.
+
 ## The bump
 
 Three things made a ship bump far off and stop dead:

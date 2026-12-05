@@ -174,6 +174,11 @@ struct cockpit_layout {
     /// several times as wide wants a longer one (a flat picture of a field wider than about 100
     /// degrees stretches whatever is at its edges).
     int focal = 256;
+    /// Whether the player may choose the field of view in the Settings (the original games' view is
+    /// fixed). When they do, the view's picture plane is `window.w / tan(field / 2)` away, whatever
+    /// `focal` says (`focal` is then what the game's own field of view is, and the setting's
+    /// default).
+    bool field_of_view_setting = false;
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).

@@ -68,6 +68,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
     if (!(r = read(t, "controls", "airplane", s.controls.airplane)))
@@ -100,6 +102,9 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     }
     if (s.video.detail < 1 || s.video.detail > 3) {
         return fail(errc::invalid, "settings: [video] detail must be 1..3");
+    }
+    if (s.video.field_of_view != 0 && (s.video.field_of_view < 30 || s.video.field_of_view > 150)) {
+        return fail(errc::invalid, "settings: [video] field_of_view must be 30..150");
     }
     if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
         return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
@@ -165,6 +170,9 @@ std::string to_toml(const settings& s) {
     // was.)
     if (s.video.window_percent != 0)
         video.insert("window_percent", s.video.window_percent);
+    // (Likewise the field of view, which only a game that lets it be chosen has.)
+    if (s.video.field_of_view != 0)
+        video.insert("field_of_view", s.video.field_of_view);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

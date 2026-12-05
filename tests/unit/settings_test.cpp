@@ -223,3 +223,33 @@ TEST(settings_file, a_window_size_in_percent_is_written_into_the_file_when_it_ch
     EXPECT_EQ(back->video.window_percent, 125);
     EXPECT_EQ(back->video.scale, 4);
 }
+
+TEST(settings, a_field_of_view_is_read_checked_and_written_only_when_there_is_one) {
+    EXPECT_EQ(parse_settings("")->video.field_of_view, 0);
+    EXPECT_EQ(parse_settings("[video]\nfield_of_view = 75")->video.field_of_view, 75);
+    for (const char* bad : {"[video]\nfield_of_view = 29", "[video]\nfield_of_view = 151",
+                            "[video]\nfield_of_view = -90", "[video]\nfield_of_view = 'wide'"})
+        EXPECT_FALSE(parse_settings(bad)) << bad;
+    // (The file of the original games is as it was: no key unless a game that lets it be chosen
+    // set it.)
+    settings s;
+    EXPECT_EQ(to_toml(s).find("field_of_view"), std::string::npos);
+    s.video.field_of_view = 110;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.field_of_view, 110);
+}
+
+TEST(settings_file, a_field_of_view_is_written_into_the_file_when_it_changes) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto after = *before;
+    after.video.field_of_view = 65;
+    const auto made = edit_settings(text, *before, after);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto back = parse_settings(*made);
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.field_of_view, 65);
+    EXPECT_EQ(back->video.scale, 4);
+}

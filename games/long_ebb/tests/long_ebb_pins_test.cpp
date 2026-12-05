@@ -33,12 +33,15 @@ constexpr int frames = 900;
 /// A new game's fight against `species` at `level`, flown with the script on a run of its own.
 /// @return false, with the reason in `why`, if the game or the fight does not start.
 bool flown(const std::string& saves, int species, int level, test::pinned_fight& out,
-           std::string& why) {
+           std::string& why, int field_of_view = 0) {
     long_ebb_run run(fresh_dir(saves.c_str()));
     if (auto ok = run.start(); !ok) {
         why = ok.message();
         return false;
     }
+    if (field_of_view > 0)
+        run.preferences->change(
+            [&](settings::settings& s) { s.video.field_of_view = field_of_view; });
     games::headless_run walk(*run.session);
     if (!through_the_title(walk) || !press(walk, "key:return") || walk.screen_name() != "talk" ||
         !leave_the_talk(walk, *run.session) || walk.screen_name() != "chart") {
@@ -96,4 +99,26 @@ TEST(long_ebb_pins, the_skiffs_fight_goes_as_it_did) {
 }
 TEST(long_ebb_pins, the_kites_fight_goes_as_it_did) {
     pinned("kites", 2, 1);
+}
+
+/// The field of view is a view setting: the fight's objects are the same at 60, 90 and 120
+/// degrees, as the default's, and only what is drawn differs.
+TEST(long_ebb_pins, the_field_of_view_is_only_a_view_setting) {
+    SKIP_WITHOUT_LARGE_FILES();
+    test::pinned_fight usual, narrow, ninety, wide;
+    std::string why;
+    ASSERT_TRUE(flown("starspeed_long_ebb_fov_usual", 3, 1, usual, why)) << why;
+    ASSERT_TRUE(flown("starspeed_long_ebb_fov_60", 3, 1, narrow, why, 60)) << why;
+    ASSERT_TRUE(flown("starspeed_long_ebb_fov_90", 3, 1, ninety, why, 90)) << why;
+    ASSERT_TRUE(flown("starspeed_long_ebb_fov_120", 3, 1, wide, why, 120)) << why;
+    ASSERT_GT(usual.worlds.size(), 20u);
+    EXPECT_NE(usual.worlds[20], 0u);
+    EXPECT_EQ(narrow.worlds, usual.worlds);
+    EXPECT_EQ(ninety.worlds, usual.worlds);
+    EXPECT_EQ(wide.worlds, usual.worlds);
+    // (90 is the view the layout has: the same pictures; the others show more or less.)
+    EXPECT_EQ(ninety.pictures, usual.pictures);
+    EXPECT_NE(narrow.pictures, usual.pictures);
+    EXPECT_NE(wide.pictures, usual.pictures);
+    EXPECT_NE(narrow.pictures, wide.pictures);
 }

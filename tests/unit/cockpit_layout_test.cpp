@@ -209,6 +209,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
     moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
     moved.eye = {1, 2, 3};      // (and so is the eye)
+    moved.field_of_view_setting = true;            // (and the field of view setting)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
@@ -1999,4 +2000,21 @@ TEST(cockpit_layout, a_compass_of_no_ship_is_not_fitted_and_a_gauge_reads_nothin
     EXPECT_FALSE(states[0].fitted);
     EXPECT_TRUE(states[0].chosen);
     EXPECT_EQ(states[1].reading, 0);
+}
+
+TEST(cockpit_layout, the_field_of_view_setting_is_read_and_written_and_off_by_default) {
+    EXPECT_FALSE(games::screens::read_cockpit_layout("{}", "c.json")->field_of_view_setting);
+    EXPECT_EQ(games::screens::write_cockpit_layout(games::screens::cockpit_layout{})
+                  .find("field_of_view_setting"),
+              std::string::npos);
+    auto varied = moved_layout();
+    varied.field_of_view_setting = true;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_TRUE(back->field_of_view_setting);
+    const auto bad =
+        games::screens::read_cockpit_layout(R"({"field_of_view_setting": 1})", "c.json");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("field_of_view_setting"), std::string::npos);
 }

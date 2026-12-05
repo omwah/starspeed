@@ -256,7 +256,7 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
     const auto me = fight.look(0);
     const auto d = fight.from_eye(0, target_);
     draw_bracket_wide(r, window, *assets_.bracket, *assets_.math, me.heading, me.pitch, me.roll,
-                      d[0], d[1], d[2], cx, cy, assets_.layout.focal);
+                      d[0], d[1], d[2], cx, cy, view_focal());
 }
 
 /// The chosen target as the display shows it, from the wide fight itself or (not settled yet) from

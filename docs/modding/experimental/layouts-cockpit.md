@@ -149,6 +149,13 @@ well over 140 degrees through a flat picture, and whatever is near the edge is s
 give it a longer `focal` (832 for a window 832 across keeps the 90 degrees). The meshes' painter and the target's
 bracket read it; a craft's view, which fills the whole space, takes it made longer in proportion to its width.
 
+`field_of_view_setting` (true or false, false in the original games) lets the player choose the field of view in the
+Settings' Display page ("Field of view", 60 to 120 degrees across the window in steps of 5, 90 until chosen; the choice
+is kept in the settings file as `video.field_of_view`). The picture plane is then `window width / tan(half the field)`
+from the eye, in the cockpit's view, the craft's views (in proportion to their width), the star field and dust, the
+far-off bodies and the target's bracket. It is only a view setting: the fight, the hit boxes and the radar do not read
+it. `focal` stays what the game's own view is, the setting's default.
+
 ## A sky and dust
 
 Two optional keys replace the stars' field with something nearer to what a ship in space sees. A layout without them

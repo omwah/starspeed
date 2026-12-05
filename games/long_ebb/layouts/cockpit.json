@@ -79,6 +79,7 @@
   "z": 152
  },
  "focal": 832,
+ "field_of_view_setting": true,
  "radar": {
   "x": 560,
   "y": 398,

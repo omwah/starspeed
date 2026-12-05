@@ -782,6 +782,9 @@ public:
         /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept between cockpits;
         /// and what is said of it, before its name.
         std::shared_ptr<int> detail;
+        /// The field of view the player has chosen, in degrees across the window (0 or null: the
+        /// layout's own); read only where the layout lets it be chosen.
+        std::shared_ptr<int> field_of_view;
         std::string detail_text;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
@@ -830,6 +833,9 @@ public:
     /// The focal length of a view `across` units wide (the whole picture's, for a craft's view):
     /// the layout's, made longer in proportion to the width where the layout gives one of its own.
     int focal_across(int across) const;
+    /// The focal length of the flown views of the cockpit's window: the layout's, or, where the
+    /// layout lets the player choose the field of view, the one that gives the field chosen.
+    int view_focal() const;
     /// The window the target's display is drawn in.
     static space3d::view_window display_window(const cockpit_layout& layout);
     int target() const { return target_; }

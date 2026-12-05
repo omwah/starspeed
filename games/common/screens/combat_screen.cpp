@@ -1514,8 +1514,7 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
     const auto me = dos_world().eye_of(0);
     const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
     draw_bracket(r, window, *assets_.bracket, *dos_world().env().math, me.heading, me.pitch,
-                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy,
-                 assets_.layout.focal);
+                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, view_focal());
 }
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
@@ -1779,7 +1778,18 @@ space3d::view_window combat_screen::scene_window() const {
             w.y + w.h - 1,
             (w.x + w.x + w.w - 1) / 2,
             (w.y + w.y + w.h - 1) / 2,
-            l.focal};
+            view_focal()};
+}
+
+int combat_screen::view_focal() const {
+    const auto& l = assets_.layout;
+    const int field = assets_.field_of_view ? *assets_.field_of_view : 0;
+    if (!l.field_of_view_setting || field <= 0 || l.window.w <= 0)
+        return l.focal;
+    // (The window's half-width over the picture plane's distance is the tangent of half the field.)
+    constexpr double pi = 3.14159265358979323846;
+    const double half = std::clamp(field, 30, 150) * pi / 360.0;
+    return std::clamp(static_cast<int>(std::lround(l.window.w / std::tan(half))), 64, 4096);
 }
 
 int combat_screen::focal_across(int across) const {
@@ -1788,7 +1798,7 @@ int combat_screen::focal_across(int across) const {
     const auto& l = assets_.layout;
     if (l.focal == 256 || l.window.w <= 0)
         return l.focal;
-    return static_cast<int>(std::lround(static_cast<double>(l.focal) * across / l.window.w));
+    return static_cast<int>(std::lround(static_cast<double>(view_focal()) * across / l.window.w));
 }
 
 space3d::view_window combat_screen::display_window(const cockpit_layout& layout) {
@@ -2139,19 +2149,22 @@ void combat_screen::draw_scene(screen_context& ctx) {
                                                readings.speed, compass_reading_now()));
         // The stars, before the ships.
         if (sky_on())
-            draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
+            draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());
         else {
             compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h, streak_percent());
             if (l.dust.count > 0)
-                draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
+                draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());
         }
-        draw_scenery(attitude_, w.x, w.y, w.w, w.h, l.focal);
+        draw_scenery(attitude_, w.x, w.y, w.w, w.h, view_focal());
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the
     // target's display.)
-    if (passing_ == 0)
+    if (passing_ == 0) {
+        // (The field of view may have been changed since the window was last set.)
+        scene_view_.window = scene_window();
         draw_objects(0, attitude_, scene_window());
+    }
     if (assets_.cockpit)
         draw_target_model();
     draw_doors();
