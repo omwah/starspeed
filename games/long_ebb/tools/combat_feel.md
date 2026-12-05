@@ -122,6 +122,11 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   `the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time`, which is sensitive to what the tug does after a ram:
   of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed (the test is chaotic); with the reference at 72
   96 passes, and is exactly the speed-set flight's pace at the tug's own top speed.
+  The tug's bolts carry its velocity (`shots_inherit_velocity` 1), and with the velocity its own this is true in the air:
+  a tug sliding sideways at its top speed fires bolts that stray by about 4 degrees from where its nose points (some 290
+  units at 4,000 range, more than the radius of a skiff or a spark), and with the assist off the slide lasts for ever.
+  This is the physics and is left as it is. A pilot turns the nose into the slide (the sights are on the nose, not on the
+  way the tug goes) or switches the assist on, which burns the slide off at the thrust, and fires then.
 - A ram costs `damage_ref` 80 (two parts) at a closing speed of 330 (30 metres a second) between the tug and a hammer,
   with the square of the speed and in proportion to the two masses' reduced mass, at most 120 (reached at 404, 37 m/s),
   nothing below 220 (20 m/s);
