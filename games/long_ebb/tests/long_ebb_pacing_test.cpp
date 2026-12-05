@@ -358,26 +358,11 @@ TEST(long_ebb_pacing, every_fleet_fires_on_a_tug_that_sits_still_and_no_ship_get
     }
 }
 
-TEST(long_ebb_pacing, the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time) {
-    SKIP_WITHOUT_LARGE_FILES();
-    pacing_game game("starspeed_long_ebb_pacing_hold");
-    ASSERT_TRUE(game.begin());
-    // Two minutes against a tug that sits still: the hammer fires on more than its first charge
-    // (the first is three heavy bolts), holds off a handful of times, and does not flip its mode
-    // every frame (it did, 78 times, when it held a heading pointing behind it).
-    const auto r = game.sit(3, 1, 120);
-    ASSERT_FALSE(r.bolts.empty());
-    EXPECT_GE(r.bolts.front(), 6);
-    EXPECT_GE(r.hold_offs, 2);
-    EXPECT_LE(r.hold_offs, 12);
-    EXPECT_LE(r.mode_changes, 24);
-}
-
 TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_hold_seeds");
     ASSERT_TRUE(game.begin());
-    // The test above flies one seed, and what a hammer does with its first charge depends on where
+    // One seed would not do: what a hammer does with its first charge depends on where
     // its first bolts go (the fight is chaotic: it fires 3 bolts or 27 before its first hold, by
     // seed). The same two minutes over seeds 1 to 8, printed with EBB_PACING_REPORT=1, and only
     // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,

@@ -91,7 +91,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   1.6 to 3.9 seconds; a ship that is rammed hard takes up to 6.6 seconds. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
   hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. The hammer's fight is sensitive
   to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
-  than this one breaks `the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time`. The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
+  than this one breaks `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
   it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
   cannot cancel its drift, and nothing else takes it away: after a ram it drifts on for ever at the speed it was thrown
@@ -119,7 +119,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   has a radius of at least 216 units (9 m; the speed-set flight turned at once, in about 46 units), and takes about 38 frames
   (2.2 s) for 90 degrees. A ram of a still kite at top speed slows the tug to 16 of 72 and it is back at its top speed 46 frames
   on, under full throttle in either setting. Other values were tried against
-  `the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time`, which is sensitive to what the tug does after a ram:
+  `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds), which is sensitive to what the tug does after a ram:
   of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed (the test is chaotic); with the reference at 72
   96 passes, and is exactly the speed-set flight's pace at the tug's own top speed.
   The tug's bolts carry its velocity (`shots_inherit_velocity` 1), and with the velocity its own this is true in the air:
