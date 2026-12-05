@@ -950,10 +950,10 @@ TEST(scenery_pair, the_integer_rule_agrees_with_the_reference_over_a_sweep) {
                               std::array<int, 2>{0, -1}, std::array<int, 2>{-7, 3}})
         for (int degrees = 1; degrees <= 30; degrees += 1)
             for (int yaw = -60; yaw <= 60; yaw += 6)
-                for (int lift = -30; lift <= 30; lift += 6) {
+                for (int rise = -30; rise <= 30; rise += 6) {
                     const std::array<int, 3> d{
                         static_cast<int>(std::lround(1000 * std::tan(yaw * 0.0174533))), 1000,
-                        static_cast<int>(std::lround(1000 * std::tan(lift * 0.0174533)))};
+                        static_cast<int>(std::lround(1000 * std::tan(rise * 0.0174533)))};
                     const auto got = screens::sun_direction(d, light, degrees);
                     const auto want = reference_sun(d, light, degrees);
                     if (got[1] < std::abs(got[0]) || 4 * got[1] < 3 * std::abs(got[2]))
