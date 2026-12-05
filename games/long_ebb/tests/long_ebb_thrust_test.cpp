@@ -397,3 +397,24 @@ TEST(long_ebb_thrust, coming_back_from_the_turret_leaves_the_throttle_where_the_
         game.frame();
     EXPECT_NEAR(game.pace(), kept, 2);
 }
+
+TEST(long_ebb_thrust, a_tug_moving_backward_or_sideways_with_the_throttle_shut_is_under_way) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game still, moving;
+    ASSERT_TRUE(still.open(2, 1, true));
+    ASSERT_TRUE(moving.open(2, 1, true));
+    still.with_alt("key:b");
+    moving.with_alt("key:b");
+    moving.world().bodies[0].drift = {0, -2000, 0}; // astern: no speed along the nose
+    for (int f = 0; f < 6; ++f) {
+        still.frame();
+        moving.frame();
+    }
+    // (This species has a treaty with the player: the approach is answered by its words and the
+    // fight goes no further. A ship at rest is not answered; one that moves, any way, is.)
+    const std::string treaty = "They do not fight";
+    EXPECT_EQ(still.cockpit->banner().find(treaty), std::string::npos)
+        << "a ship at rest is not answered";
+    EXPECT_NE(moving.cockpit->banner().find(treaty), std::string::npos)
+        << "one that moves, any way, is";
+}
