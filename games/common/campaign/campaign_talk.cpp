@@ -305,6 +305,21 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             return talk_action(species, action, vars, sync);
         }));
     talk->draw_from(rng_);
+    // (A game that says where it may be saved has the keys in a talk, which a game loaded from
+    // there opens again at the state it was in; a call between ships on a journey is not one to
+    // resume.)
+    if (data().saving.declared && !between_ships)
+        talk->set_file_dialog(page_file_keys([species, kind, shown = talk.get()] {
+                                  hooks::screen_args at;
+                                  at.numbers["species"] = species;
+                                  at.numbers["kind"] = kind;
+                                  if (const auto* const state = shown->runner().current()) {
+                                      at.texts["state"] = state->id;
+                                      at.texts["previous"] = shown->runner().previous();
+                                  }
+                                  return at;
+                              }),
+                              page_refusal());
     using talk_screen = screens::conversation_screen;
     talk->set_observer({[this] { return events_ && events_->heard<hooks::talk_said>(); },
                         [this] { return events_ && events_->heard<hooks::talk_chose>(); },
@@ -442,7 +457,7 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             }
             return make_trade(species, {}, data().one_table_offers.contains(offer));
         }
-        return make_trade(species, table->second, data().one_table_offers.contains(offer));
+        return make_trade(species, table->second, data().one_table_offers.contains(offer), offer);
     }
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
@@ -591,8 +606,20 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     return {};
 }
 
+namespace {
+/// What a trade page is made with when a saved game resumes at it: the species, and the special
+/// table of a talk's offer, if it is one.
+hooks::screen_args trade_args(int species, const std::string& table) {
+    hooks::screen_args at;
+    at.numbers["species"] = species;
+    if (!table.empty())
+        at.texts["table"] = table;
+    return at;
+}
+} // namespace
+
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
-                                                 bool one_table) {
+                                                 bool one_table, std::string table_name) {
     // A species' price row is indexed by its number less 2 (the first alien species is number 2).
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
@@ -664,12 +691,20 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
         page->set_one_table(one_table);
+        if (data().saving.declared)
+            page->set_file_dialog(
+                page_file_keys([species, table_name] { return trade_args(species, table_name); }),
+                page_refusal());
         return page;
     }
     auto table = std::make_unique<screens::trade_screen>(
         strings_, screens::species_name(strings_, species), prices,
         world_.get<trade::ship_cargo>(player), on_deal, data().numbers);
     table->set_deal_rule(judge);
+    if (data().saving.declared)
+        table->set_file_dialog(
+            page_file_keys([species, table_name] { return trade_args(species, table_name); }),
+            page_refusal());
     return table;
 }
 
@@ -686,8 +721,17 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
     if (!ship_part().engine_room)
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
-    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
-                                                         std::move(on_leave));
+    auto room =
+        std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship, on_leave);
+    // (A game saved in the room has the ship as the room has it now, as leaving it would leave it.)
+    if (data().saving.declared)
+        room->set_file_dialog(page_file_keys([on_leave = std::move(on_leave)] {
+                                  if (on_leave)
+                                      on_leave();
+                                  return hooks::screen_args{};
+                              }),
+                              page_refusal());
+    return room;
 }
 
 void campaign::give_components(int species, int count) {

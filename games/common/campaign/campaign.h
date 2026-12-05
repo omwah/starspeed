@@ -643,7 +643,9 @@ private:
     /// The keys of the save and load dialog on the chart and the pages of a system, in a game that
     /// says where it may be saved (none in a game that does not: the original games' dialog is the
     /// cockpit's alone). A save made with them resumes where the screen says (see `save_from`).
-    screens::file_keys::opener page_file_keys();
+    /// `extra`, if given, says what else the screen is made with when the game resumes there (the
+    /// talk's state, the trade page's species), asked as the save key is pressed.
+    screens::file_keys::opener page_file_keys(std::function<hooks::screen_args()> extra = {});
     /// The line a save key on one of those screens is answered with where the game does not let
     /// the screen be saved at: the game's own refusal, else the dialog's "not now" line.
     std::string page_refusal() const;
@@ -664,8 +666,9 @@ private:
     void fit_ship_to_game();
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
+    /// `table` names the special table `special` is, for a saved game to open the page again at it.
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {},
-                                           bool one_table = false);
+                                           bool one_table = false, std::string table = {});
     std::unique_ptr<ui::screen> make_flight();
 
     const vfs::vfs* files_ = nullptr;

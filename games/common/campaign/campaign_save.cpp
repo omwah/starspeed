@@ -528,8 +528,18 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 resume->args.system = in_file_order[place];
         }
         std::string why;
-        if (auto screen = screen_of_step({resume->screen, resume->args}, why))
+        // (A game loaded over a cockpit has no cockpit above the engine room it resumes in: the
+        // old one goes with the game it was in.)
+        cockpits().cockpit_shown().reset();
+        if (auto screen = screen_of_step({resume->screen, resume->args}, why)) {
+            // A talk, a trade page or the engine room has nothing under it in a loaded game: when
+            // it is left the game goes on where a game loaded at rest does.
+            if (resume->screen == "talk" || resume->screen == "trade" ||
+                resume->screen == "engine_room")
+                return std::make_unique<detail::then_screen>(
+                    std::move(screen), [this] { return make_loaded_cockpit(); });
             return screen;
+        }
         std::fprintf(stderr, "warning: the saved game resumes at '%s', which cannot be made: %s\n",
                      resume->screen.c_str(), why.c_str());
     }

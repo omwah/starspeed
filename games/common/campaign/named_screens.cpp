@@ -93,8 +93,23 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     }
     if (name == "system_view") // (the page of a system by itself: talk, trade, mine, fly, leave)
         return args.system == entt::null ? nullptr : make_system_screen(args.system);
-    if (name == "talk")
-        return meet(species, args.number("kind", 1));
+    if (name == "talk") {
+        const auto state = args.texts.find("state");
+        if (state == args.texts.end())
+            return meet(species, args.number("kind", 1));
+        // A talk a saved game resumes is made as it opens, and put at the state it was at: the
+        // variables are those of the save, and what the opening changed in them is not done again.
+        auto& vars = world_.get<variables>(ensure_player(world_)).values;
+        const auto saved = vars;
+        auto talk = meet(species, args.number("kind", 1));
+        vars = saved;
+        if (auto* const shown = dynamic_cast<screens::conversation_screen*>(talk.get())) {
+            const auto previous = args.texts.find("previous");
+            shown->restore(state->second,
+                           previous == args.texts.end() ? std::string() : previous->second);
+        }
+        return talk;
+    }
     if (name == "trade") {
         const auto table = args.texts.find("table"); // (one of the special tables a talk may open)
         if (table == args.texts.end())
@@ -103,7 +118,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         return prices == trading().special_tables().end()
                    ? nullptr
                    : make_trade(species, prices->second,
-                                data().one_table_offers.contains(table->second));
+                                data().one_table_offers.contains(table->second), table->second);
     }
     if (name == "engine_room") {
         if (!cockpits().cockpit_shown().expired())

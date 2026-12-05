@@ -268,6 +268,14 @@ public:
     void set_pan_variable(int i, int v);
     /// Goes to a state of the conversation (for scripts and tests).
     void jump(const std::string& id);
+    /// Puts the talk at the state `id` as a loaded game has it (see `conversation_runner::resume`),
+    /// showing it as a talk's first node. False if the conversation has no such state to rest at.
+    bool restore(const std::string& id, std::string previous);
+    /// Lets the keys of the save and load dialog work in the talk (not while a choice is on its
+    /// way).
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
     const dialog::conversation& script() const { return *conversation_; }
 
     /// The tune that plays through the conversation (a sound effect of the original), and the one
@@ -356,6 +364,7 @@ private:
     void tell_words() const;
     void tell_choice(int option) const;
     observer observer_;
+    file_keys file_keys_;
     bool untold_ = true; ///< the words shown have not been told yet
     std::function<std::string(int node)> insert_;
     /// The word for the node shown, asked once as the node comes up (a mod may be what answers, and
@@ -1392,8 +1401,13 @@ public:
     const trade::session& session() const { return session_; }
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
+    /// Lets the keys of the save and load dialog work on the page.
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
 
 private:
+    file_keys file_keys_;
     std::vector<int> left_items() const;
     std::vector<int> right_items() const;
     std::string item_name(int item) const;

@@ -595,6 +595,8 @@ ui::screen_action original_trade_screen::press(int button) {
 }
 
 ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
+    if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
+        return std::move(*filed);
     if (engine_open_) {
         // Back from the engine room: what the ship holds may have changed (the table is cleared).
         engine_open_ = false;

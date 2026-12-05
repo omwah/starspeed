@@ -600,6 +600,8 @@ std::vector<int> trade_screen::right_items() const {
 }
 
 screen_action trade_screen::update(screen_context& ctx) {
+    if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
+        return std::move(*filed);
     const auto left = left_items();
     const auto right = right_items();
     if (!left.empty())
@@ -909,6 +911,23 @@ void conversation_screen::set_pan_variable(int i, int v) {
         scene_->set_variable(i, static_cast<std::int16_t>(v));
 }
 
+bool conversation_screen::restore(const std::string& id, std::string previous) {
+    if (!runner_.resume(id, std::move(previous)))
+        return false;
+    pending_.reset(); // (what the talk's opening handed on is not for a talk loaded at a state)
+    untold_ = true;
+    rebuild_menu();
+    placed_ = false;
+    scrolled_ = 0;
+    scroll_dir_ = 0;
+    lit_ = false;
+    toggles_seen_ = 0;
+    first_toggle_ = 2;
+    node_tick_ = 0;
+    word_.reset();
+    return true;
+}
+
 void conversation_screen::jump(const std::string& id) {
     runner_.jump(id);
     untold_ = true;
@@ -1007,6 +1026,11 @@ screen_action conversation_screen::update(screen_context& ctx) {
     };
     if (runner_.finished())
         return leave();
+    // (The save and load keys: not while a choice is on its way or the words scroll, nor with
+    // something to hand on, for a save would keep a talk that is not at rest.)
+    if (taken_ < 0 && scroll_dir_ == 0 && !pending_)
+        if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
+            return std::move(*filed);
     int chosen = -1;
     if (tr_ && scene_ && (taken_ >= 0 || scroll_dir_ != 0)) {
         // (a choice is on its way, or the words are scrolling)

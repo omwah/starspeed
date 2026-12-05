@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "d3a8174b40e6edf8f66eca11a7661a6b512c2a3fcf7e36b3e4920ffaf51382ee"
+sha256 = "bfe67bd3a91543f31310870658c8e2f7f39b76a4c179469c8c2c49083c9057a9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1255,7 +1255,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/saving.json"
 generator = "hand-written"
-sha256 = "6a16eab0cf1afcf9af2f55b3558935b0ec183e1db0693e4a2f74846bbe3afd11"
+sha256 = "3ea632452cc2a4439358e05908dc7d3c06ae604753fb5062843bff08db0785a2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1654,7 +1654,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "a0448fbb1ca60a7de1c3f3c9193b00d00983ae2a5e8ff1ef3ef89aa653e95487"
+sha256 = "4582e1cee320e8d852048c628280b2267a32f5011a1d70913e17674da0a54777"
 licence = "MIT"
 
 [[file]]

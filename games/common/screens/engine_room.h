@@ -6,6 +6,7 @@
 #include "games/common/combat/ship_shape.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/screens/engine_room_layout.h"
+#include "games/common/screens/file_keys.h"
 #include "games/common/ui/screen.h"
 #include "render/renderer.h"
 
@@ -130,8 +131,13 @@ public:
     core::layout_space layout() const override { return room_->data().space; }
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
+    /// Lets the keys of the save and load dialog work in the room.
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
 
 private:
+    file_keys file_keys_;
     std::shared_ptr<const engine_room> room_;
     combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or
     combat::declared_ship* declared_ = nullptr; ///< a ship of the game's own shape

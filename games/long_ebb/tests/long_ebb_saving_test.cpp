@@ -6,6 +6,7 @@
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/trade_page.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <algorithm>
@@ -287,6 +288,99 @@ TEST(long_ebb_saving, a_systems_page_saves_with_the_alt_keys_and_resumes_on_the_
     EXPECT_EQ(game.walk->screen_name(), "system_view")
         << "the page of the system resumes as it was";
     EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, a_talk_saves_with_the_alt_keys_and_a_load_returns_to_the_same_state) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_talk");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.probe());
+    ASSERT_NE(game.talk_with(2), nullptr);
+    ASSERT_EQ(game.walk->screen_name(), "talk");
+    // (A few lines in: the first state of a talk is not where it will be left.)
+    std::string first = game.state();
+    for (int step = 0; step < 6 && game.state() == first; ++step)
+        game.talk()->pick(0), game.walk->run_ticks(40);
+    const std::string where = game.state();
+    ASSERT_FALSE(where.empty());
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "midtalk"));
+    EXPECT_EQ(game.walk->screen_name(), "talk");
+    EXPECT_EQ(game.state(), where);
+    const auto saved = take(game);
+    // The talk goes on, then the saved game is loaded in it.
+    game.talk()->pick(0);
+    game.walk->run_ticks(40);
+    game.vars()["mod.long-ebb.day"] += 2;
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "midtalk"));
+    game.walk->run_ticks(40);
+    ASSERT_EQ(game.walk->screen_name(), "talk") << "the saved game resumes in the talk";
+    EXPECT_EQ(game.state(), where) << "at the state it was saved at";
+    EXPECT_EQ(take(game), saved) << "with the world as it was saved, the talk's opening not redone";
+    const auto names = game.run.session->screens().names();
+    EXPECT_EQ(std::count(names.begin(), names.end(), "talk"), 1);
+    // The talk can be played on from there, and leaving it goes on to the game.
+    EXPECT_FALSE(game.talk()->offers().empty());
+}
+
+TEST(long_ebb_saving, a_trade_page_saves_with_the_alt_keys_and_a_load_returns_to_the_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_trade");
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.numbers["species"] = 2;
+    args.texts["table"] = "vellid_chart";
+    auto page = game.run.game->make_named("trade", args);
+    ASSERT_NE(page, nullptr);
+    game.run.session->screens().push(std::move(page));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "trade");
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "midtrade"));
+    EXPECT_EQ(game.walk->screen_name(), "trade");
+    const auto saved = take(game);
+    game.vars()["mod.long-ebb.day"] += 2;
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "midtrade"));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "trade") << "the saved game resumes on the trade page";
+    EXPECT_EQ(take(game), saved);
+    // (It is the table the page was at: the Vellid's chart, one deal.)
+    // (A loaded game's page is wrapped in the screen that goes on to the game when it is left.)
+    const auto* const wrapped =
+        dynamic_cast<games::common::then_screen*>(game.run.session->screens().top());
+    ASSERT_NE(wrapped, nullptr);
+    const auto* const shown =
+        dynamic_cast<games::screens::original_trade_screen*>(wrapped->inner());
+    ASSERT_NE(shown, nullptr);
+    EXPECT_EQ(shown->session().species_sells(game.item("tide_chart")), true);
+}
+
+TEST(long_ebb_saving, the_engine_room_saves_with_the_alt_keys_and_a_load_returns_to_the_room) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_room");
+    ASSERT_TRUE(game.begin());
+    auto room = game.run.game->make_named("engine_room", {});
+    ASSERT_NE(room, nullptr);
+    game.run.session->screens().push(std::move(room));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "midroom"));
+    EXPECT_EQ(game.walk->screen_name(), "engine_room");
+    const auto saved = take(game);
+    game.vars()["mod.long-ebb.day"] += 2;
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "midroom"));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room") << "the saved game resumes in the room";
+    EXPECT_EQ(take(game), saved);
+    // Leaving the room goes on to the game, the cockpit where the ship is.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(30);
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
 }
 
 TEST(long_ebb_saving, the_load_key_works_on_the_chart) {

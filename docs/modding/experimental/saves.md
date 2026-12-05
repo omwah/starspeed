@@ -101,6 +101,14 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   as the page of the same system. `system_page` is the chart's page of a system, which a chart that shows the systems
   on a picture of its own does not have: a game with such a chart names `system_view` and not `system_page`. A page
   that is inside a checkpoint (`inside`) resumes at the checkpoint it names.
+* `talk`, `trade` and `engine_room` may be checkpoints too, and then have the same two keys. A talk resumes at the state
+  it was at (its `resume` has the species and kind as `numbers`, and the state and the last remembered one as `texts`
+  `state` and `previous`): the conversation is made as it opens, the player's variables are put back as the save had
+  them (what the opening and its start rules changed is not done again), and the state is entered without its effects.
+  A call between ships met on a journey has no keys, and is not saved. A trade page resumes for the species (and the
+  special table of the offer that opened it, `texts` `table`) with an empty table; the engine room resumes with the
+  ship as the room had it at the save. Leaving a page resumed this way goes on to the game as a loaded game at rest
+  does (a talk first follows the game's flow, as it does anywhere).
 * A screen or a module saves with `campaign::save_from(screen, args, file)`. It refuses a screen that is neither a
   checkpoint nor inside one, naming it, and writes nothing. Otherwise the saved game holds a `resume` object (the
   checkpoint's name, and the `numbers`, `texts` and `system` the checkpoint is made with, a system by its place in

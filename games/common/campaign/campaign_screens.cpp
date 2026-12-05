@@ -1139,23 +1139,24 @@ entt::entity campaign::ship_system() {
 /// The dialog's keys for the chart and a system's page: where the game says it may be saved, a
 /// save from the screen resumes at the checkpoint it is or is inside, at the system it shows;
 /// loading is asked for anywhere the keys work. A game that does not say has no such keys.
-screens::file_keys::opener campaign::page_file_keys() {
+screens::file_keys::opener campaign::page_file_keys(std::function<hooks::screen_args()> extra) {
     if (!data().saving.declared)
         return {};
-    return
-        [this](bool saving, std::string_view screen, entt::entity system,
+    return [this, extra = std::move(extra)](
+               bool saving, std::string_view screen, entt::entity system,
                std::shared_ptr<std::unique_ptr<ui::screen>> sink) -> std::unique_ptr<ui::screen> {
-            if (saving) {
-                if (!may_save_on(screen))
-                    return nullptr;
-                resume_point site{std::string(screen), {}};
-                site.args.system = system;
-                save_site_ = std::move(site);
-            }
-            auto dialog = file_dialog_page(saving, std::move(sink));
-            save_site_.reset();
-            return dialog;
-        };
+        if (saving) {
+            if (!may_save_on(screen))
+                return nullptr;
+            resume_point site{std::string(screen), extra ? extra() : hooks::screen_args{}};
+            // (A screen that is not a system's page is saved at the system the ship is at.)
+            site.args.system = system != entt::null ? system : ship_system();
+            save_site_ = std::move(site);
+        }
+        auto dialog = file_dialog_page(saving, std::move(sink));
+        save_site_.reset();
+        return dialog;
+    };
 }
 
 /// The line for a save key where the game does not let the screen be saved at.

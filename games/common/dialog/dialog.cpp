@@ -655,6 +655,17 @@ void conversation_runner::enter(const std::string& id) {
     finish();
 }
 
+bool conversation_runner::resume(const std::string& id, std::string previous) {
+    const conv_state* st = conv_->find(id);
+    if (!st || st->ends || !st->branches.empty())
+        return false;
+    current_ = st;
+    previous_ = std::move(previous);
+    refresh_derived();
+    make_lines();
+    return true;
+}
+
 void conversation_runner::make_lines() {
     lines_.clear();
     if (!current_)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/content.h"
+#include "games/common/screens/file_keys.h"
 #include "games/common/screens/trade_page_layout.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -177,8 +178,13 @@ public:
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// Whether both tables are one deal (see `trade::session::set_one_table`).
     void set_one_table(bool one) { session_.set_one_table(one); }
+    /// Lets the keys of the save and load dialog work on the page.
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
 
 private:
+    file_keys file_keys_;
     int row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
     int button_at(int x, int y) const;
     int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;

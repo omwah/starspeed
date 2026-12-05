@@ -304,6 +304,11 @@ public:
     bool choose(std::size_t n);
     /// Enters a state as if the conversation had come to it (for scripts and tests).
     void jump(const std::string& id) { enter(id); }
+    /// Puts the conversation at the state `id` as a loaded game has it, with `previous` as the last
+    /// state that was remembered: what entering the state does (its effects, its actions) is not
+    /// done again, the saved game's variables already hold it. False (nothing changes) if there is
+    /// no such state, or it is one that ends the conversation.
+    bool resume(const std::string& id, std::string previous);
     /// Every state's node, so a caller can check the dialogue file has them.
     static std::vector<int> nodes_used(const conversation& c);
 

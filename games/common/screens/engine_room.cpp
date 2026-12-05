@@ -501,6 +501,8 @@ ui::screen_action engine_room_screen::leave() {
 }
 
 ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
+    if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
+        return std::move(*filed);
     if (ctx.input.pressed("ui.back"))
         return leave();
     const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
