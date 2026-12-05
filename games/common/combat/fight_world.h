@@ -235,6 +235,13 @@ struct fight_world {
     /// With `gravity_constant`: 1: the bodies that feel the pull pull one another too (each by its
     /// mass; the two take equal and opposite momentum from each other). 0: only the scenery pulls.
     int gravity_between = 0;
+    /// With `gravity_constant`: 1: what a pull adds to a body's velocity is not cancelled by the
+    /// pack's thrust cancelling or drift decay (nor by the player's flight assist) in the frames
+    /// that follow: the body keeps it as a `fall` that those take no part of, so that a ship whose
+    /// engines are at work is pulled as a coasting one is. (The fall is also taken off by what
+    /// stops the body, a solid sphere.) 0: those act on the whole drift, gravity's part too, and a
+    /// body whose engines cancel its drift feels almost no pull.
+    int gravity_through_thrust = 0;
 
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;

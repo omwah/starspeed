@@ -47,6 +47,10 @@ struct body {
     /// (0 to 65535 on each axis, world axes), so that a pull far below a fine unit a frame adds up
     /// instead of rounding away; 0 in every fight without gravity.
     vec drift_frac;
+    /// With `gravity_through_thrust`: the part of `drift` that pulls have given (fine units a
+    /// frame, whole), which thrust cancelling, the drift decays and the flight assist leave alone.
+    /// 0 in every fight without it.
+    vec fall;
     /// The boxes of the body's model that it has lost (bit `i` for box `i` of the model's list;
     /// see `wide_world::lose_part`). 0: it has them all.
     std::uint64_t parts_lost = 0;

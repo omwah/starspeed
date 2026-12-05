@@ -698,6 +698,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"gravity_feel", &fight_world::gravity_feel, 0, 7},
         {"gravity_reach", &fight_world::gravity_reach, 0, 8388607},
         {"gravity_between", &fight_world::gravity_between, 0, 1},
+        {"gravity_through_thrust", &fight_world::gravity_through_thrust, 0, 1},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

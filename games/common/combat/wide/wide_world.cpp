@@ -279,6 +279,7 @@ void wide_world::to_origin(int index) {
     o.at = o.previous = {};
     o.drift = {};
     o.drift_frac = {};
+    o.fall = {};
     o.spin = {};
     o.speed = 0;
     o.set_angles(0, 0, 0);
@@ -374,6 +375,12 @@ void wide_world::keep_out_of_scenery() {
             o.at = held_in_world({static_cast<i64>(sphere.at.x) + mul30(n.x, to),
                                   static_cast<i64>(sphere.at.y) + mul30(n.y, to),
                                   static_cast<i64>(sphere.at.z) + mul30(n.z, to)});
+            if (o.fall.x != 0 || o.fall.y != 0 || o.fall.z != 0) {
+                const i64 into = -(mul30(o.fall.x, n.x) + mul30(o.fall.y, n.y) + mul30(o.fall.z, n.z));
+                if (into > 0)
+                    o.fall = {narrow(o.fall.x + mul30(n.x, into)), narrow(o.fall.y + mul30(n.y, into)),
+                              narrow(o.fall.z + mul30(n.z, into))};
+            }
             if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0) {
                 // (The velocity with the part gravity keeps below a fine unit, in 2^-16 of one: the
                 // inward part is taken off that too, and what is left is kept as it was.)
@@ -1356,6 +1363,15 @@ void wide_world::move_all() {
         // craft whose engines are gone. It takes the larger of the two decays.)
         const bool thrusting = o.speed != 0 || o.want_speed != 0;
         const bool unpowered = o.top_speed <= 0;
+        // (With `gravity_through_thrust` what pulls gave the body, its `fall` and the part below a
+        // fine unit, is not the cancelling's or the decay's: they act on the rest of the drift.)
+        const bool through = numbers_.gravity_through_thrust != 0;
+        const vec fall = through ? o.fall : vec{};
+        const vec frac = o.drift_frac;
+        if (fall.x != 0 || fall.y != 0 || fall.z != 0)
+            o.drift = {narrow(static_cast<i64>(o.drift.x) - fall.x),
+                       narrow(static_cast<i64>(o.drift.y) - fall.y),
+                       narrow(static_cast<i64>(o.drift.z) - fall.z)};
         if (i == 0 && thrust_ship) {
             // (The engines' work, or the decay when they do none: the pack's thrust cancelling
             // belongs to the speed-set flight.)
@@ -1369,6 +1385,12 @@ void wide_world::move_all() {
                    std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
             shrink(o.drift, o.drift_frac, numbers_.drift_decay);
+        if (through) {
+            o.drift = {narrow(static_cast<i64>(o.drift.x) + fall.x),
+                       narrow(static_cast<i64>(o.drift.y) + fall.y),
+                       narrow(static_cast<i64>(o.drift.z) + fall.z)};
+            o.drift_frac = frac;
+        }
         if (static_cast<std::size_t>(i) < plans.size() && plans[static_cast<std::size_t>(i)].gyro)
             end_precession(o, plans[static_cast<std::size_t>(i)]);
         // (A decay of 0 frames is no decay: the spin stays, with its rate and axis.)
@@ -2209,6 +2231,8 @@ std::uint64_t wide_world::hash() const {
         // box, so that a fight without them hashes as it did.)
         if (o.spin_frac.x != 0 || o.spin_frac.y != 0 || o.spin_frac.z != 0)
             add(h, o.spin_frac);
+        if (o.fall.x != 0 || o.fall.y != 0 || o.fall.z != 0)
+            add(h, o.fall);
         if (o.parts_lost != 0)
             add(h, static_cast<std::int64_t>(o.parts_lost));
         // (The same for the part of the velocity gravity keeps below a fine unit.)

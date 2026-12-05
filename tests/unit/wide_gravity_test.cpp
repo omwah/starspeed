@@ -400,3 +400,69 @@ TEST(wide_gravity, the_keep_out_takes_the_inward_part_of_the_remainder_off_too) 
     s.frames(1);
     EXPECT_NEAR(velocity_x(s.at(i)), 0.0, 0.001) << "(no motion toward the sphere is left)";
 }
+
+namespace {
+
+/// What a body that coasts and one whose engines are at work gain from the same pull in 200
+/// frames (fine units a frame, along x), with `through` as the pack's `gravity_through_thrust`.
+struct fall_gain {
+    double coasting = 0, thrusting = 0;
+};
+
+fall_gain gain_by_thrusting_ship(int through) {
+    fight_world n = numbers_with(1000);
+    n.thrust_cancel = 800;
+    n.gravity_through_thrust = through;
+    sky s(n);
+    s.body(-40000, 0, 0, 2000000000, 5000);
+    const int still = s.ship(0, 20000, 0), engines = s.ship(0, -20000, 0);
+    s.at(engines).top_speed = 100;
+    s.at(engines).speed = s.at(engines).want_speed = 5;
+    s.frames(200);
+    return {velocity_x(s.at(still)), velocity_x(s.at(engines))};
+}
+
+} // namespace
+
+TEST(wide_gravity, a_ship_whose_engines_cancel_its_drift_feels_the_pull_only_if_the_pack_says) {
+    const auto off = gain_by_thrusting_ship(0);
+    EXPECT_LT(off.coasting, -1.0) << "(a coasting ship falls toward the body at -x)";
+    EXPECT_NEAR(off.thrusting, 0.0, 0.01 * std::abs(off.coasting)) << "(today: cancelled)";
+    const auto on = gain_by_thrusting_ship(1);
+    EXPECT_NEAR(on.thrusting, on.coasting, 0.02 * std::abs(on.coasting));
+    EXPECT_NEAR(on.coasting, off.coasting, 1e-9) << "(the coasting ship is not changed)";
+}
+
+TEST(wide_gravity, the_assisted_player_feels_the_pull_only_if_the_pack_says) {
+    for (int through = 0; through < 2; ++through) {
+        fight_world n = numbers_with(1000);
+        n.thrust_accel = 96;
+        n.gravity_through_thrust = through;
+        sky s(n);
+        s.body(-40000, 0, 0, 20000000, 5000); // (a pull far under the thrust)
+        s.w.assist_player = true;
+        s.w.player_throttle = 0;
+        s.frames(200);
+        const double v = velocity_x(s.at(0));
+        if (through == 0)
+            EXPECT_NEAR(v, 0.0, 0.05) << "(the assist holds it: today)";
+        else
+            EXPECT_LT(v, -1.0) << "(it falls toward the body)";
+    }
+}
+
+TEST(wide_gravity, a_body_that_rests_on_a_solid_sphere_does_not_gather_a_fall_without_end) {
+    fight_world n = numbers_with(1000);
+    n.thrust_cancel = 800;
+    n.gravity_through_thrust = 1;
+    sky s(n);
+    s.body(10000, 0, 0, 2000, 100, true);
+    const int i = s.ship(10110, 0, 0);
+    s.at(i).top_speed = 100;
+    s.at(i).speed = s.at(i).want_speed = 5;
+    s.frames(600);
+    // (A frame's pull here is about 41 fine units; held up for 600 frames it would be 24,000.)
+    EXPECT_GT(std::abs(static_cast<double>(s.at(i).fall.x)), 0.0);
+    EXPECT_LT(std::abs(static_cast<double>(s.at(i).fall.x)), 100.0)
+        << "(the sphere holds it up: the fall does not grow)";
+}
