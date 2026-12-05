@@ -402,6 +402,11 @@ void combat_screen::probe_arrives() {
         }
 }
 
+bool combat_screen::thrust_fight() const {
+    const auto* const wide = sim_->wide();
+    return wide && wide->world_ref().numbers().thrust_accel > 0;
+}
+
 void combat_screen::apply_engines() {
     // (The radar's range goes with the fittings too.)
     radar_.set_reach(ship_->radar_reach());
@@ -410,6 +415,13 @@ void combat_screen::apply_engines() {
         return;
     engines_ = power;
     sim_->set_top_speed(0, power);
+    // A ship that flies by thrust keeps the velocity it has (it coasts, and the engines work it
+    // toward the new top speed); only the throttle is brought down to what the engines can give.
+    if (thrust_fight()) {
+        throttle_.target =
+            std::min<std::int16_t>(throttle_.target, static_cast<std::int16_t>(power));
+        return;
+    }
     // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
     if (static_cast<std::uint16_t>(sim_->at(0).speed) > static_cast<std::uint16_t>(power)) {
         const auto top = sim_->at(0).top_speed;

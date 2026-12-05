@@ -1053,6 +1053,9 @@ private:
     /// and on again for the rest of the fight, and it is not saved).
     bool assist_on_ = true;
     int thrust_throttle_ = 0; ///< the throttle the engines' note last followed (thrust only)
+    /// Whether the ship is flown by thrust: a fight in the wide world with thrust in its numbers
+    /// (the throttle is then a setting of the engines, not the ship's speed).
+    bool thrust_fight() const;
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     /// A blow of the wide world: the shake it starts (never one that is weaker than what is left

@@ -3,8 +3,11 @@
 // and to stop; with the assist off the throttle is a thrust setting and the tug coasts, turned or
 // not, until it is turned against its velocity and burns. The assist key says so in the pack's
 // words. EBB_THRUST_REPORT=1 prints the numbers the pack's thrust gives.
+#include "audio/cue_map.h"
+#include "audio/sound_driver.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/fight_world.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -20,7 +23,9 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -32,7 +37,7 @@ using wide_world = games::combat::wide::wide_world;
 struct thrust_game {
     thrust_game() : run(fresh_dir("starspeed_long_ebb_thrust")) {}
 
-    bool open(int species, int level) {
+    bool open(int species, int level, bool approach = false) {
         if (!run.start())
             return false;
         walk = std::make_unique<games::headless_run>(*run.session);
@@ -40,7 +45,7 @@ struct thrust_game {
             walk->screen_name() != "talk" || !leave_the_talk(*walk, *run.session) ||
             walk->screen_name() != "chart")
             return false;
-        auto screen = run.game->make_combat(species, level, false);
+        auto screen = run.game->make_combat(species, level, approach);
         cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
         if (!cockpit)
             return false;
@@ -87,6 +92,17 @@ struct thrust_game {
 
     /// A frame of the fight.
     void frame() { walk->run_ticks(4); }
+
+    /// The tug as the fight holds it.
+    games::combat::ship_model& tug() {
+        return const_cast<games::combat::ship_model&>(cockpit->ship_model());
+    }
+    /// A power cell of the tug lost (its power goes down by a cell's share).
+    void lose_a_cell() {
+        auto& declared = *tug().declared();
+        declared.bays[3][0].part = -1;
+        declared.refresh();
+    }
 
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
@@ -281,4 +297,78 @@ TEST(long_ebb_thrust, a_turn_at_full_speed_swings_the_velocity_round_by_the_thru
         else
             EXPECT_LT(aligned, 0.9) << "coasting, the velocity is where it was";
     }
+}
+
+namespace {
+
+/// A sound player with no cues, which notes the name of each cue the game asks for (once a name).
+struct heard_cues {
+    struct quiet_driver final : starspeed::audio::sound_driver {
+        void play(int, int) override {}
+        void stop() override {}
+        void tick() override {}
+    };
+    starspeed::audio::cue_map map;
+    quiet_driver driver;
+    starspeed::audio::cue_player player{map, driver};
+    std::vector<std::string> names;
+    heard_cues() {
+        player.on_unknown([this](std::string_view name) { names.emplace_back(name); });
+    }
+    bool has(const std::string& name) const {
+        return std::ranges::find(names, name) != names.end();
+    }
+};
+
+} // namespace
+
+TEST(long_ebb_thrust, losing_a_power_cell_at_speed_leaves_the_tug_its_velocity_to_coast_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool assist : {true, false}) {
+        thrust_game game;
+        ASSERT_TRUE(game.open(2, 1));
+        const int top = game.world().bodies[0].top_speed;
+        ASSERT_EQ(top, 72);
+        ASSERT_TRUE(press(*game.walk, "key:+"));
+        while (game.pace() < top * 32 - 1)
+            game.frame();
+        if (!assist)
+            game.with_alt("key:b");
+        const double before = game.pace();
+        game.lose_a_cell();
+        game.frame();
+        game.frame();
+        // (A cell is a third of the speed, 768 fine units a frame: all that is lost in a frame is
+        // what the thrust takes, and the throttle is brought down to what the cells give.)
+        EXPECT_GT(game.pace(), before - 3 * game.world().thrust_of_player() - 1)
+            << "assist " << assist;
+        EXPECT_EQ(game.world().bodies[0].top_speed, 48);
+        EXPECT_EQ(game.cockpit->throttle(), 48);
+        for (int f = 0; f < 120; ++f)
+            game.frame();
+        if (assist)
+            EXPECT_NEAR(game.pace(), 48 * 32, 2) << "the engines bring it down to what they give";
+        else
+            EXPECT_NEAR(game.pace(), before, 2) << "with the assist off it coasts for ever";
+    }
+}
+
+TEST(long_ebb_thrust, losing_every_cell_at_speed_does_not_stop_the_tug_dead) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    while (game.pace() < 72 * 32 - 1)
+        game.frame();
+    game.with_alt("key:b");
+    const double before = game.pace();
+    auto& declared = *game.tug().declared();
+    for (auto& bay : declared.bays)
+        for (auto& part : bay)
+            part.part = -1;
+    declared.refresh();
+    for (int f = 0; f < 20; ++f)
+        game.frame();
+    EXPECT_EQ(game.cockpit->throttle(), 0);
+    EXPECT_NEAR(game.pace(), before, 2) << "without power it still goes the way it was going";
 }
