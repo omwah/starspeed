@@ -85,6 +85,8 @@ Rigid bumps (see "Rigid bumps" below):
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
+| `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
+| `part_mass` | 1: the boxes of a model weigh what the model gives each (`mass` of a box in `content/hit_boxes.json`; the box's volume where it gives none), and a body that loses a box (`lose_part`) loses its share of mass, with its centre of mass and radii of gyration following the boxes left (see "Part masses"). 0: every box weighs its volume, a body keeps all its boxes | 0 to 1 | 0 |
 
 Inertia:
 
@@ -271,6 +273,44 @@ as one turn about its axis, so the angular momentum keeps its direction in the w
 over thousands of frames. The spin cap still holds: a spin the precession carries past `rigid_spin_cap` is held to
 it (which takes energy away, never adds). A bump in the frame changes the spin as it does without the terms; the
 hold and the decay act after the precession.
+
+## Contact points
+
+A hull that lies on another touches it over a patch, not at a point. With `contact_points` at 0 or 1 a bump is worked
+out at the one point where the deepest pair of boxes meets (for two faces lying on each other, the middle of the
+stretch where they overlap), so a plank resting on a slab with its centre of mass off that middle is turned by every
+push, however gently. With `contact_points` above 1, a bump also finds the patch: for every pair of overlapping boxes
+whose normal is within about 25 degrees of the deepest pair's, the face of one box that looks squarely at the other
+(within about 11 degrees) is clipped to the side planes of the other box and its corners kept where they are no more
+than `4 + depth / 4` fine units outside the other face (each moved half the way to it); a pair that meets edge to edge
+gives its own point. The manifold is the deepest point and then, up to `contact_points` in all, each time the point
+farthest from those taken (at least 32 fine units from each). Ties go to the lower box and the lower corner.
+
+The bump's impulse then acts at the point of the patch (the convex hull of the manifold's points) nearest the two
+centres of mass, the point between them nearer the one with the less moment of inertia (the one that turns more
+easily): a body with its centre of mass over the patch is pushed there and does not turn; one with its centre past the
+patch's edge is pushed at the edge and tips about it. After that impulse, three rounds go over the points, each
+stopping what is still closing at that point by half a speed unit or more, with no restitution (so a body that turns as
+it lands is stopped at its far corner too, and the later points can only take energy out). A point that closes by less
+is at rest against the other: the rounding of the first impulse leaves that much, and a long lever arm would turn it
+into a spin. The push apart, the damage, the sound and the shake are worked out as with one point. A patch of one
+point (a corner into a face, an edge across an edge) is a bump as before.
+
+## Part masses
+
+The boxes of a model are its parts. With `part_mass` at 1 each box weighs the `mass` its entry in
+`content/hit_boxes.json` gives (0 to 65535, a number against the other boxes of the model, not a mass in the fight's
+units; a box that gives 0 weighs nothing, and a model none of whose boxes gives one weighs them by volume, as every
+model does with `part_mass` at 0). The model's centre of mass and its radii of gyration about its axes (what the rigid
+bump and the gyroscopic terms use) follow the weights, where the boxes overlap and are not equally dense that is better
+than their volumes.
+
+A game takes a part off a ship or craft with `lose_part(index, box)`: the box is no longer solid or hit, the body's mass
+is its share of the boxes left (`mass_of` times the weight left over the weight of all), and its centre of mass and radii
+of gyration are those of the boxes left. The body goes on with the velocity of its new centre of mass: with
+`spin_about_centre` above 0 its drift changes by its spin crossed with how far the centre moved. A box already lost,
+one the model does not have and the last box a body has are refused. Nothing in the fights of the original games, or of
+a pack that does not call it, loses a part.
 
 ## Attitude hold
 

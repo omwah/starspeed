@@ -45,7 +45,7 @@ core::result<std::vector<combat::hit_box>> read_boxes(const json& list, const st
         if (!box.is_object())
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : box.items())
-            if (key != "from" && key != "size")
+            if (key != "from" && key != "size" && key != "mass")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a box"));
         if (!box.contains("from") || !box.contains("size"))
             return std::unexpected(bad(where, here + ": 'from' and 'size' are needed"));
@@ -57,6 +57,14 @@ core::result<std::vector<combat::hit_box>> read_boxes(const json& list, const st
         combat::hit_box made;
         made.x = from[0], made.y = from[1], made.z = from[2];
         made.dx = size[0], made.dy = size[1], made.dz = size[2];
+        if (box.contains("mass")) {
+            const auto& mass = box.at("mass");
+            if (!mass.is_number_integer() || mass.get<long long>() < 0 ||
+                mass.get<long long>() > 65535)
+                return std::unexpected(
+                    bad(where, here + ": 'mass' must be a whole number from 0 to 65535"));
+            made.mass = static_cast<std::uint16_t>(mass.get<long long>());
+        }
         out.push_back(made);
     }
     return out;

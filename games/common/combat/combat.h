@@ -54,6 +54,10 @@ struct object {
 /// One solid box of a model's collision shape (in the model's own frame).
 struct hit_box {
     std::int16_t x = 0, y = 0, z = 0, dx = 0, dy = 0, dz = 0;
+    /// What the box weighs against the others of its model, for the wide world's centre of mass
+    /// and inertia when the pack asks for part masses (`part_mass`); the original games' boxes
+    /// give none. 0: not given (a box weighs its volume).
+    std::uint16_t mass = 0;
 };
 
 /// The collision shapes the game ships in its program file: for each model file, per object number,

@@ -40,12 +40,31 @@ struct shape {
     /// products of inertia are left out: boxes are the shape of a ship's hull, which is nearly
     /// symmetrical about its axes). Worked out once with the shape.
     vec64 gyration2{1, 1, 1};
+    /// With `shape_parts`: what the boxes this shape holds weigh in all, and what all the model's
+    /// boxes weigh (the same units; both 0 for a shape made without them), so that a body that has
+    /// lost a box has `weight / weight_all` of its mass.
+    std::uint64_t weight = 0, weight_all = 0;
+};
+
+/// How a shape's boxes weigh and which of them a body still has. `weighed`: each box weighs its
+/// `hit_box::mass` if any box of the list gives one (a box that gives none weighs nothing), else
+/// its volume; the default is a weight of each box's volume. `lost`: bit `i` set for box `i` of the
+/// list that the body has lost: the shape holds the others (its boxes are in the list's order
+/// without the lost ones), and its centre of mass and inertia are those of what is left. Bits for
+/// boxes the list does not have are ignored; a list with every box lost is one with the first
+/// kept.
+struct shape_parts {
+    bool weighed = false;
+    std::uint64_t lost = 0;
+    bool special() const { return weighed || lost != 0; }
 };
 
 /// The shape of a model's `boxes` (the flat world's lists, whole units, `x y z` the corner and
 /// `dx dy dz` the size), each box widened to fine units. With no boxes, one cube of half side
 /// `radius` units about the origin. At most 64 boxes.
 shape shape_of(std::span<const hit_box> boxes, std::int32_t radius);
+/// The same with the weights and the lost boxes of `parts`.
+shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_parts& parts);
 
 /// Where a body is and how it faces: a position in fine units and the attitude of `wide_math.h`.
 struct pose {

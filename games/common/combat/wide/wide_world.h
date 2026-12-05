@@ -4,6 +4,7 @@
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/body.h"
 #include "games/common/combat/wide/contact.h"
+#include "games/common/combat/wide/manifold.h"
 
 #include <array>
 #include <cstdint>
@@ -355,8 +356,17 @@ public:
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
 
     /// The collision shape of the body at `index` (from its model's boxes, or a cube of its
-    /// radius).
+    /// radius; with `part_mass`, the boxes weighed as the model gives and without the ones the
+    /// body has lost).
     const shape& shape_of_body(int index) const;
+    /// With `part_mass`: the body at `index` (a ship or craft) loses box `box` of its model's
+    /// list: the box is no longer solid or hit, its mass goes with it (`mass_of` is the share of
+    /// the boxes left), and its centre of mass and radii of gyration are those of the others. The
+    /// body keeps the velocity of its new centre of mass (the old velocity plus the spin crossed
+    /// with how far the centre moved, with `spin_about_centre`) and its spin. Returns false when
+    /// nothing was done: the pack gives no part masses, the body is not a ship or craft, the box
+    /// is not in the list, already lost, or the last the body has.
+    bool lose_part(int index, int box);
     /// The body's place and attitude as the contact library takes them.
     pose pose_of(int index) const;
 
@@ -395,6 +405,7 @@ private:
     contact_numbers contact_numbers_of() const;
     bool may_touch(int a, int b) const;
     void bump(int a, int b, const overlap& o);
+    void bump_extra(int a, int b, const overlap& o, const manifold& points);
     void wound(int index, std::int32_t amount);
     void spawn_debris();
     std::int32_t to_fine_speed(std::int32_t speed) const;
@@ -433,7 +444,7 @@ private:
     };
     std::vector<spray> spray_;
     std::vector<std::int32_t> ram_damage_;
-    mutable std::map<std::uint64_t, shape> shapes_;
+    mutable std::map<std::pair<std::uint64_t, std::uint64_t>, shape> shapes_;
 };
 
 /// The player's own two bodies, as the flight set-up creates them.

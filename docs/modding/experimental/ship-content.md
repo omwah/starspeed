@@ -16,6 +16,7 @@ The boxes shots are tested against, as lists. Schema: [`hit_boxes.schema.json`](
 |---|---|
 | `player` | for each model of the player's own file, in order from 0, a list of its boxes (at most 128 models, 64 boxes each) |
 | `species` | for each enemy species, in the order of the species' numbers from 0, its file's models with their boxes (at most 64 species) |
+| a box's `mass` | optional, 0 to 65535: what the box weighs against the others of its model (the wide world's centre of mass and radii of gyration, with the pack's `part_mass`; see "Part masses" in the fight-world notes). Left out or 0: not given; a model none of whose boxes gives one has its boxes weigh their volumes, as every model does without `part_mass` |
 | a box's `from`, `size` | the corner of the box with the smallest numbers, and how long the box is along each axis: whole numbers from -32768 to 32767 (`size` from 0), in the model's own units and axes, as the original models are laid out |
 
 A model a list does not reach, and a species it does not reach, have no boxes. Both keys may be left out. A key that is

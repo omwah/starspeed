@@ -2,7 +2,7 @@
 
     models/ships.json            the player's side's meshes, in the places the fight code asks for them by number
     models/fleet.<name>.json     one fleet's meshes: kites, hammers, skiffs
-    content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes
+    content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes, each with its mass
 
     python3 tools/fight_tables.py            # writes the files
     python3 tools/fight_tables.py --check    # exits 1 if the files differ from what this would write, or if the
@@ -83,6 +83,27 @@ def boxes_of(model, fraction=1.0):
     return out
 
 
+def with_masses(boxes):
+    """Each box with a `mass`: the volume of it that no box before it in the list holds, scaled so that the largest is
+    1000 (the boxes of a hull lie inside each other, and a ship's mass is its solid, not the sum of its boxes). A list
+    of nothing is left as it is."""
+    if not boxes:
+        return boxes
+    cuts = [sorted({b["from"][a] for b in boxes} | {b["from"][a] + b["size"][a] for b in boxes}) for a in range(3)]
+    exclusive = [0] * len(boxes)
+    for ix in range(len(cuts[0]) - 1):
+        for iy in range(len(cuts[1]) - 1):
+            for iz in range(len(cuts[2]) - 1):
+                low = (cuts[0][ix], cuts[1][iy], cuts[2][iz])
+                size = (cuts[0][ix + 1] - low[0], cuts[1][iy + 1] - low[1], cuts[2][iz + 1] - low[2])
+                for n, b in enumerate(boxes):
+                    if all(b["from"][a] <= low[a] and low[a] + size[a] <= b["from"][a] + b["size"][a] for a in range(3)):
+                        exclusive[n] += size[0] * size[1] * size[2]
+                        break
+    biggest = max(exclusive)
+    return [dict(b, mass=round(1000 * e / biggest)) for b, e in zip(boxes, exclusive)]
+
+
 def files():
     out = {}
     out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE]}
@@ -98,6 +119,8 @@ def files():
     species = [[] for _ in range(max(SPECIES) + 1)]
     for number, fleet in SPECIES.items():
         species[number] = [boxes_of(model, ENEMY) for model in FLEETS[fleet]]
+    player = [with_masses(boxes) for boxes in player]
+    species = [[with_masses(boxes) for boxes in models] for models in species]
     out["content/hit_boxes.json"] = {"player": player, "species": species}
     return out
 

@@ -540,7 +540,15 @@ std::int32_t wide_world::mass_of(int index) const {
     if (index == 0)
         return std::clamp(numbers_.player_mass, 1, 65535);
     const auto& o = bodies[static_cast<std::size_t>(index)];
-    return std::clamp(o.mass > 0 ? o.mass : o.hull, 1, 65535);
+    const i64 whole = std::clamp(o.mass > 0 ? o.mass : o.hull, 1, 65535);
+    if (numbers_.part_mass != 0 && o.parts_lost != 0) {
+        // (A body that has lost boxes has the share of its mass the boxes it has left weigh.)
+        const auto& s = shape_of_body(index);
+        if (s.weight_all > 0)
+            return static_cast<i32>(std::clamp<i64>(
+                whole * static_cast<i64>(s.weight) / static_cast<i64>(s.weight_all), 1, 65535));
+    }
+    return static_cast<i32>(whole);
 }
 
 pose wide_world::pose_of(int index) const {
@@ -553,12 +561,56 @@ const shape& wide_world::shape_of_body(int index) const {
     const auto& o = bodies[static_cast<std::size_t>(index)];
     const std::uint64_t key = static_cast<std::uint64_t>(o.model) << 32 |
                               static_cast<std::uint32_t>(std::max(o.radius, 0));
-    auto found = shapes_.find(key);
+    const bool parts = numbers_.part_mass != 0;
+    const std::pair<std::uint64_t, std::uint64_t> place{key, parts ? o.parts_lost : 0};
+    auto found = shapes_.find(place);
     if (found == shapes_.end()) {
         const auto boxes = env_.boxes->boxes_for(o.model, env_.species);
-        found = shapes_.emplace(key, wide::shape_of(boxes, std::max(o.radius, 1))).first;
+        found = shapes_
+                    .emplace(place, wide::shape_of(boxes, std::max(o.radius, 1),
+                                                   shape_parts{parts, parts ? o.parts_lost : 0}))
+                    .first;
     }
     return found->second;
+}
+
+/// The body at `index` loses box `box` of its model's list (see the header).
+bool wide_world::lose_part(int index, int box) {
+    if (numbers_.part_mass == 0 || index < 0 || index >= count || box < 0 || box >= 64)
+        return false;
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    if (o.state() == 0 || !(o.category == 3 || o.category == 5 || o.category == 6))
+        return false;
+    const auto boxes = env_.boxes->boxes_for(o.model, env_.species);
+    const std::size_t listed = std::min<std::size_t>(boxes.size(), 64);
+    if (static_cast<std::size_t>(box) >= listed)
+        return false;
+    const std::uint64_t bit = std::uint64_t{1} << box;
+    const std::uint64_t all = listed == 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << listed) - 1;
+    if ((o.parts_lost & bit) != 0 || (all & ~(o.parts_lost | bit)) == 0)
+        return false;
+    const vec before = shape_of_body(index).centre_of_mass;
+    o.parts_lost |= bit;
+    const vec after = shape_of_body(index).centre_of_mass;
+    if (numbers_.spin_about_centre != 0) {
+        // The centre of mass is another point of the body now, and moves as that point did: the
+        // velocity it had plus the spin crossed with how far it is from the old centre.
+        const vec64 arm = rotate(o.facing, {static_cast<i64>(after.x) - before.x,
+                                            static_cast<i64>(after.y) - before.y,
+                                            static_cast<i64>(after.z) - before.z});
+        const vec64 turn = rotate(o.facing, {o.spin.x, o.spin.y, -static_cast<i64>(o.spin.z)});
+        const vec64 cross{turn.y * arm.z - turn.z * arm.y, turn.z * arm.x - turn.x * arm.z,
+                          turn.x * arm.y - turn.y * arm.x};
+        constexpr i64 units_per_radian = 683565276;
+        const auto change = [](i64 v) {
+            return v >= 0 ? (v + units_per_radian / 2) / units_per_radian
+                          : -((-v + units_per_radian / 2) / units_per_radian);
+        };
+        o.drift = {narrow(static_cast<i64>(o.drift.x) + change(cross.x)),
+                   narrow(static_cast<i64>(o.drift.y) + change(cross.y)),
+                   narrow(static_cast<i64>(o.drift.z) + change(cross.z))};
+    }
+    return true;
 }
 
 /// The pack's numbers as the contact library takes them (speeds in fine units a frame).
@@ -712,6 +764,35 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
     auto ma = motion_of(a, shape_of_body(ia), mass_a, fine_per_speed);
     auto mb = motion_of(b, shape_of_body(ib), mass_b, fine_per_speed);
+    // (Where the bodies touch, if the pack asks for more than the one point.)
+    manifold points;
+    if (n.rigid && numbers_.contact_points > 1)
+        points = contact_manifold(shape_of_body(ia), pose_of(ia), shape_of_body(ib), pose_of(ib), o,
+                                  numbers_.contact_points);
+    // The first impulse acts at the point of the patch nearest the two centres of mass (nearer
+    // the one that turns more easily): a support under a body's centre of mass does not turn it.
+    overlap contact = o;
+    if (points.count > 1) {
+        const auto centre_of = [&](const body& x, const shape& sh) {
+            const vec64 c = rotate(x.facing, widen(sh.centre_of_mass));
+            return vec64{x.at.x + c.x, x.at.y + c.y, x.at.z + c.z};
+        };
+        const auto& sa = shape_of_body(ia);
+        const auto& sb = shape_of_body(ib);
+        const vec64 ca = centre_of(a, sa), cb = centre_of(b, sb);
+        // The share of the way from `a`'s centre to `b`'s that is `a`'s: its moment of inertia
+        // over the sum of both (the one that turns less is the one the point is moved toward).
+        const auto moment = [](i32 mass, const shape& sh) {
+            return static_cast<i64>(mass) *
+                   std::max<i64>(1, (sh.gyration2.x + sh.gyration2.y + sh.gyration2.z) >> 24);
+        };
+        const i64 ia_moment = moment(mass_a, sa), ib_moment = moment(mass_b, sb);
+        const i64 share = ia_moment * 65536 / (ia_moment + ib_moment);
+        const vec target{narrow(ca.x + (cb.x - ca.x) * share / 65536),
+                         narrow(ca.y + (cb.y - ca.y) * share / 65536),
+                         narrow(ca.z + (cb.z - ca.z) * share / 65536)};
+        contact.point = patch_point(points, o.normal, target);
+    }
     if (n.rigid) {
         // What each is asked to turn by carries its contact point too (the frame's plan).
         for (const auto& [m, i] : {std::pair{&ma, ia}, std::pair{&mb, ib}}) {
@@ -726,7 +807,7 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
             m->asked_about_centre = numbers_.spin_about_centre >= 2;
         }
     }
-    const auto r = resolve(o, ma, mb, n);
+    const auto r = resolve(contact, ma, mb, n);
     dirty_[static_cast<std::size_t>(ia)] = dirty_[static_cast<std::size_t>(ib)] = 1;
     auto drifted = [](body& x, const vec& dv) {
         x.drift = {narrow(static_cast<i64>(x.drift.x) + dv.x),
@@ -743,6 +824,8 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     drifted(b, r.dv_b);
     spun(a, r.dspin_a);
     spun(b, r.dspin_b);
+    if (points.count > 1)
+        bump_extra(ia, ib, o, points);
     a.at = held_in_world(plus(widen(a.at), widen(r.push_a)));
     b.at = held_in_world(plus(widen(b.at), widen(r.push_b)));
     if (r.impulse <= 0 && !r.scrape)
@@ -843,6 +926,60 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         blow.direction = {narrow(local.x), narrow(local.y), narrow(local.z)};
         impacts.push_back(blow);
     }
+}
+
+/// The further points of a bump that touches at more than one: the points after the first (which
+/// `bump` has dealt with), each an impulse of its own with the velocities and spins the earlier
+/// ones left, in three rounds over all the points (the first point comes again from the second
+/// round). They restore nothing (the restitution is 0): a point that is still closing is stopped,
+/// one that is parting is left, so that a pair never gains energy from them. No push, damage or
+/// sound: those are the first point's.
+void wide_world::bump_extra(int ia, int ib, const overlap& o, const manifold& points) {
+    auto& a = bodies[static_cast<std::size_t>(ia)];
+    auto& b = bodies[static_cast<std::size_t>(ib)];
+    auto n = contact_numbers_of();
+    n.restitution = 0;
+    const i32 fine_per_speed = to_fine_speed(1);
+    const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
+    const i64 cap = static_cast<i64>(n.spin_cap);
+    const auto motion_for = [&](const body& x, int index, i32 mass) {
+        auto m = motion_of(x, shape_of_body(index), mass, fine_per_speed);
+        if (static_cast<std::size_t>(index) < plans_.size()) {
+            const auto& p = plans_[static_cast<std::size_t>(index)];
+            const auto held = [](std::int64_t v) {
+                return static_cast<std::int32_t>(
+                    std::clamp<std::int64_t>(v, -0x7FFFFFFF, 0x7FFFFFFF));
+            };
+            m.asked = {held(p.ask_pitch), held(p.ask_roll), held(p.ask_yaw)};
+            m.asked_about_centre = numbers_.spin_about_centre >= 2;
+        }
+        return m;
+    };
+    const auto drifted = [](body& x, const vec& dv) {
+        x.drift = {narrow(static_cast<i64>(x.drift.x) + dv.x),
+                   narrow(static_cast<i64>(x.drift.y) + dv.y),
+                   narrow(static_cast<i64>(x.drift.z) + dv.z)};
+    };
+    const auto spun = [&](body& x, const vec& ds) {
+        x.spin = {narrow(clamp_to(static_cast<i64>(x.spin.x) + ds.x, cap)),
+                  narrow(clamp_to(static_cast<i64>(x.spin.y) + ds.y, cap)),
+                  narrow(clamp_to(static_cast<i64>(x.spin.z) + ds.z, cap))};
+    };
+    for (int round = 0; round < 3; ++round)
+        for (int k = round == 0 ? 1 : 0; k < points.count; ++k) {
+            overlap here = o;
+            here.point = points.points[static_cast<std::size_t>(k)];
+            const auto r = resolve(here, motion_for(a, ia, mass_a), motion_for(b, ib, mass_b), n);
+            // (A point closing by less than half a speed unit is at rest against the other: the
+            // rounding of the first impulse leaves that much, and a long lever arm would turn it
+            // into a spin.)
+            if (r.impulse <= 0 || r.closing < fine_per_speed / 2)
+                continue;
+            drifted(a, r.dv_a);
+            drifted(b, r.dv_b);
+            spun(a, r.dspin_a);
+            spun(b, r.dspin_b);
+        }
 }
 
 /// The debris the frame's bumps threw off: each piece is a spark (a body of state 0x8001 in the
@@ -1989,10 +2126,12 @@ std::uint64_t wide_world::hash() const {
         // did.)
         if (o.spin_aim.x != 0 || o.spin_aim.y != 0 || o.spin_aim.z != 0)
             add(h, o.spin_aim);
-        // (Only a spin with a part below its units is told apart, so that a fight without the
-        // gyroscopic terms hashes as it did.)
+        // (Only a spin with a part below its units is told apart, and a body that has lost a
+        // box, so that a fight without them hashes as it did.)
         if (o.spin_frac.x != 0 || o.spin_frac.y != 0 || o.spin_frac.z != 0)
             add(h, o.spin_frac);
+        if (o.parts_lost != 0)
+            add(h, static_cast<std::int64_t>(o.parts_lost));
         add(h, o.spin), add(h, o.speed), add(h, o.top_speed), add(h, o.want_speed), add(h, o.accel);
         add(h, o.step), add(h, o.want_yaw), add(h, o.want_pitch), add(h, o.turn_rate);
         add(h, o.bank_gain), add(h, o.bank_limit), add(h, o.bank);

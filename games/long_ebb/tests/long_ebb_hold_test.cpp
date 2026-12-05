@@ -223,25 +223,25 @@ TEST(long_ebb_hold, a_tug_with_no_power_or_its_hold_switched_off_tumbles_on) {
     auto& world = game.world();
     const int power = world.bodies[0].top_speed;
     ASSERT_GT(power, 0);
-    const auto held = game.ram(hammer, 735, 400);
+    const auto held = game.ram(hammer, 735, 400, 250);
     ASSERT_TRUE(held.met);
     EXPECT_LE(held.tug.seconds, 2.5) << "the hold ends the tumble";
     // No power cells: no torque, and the spin goes only by the slow decay of the pack.
     world.bodies[0].top_speed = 0;
-    const auto dead = game.ram(hammer, 735, 400);
+    const auto dead = game.ram(hammer, 735, 400, 250);
     EXPECT_GE(dead.tug.seconds, 5.0) << "the tug has no torque to stop with";
     EXPECT_GE(dead.tug.peak, held.tug.peak - 1);
     EXPECT_LE(dead.ship.seconds, 2.5) << "the hammer holds itself";
     // The switch.
     world.bodies[0].top_speed = power;
     world.hold_player = false;
-    EXPECT_GE(game.ram(hammer, 735, 400).tug.seconds, 5.0);
+    EXPECT_GE(game.ram(hammer, 735, 400, 250).tug.seconds, 5.0);
     world.hold_player = true;
-    EXPECT_LE(game.ram(hammer, 735, 400).tug.seconds, 2.5);
+    EXPECT_LE(game.ram(hammer, 735, 400, 250).tug.seconds, 2.5);
     // A tug with a third of its power has the third of its torque: it takes longer than the whole,
     // and far less than none.
     world.bodies[0].top_speed = power / 3;
-    const auto weak = game.ram(hammer, 735, 400);
+    const auto weak = game.ram(hammer, 735, 400, 250);
     EXPECT_GT(weak.tug.seconds, held.tug.seconds);
     EXPECT_LT(weak.tug.seconds, dead.tug.seconds);
 }

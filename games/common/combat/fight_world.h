@@ -164,6 +164,25 @@ struct fight_world {
     /// result. 0: a spin is the same every frame, and the attitude takes its three parts one
     /// after another.
     int gyro_terms = 0;
+    /// With `rigid_contacts`: the most points a bump is worked out over, counting the deepest
+    /// point. 0 or 1: one point, where the deepest pair of boxes meets (the default). More: where
+    /// two faces lie on each other the bump knows the patch they share, as up to this many points
+    /// (the deepest point, then the corners of the face of one clipped to the face of the other,
+    /// and the same of every pair of boxes that touches the same way, each the farthest from those
+    /// taken; 5 holds the middle and the four corners of a rectangular patch). The bump's
+    /// impulse acts at the point of the patch nearest the two centres of mass (toward the one
+    /// that turns more easily), so a hull lying with its centre of mass over the patch is not
+    /// turned and one with its centre past the patch's edge tips about the edge; then the other
+    /// points, in three rounds, each stop what is still closing there (by half a speed unit or
+    /// more) with no restitution, so that a body that turns as it lands is stopped at its far
+    /// corner too, and a pair gains no energy from them. The push apart, the damage and the
+    /// sound are those of the bump as with one point.
+    int contact_points = 0;
+    /// 1: the boxes of a model weigh what the model gives each (`mass` in the hit boxes' file; a
+    /// model that gives none, a box's volume), and a body that loses a box (`lose_part`) loses its
+    /// share of mass and its centre of mass and its radii of gyration follow the boxes that are
+    /// left. 0: every box weighs its volume, and a body keeps all its boxes.
+    int part_mass = 0;
 
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;

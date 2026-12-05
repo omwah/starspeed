@@ -43,6 +43,9 @@ struct body {
     /// the gyroscopic terms keep so that a spin precesses without rounding away; 0 in every fight
     /// without them.
     vec spin_frac;
+    /// The boxes of the body's model that it has lost (bit `i` for box `i` of the model's list;
+    /// see `wide_world::lose_part`). 0: it has them all.
+    std::uint64_t parts_lost = 0;
     std::int32_t speed = 0, top_speed = 0; ///< along the nose (speed units)
     std::int32_t want_speed = 0;           ///< the speed it chases when `accel` is above 0
     std::int32_t accel = 0;                ///< speed units a frame it chases by; 0: `speed` as set

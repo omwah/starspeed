@@ -291,7 +291,63 @@ vec64 face_point(const box_local& ref, const pose& pr, int ka, const box_local& 
 
 /// Widens the flat world's boxes to fine units and works out the numbers of the whole shape.
 shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
+    return shape_of(boxes, radius, shape_parts{});
+}
+
+namespace {
+
+/// What each box of the list weighs (below 2^20 for the heaviest, as the sums of `shape_of` need):
+/// the box's own mass if any box gives one, else its volume.
+std::array<std::uint64_t, 64> weights_of(std::span<const hit_box> boxes) {
+    std::array<std::uint64_t, 64> w{};
+    const std::size_t count = std::min<std::size_t>(boxes.size(), w.size());
+    bool given = false;
+    for (std::size_t i = 0; i < count; ++i)
+        given = given || boxes[i].mass != 0;
+    if (given) {
+        for (std::size_t i = 0; i < count; ++i)
+            w[i] = boxes[i].mass;
+        return w;
+    }
+    std::uint64_t biggest = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        w[i] = static_cast<std::uint64_t>(abs64(boxes[i].dx)) *
+               static_cast<std::uint64_t>(abs64(boxes[i].dy)) *
+               static_cast<std::uint64_t>(abs64(boxes[i].dz));
+        biggest = std::max(biggest, w[i]);
+    }
+    const int down = std::max(0, std::bit_width(biggest) - 20);
+    for (std::size_t i = 0; i < count; ++i)
+        w[i] >>= down;
+    return w;
+}
+
+} // namespace
+
+shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_parts& parts) {
+    // The boxes the body has, and what each weighs (`parts`).
+    std::vector<hit_box> kept;
+    std::array<std::uint64_t, 64> given{};
+    std::uint64_t weight_all = 0, weight_kept = 0;
+    if (parts.special() && !boxes.empty()) {
+        const auto all = weights_of(boxes);
+        const std::size_t count = std::min<std::size_t>(boxes.size(), all.size());
+        for (std::size_t i = 0; i < count; ++i)
+            weight_all += all[i];
+        for (std::size_t i = 0; i < count; ++i)
+            if ((parts.lost >> i & 1) == 0) {
+                given[kept.size()] = all[i];
+                kept.push_back(boxes[i]);
+            }
+        if (kept.empty())
+            given[0] = all[0], kept.push_back(boxes[0]);
+        for (std::size_t i = 0; i < kept.size(); ++i)
+            weight_kept += given[i];
+        boxes = kept;
+    }
+    const bool weighed = parts.special() && !boxes.empty();
     shape s;
+    s.weight = weight_kept, s.weight_all = weight_all;
     if (boxes.empty()) {
         const std::int32_t h = std::max<std::int32_t>(radius, 1) * 256;
         s.boxes.push_back({{0, 0, 0}, {h, h, h}});
@@ -319,7 +375,8 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
     const std::size_t count = std::min<std::size_t>(s.boxes.size(), weight.size());
     for (std::size_t i = 0; i < count; ++i) {
         const auto& h = s.boxes[i].half;
-        weight[i] = abs64(h.x / 64) * abs64(h.y / 64) * abs64(h.z / 64);
+        weight[i] = weighed ? static_cast<i64>(given[i])
+                            : abs64(h.x / 64) * abs64(h.y / 64) * abs64(h.z / 64);
         widest = std::max(widest, weight[i]);
     }
     int shift = 0;
@@ -363,7 +420,7 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius) {
     std::array<std::uint64_t, 64> w{};
     std::uint64_t sum_w = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        w[i] = lowered(vol[i]);
+        w[i] = weighed ? given[i] : lowered(vol[i]);
         sum_w += w[i];
     }
     if (sum_w == 0) {

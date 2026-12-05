@@ -283,7 +283,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 43u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 45u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -330,7 +330,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 88u);
+    ASSERT_EQ(files.size(), 92u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));
@@ -638,7 +638,13 @@ TEST(wide_fight_limits, the_loader_of_boxes_refuses_what_cannot_be_a_box_and_kee
     EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0], "size": [1, 1, 1]}]]})"));
     EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0]}]]})"));
     EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1.5, 1, 1]}]]})"));
-    EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": 0}]]})"));
+    // A box's mass is optional, 0 to 65535 (0: none given).
+    EXPECT_TRUE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": 0}]]})"));
+    EXPECT_TRUE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": 65535}]]})"));
+    EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": 65536}]]})"));
+    EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": -1}]]})"));
+    EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "mass": 1.5}]]})"));
+    EXPECT_FALSE(reads(R"({"player": [[{"from": [0, 0, 0], "size": [1, 1, 1], "weight": 3}]]})"));
     std::string sixty_five = R"({"player": [[)";
     for (int i = 0; i < 65; ++i)
         sixty_five += std::string(i ? "," : "") + R"({"from": [0, 0, 0], "size": [1, 1, 1]})";

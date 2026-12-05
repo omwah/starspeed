@@ -21,7 +21,8 @@
       "type": "object", "additionalProperties": false, "required": ["from", "size"],
       "properties": {
         "from": {"description": "The corner of the box with the smallest numbers, in the model's own units and axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
-        "size": {"description": "How long the box is along each axis.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 32767}}
+        "size": {"description": "How long the box is along each axis.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 32767}},
+        "mass": {"description": "What the box weighs against the others of its model, for the wide world's centre of mass and inertia with the pack's `part_mass`. 0 or left out: not given. If no box of a model gives one, the boxes weigh their volumes.", "type": "integer", "minimum": 0, "maximum": 65535}
       }
     }
   }

@@ -105,6 +105,12 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   tug that a ram has set spinning about its middle axis tumbles end over end instead of turning as it was, and one spun about
   its longest or its shortest axis turns steadily; the hold and the decay still end the spin. A cube-like ship, or any spin about
   one axis alone, is as it was. The energy and the angular momentum of the spin are kept by the terms themselves.
+  A hull that lies on another is touched over the patch they share (`contact_points` 5: the middle and the four corners of
+  a face): a ram that leaves two hulls pressed together does not turn them as one point would, and a ram off the centre still
+  turns the body. The boxes of the tug and the ships weigh what `content/hit_boxes.json` gives each (`part_mass` 1; the number
+  is the volume of the box that no box before it holds, so that the boxes that lie inside the hull's do not count twice), which
+  moves the tug's centre of mass and its radii of gyration to the ship's real solid; a ship can lose a part (`lose_part`),
+  though no rule of the game takes one off yet.
   The tug flies by thrust (`thrust_accel` 96 fine units a frame, `thrust_power_ref` 72, the top speed of its three working
   cells: `96 * min(top speed, 72) / 72`, so the thrust goes with the cells and `thrust_cancel` no longer acts on the tug,
   only on the other ships). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.
