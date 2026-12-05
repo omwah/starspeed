@@ -74,6 +74,15 @@ struct cockpit_content {
             std::string set;
             std::map<std::string, place> places;
         } models;
+        /// The bodies as bodies of the fight's own space (`rules/fight_world.json` must allow
+        /// them with `scenery_bodies`), needs `models`: the world stands `world_distance` units
+        /// from where the ship comes in, in its direction, of the world's `body_radius`; the sun
+        /// stands `sun_distance` units away in its direction, of the sun's `body_radius` in the
+        /// ratio of the two distances (so that it looks as large as it does at the world's).
+        struct bodies_look {
+            bool present = false;
+            int world_distance = 0, sun_distance = 0;
+        } bodies;
     } scenery;
 };
 

@@ -14,6 +14,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -46,16 +47,20 @@ using namespace long_ebb_tests;
 /// How the far-off bodies of the cockpit's window are drawn in a game of these tests: as the pack
 /// has them (discs cut from pictures), as the models its staged keys give
 /// (`tools/scenery_next.json`), or not at all.
-enum class bodies { discs, models, none };
+/// `space` puts them in the fight's own space (the staged models and `scenery.bodies`, (the pack's
+/// rules allow four); `forbidden` asks for that and the rules are made to allow none.
+enum class bodies { discs, models, none, space, forbidden };
 
 /// The pack's cockpit record, with its bodies drawn as `how` and then `change` made to it.
 std::string cockpit_record(bodies how, const std::function<void(json&)>& change) {
     auto record = json_of("content/cockpit.json");
     if (how == bodies::none)
         record.erase("scenery");
-    else if (how == bodies::models)
+    else if (how != bodies::discs)
         record.at("scenery")["models"] =
             json_of("tools/scenery_next.json").at("scenery").at("models");
+    if (how == bodies::space || how == bodies::forbidden)
+        record.at("scenery")["bodies"] = {{"world_distance", 25000}, {"sun_distance", 1000000}};
     if (change)
         change(record);
     return record.dump();
@@ -1835,5 +1840,113 @@ TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_as_wide_as_it_is_high_in_squa
             << turned.width << " x " << turned.height;
         EXPECT_NEAR(static_cast<double>(turned.height) / flat.width, 1.0, 0.08)
             << "species " << species;
+    }
+}
+
+namespace {
+
+/// The cockpit of the system `name` just come out of the drive, on the screens' stack, or null.
+games::screens::combat_screen* open_cockpit(cockpit_game& game, const std::string& name) {
+    entt::entity system = entt::null;
+    for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
+        std::string lower = game.run.game->world().get<games::star_system_info>(entity).name;
+        std::ranges::transform(lower, lower.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lower == name)
+            system = entity;
+    }
+    if (system == entt::null)
+        return nullptr;
+    auto screen = game.run.game->make_cockpit(system);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    if (!cockpit)
+        return nullptr;
+    cockpit->come_out_of_drive();
+    game.run.session->screens().push(std::move(screen));
+    return cockpit;
+}
+
+/// The bodies of scenery of a fight, in the table's order.
+std::vector<const games::combat::wide::body*> scenery_of(const games::screens::combat_screen& c) {
+    std::vector<const games::combat::wide::body*> out;
+    const auto& world = wide_world_of(c);
+    for (int i = 0; i < world.count; ++i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 8)
+            out.push_back(&world.bodies[static_cast<std::size_t>(i)]);
+    return out;
+}
+
+/// The cosine of the angle between a body's place (fine units) and a direction.
+double cosine_between(const games::combat::wide::vec& at, const std::array<int, 3>& direction) {
+    const double a = std::sqrt(double(at.x) * at.x + double(at.y) * at.y + double(at.z) * at.z);
+    const double b =
+        std::sqrt(double(direction[0]) * direction[0] + double(direction[1]) * direction[1] +
+                  double(direction[2]) * direction[2]);
+    return (double(at.x) * direction[0] + double(at.y) * direction[1] +
+            double(at.z) * direction[2]) /
+           (a * b);
+}
+
+double units_away(const games::combat::wide::vec& at) {
+    return std::sqrt(double(at.x) * at.x + double(at.y) * at.y + double(at.z) * at.z) / 256.0;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, each_system_has_its_world_and_sun_placed_in_the_fights_space) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_bodies_space", bodies::space);
+    ASSERT_TRUE(game.begin());
+    for (const char* name : system_names) {
+        auto* const cockpit = open_cockpit(game, name);
+        ASSERT_NE(cockpit, nullptr) << name;
+        const auto bodies = scenery_of(*cockpit);
+        // The world, its still mesh where it has one (Shepherd's tails stay while the comet
+        // turns), and the sun last.
+        ASSERT_EQ(bodies.size(), std::string(name) == "shepherd" ? 3u : 2u) << name;
+        // (The pack's directions by the system's name: the contract's table of which one each
+        // system takes.)
+        const int picked = std::string(name) == "harbour"    ? 0
+                           : std::string(name) == "margin"   ? 3
+                           : std::string(name) == "lectern"  ? 0
+                           : std::string(name) == "anvil"    ? 5
+                           : std::string(name) == "slag"     ? 2
+                           : std::string(name) == "shepherd" ? 2
+                                                             : 4;
+        const auto listed = json_of("content/cockpit.json").at("scenery").at("directions");
+        const std::optional<std::array<int, 3>> direction =
+            std::array<int, 3>{listed.at(static_cast<std::size_t>(picked)).at(0).get<int>(),
+                               listed.at(static_cast<std::size_t>(picked)).at(1).get<int>(),
+                               listed.at(static_cast<std::size_t>(picked)).at(2).get<int>()};
+        const auto& world = *bodies[0];
+        EXPECT_NEAR(units_away(world.at), 25000.0, 2.0) << name;
+        EXPECT_EQ(world.radius, 5000) << name;
+        EXPECT_NEAR(cosine_between(world.at, *direction), 1.0, 1e-6) << name;
+        // The sun is 1,000,000 units off on its lit side, of the radius that looks as large as its
+        // disc does at the world's distance.
+        const auto& sun = *bodies.back();
+        EXPECT_NEAR(units_away(sun.at), 1000000.0, 4.0) << name;
+        EXPECT_EQ(sun.radius, 68000) << name;
+        const auto toward = games::screens::sun_direction(*direction, {-1, 0},
+                                                          std::string(name) == "anvil" ? 21 : 25);
+        EXPECT_NEAR(cosine_between(sun.at, toward), 1.0, 1e-6) << name;
+        EXPECT_EQ(world.kind, 1) << name;
+        EXPECT_EQ(sun.kind, 1) << name;
+        EXPECT_EQ(bodies.size() == 3u ? bodies[1]->kind : 0, 0) << "the tails are not solid";
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit, a_pack_whose_rules_allow_no_scenery_places_none) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_bodies_forbidden", bodies::forbidden);
+    ASSERT_TRUE(game.begin());
+    // (The pack's rules, as a pack that gives no number for scenery has them.)
+    const_cast<games::hooks::game_data&>(game.run.host->data()).fight_world.scenery_bodies = 0;
+    for (const char* name : {"harbour", "shepherd"}) {
+        auto* const cockpit = open_cockpit(game, name);
+        ASSERT_NE(cockpit, nullptr) << name;
+        EXPECT_TRUE(scenery_of(*cockpit).empty()) << name;
+        game.run.session->screens().pop();
     }
 }

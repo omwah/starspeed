@@ -31,6 +31,12 @@ model_axes axes_of_model(const std::array<int, 3>& towards, const std::array<int
 /// that what faces the ship goes to the ship's right.
 model_axes turned_about_y(const model_axes& axes, int sine, int cosine);
 
+/// The attitude (Q30, as the wide world keeps it: rows the world's x, y and z, columns the body's
+/// right, nose and up) of a body of the fight's space that shows a mesh whose axes (as glTF has
+/// them: +y up, +z the nose, +x the left) are `axes` in the world: right is -x, the nose +z, up +y.
+/// Made a rotation again by the wide maths.
+std::array<std::int32_t, 9> body_facing(const model_axes& axes);
+
 /// The orientation (Q15) to give a mesh made by `make_mesh_model` and drawn straight ahead of a
 /// level camera so that it shows `axes` of the world as the ship whose camera is `camera` sees
 /// them.

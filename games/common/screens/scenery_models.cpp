@@ -1,5 +1,6 @@
 #include "games/common/screens/scenery_models.h"
 
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
 
 #include <algorithm>
@@ -120,6 +121,19 @@ space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& cam
             out[i][c] = q15(sign * seen[c]);
     }
     return out;
+}
+
+std::array<std::int32_t, 9> body_facing(const model_axes& axes) {
+    const auto q30 = [](double v) {
+        return static_cast<std::int32_t>(std::lround(std::clamp(v, -1.0, 1.0) * 1073741824.0));
+    };
+    combat::wide::mat m{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        m[3 * i] = q30(-axes[0][i]);
+        m[3 * i + 1] = q30(axes[2][i]);
+        m[3 * i + 2] = q30(axes[1][i]);
+    }
+    return combat::wide::orthonormal(m);
 }
 
 std::int64_t scenery_mesh_distance(int radius_units, int radius, int focal) {

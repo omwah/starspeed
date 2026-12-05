@@ -182,6 +182,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         setup.empty =
             assets_.empty; // (an empty cockpit has nothing hostile: the drive works in it)
         sim_->begin(setup, assets_.species.get());
+        place_scenery_bodies();
     }
     if (sim_->status().fade_stretch == 64 && assets_.cloak_palette) {
         assets_.enemy_palette = *assets_.cloak_palette;
@@ -444,6 +445,32 @@ void combat_screen::recharge_weapons(int ticks) {
     if (const auto beat = sim_->status().beat; beat != 0xFFFF && (beat & 7) == 0)
         for (auto& heat : turret_heat_)
             heat = std::min(heat + 1, 3);
+}
+
+// The bodies of the system the fight is in, put in the fight's space (the pack's scenery_bodies
+// must allow them all; else none is placed and the discs are drawn). Not while the spindrive runs.
+void combat_screen::place_scenery_bodies() {
+    const auto& set = assets_.scenery_bodies;
+    auto* const fight = sim_->wide();
+    if (!fight || set.items.empty() || assets_.drive_frames > 0 ||
+        assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()))
+        return;
+    auto& world = fight->world_ref();
+    for (const auto& item : set.items) {
+        combat::wide::scenery_spec spec;
+        spec.at = {item.at[0], item.at[1], item.at[2]};
+        spec.radius = item.radius;
+        spec.model = static_cast<std::uint16_t>(item.mesh);
+        for (std::size_t i = 0; i < 9; ++i)
+            spec.facing[i] = item.facing[i];
+        if (item.turn_seconds > 0)
+            spec.turn = static_cast<combat::wide::angle>(
+                (std::int64_t{1} << 32) /
+                (std::int64_t{item.turn_seconds} * std::max<int>(1, timing.rate)));
+        spec.solid = item.solid;
+        scenery_index_.push_back(world.add_scenery(spec));
+    }
+    bodies_in_space_ = std::ranges::none_of(scenery_index_, [](int n) { return n < 0; });
 }
 
 void combat_screen::come_out_of_drive() {

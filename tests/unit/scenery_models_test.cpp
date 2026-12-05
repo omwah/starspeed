@@ -454,3 +454,51 @@ TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fi
     fails(R"({"set": "b", "places": {"a": {"model": "m", "turned": 65536}}})",
           "'turned': must be a whole number from 0 to 65535");
 }
+
+TEST(scenery_models, the_pack_file_reads_the_bodies_in_space_and_refuses_what_does_not_fit) {
+    const auto with = [](const std::string& bodies, const std::string& extra = "") {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "world": {"body_radius": 5000},
+                "sun": {"folder": "t", "body_radius": 1700, "offset_degrees": 25},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}}, "bodies": )" +
+                bodies + extra + "}}",
+            "content/cockpit.json");
+    };
+    const auto read = with(R"({"world_distance": 25000, "sun_distance": 1000000})");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->scenery.bodies.present);
+    EXPECT_EQ(read->scenery.bodies.world_distance, 25000);
+    EXPECT_EQ(read->scenery.bodies.sun_distance, 1000000);
+    const auto none =
+        supply::read_cockpit_content_json(R"({"scenery": {"folder": "s"}})", "c.json");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->scenery.bodies.present);
+
+    const auto fails = [&](const std::string& bodies, const std::string& expect) {
+        const auto r = with(bodies);
+        ASSERT_FALSE(r) << bodies;
+        EXPECT_NE(r.error().message.find(expect), std::string::npos) << r.error().message;
+        EXPECT_NE(r.error().message.find("content/cockpit.json"), std::string::npos);
+    };
+    fails(R"({"sun_distance": 9})", "'scenery' 'bodies': 'world_distance' is needed");
+    fails(R"({"world_distance": 9})", "'scenery' 'bodies': 'sun_distance' is needed");
+    fails(R"({"world_distance": 0, "sun_distance": 9})", "'world_distance'");
+    fails(R"({"world_distance": 9, "sun_distance": 4000001})", "'sun_distance'");
+    fails(R"({"world_distance": 9, "sun_distance": 8})", "'sun_distance'");
+    fails(R"({"world_distance": 9, "sun_distance": 10, "x": 1})", "'scenery' 'bodies'");
+    // A sun that would be too large to keep ships out of.
+    fails(R"({"world_distance": 1, "sun_distance": 4000000})", "sun larger");
+    // Without models there is nothing to draw.
+    const auto bare = supply::read_cockpit_content_json(
+        R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+            "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                          "departure": 90000},
+            "bodies": {"world_distance": 9, "sun_distance": 10}}})",
+        "content/cockpit.json");
+    ASSERT_FALSE(bare);
+    EXPECT_NE(bare.error().message.find("needs 'models'"), std::string::npos)
+        << bare.error().message;
+}

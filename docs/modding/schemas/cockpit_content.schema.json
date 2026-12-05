@@ -126,6 +126,16 @@
               }
             }
           }
+        },
+        "bodies": {
+          "description": "The bodies as bodies of the fight's own space (the pack's rules/fight_world.json must allow them with scenery_bodies; needs models, directions and distances): the world stands world_distance units from where the ship comes in, in its direction, of its body_radius; the sun stands sun_distance units away in its direction, of its body_radius in the ratio of the two distances. Ships can fly toward them and round them; they are solid keep-out spheres.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["world_distance", "sun_distance"],
+          "properties": {
+            "world_distance": {"type": "integer", "minimum": 1, "maximum": 4000000},
+            "sun_distance": {"type": "integer", "minimum": 1, "maximum": 4000000}
+          }
         }
       }
     }

@@ -789,6 +789,26 @@ public:
             bool lit_from_eye = true;
             int world_turn_seconds = 0, sun_turn_seconds = 0, turned = 0;
         } scenery_meshes;
+        /// The bodies of a system as bodies of the fight's space, in the order they are placed
+        /// (the world, its still mesh, the sun): each by its mesh in the set `set`, its size in
+        /// whole units, its place in fine units from where the ship starts, its attitude (Q30,
+        /// rows the world's axes, columns right, nose, up), how long a turn takes (0: none),
+        /// whether ships are kept out of it, and the way its light comes from (world axes, used
+        /// unless `eye_lit`). `list_radius` is the mesh's radius in model units. The fight must
+        /// allow them (`scenery_bodies`) or they are not placed.
+        struct scenery_bodies_look {
+            struct item {
+                int mesh = 0, list_radius = 100;
+                std::int32_t radius = 0;
+                std::array<std::int32_t, 3> at{};
+                std::array<std::int32_t, 9> facing{};
+                int turn_seconds = 0;
+                bool solid = true, eye_lit = true;
+                std::array<double, 3> light{0, 0, 1};
+            };
+            std::string set;
+            std::vector<item> items;
+        } scenery_bodies;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1291,6 +1311,11 @@ private:
     /// Whether the layer holds the far-off bodies drawn as meshes this frame: the ships' pass
     /// goes over them and does not start the layer afresh.
     bool scenery_on_layer_ = false;
+    /// The index in the fight of each of `assets_.scenery_bodies.items` (-1: not placed), and
+    /// whether they are in the fight at all (then the discs and stage-one meshes are not drawn).
+    std::vector<int> scenery_index_;
+    bool bodies_in_space_ = false;
+    void place_scenery_bodies();
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together

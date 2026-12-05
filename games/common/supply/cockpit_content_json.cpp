@@ -312,6 +312,42 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
+/// The bodies as bodies of the fight's space: `world_distance` and `sun_distance` (both needed, in
+/// whole units, the sun's at least the world's). It needs the models, distances and directions
+/// that place the bodies, a world radius a keep-out sphere can have, and a sun that stays so.
+bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
+    const auto* b = list_at(v, "bodies");
+    if (!b)
+        return true;
+    const std::string top = "'scenery' 'bodies'";
+    if (!r.keys(*b, {"world_distance", "sun_distance"}, top))
+        return false;
+    auto& s = out.scenery;
+    long long n = 0;
+    for (const auto& [key, to] : {std::pair{"world_distance", &s.bodies.world_distance},
+                                  std::pair{"sun_distance", &s.bodies.sun_distance}}) {
+        const auto* a = list_at(*b, key);
+        if (!a)
+            return r.fail(top, std::string("'") + key + "' is needed");
+        if (!r.whole(*a, 1, 4000000, n, top + " '" + key + "'"))
+            return false;
+        *to = static_cast<int>(n);
+    }
+    if (s.bodies.sun_distance < s.bodies.world_distance)
+        return r.fail(top + " 'sun_distance'", "must be at least 'world_distance'");
+    if (!s.models.present)
+        return r.fail(top, "needs 'models'");
+    if (s.directions.empty() || s.view.body_radius <= 0)
+        return r.fail(top, "needs 'directions' and 'distances'");
+    if (s.view.body_radius > 8388607)
+        return r.fail(top, "needs a world 'body_radius' of at most 8388607");
+    if (s.sun.present &&
+        s.sun.body_radius * s.bodies.sun_distance / s.bodies.world_distance > 8388607)
+        return r.fail(top, "makes the sun larger than 8388607 units across its radius");
+    s.bodies.present = true;
+    return true;
+}
+
 bool read_stars(reader& r, const json& v, cockpit_content& out) {
     if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
         return false;
@@ -422,7 +458,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     if (const auto* v = list_at(in, "scenery")) {
         if (!r.keys(*v,
                     {"folder", "radius", "dx", "dy", "directions", "distances", "fade", "world",
-                     "sun", "models"},
+                     "sun", "models", "bodies"},
                     "'scenery'"))
             return done();
         const auto* folder = list_at(*v, "folder");
@@ -448,7 +484,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
         if (out.scenery.radius == 0)
             out.scenery.radius = 64;
         if (!read_scenery_world(r, *v, out) || !read_scenery_pair(r, *v, out) ||
-            !read_scenery_models(r, *v, out))
+            !read_scenery_models(r, *v, out) || !read_scenery_bodies(r, *v, out))
             return done();
     }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))
