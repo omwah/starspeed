@@ -779,13 +779,16 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
 // projected through the ship's attitude as the stars are (and left out when it is behind the ship);
 // with distances its size follows its distance, which shrinks on the way in and grows on the way
 // out, with the drive's rush drawn too; with a fade it opens and closes as a dither.
-void combat_screen::draw_scenery() {
+void combat_screen::draw_scenery(const flight::attitude& look, int left, int top, int w_across,
+                                 int h_down, int focal) {
     const auto& v = assets_.scenery_view;
     const bool sized = v.distance > 0 && v.body_radius > 0;
     if (!assets_.scenery || (!sized && (assets_.scenery_radius <= 0 || drive_left_ > 0)))
         return;
-    const auto& l = assets_.layout;
-    const auto& w = l.window;
+    // (The view it is drawn for: the cockpit's window, or the whole of a flown craft's view.)
+    const struct {
+        int x, y, w, h;
+    } w{left, top, w_across, h_down};
     int radius = 0, fade = cockpit_compositor::fade_full;
     if (!sized) {
         const int grown = coming_in_ > 0 ? coming_in_frames - coming_in_ : coming_in_frames;
@@ -807,7 +810,7 @@ void combat_screen::draw_scenery() {
                 fade = cockpit_compositor::fade_full * left / assets_.drive_frames;
         }
         // (No nearer disc covers more than the window, and none is less than a speck.)
-        const std::int64_t apparent = v.body_radius * l.focal / std::max<std::int64_t>(1, distance);
+        const std::int64_t apparent = v.body_radius * focal / std::max<std::int64_t>(1, distance);
         radius = static_cast<int>(
             std::clamp<std::int64_t>(apparent, 2, std::max(2, std::min(w.w, w.h) / 2)));
     }
@@ -823,15 +826,14 @@ void combat_screen::draw_scenery() {
         };
         flight::matrix camera;
         if (sim_->wide())
-            camera = sim_->wide()->projection(0);
+            camera = sim_->wide()->projection(&look == &missile_attitude_ ? sim_->viewpoint() : 0);
         else {
             const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
-            camera = flight::matrix_from_angles(*assets_.math, attitude_.heading,
-                                                neg(attitude_.pitch), neg(attitude_.roll));
+            camera = flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch),
+                                                neg(look.roll));
         }
-        const auto at =
-            flight::project_point_wide(camera, part(v.direction[0]), part(v.direction[1]),
-                                       part(v.direction[2]), 0, 0, l.focal);
+        const auto at = flight::project_point_wide(
+            camera, part(v.direction[0]), part(v.direction[1]), part(v.direction[2]), 0, 0, focal);
         if (!at.in_front)
             return;
         x = (w.w - 1) / 2 + at.x, y = (w.h - 1) / 2 + at.y;
@@ -1884,6 +1886,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
             if (layers)
                 draw_sky(missile_attitude_, missile_dust_, 0, 0, across, view_h, focal);
         }
+        draw_scenery(missile_attitude_, 0, 0, across, view_h, focal);
         const space3d::view_window whole{
             0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal_across(across)};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
@@ -2132,7 +2135,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             if (l.dust.count > 0)
                 draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
         }
-        draw_scenery();
+        draw_scenery(attitude_, w.x, w.y, w.w, w.h, l.focal);
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the

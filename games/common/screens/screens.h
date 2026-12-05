@@ -1094,9 +1094,12 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
-    /// Draws the system's far-off body (`assets_.scenery`) in the view: where, how large and how
-    /// faded the assets and the ship's state say.
-    void draw_scenery();
+    /// Draws the system's far-off body (`assets_.scenery`) in the view `left`, `top`, `w_across`,
+    /// `h_down` as seen from `look` through a picture plane `focal` away (the ship's attitude in
+    /// the cockpit, the craft's in its own view): where, how large and how faded the assets and
+    /// the ship's state say. It is drawn in that view only.
+    void draw_scenery(const flight::attitude& look, int left, int top, int w_across, int h_down,
+                      int focal);
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).

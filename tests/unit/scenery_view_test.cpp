@@ -43,6 +43,11 @@ public:
     void think_wide(combat::wide::wide_world&, int, const combat::senses&) const override {}
 };
 
+/// The three kinds of craft: the first flies straight (a kamikaze), the third is a fighter.
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90, 0x01, 100, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 100, 100, 200, 0};
+}
+
 /// A picture of one colour all over.
 std::shared_ptr<content::image> solid_body() {
     auto image = std::make_shared<content::image>();
@@ -64,6 +69,9 @@ public:
             if (wide)
                 a.world_numbers.world = combat::fight_world::kind::wide;
             a.drive_frames = drive_frames;
+            // (A kamikaze that flies straight, and the craft to fly, for the views that are flown.)
+            a.weapons = std::make_shared<combat::weapon_stats>(weapon_table());
+            a.on_pod = [] {};
             if (with) {
                 a.scenery = solid_body();
                 a.scenery_radius = 30, a.scenery_dx = dx, a.scenery_dy = dy;
@@ -74,6 +82,8 @@ public:
         }
     }
     screens::combat_screen& body() { return *screen_[1]; }
+    /// Holds shift (or lets it go) in the frames that follow, for the keys that want it.
+    void hold_shift(bool down) { press("key:left_shift", down); }
 
     /// Runs one frame of both (with `key` held, if any) and gives the places the body is drawn.
     places_t frame(const char* key = nullptr) {
@@ -359,4 +369,168 @@ TEST(scenery_view, the_pack_file_reads_the_new_keys_and_refuses_what_does_not_fi
     fails(R"("distances": {"body_radius": 1, "resting": 9, "arrival": 9, "departure": 5})",
           "'scenery' 'distances' 'departure': must be at least 'resting'");
     fails(R"("fade": 1)", "'scenery' 'fade': must be true or false");
+}
+
+namespace {
+
+/// Launches a craft from the screens of `r` (with `key`) and runs a few frames, so that it is
+/// flown.
+void launch_craft(rig& r, const char* key) {
+    (void)r.frame(key);
+    for (int i = 0; i < 3; ++i)
+        (void)r.frame();
+}
+
+} // namespace
+
+// The views that are flown: the craft the pilot flies from the moment it leaves, and the turret.
+
+TEST(scenery_view, a_flown_craft_sees_the_body_where_it_faces_and_it_follows_the_craft) {
+    const auto& l = screens::original_cockpit_layout();
+    for (const bool wide : {false, true}) {
+        rig flown(looking(0, 1, 0), wide);
+        launch_craft(flown, "key:k");
+        ASSERT_GT(flown.body().sim().viewpoint(), 1) << wide;
+        const auto ahead = flown.frame();
+        ASSERT_GT(ahead.size(), 100u) << wide;
+        // (Straight ahead of the craft: the middle of its view, which is the whole width and the
+        // top rows.)
+        EXPECT_NEAR(middle(ahead).first, (l.space.width - 1) / 2.0, 3) << wide;
+        EXPECT_NEAR(middle(ahead).second, (l.missile.view_h - 1) / 2.0, 3) << wide;
+        // Turned the one way and the other the body goes to opposite sides.
+        double shift[2] = {0, 0};
+        for (int way = 0; way < 2; ++way) {
+            rig turned(looking(1, 4, 0), wide);
+            launch_craft(turned, "key:k");
+            const auto before = turned.frame();
+            ASSERT_GT(before.size(), 100u) << wide;
+            for (int i = 0; i < 12; ++i)
+                (void)turned.frame(way ? "key:left" : "key:right");
+            const auto then = turned.frame();
+            ASSERT_FALSE(then.empty()) << wide << way;
+            shift[way] = middle(then).first - middle(before).first;
+        }
+        EXPECT_GT(std::abs(shift[0]), 5) << wide;
+        EXPECT_GT(std::abs(shift[1]), 5) << wide;
+        EXPECT_LT(shift[0] * shift[1], 0) << wide;
+        // A fighter is flown in the same way.
+        rig fighter(looking(0, 1, 0), wide);
+        launch_craft(fighter, "key:f");
+        ASSERT_GT(fighter.body().sim().viewpoint(), 1) << wide;
+        EXPECT_GT(fighter.frame().size(), 100u) << wide;
+    }
+}
+
+TEST(scenery_view, a_craft_that_looks_away_from_the_body_does_not_see_it) {
+    for (const bool wide : {false, true}) {
+        rig behind(looking(0, -1, 0), wide);
+        launch_craft(behind, "key:k");
+        ASSERT_GT(behind.body().sim().viewpoint(), 1) << wide;
+        EXPECT_TRUE(behind.frame().empty()) << wide;
+    }
+}
+
+TEST(scenery_view, the_body_is_drawn_in_the_flown_view_only_and_not_over_the_panel) {
+    const auto& l = screens::original_cockpit_layout();
+    auto v = looking(0, 1, 0);
+    v.body_radius = 100, v.distance = v.arrival = v.departure = 1; // (as large as it gets)
+    for (const bool wide : {false, true}) {
+        rig flown(v, wide);
+        launch_craft(flown, "key:k");
+        const auto places = flown.frame();
+        ASSERT_FALSE(places.empty()) << wide;
+        for (const auto& p : places) {
+            ASSERT_GE(p.first, 0) << wide;
+            ASSERT_LT(p.first, l.space.width) << wide;
+            ASSERT_GE(p.second, 0) << wide;
+            ASSERT_LT(p.second, l.missile.view_h) << wide;
+        }
+    }
+}
+
+TEST(scenery_view, the_flown_body_has_the_size_the_distance_gives) {
+    for (const bool wide : {false, true}) {
+        auto near = looking(0, 1, 0);
+        near.body_radius = 400, near.distance = near.arrival = near.departure = 8000;
+        auto far = near;
+        far.distance = far.arrival = far.departure = 16000;
+        rig a(near, wide), b(far, wide);
+        launch_craft(a, "key:k");
+        launch_craft(b, "key:k");
+        const auto big = a.frame().size(), small = b.frame().size();
+        ASSERT_GT(big, 50u) << wide;
+        EXPECT_NEAR(static_cast<double>(small) / static_cast<double>(big), 0.25, 0.06) << wide;
+    }
+}
+
+TEST(scenery_view, the_turret_sees_the_body_over_the_whole_screen) {
+    const auto& l = screens::original_cockpit_layout();
+    for (const bool wide : {false, true}) {
+        rig turret(looking(0, 1, 0), wide);
+        (void)turret.frame("key:space");
+        for (int i = 0; i < 3; ++i)
+            (void)turret.frame();
+        ASSERT_EQ(turret.body().sim().viewpoint(), 1) << wide;
+        const auto places = turret.frame();
+        ASSERT_GT(places.size(), 100u) << wide;
+        EXPECT_NEAR(middle(places).first, (l.space.width - 1) / 2.0, 3) << wide;
+        // (The middle of the whole screen, not of the missile's top rows.)
+        EXPECT_NEAR(middle(places).second, (l.space.height - 1) / 2.0, 3) << wide;
+        rig behind(looking(0, -1, 0), wide);
+        (void)behind.frame("key:space");
+        for (int i = 0; i < 3; ++i)
+            (void)behind.frame();
+        EXPECT_TRUE(behind.frame().empty()) << wide;
+    }
+}
+
+TEST(scenery_view, the_escape_pod_that_makes_for_home_sees_only_stars) {
+    rig pod(looking(0, 1, 0), true);
+    pod.hold_shift(true);
+    (void)pod.frame("key:escape");
+    pod.hold_shift(false);
+    ASSERT_GT(pod.body().sim().viewpoint(), 1);
+    // (While it waits to go the pod is flown like any craft.)
+    EXPECT_GT(pod.frame().size(), 100u);
+    bool seen_leaving = false;
+    for (int i = 0; i < 2000 && !seen_leaving; ++i)
+        seen_leaving = pod.frame().empty();
+    EXPECT_TRUE(seen_leaving);
+    for (int i = 0; i < 20; ++i)
+        EXPECT_TRUE(pod.frame().empty()) << i;
+}
+
+TEST(scenery_view, a_flown_view_without_a_body_picture_draws_nothing_of_one) {
+    // (No picture of a body, as in the original games: whatever the view says of it, the frame is
+    // the same.)
+    std::vector<std::uint8_t> shown[2];
+    for (int with = 0; with < 2; ++with) {
+        auto a = test::cockpit_assets(screens::original_cockpit_layout());
+        a.approach = true;
+        a.species = std::make_shared<wide_empty>();
+        a.weapons = std::make_shared<combat::weapon_stats>(weapon_table());
+        if (with)
+            a.scenery_view = looking(0, 1, 0), a.scenery_radius = 30;
+        screens::combat_screen screen(std::move(a), core::shared_rng(5));
+        content::font font = test::block_font();
+        ui::theme theme;
+        input::bindings bindings = ui::default_bindings();
+        input::input_state input{bindings};
+        render::indexed_renderer r{screens::original_cockpit_layout().space};
+        ui::screen_context ctx{r, input, font, theme};
+        input::input_event e;
+        e.code = "key:k";
+        e.pressed = true;
+        input.handle(e);
+        for (int i = 0; i < 6; ++i) {
+            (void)screen.update(ctx);
+            input.end_tick();
+            e.pressed = false;
+            input.handle(e);
+        }
+        ASSERT_GT(screen.sim().viewpoint(), 1);
+        screen.draw(ctx);
+        shown[with] = r.snapshot().pixels;
+    }
+    EXPECT_EQ(shown[0], shown[1]);
 }
