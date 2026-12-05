@@ -92,6 +92,10 @@ def act(action, values, species):
         working = "have.working." + rest[0]
         if working in values:
             values[working] = max(0, values[working] - int(rest[1]))
+        # (And what can still be given, as the worst case: one fewer for each.)
+        giveable = "have.giveable." + rest[0]
+        if giveable in values:
+            values[giveable] = max(0, values[giveable] - int(rest[1]))
         if values[have] < 0:
             raise Trouble("%s takes more %s than the tug has" % (action, rest[0]))
     elif what == "ebb:gift" and len(rest) == 2:

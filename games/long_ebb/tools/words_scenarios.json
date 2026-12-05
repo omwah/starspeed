@@ -61,14 +61,21 @@
       "name": "cold, with a second compass to give",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 2,
-        "have.working.star_compass": 2
+        "have.working.star_compass": 2, "have.giveable.star_compass": 1
+      }
+    },
+    {
+      "name": "cold, with one compass that works and a spare in the hold",
+      "vars": {
+        "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 2,
+        "have.working.star_compass": 1, "have.giveable.star_compass": 1
       }
     },
     {
       "name": "cold, with one compass that the dial needs",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 1,
-        "have.working.star_compass": 1
+        "have.working.star_compass": 1, "have.giveable.star_compass": 0
       }
     },
     {"name": "cold, with nothing to give", "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 20}},

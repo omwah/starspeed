@@ -93,8 +93,10 @@ void keep_spares(hooks::campaign_view& view, int item) {
 }
 
 /// Makes afresh the variables of what the tug holds: `have.<item>` for every item (fitted and loose
-/// together), `have.working.<item>` for the fitted parts of it that work, `have.spares` for the
-/// loose parts of the ship's sockets, and the day.
+/// together), `have.working.<item>` for the fitted parts of it that work, `have.giveable.<item>`
+/// for how many of it can go (as `take_from_tug` takes them: the loose ones first, then fitted
+/// ones, of which any may be a working one) and leave one that works, `have.spares` for the loose
+/// parts of the ship's sockets, and the day.
 void fill_have(hooks::campaign_view& view, variable_map& vars) {
     const auto& items = *view.data().items;
     const auto* const ship = view.player_model().declared();
@@ -102,7 +104,10 @@ void fill_have(hooks::campaign_view& view, variable_map& vars) {
         if (items.is_tank(i))
             continue;
         vars["have." + items.at(i).id] = view.cargo().count(i) + fitted_of(ship, i);
-        vars["have.working." + items.at(i).id] = working_of(ship, i);
+        const auto working = working_of(ship, i);
+        vars["have.working." + items.at(i).id] = working;
+        vars["have.giveable." + items.at(i).id] =
+            working >= 1 ? std::max(view.cargo().count(i), 0) + working - 1 : 0;
     }
     std::int64_t spares = 0;
     if (ship && ship->layout)

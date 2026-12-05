@@ -102,7 +102,7 @@
       "list": [
         {
           "text": 13,
-          "when": [{"var": "have.working.star_compass", "op": ">=", "value": 2}],
+          "when": [{"var": "have.giveable.star_compass", "op": ">=", "value": 1}],
           "target": "hub",
           "effects": [{"var": "species.2.standing", "add": -6}],
           "actions": ["ebb:give:star_compass:1"]

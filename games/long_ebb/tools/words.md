@@ -66,7 +66,8 @@ never write it), `species.<n>.met` (read only).
 What the tug has, set by the game's code as a talk opens and after each of its actions (read only in the graphs):
 `have.<item>` for the items `tide_chart`, `keel_weld`, `wake_line`, `ballast_ice`, `berth_chit`, `plating` and
 `star_compass` (the fitted ones and the spares together), `have.working.<item>` for the same (only the fitted parts that
-work, as the console's dials count them), and `have.spares`, the count of all spare parts. Item names
+work, as the console's dials count them), `have.giveable.<item>` (how many of it can be given and still leave one that
+works: the loose ones and the working ones but one; 0 where none works), and `have.spares`, the count of all spare parts. Item names
 are those of `words/screens.json` `names.items`, which are also the icon names of the trade sheet.
 
 Set by the game's code (the graphs only read them):

@@ -206,6 +206,8 @@ def check_variable_names(name, variables, items, derived):
         elif v.startswith("have."):
             if v.startswith("have.working."):
                 item = v[len("have.working."):]
+            elif v.startswith("have.giveable."):
+                item = v[len("have.giveable."):]
             else:
                 item = v[5:]
             if item not in items and v != "have.spares":

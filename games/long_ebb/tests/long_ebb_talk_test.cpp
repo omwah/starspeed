@@ -828,14 +828,16 @@ TEST(long_ebb_talk, the_script_counts_the_wagers_the_sesh_talk_tells_it_of) {
 // ---------------------------------------------------------------- a compass given away
 
 TEST(long_ebb_talk,
-     the_vellids_line_that_gives_a_compass_is_offered_only_with_a_second_one_that_works) {
+     the_vellids_line_that_gives_a_compass_is_offered_only_where_the_dial_keeps_one_that_works) {
     // The Vellid who have grown cold (a standing of 18 or more) start at their state "cold", whose
-    // one line gives a compass away.
+    // one line gives a compass away. The line reads what the game's code counts as giveable: the
+    // loose compasses and the working ones but one, and none where none works.
     const auto vellid = read_talk("vellid");
-    const auto offered = [&](std::int64_t working, std::int64_t held) {
+    const auto offered = [&](std::int64_t working, std::int64_t loose, std::int64_t broken = 0) {
         vars_map vars{{"species.2.standing", 20},
-                      {"have.star_compass", held},
-                      {"have.working.star_compass", working}};
+                      {"have.star_compass", working + loose + broken},
+                      {"have.working.star_compass", working},
+                      {"have.giveable.star_compass", working >= 1 ? loose + working - 1 : 0}};
         games::dialog::conversation_runner runner(vellid.graph, vars,
                                                   [](const std::string&, vars_map&) {});
         EXPECT_NE(runner.current(), nullptr);
@@ -843,11 +845,12 @@ TEST(long_ebb_talk,
         return runner.lines().size();
     };
     EXPECT_EQ(offered(0, 0), 0u) << "no compass at all";
-    EXPECT_EQ(offered(1, 1), 0u) << "the one that works is the dial's: it stays";
-    EXPECT_EQ(offered(1, 2), 0u) << "a second that is broken does not count for the dial";
+    EXPECT_EQ(offered(1, 0), 0u) << "the one that works is the dial's: it stays";
+    EXPECT_EQ(offered(1, 0, 1), 0u) << "a second that is broken does not count for the dial";
     EXPECT_EQ(offered(0, 3), 0u) << "none works: the line is no help to a dark dial";
-    EXPECT_EQ(offered(2, 2), 1u) << "two work: one may go and the dial keeps one";
-    EXPECT_EQ(offered(4, 5), 1u);
+    EXPECT_EQ(offered(1, 1), 1u) << "a loose one may go and the fitted one that works stays";
+    EXPECT_EQ(offered(2, 0), 1u) << "two work: one may go and the dial keeps one";
+    EXPECT_EQ(offered(4, 1), 1u);
 }
 
 TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
@@ -877,10 +880,12 @@ TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
     ship->bays[4][static_cast<std::size_t>(first)].working = false;
     EXPECT_EQ(count(), 1);
     EXPECT_EQ(vars["have.star_compass"], 2);
-    // One loose in the hold is not the dial's either.
+    EXPECT_EQ(vars["have.giveable.star_compass"], 0) << "the one that works must stay";
+    // One loose in the hold is not the dial's either, but it can be given.
     view.cargo().add(compass, 1);
     EXPECT_EQ(count(), 1);
     EXPECT_EQ(vars["have.star_compass"], 3);
+    EXPECT_EQ(vars["have.giveable.star_compass"], 1);
     // A hit takes a part out of its socket: it is gone from both counts.
     ship->bays[4][static_cast<std::size_t>(first)].part = -1;
     ship->bays[4][static_cast<std::size_t>(first)].hit = true;
