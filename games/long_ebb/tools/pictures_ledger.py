@@ -65,6 +65,15 @@ def entries():
                                         "shepherd": ["tools/sesh.py", "tools/orrow.py"],
                                         "bridge": ["tools/warden.py"]}[terrain]
                 out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+    # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
+    # round the thing the speaker's own file stands before it)
+    for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),
+                          ("sesh", ["tools/sesh.py", "tools/orrow.py"])):
+        scene = people + "_ship"
+        for ext in ("png", "json"):
+            out.append(("scenes/%s.%s" % (scene, ext), "tools/pictures.py",
+                        "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
+                        ROOM_INPUTS + ["tools/cabins.py"] + files, sum(scene.encode())))
     for n in ("body.json", "talk.json", "closing.json", "body_small.png", "body_large.png", "talk_vellid.png", "talk_orrow.png",
               "talk_sesh.png", "talk_warden.png", "closing_text.png", "closing_title.png"):
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))

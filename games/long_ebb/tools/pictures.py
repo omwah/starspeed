@@ -4,7 +4,8 @@
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
 chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
-and ending_fair.json, <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
+and ending_fair.json, <game dir>/scenes/<terrain>.png, <speaker>.png and their .json, <game dir>/scenes/<people>_ship.png
+and .json (the three ships from inside: terrains with no speaker of their own). Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
 the hornet's views are checked to be clear of the room and then made clear, their moving pieces
 are drawn where places.py says they are cut from, and a terrain's
@@ -20,6 +21,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
+import cabins
 import chart_table
 import ending_places as E
 import font
@@ -269,9 +271,9 @@ SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), loop=vellid.LOOP, ticks=ve
 ACROSS = 4
 
 
-def terrain(src, game, name):
-    speaker, spoken, species, system = TERRAINS[name]
-    how = SPEAKERS[speaker]
+def backdrop(src, game, name, how, system=None):
+    """A terrain's picture and its record: the render on the palette, its glowing parts written in
+    the two cycled runs. `system` is the place it is of (a ship's has none)."""
     rgba = load(src, name)
     idx = Q.quantise(bloom(rgba[..., :3], *how["bloom"]) if how["bloom"] else rgba[..., :3], dither=0.03, p=P)
     sh = load(src, name + ".shimmer")
@@ -282,12 +284,26 @@ def terrain(src, game, name):
     idx[covered & warm] = (first_w + step)[covered & warm]
     idx[covered & ~warm] = (first_c + step)[covered & ~warm]
     Q.write_indexed(os.path.join(game, "scenes", name + ".png"), idx, P, clear=False)
+    record = {"kind": "terrain", "picture": name + ".png", "system": system, "space": [1920, 1080],
+              "at": [0, 0], "size": [1920, 680],
+              "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]}
+    if system is None:
+        del record["system"]
     with open(os.path.join(game, "scenes", name + ".json"), "w") as f:
-        json.dump({"kind": "terrain", "picture": name + ".png", "system": system, "space": [1920, 1080],
-                   "at": [0, 0], "size": [1920, 680],
-                   "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]},
-                  f, indent=1)
+        json.dump(record, f, indent=1)
         f.write("\n")
+
+
+def ship(src, game, name):
+    """A speaker's own ship from inside (cabins.py): a terrain for the speaker its people has, made
+    as that speaker's hall is, so that the speaker lies on it as it does on the hall."""
+    backdrop(src, game, name, SPEAKERS[cabins.SHIPS[name]])
+
+
+def terrain(src, game, name):
+    speaker, spoken, species, system = TERRAINS[name]
+    how = SPEAKERS[speaker]
+    backdrop(src, game, name, how, system)
     # the speaker: its frames, in rows of ``across`` (the Warden's turn is its own)
     fx, fy, fw, fh = (v * 2 for v in places.TALK["figure"])
     count, across = how["frames"], how.get("across", ACROSS)
@@ -360,6 +376,8 @@ MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_
           "chart_table": chart_table.picture}
 for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
+for _c in cabins.SHIPS:
+    MAKERS[_c] = (lambda src, game, c=_c: ship(src, game, c))
 for _s in SYSTEMS:
     MAKERS["system_" + _s] = (lambda src, game, s=_s: system(src, game, s))
 

@@ -3,7 +3,7 @@
     preview_pictures.py <game dir> <out dir>
 
 Writes into <out dir>: a copy of every picture and scene as it ships; contact_pictures.png,
-contact_scenes.png, contact_sheets.png and contact_systems.png (the system page's seven places); mock-ups of the screens with placeholder words
+contact_scenes.png, contact_ships.png (each people aboard its ship beside the same people in its hall), contact_sheets.png and contact_systems.png (the system page's seven places); mock-ups of the screens with placeholder words
 (screen_*.png, 1920 x 1080, and contact_screens.png); and a specimen of each font at 2x.
 Needs numpy and Pillow.
 """
@@ -282,6 +282,19 @@ def main():
             both[680:, k * 640:(k + 1) * 640] = s[y:y + h, x:x + w]
         pieces.append(rgb(both))
     tile(pieces, 2, (1280, 660)).save(os.path.join(out, "contact_scenes.png"))
+    # the three peoples met on a journey: aboard its ship (left) and in its hall (right), each
+    # with the speaker's first frame where the conversation puts it
+    pieces = []
+    for hall, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh")):
+        with open(os.path.join(game, "scenes", speaker + ".json")) as f:
+            sj = json.load(f)
+        fx, fy, fw, fh = sj["frames"][0]
+        figure = read(game, "scenes/%s.png" % speaker)[fy:fy + fh, fx:fx + fw]
+        for terrain in (speaker + "_ship", hall):
+            t = read(game, "scenes/%s.png" % terrain).copy()
+            over(t, figure, sj["at"][0], sj["at"][1])
+            pieces.append(rgb(t))
+    tile(pieces, 2, (1920, 680)).save(os.path.join(out, "contact_ships.png"))
     sheets = ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet")
     pieces = []
     for n in sheets:

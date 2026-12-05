@@ -303,6 +303,43 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
     }
 }
 
+// The three peoples met on a journey each have a second terrain, their own ship from inside,
+// staged for a hail in open space. It must serve the speaker as the hall does: the engine reads
+// it, it is the hall's size with the hall's place and turned colours, the speaker's frames lie
+// on it, nothing in it is clear, and it is a picture of its own.
+TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_second_terrain) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto load = [](const std::string& file) -> core::result<content::image> {
+        const auto bytes = text_of("scenes/" + file);
+        return formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    };
+    std::set<std::vector<std::uint8_t>> pictures;
+    for (const std::string people : {"vellid", "orrow", "sesh"}) {
+        const auto scene = json_of("scenes/" + people + ".json");
+        const std::string hall_file = "scenes/" + std::string(scene.at("terrain")) + ".json";
+        const std::string ship_file = "scenes/" + people + "_ship.json";
+        const auto hall = games::supply::read_terrain_scene(text_of(hall_file), hall_file, load);
+        ASSERT_TRUE(hall) << hall.error().message;
+        const auto ship = games::supply::read_terrain_scene(text_of(ship_file), ship_file, load);
+        ASSERT_TRUE(ship) << ship.error().message;
+        EXPECT_EQ(ship->width, hall->width) << people;
+        EXPECT_EQ(ship->height, hall->height) << people;
+        const auto hall_record = json_of(hall_file), ship_record = json_of(ship_file);
+        for (const char* key : {"space", "at", "size", "turns"})
+            EXPECT_EQ(ship_record.at(key), hall_record.at(key)) << people << " " << key;
+        EXPECT_EQ(ship_record.at("picture"), people + "_ship.png");
+        EXPECT_LE(scene.at("at")[0].get<int>() + scene.at("frame_size")[0].get<int>(), ship->width);
+        EXPECT_LE(scene.at("at")[1].get<int>() + scene.at("frame_size")[1].get<int>(),
+                  ship->height);
+        EXPECT_TRUE(std::ranges::none_of(ship->pixels, [](std::uint8_t p) { return p == 0; }))
+            << people << ": a terrain has no clear pixel";
+        EXPECT_NE(ship->pixels, hall->pixels) << people;
+        pictures.insert(ship->pixels);
+    }
+    EXPECT_EQ(pictures.size(), 3u) << "three ships, three pictures";
+}
+
 // Holds a speaker built as a whole figure in its hall to what such a figure owes: `count` frames
 // that are all different pictures, each inside the speaker's place over its terrain, filling a
 // good part of it without touching its top or sides, and none naming a colour the terrain turns.

@@ -586,6 +586,60 @@ sha256 = "cb4f2c8d60b93e5cd460becf40cbf71a9e1b3c2938dbddb5e048f40ec7945d46"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scenes/vellid_ship.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- vellid_ship tools/build && python3 tools/pictures.py tools/build . vellid_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/vellid.py", "tools/orrow.py"]
+seed = 1171
+sha256 = "90c1b8681e764216da7ab971650e835b9a51b007821855f2db573e57e722da4a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/vellid_ship.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- vellid_ship tools/build && python3 tools/pictures.py tools/build . vellid_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/vellid.py", "tools/orrow.py"]
+seed = 1171
+sha256 = "9bf2312a0efb6b314fa5cc96d6d751386b0c0da5d80bca841cd91fb51434b25f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow_ship.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- orrow_ship tools/build && python3 tools/pictures.py tools/build . orrow_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/orrow.py"]
+seed = 1100
+sha256 = "020c1507438cd0af343171bf2b152d19eb3b319da79fd0f86f96b8a2812a7ead"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow_ship.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- orrow_ship tools/build && python3 tools/pictures.py tools/build . orrow_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/orrow.py"]
+seed = 1100
+sha256 = "941b00f95be4a8e218b9849040eb38eaa332261c744e2aa5a364c73802c7f444"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh_ship.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- sesh_ship tools/build && python3 tools/pictures.py tools/build . sesh_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/sesh.py", "tools/orrow.py"]
+seed = 966
+sha256 = "a199574b6d8da5304f5142ba7ea850295292e8a33da12ff7bd79032414384c32"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh_ship.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- sesh_ship tools/build && python3 tools/pictures.py tools/build . sesh_ship"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/sesh.py", "tools/orrow.py"]
+seed = 966
+sha256 = "632ca313aa2cf5595dbe3e55a5aa2aa1e2931c78204a6f456d83e39ae349ca12"
+licence = "CC0-1.0"
+
+[[file]]
 path = "fonts/body.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"

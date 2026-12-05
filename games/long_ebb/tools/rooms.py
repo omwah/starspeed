@@ -171,6 +171,11 @@ try:
     SCENES.update(systems.SCENES)
 except ImportError:
     pass
+try:
+    import cabins  # the three peoples' ships from inside
+    SCENES.update(cabins.SCENES)
+except ImportError:
+    pass
 
 
 # The materials a flat render keeps black: the floors of the wells and the hull behind a view.

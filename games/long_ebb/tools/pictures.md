@@ -88,6 +88,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the world of the system, drawn as a disc (seven) |
 | `pictures/suns/<place>.png` | 114 x 114 | the cockpit's window: the sun of the system, for a second, smaller disc (seven; the game does not draw them yet) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
+| `scenes/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
 | `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
 | `scenes/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
@@ -393,6 +394,43 @@ cup, knucklebones, tokens, a shard of ice and a part) and the rider behind the d
   may name.
 - Nothing on the rider is of the two cycled runs, so it does not flicker when the lanterns' and the comet's colours
   turn.
+
+## The ships from inside (`tools/cabins.py`, `scenes/<people>_ship.png` and `.json`)
+
+No conversation is held in person: every one is a call from ship to ship, and the scene is what the translator screen
+shows of the caller's end. That has two kinds of backdrop. Planet side, when a system's inhabitants call, it is the
+people's hall (`scenes/lectern`, `anvil`, `shepherd`), and trade happens only there. In ship, when the tug is hailed
+in open space between systems or by a ship in a meeting, it is the caller's ship, as seen on the translator screen:
+the speaker in its own cabin. The three peoples met on a journey each have one: `scenes/vellid_ship`,
+`scenes/orrow_ship`, `scenes/sesh_ship`. Nothing in them is the tug's or the player's: no place is shown that the
+player has gone to, and what stands in front is the speaker's own (its desk, its anvil, its drum).
+
+**They are staged for the in-ship hail: the game does not draw them yet.** No conversation names them
+(`dialog/conversations.json` gives each species one terrain, its hall), and nothing else reads them.
+
+Each is a second terrain for the speaker its people already has, and nothing but a terrain: 1920 x 680, opaque, on
+the shared palette, its lights written in the two cycled runs, with a record of kind `terrain` whose `space`, `at`,
+`size` and `turns` are the hall's (it has no `system`, being nowhere). The speaker's sheet, its place (`at` of
+`scenes/<speaker>.json`) and the layout are untouched, so the conversation's layout serves both. For the speaker to
+lie on it as it lies on its hall, `cabins.py` keeps what the frames were rendered against: the same eye, the same
+lamps on the speaker from the same sides, and the same thing standing before the speaker, built by the speaker's own
+file (`vellid.desk`, `orrow.anvil_block`, `sesh.drum`), since the frames are clear exactly where that thing hides the
+body. The speaker stands in the ship unseen while it is rendered, so its shadow is on the deck.
+
+What is in each is what the ship's model shows (`tools/ships.py`, `tools/models.md`), seen from inside, in the
+model's colours:
+
+| Scene | The ship | What is seen |
+|---|---|---|
+| `vellid_ship` | the kite, a folded-paper moth | the cabin in the body: dark ribs with folded paper between them in the body's alternating bands, pale veins along it, a planked deck with a runner; at the end a bulkhead with a round port ribbed like a lantern, the dust and stars through it and its cold light behind the keeper; the archive's red seal (the one on the sail) each side of the port; a courier's load in pigeonholes down both sides (scrolls end on, some sealed, books, slips), chart tubes and books on top; paper lanterns on cords, strings of sealed slips along the veins, an instrument of brass rings, a tub of rolled charts; the reading desk in front |
+| `orrow_ship` | the hammer, forged and eight-sided | the citadel on the head: upright sides of riveted plate that lean in to a flat crown, iron frames with gussets, a plated deck; at the end the bulkhead with the citadel's slit under its hood, barred, the dust through it and its cold light; at the left the fire, an iron face with slit eyes and a grated mouth, and its stack up through the crown, sparks, a tub of slag; at the right dials, a rack of tools, pigs of iron; caged embers on the frames, pipes along the crown with a horn to speak into and a valve wheel, a hatch with its wheel, chains with hooks; the anvil in front |
+| `sesh_ship` | the skiff, a canoe under two sails | the open well of the canoe, looking aft: lapped strakes on ribs of comet-bone, the gold strake at the gunwale, bottom boards with a rug; the two masts stepped either side and the foot of each battened sail, raked back and leaning out in a V, with the dust and stars between and above; the lump of comet ice lashed down aft under its strap of kelp; a float on arched struts with a web of sailcloth each side, over the gunwales; a line of pennants from mast to mast with two nets of ice, crates of toll, cushions, a lantern on a crook, coiled wake lines, kelp over the gunwales and from the booms; the gaming drum in front |
+
+Remade with `rooms.py -- vellid_ship,orrow_ship,sesh_ship tools/build` and `pictures.py tools/build . vellid_ship
+orrow_ship sesh_ship`, then `pictures_ledger.py`. `rooms.py` gives each scene the seed that is the sum of its
+name's bytes, and each builder draws its random numbers from a seed of its own. `preview_pictures.py` writes
+`contact_ships.png`: each people aboard its ship beside the same people in its hall. The test `long_ebb_talk`
+holds each ship's terrain to its hall's size, place and turned colours.
 
 ## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)
 
