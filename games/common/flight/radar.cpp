@@ -146,20 +146,25 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
                   const contact& c) const {
     // The position through the camera, then tipped about the sideways axis.
     const i16 v[3] = {c.dx, c.dz, c.dy};
-    i32 p[3];
+    // (The products are summed in 64 bits. The original's radar sums them in 32, which wraps for
+    // a thing turned to a place past 32767 along an axis; that cannot happen at the usual reach,
+    // where the wrap is kept as it was, but at a longer one it moved a mark to the far side.)
+    std::int64_t p[3];
     for (int k = 0; k < 3; ++k) {
-        std::uint32_t sum = 0;
+        std::int64_t sum = 0;
         for (int r = 0; r < 3; ++r)
-            sum += static_cast<std::uint32_t>(
-                doubled_product(v[r], camera[static_cast<std::size_t>(3 * r + k)]));
-        p[k] = static_cast<i32>(sum);
+            sum += 2 * std::int64_t{v[r]} * camera[static_cast<std::size_t>(3 * r + k)];
+        p[k] = sum;
     }
     const auto hi = [](i32 v32) { return static_cast<i16>(static_cast<std::uint32_t>(v32) >> 16); };
-    // (Where the ship's fittings lengthen the radar, a place is that much nearer the middle.)
-    const auto nearer = [this](i16 v16) {
-        return reach_percent_ == 100 ? v16 : static_cast<i16>(i32{v16} * 100 / reach_percent_);
+    // (The place on an axis as a 16-bit number: as the original has it at the usual reach, and
+    // where the ship's fittings lengthen the radar, that much nearer the middle.)
+    const auto along = [this, &hi](std::int64_t sum) {
+        if (reach_percent_ == 100)
+            return hi(static_cast<i32>(static_cast<std::uint32_t>(sum)));
+        return static_cast<i16>((sum >> 16) * 100 / reach_percent_);
     };
-    const i16 across = nearer(hi(p[0])), up = nearer(hi(p[1])), depth = nearer(hi(p[2]));
+    const i16 across = along(p[0]), up = along(p[1]), depth = along(p[2]);
     const i32 rise = doubled_product(depth, math.sin(tilt));
     const i16 elevation = hi(rise);
     const i16 tipped =

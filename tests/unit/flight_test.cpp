@@ -430,6 +430,89 @@ TEST(radar, a_longer_reach_sees_further_and_puts_a_mark_nearer_the_middle) {
     EXPECT_FALSE(drawn(far, 25000).empty()) << "(level 7 at four times: 25600)";
 }
 
+namespace {
+/// A camera turned by `yaw` about the vertical and `pitch` about the sideways axis, in the Q15 the
+/// original's matrices use (nine entries, row by row).
+matrix turned(double yaw, double pitch) {
+    const double cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
+    const double m[9] = {cy, -sy, 0, sy * cp, cy * cp, -sp, sy * sp, cy * sp, cp};
+    matrix out{};
+    for (std::size_t i = 0; i < 9; ++i)
+        out[i] = static_cast<std::int16_t>(std::lround(m[i] * 32767));
+    return out;
+}
+
+/// Where a mark of a thing at (dx, dy, dz) lands across the field, worked out in 64 bits from the
+/// camera as the radar reads it (the position the matrix gives, shortened to the reach, then
+/// halved by the level), for a radar at `percent` reach and `level`.
+int reference_across(const matrix& camera, std::int64_t dx, std::int64_t dy, std::int64_t dz,
+                     int percent, int level) {
+    const std::int64_t v[3] = {dx, dz, dy};
+    std::int64_t sum = 0;
+    for (int r = 0; r < 3; ++r)
+        sum += 2 * v[r] * camera[static_cast<std::size_t>(3 * r)];
+    const std::int64_t whole = (sum >> 16) * 100 / percent;
+    return static_cast<int>(whole >> level) + (radar::width - 1) / 2;
+}
+
+/// The column of a drawn mark (the leftmost plot).
+int column_of(const placing_canvas& drawn) {
+    int x = drawn.plotted.front().first;
+    for (const auto& mark : drawn.plotted)
+        x = std::min(x, mark.first);
+    return x;
+}
+} // namespace
+
+TEST(radar, a_far_contact_at_the_longest_reach_is_not_drawn_on_the_far_side_of_the_field) {
+    const auto math = sine_math();
+    // The estimate of a distance reads up to a third of a percent short, so a thing 33186 long
+    // passes the 32768 cut of the top level at twice the reach; turned to lie along an axis it is
+    // longer than the narrow numbers the original's products hold.
+    const std::int32_t dx = 29585, dz = 15035;
+    radar r;
+    for (int i = 0; i < 4; ++i)
+        r.zoom_out();
+    r.set_reach(200);
+    ASSERT_EQ(r.range(), 32768);
+    const double aim = std::atan2(double(dz), double(dx));
+    for (int tenth = -90; tenth <= 90; tenth += 15) {
+        const matrix camera = turned(aim + tenth * std::numbers::pi / 1800, 0);
+        placing_canvas drawn;
+        r.draw_contact_wide(drawn, math, camera, {dx, 0, dz, 5, false});
+        ASSERT_FALSE(drawn.plotted.empty()) << tenth;
+        EXPECT_EQ(column_of(drawn), reference_across(camera, dx, 0, dz, 200, r.level())) << tenth;
+    }
+}
+
+TEST(radar, a_mark_at_every_reach_agrees_with_a_64_bit_reference_all_round_the_sphere) {
+    const auto math = sine_math();
+    for (const int percent : {100, 125, 150, 175, 200}) {
+        radar r;
+        for (int i = 0; i < 4; ++i)
+            r.zoom_out();
+        r.set_reach(percent);
+        const int range = r.range();
+        for (int yaw = 0; yaw < 360; yaw += 15)
+            for (int pitch = -90; pitch <= 90; pitch += 30)
+                for (const double share : {0.3, 0.7, 0.95}) {
+                    const matrix camera =
+                        turned(yaw * std::numbers::pi / 180, pitch * std::numbers::pi / 180);
+                    // A thing spread over two axes at `share` of the range (so that the estimate
+                    // of its distance reads short).
+                    const auto dx = static_cast<std::int32_t>(range * share * 0.8944);
+                    const auto dz = static_cast<std::int32_t>(range * share * 0.4472);
+                    placing_canvas drawn;
+                    r.draw_contact_wide(drawn, math, camera, {dx, 0, dz, 5, false});
+                    if (drawn.plotted.empty())
+                        continue;
+                    ASSERT_EQ(column_of(drawn),
+                              reference_across(camera, dx, 0, dz, percent, r.level()))
+                        << percent << " yaw " << yaw << " pitch " << pitch << " share " << share;
+                }
+    }
+}
+
 TEST(palette_cycle, the_first_entry_takes_a_shade_and_the_rest_move_along) {
     using cycle = starspeed::games::flight::palette_cycle;
     auto c = [](int v) { return cycle::colour{static_cast<std::uint8_t>(v), 0, 0}; };
