@@ -282,3 +282,31 @@ gold sun small and far off and no world behind her.
 - The integer form of the sun's direction is written and held to the rule in floating point by a test.
 - The models are read and drawn by the game when `scenery.models` is set (`tools/bodies3d.md`, "Not verified").
 - The pictures and models were built on one machine only.
+
+## Bodies in the fight's own space (stage 3)
+
+With `scenery_bodies` above 0 in `rules/fight_world.json` (The Long Ebb: 4) and `scenery.bodies` in
+`content/cockpit.json`, the world and the sun are real bodies of the wide fight, placed when the fight begins:
+
+| Number | Where | Value | Why |
+| --- | --- | --- | --- |
+| `scenery_bodies` | `rules/fight_world.json` | 4 | world, sun, and room for a ring and a still |
+| `bodies.world_distance` | `scenery` | 25,000 units | at the half-focal mesh projection a body of radius 5,000 looks as the disc did (83 px at focal 832) |
+| `bodies.sun_distance` | `scenery` | 1,000,000 units | far enough to be out of reach for good; its radius is 68,000 (the same look as 1,700 at 25,000) |
+| world radius | `world.body_radius` | 5,000 units | the keep-out sphere; the tug rests on the surface |
+
+The directions are the table's (`directions`, by system), so a body is where its disc was and the ark keeps the
+pose the models' contract gives. The world is lit from the pack's fixed `light` (its day side stays as the tug flies
+round it) and the sun is lit from the eye. The discs and the first stage's meshes are not drawn for a system whose
+bodies are in space; a pack without `bodies` (or whose rules allow no scenery) draws the discs and meshes as before.
+To switch it off: remove `scenery.bodies` from `cockpit.json`, or set `scenery_bodies` to 0.
+
+What the ark will need when she is made solid and dockable (not done): collision boxes in `content/ships.json` and
+a body of her own kind in place of the sphere (the sphere would keep the tug 5,000 units from her middle, far from
+her hull), a dock point and a way to take the tug in, and her ring's turn as part of the body (here `turn_seconds`
+0 and a fixed `turned`). The keep-out is a sphere only; a station would want its boxes.
+
+Not verified for this stage: the GPU painter on a body (the far clip is handled by drawing a body that is too far
+nearer and smaller to the same picture), the same integer results on other compilers (the body's facing is worked
+out in doubles and then made orthonormal in integers), and a vertical difference of up to a third of a body's offset
+from the middle from the disc (a mesh is not squashed to the original's three quarters).

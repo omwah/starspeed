@@ -44,16 +44,20 @@ namespace {
 using namespace starspeed;
 using namespace long_ebb_tests;
 
-/// How the far-off bodies of the cockpit's window are drawn in a game of these tests: as the pack
-/// has them (discs cut from pictures), as the models its staged keys give
+/// How the far-off bodies of the cockpit's window are drawn in a game of these tests: as discs cut
+/// from pictures (the pack with its models and bodies taken out), as first-stage models
 /// (`tools/scenery_next.json`), or not at all.
-/// `space` puts them in the fight's own space (the staged models and `scenery.bodies`, (the pack's
-/// rules allow four); `forbidden` asks for that and the rules are made to allow none.
+/// `space` puts them in the fight's own space (the models and `scenery.bodies`, as the pack has
+/// them; its rules allow four); `forbidden` asks for that and the rules are made to allow none.
 enum class bodies { discs, models, none, space, forbidden };
 
 /// The pack's cockpit record, with its bodies drawn as `how` and then `change` made to it.
 std::string cockpit_record(bodies how, const std::function<void(json&)>& change) {
     auto record = json_of("content/cockpit.json");
+    if (record.contains("scenery")) {
+        record.at("scenery").erase("models");
+        record.at("scenery").erase("bodies");
+    }
     if (how == bodies::none)
         record.erase("scenery");
     else if (how != bodies::discs)
@@ -72,7 +76,7 @@ struct cockpit_game {
     explicit cockpit_game(const char* saves, bodies how = bodies::discs,
                           const std::function<void(json&)>& change = {})
         : run(fresh_dir(saves)) {
-        if (how != bodies::discs || change) {
+        {
             auto record = std::make_unique<vfs::memory_source>();
             record->add("content/cockpit.json", cockpit_record(how, change));
             run.files.mount("bodies", std::move(record));

@@ -201,3 +201,11 @@ tug that stands still, no ship turning its heading in a frame by more than one a
 two minutes (not every frame), and the skiffs'
 bank. A tug that is thrown by a ram and does not brake goes on drifting (true inertia): such a fight can run on for minutes,
 which is why a ram is kept rare.
+
+## Flying toward a world
+
+The world and the sun of a system are real bodies in the fight's space. Flying at the world with the engines at full
+throttle, it grows through the window (about 80 pixels across at the arrival, filling the window at 7,000 units)
+and the tug rests against its surface at 5,000 units from its middle, with no way through; flying round it keeps the
+day side where it was. The sun is a million units off and cannot be reached. Ships come round it as they come round
+nothing: a ship is moved off the surface, and the fleets still come for the tug.

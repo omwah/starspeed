@@ -355,3 +355,11 @@ The ships have no `extras` and are drawn as they are.
 - Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
   one light and the unlit side 35 % of it.
 - The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`.
+
+## Stage 3: the bodies in the fight's space
+
+The models are placed in the wide fight as bodies of scenery (`tools/bodies_pair.md`, "Bodies in the fight's own
+space"): each is a mesh drawn in the ships' own pass at its radius (a draw object carries a size, and a light of its
+own), so depth orders it with the ships, and a body beyond the painter's far limit is drawn nearer and smaller to the
+same picture. The model's axes map to the body's facing as right = -x, ahead = z, up = y. The first stage's path stays
+for packs without `scenery.bodies`.
