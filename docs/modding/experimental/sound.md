@@ -80,6 +80,14 @@ a new one stops the last, whether it was a recording or the driver's (the game's
 tune). Asking for `control.silence` stops a recorded tune, and `control.stop` (or switching the sound off) stops
 every recording, whether or not the game's `cues.json` has those names.
 
+A looping effect is stopped by nothing but a stop of everything, unless the program that started it asks for its
+voice to be stopped: the spindrive's hum is, and fades out over 30 milliseconds (a voice already fading out when
+everything is stopped finishes its fade). The program asks for the drive's cues only where the game has them:
+`effect.drive.run` (a looping recording, whose `loop_start_ms` may skip a spin-up) as the drive's rush begins,
+`effect.drive.loop` (looping) in its place when the rush is joined late (a game loaded in it, or the sound switched
+on in it; a game with `effect.drive.run` and no `effect.drive.loop` hears nothing then), and `effect.drive.spin_down`
+once as the rush ends or is left. A game with none of them hears nothing of the drive.
+
 ## Layers
 
 A mod's `cues.json` over a pack's goes over it name by name. An entry replaces what it names of the cue of its name

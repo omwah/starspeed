@@ -3,6 +3,7 @@
 /// The named cues: every sound a game makes, addressed by a name, and the player that sends a name
 /// to the sound driver in use, or plays it from a recording or a MIDI file. The format is
 /// experimental.
+#include "audio/mixer.h"
 #include "audio/sound_driver.h"
 #include "core/bytes.h"
 #include "core/error.h"
@@ -21,7 +22,6 @@
 
 namespace starspeed::audio {
 
-class mixer;
 struct sample_clip;
 
 /// What a cue is: a tune, a sound effect, or a control (silencing and the like).
@@ -146,6 +146,18 @@ public:
 
     /// Plays the cue of this name.
     void play(std::string_view name);
+    /// Whether the map has a cue of this name.
+    bool has_cue(std::string_view name) const { return map_.find(name) != nullptr; }
+    /// Plays the cue of this name and says which voice of the mixer it is, so that it can be
+    /// stopped later (a looping effect is stopped by nothing else but a stop of everything). 0
+    /// when no voice was started: the name has no cue, the cue plays from a driver, the effects
+    /// are switched off or there is no room for it among the voices.
+    voice_id play_voice(std::string_view name);
+    /// Fades the voice `play_voice` returned out over `fade_seconds` (20 to 40 ms keeps it from
+    /// clicking) and stops it; at once for 0 or less. A voice that has ended is left alone.
+    void stop_voice(voice_id id, double fade_seconds);
+    /// Whether the voice `play_voice` returned is still sounding.
+    bool voice_playing(voice_id id) const;
     /// Plays what an effect number means in this game; a number with no name goes to the driver as
     /// it is.
     void play_number(int effect);
@@ -171,10 +183,11 @@ public:
     const cue_map& map() const { return map_; }
 
 private:
-    /// Plays a cue from its first source that can play now.
-    void send(const cue& c);
+    /// Plays a cue from its first source that can play now; `voice`, if given, is the effect voice
+    /// that started (0 if none did).
+    void send(const cue& c, voice_id* voice = nullptr);
     /// Plays a cue from one source; false if it cannot play now.
-    bool start(const cue& c, const cue_source& source);
+    bool start(const cue& c, const cue_source& source, voice_id* voice = nullptr);
     /// A recording read and decoded (once), or null if it cannot be.
     std::shared_ptr<const sample_clip> recording(const std::string& file);
     /// A MIDI file played on the SoundFont (once), or null if it cannot be.

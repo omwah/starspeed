@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/mixer.h"
 #include "content/content.h"
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
@@ -1134,6 +1135,11 @@ private:
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     bool doors_colours_gone_ = false;
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
+    /// The spindrive's hum (see `hum_the_drive`): the voice that plays it (0: none), whether it has
+    /// been asked for, whether the cockpit that follows the rush plays the fall, and whether the
+    /// fall is to be played by this cockpit's first update.
+    audio::voice_id drive_voice_ = 0;
+    bool drive_hum_begun_ = false, drive_hands_on_ = false, drive_falls_ = false;
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
     void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
     /// Draws the layout's sky (in place of the stars' field) and dust over the view `left`, `top`,
@@ -1182,6 +1188,13 @@ private:
     using sound_wanted = std::variant<cues::name, int>;
     /// Plays what is waiting in `cues_`, and empties it.
     void play_waiting(screen_context& ctx);
+    /// Keeps the hum of the spindrive going while the rush lasts, if the game has one: starts it
+    /// (the whole spin-up if the rush is at its start, the steady note if it is not: a game loaded
+    /// in the rush, or the sound switched on in it) and again when the voice was lost.
+    void hum_the_drive(screen_context& ctx);
+    /// Fades the hum out where the rush ends or is left. True if the fall is to be played (when the
+    /// cockpit that follows does not play it): the caller plays it after the sounds are stopped.
+    bool end_drive_hum(screen_context& ctx);
     std::vector<sound_wanted>
         cues_; ///< sounds the last frame asked for, played at the end of the tick
     std::vector<drive_hit> drive_hits_;

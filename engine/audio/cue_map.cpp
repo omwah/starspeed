@@ -437,13 +437,32 @@ void cue_player::play_number(int effect) {
         driver_.play(effect);
 }
 
-void cue_player::send(const cue& c) {
+voice_id cue_player::play_voice(std::string_view name) {
+    stop_recordings_for(name);
+    voice_id voice = 0;
+    if (const auto* c = map_.find(name))
+        send(*c, &voice);
+    else
+        tell(name);
+    return voice;
+}
+
+void cue_player::stop_voice(voice_id id, double fade_seconds) {
+    if (mixer_ && id != 0)
+        mixer_->stop_effect(id, fade_seconds);
+}
+
+bool cue_player::voice_playing(voice_id id) const {
+    return mixer_ && mixer_->effect_playing(id);
+}
+
+void cue_player::send(const cue& c, voice_id* voice) {
     for (const auto& source : c.sources)
-        if (start(c, source))
+        if (start(c, source, voice))
             return;
 }
 
-bool cue_player::start(const cue& c, const cue_source& source) {
+bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) {
     if (const auto* d = std::get_if<driver_source>(&source)) {
         if (d->device != "any" && d->device != driver_.device())
             return false;
@@ -488,7 +507,9 @@ bool cue_player::start(const cue& c, const cue_source& source) {
         length = m.length_ticks;
     }
     if (c.kind == cue_class::effect) {
-        mixer_->play_effect(std::move(clip), how);
+        const auto id = mixer_->play_effect_voice(std::move(clip), how);
+        if (voice)
+            *voice = id;
         return true;
     }
     // A tune (or a control given a recording, which plays as one).

@@ -25,6 +25,10 @@ struct sample_clip {
     }
 };
 
+/// Names one effect voice for as long as it plays: never 0, never given twice by a mixer, so a
+/// handle to a voice that has ended (or been replaced) is harmless to use.
+using voice_id = std::uint64_t;
+
 /// What a recording is played with.
 struct voice_settings {
     double volume = 1.0;        ///< 0 to 1
@@ -55,12 +59,21 @@ public:
     /// Plays an effect on a free voice; with none free, in place of the oldest of the lowest
     /// priority, if that is lower than its own; otherwise it is not played. Returns whether it is.
     bool play_effect(std::shared_ptr<const sample_clip> clip, const voice_settings& how);
+    /// As `play_effect`, and says which voice it is: its handle, or 0 if it is not played.
+    voice_id play_effect_voice(std::shared_ptr<const sample_clip> clip, const voice_settings& how);
+    /// Lowers the effect voice to nothing over `seconds` (counted in output frames, so the same
+    /// whatever the size of the pieces pulled), then stops it; at once for 0 or less. A handle of
+    /// a voice that is no longer playing changes nothing, and so does a second stop of the same.
+    void stop_effect(voice_id id, double seconds);
+    /// Whether the effect voice is still playing (a voice fading out is).
+    bool effect_playing(voice_id id) const;
     /// Stops the tune.
     void stop_music();
     /// Lowers the tune to nothing over `seconds`, then stops it. While a fade is under way, another
     /// changes nothing.
     void fade_music(double seconds);
-    /// Stops everything.
+    /// Stops everything, but for the effect voices that are fading out already (`stop_effect`):
+    /// they finish their fade, which is what keeps them from ending with a click.
     void stop_all();
     /// The player's switches: a bus switched off is silent, and what it played is stopped.
     void set_enabled(bool music, bool effects);
@@ -77,7 +90,7 @@ private:
         std::shared_ptr<const sample_clip> clip;
         voice_settings how;
         std::uint64_t position = 0;  ///< in clip frames, 32.32 fixed point
-        std::uint64_t started = 0;   ///< the order voices began in
+        std::uint64_t started = 0;   ///< the order voices began in (its handle is this plus one)
         std::int64_t fade_left = -1; ///< output frames until silent (-1: no fade)
         std::int64_t fade_length = 0;
         double fade_seconds = 0; ///< asked for, made into frames at the next render

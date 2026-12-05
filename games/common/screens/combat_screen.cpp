@@ -434,6 +434,30 @@ void combat_screen::come_out_of_drive() {
     sim_->set_speed(0, coming_in_speed);
     throttle_.target = 0;
     cues_.push_back(cues::drive_slowing);
+    drive_falls_ = true; // (heard if the game has the cue: the first update asks)
+}
+
+void combat_screen::hum_the_drive(screen_context& ctx) {
+    if (!ctx.has_cue(cues::drive_run))
+        return;
+    if (drive_voice_ != 0 && ctx.voice_playing(drive_voice_))
+        return;
+    // At the start of the rush the whole of the spin-up is heard; a hum begun later (a game loaded
+    // in the rush, the sound switched on in it, a voice lost) is the steady note.
+    const bool from_start = !drive_hum_begun_ && drive_left_ == assets_.drive_frames;
+    if (!from_start && !ctx.has_cue(cues::drive_loop))
+        return;
+    drive_voice_ = ctx.start_voice(from_start ? cues::drive_run : cues::drive_loop);
+    drive_hum_begun_ = drive_voice_ != 0;
+}
+
+bool combat_screen::end_drive_hum(screen_context& ctx) {
+    // (A short fade: the hum is stopped at any moment of its cycle.)
+    constexpr double fade_seconds = 0.03;
+    ctx.stop_voice(drive_voice_, fade_seconds);
+    drive_voice_ = 0;
+    drive_hum_begun_ = false;
+    return !std::exchange(drive_hands_on_, false) && ctx.has_cue(cues::drive_spin_down);
 }
 
 void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout, int frames) {
@@ -1032,11 +1056,22 @@ screen_action combat_screen::update(screen_context& ctx) {
                 controls_ = make ? make() : controls::make_original_flight_controls();
             }
     }
+    if (std::exchange(drive_falls_, false) && ctx.has_cue(cues::drive_spin_down))
+        ctx.play(cues::drive_spin_down);
+    if (drive_left_ > 0)
+        hum_the_drive(ctx);
+    const bool humming = drive_hum_begun_;
     auto action = step(ctx);
     tell_of_hostilities();
+    // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
+    // has been stopped.
+    const bool fall = humming && (drive_left_ <= 0 || action.what != screen_action::kind::none) &&
+                      end_drive_hum(ctx);
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
         ctx.play(cues::stop);
+    if (fall)
+        ctx.play(cues::drive_spin_down);
     // (A screen that stays on top is drawn next: the original draws each frame as it is run.)
     if (action.what == screen_action::kind::none)
         settle_view();
@@ -1084,8 +1119,11 @@ screen_action combat_screen::step(screen_context& ctx) {
             if (assets_.after_drive)
                 if (auto next = assets_.after_drive()) {
                     // The way in goes on from the rush: the same stars, still streaming.
-                    if (auto* there = dynamic_cast<combat_screen*>(next.get()); there && there->coming_in())
+                    if (auto* there = dynamic_cast<combat_screen*>(next.get());
+                        there && there->coming_in()) {
                         there->stars_ = stars_;
+                        drive_hands_on_ = true; // (the way in plays the fall)
+                    }
                     return screen_action::replace(std::move(next));
                 }
             return screen_action::pop();

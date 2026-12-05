@@ -36,6 +36,21 @@ struct screen_context {
         if (sound)
             sound->play(name);
     }
+    /// Whether the game has a cue of this name (false with no player: nothing would be heard).
+    bool has_cue(std::string_view name) const { return sound && sound->has_cue(name); }
+    /// Starts the sound of this name as a voice that can be stopped (see `stop_voice`); 0 when
+    /// nothing was started.
+    audio::voice_id start_voice(std::string_view name) const {
+        return sound ? sound->play_voice(name) : 0;
+    }
+    /// Fades a voice `start_voice` returned out over `fade_seconds` and stops it. (Without a player
+    /// there is nothing to stop; a sound switched off has stopped what it played already.)
+    void stop_voice(audio::voice_id id, double fade_seconds) const {
+        if (sound)
+            sound->stop_voice(id, fade_seconds);
+    }
+    /// Whether a voice `start_voice` returned is still sounding.
+    bool voice_playing(audio::voice_id id) const { return sound && sound->voice_playing(id); }
     /// Starts the sound a number of the game's data or of a species means.
     void play_number(int effect) const {
         if (sound)

@@ -70,8 +70,7 @@ at its cue's 0.9 (-28.5 dB A-weighted) and under every effect's loudest moment.
 
 ### For the programmer: when each plays
 
-The cues are in `cues.json` under the game's own names. The program asks for none of them yet, so nothing is
-heard until they are wired; nothing in the program was changed for them.
+The cues are in `cues.json` under the game's own names, and the cockpit asks for them (see *Wired* below the table).
 
 | Event | Ask for | What plays |
 |---|---|---|
@@ -81,10 +80,10 @@ heard until they are wired; nothing in the program was changed for them.
 | the drive is refused (no fuel, a fight under way) | nothing of the drive's: no drive sound may start. The game has no sound for a refusal yet (`effect.ui.refused` is not in its cues) | |
 | the drive is cut short after it started | as the drive's end | |
 
-- **Stopping the loop.** The mixer can stop every recording (`control.stop`) but not one effect's voice, and a
-  looping effect is not stopped by anything else. Wiring needs a way to stop the voice a cue started (or a control
-  cue that stops the effects of a named cue). Until there is one, `effect.drive.run` must not be asked for: it
-  would never end.
+- **Stopping the loop.** The mixer could stop every recording (`control.stop`) but not one effect's voice. A screen
+  can now start a cue as a voice and stop that voice later with a fade (`screen_context::start_voice` and
+  `stop_voice`; the mixer's `play_effect_voice` and `stop_effect`), and `control.stop` leaves a voice that is fading
+  out to finish its fade. The cockpit does it with the drive's hum (see *Wired*).
 - **The join at the end.** The spin-down starts as the loop's first frame. Stopped at any other moment, the loop
   and the spin-down differ by a part of a cycle; a cross-fade of 20 to 40 ms from the one to the other hides it.
   Without a cross-fade the stop can click.
@@ -99,6 +98,24 @@ heard until they are wired; nothing in the program was changed for them.
 - **To wire the end with no change to the program's code**, `tools/cues_merge.py` could give `effect.drive.spin_down`
   the program's name `effect.cockpit.drive_slowing` in `RENAMES`. It is not done: a fall with no hum before it
   has not been heard.
+
+### Wired
+
+The cockpit of the rush (`combat_screen`, a rush of `drive_frames` game frames) asks for the cues as the table says,
+in a game that has `effect.drive.run`:
+
+- The rush begins (its first update, with all its frames to run): `effect.drive.run`, as a voice.
+- The rush is joined late (its frames are fewer than it began with: a game loaded in it, or the sound switched on in
+  it) or the voice was lost (the sound was switched off and on, or a voice of a higher priority took it):
+  `effect.drive.loop`, as a voice (a game without that cue hears nothing then).
+- The rush ends, or the cockpit is left or covered in it: the voice is faded out over 30 ms, and then
+  `effect.drive.spin_down` plays, after the stop of the sounds a cockpit that is left sends. When the rush goes on
+  to the way in (`come_out_of_drive`), the cockpit of the way in plays it, in its first update, and the cockpit of
+  the rush does not; so it is heard once.
+- A drive that is refused starts no rush, so nothing of the drive sounds.
+- The pause and the pages (the chart, the engine room) cannot be opened in the rush, so none is open over a hum;
+  one that was would fade it as the screen is covered.
+- A game without `effect.drive.run` hears nothing of this, and nothing is asked for that it does not have.
 
 ## The tune (`music/ebb.mid`, `audio/ebb.wav`)
 

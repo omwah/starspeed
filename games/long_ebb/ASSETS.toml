@@ -1353,7 +1353,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "813b623f04e36e9af60ef47f3e4e36921b8455129fb102a5bf1d41179168f059"
+sha256 = "e49ae69a0f397fcbc8ac76ff413189cee6ba78c346869533928e386d840d3509"
 licence = "MIT"
 
 [[file]]
@@ -1377,7 +1377,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
-sha256 = "159c92dc44307085be1fa7a2a4f63c63d4cad21ec5dfd08e067c2d2e6f339b8f"
+sha256 = "8819172d525287fe462c6686215e68fb0a032457920b260b79f5b12da7efb6b4"
 licence = "MIT"
 
 [[file]]
@@ -1497,7 +1497,7 @@ licence = "MIT"
 [[file]]
 path = "tools/audio.md"
 generator = "hand-written"
-sha256 = "e914c5f8c25f7e0cd496d1c1b9a92c9a36770004ffe9f0f495de9845863f9a7d"
+sha256 = "7d0f5a410273014637499d0b1d1e4f161bdc6ecd92b24803721f0aa77cfbec02"
 licence = "CC0-1.0"
 
 [[file]]

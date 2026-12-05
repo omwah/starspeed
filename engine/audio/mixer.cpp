@@ -33,9 +33,14 @@ void mixer::play_music(std::shared_ptr<const sample_clip> clip, const voice_sett
 }
 
 bool mixer::play_effect(std::shared_ptr<const sample_clip> clip, const voice_settings& how) {
+    return play_effect_voice(std::move(clip), how) != 0;
+}
+
+voice_id mixer::play_effect_voice(std::shared_ptr<const sample_clip> clip,
+                                  const voice_settings& how) {
     std::lock_guard lock(mutex_);
     if (!clip || clip->frames() == 0 || !effects_on_)
-        return false;
+        return 0;
     voice* chosen = nullptr;
     for (auto& v : effects_)
         if (!v.active()) {
@@ -48,13 +53,35 @@ bool mixer::play_effect(std::shared_ptr<const sample_clip> clip, const voice_set
                 (v.how.priority == chosen->how.priority && v.started < chosen->started))
                 chosen = &v;
         if (chosen->how.priority >= how.priority)
-            return false;
+            return 0;
     }
     *chosen = {};
     chosen->clip = std::move(clip);
     chosen->how = how;
     chosen->started = next_++;
-    return true;
+    return chosen->started + 1;
+}
+
+void mixer::stop_effect(voice_id id, double seconds) {
+    std::lock_guard lock(mutex_);
+    if (id == 0)
+        return;
+    for (auto& v : effects_) {
+        if (!v.active() || v.started + 1 != id)
+            continue;
+        if (seconds <= 0)
+            v = {};
+        else if (v.fade_seconds <= 0) // (a fade under way goes on as it was)
+            v.fade_seconds = seconds, v.fade_left = -1;
+        return;
+    }
+}
+
+bool mixer::effect_playing(voice_id id) const {
+    std::lock_guard lock(mutex_);
+    return id != 0 && std::any_of(effects_.begin(), effects_.end(), [id](const voice& v) {
+               return v.active() && v.started + 1 == id;
+           });
 }
 
 void mixer::stop_music() {
@@ -80,7 +107,8 @@ void mixer::stop_all() {
     std::lock_guard lock(mutex_);
     music_ = {};
     for (auto& v : effects_)
-        v = {};
+        if (v.fade_seconds <= 0)
+            v = {};
 }
 
 void mixer::set_enabled(bool music, bool effects) {

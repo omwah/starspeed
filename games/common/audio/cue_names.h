@@ -28,6 +28,13 @@ inline constexpr name engines_quiet = "control.engines_quiet";
 inline constexpr name ship_hum = "effect.cockpit.ship_hum";
 inline constexpr name craft_hum = "effect.cockpit.craft_hum";
 inline constexpr name drive_slowing = "effect.cockpit.drive_slowing";
+// The spindrive's hum, for a game whose cues have it (a looping effect that the cockpit stops
+// itself).
+inline constexpr name drive_run =
+    "effect.drive.run"; ///< the spin-up and then the steady note, until stopped
+inline constexpr name drive_loop = "effect.drive.loop"; ///< the steady note alone, until stopped
+inline constexpr name drive_spin_down =
+    "effect.drive.spin_down"; ///< the fall, once, as the drive ends
 inline constexpr name pass_by = "effect.cockpit.pass_by";
 inline constexpr name passage_gone_by = "control.passage.gone_by";
 inline constexpr name gun_ready = "effect.cockpit.gun_ready";

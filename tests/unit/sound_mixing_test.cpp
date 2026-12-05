@@ -440,6 +440,94 @@ TEST(cue_player, the_players_switches_keep_recordings_quiet) {
         driver.played.empty()); // (the recording was the cue's sound: the driver is not asked)
 }
 
+TEST(mixer, stops_one_effect_voice_over_a_fade_and_leaves_the_others) {
+    audio::mixer mixed;
+    audio::voice_settings looped;
+    looped.loop = true;
+    const auto hum = mixed.play_effect_voice(clip_of({100}), looped);
+    const auto other = mixed.play_effect_voice(clip_of({7}), looped);
+    ASSERT_NE(hum, 0u);
+    ASSERT_NE(other, 0u);
+    EXPECT_NE(hum, other);
+    EXPECT_TRUE(mixed.effect_playing(hum));
+    EXPECT_EQ(left(pull(mixed, 2)), (std::vector<std::int16_t>{107, 107}));
+    // A fade of 0.04 seconds at 100 frames a second is four frames, a quarter less each: asked for
+    // the first time, it goes on as it was when asked for again.
+    mixed.stop_effect(hum, 0.04);
+    mixed.stop_effect(hum, 1.0);
+    EXPECT_TRUE(mixed.effect_playing(hum)) << "it is fading, not gone";
+    EXPECT_EQ(left(pull(mixed, 5)), (std::vector<std::int16_t>{107, 82, 57, 32, 7}));
+    EXPECT_FALSE(mixed.effect_playing(hum));
+    EXPECT_TRUE(mixed.effect_playing(other));
+    EXPECT_EQ(mixed.effects_playing(), 1);
+    // A voice that has ended is harmless to stop, as is a handle that was never one.
+    mixed.stop_effect(hum, 0.0);
+    mixed.stop_effect(0, 0.0);
+    mixed.stop_effect(9999, 0.0);
+    EXPECT_TRUE(mixed.effect_playing(other));
+    // Without a fade it goes at once, and a voice begun later has a handle of its own.
+    mixed.stop_effect(other, 0.0);
+    EXPECT_FALSE(mixed.effect_playing(other));
+    const auto later = mixed.play_effect_voice(clip_of({3}), looped);
+    EXPECT_NE(later, hum);
+    EXPECT_NE(later, other);
+    EXPECT_EQ(mixed.play_effect_voice(nullptr, looped), 0u);
+}
+
+TEST(mixer, a_stop_of_everything_lets_a_voice_that_is_fading_out_finish) {
+    audio::mixer mixed;
+    audio::voice_settings looped;
+    looped.loop = true;
+    const auto hum = mixed.play_effect_voice(clip_of({100}), looped);
+    mixed.play_effect(clip_of({7}), looped);
+    mixed.play_music(clip_of({1}), looped);
+    mixed.stop_effect(hum, 0.04);
+    mixed.stop_all();
+    EXPECT_EQ(mixed.effects_playing(), 1) << "the voice that is fading goes on, the other stops";
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_EQ(left(pull(mixed, 5)), (std::vector<std::int16_t>{100, 75, 50, 25, 0}));
+    EXPECT_EQ(mixed.effects_playing(), 0);
+}
+
+TEST(cue_player, starts_a_looping_effect_as_a_voice_that_is_stopped_alone) {
+    const auto map = map_of(R"({"cues": {
+        "effect.hum": {"sources": [{"recording": "audio/hum.wav", "loop": true}]},
+        "effect.blip": {"sources": [{"recording": "audio/blip.wav", "loop": true}]},
+        "effect.beep": {"sources": [{"driver": "any", "effect": 4}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/hum.wav"] = wav_of({100});
+    game.held["audio/blip.wav"] = wav_of({7});
+    audio::cue_player player(map, driver);
+    EXPECT_EQ(player.play_voice("effect.hum"), 0u) << "with no mixer there is no voice";
+    player.play_recordings(mixed, game.reader());
+    EXPECT_TRUE(player.has_cue("effect.hum"));
+    EXPECT_FALSE(player.has_cue("effect.nothing"));
+    const auto hum = player.play_voice("effect.hum");
+    const auto blip = player.play_voice("effect.blip");
+    ASSERT_NE(hum, 0u);
+    ASSERT_NE(blip, 0u);
+    EXPECT_TRUE(player.voice_playing(hum));
+    EXPECT_EQ(left(pull(mixed, 2, 1000)), (std::vector<std::int16_t>{107, 107}));
+    // Stopped with a fade of 3 frames, only the one voice goes.
+    player.stop_voice(hum, 0.003);
+    EXPECT_EQ(left(pull(mixed, 4, 1000)), (std::vector<std::int16_t>{107, 73, 40, 7}));
+    EXPECT_FALSE(player.voice_playing(hum));
+    EXPECT_TRUE(player.voice_playing(blip));
+    // A name with no cue, and a cue played by the driver, give no voice (the driver's plays).
+    EXPECT_EQ(player.play_voice("effect.nothing"), 0u);
+    EXPECT_EQ(player.play_voice("effect.beep"), 0u);
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{4, 0}}));
+    player.stop_voice(0, 0.0);
+    player.stop_voice(hum, 0.0);
+    EXPECT_TRUE(player.voice_playing(blip));
+    // The stop of everything still takes a voice with no fade begun.
+    player.set_stop("control.stop");
+    player.play("control.stop");
+    EXPECT_FALSE(player.voice_playing(blip));
+}
+
 /// What a SoundFont made in code is made of (a good bank, unless changed).
 struct bank_parts {
     unsigned last_zone = 1;  ///< where the list of instruments says its zones end
