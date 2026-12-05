@@ -988,6 +988,11 @@ bool combat_screen::draw_scenery_meshes(int mesh, int still, int radius_units, i
         std::max<std::int64_t>(2 * radius_units, std::int64_t{focal} * radius_units / radius);
     if (distance + radius_units >= 65535)
         return false;
+    // (A body whose mesh the presentation has not, or cannot read, is left to its disc: the
+    // painter would draw nothing for it.)
+    if (!painter_->has_model({assets_.scenery_meshes.set, mesh}) ||
+        (still >= 0 && !painter_->has_model({assets_.scenery_meshes.set, still})))
+        return false;
     present::paint_target target{compositor_.picture().data(), compositor_.width()};
     use_mesh_layer(target, fresh);
     if (!target.rgba)

@@ -323,6 +323,11 @@ public:
 
     void end() override { target_ = {}; }
 
+    /// Whether the game has a mesh for the model.
+    bool has_model(const model_ref& ref) const override {
+        return meshes_ && meshes_(ref) != nullptr;
+    }
+
 private:
     original_models originals_;
     mesh_source meshes_;
@@ -413,6 +418,11 @@ public:
         draws_.clear();
         placed_.clear();
         target_ = {};
+    }
+
+    /// Whether the game has a mesh for the model.
+    bool has_model(const model_ref& ref) const override {
+        return meshes_ && meshes_(ref) != nullptr;
     }
 
 private:

@@ -1595,6 +1595,30 @@ TEST(long_ebb_cockpit, without_the_key_or_with_nothing_to_show_the_discs_are_dra
     }
 }
 
+TEST(long_ebb_cockpit, a_set_with_a_file_missing_leaves_the_discs_drawn_not_nothing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The pack's list with one more mesh, whose file is not there: the set cannot be read whole,
+    // and the bodies are the pictures' discs, pixel for pixel, as in a game without models.
+    cockpit_game as_before("starspeed_long_ebb_bodies_discs_only", bodies::discs);
+    cockpit_game broken("starspeed_long_ebb_bodies_broken_set", bodies::models);
+    auto list = json_of("models/bodies.json");
+    list.at("meshes").push_back(
+        {{"name", "gone"}, {"file", "gone.glb"}, {"scale", 1.0}, {"radius", 100}});
+    auto lists = std::make_unique<vfs::memory_source>();
+    lists->add("models/bodies.json", list.dump());
+    broken.run.files.mount("broken_list", std::move(lists));
+    for (auto* game : {&as_before, &broken})
+        ASSERT_TRUE(game->begin());
+    for (const char* const name : {"lectern", "harbour"}) {
+        const auto expected = arrival_over_time(as_before, name, {40, 700});
+        const auto got = arrival_over_time(broken, name, {40, 700});
+        ASSERT_EQ(expected.size(), 2u) << name;
+        ASSERT_EQ(got.size(), 2u) << name;
+        EXPECT_EQ(got[0].pixels, expected[0].pixels) << name;
+        EXPECT_EQ(got[1].pixels, expected[1].pixels) << name;
+    }
+}
+
 TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_lies_still) {
     SKIP_WITHOUT_LARGE_FILES();
     // (Without suns: a sun's model turns too, once in 900 seconds.)

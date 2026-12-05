@@ -89,6 +89,13 @@ public:
     virtual void begin(const view3d& view, paint_target target) = 0;
     virtual void draw(const draw_object& object) = 0;
     virtual void end() = 0;
+    /// Whether it has a mesh to draw for the model (a painter that cannot say is taken to have
+    /// it). A screen that puts a mesh in place of something it can also draw plainly asks first:
+    /// a painter draws nothing for a model it has no mesh of.
+    virtual bool has_model(const model_ref& ref) const {
+        (void)ref;
+        return true;
+    }
 };
 
 /// A screen takes the presentation in force as it is made, so a module wraps or replaces it while
