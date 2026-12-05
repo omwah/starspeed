@@ -362,6 +362,27 @@ TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     EXPECT_TRUE(game.run.game->saved_names().empty());
 }
 
+TEST(long_ebb_saving, no_save_is_made_while_a_probe_is_out) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_probe_out");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    ASSERT_TRUE(game.at_rest());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->feed(key("key:left_alt", true));
+    game.walk->run_ticks(1);
+    ASSERT_TRUE(press(*game.walk, "key:g"));
+    game.walk->feed(key("key:left_alt", false));
+    ASSERT_EQ(game.walk->screen_name(), "cockpit") << "the probe is still out, and no dialog opens";
+    EXPECT_EQ(cockpit->banner(), "NOT HERE");
+    EXPECT_TRUE(game.run.game->saved_names().empty());
+}
+
 TEST(long_ebb_saving, a_fleet_closing_refuses_both_and_the_pause_menu_says_why) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_battle");

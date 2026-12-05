@@ -706,7 +706,8 @@ public:
         /// What the save key says where the game declares that the cockpit may not be saved at.
         std::string not_saved_here;
         /// A game that says where it may be saved is saved from a cockpit at rest only: the save
-        /// key says `not_saved_here` while the ship is in the drive or coming out of it.
+        /// key says `not_saved_here` while the ship is in the drive or coming out of it, or while a
+        /// craft or probe is out.
         bool save_at_rest_only = false;
         /// The status page (the C key): the screen to go over the cockpit.
         std::function<std::unique_ptr<screen>()> on_status;
@@ -1010,6 +1011,8 @@ private:
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting
     bool underway() const;     ///< in the drive, going into it or coming out of it
+    bool craft_out() const;    ///< a craft is flown or a probe is out
+    bool probe_flying_ = false; ///< a probe has left and has not yet arrived
     /// The save key in the drive: answered with the refusal line. @return whether it was asked.
     bool refuse_save_underway(screen_context& ctx);
     /// The drive is asked for: whether a trap in it went off instead.

@@ -356,6 +356,12 @@ bool combat_screen::underway() const {
     return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 || drive_left_ > 0;
 }
 
+/// A craft is flown or a probe is out (the sim's own count, which only some games keep, and the
+/// probe this screen has sent and not yet seen arrive): a save then would keep it already spent.
+bool combat_screen::craft_out() const {
+    return sim_->viewpoint() != 0 || probe_flying_ || sim_->status().probe_out;
+}
+
 /// The save key while the ship is in the drive, going into it or coming out of it: no dialog opens,
 /// and the refusal line is put up. @return whether it was the save key.
 bool combat_screen::refuse_save_underway(screen_context& ctx) {
@@ -376,6 +382,7 @@ bool combat_screen::can_pause() const {
 // The probe's time is up: a system in reach opens, one with a species answers unless fighting has begun, and
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
+    probe_flying_ = false;
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
     // (The game's own page for the system takes the cockpit's place, while nothing is hostile.)
     if (assets_.probe_page && sim_->status().phase == 0)
@@ -1148,8 +1155,9 @@ screen_action combat_screen::step(screen_context& ctx) {
             // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
-        } else if (asked.save_game && assets_.save_at_rest_only && underway()) {
-            // (A game that says where it may be saved does not save in the drive.)
+        } else if (asked.save_game && assets_.save_at_rest_only && (underway() || craft_out())) {
+            // (A game that says where it may be saved does not save in the drive, nor while a craft
+            // or a probe it has sent out is out: the save would keep the craft spent.)
             banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here
                                                       : assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
@@ -1180,6 +1188,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         int* const buoys = spares_of(assets_.probe_item);
         const bool free = assets_.probe_free && assets_.probe_free();
         if ((free || !buoys || *buoys > 0) && sim_->launch_probe() >= 0) {
+            probe_flying_ = true;
             if (buoys && !free)
                 --*buoys;
             if (!assets_.probe_launched.empty()) {
