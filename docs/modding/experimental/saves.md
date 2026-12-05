@@ -94,9 +94,15 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   `system_view`; the dialog opens where the game names the screen a checkpoint or inside one). A save made from the chart or from a page that is a checkpoint, or inside one, resumes there; a game
   without the file has these keys on the cockpit alone. The chart opened over a fight has them only where nothing is
   closing.
-* The cockpit resumes as a cockpit with nothing near it, at the system the ship is at (the system is in the saved
-  game's `resume`, found from where the ship is). A fleet that was near and had not turned on the ship is not there when
-  the game is loaded; a ship in the drive is not saved at all.
+* The cockpit resumes as a cockpit at the system the ship is at (the system is in the saved game's `resume`, found from
+  where the ship is). A fleet that was near and had not turned on the ship (the one an arrival shows) is there again:
+  the `resume` has `approach`, `species` and `level` as `numbers`, and the fleet is made as an arrival makes it, in its
+  places, not where its ships had moved to. A meeting on a journey that may be flown (the tug held by a fleet that is
+  hailed, the pack's `meeting_still_frames` above 0) is saved too, and the `resume` holds the journey (where it set out
+  from, the leg it is at, the system it is bound for) and the meeting's state: the frames stood still, the frames left
+  to an approach in progress (-1: none), whether the hold has been stood out, the speed and the throttle, and the
+  least speed an approach is measured from (the window of speeds starts over from it and the speed). A ship in the
+  drive is not saved at all, nor is the short moment a fleet that is not hailed passes the ship in.
 * `system_view` (the page of a system by itself: the one a probe brings up) is a checkpoint a game may name; it resumes
   as the page of the same system. `system_page` is the chart's page of a system, which a chart that shows the systems
   on a picture of its own does not have: a game with such a chart names `system_view` and not `system_page`. A page

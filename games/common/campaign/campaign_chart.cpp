@@ -916,6 +916,7 @@ void campaign::begin_journey(entt::entity to) {
     for (std::size_t i = 0; i < 3; ++i)
         travelling().journey().at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
     travelling().journey().at.whole = from;
+    travelling().journey().start = from;
     travelling().journey().active = true;
     travelling().ship_adrift() = false; // (from here the ship is wherever the journey has it)
 }
@@ -1090,6 +1091,114 @@ campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::s
         });
 }
 
+bool campaign::attack_rolled(int species) {
+    const auto& now = world_.get<variables>(ensure_player(world_)).values;
+    return travel_service().attacks(
+        current_cluster_, species, data().attack_rule_of(current_cluster_, species),
+        [&](int of, unsigned offset) {
+            const auto name = data().layout.variable(of, offset);
+            return static_cast<int>(now.count(name) ? now.at(name) : 0);
+        },
+        [this] { return static_cast<int>(rng_.next15()); });
+}
+
+std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level) {
+    // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
+    // who is attacking.
+    travelling().journey().active = false;
+    auto fight = out_of_drive(stays_after_win(make_combat(species, level, false)));
+    if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
+        cockpit->say(attack_words(species));
+    return fight;
+}
+
+// The ship is held in its cockpit by a fleet that may be hailed and the pilot may fly: a key hails
+// it (its conversation decides between a fight and flying on), the ship standing still has the
+// attack rolled by the fleet's rule, and a rise in speed approaches it.
+std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level) {
+    const auto* const traits = data().traits(species);
+    if (!traits)
+        return nullptr;
+    const auto words = content_->fight().hails.find(traits->name);
+    const auto none = supply::hail_lines{};
+    const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+    auto near = stays_after_win(make_combat(species, level, false));
+    auto* const cockpit = dynamic_cast<screens::combat_screen*>(near.get());
+    if (!cockpit)
+        return nullptr;
+    const auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
+        return attack_screen(species, level);
+    };
+    screens::combat_screen::meeting_plan plan;
+    plan.on_hail = [this, species, level, announce] {
+        return hail_fleet(species, level, announce);
+    };
+    // The ship has stood still: the fleet's rule is rolled; a fleet that attacks opens its fight,
+    // any other lets the ship go on.
+    plan.on_still = [this, species, announce]() -> std::unique_ptr<ui::screen> {
+        return attack_rolled(species) ? announce() : fly_on();
+    };
+    // The ship has approached: a fleet of warriors warns it off and fights; any other hails it and
+    // asks what it is doing.
+    plan.approach_line = lines.approach;
+    plan.on_approach = traits->warrior
+                           ? screens::combat_screen::next_fn(announce)
+                           : screens::combat_screen::next_fn([this, species, level, announce] {
+                                 return hail_fleet(species, level, announce);
+                             });
+    cockpit->meet(lines.passing, std::move(plan));
+    return near;
+}
+
+// A meeting a saved game was made in: the journey is the one the ship was on (set out from where it
+// set out, as far as the leg it was met at), and the cockpit holds the ship as it held it.
+std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& args) {
+    const int species = args.number("species", no_meeting), level = args.number("level", 3);
+    const int next = args.number("next", 0);
+    const auto to = args.system;
+    if (species < 2 || next < 1 || to == entt::null || !world_.valid(to) ||
+        !world_.all_of<star_system_info>(to))
+        return nullptr;
+    const auto& target = world_.get<star_system_info>(to);
+    auto& journey = travelling().journey();
+    journey = {};
+    journey.to = to;
+    journey.start = {static_cast<std::int16_t>(args.number("start_x", 0)),
+                     static_cast<std::int16_t>(args.number("start_y", 0)),
+                     static_cast<std::int16_t>(args.number("start_z", 0))};
+    journey.legs = travel_service().legs(system_distance(
+        target.x - journey.start[0], target.y - journey.start[1], target.z - journey.start[2]));
+    if (static_cast<std::size_t>(next) > journey.legs.size())
+        return nullptr;
+    const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
+    const int stages = static_cast<int>(journey.legs.size()) - 1;
+    for (std::size_t i = 0; i < 3; ++i)
+        journey.at.sixteenths[i] = static_cast<std::int16_t>(journey.start[i] * 16);
+    journey.at.whole = journey.start;
+    for (int k = 0; k < next && k < stages; ++k)
+        journey.at = journey_step(journey.at, destination, stages, k);
+    journey.next = static_cast<std::size_t>(next);
+    journey.active = true;
+    travelling().ship_adrift() = false;
+    travelling().space_position() = journey.at.whole;
+    for (const auto p : world_.view<player_tag, location>())
+        world_.get<location>(p).system = entt::null;
+    auto held = flown_meeting(species, level);
+    if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get())) {
+        screens::combat_screen::meeting_state state;
+        state.still = args.number("still", 0);
+        state.approach_left = args.number("approach_left", -1);
+        state.stood = args.number("stood", 0) != 0;
+        state.speed = args.number("speed", 0);
+        state.throttle = args.number("throttle", 0);
+        state.least = args.number("least", 0);
+        cockpit->restore_meeting(state);
+    } else {
+        journey.active = false;
+    }
+    return held;
+}
+
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
 std::unique_ptr<ui::screen> campaign::fly_on() {
@@ -1212,32 +1321,17 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             continue; // (called off: the leg is quiet)
         // Whether the species attacks, by its rule for the cluster (the rule's chance is drawn each
         // time).
-        const auto roll_attack = [this, species = met.species] {
-            const auto& now = world_.get<variables>(ensure_player(world_)).values;
-            return travel_service().attacks(
-                current_cluster_, species, data().attack_rule_of(current_cluster_, species),
-                [&](int of, unsigned offset) {
-                    const auto name = data().layout.variable(of, offset);
-                    return static_cast<int>(now.count(name) ? now.at(name) : 0);
-                },
-                [this] { return static_cast<int>(rng_.next15()); });
-        };
+        const auto roll_attack = [this, species = met.species] { return attack_rolled(species); };
         const int species = met.species, level = met.level;
         // A hailable fleet in a game whose meeting may be flown is not rolled for on arrival: the
         // ship may be flown, and what it does decides (see `combat_screen::meet`).
-        const bool flown_meeting = [&] {
+        const bool flown_meeting_wanted = [&] {
             const auto* const traits = data().traits(species);
             return traits && traits->hailable && data().fight_numbers.meeting_still_frames > 0;
         }();
-        const bool attacks = flown_meeting ? false : roll_attack();
+        const bool attacks = flown_meeting_wanted ? false : roll_attack();
         auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
-            // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
-            // who is attacking.
-            travelling().journey().active = false;
-            auto fight = out_of_drive(stays_after_win(make_combat(species, level, false)));
-            if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
-                cockpit->say(attack_words(species));
-            return fight;
+            return attack_screen(species, level);
         };
         // A species that may be hailed holds the ship in its cockpit for a while, whether it
         // attacks or not: a key hails it (its conversation decides between a fight and flying on),
@@ -1246,31 +1340,11 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto words = content_->fight().hails.find(traits->name);
             const auto none = supply::hail_lines{};
             const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+            if (flown_meeting_wanted)
+                if (auto held = flown_meeting(species, level))
+                    return held;
             if (auto near = stays_after_win(make_combat(species, level, false))) {
                 if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
-                    if (flown_meeting) {
-                        screens::combat_screen::meeting_plan plan;
-                        plan.on_hail = [this, species, level, announce] {
-                            return hail_fleet(species, level, announce);
-                        };
-                        // The ship has stood still: the fleet's rule is rolled; a fleet that
-                        // attacks opens its fight, any other lets the ship go on.
-                        plan.on_still = [this, roll_attack,
-                                         announce]() -> std::unique_ptr<ui::screen> {
-                            return roll_attack() ? announce() : fly_on();
-                        };
-                        // The ship has approached: a fleet of warriors warns it off and fights; any
-                        // other hails it and asks what it is doing.
-                        plan.approach_line = lines.approach;
-                        plan.on_approach =
-                            traits->warrior
-                                ? screens::combat_screen::next_fn(announce)
-                                : screens::combat_screen::next_fn([this, species, level, announce] {
-                                      return hail_fleet(species, level, announce);
-                                  });
-                        cockpit->meet(lines.passing, std::move(plan));
-                        return near;
-                    }
                     cockpit->pass_by(
                         attacks ? lines.closing : lines.passing,
                         [this, species, level, announce] {

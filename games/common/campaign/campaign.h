@@ -611,6 +611,22 @@ private:
     /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on.
     std::unique_ptr<ui::screen> hail_fleet(int species, int level,
                                            std::function<std::unique_ptr<ui::screen>()> fight);
+    /// Whether a fleet of `species` met on a journey attacks, by its rule for the cluster (the
+    /// rule's chance is drawn each time).
+    bool attack_rolled(int species);
+    /// The fight with a fleet that attacks on a journey: the ship is pulled out of the drive, the
+    /// journey ends where it is, and the cockpit says who attacks.
+    std::unique_ptr<ui::screen> attack_screen(int species, int level);
+    /// The cockpit that holds the ship while a fleet that may be hailed is met on a journey in a
+    /// game whose meeting may be flown (see `combat_screen::meet`); null if there is none.
+    std::unique_ptr<ui::screen> flown_meeting(int species, int level);
+    /// The meeting a saved game was made in, as `args` (see `save_site_for`) say: the journey is
+    /// put as it was, and the cockpit holds the ship as it did.
+    std::unique_ptr<ui::screen> resume_meeting(const hooks::screen_args& args);
+    /// What a save made in a cockpit resumes with, if it is made in a meeting or near a fleet that
+    /// has not turned on the ship: the fleet, and the meeting's state (empty for neither).
+    hooks::screen_args cockpit_resume(const screens::combat_screen& cockpit, int species, int level,
+                                      bool approach, entt::entity system);
     void begin_journey(entt::entity to);
     std::string emergency_refusal(const combat::ship_model& ship) const;
     /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,

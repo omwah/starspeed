@@ -552,7 +552,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 211
-sha256 = "33a285f603e584b2ad7330783516e0428c88d47492a0b91da5233f02236fde81"
+sha256 = "db02e367273f20ea234c1f50b2efea2deed783cdc370343df9ea61f05805a98a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1225,7 +1225,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "e4acb7ebe3abd98820f060581bd9aa209bead1ff6105ff4b9b8adad53c2dd294"
+sha256 = "2948d13d42f538bdefd392b493324f41f53e140b10afc66e351c6046ca862967"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "3c6eef143d7dfa23614b6acb4c69b957c33fd5c4ad2613557508ef06dd92bde1"
+sha256 = "a3c5b16519a2d279b2bed8a5571703beccc9390a66cc43ec8b4e11cd13014731"
 licence = "MIT"
 
 [[file]]
@@ -1588,7 +1588,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "91033acdcc2f147b3fc2c9d0638865684a5af88438a353ce73ee24ef4686bba0"
+sha256 = "2e90a71d0667176999a5b2e8e4f97e3464a0a7407025071db9f0e1414315ddab"
 licence = "MIT"
 
 [[file]]
@@ -1678,7 +1678,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "88f3f21e3f0b70268679113dd8673e2612025baef239f37a52740f62215161db"
+sha256 = "dfbda9b1654bf96ac7dd65b0c67682a045cd31ab386ba7b714519827319eba38"
 licence = "MIT"
 
 [[file]]
@@ -1744,13 +1744,13 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies3d.md"
 generator = "hand-written"
-sha256 = "873b1b9081fceb4bc1715484ecec466e323b45ce2155ea163e2d40340658ad4d"
+sha256 = "67cd0a7c76eeedac913d83f2a53e7f40ed6cac1002d3c1de04958b72b534af03"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/bodies3d.py"
 generator = "hand-written"
-sha256 = "6dcf3a090ee82eb2429cddc65bd6c9a6f42e1ab981daa291c38f24e2f2abce51"
+sha256 = "03e31dfbb6e756d8fe46a957d1542cbaafab60f365f13cf8b4f0cfd6319f8019"
 licence = "MIT"
 
 [[file]]
@@ -1900,7 +1900,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "266aef1f32dd31e0d0bf50f93e01e9f6f23a7f97b476f880819792c74c99edc6"
+sha256 = "cf1a5390b1329d59d0eeb7d1e1201bcc5d2796c42d051f0e1fc6e1569d764dd3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2021,7 +2021,7 @@ licence = "MIT"
 [[file]]
 path = "tools/preview_pictures.py"
 generator = "hand-written"
-sha256 = "531d138878b3c0adaf3927f4d3e3ac7079132250dca84b55024375970963248c"
+sha256 = "7afebceec13bd15b4eba0371fc9d560dd92c8ff5cdd5ff56252a64e1d9baa197"
 licence = "MIT"
 
 [[file]]

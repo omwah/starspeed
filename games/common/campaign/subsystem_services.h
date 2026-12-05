@@ -67,6 +67,7 @@ struct journey_state {
     std::vector<int> legs;
     std::size_t next = 0;
     journey_position at;
+    std::array<std::int16_t, 3> start{}; ///< where it set out from
 };
 
 /// What the travel subsystem gives the others: where the ship is between systems, the journey it

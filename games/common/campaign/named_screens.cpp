@@ -58,10 +58,22 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "ship_view") // (a cluster's ships, or the player's own)
         return args.numbers.contains("cluster") ? make_cluster_ship_view(args.number("cluster", 1))
                                                 : make_ship_view();
-    if (name ==
-        "cockpit") // (by a system, or in open space; with `approach` as an arrival finds it)
+    if (name == "cockpit") {
+        // (By a system, or in open space; with `approach` as an arrival finds it. A saved game may
+        // also say the fleet that was near, or the meeting on a journey it was made in.)
+        if (args.numbers.contains("meeting"))
+            return resume_meeting(args);
+        if (args.numbers.contains("approach") && args.numbers.contains("species") &&
+            args.system != entt::null) {
+            const int near_species = args.number("species", hooks::no_species);
+            if (is_alien(near_species))
+                if (auto near =
+                        make_combat(near_species, args.number("level", 3), true, args.system))
+                    return stays_after_win(std::move(near));
+        }
         return args.numbers.contains("approach") ? make_system_cockpit(args.system)
                                                  : make_cockpit(args.system);
+    }
     if (name == "practice_fight")
         return make_practice(species, args.number("level", 3));
     if (name ==

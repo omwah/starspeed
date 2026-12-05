@@ -358,7 +358,8 @@ void combat_screen::end_fight() {
 }
 
 bool combat_screen::save_refused() const {
-    return sim_->status().phase != 0;
+    // (A meeting that is flown is held at peace, whatever phase the fleet's fight is in.)
+    return !meeting_ && sim_->status().phase != 0;
 }
 
 bool combat_screen::underway() const {
@@ -540,6 +541,34 @@ void combat_screen::meet(std::string line, meeting_plan plan) {
     cues_.push_back(cues::pass_by);
 }
 
+std::optional<combat_screen::meeting_state> combat_screen::meeting_now() const {
+    if (!meeting_)
+        return std::nullopt;
+    meeting_state now;
+    now.still = meeting_still_;
+    now.approach_left = meeting_approach_left_;
+    now.stood = meeting_stood_;
+    now.speed = std::abs(static_cast<int>(sim_->at(0).speed));
+    now.throttle = throttle_.target;
+    now.least = meeting_speeds_.empty()
+                    ? now.speed
+                    : *std::min_element(meeting_speeds_.begin(), meeting_speeds_.end());
+    return now;
+}
+
+// The frames the ship had spent are as they were; the speeds approach is measured from start again
+// from the least of them and the speed the ship has.
+void combat_screen::restore_meeting(const meeting_state& state) {
+    if (!meeting_)
+        return;
+    meeting_still_ = state.still;
+    meeting_approach_left_ = state.approach_left;
+    meeting_stood_ = state.stood;
+    sim_->set_speed(0, static_cast<std::int16_t>(state.speed));
+    throttle_.target = state.throttle;
+    meeting_speeds_.assign({state.least, state.speed});
+}
+
 // One frame of a meeting that is flown, as to what the ship does: it has approached when its speed
 // is more than `meeting_approach_gain` above the least of the last `meeting_approach_frames` frames
 // (a turn does not change it), and it has stood still when it has been at or below
@@ -584,6 +613,26 @@ screen_action combat_screen::meeting_step(screen_context& ctx) {
     if (chosen == assets::pause_request::choice::leave) {
         palette_.restore(ctx.renderer);
         return screen_action::pop();
+    }
+    if (*loaded_) {
+        // A game was loaded from the dialog over this cockpit: it takes this one's place.
+        palette_.restore(ctx.renderer);
+        return screen_action::replace(std::move(*loaded_));
+    }
+    // (The save and load keys, and the pause menu's: a meeting that is flown is a place to save,
+    // with the ship held where it is.)
+    const bool saving = asked.save_game || chosen == assets::pause_request::choice::save;
+    if (assets_.on_file_dialog &&
+        (saving || asked.load_game || chosen == assets::pause_request::choice::load)) {
+        if (save_refused()) {
+            banner_ = assets_.no_save_in_battle;
+            banner_clock_ = banner_seconds * 15;
+        } else if (auto dialog = assets_.on_file_dialog(saving, loaded_, *this)) {
+            return open_over(std::move(dialog));
+        } else if (saving && !assets_.not_saved_here.empty()) {
+            banner_ = assets_.not_saved_here;
+            banner_clock_ = banner_seconds * 15;
+        }
     }
     if (asked.pause && assets_.on_pause) {
         paused_ = std::make_shared<assets::pause_request>();
@@ -1496,7 +1545,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here
                                                       : assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
-        } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_)) {
+        } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_, *this)) {
             return open_over(std::move(dialog));
         } else if (asked.save_game && !assets_.not_saved_here.empty()) {
             // (A game that does not let the cockpit be saved at says so.)

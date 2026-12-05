@@ -577,12 +577,25 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             spares_into_hold();
         });
     };
-    a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+    a.on_file_dialog = [this, species, level, approach, system,
+                        empty](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                               const screens::combat_screen& self) {
         // (A game that does not let the cockpit be saved at has no dialog for saving; loading is
         // not refused.)
         if (saving && !may_save_on("cockpit"))
             return std::unique_ptr<ui::screen>();
-        return file_dialog_page(saving, std::move(sink));
+        // (A save made in a meeting, or near a fleet that has not turned on the ship, has it again
+        // as it was.)
+        if (saving && data().saving.declared && !empty) {
+            auto at = cockpit_resume(self, species, level, approach, system);
+            if (!at.numbers.empty()) {
+                resume_point site{"cockpit", std::move(at)};
+                save_site_ = std::move(site);
+            }
+        }
+        auto dialog = file_dialog_page(saving, std::move(sink));
+        save_site_.reset();
+        return dialog;
     };
     a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
     if (!may_save_on("cockpit"))
@@ -1157,6 +1170,39 @@ screens::file_keys::opener campaign::page_file_keys(std::function<hooks::screen_
         save_site_.reset();
         return dialog;
     };
+}
+
+/// What a save from a cockpit resumes with besides the system: in a meeting on a journey, the
+/// journey (where it began, how far it had come) and the meeting's state; near a fleet that has not
+/// turned on the ship, the fleet. Nothing at a cockpit with nothing near it.
+hooks::screen_args campaign::cockpit_resume(const screens::combat_screen& cockpit, int species,
+                                            int level, bool approach, entt::entity system) {
+    hooks::screen_args at;
+    if (const auto meeting = cockpit.meeting_now()) {
+        const auto& journey = travelling().journey();
+        if (!journey.active || journey.to == entt::null || !is_alien(species))
+            return {};
+        at.system = journey.to;
+        at.numbers = {{"meeting", 1},
+                      {"species", species},
+                      {"level", level},
+                      {"next", static_cast<int>(journey.next)},
+                      {"start_x", journey.start[0]},
+                      {"start_y", journey.start[1]},
+                      {"start_z", journey.start[2]},
+                      {"still", meeting->still},
+                      {"approach_left", meeting->approach_left},
+                      {"stood", meeting->stood ? 1 : 0},
+                      {"speed", meeting->speed},
+                      {"throttle", meeting->throttle},
+                      {"least", meeting->least}};
+        return at;
+    }
+    if (approach && system != entt::null && world_.valid(system) && is_alien(species)) {
+        at.system = system;
+        at.numbers = {{"approach", 1}, {"species", species}, {"level", level}};
+    }
+    return at;
 }
 
 /// The line for a save key where the game does not let the screen be saved at.

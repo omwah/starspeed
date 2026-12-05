@@ -725,9 +725,12 @@ public:
         /// and not one the ship stays in): the screen to put in its place, or null to go back as
         /// usual. Called after `on_end`.
         std::function<std::unique_ptr<screen>()> after_end;
-        /// The save and load dialogs (Alt with G or L): the dialog to go over the cockpit, given where a
-        /// loaded game's screen is to be put; and what is said when there is a battle on.
-        std::function<std::unique_ptr<screen>(bool saving, std::shared_ptr<std::unique_ptr<screen>> sink)>
+        /// The save and load dialogs (Alt with G or L): the dialog to go over the cockpit, given
+        /// where a loaded game's screen is to be put; and what is said when there is a battle on.
+        /// `self` is the cockpit that asks (what it is in the middle of, a meeting, goes in a
+        /// save).
+        std::function<std::unique_ptr<screen>(
+            bool saving, std::shared_ptr<std::unique_ptr<screen>> sink, const combat_screen& self)>
             on_file_dialog;
         std::string no_save_in_battle;
         /// What the save key says where the game declares that the cockpit may not be saved at.
@@ -962,6 +965,19 @@ public:
     void meet(std::string line, meeting_plan plan);
     /// A meeting is on (`meet`).
     bool meeting() const { return meeting_; }
+    /// What a meeting that is flown has come to, which a saved game keeps: the frames the ship has
+    /// stood still, the frames left until an approach leads on (-1: none has been made), whether
+    /// the ship has stood still for the hold, the ship's speed and its throttle, and the least
+    /// speed of the frames the approach is measured from.
+    struct meeting_state {
+        int still = 0, approach_left = -1;
+        bool stood = false;
+        int speed = 0, throttle = 0, least = 0;
+    };
+    /// The meeting's state, or none where no meeting is on.
+    std::optional<meeting_state> meeting_now() const;
+    /// Puts a meeting (`meet` has been called) where a saved game had it.
+    void restore_meeting(const meeting_state& state);
     /// How long a line of an approach is up before what it leads to follows: two seconds.
     static constexpr int approach_frames = 30;
     static constexpr int hail_frames = 150; ///< ten seconds

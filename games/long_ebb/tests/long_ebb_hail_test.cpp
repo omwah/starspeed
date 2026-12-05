@@ -216,6 +216,26 @@ void destroy_fleet(games::screens::combat_screen& screen, int species) {
     return ::testing::AssertionSuccess();
 }
 
+/// Presses `key_name` with an Alt held.
+void with_alt(hail_game& game, const char* key_name) {
+    game.walk->feed(key("key:left_alt", true));
+    game.walk->run_ticks(1);
+    press(*game.walk, key_name);
+    game.walk->feed(key("key:left_alt", false));
+    game.walk->run_ticks(6);
+}
+
+/// Types `name` into the save and load dialog on top and takes it.
+::testing::AssertionResult name_it(hail_game& game, const std::string& name) {
+    if (game.walk->screen_name() != "file_dialog")
+        return ::testing::AssertionFailure() << "no dialog; on top: " << game.walk->screen_name();
+    for (const char c : name)
+        press(*game.walk, ("key:" + std::string(1, c)).c_str());
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(8);
+    return ::testing::AssertionSuccess();
+}
+
 } // namespace
 
 TEST(long_ebb_hail, the_orrow_attack_from_a_grievance_of_fourteen_and_not_below_it) {
@@ -750,4 +770,98 @@ TEST(long_ebb_hail, a_talk_at_a_place_keeps_its_hall_and_offers_trade) {
     talk->jump("hall");
     game.walk->run_ticks(6);
     EXPECT_TRUE(offers_trade(*talk)) << "a talk with a place trades";
+}
+
+TEST(long_ebb_hail, a_meeting_on_a_journey_is_saved_and_a_load_holds_the_ship_and_its_fleet_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_saved_meeting");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    // (The ship waits a while, so that the hold has a count to keep.)
+    game.walk->run_ticks(120);
+    ASSERT_NE(game.holding(), nullptr);
+    const auto before = game.holding()->meeting_now();
+    ASSERT_TRUE(before);
+    ASSERT_GT(before->still, 0);
+    const int fleet = ships_of(*game.holding(), 2);
+    ASSERT_GT(fleet, 0);
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "meeting"));
+    ASSERT_NE(game.holding(), nullptr) << "the meeting goes on after the save";
+    const auto saved_still = game.holding()->meeting_now()->still;
+    // The meeting moves on, then the saved game is loaded in it.
+    game.walk->run_ticks(60);
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "meeting"));
+    game.walk->run_ticks(10);
+    ASSERT_NE(game.holding(), nullptr) << "the loaded game holds the ship in a meeting again";
+    const auto after = game.holding()->meeting_now();
+    ASSERT_TRUE(after);
+    EXPECT_GE(after->still, before->still) << "the hold's count was kept, not begun again";
+    EXPECT_LE(after->still, saved_still + 40);
+    EXPECT_EQ(after->approach_left, -1);
+    EXPECT_EQ(ships_of(*game.holding(), 2), fleet) << "the same fleet is near";
+    EXPECT_EQ(game.fighting(), nullptr);
+    // The meeting leads on as it did: the tug stands still, the Vellid let it go, and the journey
+    // it was on goes on to the system it was bound for.
+    EXPECT_TRUE(game.arrives(3)) << "the resumed journey ends at its system";
+}
+
+TEST(long_ebb_hail, an_approach_that_is_under_way_is_saved_with_the_frames_it_has_left) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_saved_approach");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(throttle_up(game));
+    ASSERT_TRUE(game.until(200, [&] {
+        return game.holding() && game.holding()->meeting_now() &&
+               game.holding()->meeting_now()->approach_left > 0;
+    })) << "the approach is made, and its line is up";
+    const auto saved = *game.holding()->meeting_now();
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "approach"));
+    ASSERT_NE(game.holding(), nullptr);
+    game.walk->run_ticks(30);
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "approach"));
+    game.walk->run_ticks(2);
+    ASSERT_NE(game.holding(), nullptr);
+    const auto after = game.holding()->meeting_now();
+    ASSERT_TRUE(after);
+    EXPECT_GT(after->approach_left, 0) << "the window the approach leads on in was kept";
+    EXPECT_LE(after->approach_left, saved.approach_left);
+    EXPECT_EQ(after->throttle, saved.throttle);
+    EXPECT_TRUE(game.until(900, [&] { return game.talk() != nullptr; }))
+        << "and the fleet hails when it is over";
+}
+
+TEST(long_ebb_hail, a_fleet_near_a_system_that_has_not_turned_on_the_ship_is_there_after_a_load) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_saved_near");
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.system = game.system(3);
+    args.numbers["approach"] = 1;
+    auto near = game.run.game->make_named("cockpit", args);
+    ASSERT_NE(near, nullptr);
+    game.run.session->screens().push(std::move(near));
+    game.walk->run_ticks(30);
+    auto* cockpit = dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    const int owner = 3; // (Anvil's people)
+    const int fleet = ships_of(*cockpit, owner);
+    ASSERT_GT(fleet, 0) << "a fleet is near the ship";
+    ASSERT_EQ(cockpit->sim().status().phase, 0) << "and has not turned on it";
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "nearfleet"));
+    game.vars()["mod.long-ebb.day"] += 1;
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "nearfleet"));
+    game.walk->run_ticks(30);
+    cockpit = dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr) << "the saved game resumes in a cockpit";
+    EXPECT_EQ(ships_of(*cockpit, owner), fleet) << "with the fleet near it again";
+    EXPECT_EQ(cockpit->sim().status().phase, 0);
 }
