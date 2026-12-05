@@ -16,6 +16,7 @@ struct instrument_readings {
     int missiles = 10;                          ///< in the ship's store
     int speed = 0;                              ///< as the speed slider shows it
     int gun_wait = 0;                           ///< what the gun has still to wait (its meter)
+    int gun_delay = 0; ///< the delay of the shot it is the rest of (0: not told)
 };
 
 } // namespace starspeed::games::screens

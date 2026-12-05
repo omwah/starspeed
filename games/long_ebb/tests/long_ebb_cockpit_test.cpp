@@ -9,6 +9,8 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/replay.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -625,4 +627,116 @@ TEST(long_ebb_cockpit, the_bars_lie_clear_of_each_other_and_none_is_laid_on_the_
             EXPECT_TRUE(apart) << "bars " << j << " and " << i << " overlap";
         }
     }
+}
+
+namespace {
+
+/// The cockpit's own record and picture, composed as the panel is, with a wait of the lance and a
+/// speed.
+struct composed_panel {
+    games::screens::cockpit_layout layout;
+    content::image picture;
+    std::vector<std::uint8_t> panel;
+    std::array<std::uint8_t, 4> lights{};
+
+    composed_panel() {
+        const auto text = text_of("layouts/cockpit.json");
+        auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+        EXPECT_TRUE(read);
+        layout = *read;
+        const auto bytes = text_of("pictures/cockpit.png");
+        auto decoded = formats::decode_png(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        EXPECT_TRUE(decoded);
+        picture = *decoded;
+        panel = picture.pixels;
+        for (std::size_t i = 0; i < 4; ++i)
+            lights[i] = static_cast<std::uint8_t>(layout.lights.colours->at(i));
+    }
+    /// The picture composed for `readings`.
+    games::screens::cockpit_compositor
+    compose(const games::screens::cockpit_compositor::panel_readings& readings) const {
+        games::screens::cockpit_compositor c(layout);
+        c.compose_panel(panel, picture, readings, lights);
+        return c;
+    }
+    /// How many of the meter's rows, from the top, are the dark colour right across.
+    int dark_rows(games::screens::cockpit_compositor& c) const {
+        const auto& m = layout.meter;
+        int rows = 0;
+        while (rows < m.h) {
+            bool all = true;
+            for (int x = 0; x < m.w; ++x)
+                all = all && c.at(m.x + x, m.y + rows) == lights[0];
+            if (!all)
+                break;
+            ++rows;
+        }
+        return rows;
+    }
+    /// The row the slider's piece starts at: the first row of its column that is not the well's
+    /// black.
+    int slider_row(games::screens::cockpit_compositor& c) const {
+        const auto& s = layout.slider;
+        for (int y = s.top; y <= s.max_y; ++y)
+            if (c.at(s.x + s.w / 2, y) != 0)
+                return y;
+        return -1;
+    }
+};
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_lances_meter_drains_in_proportion_whatever_the_guns_delay) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const composed_panel p;
+    // The lance waits 60 frames with no emitter working and 24 with three: the meter is dark at
+    // the start of either wait, half dark at half of it, and lit when the lance is ready.
+    ASSERT_EQ(p.layout.meter_full, 60);
+    for (const int delay : {60, 48, 36, 24}) {
+        auto ready = p.compose({.gun_wait = 0, .gun_delay = delay});
+        EXPECT_EQ(p.dark_rows(ready), 0) << delay;
+        auto fired = p.compose({.gun_wait = delay, .gun_delay = delay});
+        EXPECT_EQ(p.dark_rows(fired), p.layout.meter.h) << delay;
+        auto half = p.compose({.gun_wait = delay / 2, .gun_delay = delay});
+        EXPECT_EQ(p.dark_rows(half), p.layout.meter.h / 2) << delay;
+        auto later = p.compose({.gun_wait = delay / 4, .gun_delay = delay});
+        EXPECT_EQ(p.dark_rows(later), p.layout.meter.h / 4) << delay;
+    }
+}
+
+TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_speed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const composed_panel p;
+    // Four cells give the tug 80 (20 each): the slider's column ends at that, as its power bar
+    // does.
+    ASSERT_EQ(p.layout.slider.full, 80);
+    EXPECT_EQ(p.layout.slider.full, p.layout.bars.at(0).full);
+    auto top = p.compose({.speed = 80});
+    auto half = p.compose({.speed = 40});
+    auto stopped = p.compose({.speed = 0});
+    EXPECT_EQ(p.slider_row(top), p.layout.slider.top);
+    EXPECT_EQ(p.slider_row(half), p.layout.slider.top + p.layout.slider.travel / 2);
+    EXPECT_EQ(p.slider_row(stopped), p.layout.slider.top + p.layout.slider.travel);
+}
+
+TEST(long_ebb_cockpit, the_tugs_top_speed_is_twenty_for_each_working_cell_and_the_slider_shows_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_top_speed");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    ASSERT_NE(screen, nullptr);
+    auto& declared = *cockpit_game::tug(*screen).declared();
+    // Three cells of the four, as the game gives the tug.
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 60);
+    // The fourth cell, fitted and working, takes the top speed to what the slider's column ends at.
+    declared.bays[3][3].part = game.item("cell_stack");
+    declared.refresh();
+    game.walk->run_ticks(6);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 80);
+    // A cell lost: 20 the less.
+    declared.bays[3][0].part = -1;
+    declared.refresh();
+    game.walk->run_ticks(6);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 60);
 }

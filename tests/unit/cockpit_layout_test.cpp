@@ -207,6 +207,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
     moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
     moved.eye = {1, 2, 3};      // (and so is the eye)
+    moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
     moved.sky.colours.entries = {{200, 201}};
     moved.dust.count = 20, moved.dust.colours.count = 1,
@@ -1148,6 +1149,131 @@ TEST(cockpit_layout, focal_is_read_written_and_kept_to_its_range) {
         const auto read = games::screens::read_cockpit_layout(bad, "c.json");
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("'focal'"), std::string::npos) << bad;
+    }
+}
+
+namespace {
+
+/// The compositor of a layout with a meter at (10, 10) 6 across and 60 down and a slider at (100,
+/// 130), 8 x 30 with travel 60, drawn over a picture all of colour 73 (the dark light) whose slider
+/// piece is colour 0x66; `readings` are composed and the compositor is returned.
+cockpit_compositor composed_meter_and_slider(cockpit_layout l,
+                                             const cockpit_compositor::panel_readings& readings) {
+    l.space = {400, 260, core::layout_space::pixel_shape::tall};
+    l.window = {0, 0, 4, 4};
+    l.meter = {10, 10, 6, 60};
+    l.slider = {100, 130, 8, 30, 200, 2, 255, 60, l.slider.full};
+    l.crosses = {300, 200, 20, 10};
+    l.fuel = {150, 8, 30, 220, 8, 160, 255, 90, 0x81};
+    cockpit_compositor c(l);
+    std::vector<std::uint8_t> panel(400 * 260, 1);
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 6; ++x)
+            panel[static_cast<std::size_t>((10 + y) * 400 + 10 + x)] = 73;
+    content::image picture;
+    picture.width = 400, picture.height = 260, picture.pixels.assign(400 * 260, 0x66);
+    c.compose_panel(panel, picture, readings, {73, 168, 174, 13});
+    return c;
+}
+
+/// How many rows of the meter of `composed_meter_and_slider` are the dark colour (73), from the
+/// top.
+int dark_meter_rows(cockpit_compositor& c) {
+    int rows = 0;
+    while (rows < 60 && c.at(12, 10 + rows) == 73)
+        ++rows;
+    return rows;
+}
+
+/// The row of the first pixel of the slider's piece (colour 0x66) in its column.
+int slider_row(cockpit_compositor& c) {
+    for (int y = 0; y < 260; ++y)
+        if (c.at(102, y) == 0x66)
+            return y;
+    return -1;
+}
+
+} // namespace
+
+TEST(cockpit_layout, a_meter_with_a_full_wait_drains_in_proportion_from_the_top) {
+    cockpit_layout l;
+    l.meter_full = 60;
+    // Nothing to wait: all lit. Any wait darkens a row. Half the wait, half the rows. All of it,
+    // all.
+    for (const auto& [wait, rows] : std::vector<std::pair<int, int>>{
+             {0, 0}, {1, 1}, {30, 30}, {59, 59}, {60, 60}, {500, 60}, {-5, 0}}) {
+        auto c = composed_meter_and_slider(l, {.gun_wait = wait});
+        EXPECT_EQ(dark_meter_rows(c), rows) << wait;
+        // (The rows below the dark ones are lit: the dark-light colour turned to the working one.)
+        for (int y = rows; y < 60; ++y)
+            EXPECT_EQ(c.at(12, 10 + y), 174) << wait << "," << y;
+    }
+    // The delay of the shot, where the game says it, is what the whole meter stands for.
+    auto c = composed_meter_and_slider(l, {.gun_wait = 12, .gun_delay = 24});
+    EXPECT_EQ(dark_meter_rows(c), 30);
+    c = composed_meter_and_slider(l, {.gun_wait = 24, .gun_delay = 24});
+    EXPECT_EQ(dark_meter_rows(c), 60);
+    c = composed_meter_and_slider(l, {.gun_wait = 12, .gun_delay = 0});
+    EXPECT_EQ(dark_meter_rows(c), 12) << "a delay not told is the layout's wait";
+}
+
+TEST(cockpit_layout, a_meter_with_no_full_wait_keeps_the_original_games_rule) {
+    // A row for each 32 frames of the wait, rounded up, and the whole block lit at none.
+    cockpit_layout l;
+    for (const auto& [wait, rows] :
+         std::vector<std::pair<int, int>>{{0, 0}, {1, 1}, {32, 1}, {33, 2}, {60, 2}, {780, 25}}) {
+        auto c = composed_meter_and_slider(l, {.gun_wait = wait, .gun_delay = 60});
+        EXPECT_EQ(dark_meter_rows(c), rows) << wait;
+    }
+}
+
+TEST(cockpit_layout, a_slider_with_a_full_speed_reaches_the_top_at_it_and_halfway_at_half) {
+    cockpit_layout l;
+    l.slider.full = 80;
+    auto c = composed_meter_and_slider(l, {.speed = 80});
+    EXPECT_EQ(slider_row(c), 130) << "at the top at the full speed";
+    c = composed_meter_and_slider(l, {.speed = 40});
+    EXPECT_EQ(slider_row(c), 130 + 30) << "halfway at half of it";
+    c = composed_meter_and_slider(l, {.speed = 500});
+    EXPECT_EQ(slider_row(c), 130) << "and no higher for more";
+    c = composed_meter_and_slider(l, {.speed = 0});
+    EXPECT_EQ(slider_row(c), 130 + 60);
+    // Left out, the column's top is 64, as the original games have it.
+    cockpit_layout original;
+    c = composed_meter_and_slider(original, {.speed = 40});
+    EXPECT_EQ(slider_row(c), 130 + (64 - 40) * 60 / 64);
+    c = composed_meter_and_slider(original, {.speed = 64});
+    EXPECT_EQ(slider_row(c), 130);
+}
+
+TEST(cockpit_layout,
+     the_meters_full_wait_and_the_sliders_full_speed_are_read_written_and_kept_to_range) {
+    auto varied = moved_layout();
+    varied.meter_full = 60, varied.slider.full = 80;
+    const auto text = games::screens::write_cockpit_layout(varied);
+    const auto back = games::screens::read_cockpit_layout(text, "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->meter_full, 60);
+    EXPECT_EQ(back->slider.full, 80);
+    EXPECT_EQ(*back, varied);
+    const auto plain = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(plain);
+    EXPECT_EQ(plain->meter_full, 0);
+    EXPECT_EQ(plain->slider.full, 0);
+    // (Written only where the record has them.)
+    const auto original = nlohmann::json::parse(
+        games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()));
+    EXPECT_FALSE(original.at("meter").contains("full"));
+    EXPECT_FALSE(original.at("slider").contains("full"));
+    const std::vector<std::pair<std::string, std::string>> bad{
+        {R"({"meter": {"full": -1}})", "meter"},      {R"({"meter": {"full": 32768}})", "meter"},
+        {R"({"meter": {"full": "sixty"}})", "meter"}, {R"({"slider": {"full": -1}})", "slider"},
+        {R"({"slider": {"full": 40000}})", "slider"},
+    };
+    for (const auto& [record, place] : bad) {
+        const auto read = games::screens::read_cockpit_layout(record, "c.json");
+        ASSERT_FALSE(read) << record;
+        EXPECT_NE(read.error().message.find(place + ": 'full'"), std::string::npos) << record;
     }
 }
 

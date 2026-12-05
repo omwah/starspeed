@@ -61,6 +61,22 @@ A bar that reads anything shows at least one unit; one that reads its full count
 bars are drawn on the cockpit's picture, so they show on the pages drawn over it too (the bars' fuel reading is the
 full tank there).
 
+## The gun's meter and the speed slider
+
+Two optional numbers make these two instruments fit a ship whose numbers are not the original games'. Left out, each
+works as the original games' does.
+
+- `meter.full` (0 to 32767 frames; `"meter": {"x": 884, "y": 380, "w": 24, "h": 120, "full": 60}`). The original
+  games' meter darkens a row for each 32 frames of the gun's wait, and so is meant for a wait of hundreds of frames; a
+  gun that waits a few dozen would darken a row or two. With `full` the meter is drained from the top in proportion:
+  every row is dark at the wait of `full` frames, or at the delay of the shot itself where the game tells it (the
+  gun's delay changes with its parts), and any wait darkens at least a row. The dark rows are all of the colour of an
+  unlit light (`lights.colours[0]`), and the rows still lit show the picture, with the pixels of that colour turned to
+  the colour of a light that works (`lights.colours[2]`), so a picture may draw its meter as segments of the unlit colour.
+- `slider.full` (0 to 32767; `"slider": {..., "full": 80}`). The speed at which the slider's piece stands at the top
+  of its column. Left out (0) it is 64, where the original games' best engines take it; a ship that can go faster, or
+  never as fast, says its own, so that its fastest speed fills the column.
+
 ## What is checked
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file

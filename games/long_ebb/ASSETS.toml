@@ -323,7 +323,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "eea2486b39396edb81a9a6f7c3752dd70b6359d5b5875aa9285e7c6d70336e08"
+sha256 = "a7bcabc7c9c105a6535458ca957c7a48d68b6272a05dd7b26aeacb7c02404fd8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1215,7 +1215,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "f1460f8b12af4805c89308f628175785af869950569fa04f1c5c5fdf53d615e5"
+sha256 = "686ad21fbd271c2c1c71d17353d95f7ee33857a533416e75a9813de051124562"
 licence = "MIT"
 
 [[file]]
@@ -1275,7 +1275,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "c67c787cb3c3701ec1eb18a1b4b66907e4cefc441e6490cad44da684f6309d58"
+sha256 = "e76e0320d3d47466dd9fb926067a9a8d782b6d157fe6bc9dc65d0e5ae4f384dc"
 licence = "MIT"
 
 [[file]]
@@ -1533,7 +1533,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "d06c9d6a558ad8942ad53d27aba0f5f87cc468cc9817db93b755608f0e4aa763"
+sha256 = "daba14c0ab8fac22aa883c3299580946fb8e49aaa0916ff81c94b559f472a154"
 licence = "MIT"
 
 [[file]]

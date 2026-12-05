@@ -165,6 +165,14 @@ struct cockpit_layout {
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top
     /// by what it has still to wait.
     cockpit_rect meter{0x12F, 0x13, 12, 0x15};
+    /// The wait that darkens the whole of the meter (0: the original games' rule, which darkens a
+    /// row for each 32 frames of the wait and so ends at 780 frames). With a number the meter is
+    /// drained in proportion, from the top: a row for each `meter.h / meter_full` of the wait, all
+    /// of it dark at the wait given here, or at the delay of the shot when the game says it
+    /// (`panel_readings::gun_delay`), and every row below the dark ones is left as the picture
+    /// has it, its dark-light colour turned bright. A gun whose delay is a few dozen frames wants
+    /// it.
+    int meter_full = 0;
     /// The crosses that show the missiles carried: two rows of four columns to a missile, the
     /// lower row (at `y` + 6) filled first from the right.
     cockpit_rect crosses{0x127, 0x31, 0x14, 10};
@@ -175,6 +183,9 @@ struct cockpit_layout {
     struct slider_place {
         int x = 0x127, top = 0x3D, w = 10, h = 0x27, cut_x = 0x23, cut_y = 2, max_y = 99,
             travel = 0x25;
+        /// The speed at which the piece is at the top of its column (0: 64, which is where the
+        /// original games' best engines take it): a ship whose best speed is another has its own.
+        int full = 0;
         friend constexpr bool operator==(const slider_place&, const slider_place&) = default;
     } slider;
     /// The fuel gauge: the piece at (`cut_x`, the slider's `cut_y`), `cut_w` x `h`, cleared over

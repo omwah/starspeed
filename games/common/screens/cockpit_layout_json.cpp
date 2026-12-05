@@ -7,8 +7,10 @@
 #include <initializer_list>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -25,6 +27,8 @@ constexpr int most_sky_stars = 4096,
               most_dust = 512; ///< the most stars of a sky and specks of dust
 /// The most stars a view may have (the starfield's capacity), missiles to a row of the crosses, and
 /// the farthest the radar may see.
+constexpr int most_gun_wait = 32767,
+              most_speed = 32767; ///< the largest `meter.full`, `slider.full`
 constexpr int most_eye = 8192; ///< the farthest the eye may be from the ship's centre, each way
 constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_range = 32767;
 
@@ -45,6 +49,9 @@ public:
     /// Whether `in` is an object with no keys but `known`.
     bool keys(const json& in, std::initializer_list<std::string_view> known,
               const std::string& where) {
+        return keys(in, std::span<const std::string_view>(known.begin(), known.size()), where);
+    }
+    bool keys(const json& in, std::span<const std::string_view> known, const std::string& where) {
         if (!in.is_object())
             return fail(where, "must be an object");
         for (const auto& [key, value] : in.items())
@@ -85,14 +92,17 @@ public:
         a = (*at)[0].get<int>(), b = (*at)[1].get<int>();
         return true;
     }
-    /// A rectangle at `key`: `x`, `y`, `w` and `h`, each a whole number (sizes from 1).
-    bool rect(const json& in, std::string_view key, cockpit_rect& out, const std::string& where) {
+    /// A rectangle at `key`: `x`, `y`, `w` and `h`, each a whole number (sizes from 1). `more`
+    /// are the other keys its object may have (the caller reads them).
+    bool rect(const json& in, std::string_view key, cockpit_rect& out, const std::string& where,
+              std::initializer_list<std::string_view> more = {}) {
         const auto at = in.find(key);
         if (at == in.end())
             return true;
         const std::string here = where.empty() ? std::string(key) : where + "." + std::string(key);
-        return keys(*at, {"x", "y", "w", "h"}, here) &&
-               number(*at, "x", 0, most_units, out.x, here) &&
+        std::vector<std::string_view> known{"x", "y", "w", "h"};
+        known.insert(known.end(), more.begin(), more.end());
+        return keys(*at, known, here) && number(*at, "x", 0, most_units, out.x, here) &&
                number(*at, "y", 0, most_units, out.y, here) &&
                number(*at, "w", 1, most_units, out.w, here) &&
                number(*at, "h", 1, most_units, out.h, here);
@@ -372,11 +382,14 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (!in.rect(at, "window", l.window, "") ||
         !in.pair(at, "star_field", 1, most_star_field, l.star_field_w, l.star_field_h, "") ||
         !in.rect(at, "radar", l.radar, "") || !in.rect(at, "display", l.display, "") ||
-        !in.rect(at, "meter", l.meter, "") || !in.rect(at, "crosses", l.crosses, "") ||
+        !in.rect(at, "meter", l.meter, "", {"full"}) || !in.rect(at, "crosses", l.crosses, "") ||
         !in.number(at, "glow_first", 0, 251, l.glow_first, "") ||
         !in.colour(at, "sight_colour", l.sight_colour, "") ||
         !in.colour(at, "glare_colour", l.glare_colour, "") ||
         !in.pair(at, "doors", -most_units, most_units, l.doors_x, l.doors_y, ""))
+        return false;
+    if (const auto m = at.find("meter");
+        m != at.end() && !in.number(*m, "full", 0, most_gun_wait, l.meter_full, "meter"))
         return false;
     if (!in.number(at, "stars", 1, starfield_capacity, l.stars, "") ||
         !in.number(at, "star_spread", 1, most_star_spread, l.star_spread, "") ||
@@ -443,14 +456,15 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
-        if (!in.keys(*s, {"x", "top", "w", "h", "cut", "max_y", "travel"}, "slider") ||
+        if (!in.keys(*s, {"x", "top", "w", "h", "cut", "max_y", "travel", "full"}, "slider") ||
             !in.number(*s, "x", 0, most_units, b.x, "slider") ||
             !in.number(*s, "top", 0, most_units, b.top, "slider") ||
             !in.number(*s, "w", 1, most_units, b.w, "slider") ||
             !in.number(*s, "h", 1, most_units, b.h, "slider") ||
             !in.pair(*s, "cut", 0, most_units, b.cut_x, b.cut_y, "slider") ||
             !in.number(*s, "max_y", 0, most_units, b.max_y, "slider") ||
-            !in.number(*s, "travel", 0, most_units, b.travel, "slider"))
+            !in.number(*s, "travel", 0, most_units, b.travel, "slider") ||
+            !in.number(*s, "full", 0, most_speed, b.full, "slider"))
             return false;
     }
     if (const auto f = at.find("fuel"); f != at.end()) {
@@ -640,6 +654,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                       {"text", {l.message.text_x, l.message.text_y}},
                       {"colour", l.message.colour}};
     out["meter"] = rect_json(l.meter);
+    if (l.meter_full > 0)
+        out["meter"]["full"] = l.meter_full;
     out["crosses"] = rect_json(l.crosses);
     out["missiles_per_row"] = l.missiles_per_row;
     out["stars"] = l.stars;
@@ -689,6 +705,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                      {"cut", {l.slider.cut_x, l.slider.cut_y}},
                      {"max_y", l.slider.max_y},
                      {"travel", l.slider.travel}};
+    if (l.slider.full > 0)
+        out["slider"]["full"] = l.slider.full;
     out["fuel"] = {
         {"x", l.fuel.x},         {"w", l.fuel.w},           {"h", l.fuel.h},
         {"cut_x", l.fuel.cut_x}, {"cut_w", l.fuel.cut_w},   {"line_x", l.fuel.line_x},

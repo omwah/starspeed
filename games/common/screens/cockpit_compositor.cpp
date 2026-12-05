@@ -68,17 +68,38 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // The picture has the gauge parts in the place of the view: the view is cleared.
     fill(l.window.x, l.window.y, l.window.w, l.window.h, 0);
     // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
-    const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, l.meter.h);
-    for (int y = 0; y < l.meter.h; ++y)
-        for (int x = 0; x < l.meter.w; ++x) {
-            if (!holds(l.meter.x + x, l.meter.y + y))
-                continue;
-            auto& pixel = at(l.meter.x + x, l.meter.y + y);
-            if (pixel == lights[0])
-                pixel = lights[2];
-            if (y < dark_rows && pixel == lights[2])
-                pixel = lights[0];
-        }
+    if (l.meter_full > 0) {
+        // (In proportion: all of it is dark at the shot's delay, or at the layout's wait where the
+        // game does not say; any wait darkens a row, and more than there is darkens all of them.
+        // The rows still lit keep the picture, its dark-light colour turned bright; the dark ones
+        // are all of that colour.)
+        const int span = readings.gun_delay > 0 ? readings.gun_delay : l.meter_full;
+        const int wait = std::clamp(readings.gun_wait, 0, span);
+        const int dark_rows =
+            static_cast<int>((static_cast<long long>(wait) * l.meter.h + span - 1) / span);
+        for (int y = 0; y < l.meter.h; ++y)
+            for (int x = 0; x < l.meter.w; ++x) {
+                if (!holds(l.meter.x + x, l.meter.y + y))
+                    continue;
+                auto& pixel = at(l.meter.x + x, l.meter.y + y);
+                if (y < dark_rows)
+                    pixel = lights[0];
+                else if (pixel == lights[0])
+                    pixel = lights[2];
+            }
+    } else {
+        const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, l.meter.h);
+        for (int y = 0; y < l.meter.h; ++y)
+            for (int x = 0; x < l.meter.w; ++x) {
+                if (!holds(l.meter.x + x, l.meter.y + y))
+                    continue;
+                auto& pixel = at(l.meter.x + x, l.meter.y + y);
+                if (pixel == lights[0])
+                    pixel = lights[2];
+                if (y < dark_rows && pixel == lights[2])
+                    pixel = lights[0];
+            }
+    }
     // The crosses: all dark, then lit by the missiles left in the store (four units to a missile,
     // five to a row, the rows four high and six apart; nothing lit outside the picture).
     const auto lit = lights[2], dark = lights[0];
@@ -98,8 +119,8 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // The speed: the slider is at the bottom when stopped and at the top at the best engines'
     // speed, where it stays for anything faster.
     const auto& s = l.slider;
-    const int down =
-        (speed_range - std::clamp(readings.speed, 0, speed_range)) * s.travel / speed_range;
+    const int best = s.full > 0 ? s.full : speed_range;
+    const int down = (best - std::clamp(readings.speed, 0, best)) * s.travel / best;
     fill(s.x, s.top, s.w, s.h, 0);
     put(cockpit, s.cut_x, s.cut_y, s.w, s.h, s.x, down + s.top, s.max_y);
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.

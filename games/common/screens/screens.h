@@ -1015,6 +1015,7 @@ private:
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
+    int fire_delay_ = 0; ///< the delay of the shot the fire clock counts down (the gun's meter)
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
     flight::starfield stars_;
     flight::radar radar_;

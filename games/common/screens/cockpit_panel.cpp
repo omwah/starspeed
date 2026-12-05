@@ -85,7 +85,8 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
                               {.gun_wait = readings.gun_wait,
                                .missiles = readings.missiles,
                                .speed = readings.speed,
-                               .fuel = readings.fuel},
+                               .fuel = readings.fuel,
+                               .gun_delay = readings.gun_delay},
                               assets_.light_colours);
     if (assets_.layout.bar_count > 0 && readings.model)
         compositor_.draw_bars(bar_readings(assets_.layout, *readings.model, readings.fuel));

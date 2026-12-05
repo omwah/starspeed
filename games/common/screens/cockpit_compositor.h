@@ -48,8 +48,11 @@ public:
         int missiles = 0; ///< carried
         int speed = 0;    ///< as the slider shows it (0 to `speed_range`)
         int fuel = 500;   ///< 500 a full tank
+        /// The delay of the shot the wait is the rest of (0: not told); a layout with a
+        /// `meter_full` drains the meter in proportion to it.
+        int gun_delay = 0;
     };
-    /// The speed at the top of the slider's column.
+    /// The speed at the top of the slider's column where a layout does not say (`slider.full`).
     static constexpr int speed_range = 64;
     /// The tank's fill when full.
     static constexpr int full_tank = 500;

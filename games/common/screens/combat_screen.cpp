@@ -1269,7 +1269,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     if (firing && flown == 0 && fire_clock_ == 0) {
         if (sim_->weapon_chosen(3))
             sim_->fire_main_gun(ship_->main_gun_damage());
-        fire_clock_ = ship_->main_gun_delay();
+        fire_clock_ = fire_delay_ = ship_->main_gun_delay();
     }
     // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
     if (firing && flown != 0 && sim_->weapon_chosen(3) && blaster_clock_ == 0) {
@@ -1881,7 +1881,10 @@ int combat_screen::slider_speed() const {
     // (While the ship surges out of the bay the original leaves the slider where it was.)
     const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
                          arrival_updates_ < (58 + 53) * 700000 / 182065;
-    return surging ? 0 : std::clamp<int>(sim_->at(0).speed, 0, cockpit_compositor::speed_range);
+    // (The slider's column ends at the layout's best speed, where it says one.)
+    const int best = assets_.layout.slider.full > 0 ? assets_.layout.slider.full
+                                                    : cockpit_compositor::speed_range;
+    return surging ? 0 : std::clamp<int>(sim_->at(0).speed, 0, best);
 }
 
 instrument_readings combat_screen::instruments() const {
@@ -1891,12 +1894,14 @@ instrument_readings combat_screen::instruments() const {
     now.missiles = carried_craft();
     now.speed = slider_speed();
     now.gun_wait = fire_clock_;
+    now.gun_delay = fire_delay_;
     return now;
 }
 
 cockpit_compositor::panel_readings combat_screen::panel_readings() const {
     cockpit_compositor::panel_readings now;
     now.gun_wait = fire_clock_;
+    now.gun_delay = fire_delay_;
     now.missiles = carried_craft();
     now.speed = slider_speed();
     now.fuel = assets_.fuel ? assets_.fuel() : cockpit_compositor::full_tank;

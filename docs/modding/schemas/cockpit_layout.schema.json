@@ -66,7 +66,7 @@
         "colour": {"description": "The line's colour (default 2).", "$ref": "#/$defs/colour"}
       }
     },
-    "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21).", "$ref": "#/$defs/rect"},
+    "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21). With `full` it drains in proportion.", "$ref": "#/$defs/meter_rect"},
     "crosses": {"description": "The missiles carried: two rows four units high, at y and y + 6, four columns to a missile, five to a row: at least 20 wide and 10 high (default x 295, y 49, w 20, h 10).", "$ref": "#/$defs/rect"},
     "slider": {
       "description": "The speed slider, a piece of the cockpit picture.",
@@ -79,7 +79,8 @@
         "h": {"$ref": "#/$defs/size"},
         "cut": {"description": "Where it is cut from the cockpit picture (default [35, 2]).", "$ref": "#/$defs/pair"},
         "max_y": {"description": "Nothing of it below this row (default 99).", "$ref": "#/$defs/place"},
-        "travel": {"description": "How far it sinks at a stop (default 37).", "$ref": "#/$defs/place"}
+        "travel": {"description": "How far it sinks at a stop (default 37).", "$ref": "#/$defs/place"},
+        "full": {"description": "The speed at which it stands at the top of its column (default 0, which is 64, the original games' best engines'): a ship whose best speed is another has the slider reach the top at that.", "type": "integer", "minimum": 0, "maximum": 32767}
       }
     },
     "fuel": {
@@ -182,6 +183,17 @@
         "y": {"$ref": "#/$defs/place"},
         "w": {"$ref": "#/$defs/size"},
         "h": {"$ref": "#/$defs/size"}
+      }
+    },
+    "meter_rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "w": {"$ref": "#/$defs/size"},
+        "h": {"$ref": "#/$defs/size"},
+        "full": {"description": "The wait, in frames, that darkens the whole of the meter (default 0: the original games' rule, a row for each 32 frames of the wait, which a gun that waits a few dozen frames hardly shows). With a number the meter is drained in proportion from the top, all of it dark at the shot's own delay where the game tells it, and the rows still lit show the picture with its dark-light colour turned bright.", "type": "integer", "minimum": 0, "maximum": 32767}
       }
     },
     "cut": {

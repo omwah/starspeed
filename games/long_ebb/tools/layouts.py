@@ -459,10 +459,17 @@ PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
 BAR_BACK, BAR_FRAME = 2, 8
 
 
+# The tug's best engines: 20 points of power for each of the four cells of its power bay (long_ebb_rules.h's
+# power_per_cell), which is its top speed, and so the speed at which the slider stands at the top of its column; and
+# the delay of its lance with no emitter working (gun_delay), the wait that darkens the whole of its meter.
+FULL_POWER = 20 * 4
+FULL_GUN_WAIT = 60
+
+
 def panel_bars():
     """The bars of the cockpit's panel: what the tug's power, drive, screens and plating are, and the craft it carries
     (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar."""
-    vent = (("power", {}, 20 * 4, 173), ("drive", {}, 4, 212), ("shield_front", {}, 4, 169),
+    vent = (("power", {}, FULL_POWER, 173), ("drive", {}, 4, 212), ("shield_front", {}, 4, 169),
             ("shield_back", {}, 4, 169), ("item", {"item": "plating"}, 8, 44))
     out = []
     for (x, y, w, h), (source, extra, full, colour) in zip(places.VENT_BARS, vent):
@@ -524,11 +531,11 @@ def cockpit():
                      "whole_colour": GO, "left_colour": MARK_ALT},
         "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],
                     "colour": TEXT},
-        "meter": dict(zip("xywh", c["meter"])),
+        "meter": dict(zip("xywh", c["meter"]), full=FULL_GUN_WAIT),
         "crosses": dict(zip("xywh", c["crosses"])),
         "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
                    "cut": [c["slider_piece"][0], c["slider_piece"][1]], "max_y": c["slider"][1] + c["slider"][3],
-                   "travel": c["slider"][3] - 20},
+                   "travel": c["slider"][3] - 20, "full": FULL_POWER},
         "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
