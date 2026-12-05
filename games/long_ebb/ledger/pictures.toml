@@ -69,9 +69,9 @@ licence = "CC0-1.0"
 path = "pictures/systems/harbour.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py"]
 seed = 1527
-sha256 = "f0f3eca1c96a99365aa64171b1814f5b04b29957a08fa7534771690af5a63630"
+sha256 = "88dd90360b13e56f2aa8ccadb9b37e7b4bbd7044c3aea76dd67f9f5f4456fab0"
 licence = "CC0-1.0"
 
 [[file]]

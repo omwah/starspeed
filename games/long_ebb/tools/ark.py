@@ -4,9 +4,9 @@
     parts = ark.build(detail=1)      # the model's shape (under 2,000 triangles)
     parts = ark.build(detail=3)      # the picture's shape (round things rounder, every window)
 
-One builder serves both the model of the set `bodies` (tools/bodies3d.py) and the picture the
-cockpit's disc shows (tools/worlds.py), so the two are the same ship. It follows the ark of the
-ending and of Harbour's page (tools/ending_art.py): a long drum of a hull with bands, a tapered bow
+One builder serves the model of the set `bodies` (tools/bodies3d.py), the picture the cockpit's
+disc shows (tools/bodies.py) and Harbour's page (tools/systems.py), so the three are the same ship.
+It follows the ark of the ending (tools/ending_art.py): a long drum of a hull with bands, a tapered bow
 with a ball and a spike, the great ring on four spokes forward of the middle, the mast with the sail
 furled on it under its lashings, a wide band and four drive bells astern. What is of this script's
 own choosing is listed in tools/bodies_pair.md.

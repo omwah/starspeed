@@ -134,11 +134,12 @@ on another palette or names another entry.
 Each has one sun, of the colour the chart's star has, in the Shoal's dust; the haze round the sun runs through that
 sun's own ramp, and `pictures.py` keeps each picture to a few ramps (`SYSTEM_RAMPS`) so that a place is of one light.
 The Ebb is in every sky as a cold, starless front, small where it is far off and tall where the place drowns soon.
+Harbour has no world: nothing lies there but the ark, so its picture has none behind her.
 The three peoples are told apart by what they build:
 
 | Place | What is seen |
 |---|---|
-| `harbour` | the *Patient Hand* across the frame before her gold sun: hull open amidships with the frames bare, most windows dark, the sail furled on its mast under lashings; the *Marrow* coming in below, burning, her lamp on the hull |
+| `harbour` | no world, only the ark: the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark.py` (the cockpit's world and the model `ark`): the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring with five of its twelve rim lamps, the sail furled on its mast under lashings, the four cold bells of her drive, the tug dock under her with its four lamps, a few windows lit; the *Marrow* coming in below, burning, her lamp on the hull |
 | `margin` | a Vellid copy house on the limb of a small pale moon: lantern towers (lit paper bulbs one on another, ribbed and capped) joined by covered walks, couriers overhead, and the Ebb tall in the sky behind |
 | `lectern` | the library-world, its night side ruled with the lamps of the stacks; a necklace of archive lanterns in orbit and one great lantern close by |
 | `anvil` | the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom, forge-faces round the gantries, fire in the cracks of the crust; a forge-face (a wedge of iron with slit eyes, a grated mouth and stacks for horns) smoking in front |

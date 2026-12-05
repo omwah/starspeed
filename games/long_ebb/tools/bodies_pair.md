@@ -263,8 +263,8 @@ is dull red as it was. The others follow the system page's skies (`tools/systems
 - Lowwater is lit from the left (it was lit from the right); Margin, Lectern and Anvil keep their looks with the
   light moved to level. Anvil's hollow is on its night limb, so the forge is what shows there.
 
-**Not changed, but worth a look:** Harbour's page (`pictures/systems/harbour.png`) has "a dull banded giant, low and
-far" behind the ark. If Harbour has only the ark, that picture says otherwise.
+**Harbour's page** (`pictures/systems/harbour.png`) shows the same: the ark alone, built from `ark.py`, with her
+gold sun small and far off and no world behind her.
 
 ## Not verified
 

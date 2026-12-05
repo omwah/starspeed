@@ -576,84 +576,58 @@ def comet(at, radius, tail, width, seed=0, strength=1.0, ion=None):
 
 
 def ark(at, size, rot=(0, 0, 0)):
-    """The Patient Hand as she lies at Harbour: the long hull of drums, bands and one great ring that
-    the title shows, the sail furled on its mast, the hull open amidships, most of her windows dark."""
-    rnd = random.Random(41)
-    hullm = B.mat("arkhull", pal("steel", 9), 0.5, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 5), wscale=3,
-                  wamount=0.55)
-    plate = B.mat("arkplate", pal("steel", 7), 0.55, 0.6, bump=0.3, bscale=22, grain=0.4)
-    band = B.mat("arkband", pal("paint", 7), 0.6, wear=pal("steel", 5), wscale=5, wamount=0.5, grain=0.3)
-    dark = B.mat("arkdark", pal("grey", 2), 0.8)
-    scorch = B.mat("arkscorch", pal("grey", 3), 0.9, wear=pal("paint", 3), wscale=9, wamount=0.5)
-    lit = B.glow("arklit", pal("glow", 24), 6.0)
-    foil = B.mat("arkfoil", pal("glow", 20), 0.3, 0.9, bump=0.5, bscale=40, grain=0.2)
+    """The Patient Hand as she lies at Harbour, crippled: the ship of ark.py (the cockpit's world and
+    the model `ark` are the same one), so the wound amidships with its frames bare, the great ring with
+    five of its twelve rim lamps, the sail furled on its mast, the four cold bells of her drive, the
+    tug dock under her and the few windows still lit. She is built along +x with her mast along +z
+    and her right side to -y, one unit her hull's radius."""
+    import numpy as np
+
+    import ark as A
+    looks = {
+        A.HULL: lambda col: B.mat("arkhull", col, 0.5, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 5), wscale=3,
+                                  wamount=0.55),
+        A.HULL_DARK: lambda col: B.mat("arkhull_dark", col, 0.55, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 4),
+                                       wscale=3, wamount=0.6),
+        A.PLATE: lambda col: B.mat("arkplate", col, 0.55, 0.6, bump=0.3, bscale=22, grain=0.4),
+        A.BAND: lambda col: B.mat("arkband", col, 0.6, wear=pal("steel", 5), wscale=5, wamount=0.5, grain=0.3),
+        A.STERN: lambda col: B.mat("arkstern", col, 0.6, wear=pal("steel", 5), wscale=4, wamount=0.5, grain=0.3),
+        A.FRAME: lambda col: B.mat("arkframe", col, 0.6, wear=pal("grey", 3), wscale=9, wamount=0.55),
+        A.FOIL: lambda col: B.mat("arkfoil", col, 0.3, 0.9, bump=0.5, bscale=40, grain=0.2),
+        A.FOIL_DARK: lambda col: B.mat("arkfoil_dark", col, 0.3, 0.9, bump=0.5, bscale=40, grain=0.2),
+    }
+    parts = A.build(detail=3)
+    kinds = []
+    for kind in parts.mats:
+        if kind not in kinds:
+            kinds.append(kind)
+    # (the model's axes are +x her left, +y up, +z forward, in units of A.K to the hull's radius)
+    points = np.array(parts.tris).reshape(-1, 3)
+    points = np.stack([points[:, 2] / A.K + A.MID, points[:, 0] / A.K, points[:, 1] / A.K], axis=1)
     before = set(bpy.data.objects)
-    rx = (0, R(90), 0)
-    main = B.cyl((0, 0, 0), 1.0, 9.0, hullm, rot=rx, verts=64)
-    # the wound: the plating torn away amidships, the frames bare and something still burning inside
-    for loc, sz, rot_ in (((-2.2, -0.8, 0.45), (1.7, 1.3, 1.25), (0.45, 0.25, 0.3)), ((-1.2, -0.95, 0.1), (1.0, 0.9, 0.6), (-0.3, 0.1, -0.4)),
-                          ((-3.0, -0.9, 0.75), (0.8, 0.9, 0.5), (0.9, -0.2, 0.2))):
-        B.cut(main, loc, sz, rot=rot_)
-    B.cyl((-2.1, 0, 0), 0.8, 3.2, dark, rot=rx, verts=32)
-    for i in range(9):
-        B.torus((-3.3 + i * 0.3, 0, 0), 0.95, 0.03, plate, rot=rx)
-    for k in range(10):
-        a = R(100 + k * 18)
-        B.cyl((-2.1, 0.93 * math.cos(a), 0.93 * math.sin(a)), 0.022, 3.0, plate, rot=rx, verts=8)
-    B.box((-2.0, -0.6, 0.35), (0.5, 0.3, 0.4), B.glow("arkember", pal("orrow", 11), 3.0), 0.05)
-    B.lamp((-2.1, -0.75, 0.4), 40, pal("orrow", 12), radius=0.2)
-    for k in range(5):
-        B.ball((-2.6 + k * 0.33, -0.98, 0.2 + 0.3 * math.sin(k * 2.3)), 0.022, B.glow("arkweld", pal("signal", 14), 14.0), segs=8)
-    for k in range(7):
-        a = 0.2 + k * 0.22
-        B.box((-3.25 + rnd.uniform(0, 2.4), -1.02 * math.cos(a) - 0.1, 1.02 * math.sin(a) + 0.08),
-              (rnd.uniform(0.3, 0.6), 0.03, rnd.uniform(0.2, 0.45)),
-              scorch, rot=(a + rnd.uniform(-0.5, 0.5), rnd.uniform(-0.3, 0.3), rnd.uniform(-0.6, 0.6)))
-    for k in range(16):
-        B.box((-2.3 + rnd.uniform(-1.8, 2.2), -1.4 - rnd.uniform(0, 2.4), 0.5 + rnd.uniform(-1.0, 1.6)),
-              (rnd.uniform(0.08, 0.3), 0.02, rnd.uniform(0.06, 0.22)), plate,
-              rot=(rnd.uniform(0, 3), rnd.uniform(0, 3), rnd.uniform(0, 3)))
-    # bow and stern
-    B.cyl((5.3, 0, 0), 1.0, 1.6, hullm, rot=rx, verts=64, r2=0.45)
-    B.ball((6.1, 0, 0), 0.45, hullm)
-    B.cyl((6.9, 0, 0), 0.03, 1.4, band, rot=rx, verts=8)
-    B.cyl((-5.2, 0, 0), 1.25, 1.4, band, rot=rx, verts=64)
-    B.cyl((-6.3, 0, 0), 0.8, 1.0, dark, rot=rx, verts=32, r2=1.1)
-    for k in range(4):
-        a = k * math.pi / 2 + 0.6
-        B.cyl((-6.1, 1.0 * math.cos(a), 1.0 * math.sin(a)), 0.2, 0.6, dark, rot=rx, verts=16, r2=0.32)
-    for x in (-3.9, 0.1, 2.3, 3.6, 4.4):
-        B.cyl((x, 0, 0), 1.08, 0.3, band, rot=rx, verts=64)
-    for i in range(34):
-        x = -4.3 + i * 0.26
-        if abs(x + 2.2) > 1.3:
-            B.torus((x, 0, 0), 1.0, 0.008, dark, rot=rx)
-    # windows: two rows along the side the eye sees, most of them out
-    for row, (a, chance) in enumerate(((0.18, 0.45), (-0.2, 0.3), (0.62, 0.25))):
-        for i in range(40):
-            x = -4.2 + i * 0.22
-            near_wound = abs(x + 2.2) < 1.7
-            if rnd.random() < (0.04 if near_wound else chance) and not (abs(x + 2.2) < 1.2 and row != 1):
-                B.box((x, -1.0 * math.cos(a), 1.0 * math.sin(a)), (0.09, 0.05, 0.05), lit, rot=(-a, 0, 0))
-    # the ring: four spokes, lamps round its rim, one arc of it dark
-    B.torus((1.2, 0, 0), 2.4, 0.22, hullm, rot=rx)
-    for k in range(4):
-        a = k * math.pi / 2 + 0.4
-        B.cyl((1.2, 1.2 * math.cos(a) * 1.4, 1.2 * math.sin(a) * 1.4), 0.07, 1.4, band, rot=(a - math.pi / 2, 0, 0))
-    for k in range(48):
-        a = 2 * math.pi * k / 48
-        if rnd.random() < (0.12 if 1.2 < a < 3.4 else 0.6):
-            B.box((1.2 - 0.225, 2.4 * math.cos(a), 2.4 * math.sin(a)), (0.03, 0.07, 0.07), lit, rot=(a, 0, 0))
-    # the mast and the sail furled on it: a tight roll of foil under its lashings, the yards folded down
-    B.cyl((3.0, 0, 2.7), 0.07, 5.4, band)
-    B.cyl((3.0, 0, 2.9), 0.26, 4.0, foil, verts=9, r2=0.2, smooth=False)
-    B.cyl((3.0, 0, 2.9), 0.215, 4.0, foil, verts=7, r2=0.27, rot=(0, 0, 0.4), smooth=False)
-    for k in range(7):
-        B.torus((3.0, 0, 1.1 + k * 0.6), 0.265 - k * 0.006, 0.028, dark)
-    for side in (-1, 1):
-        B.cyl((3.0 + side * 0.42, 0, 3.0), 0.035, 4.2, band, rot=(0, side * R(5), 0), verts=10)
-        B.cyl((3.0 + side * 0.2, 0, 0.95), 0.03, 0.5, dark, rot=(0, R(90), 0), verts=8)
-    B.ball((3.0, 0, 5.45), 0.07, B.glow("masthead", pal("stop", 5), 12.0), segs=12)
+    o = B.poly([tuple(float(v) for v in q) for q in points], [(3 * n, 3 * n + 1, 3 * n + 2) for n in range(len(parts.tris))],
+               name="ark")
+    for kind in kinds:
+        how, ramp_name, place = kind
+        first, count = B.PALETTE["ramps"][ramp_name]
+        col = pal(ramp_name, int(round(place * (count - 1))))
+        if how == "lamp":
+            o.data.materials.append(B.glow("arklamp%d" % len(o.data.materials), col, 3.5))
+        else:
+            o.data.materials.append(looks.get(kind, lambda col_: B.mat("arkdark%d" % len(o.data.materials), col_, 0.85))(col))
+    for n, face in enumerate(o.data.polygons):
+        face.material_index = kinds.index(parts.mats[n])
+    # round things are rounded: the corners are joined and only the sharp edges are kept
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=1e-5)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.select_set(False)
+    for face in o.data.polygons:
+        face.use_smooth = True
+    o.data.set_sharp_from_angle(angle=R(28))
     return gather(before, at, rot, size, "ark")
 
 
@@ -706,16 +680,12 @@ def done(samples=72):
 
 
 def harbour():
-    """Harbour: the ark lying crippled before her gold sun, sail furled, and the tug coming in."""
-    sun_dir = (-0.44, 1.0, 0.2)
-    sky(sun_dir, ("glow", (3, 9, 15, 22, 29)), c("dust", 1), c("dust", 5), c("dust", 8), 3.0, scale=1.3, glow=1.0, wide=16.0,
-        ebb=((0.95, 1.0, 0.25), 0.95, 0.07))
-    sun_disc(sun_dir, pal("glow", 29), 0.034, 7.0)
-    # the world she anchors off: a dull banded giant, low and far
-    m, _, _, _ = body_mat("harbour_world", [(0.35, c("dust", 1)), (0.5, c("dust", 4)), (0.62, c("dust", 2)), (0.8, c("dust", 6))], 0.05, 5.0,
-                               stretch=(0.3, 0.3, 4.0), distort=1.5, bump=0.0)
-    B.ball((62, 200, -106), 84, m, rot=(R(18), R(-14), 0), segs=128)
-    air((62, 200, -106), 84.9, pal("glow", 17), (-0.6, -0.1, 0.5), 0.7, 6.0)
+    """Harbour: nothing but the ark, lying crippled a long way out from her gold sun in a dark sky of
+    stars and dust, and the tug coming in to the dock under her."""
+    sun_dir = (-0.47, 1.0, 0.27)
+    sky(sun_dir, ("glow", (3, 9, 15, 22, 29)), c("dust", 0), c("dust", 3), c("dust", 6), 3.0, scale=1.3, glow=1.0, wide=420.0,
+        stars=2.6, ebb=((0.95, 1.0, 0.25), 0.95, 0.07))
+    sun_disc(sun_dir, pal("glow", 29), 0.011, 7.0)
     ark((0.8, 19.0, -0.9), 1.08, rot=(R(10), R(-5), R(22)))
     tug((-2.9, 7.4, -1.55), 0.56, rot=(0, R(-8), R(70)), beam=20.0)
     light_from((-0.62, -0.5, 0.45), 5.0, pal("glow", 26), 0.02)

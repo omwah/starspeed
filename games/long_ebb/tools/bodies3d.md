@@ -117,7 +117,8 @@ scenery nearer than a far-off body), so it keeps the ships' axes as well as the 
   metres is given anywhere in the pack; as a ship she would be scaled by her set's list.
 - **Budget:** 1,422 triangles and 14 colours, under the 2,000 and 40 of the others.
 - **One builder, two shapes:** `ark.build(1)` is this model; `ark.build(3)` is the same ship with more sides and
-  every dark window, from which `bodies.py` draws her picture. A change to `ark.py` changes both.
+  every dark window, from which `bodies.py` draws her picture and `systems.py` builds her for Harbour's page. A change
+  to `ark.py` changes all three.
 
 | Part | Where (z along the hull, bow +) | Colours |
 |---|---|---|
