@@ -300,6 +300,17 @@ int wide_world::add_scenery(const scenery_spec& spec) {
     return n;
 }
 
+void wide_world::clear_scenery() {
+    for (int i = 0; i < count; ++i)
+        if (bodies[static_cast<std::size_t>(i)].category == 8) {
+            bodies[static_cast<std::size_t>(i)] = body{};
+            asked_[static_cast<std::size_t>(i)] = {};
+        }
+    while (count > 0 && bodies[static_cast<std::size_t>(count - 1)].state() == 0)
+        --count;
+    scenery_ = 0;
+}
+
 /// Every body of scenery turns about its own up by its spin, and is made a rotation again.
 void wide_world::turn_scenery() {
     for (int i = 0; i < count; ++i) {

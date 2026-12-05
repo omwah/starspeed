@@ -452,9 +452,9 @@ void combat_screen::recharge_weapons(int ticks) {
 void combat_screen::place_scenery_bodies() {
     const auto& set = assets_.scenery_bodies;
     auto* const fight = sim_->wide();
-    const auto* const drawing = assets_.player.presentation;
-    if (!fight || set.items.empty() || assets_.drive_frames > 0 || !drawing ||
-        !drawing->draws_meshes() ||
+    // (What is in the space is the pack's to say, not the renderer's: a game that draws no meshes
+    // has the same bodies in the same places, and shows them as discs.)
+    if (!fight || set.items.empty() || assets_.drive_frames > 0 ||
         assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()))
         return;
     auto& world = fight->world_ref();
@@ -473,6 +473,12 @@ void combat_screen::place_scenery_bodies() {
         scenery_index_.push_back(world.add_scenery(spec));
     }
     bodies_in_space_ = std::ranges::none_of(scenery_index_, [](int n) { return n < 0; });
+    // (All or none: bodies that were placed before one that was refused would stay solid, unseen
+    // as discs and drawn twice as meshes.)
+    if (!bodies_in_space_) {
+        world.clear_scenery();
+        scenery_index_.clear();
+    }
 }
 
 void combat_screen::come_out_of_drive() {
@@ -992,8 +998,10 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
 // out, with the drive's rush drawn too; with a fade it opens and closes as a dither.
 void combat_screen::draw_scenery(const flight::attitude& look, int left, int top, int w_across,
                                  int h_down, int focal) {
-    // (Bodies in the fight's own space are drawn with the ships, as meshes.)
-    if (bodies_in_space_)
+    // (Bodies in the fight's own space are drawn with the ships, as meshes; a presentation that
+    // draws none shows them as the discs.)
+    const auto* const drawing = assets_.player.presentation;
+    if (bodies_in_space_ && drawing && drawing->draws_meshes())
         return;
     const auto& v = assets_.scenery_view;
     const bool sized = v.distance > 0 && v.body_radius > 0;

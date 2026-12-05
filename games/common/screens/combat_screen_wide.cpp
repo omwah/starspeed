@@ -258,6 +258,10 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
 /// from the ship.
 void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {
     const auto& set = assets_.scenery_bodies;
+    // (A presentation that draws no meshes shows the bodies as discs: see `draw_scenery`.)
+    if (const auto* const drawing = assets_.player.presentation;
+        !drawing || !drawing->draws_meshes())
+        return;
     std::size_t at = 0;
     while (at < scenery_index_.size() && scenery_index_[at] != item.index)
         ++at;

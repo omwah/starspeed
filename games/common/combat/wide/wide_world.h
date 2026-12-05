@@ -160,6 +160,9 @@ public:
     /// nose speed is not touched. Returns its index, or -1 when the pack allows no scenery
     /// (`scenery_bodies`) or no more, the radius is not 1 to 8388607 or the table is full.
     int add_scenery(const scenery_spec& spec);
+    /// Takes every body of scenery out of the table again (a set that could not be placed whole is
+    /// not placed at all).
+    void clear_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
 

@@ -101,6 +101,21 @@ TEST(wide_scenery, a_pack_that_allows_none_has_the_fight_it_had) {
     EXPECT_EQ(with.w.hash(), without.w.hash());
 }
 
+TEST(wide_scenery, a_set_that_is_taken_out_leaves_the_fight_as_if_none_had_been_placed) {
+    sortie placed(numbers_with(3), 100), none(numbers_with(3), 100);
+    ASSERT_GE(placed.sphere(500, 3000), 0);
+    ASSERT_GE(placed.sphere(300, 6000), 0);
+    EXPECT_EQ(placed.w.scenery_count(), 2);
+    placed.w.clear_scenery();
+    EXPECT_EQ(placed.w.scenery_count(), 0);
+    EXPECT_EQ(placed.w.hash(), none.w.hash());
+    // (The ship is not kept out of a sphere that is gone, and the places are free again.)
+    for (int f = 0; f < 40; ++f)
+        placed.frame(100), none.frame(100);
+    EXPECT_EQ(placed.w.hash(), none.w.hash());
+    EXPECT_GE(placed.sphere(500, 3000), 0);
+}
+
 TEST(wide_scenery, the_world_hash_gains_words_only_while_bodies_exist) {
     sortie none(numbers_with(2), 100), one(numbers_with(2), 100);
     const auto before = one.w.hash();

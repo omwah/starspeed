@@ -1981,6 +1981,63 @@ TEST(long_ebb_cockpit, each_system_has_its_world_and_sun_placed_in_the_fights_sp
     }
 }
 
+namespace {
+
+/// A presentation that draws what another does but never meshes: the bodies of the fight's space
+/// are then shown as discs, and must be where they are all the same.
+class discs_only final : public games::present::presentation {
+public:
+    explicit discs_only(std::unique_ptr<games::present::presentation> inner)
+        : inner_(std::move(inner)) {}
+    std::unique_ptr<render::renderer> make_renderer() override { return inner_->make_renderer(); }
+    int pixels_per_unit(const core::layout_space& space) const override {
+        return inner_->pixels_per_unit(space);
+    }
+    std::unique_ptr<games::present::model_painter>
+    make_painter(const games::space3d::trig& t) override {
+        return inner_->make_painter(t);
+    }
+    bool wants_gpu() const override { return inner_->wants_gpu(); }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
+        inner_->use_gpu(std::move(gpu));
+    }
+
+private:
+    std::unique_ptr<games::present::presentation> inner_;
+};
+
+} // namespace
+
+TEST(long_ebb_cockpit, a_fight_plays_out_the_same_whether_the_presentation_draws_meshes_or_not) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game meshes("starspeed_long_ebb_same_meshes", bodies::space);
+    cockpit_game plain("starspeed_long_ebb_same_plain", bodies::space);
+    for (auto* game : {&meshes, &plain})
+        ASSERT_TRUE(game->begin());
+    plain.run.host->services().decorate<games::present::presentation>(
+        "test.discs_only", [](std::unique_ptr<games::present::presentation> inner) {
+            return std::make_unique<discs_only>(std::move(inner));
+        });
+    ASSERT_FALSE(
+        ext::service_ref<games::present::presentation>(plain.run.host->services())->draws_meshes());
+    ASSERT_TRUE(ext::service_ref<games::present::presentation>(meshes.run.host->services())
+                    ->draws_meshes());
+    for (const char* name : {"harbour", "shepherd"}) {
+        auto* const a = open_cockpit(meshes, name);
+        auto* const b = open_cockpit(plain, name);
+        ASSERT_NE(a, nullptr) << name;
+        ASSERT_NE(b, nullptr) << name;
+        // (The bodies are solid in both: the renderer does not decide what is in the space.)
+        EXPECT_FALSE(scenery_of(*a).empty()) << name;
+        EXPECT_EQ(scenery_of(*a).size(), scenery_of(*b).size()) << name;
+        meshes.walk->run_ticks(60);
+        plain.walk->run_ticks(60);
+        EXPECT_EQ(wide_world_of(*a).hash(), wide_world_of(*b).hash()) << name;
+        meshes.run.session->screens().pop();
+        plain.run.session->screens().pop();
+    }
+}
+
 TEST(long_ebb_cockpit, a_pack_whose_rules_allow_no_scenery_places_none) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_bodies_forbidden", bodies::forbidden);
