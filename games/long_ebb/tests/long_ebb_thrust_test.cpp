@@ -206,7 +206,7 @@ TEST(long_ebb_thrust, the_assist_key_says_so_in_the_packs_words) {
     EXPECT_EQ(game.cockpit->banner(), "Flight assist on.");
 }
 
-TEST(long_ebb_thrust, a_ram_at_full_speed_throws_the_tug_back_and_the_engines_take_it_up_again) {
+TEST(long_ebb_thrust, a_ram_at_full_speed_slows_the_tug_and_the_engines_take_it_up_again) {
     SKIP_WITHOUT_LARGE_FILES();
     const bool report = std::getenv("EBB_THRUST_REPORT") != nullptr;
     for (const bool assist : {true, false}) {
@@ -243,6 +243,14 @@ TEST(long_ebb_thrust, a_ram_at_full_speed_throws_the_tug_back_and_the_engines_ta
             }
         }
         ASSERT_GE(met, 0) << "the tug runs into the kite";
+        // (The figures combat_feel.md gives: slowed to 16 of 72, never thrown astern, and back at
+        // its top speed 46 frames on, whether the assist is on or off.)
+        EXPECT_GE(slowest / 32, 8) << "assist " << assist;
+        EXPECT_LE(slowest / 32, 28) << "the ram slows the tug a great deal, assist " << assist;
+        EXPECT_GE(backward, -32.0) << "it is slowed, not thrown astern, assist " << assist;
+        ASSERT_GE(again, 0) << "the engines take it up to speed again, assist " << assist;
+        EXPECT_GE(again, 35) << "assist " << assist;
+        EXPECT_LE(again, 60) << "assist " << assist;
         if (report)
             std::fprintf(stderr,
                          "RAM assist %d: met at frame %d, slowest %.0f of %d, fastest backward "

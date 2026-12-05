@@ -224,7 +224,8 @@ flown fly_random(const fight_world& numbers, const enemy_species& species, std::
 }
 
 /// A fight meant to be the hardest on a pack's numbers: a crowd of ships all around the player,
-/// who flies fast and turns about every frame to stay among them.
+/// who flies fast and turns about every frame to stay among them, with the throttle swung between
+/// the top and nothing and the flight assist switched (a fight with thrust has them at work).
 flown fly_hard(const fight_world& numbers, int frames, int player_speed = 12800,
                const toys::crowd& crowd = {24, 3, 100, 30000, 40, 0, 0, 0, 200}) {
     toys::rig rig;
@@ -239,6 +240,10 @@ flown fly_hard(const fight_world& numbers, int frames, int player_speed = 12800,
     frame_input in;
     for (int f = 0; f < frames; ++f) {
         sim.face(0, static_cast<std::uint16_t>((f & 1) * 0x8000), 0, 0);
+        // (A fight with thrust: the throttle swings between the top and nothing, and the assist is
+        // turned off and on, so that the push, the cap and the reverse all work at the extremes.)
+        sim.world_ref().player_throttle = (f / 5) % 2 == 0 ? player_speed : 0;
+        sim.world_ref().assist_player = (f / 11) % 2 == 0;
         sim.step(in, &species);
         out.impacts += static_cast<int>(sim.impacts().size());
         out.most_bodies = std::max(out.most_bodies, sim.count());
