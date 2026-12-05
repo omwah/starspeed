@@ -401,8 +401,8 @@ TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_for
     }
     const auto tug_boxes = player_boxes(1);
     const auto maul_boxes = player_boxes(14);
-    // (The tug's axes as they were as the maul left: the launch kicks the tug, and it turns a little
-    // on the kick, but the push is straight down in the frame it left in.)
+    // (The tug's axes as they were as the maul left: the launch kicks the tug, and it turns a
+    // little on the kick, but the push is straight down in the frame it left in.)
     const auto tug_facing = world.bodies[0].facing;
     ASSERT_TRUE(press(*game.walk, "key:k"));
     game.walk->run_ticks(1);
@@ -415,8 +415,8 @@ TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_for
         const auto craft = at_made();
         const auto o = games::combat::wide::unrotate(
             facing, {static_cast<std::int64_t>(craft.at.x) - tug.at.x,
-                         static_cast<std::int64_t>(craft.at.y) - tug.at.y,
-                         static_cast<std::int64_t>(craft.at.z) - tug.at.z});
+                     static_cast<std::int64_t>(craft.at.y) - tug.at.y,
+                     static_cast<std::int64_t>(craft.at.z) - tug.at.z});
         return std::array<int, 3>{static_cast<int>(o.x >> 8), static_cast<int>(o.y >> 8),
                                   static_cast<int>(o.z >> 8)};
     };

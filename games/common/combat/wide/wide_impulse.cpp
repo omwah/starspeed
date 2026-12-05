@@ -113,9 +113,9 @@ void wide_world::recoil_from(int index, int shot) {
         const i64 along = scaled(muzzle, nose, i64{1} << 30) + push;
         return -scaled(along, mass_s * numbers_.recoil_fraction, milli * milli);
     };
-    push_body(index, s.at,
-              {back(s.facing[1], pushed[0]), back(s.facing[4], pushed[1]),
-               back(s.facing[7], pushed[2])});
+    push_body(
+        index, s.at,
+        {back(s.facing[1], pushed[0]), back(s.facing[4], pushed[1]), back(s.facing[7], pushed[2])});
 }
 
 /// The blast of the body at `victim`, which is being destroyed: every ship, craft and the player's
