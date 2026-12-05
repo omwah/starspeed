@@ -204,7 +204,11 @@ def check_variable_names(name, variables, items, derived):
             if v in variables["written"] and not v.endswith(".standing"):
                 bad(name, "%s is written by an effect; treaties and meetings are the game's actions'" % v)
         elif v.startswith("have."):
-            if v[5:] not in items and v != "have.spares":
+            if v.startswith("have.working."):
+                item = v[len("have.working."):]
+            else:
+                item = v[5:]
+            if item not in items and v != "have.spares":
                 bad(name, "%s names no item" % v)
             if v in variables["written"]:
                 bad(name, "%s is written by an effect; what the tug has is changed by actions" % v)

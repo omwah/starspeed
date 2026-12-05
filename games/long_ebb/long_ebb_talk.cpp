@@ -68,6 +68,18 @@ int fitted_of(const combat::declared_ship* ship, int item) {
     return found;
 }
 
+/// What the tug has of an item that works: the fitted parts that are not knocked out (a loose one
+/// is not counted, nor one that was hit).
+int working_of(const combat::declared_ship* ship, int item) {
+    int found = 0;
+    if (ship)
+        for (const auto& bay : ship->bays)
+            for (const auto& socket : bay)
+                if (socket.part == item && socket.working)
+                    ++found;
+    return found;
+}
+
 /// Keeps the engine room's spares of a part in step with what the hold counts of it (the hold's
 /// count is the one store of loose parts).
 void keep_spares(hooks::campaign_view& view, int item) {
@@ -81,7 +93,8 @@ void keep_spares(hooks::campaign_view& view, int item) {
 }
 
 /// Makes afresh the variables of what the tug holds: `have.<item>` for every item (fitted and loose
-/// together), `have.spares` for the loose parts of the ship's sockets, and the day.
+/// together), `have.working.<item>` for the fitted parts of it that work, `have.spares` for the
+/// loose parts of the ship's sockets, and the day.
 void fill_have(hooks::campaign_view& view, variable_map& vars) {
     const auto& items = *view.data().items;
     const auto* const ship = view.player_model().declared();
@@ -89,6 +102,7 @@ void fill_have(hooks::campaign_view& view, variable_map& vars) {
         if (items.is_tank(i))
             continue;
         vars["have." + items.at(i).id] = view.cargo().count(i) + fitted_of(ship, i);
+        vars["have.working." + items.at(i).id] = working_of(ship, i);
     }
     std::int64_t spares = 0;
     if (ship && ship->layout)

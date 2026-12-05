@@ -113,8 +113,12 @@ void apply_action(vars_map& vars, const std::string& action) {
         parts.push_back(part);
     if (parts[0] == "give" || parts[0] == "gift") {
         auto& have = vars["have." + parts[1]];
-        have = std::max<std::int64_t>(0, have + (parts[0] == "give" ? -1 : 1) *
-                                                    static_cast<std::int64_t>(std::stoi(parts[2])));
+        const auto change =
+            (parts[0] == "give" ? -1 : 1) * static_cast<std::int64_t>(std::stoi(parts[2]));
+        have = std::max<std::int64_t>(0, have + change);
+        // (What is given may be a working fitted part, which the stand-in takes to be so.)
+        auto& working = vars["have.working." + parts[1]];
+        working = std::clamp<std::int64_t>(working + (change < 0 ? change : 0), 0, have);
     } else if (parts[0] == "toll_part") {
         vars["have.spares"] = std::max<std::int64_t>(0, vars["have.spares"] - 1);
     } else if (parts[0] == "treaty") {
@@ -156,8 +160,10 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
                        {"species.3.standing", 16},
                        {"species.4.standing", 10}};
             for (const char* item : {"ballast_ice", "tide_chart", "keel_weld", "wake_line",
-                                     "berth_chit", "plating", "star_compass"})
+                                     "berth_chit", "plating", "star_compass"}) {
                 v[std::string("have.") + item] = rich;
+                v[std::string("have.working.") + item] = rich;
+            }
             bases.push_back(v);
         }
     std::vector<vars_map> out = bases;
@@ -817,4 +823,72 @@ TEST(long_ebb_talk, the_script_counts_the_wagers_the_sesh_talk_tells_it_of) {
     EXPECT_EQ(vars["mod.long-ebb.wagers_won"], 2);
     EXPECT_EQ(vars["mod.long-ebb.wagers_lost"], 1);
     EXPECT_FALSE(act(game, 4, "mod.long-ebb.wager", "drawn").handled);
+}
+
+// ---------------------------------------------------------------- a compass given away
+
+TEST(long_ebb_talk,
+     the_vellids_line_that_gives_a_compass_is_offered_only_with_a_second_one_that_works) {
+    // The Vellid who have grown cold (a standing of 18 or more) start at their state "cold", whose
+    // one line gives a compass away.
+    const auto vellid = read_talk("vellid");
+    const auto offered = [&](std::int64_t working, std::int64_t held) {
+        vars_map vars{{"species.2.standing", 20},
+                      {"have.star_compass", held},
+                      {"have.working.star_compass", working}};
+        games::dialog::conversation_runner runner(vellid.graph, vars,
+                                                  [](const std::string&, vars_map&) {});
+        EXPECT_NE(runner.current(), nullptr);
+        EXPECT_EQ(runner.current()->id, "cold");
+        return runner.lines().size();
+    };
+    EXPECT_EQ(offered(0, 0), 0u) << "no compass at all";
+    EXPECT_EQ(offered(1, 1), 0u) << "the one that works is the dial's: it stays";
+    EXPECT_EQ(offered(1, 2), 0u) << "a second that is broken does not count for the dial";
+    EXPECT_EQ(offered(0, 3), 0u) << "none works: the line is no help to a dark dial";
+    EXPECT_EQ(offered(2, 2), 1u) << "two work: one may go and the dial keeps one";
+    EXPECT_EQ(offered(4, 5), 1u);
+}
+
+TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_working");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    const auto compass = game.run.host->data().items->find("star_compass");
+    auto view = game.view();
+    auto* const ship = view.player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    const auto count = [&] {
+        act(game, 2, "ebb", "where");
+        return vars["have.working.star_compass"];
+    };
+    // The starting tug has two compasses in its eyes' bay, both working.
+    EXPECT_EQ(count(), 2);
+    EXPECT_EQ(vars["have.star_compass"], 2);
+    // One that does not work, fitted but not counted by the dial (as the rules read a part that
+    // is there and not working), is aboard and does not count.
+    int first = -1;
+    for (std::size_t i = 0; i < ship->bays[4].size() && first < 0; ++i)
+        if (ship->bays[4][i].part == compass)
+            first = static_cast<int>(i);
+    ASSERT_GE(first, 0);
+    ship->bays[4][static_cast<std::size_t>(first)].working = false;
+    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(vars["have.star_compass"], 2);
+    // One loose in the hold is not the dial's either.
+    view.cargo().add(compass, 1);
+    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(vars["have.star_compass"], 3);
+    // A hit takes a part out of its socket: it is gone from both counts.
+    ship->bays[4][static_cast<std::size_t>(first)].part = -1;
+    ship->bays[4][static_cast<std::size_t>(first)].hit = true;
+    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(vars["have.star_compass"], 2);
+    // Fitted again: two work.
+    ship->bays[4][static_cast<std::size_t>(first)].part = compass;
+    ship->bays[4][static_cast<std::size_t>(first)].hit = false;
+    ship->refresh();
+    EXPECT_EQ(count(), 2);
 }

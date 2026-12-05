@@ -47,7 +47,8 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
 treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one compass given with the line "I spoke
 badly." (`ebb:give:star_compass:1`; a fitted compass if there is no spare) lowers their grievance by 6; the line is offered
-only when the tug has a compass.
+only when the tug has a second compass: two or more fitted and working ones (`have.working.star_compass`), so that the
+compass dial keeps one when it is given.
 
 ## The stores and goods
 

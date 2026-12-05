@@ -20,7 +20,8 @@ inline constexpr const char* day_variable = "mod.long-ebb.day";
 /// `where`, `settle`, `give:<item>:<count>`, `gift:<item>:<count>`, `treaty:<species>:<0 or 1>`,
 /// `toll_part`, `refuel`, `attack` and `peace`. It also makes afresh, as a talk opens and before
 /// each choice, the variables `have.<item>` and `have.spares` (what the tug holds, fitted and spare
-/// together) and `ebb.day`.
+/// together), `have.working.<item>` (the fitted parts of an item that work: what the console's
+/// dials count) and `ebb.day`.
 std::unique_ptr<hooks::talk_actions> make_talk_actions();
 
 } // namespace starspeed::games::long_ebb

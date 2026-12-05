@@ -88,6 +88,10 @@ def act(action, values, species):
     if what == "ebb:give" and len(rest) == 2:
         have = "have." + rest[0]
         values[have] = values.get(have, 0) - int(rest[1])
+        # (What is given may be a part that works: the walk takes it so, as the worst case.)
+        working = "have.working." + rest[0]
+        if working in values:
+            values[working] = max(0, values[working] - int(rest[1]))
         if values[have] < 0:
             raise Trouble("%s takes more %s than the tug has" % (action, rest[0]))
     elif what == "ebb:gift" and len(rest) == 2:
