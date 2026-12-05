@@ -140,3 +140,26 @@ TEST(fight_sim_reads, a_cockpit_holds_one_fight_that_sim_and_world_both_show) {
         EXPECT_EQ(sim.hash(), combat::hash_of(world));
     }
 }
+
+TEST(fight_sim_reads, a_flown_craft_keeps_the_speed_it_has_in_the_original_world_whatever_it_is) {
+    // The throttle a craft starts at when it is flown is its own speed: a craft that has been
+    // slowed to nothing and is flown again (the views come round to it) stays at nothing. Only a
+    // craft being pushed out of its bay, which has no speed yet, starts at the speed it will have.
+    rig r;
+    const lone_ship species;
+    dos_fight sim(r.env());
+    sim.begin({}, &species);
+    const int made = sim.launch_missile(0, -1);
+    ASSERT_GE(made, 2);
+    EXPECT_GT(sim.at(made).top_speed, 0);
+    EXPECT_FALSE(sim.at(made).ejecting);
+    EXPECT_EQ(flown_craft_throttle(sim.at(made)), sim.at(made).speed);
+    sim.set_speed(made, 0);
+    EXPECT_EQ(sim.at(made).speed, 0);
+    EXPECT_EQ(flown_craft_throttle(sim.at(made)), 0);
+    sim_object pushed;
+    pushed.speed = 0, pushed.top_speed = 250, pushed.ejecting = true;
+    EXPECT_EQ(flown_craft_throttle(pushed), 250);
+    pushed.ejecting = false;
+    EXPECT_EQ(flown_craft_throttle(pushed), 0);
+}

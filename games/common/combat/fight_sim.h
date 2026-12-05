@@ -24,9 +24,19 @@ struct sim_object {
     std::int32_t x = 0, y = 0, z = 0, previous_x = 0, previous_y = 0, previous_z = 0, step = 0;
     std::int16_t target = -1;
     std::uint16_t heading = 0, pitch = 0, roll = 0; ///< 16-bit angles
+    /// A craft still being pushed out of its bay (the wide world's `eject`): its speed is 0 and its
+    /// drive comes on when the push ends. False in the original's world and for everything else.
+    bool ejecting = false;
     /// `category` and `owner` as the original keeps them in one word.
     std::uint16_t state() const { return static_cast<std::uint16_t>(category | owner << 8); }
 };
+
+/// The throttle a craft flown from now on starts at: its own speed, or (while it is being pushed
+/// out of its bay, with no speed yet) the speed its drive will take it to. Without the push the
+/// speed is what it is, 0 included.
+inline std::int16_t flown_craft_throttle(const sim_object& m) {
+    return static_cast<std::int16_t>(m.ejecting ? m.top_speed : m.speed);
+}
 
 /// How `from` sees `to`: offsets in whole units (the 16-bit wrapped differences, widened), the
 /// turns still to make in 16-bit angle units, and the gap between their surfaces.

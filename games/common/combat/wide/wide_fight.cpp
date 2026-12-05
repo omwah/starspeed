@@ -104,6 +104,7 @@ sim_object wide_fight::at(int index) const {
     s.previous_x = whole(b.previous.x), s.previous_y = whole(b.previous.y),
     s.previous_z = whole(b.previous.z);
     s.step = b.step;
+    s.ejecting = b.eject > 0;
     s.target = static_cast<std::int16_t>(b.target);
     s.heading = b.heading16(), s.pitch = b.pitch16(), s.roll = b.roll16();
     return s;
