@@ -376,9 +376,11 @@ void wide_world::keep_out_of_scenery() {
                                   static_cast<i64>(sphere.at.y) + mul30(n.y, to),
                                   static_cast<i64>(sphere.at.z) + mul30(n.z, to)});
             if (o.fall.x != 0 || o.fall.y != 0 || o.fall.z != 0) {
-                const i64 into = -(mul30(o.fall.x, n.x) + mul30(o.fall.y, n.y) + mul30(o.fall.z, n.z));
+                const i64 into =
+                    -(mul30(o.fall.x, n.x) + mul30(o.fall.y, n.y) + mul30(o.fall.z, n.z));
                 if (into > 0)
-                    o.fall = {narrow(o.fall.x + mul30(n.x, into)), narrow(o.fall.y + mul30(n.y, into)),
+                    o.fall = {narrow(o.fall.x + mul30(n.x, into)),
+                              narrow(o.fall.y + mul30(n.y, into)),
                               narrow(o.fall.z + mul30(n.z, into))};
             }
             if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0) {
@@ -387,7 +389,8 @@ void wide_world::keep_out_of_scenery() {
                 const i64 whole[3] = {(static_cast<i64>(o.drift.x) << 16) + o.drift_frac.x,
                                       (static_cast<i64>(o.drift.y) << 16) + o.drift_frac.y,
                                       (static_cast<i64>(o.drift.z) << 16) + o.drift_frac.z};
-                const i64 into = -(mul30(whole[0], n.x) + mul30(whole[1], n.y) + mul30(whole[2], n.z));
+                const i64 into =
+                    -(mul30(whole[0], n.x) + mul30(whole[1], n.y) + mul30(whole[2], n.z));
                 if (into > 0) {
                     const i64 moved[3] = {whole[0] + mul30(n.x, into), whole[1] + mul30(n.y, into),
                                           whole[2] + mul30(n.z, into)};

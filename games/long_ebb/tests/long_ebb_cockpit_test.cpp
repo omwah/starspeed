@@ -2691,7 +2691,8 @@ TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her
     EXPECT_EQ(differing_pixels(behind, none, window), 0) << "the ship behind her is hidden";
 }
 
-TEST(long_ebb_cockpit, a_place_that_gives_its_own_masses_has_them_and_the_others_have_the_shared_ones) {
+TEST(long_ebb_cockpit,
+     a_place_that_gives_its_own_masses_has_them_and_the_others_have_the_shared_ones) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_place_masses", bodies::space, [](json& record) {
         record.at("scenery") = json_of("content/cockpit.json").at("scenery");

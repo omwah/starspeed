@@ -23,7 +23,8 @@
 /// units a frame a frame), so a cut quotient is held to the cap as the true value would be. The
 /// components of a pull are the unit vector's (Q30, at most 2^30) times the pull over 2^30, below
 /// 2^32 each (the product is below 2^62, worked out in 64 bits by `mul_shr30`); at most 80 pulls
-/// are added (16 bodies of scenery and 64 of the table): below 2^39 in a signed 64-bit number. The part of the velocity below a fine unit is kept in the same unit
+/// are added (16 bodies of scenery and 64 of the table): below 2^39 in a signed 64-bit number. The
+/// part of the velocity below a fine unit is kept in the same unit
 /// (`drift_frac`, 0 to 65535); what rounds off is whole fine units a frame, added to the drift
 /// held to what 32 bits take. With `gravity_through_thrust` what the pulls add is also summed in
 /// `body::fall`, which the frame's thrust cancelling and decays do not take off.
@@ -130,10 +131,10 @@ void wide_world::pull_by_gravity() {
             const i64 now = std::clamp<i64>(moved, std::numeric_limits<std::int32_t>::min(),
                                             std::numeric_limits<std::int32_t>::max());
             if (keep)
-                fall = static_cast<std::int32_t>(std::clamp<i64>(
-                    static_cast<i64>(fall) + (now - velocity),
-                    std::numeric_limits<std::int32_t>::min(),
-                    std::numeric_limits<std::int32_t>::max()));
+                fall = static_cast<std::int32_t>(
+                    std::clamp<i64>(static_cast<i64>(fall) + (now - velocity),
+                                    std::numeric_limits<std::int32_t>::min(),
+                                    std::numeric_limits<std::int32_t>::max()));
             velocity = static_cast<std::int32_t>(now);
         };
         apply(o.drift.x, o.drift_frac.x, o.fall.x, sum.x);

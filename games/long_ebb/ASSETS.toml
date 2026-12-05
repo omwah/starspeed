@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "4cf8cfdb588bf83ce45487285c75af6cfab4e691c84e0ed833e8cc1d93f5a3df"
+sha256 = "b03a49b994cdca7ae674bb6d24ae8df94302905c9ff2be7083dfe0198c374a58"
 licence = "MIT"
 
 [[file]]
@@ -1846,7 +1846,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "e7f697f62100a6e61a2cdd35fff0c126384504b553ea486bc0919798ca53c039"
+sha256 = "96b9468f4c746969a1d35f04a96a450e7a3b84515c34b24b797e4a1f360e5d10"
 licence = "CC0-1.0"
 
 [[file]]

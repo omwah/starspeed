@@ -257,8 +257,8 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
         if (!r.plain_name(json(name), plain, where))
             return false;
         if (!r.keys(body,
-                    {"model", "still", "sun", "axis", "light", "turn_seconds", "turned", "world_mass",
-                     "sun_mass"},
+                    {"model", "still", "sun", "axis", "light", "turn_seconds", "turned",
+                     "world_mass", "sun_mass"},
                     where))
             return false;
         cockpit_content::scenery_look::models_look::place place;
@@ -307,8 +307,8 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
                 return false;
             place.turned = static_cast<int>(n);
         }
-        for (const auto& [key, to] : {std::pair{"world_mass", &place.world_mass},
-                                      std::pair{"sun_mass", &place.sun_mass}}) {
+        for (const auto& [key, to] :
+             {std::pair{"world_mass", &place.world_mass}, std::pair{"sun_mass", &place.sun_mass}}) {
             const auto* a = list_at(body, key);
             if (!a)
                 continue;
