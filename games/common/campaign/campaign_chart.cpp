@@ -1283,7 +1283,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 }
             }
         }
-        if (!attacks) {
+        // (A meeting that was to be flown but got no cockpit to fly it in is decided here by the
+        // fleet's rule, as any other is.)
+        if (!(flown_meeting ? roll_attack() : attacks)) {
             // A species that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
             auto near = stays_after_win(make_combat(species, level, false));
