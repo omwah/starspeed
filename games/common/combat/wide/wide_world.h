@@ -192,6 +192,13 @@ public:
     /// The mass of the body at `index`: the pack's number for the player's ship, its own `mass`
     /// if it has one, else its hull (1 to 65535).
     std::int32_t mass_of(int index) const;
+    /// The most the attitude hold changes the spin of the body at `index` about one axis in a
+    /// frame (angle units of `body::spin`); 0 when it has none (the pack gives none, it is not a
+    /// ship, the player has switched the hold off, or the player's power is gone).
+    std::int32_t hold_torque_of(int index) const;
+    /// Whether the player's ship (index 0) has its attitude hold on. The ships of the fight
+    /// always have theirs.
+    bool hold_player = true;
     /// What last happened to the body at `index` if a bump struck it within `bump_rest_frames`.
     std::optional<bump_record> impact_of(int index) const;
     /// The ship that last bumped the player's ship (-1: none) and the frames since.

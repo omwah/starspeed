@@ -493,6 +493,26 @@ contact_numbers wide_world::contact_numbers_of() const {
     return n;
 }
 
+/// The most the attitude hold changes the spin of the body at `index` about one axis in a frame.
+/// The pack's torque (in sixteenths of a 16-bit angle unit) is made an angle's units, scaled by the
+/// ship's mass (and, for the player's ship, by its power), and cut down to whole angle units.
+std::int32_t wide_world::hold_torque_of(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    if (numbers_.hold_torque <= 0 || (o.category != 5 && o.category != 6))
+        return 0;
+    i64 torque = static_cast<i64>(numbers_.hold_torque) << 12;
+    if (numbers_.hold_mass_ref > 0)
+        torque = torque * numbers_.hold_mass_ref / mass_of(index);
+    if (index == 0) {
+        if (!hold_player)
+            return 0;
+        if (numbers_.hold_power_ref > 0)
+            torque = torque * std::clamp(o.top_speed, 0, numbers_.hold_power_ref) /
+                     numbers_.hold_power_ref;
+    }
+    return narrow(std::min<i64>(torque, 0x7FFFFFFF));
+}
+
 /// The body as the contact library sees it: its velocity (the nose's and the drift), its spin, its
 /// mass and where it is.
 static motion motion_of(const body& o, const shape& s, i32 mass, i32 fine_per_speed) {
@@ -924,6 +944,17 @@ void wide_world::move_all() {
             return std::abs(left) < 64 ? 0 : left;
         };
         o.spin = {dying(o.spin.x), dying(o.spin.y), dying(o.spin.z)};
+        // The attitude hold: each axis moves toward its aim by at most the torque, and stops there
+        // (the aim is held to the spin cap, so the hold never raises a spin past it).
+        if (const i32 torque = hold_torque_of(i); torque > 0) {
+            const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
+            auto held = [&](i32 spin, i32 aim) -> i32 {
+                const i64 gap = clamp_to(aim, cap) - spin;
+                return spin + static_cast<i32>(clamp_to(gap, torque));
+            };
+            o.spin = {held(o.spin.x, o.spin_aim.x), held(o.spin.y, o.spin_aim.y),
+                      held(o.spin.z, o.spin_aim.z)};
+        }
         if (o.last_bump.frames >= 0 && o.last_bump.frames < 1000)
             ++o.last_bump.frames;
         if (plans.size() > static_cast<std::size_t>(i) && plans[static_cast<std::size_t>(i)].turns)
@@ -1684,11 +1715,17 @@ std::uint64_t wide_world::hash() const {
     for (const auto& r : rests_)
         if (r.costly)
             add(h, r.a), add(h, r.b), add(h, 1);
+    if (!hold_player)
+        add(h, 0x484F4C44); // (the player's hold is off)
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);
         for (const auto m : o.facing)
             add(h, m);
+        // (Only an aim that is not nothing is told apart, so that a fight with no hold hashes as it
+        // did.)
+        if (o.spin_aim.x != 0 || o.spin_aim.y != 0 || o.spin_aim.z != 0)
+            add(h, o.spin_aim);
         add(h, o.spin), add(h, o.speed), add(h, o.top_speed), add(h, o.want_speed), add(h, o.accel);
         add(h, o.step), add(h, o.want_yaw), add(h, o.want_pitch), add(h, o.turn_rate);
         add(h, o.bank_gain), add(h, o.bank_limit), add(h, o.bank);

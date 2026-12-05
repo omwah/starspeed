@@ -676,6 +676,9 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"rigid_contacts", &fight_world::rigid_contacts, 0, 1},
         {"spin_about_centre", &fight_world::spin_about_centre, 0, 2},
         {"rigid_spin_cap", &fight_world::rigid_spin_cap, 0, 0x7FFF},
+        {"hold_torque", &fight_world::hold_torque, 0, 1000000},
+        {"hold_mass_ref", &fight_world::hold_mass_ref, 0, 65535},
+        {"hold_power_ref", &fight_world::hold_power_ref, 0, 32767},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

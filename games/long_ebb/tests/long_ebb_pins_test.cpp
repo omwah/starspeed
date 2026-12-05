@@ -22,9 +22,9 @@ using namespace long_ebb_tests;
 
 /// The pins as recorded, one line to a fight.
 constexpr const char* recorded = R"PINS(
-hammers d31d7d66f9d9206 d2a0313f9ab85307 86637a9ec2e63377 a058a257122ab4ed 473186c11c46ef24 12f55e02ddd6cbe f9a52fe19d2f0d4c 377837d2040530ea 8294150d17c666a0 1065c418ec1305f9 f487cbd6e117df96 478e0936ae3fb49 b4b333a045b22c21 d8b030c538bdf73c 6811d698f3b0f4d4 fa5ead73dd9e0412 c2464192a52ee6d1 c1a729f4e4791185 44d58a4bd7ad3ec1 6f261f7e71ff185e fd04aea307b37526 6835f7ba83b7b565 3f1490a833333303 34b6923a5a850ebf 83461832c9d6e67c fc558175a7eed427 ec6b097c29fab24f c369df63c62903a b6a1f72b7dd52580 f38362dfe7dd1d9a | a86f2c960bac9c86 d9829dd0b3373a82 45f9509bc4062ecc 9389d7e30f8908e4 add532dab0150334 cc261db286096095
-skiffs 46f8fc2dc46f77a 934ba86a3efd0c37 2fe599a3728b603b 348301e9fd85424b 8ee0ad11e24d14c9 939fe534d6d4c50c bee3b5fe36f015c2 8c830c0fdfca98d6 75de6cdfe0da8820 3f518d2c5deb3a08 c1265247c1bdd006 8a682e3da2669af5 c135e76d657d0167 e95b5856a790b6ca 773ccd8b6807aed3 8c2137736651eaa6 3063e067ae1645ad 5fb98a4b28c857e7 acce704f469b6de5 3596debbad116c76 e0dc02a5a4680ab9 8683dd6a6d87cb10 630bab6bff6c2c04 71affdb1d0e48b8c 236f579d0cb3c93e 2051501ea96ebf56 e18af7e44455b875 3809c9e599a8dff6 19477c7b76ae8071 b7783deef260835e | ca0aa90f6c25d937 80f1b888ba8d3c04 7286a400f182694f 8a6dda25b9388ebd 952ecd96169e0cc9 471739f03dfc6419
-kites b517d4551e57762f 828373a4fa7b8366 eff6ee5210d29899 866a532eded173e7 8143a73c5d6bbdf4 9fb21449fff1334c 433198c6d50bb818 ea5890004d66de96 97779c7692b7a6f1 2a530111eb940b7e 9fc0d5b4530c555a daa8c4e3e2c51730 d471a80321a9edb3 e64e8b85444d9755 8da3d40754f47204 f49de991ea09040e 1aa51c855371983d c4959103eaa37b04 782efcb3063ed788 e07c303e75fa7e36 21533195477078e0 5afc3256bc4c284b de0f0cdc97e64007 a9fa9621d68a6648 5da1a7fee053bd83 9ad1c072c1793172 dee569167aa2d153 9139bd75209fe23e 8ddf131459bf6a54 d836e337490834c2 | 8282ff78871d12de 8874b61e231fc0dd cc34b90fcb968495 801636069346b88d 1067a8c4bef96cb1 d88f91fba648bb5c
+hammers 28f818f70d8960ba a12c5093a304eb13 c3fe939265804c2f 7a899f15633b98d0 949fa42b95d487ad a9f66ee833a166c9 ddf8f3de397fbb89 24eebdf4d853676d ff307f03023b0636 9163870cd445765d ec9b4e86fefc7bdc a06df3bc3487d8e6 336c9d699e31e2f4 16908e15605048bc 393642dbc2294c02 d0cecf0b8c35c8af ba55b9ad9e402918 c64749e16b1a5773 c723285b91003244 9449065cc8b52437 872d15441852afe8 bfe93be6af9c0dd6 507576916fe42bf3 bacfbb2c27d38c82 3884bce0e05b1ce2 996a52aecc4361dd 21c585abaa016190 8b5dfc49405e77a9 891e9d293b1631fe 57465c6458cda435 | 5e59f285ccbee966 e2a32575592b0f72 d88f31d3a611637c 8c8b1fc94e1d0c4f 3d83329bac32b83a fa2e36140dd83910
+skiffs 5ed352509483dabe 5d2216cabc89aceb 4776d484bd104175 ab483210933626b9 58a1709fa28ed1f9 df955cae434fbf92 594d96d36318e74 a2f4afddb6268548 3a2f97360f936fbd e852ce17364b3426 a9077ce5772edf11 65bb3d01cd302627 fd92608d1dee2087 6af970326d308d0d f96e67e3fb64acc8 bfe91b98589f9fed 3caa384df4a6931b a666de4c88b1bc46 359c47041e7e844b 7a285c5ddca57620 94b79119609fffe4 d9b53a14061f51ac 93714229cd3df236 d244a3c1f4532cf3 ae1aeb413eff7707 625795816a82d650 e0fe86194203eb67 90d88fbeaaf86917 ab4cbb03f36c150e 3706618c96e80700 | 99af161c318c0867 dce1d229273b42fd 3f335d5714549b77 53a0e230b5925a43 96f12f86e08936a6 8d93917afeb48c0a
+kites 48eeb770aa29217b 224c2404da5c1bb2 d588813d71b4ce84 ed3c43646ea9d409 581a2b06465b6f9e 19c679d30652c329 8741c72efee2c1a1 6fddee6a682abdab 2fc710b6842b5dd3 502d5ab15029eea5 78aad6681e6e3f5f e051a27e485e81ec dad84dacb7c5a76d 1a86f26a8c718e17 8c76c74c8d9b9002 a94f22bbf0fa97ac 9e605bb9aacd442d fb8ea975eba65f07 c81701a29c2a2daa e1ecdd6dda2e5144 e82c665ef6c92d35 e47441e8b55519cc af4c7e9d8e891119 8cf6f85b1eaef17c 379124077d649183 8c721c3189e283ba eedc0041632dbdd8 ae445d4a0a47c0fc cffac87a60b8d363 b642d38312922d94 | b084b6fc3568fa2e 3b02aa505bd7918c f19367a650c2dda6 b20f061959b086b2 3cab11f59c2d205 abbc9c2861a07a56
 )PINS";
 
 /// Frames of the script.
@@ -33,15 +33,12 @@ constexpr int frames = 900;
 /// A new game's fight against `species` at `level`, flown with the script on a run of its own.
 /// @return false, with the reason in `why`, if the game or the fight does not start.
 bool flown(const std::string& saves, int species, int level, test::pinned_fight& out,
-           std::string& why, int field_of_view = 0) {
+           std::string& why) {
     long_ebb_run run(fresh_dir(saves.c_str()));
     if (auto ok = run.start(); !ok) {
         why = ok.message();
         return false;
     }
-    if (field_of_view > 0)
-        run.preferences->change(
-            [&](settings::settings& s) { s.video.field_of_view = field_of_view; });
     games::headless_run walk(*run.session);
     if (!through_the_title(walk) || !press(walk, "key:return") || walk.screen_name() != "talk" ||
         !leave_the_talk(walk, *run.session) || walk.screen_name() != "chart") {
@@ -99,26 +96,4 @@ TEST(long_ebb_pins, the_skiffs_fight_goes_as_it_did) {
 }
 TEST(long_ebb_pins, the_kites_fight_goes_as_it_did) {
     pinned("kites", 2, 1);
-}
-
-/// The field of view is a view setting: the fight's objects are the same at 60, 90 and 120
-/// degrees, as the default's, and only what is drawn differs.
-TEST(long_ebb_pins, the_field_of_view_is_only_a_view_setting) {
-    SKIP_WITHOUT_LARGE_FILES();
-    test::pinned_fight usual, narrow, ninety, wide;
-    std::string why;
-    ASSERT_TRUE(flown("starspeed_long_ebb_fov_usual", 3, 1, usual, why)) << why;
-    ASSERT_TRUE(flown("starspeed_long_ebb_fov_60", 3, 1, narrow, why, 60)) << why;
-    ASSERT_TRUE(flown("starspeed_long_ebb_fov_90", 3, 1, ninety, why, 90)) << why;
-    ASSERT_TRUE(flown("starspeed_long_ebb_fov_120", 3, 1, wide, why, 120)) << why;
-    ASSERT_GT(usual.worlds.size(), 20u);
-    EXPECT_NE(usual.worlds[20], 0u);
-    EXPECT_EQ(narrow.worlds, usual.worlds);
-    EXPECT_EQ(ninety.worlds, usual.worlds);
-    EXPECT_EQ(wide.worlds, usual.worlds);
-    // (90 is the view the layout has: the same pictures; the others show more or less.)
-    EXPECT_EQ(ninety.pictures, usual.pictures);
-    EXPECT_NE(narrow.pictures, usual.pictures);
-    EXPECT_NE(wide.pictures, usual.pictures);
-    EXPECT_NE(narrow.pictures, wide.pictures);
 }

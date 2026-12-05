@@ -83,8 +83,15 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
 - A bump is that of two rigid bodies (`rigid_contacts` 1): the contact point's velocity with the spin, the effective mass
   with the rotational terms, the inertia of each ship's boxes about its centre of mass, and the impulse applied as a change
   of drift and of spin (`spin_scale` is then not read; `rigid_spin_cap` 400, about 38 degrees a second about an axis, holds the spin of one bump and of a body: `spin_cap` 160 is the cap of a bump that is not rigid). A head-on
-  ram through the centres costs, throws and shakes as before; a glance turns the tug. A spin dies away over
-  `spin_decay_frames` 40 (about 2.3 seconds; a ram by the hammer at its charge turns the tug by up to 38 degrees a second about an axis at once, up to about 100 degrees in all). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
+  ram through the centres costs, throws and shakes as before; a glance turns the tug. A ship ends a tumble by its own steering
+  (the attitude hold, `hold_torque` 40 sixteenths of an angle unit a frame for a ship of mass `hold_mass_ref` 1100 and
+  `hold_torque * 1100 / mass` for the others: tug 64 at three working cells, spark 40, skiff 26, kite 49, hammer 14; the
+  tug's torque goes with its power, `hold_power_ref` 80, so with no power cells it has none; Alt-H switches the tug's hold off and on).
+  A ram by the hammer at 735 turns the tug by up to 13 degrees a second (up to 39 for a glance off the centre) and the hold ends it in
+  1.6 to 3.9 seconds; a ship that is rammed hard takes up to 6.6 seconds. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
+  hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. The hammer's fight is sensitive
+  to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
+  than this one breaks `the_hammer_charges_again_and_holds_off_for_a_few_seconds_at_a_time`. The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
   it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
   cannot cancel its drift, and nothing else takes it away: after a ram it drifts on for ever at the speed it was thrown

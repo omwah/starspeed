@@ -77,6 +77,9 @@ Rigid bumps (see "Rigid bumps" below):
 | `rigid_contacts` | 1: a bump is that of two rigid bodies; `spin_scale` is then ignored. 0: the scaled kick above | 0 to 1 | 0 |
 | `rigid_spin_cap` | with `rigid_contacts`, in place of `spin_cap`: the most a bump turns a body about one axis, and the most a body's spin about one axis can be, in 16-bit angle units a frame (400 is about 2.2 degrees a frame, 38 degrees a second at 17.5 frames a second). A bump that would turn a body by more is worked out again with that body's inertia raised until it turns by this much (see below). 0: `spin_cap` | 0 to 32767 | 0 |
 | `spin_about_centre` | where a body's attitude pivots: 0 about its origin; 1 its spin pivots it about its centre of mass and a turn it is asked for about its origin; 2 every turn about its centre of mass (see "Where a body turns") | 0 to 2 | 0 |
+| `hold_torque` | the attitude hold (see "Attitude hold"): the most a ship's flight assist changes its spin about one axis in a frame, in sixteenths of a 16-bit angle unit (16 is one unit, as `spin_cap` counts). 0: no hold, a spin goes only by `spin_decay_frames` | 0 to 1000000 | 0 |
+| `hold_mass_ref` | with `hold_torque`: the mass at which a ship has the whole torque; a ship of mass `m` has `hold_torque * hold_mass_ref / m`. 0: every ship has the whole torque | 0 to 65535 | 0 |
+| `hold_power_ref` | with `hold_torque`: the power capacity (the player's top speed) at which the player's ship has the whole torque; with power `p` it has `hold_torque * min(p, hold_power_ref) / hold_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 
 Inertia:
 
@@ -239,6 +242,37 @@ the shape's own, so it is not kept about the contact in that case; the energy of
 is not made either, though a body that was already spinning has that old spin counted with its raised inertia, so
 slowing it can give back half the difference of the two inertias times its old spin squared. With friction a body can
 end up turning somewhat less than the cap (its inertia is raised more than it need be).
+
+## Attitude hold
+
+With `hold_torque` above 0 each ship (a body of category 5 or 6: not a shot, a part, a spark or a craft) has a flight
+assist that works on the spin a bump leaves it with, in the same frame step that `spin_decay_frames` works in. About each
+axis, it moves the spin toward its aim by at most the ship's torque, and stops there: the spin reaches the aim in
+`ceil(distance / torque)` frames and stays, and it never goes past it. The aim is nothing (a ship that is not asked to
+turn is not left spinning), so the ship's own steering ends a tumble in a time that depends on its torque and not on a
+fixed decay; set `spin_decay_frames` to 0 and the hold alone does it. The torque is an engine's, so angular momentum
+is not kept while it works; it only ever takes spin away (the aim is held to the spin cap, so the hold never raises a spin
+past it), and each body's spin is worked on by itself, so the order of the bodies does not matter.
+
+A turn a ship is asked to make (its own `want_yaw`, `want_pitch`, the player's keys) is made at once and is added to the
+spin, so the hold does not work against it: the steering does not fight itself, and the AI's turns are not held back.
+A later `turn_accel` (a commanded turn that builds up at a limited rate, as the spin would) would slot in here: the
+asked turn rate would be put in the body's spin aim (`body::spin_aim`, 0 now, which the world already works toward and
+clamps), and the instant turn taken out of the frame's turn, so that the hold's torque brings the spin to the asked rate
+by itself. Nothing sets the aim in a fight today.
+
+Each ship's torque is the pack's number made to fit it:
+
+| Ship | Torque (units of a sixteenth of a 16-bit angle unit a frame) |
+|---|---|
+| any ship, `hold_mass_ref` 0 | `hold_torque` |
+| a ship of mass `m` | `hold_torque * hold_mass_ref / m` (a heavier ship turns itself less), cut to whole angle units |
+| the player's ship, `hold_power_ref` above 0 | the above times `min(power, hold_power_ref) / hold_power_ref`: with its power cells gone, it has none |
+
+The player's ship has the hold only while the player has it on (`wide_world::hold_player`, which the cockpit sets each
+frame from the player's key: see [controls](../../controls.md#attitude-hold)); the other ships always have theirs.
+With `hold_torque` 0 (the default) nothing is added to a fight or its hash. A fight with the player's hold off adds one
+word to its hash, and a body with an aim adds the aim.
 
 ## How fast it is
 

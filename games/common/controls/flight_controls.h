@@ -22,7 +22,7 @@ struct flight_orders {
     bool spindrive = false, emergency_spindrive = false;
     bool next_view = false, match_speed = false, return_chassis = false;
     bool go_to_origin = false;
-    bool lower_detail = false, toggle_airplane = false;
+    bool lower_detail = false, toggle_airplane = false, toggle_hold = false;
     bool fire = false;
     bool jettison = false, next_target = false;
     bool radar_out = false, radar_in = false;

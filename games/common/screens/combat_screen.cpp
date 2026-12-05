@@ -486,6 +486,8 @@ void combat_screen::frame() {
         in.shield_back = ship_->shield_back();
         in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         in.power = sim_->at(0).speed != 0;
+        if (auto* const wide = sim_->wide())
+            wide->world_ref().hold_player = hold_on_;
         sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
@@ -1262,6 +1264,15 @@ screen_action combat_screen::step(screen_context& ctx) {
             step_detail();
         if (asked.toggle_airplane)
             *assets_.airplane_control = !*assets_.airplane_control;
+        // The attitude hold (only a fight in the wide world with a hold in its numbers has one to
+        // switch).
+        if (asked.toggle_hold)
+            if (const auto* const wide = sim_->wide();
+                wide && wide->world_ref().numbers().hold_torque > 0) {
+                hold_on_ = !hold_on_;
+                banner_ = hold_on_ ? "Attitude hold on" : "Attitude hold off";
+                banner_clock_ = 3 * 15;
+            }
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)
             assets_.on_toggle();
     }

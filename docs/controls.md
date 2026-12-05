@@ -89,6 +89,14 @@ Alt-D in a fight steps the graphics detail down, and after the least comes the m
 
 The detail, airplane control (Alt-A) and sound on or off (Alt-V) are remembered from one run to the next.
 
+## Attitude hold
+
+A game whose fights are flown in the wide world can give its ships an attitude hold (`hold_torque` in
+[the fight's world](modding/experimental/fight-world.md#attitude-hold)): the ship's steering works against any
+spin a bump has left it with, as hard as its torque allows. The player's ship has it on at the start of each fight;
+Alt-H switches it off and on again for the rest of that fight (it is not saved, and in a game without a hold in its
+numbers, the originals among them, the key does nothing). A ship with no power left has no torque to hold with.
+
 ## Actions
 
 | Action | Default keys and buttons | What it does |
@@ -142,6 +150,7 @@ The detail, airplane control (Alt-A) and sound on or off (Alt-V) are remembered 
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) |
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
 | `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
+| `flight.attitude_hold` | `key:h` | Fight: with Alt held, switch the ship's attitude hold (its steering stopping a spin) on or off, in a game whose fights have one |
 | `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) |
 | `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every species) |
 | `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |

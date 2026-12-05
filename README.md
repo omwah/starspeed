@@ -129,7 +129,7 @@ viewer, Settings and Quit game.
 The keys are the original's, so the games' manuals apply. In the cockpit: the arrow keys steer (with Shift, roll),
 `+`, `=` and `-` are the throttle, Return fires, Space changes the view, `T` picks a target, `K`, `G` and `F`
 launch a kamikaze, a guided missile and a fighter, `N` is the star chart, `S` the spindrive, `E` the engine room,
-`C` the status page and `P` the probe. Alt-G saves and Alt-L loads. The mouse and a gamepad steer as well.
+`C` the status page and `P` the probe. Alt-G saves and Alt-L loads, and in a game whose ships hold their attitude (The Long Ebb) Alt-H switches the tug's hold on and off. The mouse and a gamepad steer as well.
 
 Not the original's: Escape pauses (Shift with Escape is still the escape pod), and leaving the program is asked
 about first.

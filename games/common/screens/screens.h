@@ -1002,6 +1002,9 @@ private:
     /// A game frame's turn by what the mouse has moved since the last.
     void steer();
     int engines_ = -1; ///< what `apply_engines` last gave
+    /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
+    /// it off and on again for the rest of the fight, and it is not saved).
+    bool hold_on_ = true;
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     /// A blow of the wide world: the shake it starts (never one that is weaker than what is left

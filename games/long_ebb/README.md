@@ -36,6 +36,8 @@ talk begun from it, goes back to the cockpit; Escape on the chart goes to the co
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
 
+A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight.
+
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
 turns each of the game's ten models in turn, the tug, the Hornet, the Gnat, the Maul, the hail buoy, the heavy bolt, the
 Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name and a line about it. Practice combat offers

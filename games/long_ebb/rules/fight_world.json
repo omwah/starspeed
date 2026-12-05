@@ -28,7 +28,10 @@
  "shots_inherit_velocity": 1,
  "explosion_keeps_velocity": 1,
  "rigid_contacts": 1,
- "spin_decay_frames": 40,
+ "spin_decay_frames": 120,
  "spin_about_centre": 1,
- "rigid_spin_cap": 400
+ "rigid_spin_cap": 400,
+ "hold_torque": 40,
+ "hold_mass_ref": 1100,
+ "hold_power_ref": 80
 }
