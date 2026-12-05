@@ -149,6 +149,13 @@ bool read_scenery_world(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
+/// `name` in lower case (a system's name in a pack's record is matched in lower case).
+std::string lower_case(std::string name) {
+    std::ranges::transform(name, name.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return name;
+}
+
 /// The two bodies of a system, each optional: `world` (the folder of its picture, its radius in
 /// world units, the way to its sun on the picture) and `sun` (its folder, radius, distance from
 /// the world in degrees, a system's own distances and the turn of its model).
@@ -205,7 +212,10 @@ bool read_scenery_pair(reader& r, const json& v, cockpit_content& out) {
                 std::string plain;
                 if (!r.plain_name(json(name), plain, place) || !r.whole(value, 1, 89, n, place))
                     return false;
-                sun.offsets[name] = static_cast<int>(n);
+                // (A system is named in lower case: a name in capitals is read as that name.)
+                if (!sun.offsets.emplace(lower_case(name), static_cast<int>(n)).second)
+                    return r.fail(place,
+                                  "names a system twice (the case of a name does not count)");
             }
         }
         if (const auto* t = list_at(*d, "turn_seconds")) {
@@ -294,7 +304,9 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
                 return false;
             place.turned = static_cast<int>(n);
         }
-        models.places[name] = std::move(place);
+        // (A system is named in lower case: a name in capitals is read as that name.)
+        if (!models.places.emplace(lower_case(name), std::move(place)).second)
+            return r.fail(where, "names a system twice (the case of a name does not count)");
     }
     models.present = true;
     return true;

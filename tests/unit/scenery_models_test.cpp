@@ -308,6 +308,37 @@ TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_
     EXPECT_GT(std::abs(turned[2]), 16000);
 }
 
+TEST(scenery_models, a_systems_name_in_capitals_is_read_as_the_name_in_lower_case) {
+    const auto read = [](const std::string& body) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "sun": {"folder": "t", "body_radius": 9,
+                "offset_degrees": 10, "offsets": )" +
+                body + R"(}, "models": {"set": "b", "places": )" + R"({"Lectern": {"model": "m"},
+                "HARBOUR": {"model": "n"}}}}})",
+            "content/cockpit.json");
+    };
+    const auto ok = read(R"({"Lectern": 20, "margin": 30})");
+    ASSERT_TRUE(ok) << ok.error().message;
+    const auto& places = ok->scenery.models.places;
+    EXPECT_EQ(places.count("lectern"), 1u) << "the name a game looks for";
+    EXPECT_EQ(places.count("harbour"), 1u);
+    EXPECT_EQ(places.count("Lectern"), 0u);
+    EXPECT_EQ(ok->scenery.sun.offsets.count("lectern"), 1u);
+    EXPECT_EQ(ok->scenery.sun.offsets.at("lectern"), 20);
+    // Two spellings of one name are one system named twice: refused, naming the key.
+    const auto twice = supply::read_cockpit_content_json(
+        R"({"scenery": {"folder": "s", "models": {"set": "b", "places": {
+            "lectern": {"model": "m"}, "Lectern": {"model": "n"}}}}})",
+        "content/cockpit.json");
+    ASSERT_FALSE(twice);
+    EXPECT_NE(twice.error().message.find("'places'"), std::string::npos) << twice.error().message;
+    EXPECT_NE(twice.error().message.find("lectern"), std::string::npos);
+    EXPECT_NE(twice.error().message.find("twice"), std::string::npos);
+    const auto offsets_twice = read(R"({"margin": 30, "MARGIN": 31})");
+    ASSERT_FALSE(offsets_twice);
+    EXPECT_NE(offsets_twice.error().message.find("twice"), std::string::npos);
+}
+
 TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fit) {
     const auto with = [](const std::string& models) {
         return supply::read_cockpit_content_json(
