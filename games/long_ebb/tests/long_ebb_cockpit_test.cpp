@@ -145,10 +145,15 @@ struct places {
         return at(picture, x, y) == frame && at(picture, right, bottom) == frame &&
                at(picture, x, bottom) == frame && at(picture, right, y) == frame;
     }
-    /// How long bar `index` is for a reading: the reading's share of its inside across.
+    /// Whether bar `index` stands upright (it grows up) or lies across.
+    bool upright(std::size_t index) const {
+        return layout.at("bars").at(index).value("grows", std::string("right")) == "up";
+    }
+    /// How long bar `index` is for a reading: the reading's share of its inside along the way it
+    /// grows.
     int expected_length(std::size_t index, int reading) const {
         const auto& bar = layout.at("bars").at(index);
-        const int length = bar.at("area").at("w").get<int>() - 2;
+        const int length = bar.at("area").at(upright(index) ? "h" : "w").get<int>() - 2;
         const int full = bar.at("full").get<int>();
         return reading <= 0 ? 0 : reading >= full ? length : std::max(1, length * reading / full);
     }
@@ -161,9 +166,39 @@ struct places {
         const int w = a.at("w").get<int>() - 2 * border, h = a.at("h").get<int>() - 2 * border;
         // (A unit is two pixels each way: the pixels of the colour are four to a unit.)
         const int pixels = count_of(picture, x, y, w, h, entry(bar.at("colour").get<int>()));
-        return pixels / 4 / h;
+        return pixels / 4 / (upright(index) ? w : h);
+    }
+    /// How many units of the frames of `sheet` cut at each of `cuts` and laid over each other
+    /// (entry 0 shows what is under it) are not what the picture shows with the frame's corner at
+    /// `corner`: none, where the picture is those frames.
+    int unlike(const content::image& picture, const content::image& sheet,
+               const std::vector<games::screens::cockpit_point>& cuts,
+               const games::screens::cockpit_point& corner, int w, int h) const {
+        int wrong = 0;
+        for (int j = 0; j < h; ++j)
+            for (int i = 0; i < w; ++i) {
+                int laid = 0;
+                for (const auto& cut : cuts) {
+                    const int value = sheet.pixels[static_cast<std::size_t>(cut.y + j) *
+                                                       static_cast<std::size_t>(sheet.width) +
+                                                   static_cast<std::size_t>(cut.x + i)];
+                    laid = value ? value : laid;
+                }
+                if (laid && at(picture, 2 * (corner.x + i), 2 * (corner.y + j)) != entry(laid))
+                    ++wrong;
+            }
+        return wrong;
     }
 };
+
+/// A picture of the game's, as its entries of the palette.
+content::image entries_of(const char* file) {
+    const auto bytes = text_of(file);
+    auto picture =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    EXPECT_TRUE(picture) << file;
+    return picture ? *picture : content::image{};
+}
 
 /// Writes the picture now, halved to 960 x 540, to `name` in the folder EBB_COCKPIT_SHOTS (nothing
 /// when it is not set).
@@ -669,8 +704,8 @@ std::vector<std::string> place_problems(const games::screens::cockpit_layout& l)
 TEST(long_ebb_cockpit,
      no_place_the_cockpit_draws_in_lies_over_another_or_the_view_in_either_layout) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The layout the game has, and the one the redesigned console will have: each is read as a
-    // pack's record is, and holds the same rules.
+    // The layout the game has, and the same console's record that the tools keep under its own
+    // name: each is read as a pack's record is, and holds the same rules.
     for (const char* const path : {"layouts/cockpit.json", "tools/cockpit_next.json"}) {
         const auto read = games::screens::read_cockpit_layout(text_of(path), path);
         ASSERT_TRUE(read) << path << ": " << read.error().message;
@@ -802,8 +837,8 @@ TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitte
     ASSERT_NE(screen, nullptr);
     auto& ship = cockpit_game::tug(*screen);
     auto& declared = *ship.declared();
-    const auto read = games::screens::read_cockpit_layout(text_of("tools/cockpit_next.json"),
-                                                          "tools/cockpit_next.json");
+    const auto read = games::screens::read_cockpit_layout(text_of("layouts/cockpit.json"),
+                                                          "layouts/cockpit.json");
     ASSERT_TRUE(read) << read.error().message;
     ASSERT_GE(read->dial_count, 1);
     ASSERT_EQ(read->dials[0].item_id(), "star_compass");
@@ -834,6 +869,162 @@ TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitte
     declared.bays[4][static_cast<std::size_t>(second)].part = -1;
     declared.refresh();
     EXPECT_FALSE(fitted());
+}
+
+TEST(long_ebb_cockpit,
+     the_dials_are_drawn_as_their_frames_the_compass_its_empty_seat_and_the_gauges_readings) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_dials");
+    ASSERT_TRUE(game.begin());
+    const auto choose = [&](int number) {
+        for (const auto e : game.run.game->world().view<games::variables>())
+            game.run.game->world().get<games::variables>(e).values["chart.selected"] = number;
+    };
+    auto* const screen = game.fight(3, 1, 40);
+    ASSERT_NE(screen, nullptr);
+    const places p;
+    const auto read = games::screens::read_cockpit_layout(text_of("layouts/cockpit.json"),
+                                                          "layouts/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->dial_count, 3) << "the compass, the speed and the working parts";
+    const auto& compass = read->dials[0];
+    const auto& speed = read->dials[1];
+    const auto& integrity = read->dials[2];
+    ASSERT_TRUE(compass.socket) << "the live layout has the empty seat's frame";
+    ASSERT_NE(speed.face, integrity.face) << "each gauge has its own face";
+    const auto compass_sheet = entries_of("pictures/compass_sheet.png");
+    const auto gauge_sheet = entries_of("pictures/gauge_sheet.png");
+    ASSERT_EQ(compass_sheet.format, content::pixel_format::indexed8);
+    ASSERT_EQ(gauge_sheet.format, content::pixel_format::indexed8);
+    using games::screens::cockpit_point;
+    const auto needle_of = [](const games::screens::cockpit_dial& d, int number) {
+        return cockpit_point{d.needle_cut.x + (number % d.needle_columns) * d.frame_w,
+                             d.needle_cut.y + (number / d.needle_columns) * d.frame_h};
+    };
+    // The picture a few frames on, with nothing shaking it.
+    const auto look = [&]() -> const content::image& {
+        game.walk->run_ticks(6);
+        for (int i = 0; i < 40 && !p.unshaken(game.walk->picture()); ++i)
+            game.walk->run_ticks(3);
+        EXPECT_TRUE(p.unshaken(game.walk->picture()));
+        return game.walk->picture();
+    };
+    auto& world = cockpit_game::world_of(*screen);
+    auto& ship = cockpit_game::tug(*screen);
+    auto& declared = *ship.declared();
+
+    // A fight in view, a place chosen on the chart, every instrument at work.
+    for (int number = 1; number <= 7; ++number) {
+        choose(number);
+        if (screen->compass_reading_now().chosen)
+            break;
+    }
+    {
+        const auto& picture = look();
+        const auto reading = screen->compass_reading_now();
+        ASSERT_TRUE(reading.chosen);
+        // (The frames compass.md names: the face, the bead, the needle, the lamp.)
+        const int needle = ((reading.bearing + 512) >> 10) & 63;
+        const int place = 4 + std::clamp((reading.elevation + 512) >> 10, -4, 4);
+        std::vector<cockpit_point> frames{
+            compass.face,
+            {compass.elevation_cut.x + place * compass.frame_w, compass.elevation_cut.y},
+            needle_of(compass, needle)};
+        if (reading.in_sight)
+            frames.push_back(*compass.pip);
+        EXPECT_EQ(p.unlike(picture, compass_sheet, frames, compass.at, 64, 64), 0)
+            << "the compass with a place chosen is its lit face, bead and needle " << needle;
+        // The plate is lit, with the place's name on it in the plate's colour.
+        const auto words = p.entry(compass.plate.colour);
+        EXPECT_GT(count_of(picture, compass.plate.at.x, compass.plate.at.y, compass.plate.w,
+                           compass.plate.h, words),
+                  40)
+            << reading.name;
+        shoot(picture, "console_fight_course_chosen.png");
+    }
+
+    // No place chosen: the dark face, the needle stowed, the idle words.
+    choose(0);
+    {
+        const auto& picture = look();
+        ASSERT_FALSE(screen->compass_reading_now().chosen);
+        EXPECT_EQ(p.unlike(picture, compass_sheet, {*compass.face_dim, *compass.stowed}, compass.at,
+                           64, 64),
+                  0);
+        shoot(picture, "console_fight_no_course.png");
+    }
+
+    // The fleet gone, so that nothing knocks the tug about while the gauges are read.
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+            world.bodies[static_cast<std::size_t>(i)].owner == 3)
+            world.remove(i);
+    // The fourth cell fitted: the tug's best speed is the gauge's full reading.
+    declared.bays[3][3].part = game.item("cell_stack");
+    declared.refresh();
+    game.walk->run_ticks(6);
+    ASSERT_EQ(speed.full, 80);
+    ASSERT_EQ(integrity.full, 28);
+    // (The cells first, then the drive: a tug with half its parts working still flies.)
+    const auto every_socket = [&](auto&& change) {
+        for (const std::size_t bay : {3u, 0u, 1u, 2u, 4u})
+            for (auto& socket : declared.bays[bay])
+                change(socket, declared.bays[bay]);
+    };
+    every_socket([&](auto& socket, auto& bay) {
+        if (socket.part < 0)
+            socket.part = bay[0].part;
+    });
+    declared.refresh();
+    struct stage {
+        const char* name;
+        int speed, working;
+    };
+    for (const auto& s : {stage{"empty", 0, 0}, stage{"half", 43, 14}, stage{"full", 80, 28}}) {
+        // Every socket is fitted with a part of its bay; the first `working` of them work.
+        int count = 0;
+        every_socket([&](auto& socket, auto&) { socket.working = count++ < s.working; });
+        // (The tug is not thrusting, so it slows: it is given its speed again before each frame,
+        // and has lost at most a little of it when the picture is taken.)
+        for (int tick = 0; tick < 8; ++tick) {
+            world.bodies[0].speed = s.speed;
+            game.walk->run_ticks(1);
+        }
+        const auto& picture = game.walk->picture();
+        ASSERT_TRUE(p.unshaken(picture)) << s.name;
+        const int flown = screen->instruments().speed;
+        EXPECT_LE(flown, s.speed) << s.name;
+        EXPECT_GE(flown, s.speed - 3) << s.name;
+        const int speed_needle =
+            (std::clamp(flown, 0, speed.full) * 46 + speed.full) / (2 * speed.full);
+        const int parts_needle = (s.working * 46 + integrity.full) / (2 * integrity.full);
+        EXPECT_EQ(p.unlike(picture, gauge_sheet, {speed.face, needle_of(speed, speed_needle)},
+                           speed.at, 36, 36),
+                  0)
+            << s.name << ": the speed's needle is frame " << speed_needle;
+        EXPECT_EQ(p.unlike(picture, gauge_sheet,
+                           {integrity.face, needle_of(integrity, parts_needle)}, integrity.at, 36,
+                           36),
+                  0)
+            << s.name << ": the working parts' needle is frame " << parts_needle;
+        if (std::string(s.name) == "empty") {
+            EXPECT_EQ(speed_needle, 0);
+            EXPECT_EQ(parts_needle, 0);
+            // No part works, the star compasses among them: the empty seat, and the dark plate
+            // with no words.
+            EXPECT_EQ(p.unlike(picture, compass_sheet, {*compass.socket}, compass.at, 64, 64), 0);
+            EXPECT_EQ(p.unlike(picture, compass_sheet, {compass.plate.cut_dim}, compass.plate.at,
+                               compass.plate.w, compass.plate.h),
+                      0);
+        } else if (std::string(s.name) == "full") {
+            EXPECT_EQ(speed_needle, 23);
+            EXPECT_EQ(parts_needle, 23);
+        } else {
+            EXPECT_EQ(speed_needle, 12);
+            EXPECT_EQ(parts_needle, 12);
+        }
+        shoot(picture, std::string("console_gauges_") + s.name + ".png");
+    }
 }
 
 TEST(long_ebb_cockpit, the_compass_reads_the_system_chosen_on_the_chart_in_the_ships_own_frame) {

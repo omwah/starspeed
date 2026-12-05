@@ -73,20 +73,6 @@ def bar_piece(w, h, name, lo, hi, cap=None):
     return out
 
 
-def lever_piece(w, h):
-    """The throttle's piece: a grip on a stem."""
-    out = np.full((h, w), BLACK, dtype=np.uint8)
-    out[:, w // 2 - 3:w // 2 + 3] = ramp("steel", 7)
-    out[:, w // 2 - 3] = ramp("steel", 11)
-    out[:, w // 2 + 2] = ramp("steel", 4)
-    for y in range(14):
-        out[y, 1:w - 1] = ramp("paint", 13 - abs(y - 4))
-    out[0, 1:w - 1] = ramp("paint", 15)
-    out[13, 1:w - 1] = ramp("paint", 3)
-    out[4:10:2, 5:w - 5] = ramp("paint", 4)
-    return out
-
-
 def clear_view(rgba, rect, name):
     """Checks a room against its view: the render is clear all through the rectangle, so nothing of the
     room stands in the view, and solid everywhere else, so nothing of the view is lost behind the room."""
@@ -99,57 +85,40 @@ def clear_view(rgba, rect, name):
 
 
 def column_piece(w, h, name, lo, hi, cap):
-    """The speed's piece of the redesigned console: a lit column in segments, as wide as its well, which the
-    game slides down as the tug slows, so that it reads as a bar that stands as high as the speed."""
+    """The speed's piece: a lit column in segments, as wide as its well, which the game slides down as the
+    tug slows, so that it reads as a bar that stands as high as the speed."""
     out = bar_piece(w, h, name, lo, hi, cap=cap)
     out[np.arange(h) % 6 == 5, :] = BLACK
     out[:, :2] = out[:, -2:] = BLACK
     return out
 
 
-def cockpit_entries(rgba, L, vent, craft):
-    """The cockpit's picture for a set of places: the render on the palette, its view clear, its wells plain,
-    the meter's art in its well and the moving pieces where they are cut from."""
+def cockpit(src, game):
+    L, vent, craft = places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS
+    rgba = load(src, "cockpit", (960, 540))
     clear_view(rgba, L["window"], "cockpit")
     # (a little light spills from the lamps)
     idx = Q.quantise(bloom(rgba[..., :3], 0.8, 0.3), dither=0.03, p=P)
     fill(idx, L["window"], 0)
-    for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "pieces", "power_bar",
-                "compass_plate"):
-        if key in L:
-            fill(idx, L[key], BLACK)
-    redesigned = "power_bar" in L
-    if redesigned:
-        # the bars lie in two wells, and the dials in round seats: a disc in each one's square
-        for rows in (vent, craft):
-            fill(idx, (rows[0][0] - 2, rows[0][1] - 2, rows[0][2] + 4, rows[-1][1] + rows[-1][3] - rows[0][1] + 4), BLACK)
-        yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
-        for key in ("compass", "gauge_speed", "gauge_integrity"):
-            x, y, w, h = L[key]
-            idx[np.hypot(xx - (x + w / 2 - 0.5), yy - (y + h / 2 - 0.5)) <= w / 2] = BLACK
+    for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "power_bar", "compass_plate"):
+        fill(idx, L[key], BLACK)
+    # the bars lie in two wells, and the dials in round seats: a disc in each one's square
+    for rows in (vent, craft):
+        fill(idx, (rows[0][0] - 2, rows[0][1] - 2, rows[0][2] + 4, rows[-1][1] + rows[-1][3] - rows[0][1] + 4), BLACK)
+    yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
+    for key in ("compass", "gauge_speed", "gauge_integrity"):
+        x, y, w, h = L[key]
+        idx[np.hypot(xx - (x + w / 2 - 0.5), yy - (y + h / 2 - 0.5)) <= w / 2] = BLACK
     # the lance's meter: red segments, which the game darkens from the top by the lance's wait (none of it is
     # the black the game would light)
     x, y, w, h = L["meter"]
-    idx[y:y + h, x:x + w] = bar_piece(w, h, "stop", 2, 5) if redesigned else bar_piece(w, h, "stop", 1, 3)
+    idx[y:y + h, x:x + w] = bar_piece(w, h, "stop", 2, 5)
+    # the moving pieces, inside the view, where the game cuts them from and nothing shows them
     x, y, w, h = L["slider_piece"]
-    idx[y:y + h, x:x + w] = (column_piece(w, h, "glow", 12, 24, ramp("glow", 30)) if redesigned
-                             else lever_piece(w, h))
+    idx[y:y + h, x:x + w] = column_piece(w, h, "glow", 12, 24, ramp("glow", 30))
     x, y, w, h = L["fuel_piece"]
     idx[y:y + h, x:x + w] = bar_piece(w, h, "signal", 6, 12, cap=ramp("signal", 15))
-    return idx
-
-
-def cockpit(src, game):
-    idx = cockpit_entries(load(src, "cockpit", (960, 540)), places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS)
     Q.write_indexed(os.path.join(game, "pictures", "cockpit.png"), idx, P)
-
-
-def cockpit_next(src, game):
-    """The redesigned cockpit's picture, written beside its render (<renders dir>/cockpit_next.indexed.png) to
-    look at: the game's own picture is the live set's."""
-    idx = cockpit_entries(load(src, "cockpit_next", (960, 540)), places.COCKPIT_NEXT, places.VENT_BARS_NEXT,
-                          places.CRAFT_BARS_NEXT)
-    Q.write_indexed(os.path.join(src, "cockpit_next.indexed.png"), idx, P)
 
 
 def hornet_panel(src, game):
@@ -386,7 +355,7 @@ def system(src, game, name):
     Q.write_indexed(os.path.join(game, "pictures", "systems", name + ".png"), idx, P, clear=False)
 
 
-MAKERS = {"cockpit": cockpit, "cockpit_next": cockpit_next, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
+MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
           "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending,
           "chart_table": chart_table.picture}
 for _t in TERRAINS:
@@ -397,7 +366,7 @@ for _s in SYSTEMS:
 
 def main():
     src, game = sys.argv[1], sys.argv[2]
-    for name in sys.argv[3:] or [n for n in MAKERS if n != "cockpit_next"]:
+    for name in sys.argv[3:] or list(MAKERS):
         MAKERS[name](src, game)
         print(name)
 

@@ -1,16 +1,18 @@
 # The star compass: its pictures and how to show them
 
-The tug's cockpit is to have a star compass: a dial whose needle points at the system chosen on the chart, so that
+The tug's cockpit has a star compass: a dial whose needle points at the system chosen on the chart, so that
 the pilot can turn the ship to face it before the drive. This page is what the pictures are and what a program needs
-to show them. The pictures are made (`tools/compass.py`, see [pictures.md](pictures.md)); the engine draws them through a `compass` dial of the layout record (see `docs/modding/experimental/layouts-cockpit.md`, "Dials"), which the redesigned console's layout (`tools/cockpit_next.json`) has and the live layout does not yet.
+to show them. The pictures are made by `tools/compass.py` (see [pictures.md](pictures.md)); the engine draws them
+through a `compass` dial of the layout record (see `docs/modding/experimental/layouts-cockpit.md`, "Dials"), which
+the cockpit's layout (`layouts/cockpit.json`) has, with the two gauges beside it.
 
-## What the cockpit can draw today
+## Why a dial is a kind of its own
 
 The cockpit's layout (`layouts/cockpit.json`) places the view, the radar, the target's display, the hull bar, the
-message, the gun's meter, the missiles' crosses, the throttle's and the tank's pieces (cut from the cockpit's own
+message, the gun's meter, the missiles' crosses, the speed's and the tank's pieces (cut from the cockpit's own
 picture and slid), the lights (rectangles painted in one of four colours) and the bars (rectangles filled from one
-end). None of these turns a needle or shows one of several pictures by a number, so the compass needs a new kind of
-instrument. It is a small one: every part of the compass is a frame cut from one sheet and laid at one fixed place,
+end). None of these turns a needle or shows one of several pictures by a number, so the compass is a kind of
+instrument of its own, the dial. It is a small one: every part of the compass is a frame cut from one sheet and laid at one fixed place,
 and which frame is a whole number worked out from the ship's attitude. Nothing is turned or scaled as it is drawn.
 
 ## The files
@@ -95,31 +97,30 @@ toolkit's. The needle is of the `glow` ramp ahead and the `stop` ramp astern, th
 the bead off level is entry 224, the glass of `steel` and `ice`, the bezel and the plate of `glow`; the black line
 round the needle and the well are entry 1.
 
-## A record for the layout (a proposal)
+## The record in the layout
 
-The cockpit's layout has no key for this yet. One that says all a program needs:
+The first of the layout's `dials`, as `tools/layouts.py` writes it from the cuts and from `tools/places.py`:
 
 ```json
-"compass": {
-  "picture": "compass_sheet",
-  "at": [789, 382],
-  "frame": [64, 64],
+{
+  "kind": "compass", "at": [112, 386], "picture": "compass_sheet", "frame": [64, 64],
   "needles": {"count": 64, "columns": 16, "cut": [0, 0]},
   "face": [0, 256], "face_dim": [64, 256], "stowed": [128, 256], "pip": [192, 256],
   "elevations": {"count": 9, "cut": [256, 256], "step": 1024},
-  "strip": {"at": [777, 448], "cut": [832, 256], "cut_dim": [832, 280], "size": [88, 22],
-            "text": [4, 2], "colour": 14, "dim_colour": 8}
+  "item": "star_compass",
+  "plate": {"at": [100, 452], "cut": [832, 256], "cut_dim": [832, 280], "size": [88, 22], "text": [4, 2],
+            "colour": 14, "dim_colour": 8, "idle": "NO COURSE"},
+  "socket": [960, 256]
 }
 ```
 
 `cut` is where the first frame of a run is in the sheet, the others following to the right (the needles 16 to a
-row). The frames and the two sums above are what is fixed; the keys' names are free. Like the lights and the bars,
-the compass belongs on the cockpit's picture, under the pages drawn over it.
+row). Like the lights and the bars, the compass is laid on the cockpit's picture, under the pages drawn over it.
 
-The places in the example are where the dial and the plate fit the cockpit's picture as it is: the dial between
-the stick and the lance's meter, over three lamps and switches that are scenery, the plate under it over the striped
-tape. The picture has no seat sunk for them; `compass.py --sheet` shows the two laid there. A seat would be made in
-`tools/cockpit_art.py` and listed in `tools/places.py`.
+The dial lies in a round seat of the painted panel left of the target's screen, 64 across at `[112, 386]`, with
+the plate's well under it at `[100, 452]` and the two gauges' seats under that (`tools/cockpit_art.py` sinks them
+where `tools/places.py` says, and `pictures.py` makes them plain black). `compass.py --sheet` shows the dials laid
+there, with a place chosen and with no compass fitted.
 
 ## Checks
 
@@ -132,7 +133,7 @@ writes.
 
 ## What the engine does with them (the compass dial)
 
-The dial is the layout's `compass` kind; `tools/layouts.py` writes it into `tools/cockpit_next.json` from the cuts
+The dial is the layout's `compass` kind; `tools/layouts.py` writes it into `layouts/cockpit.json` from the cuts
 above. Each frame the engine works out three states and lays, in this order:
 
 1. The ship has no star compass fitted and working (the `item`, `star_compass`): the empty seat only (below). No

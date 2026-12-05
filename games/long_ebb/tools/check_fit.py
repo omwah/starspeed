@@ -60,9 +60,8 @@ def main():
             bad.append(what)
 
     # screens in 960 x 540 (first size of body, a unit is two of its pixels)
-    # (the message bar's width is the cockpit's own, in both sets of places: the live one and the redesigned one)
-    check("cockpit message bar", small, MESSAGES, places.COCKPIT_NOW["message"][2], 1)
-    check("cockpit message bar (redesigned)", small, MESSAGES, places.COCKPIT_NEXT["message"][2], 1)
+    # (the message bar's width is the cockpit's own)
+    check("cockpit message bar", small, MESSAGES, places.COCKPIT["message"][2], 1)
     check("file dialog and menu lines", small, PROMPTS, 560, 1)
     # the system page's lines, from the game's own words (content/screen_words.json) and places
     # (tools/places.py SYSTEM): each line from its left edge to the frame's, a deposit within its column,

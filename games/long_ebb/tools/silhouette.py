@@ -2,13 +2,14 @@
 
     silhouette.py <flat render> <out png> [now|next]
 
-The flat render is the one `rooms.py -- cockpit <dir> --flat` (or `cockpit_next`) writes: the room in
+The flat render is the one `rooms.py -- cockpit <dir> --flat` writes: the room in
 one grey, its wells' floors black, clear where the view is. This checks what can be told from shapes
 alone: that the view is clear all through and the room solid everywhere else (as pictures.py asks of
 the picture), that the places lie in the space, outside the view and apart (places.cockpit_problems),
 and that every place the game draws in is a well of the room, dark right across, so that no housing,
 lip or fastener stands in it. Then it writes the render at twice the places' size with the view and
-every place outlined and named. `now` and `next` choose the set of places (by default the live one).
+every place outlined and named. `now` and `next` choose the set of places (by default the live one; `now`
+is the console that was, whose room is no longer built).
 Exits 1 if anything is wrong. Needs numpy and Pillow.
 """
 import sys
@@ -34,8 +35,8 @@ def chosen(which):
 
 def wells_of(c, vent, craft):
     """The places that are wells of the room: (name, kind, rectangle). A seat is round: the disc in its
-    square. The bars of the redesigned console lie in wells of their own; the live one's are painted over
-    a vent, which is no well."""
+    square. The bars of the console lie in wells of their own; those of the console that was were painted
+    over a vent, which is no well."""
     out = [(k, "well", c[k]) for k in ("message", "hull_bar", "display", "radar", "meter", "power_bar", "crosses",
                                        "slider", "fuel", "compass_plate") if k in c]
     out += [(k, "seat", c[k]) for k in ("compass", "gauge_speed", "gauge_integrity") if k in c]

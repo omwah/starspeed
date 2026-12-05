@@ -37,15 +37,8 @@ With `--flat`, `rooms.py` renders a room in one grey with its wells' floors blac
 alone, with no paint to flatter them. `silhouette.py` reads the cockpit's flat render: it asks that the view is clear
 and the room solid round it, that the places lie in the space, outside the view and apart, and that each place the
 game draws in is dark right across (a well, with no lip or fastener standing in it), and writes the render at twice
-the size with the view and every place outlined and named. It knows the wells of the redesigned console's places
-(`places.COCKPIT_NEXT`, with `next`), which the room made for them is to pass. The live cockpit was made before this
-check and does not pass it: the tops and walls of its pods stand a little way into five of its wells (the message's,
-the hull bar's, the meter's, the slider's and the tank's), which `pictures.py` paints over.
-The redesigned console's room is the scene `cockpit_next` of `rooms.py` (built by `cockpit_art.py` from
-`places.COCKPIT_NEXT`); `pictures.py tools/build . cockpit_next` puts its render on the palette as
-`tools/build/cockpit_next.indexed.png`, to look at, and `silhouette.py tools/build/cockpit_next.flat.png <a png> next`
-holds its shapes against its places. The game's own picture stays the live cockpit's until the places are switched
-(`places.NEXT_IS_LIVE`).
+the size with the view and every place outlined and named. The cockpit's room passes it: twenty places (the wells,
+the dials' three round seats and the seven bars) are dark right across.
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
@@ -348,24 +341,41 @@ these rectangles from `places`. Choices made where the design left room:
 
 - **Seen from the seat** (`tools/cockpit_art.py`). The cockpit, the hornet's panel and the frame are not flat reliefs
   but rooms seen through a camera whose vanishing point is the middle of the view (of the window, for the frame), 600
-  pixels from the eye: pillars, coaming, pods and the embrasure's walls recede towards it, and the throttle, the stick
-  and the grips stand nearer the eye than the dash. A place keeps its rectangle all the same: its well is sunk along
+  pixels from the eye: pillars, coaming, pods and the embrasure's walls recede towards it, and the hornet's grips
+  stand nearer the eye than its dash. A place keeps its rectangle all the same: its well is sunk along
   the lines of sight through the rectangle, so its floor is seen exactly there at whatever depth, and its walls show
-  only outside it, on the sides away from the vanishing point. The game clears the whole view each frame and draws
+  only outside it, on the sides away from the vanishing point. The cockpit goes further: every housing's outline,
+  chamfer and well is laid out on the screen and given a depth, so that the depths light and shade the room and
+  nothing of it moves off its place. The game clears the whole view each frame and draws
   space into it, so nothing of the room may stand in the view and nothing can be painted on its glass: these two are
   rendered with a clear background, `pictures.py` refuses a render in which anything shows inside the view or the
   room is open outside it, and the glass is shown by its dark edge and seal, just outside the view. The rooms are lit
   by a cabin lamp over the seat, the star's light through the glass (which catches the tops of things) and the
   instruments' own glow from below.
 
-- **Cockpit.** The view's window is clear (entry 0), between two pillars and under a brow; the dash under it
-  curves towards the seat at its ends and is humped in the middle, where the lines' bar lies under the padded roll.
-  The hull bar's well is `[300, 385, 360, 7]`; the two screens stand in hooded pods either side of a keypad. The
-  throttle's well is at x 28 and the tank's beside it at x 60 (28 wide, with room for its line at x 86), in a
-  column at the dash's left end. Their pieces are cut from the column at its right end, drawn there as a twin
-  lever and bar: the throttle's from `[936, 384]` (24 x 120), the tank's from x 922 (12 wide), same row. The lance
-  light's well holds a dim red lens. In the foreground the throttle's quadrant (left) and the stick (right) stand
-  before the dash; they are scenery, and no place lies behind them.
+- **Cockpit.** The view's window `[64, 12, 832, 330]` is clear (entry 0) and a sharp rectangle: the room has 12
+  rows over it and 64 units either side, and everything shaped is in those. The canopy is a dark seal round the glass,
+  a painted reveal that slopes from it out towards the seat, and over the reveal a gunmetal frame whose pillars are
+  waisted (wide under the brow, narrowest at row 190, wide again at the foot) and turn into the brow through a
+  rounded corner that passes outside the view's own corner; the cabin lamp, caged, is in the middle of the brow with
+  a row of vents either side, a copper conduit and a cable run up each pillar under three clamps and away over the
+  corner, the reveal carries hazard marks at the waist, and each pillar ends in a foot that turns into the dash.
+  Under the view is one console: a stitched, padded coaming in segments along its top edge; a stepped housing with
+  the strip for the lines `[150, 354, 660, 20]` and under it the hull bar's well `[300, 380, 360, 7]`; the two
+  screens `[200, 398, 200, 120]` (the target) and `[560, 398, 200, 120]` (the radar) in cast housings with cut
+  corners, a lit line round each well and a shield over it; between them a cluster that narrows to its foot, with
+  five lamps, the twenty keys the ship's lights are painted on, six switches and the craft's well; left of the
+  target's screen a painted panel with round seats for the star compass (64 across) and the two gauges (36), and
+  the plate's well between them; right of the radar a painted panel with a well for the four bars and one for the
+  three craft, four lamps, three switches and a vent; and at the ends two reinforced housings, strapped at head and
+  foot: the left with the speed's well at x 28 and the tank's at x 60 (28 wide, with room for its line at x 86),
+  the right with the lance's meter `[888, 380, 24, 120]` and the power bar `[918, 380, 18, 120]`. There is no stick
+  and no throttle lever: the tug is flown from the keys, and the speed is read from its column and its gauge. The
+  paint and the gunmetal are worn to bare metal where a surface turns (a housing's edges, a well's mouth) and in a
+  few chips. `pictures.py` makes every well and seat plain black, draws the meter in red segments (no black among
+  them: the game lights black there), and draws the two moving pieces inside the view, where the game cuts them
+  from and clears before anything is shown: the speed's lit column from `[72, 210]` (24 x 120) and the tank's bar
+  from `[100, 210]` (12 wide). So the picture shows no still copy of either.
 - **Hornet panel.** View 330 rows, with a ribbed coaming falling away under it; radar `[430, 424]`, hooded in the
   dash's hump; the gauges' room `[720, 420, 100, 80]`; the three pieces (charge, speed, hull: 30 x 72) lie under
   the radar's field at x 432, 464 and 496, y 426; `piece_base` 496; the system's name at `[130, 452, 200, 16]`;
@@ -447,7 +457,8 @@ and the dial's empty seat, shown when no compass is fitted. The same script draw
 (`pictures/gauge_sheet.png`, 288 x 144, with `pictures/gauge.cuts.json`): 24 needles of 36 x 36 that sweep three
 quarters of a turn, and a face for the speed and one for the working parts, in the compass's style.
 [compass.md](compass.md) gives the cuts, which frame is shown for which bearing and elevation, the order they are
-laid in and the entries they name. The cockpit does not draw it yet.
+laid in and the entries they name. The cockpit draws all three dials: the layout's `dials` are written from the
+two records of cuts by `tools/layouts.py`.
 
     python3 tools/compass.py . --check                         # are the two files what the script writes
     python3 tools/compass.py . --sheet <a png>                 # every frame and state, and the dial on the cockpit

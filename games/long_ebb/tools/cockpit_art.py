@@ -234,7 +234,7 @@ class Maker:
 
 
 def materials(M):
-    """The cockpit's own materials, added to the common ones."""
+    """The materials of the rooms seen from the seat, added to the common ones."""
     M = dict(M)
     M.update({
         "pad": B.mat("pad", pal("grey", 3), 0.85, bump=0.5, bscale=120, grain=0.3),
@@ -269,71 +269,7 @@ def point(V, px, py, y, power, col, radius=0.15):
 
 
 # ---------------------------------------------------------------------------------------------
-# The tug's cockpit
-
-
-def canopy(K, win, far):
-    """The canopy round the glass: the hull's wall, the glass's dark edge, the two pillars with their ribs,
-    stringers and rivets, the brow overhead and the sill."""
-    V, M = K.V, K.M
-    wall = V.rect(win, far)
-    ring(V.rect((-3000, -3000, 6960, 6540), far), wall, V.rect(win, far + 0.4),
-         V.rect((-3000, -3000, 6960, 6540), far + 0.4), M["black"], name="hull")
-    edge = 6.0
-    ring(V.rect(win, far - 0.05, edge), V.rect(win, far - 0.05), V.rect(win, far + 0.05), V.rect(win, far + 0.05, edge),
-         M["glass"], name="glass_edge")
-    xi = V.S(win[0] - edge, 0, far)[0]          # the left pillar's inner face
-    zt = V.S(0, win[1] - edge, far)[2]          # the brow's under side
-    zb = V.S(0, win[1] + win[3] + edge, far)[2]
-    near = 3.0
-    for side in (-1, 1):
-        x = side * -xi
-        B.box((x + side * 1.5, (near + far) / 2, 0), (3.0, far - near, 12.0), M["paint"], 0.03, name="pillar")
-        # the rubber seal against the glass, a row of rivets beside it, ribs and stringers
-        B.box((x - side * 0.03, far - 0.1, 0), (0.06, 0.2, zt - zb), M["rubber"], 0.015)
-        for k in range(15):
-            z = zb + 0.35 + k * (zt - zb - 0.7) / 14
-            B.cyl((x - side * 0.01, far - 0.42, z), 0.045, 0.05, M["steel_light"], rot=(0, R(90), 0), verts=12,
-                  bevel=0.008)
-        for y in (far - 0.72, far - 1.12):
-            B.box((x - side * 0.05, y, 0), (0.1, 0.1, 12.0), M["steel"], 0.02)
-            B.box((x - side * 0.11, y, 0), (0.035, 0.22, 12.0), M["steel"], 0.01)
-        for z in (-1.95, 0.0, 1.95):
-            B.box((x - side * 0.05, (near + far) / 2 - 0.12, z), (0.1, far - near - 0.24, 0.16), M["paint_dark"],
-                  0.02)
-        # a conduit along the pillar, clipped to it, and a yellow mark by the glass
-        B.cyl((x - side * 0.16, (near + far) / 2 - 0.3, -0.62), 0.07, far - near - 0.9, M["brass"], rot=(R(90), 0, 0),
-              verts=16)
-        for y in (far - 0.55, far - 0.92, far - 1.3):
-            B.box((x - side * 0.15, y, -0.62), (0.22, 0.06, 0.2), M["steel_light"], 0.015)
-        near_box = [(x - side * 0.012, far - 0.98, 1.9), (x - side * 0.012, far - 0.8, 1.9),
-                    (x - side * 0.012, far - 0.8, 1.45), (x - side * 0.012, far - 0.98, 1.45)]
-        hexa(near_box, [(p[0] + side * 0.03, p[1], p[2]) for p in near_box], M["stripe"])
-    # the brow: a heavy beam over the glass, its seal, rivets and stringers
-    B.box((0, (near + far) / 2, zt + 1.5), (24.0, far - near, 3.0), M["paint_dark"], 0.03, name="brow")
-    B.box((0, far - 0.1, zt - 0.03), (2 * -xi, 0.2, 0.06), M["rubber"], 0.015)
-    for k in range(33):
-        B.cyl((xi + 0.3 + k * (-2 * xi - 0.6) / 32, far - 0.3, zt - 0.01), 0.04, 0.05, M["steel_light"], verts=12,
-              bevel=0.008)
-    for k in range(-5, 6):
-        B.box((k * 1.42, (near + far) / 2, zt - 0.03), (0.09, far - near, 0.06), M["steel_dark"], 0.012)
-    # the sill under the glass
-    B.box((0, far - 0.16, zb + 0.02), (2 * -xi + 0.4, 0.32, 0.1), M["steel"], 0.02)
-    for k in range(27):
-        B.cyl((xi + 0.4 + k * (-2 * xi - 0.8) / 26, far - 0.2, zb + 0.08), 0.04, 0.04, M["steel_light"], verts=12,
-              bevel=0.008)
-    return xi, zt, zb
-
-
-def dash_depth(x):
-    """How far the dash's face is from the eye, across the cabin: it curves towards the seat at its ends."""
-    return max(3.2, 5.6 - 0.3 * max(0.0, abs(x) - 2.2) ** 2)
-
-
-def dash_top(px):
-    """The row of the dash's top edge at a column: high in the middle (the binnacle), lower at its ends."""
-    t = min(1.0, max(0.0, (abs(px - 480) - 312) / 80.0))
-    return 349.0 + 33.0 * t * t * (3 - 2 * t)
+# What the cockpit and the launched craft's panel share: a dash and a hand grip
 
 
 def dash(K, far, zb, depth, top, face, coaming, seams=True, roll=True, lean=0.25):
@@ -376,148 +312,6 @@ def dash(K, far, zb, depth, top, face, coaming, seams=True, roll=True, lean=0.25
     return cols
 
 
-def coaming_fittings(K, cols, far, zb):
-    """What lies on the coaming at either side of the binnacle: demister slots, a hand hold, and the looms
-    that come down the pillars and go in behind the dash."""
-    V, M = K.V, K.M
-
-    def on(x, y):
-        """The coaming's height at a place: straight between the dash's edge and the sill."""
-        x0, y0, z0 = min(cols, key=lambda c: abs(c[0] - x))
-        t = (y - y0) / (far - y0)
-        return z0 + (zb + 0.04 - z0) * t
-
-    for side in (-1, 1):
-        # demister slots, which run with the sight, in a bolted frame
-        for k in range(5):
-            x = side * (3.62 + k * 0.27)
-            y0, y1 = 6.1 + 0.12 * k, 7.5 + 0.12 * k
-            a, b = (x - 0.06, y0, on(x, y0) + 0.012), (x + 0.06, y0, on(x, y0) + 0.012)
-            c, d = (x + 0.06, y1, on(x, y1) + 0.012), (x - 0.06, y1, on(x, y1) + 0.012)
-            hexa([a, b, c, d], [(p[0], p[1], p[2] - 0.03) for p in (a, b, c, d)], M["black"])
-        corners = [(side * 3.42, 5.85), (side * 4.92, 6.35), (side * 4.92, 8.2), (side * 3.42, 7.75)]
-        B.tube([(x, y, on(x, y) + 0.02) for x, y in corners], 0.028, M["steel"], cyclic=True)
-        for x, y in corners:
-            B.cyl((x, y, on(x, y) + 0.03), 0.05, 0.05, M["brass"], verts=12, bevel=0.01)
-        # a hand hold beside the binnacle
-        rail = [(side * 3.3, 5.75, on(side * 3.3, 5.75) + 0.02), (side * 3.3, 5.9, on(side * 3.3, 5.9) + 0.2),
-                (side * 3.3, 7.0, on(side * 3.3, 7.0) + 0.22), (side * 3.3, 7.2, on(side * 3.3, 7.2) + 0.02)]
-        B.tube(rail, 0.04, M["brass"])
-        # the loom: down the pillar's foot, across the coaming, in under the roll
-        mats = (M["rubber"], M["red"], M["rubber"], M["brass"], M["rubber"])
-        for k, m in enumerate(mats):
-            o = (k - 2) * 0.07
-            x0 = side * 7.55
-            way = [(x0, far - 0.5 + o * 0.4, zb + 1.3), (x0 - side * 0.05, far - 0.55 + o * 0.4, zb + 0.5),
-                   (x0 - side * 0.25, far - 0.75 + o, on(x0, far - 0.8) + 0.07),
-                   (side * 6.3, 8.9 + o, on(side * 6.3, 8.9) + 0.05 + 0.02 * (k % 2)),
-                   (side * 5.5, 7.2 + o, on(side * 5.5, 7.2) + 0.05),
-                   (side * 5.2 + o, 6.0, on(side * 5.2, 6.0) + 0.05),
-                   (side * 5.1 + o, 4.9, on(side * 5.1, 4.9) + 0.02),
-                   (side * 5.1 + o, 4.4, on(side * 5.1, 4.4) - 0.4)]
-            B.tube(way, 0.03, m)
-        for x, y in ((side * 6.1, 8.5), (side * 5.33, 6.6)):
-            B.box((x, y, on(x, y) + 0.05), (0.2, 0.45, 0.11), M["steel_light"], 0.02, rot=(0, 0, R(side * -25)))
-
-
-def instruments(K):
-    """The pods, wells, dials, switches and lights of the dash, each where places.COCKPIT puts it."""
-    V, M = K.V, K.M
-    L = places.COCKPIT
-    mid = dash_depth(0.0)
-    # the binnacle's hood over the lines' bar: a visor that stands towards the seat
-    K.pod(L["message"], mid - 0.18, 0.1, mid - 0.04, M["steel_dark"], lip=(9, 2.2, 9, 4), floor=M["screen_dim"],
-          name="message")
-    # the middle plate, and on it the hull's bar, the two screens and the crosses' tray
-    K.block((286, 378.5, 388, 170), mid - 0.05, mid + 0.3, M["steel_dark"], 1.5, name="middle_plate")
-    for sx, sy in ((291, 383), (669, 383), (291, 500), (669, 500), (410, 383), (550, 383)):
-        K.screw(sx, sy, mid - 0.05, 1.8)
-    K.pod(L["hull_bar"], mid - 0.12, 0.06, mid, M["steel"], lip=(5, 2.6, 5, 2.6), name="hull_bar")
-    for key in ("display", "radar"):
-        P = L[key]
-        face = K.pod(P, mid - 0.34, 0.17, mid, M["steel"], lip=(9, 8, 9, 8), floor=M["screen"], bevel=2.0, name=key)
-        for sx, sy in ((face[0] + 4, face[1] + 4), (face[0] + face[2] - 4, face[1] + 4),
-                       (face[0] + 4, face[1] + face[3] - 4), (face[0] + face[2] - 4, face[1] + face[3] - 4)):
-            K.screw(sx, sy, mid - 0.34, 1.7)
-        # a visor over each screen
-        visor = V.rect((face[0] - 1, face[1] - 2.5, face[2] + 2, 3.0), mid - 0.56)
-        hexa(visor, [back(p, mid - 0.3) for p in visor], M["pad"], V.px(0.8, mid))
-    K.pod(L["crosses"], mid - 0.2, 0.09, mid, M["steel"], lip=(8, 5, 8, 5), name="crosses")
-    # between the screens: a keypad, three lights over it, a row of toggles under
-    K.block((416, 398, 128, 86), mid - 0.14, mid, M["iron"], 1.5)
-    for row in range(3):
-        for col in range(5):
-            K.block((424 + col * 23, 420 + row * 14.5, 19, 10.5), mid - 0.2, mid - 0.1,
-                    M["steel_light"] if (row, col) in ((0, 4), (2, 0)) else M["rubber"], 1.0)
-    for k, m in enumerate((M["lamp_amber"], M["lamp_off"], M["lamp_green"], M["lamp_green"], M["lamp_off"])):
-        K.lamp(430 + k * 25, 408, 3.4, mid - 0.14, m)
-    for k in range(6):
-        K.toggle(426 + k * 21.6, 472, mid - 0.14, k not in (1, 4))
-    # the left of the dash: three dials, a hazard band, a vent
-    for k, (needle, m) in enumerate(((-70, M["brass"]), (25, M["steel"]), (95, M["brass"]))):
-        px = 132 + k * 54
-        y = K.proud(dash_depth, px - 22, px + 22)
-        K.dial(px, 420, 18.5, y - 0.16, y + 0.03, needle, m, deep=0.08)
-    for k in range(4):
-        K.stripes((108 + k * 41, 384, 41, 9), K.proud(dash_depth, 108 + k * 41, 149 + k * 41, 0.03), 10.25)
-    K.grille((112, 452, 46, 60), K.proud(dash_depth, 112, 158, 0.08), mid + 0.2, 7)
-    for k, m in enumerate((M["lamp_red"], M["lamp_off"], M["lamp_amber"])):
-        K.lamp(116 + k * 16, 529, 3.6, K.proud(dash_depth, 110 + k * 16, 122 + k * 16, 0.05), m)
-    # the right: a vent, a row of warning lights with their toggles, two knobs
-    K.grille((690, 392, 96, 34), K.proud(dash_depth, 690, 786, 0.1), mid + 0.2, 4)
-    for k, m in enumerate((M["lamp_red"], M["lamp_amber"], M["lamp_off"], M["lamp_green"])):
-        y = K.proud(dash_depth, 798 + k * 17, 810 + k * 17)
-        K.lamp(804 + k * 17, 400, 3.8, y - 0.06, m)
-        K.toggle(804 + k * 17, 420, y - 0.04, k % 2 == 0)
-    for k in range(4):
-        K.stripes((690 + k * 43, 440, 43, 8), K.proud(dash_depth, 690 + k * 43, 733 + k * 43, 0.03), 10.75)
-    for px, py, r, turn in ((702, 468, 12, 40), (838, 470, 14, -60)):
-        K.knob(px, py, r, K.proud(dash_depth, px - r, px + r, 0.03), mark=turn)
-    # the panels' joints, where the dash begins to curve, and a row of screws under the roll
-    for side in (-1, 1):
-        x = side * 2.42
-        B.tube([(x, dash_depth(x) - 0.003, -1.72), (x, dash_depth(x) - 0.003, -6.0)], 0.01, M["black"])
-        for k in range(7):
-            px = 480 + side * (250 + k * 33)
-            K.screw(px, dash_top(px) + 9.5, K.proud(dash_depth, px - 2, px + 2), 1.5, M["steel_light"])
-    # the two columns at the ends: the throttle's and the tank's wells, the lance's light and the pieces
-    yl = K.proud(dash_depth, 16, 100, 0.25)
-    K.pod(L["slider"], yl, 0.07, yl + 0.3, M["steel"], lip=(1.5, 9, 3, 9), name="slider")
-    K.pod(L["fuel"], yl, 0.07, yl + 0.3, M["steel"], lip=(3, 9, 7, 9), name="fuel")
-    for sx, sy in ((92.5, 374), (92.5, 506), (23, 374), (23, 506)):
-        K.screw(sx, sy, yl, 1.6)
-    yr = K.proud(dash_depth, 872, 960, 0.25)
-    K.pod(L["meter"], yr, 0.07, yr + 0.3, M["brass"], lip=(7, 9, 1, 6), name="meter")
-    K.pod(L["pieces"], yr, 0.07, yr + 0.3, M["steel_dark"], lip=(1, 9, 3, 9), name="pieces")
-    K.grille((876, 452, 44, 60), yr + 0.03, yr + 0.3, 7, M["steel"])
-
-
-def throttle(K):
-    """The throttle's quadrant in the foreground at the left: a slotted box and two levers with grips."""
-    V, M = K.V, K.M
-    yf, yb = 3.0, 3.52
-    K.block((96, 506, 142, 80), yf, yb, M["steel_dark"], 2.0, name="quadrant")
-    top = V.S(0, 506, yf)[2]
-    mat_ = V.rect((101, 506, 132, 1), yf + 0.04)
-    hexa([(p[0], p[1], top + 0.012) for p in mat_[:2]] + [(p[0], yb - 0.04, top + 0.012) for p in mat_[1::-1]],
-         [(p[0], p[1], top - 0.02) for p in mat_[:2]] + [(p[0], yb - 0.04, top - 0.02) for p in mat_[1::-1]],
-         M["pad"], 0.004)
-    for k, (px, lean, m) in enumerate(((132, 0.34, M["paint"]), (188, 0.12, M["steel_light"]))):
-        x = V.S(px, 0, yf)[0]
-        B.box((x, (yf + yb) / 2, top + 0.012), (0.06, yb - yf - 0.14, 0.012), M["black"])
-        for kk in range(5):
-            B.box((x + 0.07, yf + 0.1 + kk * 0.08, top + 0.016), (0.035, 0.012, 0.008), M["steel_light"])
-        foot = (x, (yf + yb) / 2 + 0.05, top - 0.05)
-        head = (x, foot[1] - lean, top + 0.52)
-        B.tube([foot, ((foot[0] + head[0]) / 2, (foot[1] + head[1]) / 2 - 0.02, (foot[2] + head[2]) / 2), head], 0.026,
-               M["steel_light"])
-        B.cyl(head, 0.075, 0.3, m, rot=(0, R(90), 0), verts=24, bevel=0.02)
-        for dx in (-0.1, 0.0, 0.1):
-            B.torus((head[0] + dx, head[1], head[2]), 0.076, 0.008, M["black"], rot=(0, R(90), 0))
-    for sx, sy in ((101, 512), (233, 512)):
-        K.screw(sx, sy, yf, 2.2, M["steel_light"])
-
-
 def grip(K, neck, top, size=1.0):
     """A hand grip from its foot to its head: a boot, a brass collar, a ribbed column, a head with a button
     and a hat, and a guard before it."""
@@ -540,65 +334,8 @@ def grip(K, neck, top, size=1.0):
             tuple(neck + d * 0.9 + out)], 0.016 * u, M["steel_light"])
 
 
-def stick(K):
-    """The stick in the foreground at the right: a console box with the grip on it."""
-    V, M = K.V, K.M
-    yf, yb = 3.0, 3.52
-    K.block((716, 510, 150, 80), yf, yb, M["steel_dark"], 2.0, name="stick_box")
-    z0 = V.S(0, 510, yf)[2]
-    mat_ = V.rect((721, 510, 140, 1), yf + 0.04)
-    hexa([(p[0], p[1], z0 + 0.012) for p in mat_[:2]] + [(p[0], yb - 0.04, z0 + 0.012) for p in mat_[1::-1]],
-         [(p[0], p[1], z0 - 0.02) for p in mat_[:2]] + [(p[0], yb - 0.04, z0 - 0.02) for p in mat_[1::-1]],
-         M["pad"], 0.004)
-    x0 = V.S(782, 0, yf)[0]
-    for k, m in enumerate((M["lamp_amber"], M["lamp_off"], M["lamp_green"])):
-        B.cyl((x0 + 0.26 + k * 0.1, yf + 0.14, z0 + 0.022), 0.028, 0.03, m, verts=16, bevel=0.006)
-    for sx, sy in ((721, 516), (861, 516)):
-        K.screw(sx, sy, yf, 2.2, M["steel_light"])
-    grip(K, mathutils.Vector((x0, (yf + yb) / 2 + 0.02, z0)),
-         mathutils.Vector((x0 - 0.03, (yf + yb) / 2 - 0.1, z0 + 0.5)))
-
-
-def cockpit(common):
-    """The tug's cockpit from the seat: says how to render it."""
-    if places.NEXT_IS_LIVE:
-        return cockpit_next(common)
-    L = places.COCKPIT
-    win = L["window"]
-    V = View(win[0] + win[2] / 2, win[1] + win[3] / 2)
-    K = Maker(V, materials(common))
-    far = 11.0
-    xi, zt, zb = canopy(K, win, far)
-    cols = dash(K, far, zb, dash_depth, dash_top, K.M["paint"], K.M["coaming"])
-    coaming_fittings(K, cols, far, zb)
-    instruments(K)
-    throttle(K)
-    stick(K)
-    # looms in the foreground: from the quadrant and from the stick's foot, off under the dash
-    K.loom([(244, 548, 3.3), (262, 520, 3.9), (282, 512, 4.6), (290, 548, 5.0)], 2.4,
-           (K.M["rubber"], K.M["brass"], K.M["rubber"], K.M["red"]), 4.5, 3)
-    K.loom([(690, 556, 3.3), (676, 530, 3.9), (700, 500, 4.9), (716, 548, 5.2)], 2.4,
-           (K.M["rubber"], K.M["rubber"], K.M["brass"]), 4.5, 4)
-    V.camera()
-    # the cabin's lamp over the seat, the star through the glass, the instruments' glow from below
-    B.world((60, 72, 100), 0.3)
-    B.lamp((0.0, 1.4, 3.0), 300, (255, 236, 212), kind="AREA", size=2.5, rot=(R(40), 0, 0))
-    for side in (-1, 1):
-        B.lamp((side * 5.2, 9.8, 0.5), 160, (255, 232, 206), radius=0.5)
-    star_light(1.6, pal("glow", 28), way=(0.5, -1.0, -0.36))
-    mid = dash_depth(0.0)
-    for px in (350, 610):
-        point(V, px, 448, mid - 0.9, 14.0, pal("signal", 11), 0.25)
-    point(V, 480, 356, mid - 0.7, 1.6, pal("signal", 10), 0.2)
-    point(V, 480, 548, mid - 1.3, 9.0, pal("signal", 11), 0.3)
-    point(V, 200, 560, 3.4, 5.0, pal("glow", 20), 0.25)
-    point(V, 760, 560, 3.8, 5.0, pal("glow", 20), 0.25)
-    point(V, 902, 410, 3.6, 1.2, pal("stop", 6), 0.1)
-    return dict(width=1920, height=1080, samples=64, clear=True)
-
-
 # ---------------------------------------------------------------------------------------------
-# The tug's redesigned cockpit: a shaped canopy round the view and one console under it. Everything is
+# The tug's cockpit: a shaped canopy round the view and one console under it. Everything is
 # laid out on the screen (pixels of 960 x 540) and given a depth, so a housing's outline, its chamfer and
 # its wells are where places.py and the numbers below put them, and the depths only light and shade them.
 
@@ -736,7 +473,7 @@ def worn(name, col, wear, radius, rough=0.55, metal=0.0, edge=0.05, chips=0.8, s
 
 
 def console_materials(M):
-    """The redesigned cockpit's materials, added to the cockpit's."""
+    """The cockpit's materials, added to the rooms'."""
     M = materials(M)
     M.update({
         # burnt orange paint and dark gunmetal, both worn to bare steel where they turn
@@ -762,7 +499,7 @@ def console_materials(M):
 
 
 class Builder(Maker):
-    """The solids of the redesigned cockpit: housings with chamfers and wells, seats, fasteners."""
+    """The solids of the cockpit: housings with chamfers and wells, seats, fasteners."""
 
     def mouth(self, P, yf, k):
         """The mouth of a well whose floor is seen exactly in P: the floor lies k of the face's depth behind
@@ -862,13 +599,13 @@ class Builder(Maker):
 
 
 def console_depth(x):
-    """How far the redesigned dash's face is from the eye, across the cabin: level under the view, so that
+    """How far the dash's face is from the eye, across the cabin: level under the view, so that
     its housings lie in one plane, and nearer the seat at its two ends."""
     return max(4.2, 5.6 - 0.9 * max(0.0, abs(x) - 3.75) ** 2)
 
 
 def console_top(px):
-    """The row of the redesigned dash's top edge: level under the view, a little lower at its ends, where
+    """The row of the dash's top edge: level under the view, a little lower at its ends, where
     the dash comes towards the seat."""
     t = min(1.0, max(0.0, (abs(px - 480) - 330) / 100.0))
     return 348.4 + 10.0 * t * t * (3 - 2 * t)
@@ -1078,8 +815,8 @@ def console_instruments(K, L, vent, craft):
 
 
 def console_room(common, L, vent, craft):
-    """The tug's redesigned cockpit from the seat, made for a set of places (places.COCKPIT_NEXT, its vent
-    bars and its craft bars): says how to render it."""
+    """The tug's cockpit from the seat, made for a set of places (places.COCKPIT, its vent bars and its
+    craft bars): says how to render it."""
     win = L["window"]
     V = View(win[0] + win[2] / 2, win[1] + win[3] / 2)
     K = Builder(V, console_materials(common))
@@ -1106,9 +843,10 @@ def console_room(common, L, vent, craft):
     return dict(width=1920, height=1080, samples=64, clear=True)
 
 
-def cockpit_next(common):
-    """The redesigned cockpit, made for the redesigned places."""
-    return console_room(common, places.COCKPIT_NEXT, places.VENT_BARS_NEXT, places.CRAFT_BARS_NEXT)
+def cockpit(common):
+    """The tug's cockpit from the seat, made for the live places: says how to render it."""
+    assert places.NEXT_IS_LIVE, "the room of the console that was is no longer built (see places.py)"
+    return console_room(common, places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS)
 
 
 # ---------------------------------------------------------------------------------------------

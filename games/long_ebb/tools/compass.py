@@ -423,9 +423,9 @@ def dial(sheet, cuts, needle_name, lit=True, lamp=False, elevation=None):
 
 def contact_sheet(game, sheet, record, gauges, gauge_record, path):
     """Every needle frame on the lit face at three times its size, the states (the empty seat first), the
-    two gauges at every place of their needle, the frames at their own size on the dash's paint, and, once
-    the cockpit's picture is the redesigned one, the dials laid on it where places.py puts them: with a
-    place chosen, and with no compass fitted."""
+    two gauges at every place of their needle, the frames at their own size on the dash's paint, and the
+    dials laid on the cockpit's picture where places.py puts them: with a place chosen, and with no compass
+    fitted."""
     from PIL import Image
     import places
     cuts = record["cuts"]

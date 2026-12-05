@@ -17,7 +17,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
-sha256 = "de4e6387cf24e545656eeeea7b804d0a010be93879158a2efd3451093745b315"
+sha256 = "17cb4b93315b4f205a1b9aab53bbafe0f6fe535084d240cbcd92ea4c9adf45a5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -327,7 +327,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "65883de8e3e6d8a2a8c6006d4b133296e20250d880b660d7d47daf4440f503e8"
+sha256 = "56dd63597273cbee80293119d45a03f18e87eecf8487731c01e0f05e2e60d64b"
 licence = "CC0-1.0"
 
 [[file]]

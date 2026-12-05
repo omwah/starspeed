@@ -86,8 +86,6 @@ def screens(game):
     over(c, twice(cut(sheet, cuts["cockpit_sheet"], "bracket")), 2 * 600, 2 * 150)
     x, y, w, h = L["message"]
     centred(small, c, 2 * x, 2 * y + 2, 2 * w, "Hail buoy launched", ramp("signal", 12))
-    x, y, w, h = L["meter"]
-    over(c, twice(cut(sheet, cuts["cockpit_sheet"], "lance_ready")), 2 * x, 2 * y)
     out["cockpit"] = c
 
     # hornet panel

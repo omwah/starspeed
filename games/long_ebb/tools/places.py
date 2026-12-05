@@ -4,17 +4,16 @@ them out beside the sheets' cuts, so a layout record can put its instruments whe
 them. Screens laid out in 1920 x 1080 double every number."""
 import math as _math
 
-# The cockpit has two sets of places. `COCKPIT_NOW` is the one the picture (pictures/cockpit.png) and the
-# live layout (layouts/cockpit.json) are made for. `COCKPIT_NEXT` is the redesigned console: larger
-# displays, the stick and the throttle levers gone, the lance's meter and a power bar at the far right,
-# a star compass with its plate and two gauge dials at the left. Its pieces are cut from inside the
-# view (the game clears the view each frame, so a piece there is never seen), which frees the far right.
-# Nothing is drawn for the next set until the art is made for it; layouts.py writes its layout to
-# tools/cockpit_next.json beside the live one, and the tests hold both to the rules `check_cockpit`
-# (below) names. TO MAKE THE NEXT SET LIVE, in one commit: set NEXT_IS_LIVE to True, make the art from it
-# (tools/cockpit_art.py and pictures.py read COCKPIT), and run rooms.py, pictures.py, sheets.py,
-# layouts.py, pictures_ledger.py and assets_ledger.py. Nothing else names a place of the cockpit.
-NEXT_IS_LIVE = False
+# The cockpit has two sets of places. `COCKPIT_NEXT` is the live one, the redesigned console: large displays, no
+# stick and no throttle levers, the lance's meter and a power bar at the far right, a star compass with its plate
+# and two gauge dials at the left. Its pieces are cut from inside the view (the game clears the view each frame,
+# so a piece there is never seen), which leaves the far right to the meter and the bar. The picture
+# (pictures/cockpit.png) and the layout (layouts/cockpit.json) are made for it. `COCKPIT_NOW` is the console it
+# replaced, kept as a record of where things were: its room is no longer built, and its layout is not written.
+# layouts.py still writes the live layout to tools/cockpit_next.json as well, which the tests of the dials read,
+# and the tests hold the places to the rules `cockpit_problems` (below) names. Nothing but this file, the room
+# (tools/cockpit_art.py), pictures.py and layouts.py names a place of the cockpit.
+NEXT_IS_LIVE = True
 
 COCKPIT_NOW = {
     "window": (64, 12, 832, 330),
@@ -57,14 +56,14 @@ COCKPIT_NEXT = {
 # The cockpit's ship lights and bars are laid over its picture as fills of palette colours (no art is made
 # for them, so they are not in `as_dict`). The lights are the sockets of the five bays, one column of the
 # dash's keypad for each bay (the keys are 19 wide, 23 apart, from x 424), two to a row and 10 down a row, from
-# y 419; the bars are the vent's five (power, the drive, the fore and aft screens and the plating, 50 wide, from
-# x 686) and the three craft the tug carries (36 wide, from x 690, under the vent on the panel beside the stick).
+# y 419. The bars of the console that was: the vent's five (power, the drive, the fore and aft screens and the
+# plating, 50 wide, from x 686) and the three craft the tug carries (36 wide, from x 690, under the vent).
 PANEL_LIGHTS = tuple((424 + 23 * bay + 10 * (socket % 2), 419 + 10 * (socket // 2), 9, 9)
                      for bay, count in enumerate((8, 6, 6, 4, 4)) for socket in range(count))
 VENT_BARS_NOW = tuple((686, 384 + 9 * k, 50, 7) for k in range(5))
 CRAFT_BARS_NOW = tuple((690, 431 + 7 * k, 36, 6) for k in range(3))
-# (the redesigned console: power is an upright bar of its own, so the four others are the drive, the fore and aft
-# screens and the plating, moved to the right of the radar with the three craft)
+# (the live console: power is an upright bar of its own, so the four others are the drive, the fore and aft
+# screens and the plating, in a well of the panel to the right of the radar, with the three craft in a well under it)
 VENT_BARS_NEXT = tuple((780, 398 + 11 * k, 72, 8) for k in range(4))
 CRAFT_BARS_NEXT = tuple((780, 452 + 9 * k, 72, 7) for k in range(3))
 

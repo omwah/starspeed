@@ -1,4 +1,4 @@
-"""Writes tools/cockpit_next.json (the redesigned console's layout), layouts/trade.json, layouts/engine_room.json, layouts/system_view.json, layouts/talk.json and layouts/chart.json from the places the
+"""Writes layouts/cockpit.json (and the same record as tools/cockpit_next.json), layouts/trade.json, layouts/engine_room.json, layouts/system_view.json, layouts/talk.json and layouts/chart.json from the places the
 pictures were made for (places.py) and the cuts of the sheets (pictures/sheets.cuts.json). The trade page, the engine room
 and the conversation are laid out in 1920 x 1080 units, one pixel to a unit, so every place of places.py (units of
 960 x 540) is doubled and every cut is already in pixels; the system page is laid out in 1920 x 1080 units too, and
@@ -468,9 +468,9 @@ FULL_GUN_WAIT = 60
 
 def panel_bars(upright_power=None, vent=None, craft=None):
     """The bars of the cockpit's panel: what the tug's power, drive, screens and plating are, and the craft it carries
-    (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar. The live set of
-    places has the five of the vent in a column of bars lying across; the redesigned one has power as an upright
-    bar of its own (`upright_power`, a place) and the vent's four others."""
+    (by their items). The readings are the ones the ship's rules give; `full` is what fills a bar. The console that
+    was had the five of the vent in a column of bars lying across; the live one has power as an upright bar of its
+    own (`upright_power`, a place) and the four others in a well."""
     vent = places.VENT_BARS if vent is None else vent
     craft = places.CRAFT_BARS if craft is None else craft
     readings = (("drive", {}, 4, 212), ("shield_front", {}, 4, 169), ("shield_back", {}, 4, 169),
@@ -491,7 +491,7 @@ def panel_bars(upright_power=None, vent=None, craft=None):
     return out
 
 
-# The dials of the redesigned console (see compass.md for their pictures, which tools/compass.py draws). The compass
+# The dials of the console (see compass.md for their pictures, which tools/compass.py draws). The compass
 # dial, its plate and its empty seat (`socket`) are cut from compass_sheet.png as compass.cuts.json says; the two
 # gauge dials from gauge_sheet.png as gauge.cuts.json says: one run of needles, and a face for each dial.
 SOCKET_ART_EXISTS = True
@@ -503,7 +503,7 @@ def dial_sockets():
 
 
 def panel_dials(c):
-    """The compass dial, its plate and the speed and integrity gauges, where the redesigned places put them."""
+    """The compass dial, its plate and the speed and integrity gauges, where the places put them."""
     cuts = json.load(open(os.path.join(ROOT, "pictures", "compass.cuts.json")))
     cut = cuts["cuts"]
     needle = cut["needle_0"]
@@ -674,8 +674,8 @@ def main():
                 bad = True
         else:
             open(path, "w").write(text)
-    # (The redesigned console's layout, which nothing reads until its art is made: see places.py. It is a tools file
-    # that the tests read, and holds both layouts to the same rules.)
+    # (The record of places.COCKPIT_NEXT under its own name, whichever set is live: see places.py. It is a tools
+    # file that the tests of the dials read.)
     text = json.dumps(cockpit("next"), indent=1) + "\n"
     path = os.path.join(HERE, "cockpit_next.json")
     if check:
