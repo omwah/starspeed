@@ -3,13 +3,14 @@ its window in place of the two flat discs, the world turning and lit from its su
 
     bodies3d.py <game dir> [name ...]
 
-Writes <game dir>/models/<name>.glb for the fifteen models of the seven places (or the named ones):
-each place's world (at Harbour the ark, `ark`; Shepherd's has its tails as a second model) and its
-sun (`<place>_sun`); <game dir>/models/bodies.json (the list of the set `bodies`); and
-<game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` would take for a world and a
-sun in every system: tools/bodies_pair.md). Nothing reads the set or those keys yet: the cockpit goes
-on drawing the one disc of pictures/bodies. How the models are made, what they hold and what would
-draw them is in tools/bodies3d.md.
+Writes <game dir>/models/<name>.glb for the sixteen models of the seven places (or the named ones):
+each place's world (Harbour's is `harbour_world`; Shepherd's has its tails as a second model), its
+sun (`<place>_sun`), and the ark (`ark`), which lies at Harbour's world as a second body of that
+place; <game dir>/models/bodies.json (the list of the set `bodies`); and
+<game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` takes for a world and a sun in
+every system, and the staged ones for a place's second body: tools/bodies_pair.md). The game draws
+the models only where a pack's `scenery` has `models`, and no second body yet. How the models are
+made, what they hold and what draws them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved
 (craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it; the ark's shape
@@ -32,12 +33,14 @@ import suns as S
 
 P = B.P
 PLACES = B.PLACES
-# The models, in the order of the set's list: each place's world (Harbour's is the ark; Shepherd's
-# comet has its tails as a second model, which does not turn with it), then each place's sun.
+# The models, in the order of the set's list: the ark (Harbour's second body), each other place's
+# world (Shepherd's comet has its tails as a second model, which does not turn with it), each
+# place's sun, and last Harbour's world (added after the others, so that their numbers in the set
+# stay what they were).
 MODELS = ("ark", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
-    tuple(place + "_sun" for place in PLACES)
+    tuple(place + "_sun" for place in PLACES) + ("harbour_world",)
 # The model of each place's world.
-WORLDS = {place: "ark" if place == "harbour" else place for place in PLACES}
+WORLDS = {place: "harbour_world" if place == "harbour" else place for place in PLACES}
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
 # origin. The set's list gives the game 100 units to 1 (see bodies3d.md for why that few).
 SCALE = 100
@@ -64,7 +67,7 @@ SEEDS = {name: 211 + 41 * at for at, name in enumerate(PLACES)}
 # already when the turn begins, as a share of a whole turn; `still` is a second model that keeps
 # its place while the first turns.
 LOOKS = {
-    "harbour": {"axis": B.ARK_VIEW["axis"], "turn_seconds": 0, "turned": B.ARK_VIEW["turned"]},
+    "harbour": {"axis": B.HARBOUR_AXIS, "turn_seconds": 480},
     "margin": {"axis": (-0.18, 0.95, 0.25), "turn_seconds": 300},
     "lectern": {"axis": (0.2, 0.9, 0.36), "turn_seconds": 240},
     "anvil": {"axis": (0.1, 0.97, 0.2), "turn_seconds": 360},
@@ -74,6 +77,16 @@ LOOKS = {
 }
 for _place, _look in LOOKS.items():
     _look["light"] = B.LIGHTS[_place]
+# A place's second body, which lies near its world: its model and how that is turned and lit (as
+# LOOKS gives them), its disc's picture, its radius in the units of a world's, and where its middle
+# lies from the world's middle in those units as a level ship that faces the world sees it: to the
+# right, upward, and towards the ship. The ark's are ark.py's and her picture's (bodies.py): she
+# lies still.
+SECONDS = {
+    "harbour": {"model": "ark", "picture": A.BODY["picture"], "body_radius": A.BODY["body_radius"],
+                "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
+                "turn_seconds": 0, "turned": B.ARK_VIEW["turned"]},
+}
 # How long a sun's one turn takes. A sun is lit from the ship ("eye"): bright in its middle, darker
 # to its limb.
 SUN_TURN_SECONDS = 900
@@ -347,14 +360,37 @@ def a_sun(place):
 
 
 def harbour(frame, seed):
-    """Harbour: the ark Patient Hand, crippled (ark.py has her shape): a face of hers is lit by the
-    sun, a lamp shows one colour however it is lit."""
+    """Harbour: the world the ark lies at, small, dry and bare: straw-pale plains and darker
+    uplands with pale dust laid along its parallels, a few old shallow basins and the long dry rift
+    with its two arms as real shape, nothing built and no lamp. Its ground is the picture's
+    (bodies.py, with the picture's seed and in the world's own axes), so the two show the same
+    world. And the ark Patient Hand, crippled (ark.py has her shape), who lies near it: a face of
+    hers is lit by the sun, a lamp shows one colour however it is lit."""
+    r, ground_seed = 0.76, B.SEEDS["harbour"]
+    dirs = icosphere(9)
+    moved, _ = craters(dirs, ground_seed + 3, 9, 0.16, 0.36, depth=0.07)
+    corners, _ = B.rift_of(dirs.astype(np.float32))
+    c = middles(dirs)
+    tone, upland, dust = B.harbour_ground(c, ground_seed)
+    _, floor = craters(c, ground_seed + 3, 9, 0.16, 0.36)
+    deep = np.maximum(B.rift_of(c)[0], corners.mean(axis=1))
+    tone = np.clip(tone - 0.5 * floor, 0.2, 1)
+    mats = []
+    for k in range(len(c)):
+        if deep[k] > 0.22:
+            mats.append(lit("paint", 0.2 if deep[k] > 0.55 else 0.3, night=entry("grey", 0.05)))
+        elif upland[k] > 0.5:
+            mats.append(lit("paint", tone[k] * 0.74, night=entry("grey", 0.07)))
+        else:
+            mats.append(lit("paint", tone[k] ** 0.62, night=entry("grey", 0.1)))
+    world = Mesh()
+    world.add(ground(dirs, r, moved - 0.05 * corners), mats, away_from=(0, 0, 0))
     parts = A.build(1)
     mesh = Mesh()
     tris = np.array(parts.tris)
     mats = [steady(name, tone) if kind == "lamp" else lit(name, tone) for kind, name, tone in parts.mats]
     mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
-    return {"ark": mesh}
+    return {"harbour_world": world, "ark": mesh}
 
 
 def margin(frame, seed):
@@ -702,8 +738,9 @@ def thousandths(v):
 
 
 def looks():
-    """tools/scenery_next.json: the keys the cockpit's `scenery` would take for a world and a sun in
-    every system (tools/bodies_pair.md says what each means)."""
+    """tools/scenery_next.json: the keys the cockpit's `scenery` takes for a world and a sun in
+    every system, and `second`, the staged keys of a place's second body, which the game does not
+    read yet (tools/bodies_pair.md says what each means)."""
     rows = []
     for place in PLACES:
         look = LOOKS[place]
@@ -717,12 +754,22 @@ def looks():
         if look.get("turned"):
             parts.append("\"turned\": %d" % whole(look["turned"] * 65536))
         rows.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
+    seconds = []
+    for place, look in SECONDS.items():
+        parts = ["\"picture\": \"%s\"" % look["picture"], "\"model\": \"%s\"" % look["model"],
+                 "\"body_radius\": %d" % look["body_radius"], "\"place\": %s" % json.dumps(list(look["place"])),
+                 "\"axis\": %s" % json.dumps(thousandths(look["axis"])),
+                 "\"light\": %s" % json.dumps(thousandths(look["light"])), "\"turn_seconds\": %d" % look["turn_seconds"]]
+        if look.get("turned"):
+            parts.append("\"turned\": %d" % whole(look["turned"] * 65536))
+        seconds.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
     return ("{\n \"scenery\": {\n"
             "  \"world\": {\"folder\": \"bodies\", \"body_radius\": %d, \"light\": %s},\n"
             "  \"sun\": {\"folder\": \"suns\", \"body_radius\": %d, \"offset_degrees\": %d, \"offsets\": %s, \"turn_seconds\": %d},\n"
+            "  \"second\": {\n   \"folder\": \"bodies\",\n   \"places\": {\n%s\n   }\n  },\n"
             "  \"models\": {\n   \"set\": \"bodies\",\n   \"places\": {\n" % (
                 WORLD_RADIUS, json.dumps(list(B.LIGHT_ON_PICTURE)), SUN_RADIUS, SUN_OFFSET_DEGREES, json.dumps(SUN_OFFSETS),
-                SUN_TURN_SECONDS)) + \
+                SUN_TURN_SECONDS, ",\n".join(seconds))) + \
         ",\n".join(rows) + "\n   }\n  }\n }\n}\n"
 
 

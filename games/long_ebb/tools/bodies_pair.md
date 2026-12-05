@@ -1,8 +1,9 @@
 # A world and its sun: two bodies in the cockpit's window
 
 The tug arrives at a place people live at or come to, not at a star. So the cockpit's window is to show two bodies
-in every system: the system's **world**, large and lit (a moon, a world, a comet, and at Harbour the ark, which is
-all Harbour has), and the system's **sun**, small and far off on the side the world's light comes from.
+in every system: the system's **world**, large and lit (a moon, a world, a comet), and the system's **sun**, small
+and far off on the side the world's light comes from. Harbour has a third: the ark lies at Harbour's world, a
+**second body**, smaller than the world and nearer to the ship ("A place with two bodies" below).
 
 **The game draws both discs now** (`content/cockpit.json` has the `world` and `sun` entries below, and the code of
 "What the code has to change" is written: the sun's direction is `screens::sun_direction`, in whole numbers from a
@@ -21,10 +22,12 @@ change.
 |---|---|---|---|
 | The worlds' discs | `pictures/bodies/<place>.png` (334 x 334), `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` | the world alone, lit from exactly the left; the game draws these today. `tools/pictures.md` |
 | The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; drawn by the game. `tools/pictures.md` |
-| The worlds' models | `models/ark.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` (the ark's shape: `tools/ark.py`) | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
+| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game yet** |
+| The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
+| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark.py`) | Harbour's second body; in the set, not placed by the game yet |
 | The suns' models | `models/<place>_sun.glb` (seven, 320 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
-| The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them, and the ark's model through a turn; not shipped |
+| The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them (Harbour's with the ark), and the ark's model through a turn; not shipped |
 
 ## The pack's data
 
@@ -132,6 +135,8 @@ ship:
 A larger offset for all would need the worlds further right: that is `directions`, which the compass shares. If it
 is changed so that no world lies left of the middle, 30 degrees fits every system without `offsets`.
 
+At Harbour the ark's disc is at 601, 204 for that ship, with a radius of 41 ("A place with two bodies" below).
+
 ### The order and the fade
 
 In `combat_screen::draw_scenery`, after the stars and before the ships, as now:
@@ -154,8 +159,8 @@ pair's added:
 "models": {
  "set": "bodies",
  "places": {
-  "harbour": {"model": "ark", "sun": "harbour_sun", "axis": [100, 960, 260], "light": [-865, 0, 503],
-              "turn_seconds": 0, "turned": 12124},
+  "harbour": {"model": "harbour_world", "sun": "harbour_sun", "axis": [140, 950, 280], "light": [-865, 0, 503],
+              "turn_seconds": 480},
   "shepherd": {"model": "shepherd", "still": "shepherd_tail", "sun": "shepherd_sun", "axis": [160, 902, 401],
                "light": [-935, 0, 353], "turn_seconds": 120}
  }
@@ -165,13 +170,122 @@ pair's added:
 | Key | Meaning |
 |---|---|
 | `sun` | the name of the sun's mesh in the set. It is drawn where the sun's disc would be, in a pass of its own as the world's model is, sized by `sun.body_radius`, lit from the ship (it is bright in its middle and darker to its limb), its +y the world's up, turning once in `sun.turn_seconds`. Left out, or a mesh the set has not: the sun's disc |
-| `turned` | how far the world's model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0. (The ark lies still, a little bow-on.) |
+| `turned` | how far the world's model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0. (No world has it; the ark, a second body, has: she lies still, a little bow-on.) |
 | `light` | as before: the way from the world to its sun as a level ship that faces the world sees it. For these seven it is the picture's own light, from the left (x under 0, y 0), so a model is lit as its disc is |
 
 The models' `light` is data and not `s`, on purpose. Seen from the ship, a body 25 degrees from its sun is a thin
 crescent (a twentieth of it lit); the pictures show a world more than half lit, because it reads better, and the
 models match them. A game that wants the true light gives the model `side * sin(offset) - towards_the_ship *
 cos(offset)` instead.
+
+## A place with two bodies: Harbour's world and the ark
+
+Harbour has a world of its own, and the ark lies at it. So Harbour's sky has two bodies besides its sun: the
+**world**, which is the place's world as every other system has one (large and lit, `pictures/bodies/harbour.png`,
+the model `harbour_world`, placed and sized by everything above), and the **ark**, a second body: smaller, nearer to
+the ship, before the world's night limb, lit from the same side.
+
+**The game does not place a second body yet.** The picture, the model and the keys are made and staged:
+`tools/scenery_next.json` has them as `second` (the reader of `content/cockpit.json` refuses a key it does not know,
+so they are not copied in until it reads them), `pictures/bodies/bodies.cuts.json` has the picture's part under
+`seconds`, and `tools/preview_pair.py` draws the arrival by the rule below. Until then the live game shows Harbour's
+world and sun and no ark.
+
+```json
+"second": {
+ "folder": "bodies",
+ "places": {
+  "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 1000, "place": [2600, -1600, 30000],
+              "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124}
+ }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `second` | the second bodies. Left out: no place has one |
+| `second.folder` | where their pictures are: `pictures/<folder>/<picture>.png` |
+| `second.places` | by a system's name in lower case, as `models.places` is. A system that is not named has none |
+| `picture` | the name of its disc's picture, lit as `world.light` says (from the left). The picture is twice its own resting disc's width, as a world's is: the ark's is 166 x 166 for a disc that rests at a radius of 41 |
+| `model` | the name of its mesh in the set `models.set` names; `axis`, `light`, `turn_seconds` and `turned` are the keys of `models.places` and mean the same (the ark lies still, a little bow-on) |
+| `body_radius` | the radius of its picture's circle (and of its model's unit) in world units, 1 to 16777216: the unit `world.body_radius` and `distances` are in |
+| `place` | `[right, above, towards]`: where its middle lies from the **world's middle**, in world units, in the axes of a level ship that faces the world from where it arrives: to the ship's right, upward, and towards the ship. Whole numbers from -16777216 to 16777216; `towards` is over 0 and under `distances.resting` (it is between the world and the ship) |
+
+### Where the ark lies
+
+With `d`, `right` and `above` as the sun's direction has them (`d` the way from where the ship arrives to the world,
+of length 1; `right = d x up`; `above = right x d`) and the world's middle at `W`, the ark's middle is
+
+    A = W + place.right * right + place.above * above - place.towards * d
+      = W + 2600 * right - 1600 * above - 30000 * d
+
+and it is fixed in the world as `W` and the sun's direction are. In the same units as the rest:
+
+| | World | Ark |
+|---|---|---|
+| `body_radius` | 5,000 | 1,000 (her picture's circle; she is 1,826 long from spike to bells, her ring 680 across) |
+| From the world's middle | 0 | 30,155: 30,000 towards the ship, 2,600 to its right, 1,600 below |
+| Off the world's ground | | 25,155, five of the world's radii |
+| From the ship at rest (`resting` 50,000) | 50,000 | 20,232: 20,000 ahead, 2,600 to the right, 1,600 below, which is 8.7 degrees off the world's middle |
+| From the ship on arrival (`arrival` 400,000) | 400,000 | 370,013, which is 0.5 of a degree off the world's middle |
+
+A coder who places the bodies as real things in the fight's space needs only `W`, `A` and the sun's direction: the
+world is a ball of 5,000 at `W`, the ark's model (its unit is 1,000) at `A` with its `axis`, `light` and `turned`.
+
+### As discs
+
+The discs have no ship's place, only one `distance` that falls from `arrival` to `resting` and rises to `departure`.
+For the second body the ship is taken to be `distance` from the world's middle, back along `d`:
+
+    v      = (distance - place.towards) * d + place.right * right + place.above * above
+    way    = v made of length 1                    (projected through the ship's attitude as the world's is)
+    radius = body_radius * focal / length of v     (never under 2 pixels, nor over half the window's shorter side)
+
+It is not drawn while `distance` is not over `place.towards`. So its way and its size are its own, and it moves
+against the world as the ship comes in, which the one disc never did:
+
+| | `distance` | World's radius | Ark's radius | Ark's middle from the world's, in the window |
+|---|---|---|---|---|
+| On arrival | 400,000 | 10 | 2 | 2 right, 1 down: a speck before the world's face |
+| Half way in | 225,000 | 18 | 4 | 5 right, 2 down |
+| At rest | 50,000 | 83 | 41 | 54 right, 24 down: at 601, 204 where the world is at 539, 176 |
+
+At rest her stern half lies before the world's night limb (the world's ball is 63 pixels in radius in its disc) and
+her bow beyond it, against the sky; her picture's circle and the world's overlap, and nothing of hers reaches the
+sun, 184 pixels to the left.
+
+### The order, the fade and the light
+
+In `draw_scenery`: the sun's disc, the world's disc over it, then the second body's disc over both, and the ships
+over all, as now. It takes the same `fade` value as the other two. As models the order is the same, a pass for each
+(the ark's after the world's), or one space with depth if the bodies are placed as real things.
+
+Both of Harbour's bodies are lit from the sun's side: both pictures are lit from exactly the left
+(`bodies.cuts.json` says so for each), and the two models' `light` is the same `[-865, 0, 503]`. The ark keeps the
+pose her picture has (seen from off her right bow, her stern to the sun, her bow low) and lies still.
+
+### Scale
+
+The units are the scenery's, not the ships'. A ship's model is 24 units to a metre (`tools/models.md`: the tug is
+1,039 units long), so read as the ships are, a world of radius 5,000 would be 208 m and this ark 76 m. The worlds
+were never to the ships' scale: they stand far off and nothing flies to them. What the art was made for is the
+ratio: the ark's circle a fifth of the world's radius, six of the world's radii out, her disc half the world's
+on the screen at rest. If the bodies become things a ship can reach, their sizes and distances are a decision to
+take then; the ratio is what to keep.
+
+### Tests to write
+
+- `scenery_second.the_ark_stands_before_the_worlds_night_limb_at_rest`: a level ship at heading 0 at Harbour has
+  her disc's middle at 601, 204 to within a pixel and its radius 41; `[1, 0]` for `world.light` does not move her
+  (her place is data, not the light's).
+- `scenery_second.comes_out_from_before_the_world_on_the_way_in`: at `arrival` her middle is within the world's
+  disc; at rest it is outside the world's ball; the radii are `body_radius * focal / length of v`.
+- `scenery_second.is_drawn_over_the_world_and_under_the_ships`, `...opens_by_the_same_fade`,
+  `...turns_with_the_stars` (after a turn and a roll her middle is where `way` projects; she is dropped while
+  behind the ship), `...a_place_without_one_is_drawn_as_before` (pixel for pixel).
+- `cockpit_content.reads_the_second_bodies` and `...refuses_a_bad_second_body` (each wrong key, kind and range).
+- `long_ebb.every_second_body_has_a_picture_and_a_mesh` (the cockpit test of the sixteen models holds the staged
+  keys to this already).
 
 ## What the code has to change
 
@@ -214,11 +328,47 @@ Tests to write:
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
 - **Models, if they are drawn:** a second pass for the sun (320 triangles, at most 11 colours, a disc of 57 pixels),
-  over the world's pass; the fifteen files are 1.27 MB and 13,733 triangles together, read with the set.
+  over the world's pass; the sixteen files are 1.40 MB and 15,353 triangles together, read with the set.
+- **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
+  rest: 6,889 pixels looked at), or as a model a third pass of 1,422 triangles, which makes Harbour 3,362.
 
 ## The choices made here
 
 Where the pack's words and pictures say nothing, something was chosen. Each can be changed in the script named.
+
+**Harbour's world** (`harbour` in `tools/bodies.py` and `tools/bodies3d.py`). The story gives Harbour no world in
+so many words. What it says: Harbour's kind is Home; "The ark lies here. Home, while it lasts."; the ark "lies
+crippled at Harbour" and "cannot move"; at the end she "lit what was left of her drive and rose out of Harbour";
+the Marrow's pod "drifted home to Harbour, and by the time it docked the days were gone"; the Warden says "You made
+it up from the tug bay"; her sun is gold; and Harbour has no deposits. Read together: one rises out of a well, so
+there is a body she lies above; a ship with a great ring and a sail does not land, so she lies in orbit and the
+harbour is her anchorage; what docks is the pod, at her own tug dock; "home" is the ark, not the ground (the peoples
+are asked to winter her among their moons and comets, which nobody would ask who had a world to live on); and there
+is nothing there to mine. So the world is modest and bare, and everything about its look is chosen here:
+
+1. It is a small dry world of rock and dust: straw-pale plains and darker uplands, under the gold sun. No other
+   place is that colour (lilac at Margin and Lectern, grey and fire at Anvil, iron-red at Slag, ice at Shepherd and
+   Lowwater).
+2. Nothing is built on it and no lamp burns on its night side: the only lights at Harbour are the ark's. (Every
+   people's world has lamps or fire on its night side; Lowwater, which is empty, has none either.)
+3. No ice, no sea and no cloud: Harbour has no deposits, and a world one could live on would be a place to winter.
+4. One long dry rift with two arms across its day side, a few old shallow basins, and pale dust laid along its
+   parallels by the wind. They are there so that the ball is not plain and can be seen to turn; nothing in the
+   story names them.
+5. A thin gold haze of air on its day limb (the earlier picture of Harbour's page, a dull banded giant, had a lit
+   rim of air; that is the one thing kept from it. The giant itself is not: bands are Lectern's, and a giant is
+   not modest).
+6. Its ball is 0.76 of the picture's circle and its `body_radius` 5,000, as every world's; its model turns once in
+   480 seconds about an axis that leans a little to the ship.
+
+**The ark as a second body** (`BODY` in `tools/ark.py`):
+
+1. She lies six of the world's radii out from its middle, on the ship's side of it, a little right of and below the
+   line from the ship to the world: seen at rest she is before the world's night limb with her bow beyond it. The
+   night side was chosen because her lit hull reads against the dark of it and of the sky.
+2. Her circle is a fifth of the world's radius (`body_radius` 1,000 against 5,000), which with her place makes her
+   disc rest at half the world's (41 against 83). No size is given for her or for the world anywhere.
+3. She keeps her pose and lies still, as before.
 
 **The ark** (`tools/ark.py`; the story says only that she is an ark, human, named *Patient Hand*, crippled, with a
 spine that needs a keel weld, a tug bay and a bridge; Harbour's page and the ending show a hull with a wound
@@ -269,8 +419,10 @@ is dull red as it was. The others follow the system page's skies (`tools/systems
 - Lowwater is lit from the left (it was lit from the right); Margin, Lectern and Anvil keep their looks with the
   light moved to level. Anvil's hollow is on its night limb, so the forge is what shows there.
 
-**Harbour's page** (`pictures/systems/harbour.png`) shows the same: the ark alone, built from `ark.py`, with her
-gold sun small and far off and no world behind her.
+**Harbour's page** (`pictures/systems/harbour.png`) shows the same three: the world large behind the ark's bow and
+ring, its day side to the sun and its rift across it, the ark close before it, built from `ark.py`, and her gold sun
+small and far off at the upper left. The page is seen from near the ark, where the tug comes in, and is not to the
+scale of the numbers above: there the world is three quarters of the ark's length across on the picture.
 
 ## Not verified
 
@@ -281,6 +433,9 @@ gold sun small and far off and no world behind her.
   over them.
 - The integer form of the sun's direction is written and held to the rule in floating point by a test.
 - The models are read and drawn by the game when `scenery.models` is set (`tools/bodies3d.md`, "Not verified").
+- The second body is not placed by the game: the rule above was run only by `tools/preview_pair.py`, and the
+  ark's model was drawn by the game only in the world's place (the cockpit test of the turning worlds puts her
+  there to hold that she lies still).
 - The pictures and models were built on one machine only.
 
 ## Bodies in the fight's own space (stage 3)

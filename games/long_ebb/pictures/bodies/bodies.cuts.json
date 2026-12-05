@@ -10,5 +10,8 @@
   "slag": {"file": "slag.png", "light": [-1, 0], "to_sun": [-935, 0, 353]},
   "shepherd": {"file": "shepherd.png", "light": [-1, 0], "to_sun": [-935, 0, 353]},
   "lowwater": {"file": "lowwater.png", "light": [-1, 0], "to_sun": [-884, 0, 468]}
+ },
+ "seconds": {
+  "harbour": {"file": "harbour_ark.png", "size": [166, 166], "rest_radius": 41, "light": [-1, 0], "to_sun": [-865, 0, 503], "body_radius": 1000, "place": [2600, -1600, 30000]}
  }
 }

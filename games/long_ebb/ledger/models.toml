@@ -274,10 +274,19 @@ sha256 = "48e2086459cc6cc2829b6f77b8bab8fd20843ef0a036add49e48ee8f2bbfa2ef"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/harbour_world.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
+seed = 101
+sha256 = "0e31fcf04153ab98d5021544b4817af32cfef149b9a218b13cfb5292b1ca06a9"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/bodies.json"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 0
-sha256 = "5f34d09c2c5cb09c846f82e8a25f3abb904cdf4341e13fbcdf412cd1f0eac6cc"
+sha256 = "d8255087776374c8d13508f6e838a0d32ce90b08acb947b19cf967e8f24cc6b2"
 licence = "CC0-1.0"

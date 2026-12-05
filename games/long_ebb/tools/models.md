@@ -1,7 +1,7 @@
 # Models: how they are made and what they follow
 
 Ten ship models in `models/*.glb` and their collision boxes in `content/ships.json`, all written by `tools/ships.py`.
-(The fifteen models of the systems' worlds and suns are at the end, under "The worlds and the suns".)
+(The sixteen models of the systems' worlds and suns are at the end, under "The worlds and the suns".)
 
 ## Rebuild
 
@@ -195,8 +195,8 @@ The tug's five boxes are not cut: its cabin box holds the eye of the view (`eye`
 
 ## The worlds and the suns
 
-Fifteen more models in `models/`, the set `bodies` (`models/bodies.json`), are the world of each system (moons,
-worlds, a comet with its tails, and at Harbour the ark, `ark.glb`) and the sun of each (`<place>_sun.glb`), for the
+Sixteen more models in `models/`, the set `bodies` (`models/bodies.json`), are the world of each system (moons,
+worlds, a comet with its tails), the ark (`ark.glb`), which lies at Harbour's world as a second body of that place, and the sun of each (`<place>_sun.glb`), for the
 cockpit's window. `tools/bodies3d.py` writes them without Blender (`python3 tools/bodies3d.py .`), with a seed for
 each place, and `check_models.py` and `models_ledger.py` take them in beside the ships. They follow other rules than
 the ships (1 unit is the radius of the picture's circle, +y is the axis a body turns about, and every material is a

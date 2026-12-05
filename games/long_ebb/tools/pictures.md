@@ -86,6 +86,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the world of the system, drawn as a disc (seven) |
+| `pictures/bodies/harbour_ark.png` | 166 x 166 | the cockpit's window: the ark, which lies at Harbour's world, for a second, smaller disc before it (the game does not draw it yet) |
 | `pictures/suns/<place>.png` | 114 x 114 | the cockpit's window: the sun of the system, for a second, smaller disc (seven; the game does not draw them yet) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
@@ -135,12 +136,13 @@ on another palette or names another entry.
 Each has one sun, of the colour the chart's star has, in the Shoal's dust; the haze round the sun runs through that
 sun's own ramp, and `pictures.py` keeps each picture to a few ramps (`SYSTEM_RAMPS`) so that a place is of one light.
 The Ebb is in every sky as a cold, starless front, small where it is far off and tall where the place drowns soon.
-Harbour has no world: nothing lies there but the ark, so its picture has none behind her.
+Harbour has a world and the ark, which lies at it: its picture has the world large behind her (why there is one,
+and what was chosen for it, is in `tools/bodies_pair.md`).
 The three peoples are told apart by what they build:
 
 | Place | What is seen |
 |---|---|
-| `harbour` | no world, only the ark: the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark.py` (the cockpit's world and the model `ark`): the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring with five of its twelve rim lamps, the sail furled on its mast under lashings, the four cold bells of her drive, the tug dock under her with its four lamps, a few windows lit; the *Marrow* coming in below, burning, her lamp on the hull |
+| `harbour` | the world the ark lies at, large behind her bow and her ring: small, dry and bare, straw-pale plains and darker uplands under a thin gold rim of air, a long dry rift with two arms across its day side, its night to the right, nothing built on it; before it the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark.py` (the cockpit's world and the model `ark`): the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring with five of its twelve rim lamps, the sail furled on its mast under lashings, the four cold bells of her drive, the tug dock under her with its four lamps, a few windows lit; the *Marrow* coming in below, burning, her lamp on the hull |
 | `margin` | a Vellid copy house on the limb of a small pale moon: lantern towers (lit paper bulbs one on another, ribbed and capped) joined by covered walks, couriers overhead, and the Ebb tall in the sky behind |
 | `lectern` | the library-world, its night side ruled with the lamps of the stacks; a necklace of archive lanterns in orbit and one great lantern close by |
 | `anvil` | the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom, forge-faces round the gantries, fire in the cracks of the crust; a forge-face (a wedge of iron with slit eyes, a grated mouth and stacks for horns) smoking in front |
@@ -151,15 +153,20 @@ The three peoples are told apart by what they build:
 
 ## The worlds (`tools/bodies.py`, `pictures/bodies/<place>.png`)
 
-Seven pictures, one for each system of the Shoal: what the cockpit shows in its window as the far-off body of the
-system the tug is at (`content/cockpit.json`, `scenery`, whose `folder` is `bodies`; the picture is found by the
+Seven pictures, one for each system of the Shoal, and an eighth for the ark: what the cockpit shows in its window as
+the far-off body of the system the tug is at (`content/cockpit.json`, `scenery`, whose `folder` is `bodies`; the picture is found by the
 system's name in lower case). The cockpit draws the picture as a disc: only the circle that touches the picture's four
 sides, entry 0 clear, scaled by taking the nearest pixel, and opened and closed by a fixed ordered pattern. So each
 picture is 334 x 334 with everything inside that circle, clear wherever there is no body, and on the palette's steady
 colours.
 
 A picture is the place's **world alone**: the thing the tug has come to, since a system is visited for what is in
-it. That is a moon, a world or a comet, and at Harbour, which has nothing else, the ark herself. The place's sun is
+it. That is a moon, a world or a comet. Harbour has its world and, lying at it, the ark: she is a picture of her own,
+`harbour_ark.png`, the place's **second body**, to be drawn as a smaller disc before the world's night limb. It is
+made as the worlds are and by the same rules, but 166 x 166: twice the width of a disc that rests at a radius of 41,
+half the world's. `bodies.cuts.json` has it under `seconds` with its size, its resting radius, its `body_radius` and
+its place from the world's middle (`BODY` in `tools/ark.py`); the game does not draw it yet, and
+`tools/bodies_pair.md` has the contract. The place's sun is
 not in the picture: it is a picture of its own (the next section), to be drawn as a second, smaller disc to the left
 of the world. For that every world is **lit from exactly the left**: its lit limb is the left one and its night side,
 with its lamps, forge or lanterns, is to the right. `pictures/bodies/bodies.cuts.json` says so for the game: `light`
@@ -168,14 +175,16 @@ radius the disc rests at, and for each place `to_sun`, the picture's own light i
 z to the eye: how far the light is turned to the eye sets how much of the world is in daylight, and is a choice
 made for each picture, not the true angle to the sun; see `tools/bodies_pair.md`).
 
-`check_ledger_pictures.py --bodies` (the test `long_ebb.body_pictures`) reads the seven and fails if one is missing,
-of another size, on another palette, names another entry, has anything outside the circle or has next to nothing in
-it; if the cuts do not say that each is lit from the left; or if one of the five that are balls is not brighter in
-its left third than in its right.
+`check_ledger_pictures.py --bodies` (the test `long_ebb.body_pictures`) reads the seven and the ark's and fails if
+one is missing, of another size (the ark's: twice its resting disc, as its cuts give it), on another palette, names
+another entry, has anything outside the circle or has next to nothing in it; if the cuts do not say that each is lit
+from the left; or if one of the six that are balls is not brighter in its left third than in its right.
 
 Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
-gives the same files again. The ark is the one made of triangles: `tools/ark.py` gives her shape (the same builder
+gives the same files again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
+`rift_of`), which its model shares, so the picture and the model show the same ground. The ark is the one made of
+triangles: `tools/ark.py` gives her shape (the same builder
 gives the model `ark`, with fewer sides), and `bodies.py` finds the triangle each line of sight meets first and
 lights it as it lights a world. Each picture is drawn at three times its size, reduced, and put on a few ramps
 (`RAMPS`) by `quantise.py`. Nothing is see-through, since the pictures are indexed: a comet's tail, a lamp's glow and
@@ -193,7 +202,8 @@ draw them yet, and these discs stay as what is drawn where a model is not.
 
 | Place | What is seen | Ramps |
 |---|---|---|
-| `harbour` | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long drum of her hull with its bands, the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring on its spokes, the sail furled on its mast under lashings, the wide stern band and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, and the four lamps of the tug dock under her | `steel`, `paint`, `grey`, `glow` |
+| `harbour` | the world the ark lies at: small, dry and bare. Straw-pale plains and darker uplands, pale dust laid along its parallels, a few old shallow basins, one long dry rift with two arms across its day side, a thin gold haze of air on its day limb; nothing built and no lamp on its night side | `paint`, `grey`, `glow` |
+| `harbour_ark` (166 x 166) | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long drum of her hull with its bands, the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring on its spokes, the sail furled on its mast under lashings, the wide stern band and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, and the four lamps of the tug dock under her | `steel`, `paint`, `grey`, `glow` |
 | `margin` | a small pale moon, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
 | `lectern` | the library-world banded in lilac cloud; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
 | `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |
@@ -201,7 +211,7 @@ draw them yet, and these discs stay as what is drawn where a model is not.
 | `shepherd` | no world: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer), its coma, a wide bending tail of dust and a thin straight one, going off to the right, away from the green sun | `ice`, `sesh`, `signal`, `glow`, `paint` |
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice | `ice`, `warden`, `steel` |
 
-Remade with `python3 tools/bodies.py .` (or `python3 tools/bodies.py . lectern` for one), then
+Remade with `python3 tools/bodies.py .` (or `python3 tools/bodies.py . lectern` for one, `harbour_ark` for the ark), then
 `pictures_ledger.py`. `python3 tools/bodies.py . --sheet <a picture>` also writes a contact sheet to look at, which
 is not shipped: each body as the disc samples it at rest, at rest half faded, and at radii 48, 24, 12, 6 and 2.
 

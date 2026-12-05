@@ -1685,16 +1685,35 @@ TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_l
     SKIP_WITHOUT_LARGE_FILES();
     // (Without suns: a sun's model turns too, once in 900 seconds.)
     const auto no_sun = [](json& record) { record.at("scenery").erase("sun"); };
+    // (The ark is Harbour's second body, which the game does not place yet: here she is given the
+    // world's place, with the model, the axis, the light and the turn her staged keys give her.)
+    const auto the_ark = [](json& record) {
+        record.at("scenery").erase("sun");
+        const auto staged =
+            json_of("tools/scenery_next.json").at("scenery").at("second").at("places");
+        json ark = json::object();
+        for (const char* key : {"model", "axis", "light", "turn_seconds", "turned"})
+            ark[key] = staged.at("harbour").at(key);
+        record.at("scenery").at("models").at("places")["harbour"] = ark;
+    };
     cockpit_game first("starspeed_long_ebb_bodies_turn_a", bodies::models, no_sun);
     cockpit_game second("starspeed_long_ebb_bodies_turn_b", bodies::models, no_sun);
-    for (auto* game : {&first, &second})
+    cockpit_game ark_first("starspeed_long_ebb_bodies_ark_a", bodies::models, the_ark);
+    cockpit_game ark_second("starspeed_long_ebb_bodies_ark_b", bodies::models, the_ark);
+    for (auto* game : {&first, &second, &ark_first, &ark_second})
         ASSERT_TRUE(game->begin());
     const auto window = cockpit_window();
-    // Lectern's world turns once in 240 seconds, Shepherd's comet in 120; Harbour's ark does not.
-    for (const auto& [name, turns] :
-         {std::pair{"lectern", true}, std::pair{"shepherd", true}, std::pair{"harbour", false}}) {
-        const auto a = arrival_over_time(first, name, {700, 6000});
-        const auto b = arrival_over_time(second, name, {700, 6000});
+    // Lectern's world turns once in 240 seconds, Shepherd's comet in 120, Harbour's world in 480;
+    // the ark does not.
+    struct turning {
+        const char* name;
+        bool turns, ark;
+    };
+    for (const auto& [name, turns, ark] :
+         {turning{"lectern", true, false}, turning{"shepherd", true, false},
+          turning{"harbour", true, false}, turning{"harbour", false, true}}) {
+        const auto a = arrival_over_time(ark ? ark_first : first, name, {700, 6000});
+        const auto b = arrival_over_time(ark ? ark_second : second, name, {700, 6000});
         ASSERT_EQ(a.size(), 2u) << name;
         ASSERT_EQ(b.size(), 2u) << name;
         // (Two runs give the same pictures.)
@@ -1708,10 +1727,10 @@ TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_l
     }
 }
 
-TEST(long_ebb_cockpit, the_packs_fifteen_bodies_load_through_the_games_glTF_reader_within_budget) {
+TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_reader_within_budget) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto list = json_of("models/bodies.json").at("meshes");
-    ASSERT_EQ(list.size(), 15u);
+    ASSERT_EQ(list.size(), 16u);
     std::map<std::string, int> triangles;
     for (const auto& entry : list) {
         const std::string file = entry.at("file").get<std::string>();
@@ -1749,9 +1768,9 @@ TEST(long_ebb_cockpit, the_packs_fifteen_bodies_load_through_the_games_glTF_read
     const auto set = game.run.game->content_of_game().meshes("bodies");
     ASSERT_TRUE(set) << set.error().message;
     ASSERT_TRUE(*set);
-    EXPECT_EQ((*set)->models.size(), 15u);
+    EXPECT_EQ((*set)->models.size(), 16u);
     const auto names = game.run.game->content_of_game().mesh_names("bodies");
-    ASSERT_EQ(names.size(), 15u);
+    ASSERT_EQ(names.size(), 16u);
     const auto places = json_of("tools/scenery_next.json").at("scenery").at("models").at("places");
     std::set<std::string> systems;
     for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
@@ -1772,6 +1791,19 @@ TEST(long_ebb_cockpit, the_packs_fifteen_bodies_load_through_the_games_glTF_read
             total += triangles.at(name);
         }
         EXPECT_LE(total, 2400) << system;
+    }
+    // A place's second body (the ark at Harbour, staged: the game does not place it yet) names a
+    // system, a mesh the set has and a picture the pack has.
+    const auto second = json_of("tools/scenery_next.json").at("scenery").at("second");
+    EXPECT_EQ(second.at("places").size(), 1u);
+    for (const auto& [system, body] : second.at("places").items()) {
+        EXPECT_TRUE(systems.count(system)) << system;
+        EXPECT_TRUE(triangles.count(body.at("model").get<std::string>())) << system;
+        EXPECT_FALSE(entries_of(("pictures/" + second.at("folder").get<std::string>() + "/" +
+                                 body.at("picture").get<std::string>() + ".png")
+                                    .c_str())
+                         .pixels.empty())
+            << system;
     }
 }
 

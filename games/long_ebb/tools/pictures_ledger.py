@@ -32,8 +32,9 @@ def entries():
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
                     "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
                     SYSTEM_INPUTS + (["tools/ark.py"] if n == "harbour" else []), sum(scene.encode())))
-    # the worlds of the cockpit's window (the seeds are bodies.py's own), and their suns (suns.py's)
-    for at, n in enumerate(SYSTEMS):
+    # the worlds of the cockpit's window and the ark, Harbour's second body (the seeds are bodies.py's own), and
+    # their suns (suns.py's)
+    for at, n in enumerate(SYSTEMS + ("harbour_ark",)):
         out.append(("pictures/bodies/%s.png" % n, "tools/bodies.py", "python3 tools/bodies.py . %s" % n, BODY_INPUTS,
                     101 + 37 * at))
     out.append(("pictures/bodies/bodies.cuts.json", "tools/bodies.py", "python3 tools/bodies.py .", BODY_INPUTS, None))

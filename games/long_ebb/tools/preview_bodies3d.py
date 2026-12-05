@@ -63,17 +63,18 @@ def step(run, towards):
     return run[1 + min(len(run) - 2, int(towards * (len(run) - 1)))]
 
 
-def draw(picture, depth, game, place, radius, cx, cy, angle=0.0, plain=False, sun=False):
-    """Draws a place's world (or, `sun`, its sun) into `picture` (H x W x 3), its middle at (cx, cy),
-    the picture's circle `radius` pixels: turned by `angle` more than the pack turns it to begin
-    with, lit as the pack lights it (a sun from the ship), in the colour runs or, `plain`, as the
-    painter shades a mesh today."""
-    look = M.LOOKS[place]
+def draw(picture, depth, game, place, radius, cx, cy, angle=0.0, plain=False, sun=False, second=False):
+    """Draws a place's world (or, `sun`, its sun; or, `second`, its second body) into `picture`
+    (H x W x 3), its middle at (cx, cy), the picture's circle `radius` pixels: turned by `angle` more
+    than the pack turns it to begin with, lit as the pack lights it (a sun from the ship), in the
+    colour runs or, `plain`, as the painter shades a mesh today."""
+    look = M.SECONDS[place] if second else M.LOOKS[place]
     frame = M.Frame((0.0, 1.0, 0.0) if sun else look["axis"])
     to_light = np.array([0.0, 0.0, 1.0]) if sun else M.unit(look["light"])
     angle = angle + (0.0 if sun else 2 * np.pi * look.get("turned", 0.0))
     high, wide = depth.shape
-    for name, turns in ((place + "_sun", True),) if sun else ((M.WORLDS[place], True), (look.get("still"), False)):
+    for name, turns in ((place + "_sun", True),) if sun else ((look["model"], True),) if second else \
+            ((M.WORLDS[place], True), (look.get("still"), False)):
         if not name:
             continue
         tris, runs, base = read(game, name)

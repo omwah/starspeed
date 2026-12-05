@@ -71,7 +71,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py"]
 seed = 1527
-sha256 = "88dd90360b13e56f2aa8ccadb9b37e7b4bbd7044c3aea76dd67f9f5f4456fab0"
+sha256 = "45b5f166872fa08f5e0db727c7a5ed43c6cbe44fb9b9aa34267ee312d1f2ba7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -134,7 +134,7 @@ generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . harbour"
 inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 101
-sha256 = "8cad886fca107c552e9366e9b68c4650315a6ee2ebcd886f1eb8e3d5aa412f22"
+sha256 = "a799fd2be25c98b64998aac85ec5617b2e7fafffb9c673c4f53b43378654c0bc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -192,11 +192,20 @@ sha256 = "86a38f45c01938dc94c9270bb40d5823ac6c70cc7394cc6e02a94d8947b9ba24"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/bodies/harbour_ark.png"
+generator = "tools/bodies.py"
+command = "python3 tools/bodies.py . harbour_ark"
+inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
+seed = 360
+sha256 = "5b48e249cf23d9fd9b33ce41b2d68691dfda61183fdf1c7cd7346cf6881f7243"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/bodies/bodies.cuts.json"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py ."
 inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "3a0c8fd232591fc9391294ec05870df5d0972bccd5e81f71c5fde99620d0f52b"
+sha256 = "09d5b44d8d7fb2dd548b2a8df040a6a19d547187cee13c487dc1ca30ec00fd2c"
 licence = "CC0-1.0"
 
 [[file]]

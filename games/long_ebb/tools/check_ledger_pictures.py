@@ -17,8 +17,9 @@ toolkit's). So are the seven worlds the cockpit shows as a disc (pictures/bodies
 alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
 and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
 four sides (the disc shows nothing else); pictures/bodies/bodies.cuts.json must give their size and
-say that each is lit from exactly the left, and the five that are balls must be brighter in their
-left third than in their right. So are the seven suns (pictures/suns/<place>.png with
+say that each is lit from exactly the left, and the six that are balls must be brighter in their
+left third than in their right; a place's second body (the ark at Harbour, pictures/bodies/harbour_ark.png)
+is held to the same, at the size its cuts give, which must be twice its resting disc's width. So are the seven suns (pictures/suns/<place>.png with
 pictures/suns/suns.cuts.json), alone with --suns: 114 x 114, the same rules, each in the one ramp
 its cuts name, a whole disc in the middle as wide as the cuts say, darker to its limb, and a corona
 that opens evenly under the cockpit's ordered fade (at a quarter, a half and three quarters of the
@@ -47,7 +48,9 @@ SYSTEM_SIZE = (864, 552)
 BODY_SIZE = (334, 334)
 SUN_SIZE = (114, 114)
 # The worlds that are balls: lit from the left, the left third of each is the brighter.
-BALLS = ("margin", "lectern", "anvil", "slag", "lowwater")
+BALLS = ("harbour", "margin", "lectern", "anvil", "slag", "lowwater")
+# The places that have a second body beside their world, and its picture.
+SECONDS = {"harbour": "harbour_ark"}
 # The cockpit's ordered fade: a pixel of a disc is drawn where its number here is under the fade.
 FADE = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 POINTER = b"version https://git-lfs"
@@ -142,6 +145,20 @@ def check_bodies():
         to_sun = cut.get("to_sun", [0, 0, 0])
         if cut.get("file") != place + ".png" or cut.get("light") != [-1, 0] or to_sun[0] >= 0 or to_sun[1] != 0:
             faults.append("%s: %s is not lit from exactly the left" % (path, place))
+    seconds = doc.get("seconds", {})
+    if list(seconds) != list(SECONDS):
+        faults.append("%s: the second bodies are not %s" % (path, ", ".join(SECONDS)))
+    for place, cut in seconds.items():
+        name, rest, to_sun = SECONDS.get(place), cut.get("rest_radius", 0), cut.get("to_sun", [0, 0, 0])
+        size = (2 * (2 * rest + 1),) * 2
+        if cut.get("file") != "%s.png" % name or cut.get("size") != list(size) or rest < 2 or rest >= doc.get("rest_radius", 0):
+            faults.append("%s: the second body of %s is not a picture twice its resting disc, smaller than the world's" % (path, place))
+            continue
+        if cut.get("light") != [-1, 0] or to_sun[0] >= 0 or to_sun[1] != 0:
+            faults.append("%s: the second body of %s is not lit from exactly the left" % (path, place))
+        more, found, _ = check_places("bodies", size, True, (name,))
+        count += more
+        faults += found
     for place in BALLS:
         rows = rows_of("pictures/bodies/%s.png" % place)
         if rows is None:
@@ -212,10 +229,10 @@ def check_suns():
     return count, faults, pointers
 
 
-def check_places(folder, size, clear):
-    """The pictures of one folder, one to a place: of `size`, on the shared palette, naming only its
-    steady colours; with `clear`, the clear entry too, where nothing is: all round the circle that
-    touches the picture's sides, and not everywhere."""
+def check_places(folder, size, clear, names=SYSTEMS):
+    """The pictures of one folder, one to a place (or the named ones): of `size`, on the shared
+    palette, naming only its steady colours; with `clear`, the clear entry too, where nothing is:
+    all round the circle that touches the picture's sides, and not everywhere."""
     with open(os.path.join(GAME, "tools", "palette.json")) as f:
         pal = json.load(f)
     steady = set()
@@ -224,7 +241,7 @@ def check_places(folder, size, clear):
             steady.update(range(first, first + count))
     shared = bytes(v for c in pal["colours"] for v in c)
     faults, pointers = [], False
-    for place in SYSTEMS:
+    for place in names:
         path = "pictures/%s/%s.png" % (folder, place)
         full = os.path.join(GAME, path)
         if not os.path.isfile(full):
@@ -260,7 +277,7 @@ def check_places(folder, size, clear):
             drawn = sum(1 for row in rows for entry in row if entry != pal["clear"])
             if drawn * 20 < width * height:
                 faults.append("%s: hardly anything is drawn in it" % path)
-    return len(SYSTEMS), faults, pointers
+    return len(names), faults, pointers
 
 
 def check_compass():
@@ -487,7 +504,8 @@ def main():
         count, faults, pointers = check_bodies()
         for fault in faults:
             print("bodies: %s" % fault)
-        print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 334 x 334 on the palette"))
+        print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else
+                                           "the worlds 334 x 334 and the ark 166 x 166 on the palette"))
         sys.exit(77 if pointers else 1 if faults else 0)
     if sys.argv[1:] == ["--suns"]:
         count, faults, pointers = check_suns()

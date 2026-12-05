@@ -2,8 +2,8 @@
 
 The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
 `tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
-the system's sun: what the game can draw today, fifteen models (a world and a sun for each system) and the pack's
-data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
+the system's sun: what the game can draw today, sixteen models (a world and a sun for each system, and the ark,
+which lies at Harbour's world as a second body) and the pack's data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
 key `scenery.models` of `content/cockpit.json` (written out in `tools/scenery_next.json`, which is the staged form)
 makes the cockpit and a flown craft's view draw each system's world and sun as these meshes in place of the discs,
 at the discs' places and sizes (stage 1 below, with no change to a painter or a shader; `tests/unit/
@@ -13,13 +13,13 @@ the discs' pictures (night sides, lamps, coronas) they look plainer. Setting `EB
 running the cockpit tests writes the arrivals of all seven systems, `bodies_<place>_rest_discs.png` beside
 `bodies_<place>_rest_models.png` (and `_middle_` for the way in).
 A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
-is in `tools/bodies_pair.md`.
+is in `tools/bodies_pair.md`, with Harbour's second body, the ark, which the game does not place yet.
 
 ## Rebuild
 
 From `games/long_ebb/` (no Blender):
 
-    python3 tools/bodies3d.py .                    # models/<the fifteen>.glb, models/bodies.json, tools/scenery_next.json
+    python3 tools/bodies3d.py .                    # models/<the sixteen>.glb, models/bodies.json, tools/scenery_next.json
     python3 tools/bodies3d.py . lectern            # one place's models (and the two lists)
     python3 tools/check_models.py                  # the ships' checks, then the bodies'
     python3 tools/models_ledger.py                 # ledger/models.toml
@@ -30,7 +30,8 @@ From `games/long_ebb/` (no Blender):
 `bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses, with `suns.py` (the suns'
 looks) and `ark.py` (the ark's shape); the previews need numpy and Pillow; the check needs what the ships' check
 needs. The files come out the same on every run: the noise is a hash of whole numbers with a seed for each place
-(`SEEDS`: harbour 211, margin 252, lectern 293, anvil 334, slag 375, shepherd 416, lowwater 457; the suns' are
+(`SEEDS`: harbour 211, which nothing uses now (Harbour's world has its picture's ground and so its picture's
+seed, 101, and the ark has none), margin 252, lectern 293, anvil 334, slag 375, shepherd 416, lowwater 457; the suns' are
 `suns.py`'s, 503 and 29 more for each place after), the points are rounded to five places before they are written,
 and the file is laid out by the script itself. Another machine's sine and cosine could differ in a last bit, which
 the rounding hides unless a point lies exactly between two rounded values; that has not been tried on another
@@ -92,13 +93,15 @@ the next list.
 
 ## 2. The models
 
-Fifteen files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`. No
+Sixteen files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`
+(`harbour_world` is the last in the list, so that the others keep the numbers they had). No
 world's model has a sun in it, and every world is built with its night side (its lamps, its forge) to the ship's
 right, as its picture has it:
 
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
-| `ark.glb` | Harbour | the ark *Patient Hand*, crippled (below) | 1,422 | 14 |
+| `harbour_world.glb` | Harbour | the world the ark lies at: small, dry and bare, straw-pale plains and darker uplands, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 1,620 | 11 |
+| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled (below) | 1,422 | 14 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns, nine towers joined by lit walks, which are lamps by night and the ground's colour by day | 1,743 | 14 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis; the lamps of the stacks, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs and a cap) where the twenty-sixth would be | 1,864 | 26 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom, fourteen forge lights round its lip and fire in the seams of the crust near it | 1,662 | 28 |
@@ -110,8 +113,9 @@ right, as its picture has it:
 
 ### The ark (`ark.glb`, `tools/ark.py`)
 
-The ark is the one model here that is a ship, and it is made to be used as one later (a ship of a fight, or
-scenery nearer than a far-off body), so it keeps the ships' axes as well as the bodies' rules:
+The ark is the one model here that is a ship. She is Harbour's second body: she lies near Harbour's world, smaller
+than it and nearer to the ship (`tools/bodies_pair.md` says where; `BODY` in `ark.py` has the numbers). She is made
+to be used as a ship later too, so she keeps the ships' axes as well as the bodies' rules:
 
 - **Axes:** +y up (the mast), +z forward (the bow), so +x is her left, as the ships have them (`tools/models.md`).
   +y is also what a body turns about, so the cockpit's keys turn her about her mast. Nothing is scaled or turned
@@ -142,7 +146,7 @@ scenery nearer than a far-off body), so it keeps the ships' axes as well as the 
 A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit. What
 was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md`.
 
-### Conventions (the same for all fifteen)
+### Conventions (the same for all sixteen)
 
 - **Scale:** 1 unit is the radius of the picture's circle, the one `body_radius` stands for. No point is further
   than 1 from the origin, as nothing in a picture is outside its circle, so the model takes the room the disc takes.
@@ -224,8 +228,8 @@ too, the pair's keys, which `tools/bodies_pair.md` explains:
 "models": {
  "set": "bodies",
  "places": {
-  "harbour": {"model": "ark", "sun": "harbour_sun", "axis": [100, 960, 260], "light": [-865, 0, 503],
-              "turn_seconds": 0, "turned": 12124},
+  "harbour": {"model": "harbour_world", "sun": "harbour_sun", "axis": [140, 950, 280], "light": [-865, 0, 503],
+              "turn_seconds": 480},
   "lectern": {"model": "lectern", "sun": "lectern_sun", "axis": [202, 909, 364], "light": [-979, 0, 206],
               "turn_seconds": 240},
   "shepherd": {"model": "shepherd", "still": "shepherd_tail", "sun": "shepherd_sun", "axis": [160, 902, 401],
@@ -245,6 +249,10 @@ too, the pair's keys, which `tools/bodies_pair.md` explains:
 | `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"`. The seven worlds' are from the left with nothing up or down, as their pictures are |
 | `turn_seconds` | how long one turn takes, 0 to 86400 whole seconds; 0 or left out: it does not turn |
 | `turned` | how far the model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0 |
+
+`tools/scenery_next.json` also has `second`, the staged keys of a place's second body (the ark at Harbour: her
+picture, her model with the same `axis`, `light`, `turn_seconds` and `turned`, her radius and her place from the
+world's middle). The game does not read them yet; `tools/bodies_pair.md` has their contract.
 
 The axes are the ship's view of the body and not the world's on purpose: a system takes its direction in the world
 from `directions` by its name, and data in the world's axes would have to be worked out again whenever that list
@@ -321,8 +329,9 @@ The ships have no `extras` and are drawn as they are.
 
 ### What it costs
 
-- **Reading:** fifteen files, 1.27 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 13,733 triangles, 41,199 points). One place draws at most 2,312 triangles (Lowwater's world and its sun).
+- **Reading:** sixteen files, 1.40 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 15,353 triangles, 46,059 points). One place draws at most 2,312 triangles (Lowwater's world and its sun);
+  Harbour, once its second body is placed, 3,362 (its world, its sun and the ark).
 - **Software painter, a frame:** each triangle is turned and lit once (2,000 of them: tens of microseconds), and
   filled. At rest the body covers at most 21,600 units, and both sides of it are drawn: about 45,000 depth tests at
   one pixel to a unit, 175,000 at two (1920 x 1080). The second pass clears a depth buffer of its own, the size of
@@ -340,7 +349,7 @@ The ships have no `extras` and are drawn as they are.
   the window's edge, the fade, the turn); the GPU painter was not run on them, and with a GPU the far limit
   (65,538 units: a body is placed at most 41,600 off at 832 of focal and 2 pixels, and given up to its disc beyond
   65,535) was read from `place_mesh` and not run.
-- The game's glTF reader (`decode_gltf`) now reads all fifteen files (`long_ebb_cockpit.the_packs_fifteen_bodies...`),
+- The game's glTF reader (`decode_gltf`) now reads all sixteen files (`long_ebb_cockpit.the_packs_sixteen_bodies...`),
   the pack's content source reads the set whole, and each file is under 2,000 triangles, within the list's radius,
   and has normals; `check_models.py` (the validator and trimesh) reads them too.
 - The files were built on one machine only.
@@ -355,6 +364,9 @@ The ships have no `extras` and are drawn as they are.
 - Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
   one light and the unlit side 35 % of it.
 - The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`.
+- The ark is not placed as Harbour's second body by the game. She was drawn by it only in the world's place (the
+  cockpit test of the turning worlds gives her that place to hold that she lies still); Harbour's own place now has
+  `harbour_world`, which turns.
 
 ## Stage 3: the bodies in the fight's space
 

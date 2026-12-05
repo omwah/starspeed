@@ -4,17 +4,20 @@
 
 Writes <game dir>/pictures/bodies/<place>.png for the seven places (or the named ones): 334 x 334,
 on the shared palette, clear (entry 0) wherever there is no body, and nothing outside the circle
-that touches the picture's four sides (the cockpit draws only that circle); and
+that touches the picture's four sides (the cockpit draws only that circle);
+<game dir>/pictures/bodies/harbour_ark.png, the ark that lies at Harbour's world, a second and
+smaller body of that place (166 x 166, by the same rules); and
 <game dir>/pictures/bodies/bodies.cuts.json, which says what the pictures are and where their light
 comes from. With --sheet it also writes a contact sheet of the pictures as the cockpit's disc
 samples them, from its resting size down to a speck, over a dark sky; that sheet is to look at and
 is not shipped.
 
-A picture is the place's world alone: the thing the tug has come to (a moon, a world, a comet, and
-at Harbour the ark herself), lit from the left, with its night side to the right. Its sun is not in
-it: the suns are pictures of their own (suns.py), which the cockpit is to draw to the left of the
-world. Every picture's light comes from exactly the left (LIGHTS: no part of it up or down), so
-that one rule places every sun.
+A picture is the place's world alone: the thing the tug has come to (a moon, a world, a comet),
+lit from the left, with its night side to the right. Its sun is not in it: the suns are pictures
+of their own (suns.py), which the cockpit draws to the left of the world. Every picture's light
+comes from exactly the left (LIGHTS: no part of it up or down), so that one rule places every sun.
+Harbour has two bodies besides its sun: its world, and the ark, which lies near it (ark.py says
+where and how large; tools/bodies_pair.md has the contract).
 
 Nothing is rendered: every body is worked out point by point from the sums below (spheres, rings
 and hollows met by the line of sight, the ark's triangles from ark.py met the same way, noise from
@@ -43,9 +46,14 @@ OVER = 3            # each pixel is the mean of OVER x OVER points
 CELL = 2            # the width in pixels of a cell of the two ordered patterns
 EDGE = 0.985        # nothing is drawn farther than this from the middle (1 is the picture's side)
 PLACES = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# A place's second body, by the place: the name of its picture. Its picture's size is twice its own
+# disc's resting width (ark.py: 166, for a disc that rests at a radius of 41).
+SECONDS = {"harbour": A.BODY["picture"]}
+SIZES = {A.BODY["picture"]: 2 * (2 * A.BODY["rest_radius"] + 1)}
 # The ramps each body is drawn in.
 RAMPS = {
-    "harbour": ("steel", "paint", "grey", "glow"),
+    "harbour": ("paint", "grey", "glow"),
+    "harbour_ark": ("steel", "paint", "grey", "glow"),
     "margin": ("vellid", "dust", "glow"),
     "lectern": ("vellid", "dust", "glow"),
     "anvil": ("grey", "orrow", "glow"),
@@ -53,13 +61,14 @@ RAMPS = {
     "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
     "lowwater": ("ice", "warden", "steel"),
 }
-# The seed of each body's noise.
-SEEDS = {name: 101 + 37 * at for at, name in enumerate(PLACES)}
+# The seed of each body's noise (a second body's follows the seven places').
+SEEDS = {name: 101 + 37 * at for at, name in enumerate(PLACES + tuple(SECONDS.values()))}
 # The way from each world to its sun, as the picture is seen: x to the right, y up, z to the eye.
 # Every one is from the left with nothing up or down; how far it is turned to the eye is the
 # picture's own (it sets how much of the world is in daylight).
 LIGHTS = {
     "harbour": (-0.86, 0.0, 0.5),
+    "harbour_ark": (-0.86, 0.0, 0.5),
     "margin": (-0.95, 0.0, 0.22),
     "lectern": (-0.95, 0.0, 0.2),
     "anvil": (-0.82, 0.0, 0.5),
@@ -73,13 +82,29 @@ LIGHT_ON_PICTURE = (-1, 0)
 # How the ark lies in her picture: the way her mast points (as LIGHTS gives a way) and how far she is
 # turned about it from bow-on, as a share of a whole turn (what faces the eye goes to the right).
 ARK_VIEW = {"axis": (0.1, 0.96, 0.26), "turned": 0.185}
+# How Harbour's world lies in its picture: the way its own axis points (as LIGHTS gives a way). Its
+# ground is worked out in its own axes (view_axes), so that its model (bodies3d.py) has the same.
+HARBOUR_AXIS = (0.14, 0.95, 0.28)
+# The long rift of Harbour's world, in the world's own axes: its middle, the way it runs there, and
+# how far it runs each way (as an angle seen from the world's middle); and its two arms: where each
+# leaves it (an angle along it), the way it turns off (degrees), and how far it runs.
+RIFT = {"middle": (-0.3, -0.12, 1.0), "runs": (1.0, 0.22, 0.0), "reach": 1.0,
+        "arms": ((-0.42, 62.0, 0.34), (0.3, -70.0, 0.28))}
 
-N = SIZE * OVER
-PX = 2.0 / N
-_axis = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 - 1
-X, Y = np.meshgrid(_axis, -_axis)       # x to the right, y up, the eye far off along +z
-RR = np.sqrt(X * X + Y * Y)
 F = np.float32
+
+
+def set_grid(size):
+    """Sets the points a picture `size` pixels square is worked out at (OVER x OVER to a pixel)."""
+    global N, PX, X, Y, RR
+    N = size * OVER
+    PX = 2.0 / N
+    axis = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 - 1
+    X, Y = np.meshgrid(axis, -axis)     # x to the right, y up, the eye far off along +z
+    RR = np.sqrt(X * X + Y * Y)
+
+
+set_grid(SIZE)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -375,11 +400,83 @@ def raster(tris):
 # ---------------------------------------------------------------------------------------------
 # The seven places
 # ---------------------------------------------------------------------------------------------
+def rift_of(own):
+    """The long rift of Harbour's world at points given in the world's own axes (... x 3, of length
+    1): how deep in it each point is (0 outside, 1 on its floor) and which way its wall leans
+    there (to be added to the point's direction before the light is worked out)."""
+    own = np.asarray(own, dtype=np.float32)
+    middle = unit(RIFT["middle"])
+    runs = np.asarray(RIFT["runs"], dtype=np.float32)
+    runs = unit(runs - dot(runs, middle) * middle)
+    deep = np.zeros(own.shape[:-1], dtype=np.float32)
+    lean = np.zeros_like(own)
+    cuts = [(middle, runs, RIFT["reach"], 0.05, 0)]
+    for at, (where, turn, reach) in enumerate(RIFT["arms"]):
+        start = unit(np.cos(where) * middle + np.sin(where) * runs)
+        ahead = unit(np.cos(where) * runs - np.sin(where) * middle)
+        side = np.cross(start, ahead).astype(np.float32)
+        cuts.append((start, unit(np.cos(np.radians(turn)) * ahead + np.sin(np.radians(turn)) * side), reach, 0.03, at + 1))
+    for start, way, reach, width, arm in cuts:
+        # (the rift runs both ways from its middle; an arm runs one way from where it leaves)
+        pole = np.cross(start, way).astype(np.float32)
+        along = np.arctan2(dot(own, way), dot(own, start))
+        k = along / reach
+        inside = ((k > 0) & (k < 1)) if arm else (np.abs(k) < 1)
+        taper = np.clip(1 - np.abs(k), 0, 1) ** (0.7 if arm else 0.5)
+        wander = 0.05 * np.sin(along * 9.0 + arm) + 0.03 * np.sin(along * 23.0 + 2.0 * arm)
+        off = dot(own, pole) - wander * taper
+        wide = width * (0.35 + 0.65 * taper) * (1 + 0.3 * np.sin(along * 15.0 + arm))
+        t = np.abs(off) / np.maximum(wide, 1e-4)
+        lean += pole * (-np.sign(off) * inside * smooth(1.3, 0.9, t) * smooth(0.2, 0.6, t) * smooth(0.0, 0.2, taper) * 0.9)[..., None]
+        deep = np.maximum(deep, inside * smooth(1.0, 0.55, t) * smooth(0.0, 0.2, taper))
+    return deep, lean
+
+
+def harbour_ground(own, seed):
+    """The ground of Harbour's world at points given in its own axes: how light it is (0 to 1), how
+    far it is upland (0 the plains, 1 the dark uplands) and how much pale dust lies on it."""
+    own = np.asarray(own, dtype=np.float32)
+    rough = fbm(own * 3.4 + 2, seed, 5)
+    upland = smooth(0.47, 0.6, fbm(own * 1.45 + 5, seed + 1, 4) + 0.12 * (rough - 0.5))
+    # (the wind lays the dust along the parallels)
+    dust = smooth(0.5, 0.7, fbm(own * (1.3, 9.0, 1.3) + 8, seed + 2, 4)) * (1 - 0.6 * upland)
+    tone = 0.76 + 0.2 * (rough - 0.5) - 0.2 * upland + 0.16 * dust
+    return tone, upland, dust
+
+
 def harbour(cv, seed):
-    """Harbour: the ark Patient Hand, crippled: seen from off her right bow with her stern to the
-    sun, the wound amidships open on her dark inside and bare frames, the sail furled, the drive
-    cold, a few windows, five of the ring's lamps and the tug dock's four still lit."""
-    light = unit(LIGHTS["harbour"])
+    """Harbour: the world the ark lies at: small, dry and bare. Straw-pale plains and darker
+    uplands, pale dust laid along its parallels by the wind, a few old shallow basins, one long
+    dry rift with two arms, and a thin gold haze of air on its day limb. Nothing is built on it and
+    no lamp burns on its night side."""
+    r, light = 0.76, unit(LIGHTS["harbour"])
+    axes = view_axes(HARBOUR_AXIS).astype(np.float32)
+    # the air: a thin haze beyond the day limb, behind the world
+    dayward = smooth(-0.5, 0.5, (X * light[0] + Y * light[1]) / np.maximum(RR, 1e-6))
+    cv.over(ramp("glow", 0.74), smooth(r + 0.05, r - 0.005, RR) * (RR > r - 0.02) * dayward * 0.55)
+    cover, n = ball(0, 0, r)
+    own = n @ axes.T
+    tone, upland, dust = harbour_ground(own, seed)
+    deep, wall = rift_of(own)
+    lean, floor = craters(own, seed + 3, 9, 0.16, 0.36)
+    grain = fbm(own * 7.0 + 1, seed + 4, 4)
+    bumped = unit(n + (0.3 * lean + wall) @ axes + (grain[..., None] - 0.5) * 0.16)
+    lit = daylight(bumped, light, 0.1)
+    rim = smooth(0.72, 1.0, np.sqrt(np.clip(1 - n[..., 2] ** 2, 0, 1))) * smooth(0.0, 0.5, dot(n, light))
+    tone = (tone - 0.5 * floor - 0.34 * deep) * (0.09 + 0.91 * lit) + 0.2 * rim * lit
+    tone = np.clip(tone, 0, 1)
+    plain = mix(ramp("paint", tone ** 0.62), ramp("grey", tone ** 0.8), 0.12)
+    high = mix(ramp("paint", tone * 0.78), ramp("grey", tone * 0.78), 0.3)
+    ground = mix(mix(plain, high, upland), ramp("grey", 0.04 + 0.2 * tone), 0.6 * (1 - smooth(0.0, 0.3, lit)))
+    cv.over(ground, cover)
+    cv.light(ramp("glow", 0.8), rim * lit * 0.22)
+
+
+def harbour_ark(cv, seed):
+    """Harbour's second body: the ark Patient Hand, crippled: seen from off her right bow with her
+    stern to the sun, the wound amidships open on her dark inside and bare frames, the sail furled,
+    the drive cold, a few windows, five of the ring's lamps and the tug dock's four still lit."""
+    light = unit(LIGHTS["harbour_ark"])
     parts = A.build(3)
     axes = view_axes(ARK_VIEW["axis"])
     tris = turned_y(np.array(parts.tris), ARK_VIEW["turned"]) @ axes
@@ -706,7 +803,7 @@ def lowwater(cv, seed):
         cv.over(mix(ramp("ice", face), ramp("warden", face), 0.2), shard)
 
 
-MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anvil, "slag": slag,
+MAKERS = {"harbour": harbour, "harbour_ark": harbour_ark, "margin": margin, "lectern": lectern, "anvil": anvil, "slag": slag,
           "shepherd": shepherd, "lowwater": lowwater}
 
 
@@ -720,16 +817,19 @@ def pattern(h, w):
 
 
 def indexed(name):
-    """A body as palette entries, SIZE x SIZE: entry 0 where there is none."""
+    """A body as palette entries, its picture's size square (SIZE; a second body's is in SIZES):
+    entry 0 where there is none."""
+    size = SIZES.get(name, SIZE)
+    set_grid(size)
     cv = Canvas()
     MAKERS[name](cv, SEEDS[name])
-    c = cv.c.reshape(SIZE, OVER, SIZE, OVER, 3).mean(axis=(1, 3))
-    a = cv.a.reshape(SIZE, OVER, SIZE, OVER).mean(axis=(1, 3))
+    c = cv.c.reshape(size, OVER, size, OVER, 3).mean(axis=(1, 3))
+    a = cv.a.reshape(size, OVER, size, OVER).mean(axis=(1, 3))
     rgb = c / np.maximum(a, 1e-4)[..., None]
     idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, RAMPS[name]), dither=0.03, p=P, cell=CELL)
     # (a soft thing is drawn as a pattern; the last of it is left out, so that no lone points lie far off)
-    drawn = (a > pattern(SIZE, SIZE)) & (a > 0.06)
-    half = (np.arange(SIZE) + 0.5) / SIZE * 2 - 1
+    drawn = (a > pattern(size, size)) & (a > 0.06)
+    half = (np.arange(size) + 0.5) / size * 2 - 1
     drawn &= np.sqrt(half[None, :] ** 2 + half[:, None] ** 2) < EDGE
     idx[~drawn] = 0
     return idx
@@ -756,8 +856,15 @@ def cuts():
     rows = ["  \"%s\": {\"file\": \"%s.png\", \"light\": %s, \"to_sun\": %s}" % (
         name, name, json.dumps(list(LIGHT_ON_PICTURE)),
         json.dumps([int(np.floor(float(v) * 1000 + 0.5)) for v in unit(LIGHTS[name])])) for name in PLACES]
+    # (a place's second body: its own size and resting radius, and where it lies from the world: ark.py)
+    seconds = ["  \"%s\": {\"file\": \"%s.png\", \"size\": [%d, %d], \"rest_radius\": %d, \"light\": %s, \"to_sun\": %s, "
+               "\"body_radius\": %d, \"place\": %s}" % (
+                   place, name, SIZES[name], SIZES[name], (SIZES[name] // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)),
+                   json.dumps([int(np.floor(float(v) * 1000 + 0.5)) for v in unit(LIGHTS[name])]),
+                   A.BODY["body_radius"], json.dumps(list(A.BODY["place"]))) for place, name in SECONDS.items()]
     return ("{\n \"size\": [%d, %d],\n \"rest_radius\": %d,\n \"light\": %s,\n \"bodies\": {\n" % (
-        SIZE, SIZE, (SIZE // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)))) + ",\n".join(rows) + "\n }\n}\n"
+        SIZE, SIZE, (SIZE // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)))) + ",\n".join(rows) + \
+        "\n },\n \"seconds\": {\n" + ",\n".join(seconds) + "\n }\n}\n"
 
 
 def sheet(game, path):
@@ -769,14 +876,17 @@ def sheet(game, path):
     cell_w, gap = 2 * 83 + 1 + 12, 10
     rows = [gap + sum(2 * r + 1 + gap for r in radii[:k]) for k in range(len(radii))]
     high = rows[-1] + 2 * radii[-1] + 1 + gap
-    sky = np.zeros((high, cell_w * len(PLACES), 3), dtype=np.uint8)
+    names = PLACES + tuple(SECONDS.values())
+    sky = np.zeros((high, cell_w * len(names), 3), dtype=np.uint8)
     sky[...] = (5, 6, 14)
     stars = numbers(5, 900)
     for u, v, w, _ in stars:
         sky[int(v * (high - 1)), int(u * (sky.shape[1] - 1))] = (60 + int(150 * w),) * 3
-    for at, name in enumerate(PLACES):
+    for at, name in enumerate(names):
         picture = Q.read_indexed(os.path.join(game, "pictures", "bodies", name + ".png"))
         for row, radius, fade in zip(rows, radii, fades):
+            # (a second body's disc is smaller in the share its picture is)
+            radius = max(1, radius * SIZES.get(name, SIZE) // SIZE)
             d = disc(picture, radius, fade)
             x = at * cell_w + (cell_w - d.shape[1]) // 2
             part = sky[row:row + d.shape[0], x:x + d.shape[1]]
@@ -793,7 +903,7 @@ def main():
         out = args[at + 1]
         del args[at:at + 2]
     game = args[0]
-    for name in args[1:] or PLACES:
+    for name in args[1:] or PLACES + tuple(SECONDS.values()):
         Q.write_indexed(os.path.join(game, "pictures", "bodies", name + ".png"), indexed(name), P)
         print(name)
     with open(os.path.join(game, "pictures", "bodies", "bodies.cuts.json"), "w", encoding="utf-8", newline="\n") as f:

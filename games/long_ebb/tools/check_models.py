@@ -15,7 +15,9 @@ shared palette, the colours it lists are its entries', and every entry of the ru
 for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is as long as ark.py says, along
 its +z, with its mast along +y. The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
-place; and each place still has its two discs (pictures/bodies and pictures/suns).
+place, and the ark as Harbour's second body; each place still has its two discs (pictures/bodies and
+pictures/suns); and a second body is lit as its world is, lies clear of the world between it and the resting
+ship, and rests at the radius its picture was made for (pictures/bodies/bodies.cuts.json).
 """
 
 import json
@@ -145,12 +147,38 @@ def bodies():
             if f.read() != want:
                 failures.append(os.path.relpath(path, ROOT) + " is not what bodies3d.py writes")
     with open(os.path.join(HERE, "scenery_next.json"), encoding="utf-8") as f:
-        places = json.load(f)["scenery"]["models"]["places"]
+        scenery = json.load(f)["scenery"]
+    places, seconds = scenery["models"]["places"], scenery["second"]["places"]
     if list(places) != list(bodies3d.PLACES):
         failures.append("scenery_next.json does not name the seven places in order")
     named = [m for look in places.values() for m in (look["model"], look.get("still"), look.get("sun")) if m]
+    named += [look["model"] for look in seconds.values()]
     if sorted(named) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
+    # (a second body: of a place there is, lit as its world is, clear of the world and nearer the ship than it,
+    # and at rest as wide as the disc its picture was made for)
+    with open(os.path.join(ROOT, "content", "cockpit.json"), encoding="utf-8") as f:
+        resting = json.load(f)["scenery"]["distances"]["resting"]
+    with open(os.path.join(ROOT, "layouts", "cockpit.json"), encoding="utf-8") as f:
+        focal = json.load(f)["focal"]
+    with open(os.path.join(ROOT, "pictures", "bodies", "bodies.cuts.json"), encoding="utf-8") as f:
+        cuts = json.load(f).get("seconds", {})
+    if list(seconds) != ["harbour"]:
+        failures.append("scenery_next.json: the second bodies are %s" % list(seconds))
+    for place, look in seconds.items():
+        across, up, near = look["place"]
+        if place not in places or look["light"][0] >= 0 or look["light"][1] != 0:
+            failures.append("scenery_next.json: the second body of %s is not lit from exactly the left" % place)
+        if not os.path.isfile(os.path.join(ROOT, "pictures", scenery["second"]["folder"], look["picture"] + ".png")):
+            failures.append("pictures/%s/%s.png, the second body's disc, is missing" % (scenery["second"]["folder"], look["picture"]))
+        if near <= 0 or near >= resting or \
+                (across * across + up * up + near * near) ** 0.5 <= scenery["world"]["body_radius"] + look["body_radius"]:
+            failures.append("scenery_next.json: the second body of %s is not between the world and the resting ship" % place)
+        off = (across * across + up * up + (resting - near) ** 2) ** 0.5
+        cut = cuts.get(place, {})
+        if cut.get("file") != look["picture"] + ".png" or int(look["body_radius"] * focal / off) != cut.get("rest_radius") or \
+                cut.get("size") != [2 * (2 * cut.get("rest_radius", 0) + 1)] * 2 or cut.get("place") != look["place"]:
+            failures.append("scenery_next.json: the second body of %s does not rest at its picture's radius" % place)
     for place, look in places.items():
         if look.get("sun") != place + "_sun":
             failures.append("scenery_next.json: %s has no sun of its own" % place)

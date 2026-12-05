@@ -680,15 +680,58 @@ def done(samples=72):
 
 
 def harbour():
-    """Harbour: nothing but the ark, lying crippled a long way out from her gold sun in a dark sky of
-    stars and dust, and the tug coming in to the dock under her."""
+    """Harbour: the ark lying crippled close before the world she lies at, a small dry world of
+    straw-pale plains and darker uplands with one long rift and nothing built on it; her gold sun
+    small and far off in a dark sky of stars and dust, and the tug coming in to the dock under her.
+    (The world is the one of bodies.py's picture, seen from nearer the ark and not to its scale.)"""
     sun_dir = (-0.47, 1.0, 0.27)
+    key = (-0.62, -0.5, 0.45)
     sky(sun_dir, ("glow", (3, 9, 15, 22, 29)), c("dust", 0), c("dust", 3), c("dust", 6), 3.0, scale=1.3, glow=1.0, wide=420.0,
         stars=2.6, ebb=((0.95, 1.0, 0.25), 0.95, 0.07))
     sun_disc(sun_dir, pal("glow", 29), 0.011, 7.0)
+    # the world she lies at, behind her bow and her ring: its day side is the sun's
+    centre, radius = Vector((22.5, 120.0, 6.0)), 31.0
+
+    def straw(paint, grey):
+        """A step of the world's ground: half the paint ramp's and half the grey's, so that the gold
+        light leaves it straw and not orange."""
+        return tuple((a + b) / 2 for a, b in zip(c("paint", paint), c("grey", grey)))
+
+    m, nt, bsdf, _ = body_mat("harbour_world", [(0.4, c("paint", 7)), (0.47, straw(10, 8)), (0.53, straw(13, 12)), (0.72, straw(15, 15))],
+                              0.05, 4.0, distort=0.9, bump=0.5, craters=0.12, cscale=0.07, relief=2.0)
+    # (its night is to the right, away from the sun, as in the cockpit's picture of it: the lamps that
+    # light the ark for the eye would leave next to none)
+    ground = bsdf.inputs["Base Color"].links[0].from_socket
+    night = night_side(nt, (-0.9, -0.2, 0.35), 0.3, -0.2)
+    nt.links.new(times(nt, ground, calc(nt, "SUBTRACT", 1.0, calc(nt, "MULTIPLY", night, 0.93))), bsdf.inputs["Base Color"])
+    B.ball(tuple(centre), radius, m, rot=(R(14), R(-12), 0), segs=160)
+    air(tuple(centre), radius * 1.012, pal("glow", 19), (-0.9, -0.2, 0.35), 0.6, 5.0)
+    # its long dry rift and the rift's two arms: dark trenches across the face it shows
+    middle = Vector((-0.2, -0.9, 0.5)).normalized()
+    runs = Vector((1.0, -0.3, -0.16))
+    runs = (runs - runs.dot(middle) * middle).normalized()
+    dark = B.mat("harbour_rift", pal("paint", 2), 0.95)
+
+    def trench(start, way, reach, width, both, phase):
+        side = start.cross(way)
+        points = []
+        for k in range(25):
+            s = reach * ((2 * k / 24 - 1) if both else k / 24)
+            taper = max(0.0, 1 - abs(s) / reach) ** 0.5
+            wander = (0.05 * math.sin(s * 9.0 + phase) + 0.03 * math.sin(s * 23.0 + 2 * phase)) * taper
+            way_out = (math.cos(s) * start + math.sin(s) * way + wander * side).normalized()
+            # (a pipe sunk in the ground until only its top shows)
+            points.append(tuple(centre + way_out * (radius - width * (1.1 - 0.4 * taper))))
+        B.tube(points, width, dark, name="rift")
+
+    trench(middle, runs, 1.0, 0.75, True, 0.0)
+    for where, turn, reach, phase in ((-0.42, R(62), 0.34, 1.0), (0.3, R(-70), 0.28, 2.0)):
+        start = (math.cos(where) * middle + math.sin(where) * runs).normalized()
+        ahead = (math.cos(where) * runs - math.sin(where) * middle).normalized()
+        trench(start, (math.cos(turn) * ahead + math.sin(turn) * start.cross(ahead)).normalized(), reach, 0.45, False, phase)
     ark((0.8, 19.0, -0.9), 1.08, rot=(R(10), R(-5), R(22)))
     tug((-2.9, 7.4, -1.55), 0.56, rot=(0, R(-8), R(70)), beam=20.0)
-    light_from((-0.62, -0.5, 0.45), 5.0, pal("glow", 26), 0.02)
+    light_from(key, 5.0, pal("glow", 26), 0.02)
     light_from((0.6, -0.8, -0.2), 0.6, pal("dust", 10), 0.3)
     return done()
 

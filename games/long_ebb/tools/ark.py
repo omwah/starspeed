@@ -4,8 +4,10 @@
     parts = ark.build(detail=1)      # the model's shape (under 2,000 triangles)
     parts = ark.build(detail=3)      # the picture's shape (round things rounder, every window)
 
-One builder serves the model of the set `bodies` (tools/bodies3d.py), the picture the cockpit's
-disc shows (tools/bodies.py) and Harbour's page (tools/systems.py), so the three are the same ship.
+One builder serves the model of the set `bodies` (tools/bodies3d.py), the picture of her that is a
+disc in the cockpit's window (tools/bodies.py: pictures/bodies/harbour_ark.png) and Harbour's page
+(tools/systems.py), so the three are the same ship. She lies at Harbour's world as a second body of
+that place, smaller than the world and nearer to the ship: BODY says how large and where.
 It follows the ark of the ending (tools/ending_art.py): a long drum of a hull with bands, a tapered bow
 with a ball and a spike, the great ring on four spokes forward of the middle, the mast with the sail
 furled on it under its lashings, a wide band and four drive bells astern. What is of this script's
@@ -44,6 +46,13 @@ PANE = ("lit", "grey", 0.1)
 WINDOW = ("lamp", "glow", 0.84)
 DOCK_LAMP = ("lamp", "glow", 0.95)
 RIM_LAMP = ("lamp", "glow", 0.74)
+# The ark as a body of Harbour's sky, the second one beside the world she lies at (tools/bodies_pair.md has
+# the contract). `picture` is her disc's picture in pictures/bodies and `rest_radius` the radius that disc
+# rests at, in the cockpit's units (the picture is twice the resting disc's width, as a world's is);
+# `body_radius` is the radius of her picture's circle in the units a world's `body_radius` is in (so she is
+# LENGTH times that long); `place` is where her middle lies from the world's middle in those units, as a
+# level ship that faces the world from where it arrives sees it: to its right, upward, and towards the ship.
+BODY = {"picture": "harbour_ark", "rest_radius": 41, "body_radius": 1000, "place": (2600, -1600, 30000)}
 # Which of the windows of a row are lit (most are dark), by their number along the row.
 LIT = ((3, 4, 11, 26, 27, 33), (8, 19, 30, 31), (5, 22, 23, 36))
 # The rim lamps of the great ring that still burn, of twelve.
