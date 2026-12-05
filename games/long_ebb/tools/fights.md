@@ -31,11 +31,19 @@ A bolt's damage is in points, and the tug's ship rules take a part for each 40 o
 
 Meeting a fleet on a journey (all three species are `hailable`):
 
-- The cockpit holds the tug for ten seconds with the fleet in sight. Any key hails it: the fleet's talk opens (the variable
+- The fleet is not rolled for when it is met. The cockpit holds the tug with the fleet in sight, the throttle works (the tug does
+  not turn: a turn is no approach), and the probe key (`P`) hails the fleet: the fleet's talk opens (the variable
   `talk.on_journey` makes `ebb:where` give it no place), and its end decides. The talks set `ebb.parley`: 1 is peace (the tug
   flies on), 2 is an attack. The Sesh's toll is paid with a ballast ice or a loose part, or bluffed with a wager (won with
   respect or a wake line); the Orrow are answered at their challenge; the Vellid are only left.
-- If no key is pressed the Orrow and (by the attack rule) the Sesh open their fight; the Vellid let the tug go.
+- Approach: the tug's speed rising by 10 within 30 frames (2 s; one step of the throttle) is an approach (`meeting_approach_gain`
+  and `meeting_approach_frames` in `rules/fight.json`). The Vellid and the Sesh hail the tug and ask what it is doing (the
+  `approach` line of their `hails`, up for 2 s, then the talk as a hail opens it). The Orrow are `warrior`s in `species.json`:
+  they do not hail but warn the tug off (their `approach` line, 2 s) and the fight begins.
+- Standing still: the tug at a speed of 2 or less for 150 frames (10 s; `meeting_still_speed`, `meeting_still_frames`) has the
+  species' attack rule rolled then (`species.json` `attacks`): when it attacks the fight opens, else the tug goes on. The Vellid never
+  attack; the Sesh by standing and a coin; the Orrow at a grievance of 14 or more (a new game starts them at 16). While the tug
+  moves the hold does not run.
 - The gauntlet: once asked for (`ebb.gauntlet`), every leg meets two skiffs, the small size, until they are broken, and they
   attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
   (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.

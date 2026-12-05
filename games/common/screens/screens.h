@@ -919,6 +919,27 @@ public:
     /// Puts `line` on the cockpit's message line.
     void say(std::string line);
     bool passing() const { return passing_ > 0; }
+    /// What a meeting that may be flown leads to (see `meet`).
+    struct meeting_plan {
+        next_fn on_hail;  ///< the hail key (the probe's)
+        next_fn on_still; ///< the ship has stood still for the numbers' hold: the fleet's attack is
+                          ///< rolled
+        next_fn on_approach; ///< the ship has approached the fleet
+        /// Put up when the ship approaches; the screen it leads to follows after `approach_frames`.
+        /// With none the approach leads there at once.
+        std::string approach_line;
+    };
+    /// Makes this cockpit a meeting with a fleet on a journey in which the ship may be flown (only
+    /// its throttle: the stars show the speed). The ship stands still; `line` is up while it waits.
+    /// The probe key hails the fleet. An approach (a rise in speed, see
+    /// `fight_numbers::meeting_approach_gain`; a turn is none) leads to `on_approach`, and standing
+    /// still for `fight_numbers::meeting_still_frames` to `on_still`. Needs the numbers'
+    /// `meeting_still_frames` above 0.
+    void meet(std::string line, meeting_plan plan);
+    /// A meeting is on (`meet`).
+    bool meeting() const { return meeting_; }
+    /// How long a line of an approach is up before what it leads to follows: two seconds.
+    static constexpr int approach_frames = 30;
     static constexpr int hail_frames = 150; ///< ten seconds
     static constexpr int passing_frames = 60, passing_speed = 180, passing_throttle = 110, passing_top_speed = 200;
     /// The speed the ship's throttle is set to.
@@ -1137,6 +1158,16 @@ private:
     /// A frame of the other fleet going by: only the ship's speed, the stars and the target's display move.
     void passing_frame();
     int passing_ = 0; ///< frames of it left
+    /// A meeting that is flown: the frames' watch for an approach or standing still, and the screen
+    /// step.
+    bool meeting_ = false;
+    meeting_plan meeting_plan_;
+    std::vector<int> meeting_speeds_; ///< the speeds of the last frames
+    int meeting_still_ = 0;           ///< frames the ship has stood still
+    int meeting_approach_left_ = -1;  ///< frames until an approach leads on (-1: none has)
+    bool meeting_stood_ = false;      ///< the ship has stood still for the hold
+    void watch_meeting(int speed);
+    screen_action meeting_step(screen_context& ctx);
     next_fn passed_key_, passed_by_;
     /// Puts what is flown at the middle of space, level and standing.
     void go_to_origin();

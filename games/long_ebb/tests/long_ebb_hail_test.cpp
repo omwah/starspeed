@@ -304,7 +304,7 @@ TEST(long_ebb_hail, an_orrow_patrol_is_hailed_and_told_the_ark_is_dying_and_the_
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets()) << "the cockpit holds the ship while the patrol is near";
     EXPECT_EQ(ships_of(*game.holding(), 3), 2) << "the patrol is in the cockpit's table";
-    ASSERT_TRUE(press(*game.walk, "key:return")) << "any key hails";
+    ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe key hails";
     ASSERT_NE(game.talk(), nullptr) << "the hail opens the Orrow's talk";
     EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1) << "the talk is at no system";
     ASSERT_TRUE(game.say("orrow", "My ark is dying."));
@@ -337,7 +337,7 @@ TEST(long_ebb_hail, a_hail_that_ends_in_an_attack_opens_the_fight) {
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
     ASSERT_TRUE(game.say("orrow", "I owe the forge nothing."));
     ASSERT_TRUE(game.say("orrow", "Then I will go."));
@@ -353,7 +353,7 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
     EXPECT_EQ(ships_of(*game.holding(), 2), 2);
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
     ASSERT_TRUE(game.say("vellid", "Go on"));
     ASSERT_TRUE(game.say("vellid", "Leave"));
@@ -384,7 +384,7 @@ TEST(long_ebb_hail, the_sesh_toll_is_paid_in_ice_and_the_gauntlet_is_put_off) {
         << "the gauntlet waits: the skiffs meet the next leg, and attack";
     ASSERT_TRUE(game.meets());
     EXPECT_EQ(ships_of(*game.holding(), 4), 2) << "two skiffs: the small size";
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
     ASSERT_TRUE(game.say("sesh", "One ice."));
     ASSERT_TRUE(game.say("sesh", "Go on"));
@@ -402,7 +402,7 @@ TEST(long_ebb_hail, a_wager_is_won_with_respect_and_the_sesh_let_the_ship_go) {
     game.vars()["ebb.respect"] = 1;
     ASSERT_TRUE(game.depart(3, 0));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_TRUE(game.say("sesh", "I wager I reach the dark before you."));
     ASSERT_TRUE(game.say("sesh", "Go on"));
     EXPECT_EQ(game.fighting(), nullptr) << "the bluff holds";
@@ -416,7 +416,7 @@ TEST(long_ebb_hail, a_wager_without_respect_is_lost_and_the_skiffs_attack) {
     game.vars()["ebb.gauntlet"] = 1;
     ASSERT_TRUE(game.depart(3, 0));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_TRUE(game.say("sesh", "I wager I reach the dark before you."));
     ASSERT_TRUE(game.say("sesh", "Go on"));
     ASSERT_TRUE(game.until(400, [&] { return game.fighting() != nullptr; }));
@@ -505,4 +505,120 @@ TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table
             lit += (at[0] | at[1] | at[2]) > 20;
         }
     EXPECT_GT(lit, 10) << "stars are drawn in the view";
+}
+
+// ---- The meeting is flown: a fleet no longer attacks as it is met ----
+
+namespace {
+
+/// Raises the tug's speed with the throttle key, for a few ticks.
+bool throttle_up(hail_game& game) {
+    return press(*game.walk, "key:=") && game.walk->run_ticks(3);
+}
+
+/// Turns the tug (the key held for a while); the turn is not made in a meeting and is no approach.
+bool turn_the_tug(hail_game& game) {
+    for (int i = 0; i < 20; ++i)
+        if (!press(*game.walk, "key:left"))
+            return false;
+    return true;
+}
+
+} // namespace
+
+TEST(long_ebb_hail,
+     a_meeting_with_the_orrow_at_a_grievance_of_sixteen_does_not_open_a_fight_on_arrival) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow_arrival");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.var("species.3.standing"), 16);
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    game.walk->run_ticks(300);
+    EXPECT_NE(game.holding(), nullptr) << "the patrol is still only met, a few seconds on";
+    EXPECT_EQ(game.fighting(), nullptr);
+    EXPECT_EQ(game.talk(), nullptr);
+}
+
+TEST(long_ebb_hail, the_orrow_warn_a_tug_that_speeds_up_toward_them_and_then_the_fight_begins) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow_warning");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(throttle_up(game));
+    ASSERT_TRUE(game.until(200, [&] {
+        return game.holding() &&
+               game.holding()->banner() == "The Orrow signal: turn back or we fight.";
+    })) << "the warning is put up";
+    EXPECT_EQ(game.talk(), nullptr) << "a warrior does not hail";
+    EXPECT_EQ(game.fighting(), nullptr) << "the warning comes first";
+    EXPECT_TRUE(game.until(600, [&] { return game.fighting() != nullptr; }))
+        << "and then the fight begins";
+}
+
+TEST(long_ebb_hail,
+     a_tug_that_only_turns_is_not_warned_and_goes_on_after_the_hold_by_the_attack_rule) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_orrow_turn");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(turn_the_tug(game));
+    ASSERT_TRUE(game.holding());
+    EXPECT_NE(game.holding()->banner(), "The Orrow signal: turn back or we fight.");
+    // (Standing still, it is rolled by the standing, 16: the patrol attacks.)
+    EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+}
+
+TEST(long_ebb_hail, the_vellid_hail_a_tug_that_speeds_up_toward_them_and_ask_what_it_is_doing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_vellid_approach");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(throttle_up(game));
+    ASSERT_TRUE(game.until(200, [&] {
+        return game.holding() &&
+               game.holding()->banner() == "The Vellid hail you and ask what you are doing.";
+    }));
+    ASSERT_TRUE(game.until(600, [&] { return game.talk() != nullptr; })) << "then the talk opens";
+    EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1);
+    EXPECT_EQ(game.fighting(), nullptr);
+}
+
+TEST(long_ebb_hail, the_sesh_hail_a_tug_that_speeds_up_toward_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_sesh_approach");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 4));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(throttle_up(game));
+    EXPECT_TRUE(game.until(800, [&] { return game.talk() != nullptr; }));
+}
+
+TEST(long_ebb_hail, a_tug_that_stands_still_has_the_attack_rolled_again_by_each_species_rule) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        // The Vellid never attack: standing still lets the tug go on.
+        hail_game game("starspeed_long_ebb_hail_vellid_still");
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, 2));
+        ASSERT_TRUE(game.meets());
+        EXPECT_FALSE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+        EXPECT_TRUE(game.arrives(3));
+    }
+    {
+        // The Orrow at a grievance of 13 do not either.
+        hail_game game("starspeed_long_ebb_hail_orrow_still_low");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 13;
+        EXPECT_TRUE(orrow_attack_follows(game, false));
+    }
+    {
+        // And at 16 they do.
+        hail_game game("starspeed_long_ebb_hail_orrow_still_high");
+        ASSERT_TRUE(game.begin());
+        EXPECT_TRUE(orrow_attack_follows(game, true));
+    }
 }

@@ -168,7 +168,7 @@ TEST(long_ebb_screens, a_fleet_that_holds_the_ship_says_what_to_press_and_the_ha
     ASSERT_NE(holding(game), nullptr) << "the patrol holds the ship";
     game.walk->picture();
     ASSERT_TRUE(says_what_to_press(game.walk->picture()));
-    ASSERT_TRUE(press(*game.walk, "key:return")) << "any key hails";
+    ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe key hails";
     ASSERT_NE(game.talk(), nullptr);
     game.speaker = 3;
     ASSERT_TRUE(game.say("My ark is dying."));

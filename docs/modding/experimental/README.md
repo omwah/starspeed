@@ -114,6 +114,18 @@ attacking fleet opens its fight and one that does not attack lets the ship go. W
 `content/fight_words.json` under `hails`, by the species' name: `{"hails": {"traders": {"closing": "...", "passing": "..."}}}`
 (`closing` for a fleet that attacks, `passing` for one that does not).
 
+A pack may let the meeting be flown: with `meeting_still_frames` above 0 in `rules/fight.json` (see
+[fight numbers](packs.md#fight-numbers)) the hold is no longer a fixed time. The fleet is not rolled for when it is met.
+The ship stands still in the cockpit and the pilot has the throttle (a turn is not made); the probe key, not any key, hails
+the fleet. If the ship **approaches** the fleet, which is its speed rising by `meeting_approach_gain` within
+`meeting_approach_frames` frames (a turn, or a speed that stays where it is, is not one), a species that is not a `warrior`
+hails the ship and asks what it is doing: the `approach` line of its `hails` entry is up for two seconds, and the
+species' conversation opens as a hail does. A species with `"warrior": true` (true or false, default false; read with
+`hailable`) does not hail: its `approach` line is up for two seconds as a warning and the fight begins. If the ship stands
+still (at or below `meeting_still_speed`) for `meeting_still_frames` frames, the species' attack rule is rolled then: an
+attack opens the fight, anything else lets the ship go on; while the ship keeps moving the hold does not run. A game that
+leaves `meeting_still_frames` at 0 has the fixed hold as above, and a `warrior` does nothing in it.
+
 A game's species rules may also answer `after_fight(view, vars, species, level)`, run when a fight won against a species
 has been counted and before the species take stock; the originals' answer does nothing.
 

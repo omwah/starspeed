@@ -1210,14 +1210,26 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             continue;
         if (!publish(hooks::before_encounter{met.species, met.level}))
             continue; // (called off: the leg is quiet)
-        const bool attacks = travel_service().attacks(
-            current_cluster_, met.species, data().attack_rule_of(current_cluster_, met.species),
-            [&](int of, unsigned offset) {
-                const auto name = data().layout.variable(of, offset);
-                return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
-            },
-            [this] { return static_cast<int>(rng_.next15()); });
+        // Whether the species attacks, by its rule for the cluster (the rule's chance is drawn each
+        // time).
+        const auto roll_attack = [this, species = met.species] {
+            const auto& now = world_.get<variables>(ensure_player(world_)).values;
+            return travel_service().attacks(
+                current_cluster_, species, data().attack_rule_of(current_cluster_, species),
+                [&](int of, unsigned offset) {
+                    const auto name = data().layout.variable(of, offset);
+                    return static_cast<int>(now.count(name) ? now.at(name) : 0);
+                },
+                [this] { return static_cast<int>(rng_.next15()); });
+        };
         const int species = met.species, level = met.level;
+        // A hailable fleet in a game whose meeting may be flown is not rolled for on arrival: the
+        // ship may be flown, and what it does decides (see `combat_screen::meet`).
+        const bool flown_meeting = [&] {
+            const auto* const traits = data().traits(species);
+            return traits && traits->hailable && data().fight_numbers.meeting_still_frames > 0;
+        }();
+        const bool attacks = flown_meeting ? false : roll_attack();
         auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
             // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
             // who is attacking.
@@ -1236,6 +1248,29 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto& lines = words == content_->fight().hails.end() ? none : words->second;
             if (auto near = stays_after_win(make_combat(species, level, false))) {
                 if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
+                    if (flown_meeting) {
+                        screens::combat_screen::meeting_plan plan;
+                        plan.on_hail = [this, species, level, announce] {
+                            return hail_fleet(species, level, announce);
+                        };
+                        // The ship has stood still: the fleet's rule is rolled; a fleet that
+                        // attacks opens its fight, any other lets the ship go on.
+                        plan.on_still = [this, roll_attack,
+                                         announce]() -> std::unique_ptr<ui::screen> {
+                            return roll_attack() ? announce() : fly_on();
+                        };
+                        // The ship has approached: a fleet of warriors warns it off and fights; any
+                        // other hails it and asks what it is doing.
+                        plan.approach_line = lines.approach;
+                        plan.on_approach =
+                            traits->warrior
+                                ? screens::combat_screen::next_fn(announce)
+                                : screens::combat_screen::next_fn([this, species, level, announce] {
+                                      return hail_fleet(species, level, announce);
+                                  });
+                        cockpit->meet(lines.passing, std::move(plan));
+                        return near;
+                    }
                     cockpit->pass_by(
                         attacks ? lines.closing : lines.passing,
                         [this, species, level, announce] {

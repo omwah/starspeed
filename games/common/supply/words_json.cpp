@@ -27,7 +27,7 @@ namespace starspeed::games::supply {
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(approach_lines, lines, second_refusal)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_half, met)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(hail_lines, closing, passing)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(hail_lines, closing, passing, approach)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
                                    frame_rate, probe_launched, probe_no_reply, hold_on, hold_off,
@@ -137,7 +137,7 @@ core::result<void> check(const json& base, const json& patch, const std::string&
             const auto at = path.empty() ? key : path + "." + key;
             // (A map of the hail lines has a key for each species; each is checked as one entry.)
             if (name == "hails") {
-                static const json entry = {{"closing", ""}, {"passing", ""}};
+                static const json entry = {{"closing", ""}, {"passing", ""}, {"approach", ""}};
                 if (auto ok = check(entry, value, where, at, key); !ok)
                     return ok;
                 continue;

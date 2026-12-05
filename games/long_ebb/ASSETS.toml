@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "2c52bfa0b25db4938744b7d59f751e62a1a57278fd47a691eb518e7be57faf16"
+sha256 = "91656cbafc9ef5552a94ceb03626e6747fe9d59939d0636ddf9c80f3028821f4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -147,7 +147,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "2308c51120baab840dfbeefc9a6230b468d292fac3092dee91f5bc125ea990b3"
+sha256 = "373d10e41588dfececdd742d5bb4b4019c573d3eae1c65a3af17624a8bd94209"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1207,7 +1207,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "52bdf66bfadffc2a34f34fafd4dae0e59fe81b183051254ea84aea30e99ba1b4"
+sha256 = "2948d13d42f538bdefd392b493324f41f53e140b10afc66e351c6046ca862967"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1528,7 +1528,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "species.json"
 generator = "hand-written"
-sha256 = "5e1faed5518b999eeee611479c88699187c9f1cb4cce0cbd3601cc0b6955063f"
+sha256 = "27be2f1fcbe836590dbfa8b377ff4d202df5bf02bc61c227d65b18ed93e76d48"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1570,7 +1570,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "c14f3cdd2a2ee51f60eed62f963a8c6ebd88d5dc0380dd3d07913a7244c6c801"
+sha256 = "4903df11d9d4980827dca926cd6f31558a24c8cf710a234903219d044d583219"
 licence = "MIT"
 
 [[file]]
@@ -1642,7 +1642,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_screens_test.cpp"
 generator = "hand-written"
-sha256 = "e4e0a028b80f8338da130e8064cf74a62f0cc152e09a5b2d0fd9294d9ecb0cbd"
+sha256 = "e93d4af02819d9fbee5876b9d2d57cf5b6d384a16eef8b83a8068db344cbed0f"
 licence = "MIT"
 
 [[file]]
@@ -1678,7 +1678,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_timing_test.cpp"
 generator = "hand-written"
-sha256 = "d3f7b18e919953aaae74065b3d8bf76882b3bea1f4790ec77d829ee7c250f141"
+sha256 = "7229dda476ecb5aaa113915dc012d1c2a62f824d77734e219a2efa1df9fb79dc"
 licence = "MIT"
 
 [[file]]
@@ -1882,7 +1882,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "23503a712f1e9aa73b5e354b1e7bb571cb2af6d7f5ed111593d170090e424069"
+sha256 = "cf1a5390b1329d59d0eeb7d1e1201bcc5d2796c42d051f0e1fc6e1569d764dd3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2096,7 +2096,7 @@ licence = "MIT"
 [[file]]
 path = "tools/timing.md"
 generator = "hand-written"
-sha256 = "8a962a4dd7916a798f322d3090e9b709b923ef4b0a45b585f4735b4738a0fff7"
+sha256 = "6e34c11c30cd9a099da699ebf8bf846704e9978c4dd6de9004cab1352b2647e0"
 licence = "CC0-1.0"
 
 [[file]]

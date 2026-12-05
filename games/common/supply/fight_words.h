@@ -24,9 +24,12 @@ struct demand_lines {
 };
 
 /// What a hailable fleet's cockpit says as the fleet comes near on a journey: `closing` while it
-/// bears down on the ship (a key hails it), `passing` while it goes by without attacking.
+/// bears down on the ship (a key hails it), `passing` while it goes by without attacking. In a
+/// meeting the ship may fly, `approach` is said when the ship approaches the fleet: a talking
+/// species hails and asks what the ship is doing, a warrior species warns the ship off (empty:
+/// nothing is said).
 struct hail_lines {
-    std::string closing, passing;
+    std::string closing, passing, approach;
 };
 
 /// Content a game does not have is empty.

@@ -448,6 +448,30 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 4096
+    },
+    "meeting_still_frames": {
+      "description": "0 (original games): a fleet met on a journey that may be hailed holds the ship for a fixed time and any key hails it. Above 0: the meeting lets the ship be flown (its throttle), the probe key hails the fleet, and the fleet's attack is rolled when the ship has stood still (at or below meeting_still_speed) for this many frames (15 to the second).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "meeting_still_speed": {
+      "description": "In a meeting, the ship stands still at or below this speed (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "meeting_approach_gain": {
+      "description": "In a meeting, the ship has approached the fleet when its speed has risen by this much within meeting_approach_frames (turning does not count). 0: no approach (original games).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
+    },
+    "meeting_approach_frames": {
+      "description": "The window, in frames, in which a rise of meeting_approach_gain counts as an approach (original games: 30).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
     }
   },
   "additionalProperties": false

@@ -145,7 +145,7 @@ struct timed_run {
                     return ::testing::AssertionFailure() << "the fight is not won";
             } else {
                 note.seconds += hail_reaction_seconds;
-                if (!press(*game.walk, "key:return") || !game.talk())
+                if (!press(*game.walk, "key:p") || !game.talk())
                     return ::testing::AssertionFailure() << "the hail does not open a talk";
                 const auto chars = game.node_chars();
                 game.spent.talk_chars += chars;

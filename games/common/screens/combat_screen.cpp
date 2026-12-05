@@ -519,6 +519,105 @@ void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout
     cues_.push_back(cues::pass_by);
 }
 
+void combat_screen::meet(std::string line, meeting_plan plan) {
+    meeting_ = true;
+    meeting_plan_ = std::move(plan);
+    passing_ = 1;
+    banner_ = std::move(line);
+    banner_clock_ = 4 * 15;
+    sim_->set_speed(0, 0);
+    throttle_.target = 0;
+    apply_engines();              // (the throttle goes as far as the engines do)
+    meeting_speeds_.assign(1, 0); // (the speed a rise is measured from: standing)
+    target_ = sim_->count() > 2 ? 2 : -1;
+    cues_.push_back(cues::pass_by);
+}
+
+// One frame of a meeting that is flown, as to what the ship does: it has approached when its speed
+// is more than `meeting_approach_gain` above the least of the last `meeting_approach_frames` frames
+// (a turn does not change it), and it has stood still when it has been at or below
+// `meeting_still_speed` for `meeting_still_frames` frames.
+void combat_screen::watch_meeting(int speed) {
+    const auto& n = assets_.numbers;
+    if (meeting_approach_left_ >= 0) {
+        if (meeting_approach_left_ > 0)
+            --meeting_approach_left_;
+        return;
+    }
+    meeting_speeds_.push_back(speed);
+    const auto window = static_cast<std::size_t>(n.meeting_approach_frames) + 1;
+    if (meeting_speeds_.size() > window)
+        meeting_speeds_.erase(meeting_speeds_.begin());
+    if (n.meeting_approach_gain > 0) {
+        const int least = *std::min_element(meeting_speeds_.begin(), meeting_speeds_.end());
+        if (speed - least >= n.meeting_approach_gain) {
+            meeting_approach_left_ = meeting_plan_.approach_line.empty() ? 0 : approach_frames;
+            if (!meeting_plan_.approach_line.empty()) {
+                banner_ = meeting_plan_.approach_line;
+                banner_clock_ = 4 * 15;
+            }
+            return;
+        }
+    }
+    meeting_still_ = speed <= n.meeting_still_speed ? meeting_still_ + 1 : 0;
+    if (meeting_still_ >= n.meeting_still_frames)
+        meeting_stood_ = true;
+}
+
+// A step of a meeting that is flown: the throttle (and the pause) answer the pilot, the frames run,
+// and what the ship did in them leads on: the hail key, an approach, or standing still.
+screen_action combat_screen::meeting_step(screen_context& ctx) {
+    const auto asked = controls_->orders(ctx.input, situation());
+    const auto chosen = std::exchange(chosen_, assets::pause_request::choice::none);
+    if (chosen == assets::pause_request::choice::leave) {
+        palette_.restore(ctx.renderer);
+        return screen_action::pop();
+    }
+    if (asked.pause && assets_.on_pause) {
+        paused_ = std::make_shared<assets::pause_request>();
+        if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
+            palette_.restore(ctx.renderer);
+            ctx.play(cues::stop);
+            return open_over(std::move(menu));
+        }
+        paused_.reset();
+    }
+    {
+        const auto moves = controls_->fly(ctx.input, situation());
+        flight::space_object engines;
+        engines.top_speed = static_cast<std::int16_t>(sim_->at(0).top_speed);
+        if (moves.faster == controls::throttle_move::all_the_way)
+            throttle_.full(engines);
+        else if (moves.faster == controls::throttle_move::step)
+            throttle_.faster(engines);
+        if (moves.slower == controls::throttle_move::all_the_way)
+            throttle_.target = 0;
+        else if (moves.slower == controls::throttle_move::step)
+            throttle_.slower();
+    }
+    // (A turn asked for is not made in a meeting, and is forgotten.)
+    (void)controls_->take_turn(situation());
+    run_clock(ctx);
+    next_fn* next = nullptr;
+    if (asked.probe)
+        next = &meeting_plan_.on_hail;
+    else if (meeting_approach_left_ == 0)
+        next = &meeting_plan_.on_approach;
+    else if (meeting_stood_ && meeting_approach_left_ < 0)
+        next = &meeting_plan_.on_still;
+    if (!next)
+        return screen_action::none();
+    if (next == &meeting_plan_.on_still)
+        ctx.play(cues::passage_gone_by);
+    passing_ = 0;
+    meeting_ = false;
+    palette_.restore(ctx.renderer);
+    if (*next)
+        if (auto screen = (*next)())
+            return screen_action::replace(std::move(screen));
+    return screen_action::pop();
+}
+
 void combat_screen::passing_frame() {
     ++frames_;
     view_stale_ = true;
@@ -535,7 +634,10 @@ void combat_screen::passing_frame() {
     engine_sound(own.speed, ship.speed);
     sim_->set_speed(0, ship.speed);
     move_stars(true);
-    --passing_;
+    if (meeting_)
+        watch_meeting(std::abs(static_cast<int>(ship.speed)));
+    else
+        --passing_;
 }
 
 void combat_screen::frame() {
@@ -1257,6 +1359,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         refuse_save_underway(ctx);
     if (!drive_hits_.empty())
         return drive_hit_step(ctx);
+    if (meeting_)
+        return meeting_step(ctx);
     if (passing_ > 0) {
         const bool key = ctx.input.any_pressed();
         if (!key)

@@ -2035,3 +2035,135 @@ TEST(cockpit_layout, the_field_of_view_setting_is_read_and_written_and_off_by_de
     ASSERT_FALSE(bad);
     EXPECT_NE(bad.error().message.find("field_of_view_setting"), std::string::npos);
 }
+
+// ---- A meeting on a journey that may be flown ----
+
+namespace {
+
+/// A meeting with a fleet in a cockpit whose numbers allow it to be flown: the hold is 20 frames,
+/// standing still is a speed of 2 or less, and a rise of `gain` within 30 frames is an approach.
+/// `led_to` says what the meeting led to.
+struct meeting_rig {
+    std::unique_ptr<drawn_cockpit> c;
+    std::string led_to;
+    explicit meeting_rig(const std::string& approach_line, int gain = 10) {
+        c = std::make_unique<drawn_cockpit>();
+        auto a = test::cockpit_assets(games::screens::original_cockpit_layout());
+        // (A ship with everything fitted, so that its engines give the throttle somewhere to go.)
+        for (std::uint16_t at = 0; at < 60; ++at)
+            a.ship.systems()->at(at) = 1;
+        a.ship.systems()->refresh();
+        a.numbers.meeting_still_frames = 20;
+        a.numbers.meeting_still_speed = 2;
+        a.numbers.meeting_approach_gain = gain;
+        a.numbers.meeting_approach_frames = 30;
+        c->screen =
+            std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5));
+        games::screens::combat_screen::meeting_plan plan;
+        const auto lead = [this](const char* name) {
+            return games::screens::combat_screen::next_fn(
+                [this, name]() -> std::unique_ptr<games::ui::screen> {
+                    led_to = name;
+                    return nullptr;
+                });
+        };
+        plan.on_hail = lead("hail");
+        plan.on_still = lead("still");
+        plan.on_approach = lead("approach");
+        plan.approach_line = approach_line;
+        c->screen->meet("They wait.", std::move(plan));
+    }
+    /// Presses and lets go of `code`, then runs updates until `frames` more frames have gone or the
+    /// meeting is left.
+    void run(int frames, const char* code = nullptr) {
+        render::indexed_renderer scratch(games::screens::original_cockpit_layout().space);
+        games::ui::screen_context ctx{scratch, c->input, c->font, c->theme};
+        if (code) {
+            c->input.handle({input::input_event::kind::button, code, true, 0, 0});
+            c->input.handle({input::input_event::kind::button, code, false, 0, 0});
+        }
+        const int until = c->screen->frames() + frames;
+        for (int i = 0; i < 4000 && c->screen->frames() < until; ++i) {
+            const auto action = c->screen->update(ctx);
+            c->input.end_tick();
+            if (action.what != games::ui::screen_action::kind::none)
+                break;
+        }
+    }
+};
+
+} // namespace
+
+TEST(cockpit_layout,
+     a_meeting_that_is_flown_stands_still_for_the_hold_and_then_rolls_the_fleets_attack) {
+    meeting_rig rig("");
+    EXPECT_TRUE(rig.c->screen->meeting());
+    rig.run(15);
+    EXPECT_EQ(rig.led_to, "") << "before the hold is out nothing is rolled";
+    rig.run(10);
+    EXPECT_EQ(rig.led_to, "still");
+}
+
+TEST(cockpit_layout, a_turn_of_the_ship_is_not_an_approach_and_does_not_end_the_hold_early) {
+    meeting_rig rig("");
+    rig.run(8, "key:left");
+    rig.run(3, "key:up");
+    EXPECT_EQ(rig.led_to, "") << "a turn at no speed leads nowhere";
+    rig.run(20);
+    EXPECT_EQ(rig.led_to, "still") << "the ship stood still through it";
+}
+
+TEST(cockpit_layout, raising_the_speed_is_an_approach_and_leads_on_at_once_with_no_line) {
+    meeting_rig rig("");
+    rig.run(3, "key:=");
+    rig.run(40);
+    EXPECT_EQ(rig.led_to, "approach");
+}
+
+TEST(cockpit_layout, an_approach_with_a_line_says_it_for_two_seconds_and_then_leads_on) {
+    meeting_rig rig("They ask what you do.");
+    rig.run(3, "key:=");
+    rig.run(10);
+    EXPECT_EQ(rig.led_to, "") << "the line is up first";
+    EXPECT_EQ(rig.c->screen->banner(), "They ask what you do.");
+    rig.run(games::screens::combat_screen::approach_frames + 10);
+    EXPECT_EQ(rig.led_to, "approach");
+}
+
+TEST(cockpit_layout, a_ship_that_keeps_moving_is_not_rolled_for_however_long_it_does) {
+    // (A gain of 1000 is not reached: the ship moves, it does not approach.)
+    meeting_rig rig("", 1000);
+    rig.run(3, "key:=");
+    rig.run(200);
+    EXPECT_EQ(rig.led_to, "") << "while it moves the hold does not run";
+}
+
+TEST(cockpit_layout, the_probe_key_hails_the_fleet_and_other_keys_do_not) {
+    meeting_rig rig("", 0);
+    rig.run(3, "key:return");
+    rig.run(3, "key:space");
+    EXPECT_EQ(rig.led_to, "");
+    rig.run(3, "key:p");
+    EXPECT_EQ(rig.led_to, "hail");
+}
+
+TEST(cockpit_layout, a_cockpit_with_no_meeting_numbers_holds_for_the_fixed_time_as_it_did) {
+    auto c = cockpit_of(games::screens::original_cockpit_layout(), 0, 0);
+    std::string led_to;
+    c->screen->pass_by(
+        "A fleet goes by",
+        [&]() -> std::unique_ptr<games::ui::screen> {
+            led_to = "key";
+            return nullptr;
+        },
+        [&]() -> std::unique_ptr<games::ui::screen> {
+            led_to = "time";
+            return nullptr;
+        });
+    EXPECT_FALSE(c->screen->meeting());
+    render::indexed_renderer scratch(games::screens::original_cockpit_layout().space);
+    games::ui::screen_context ctx{scratch, c->input, c->font, c->theme};
+    c->input.handle({input::input_event::kind::button, "key:return", true, 0, 0});
+    (void)c->screen->update(ctx);
+    EXPECT_EQ(led_to, "key") << "any key still hails in a meeting that is not flown";
+}

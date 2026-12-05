@@ -75,6 +75,12 @@ where the tug is, the system the chart's cursor is on, and what the Log says. It
 cockpit by the system the tug is at (a fleet that was near, and had not turned on the tug, is not there when it
 resumes), on the chart, or, from a system's page, on that page again.
 
+**Meeting a fleet.** A fleet met on a journey does not open fire at once. The tug stands in the cockpit with the fleet
+near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the
+Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the Orrow are warriors and do not talk first:
+they signal a warning and the fight begins. Stand still for ten seconds and the fleet's attack is rolled: the Vellid never
+attack, the Sesh by their grievance and a coin, the Orrow by their grievance. While the tug keeps moving nothing is rolled.
+
 To look at the game without a window:
 
     starspeed --data games/long_ebb --keys key:return --shot chart.png --save-dir /tmp/saves --settings /tmp/settings.json

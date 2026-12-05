@@ -72,5 +72,9 @@
  "blaster_cost": 341,
  "blaster_full": 2048,
  "blaster_rise": 5,
- "spin_rate": 128
+ "spin_rate": 128,
+ "meeting_still_frames": 150,
+ "meeting_still_speed": 2,
+ "meeting_approach_gain": 10,
+ "meeting_approach_frames": 30
 }

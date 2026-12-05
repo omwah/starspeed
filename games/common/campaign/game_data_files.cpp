@@ -228,6 +228,8 @@ void read_species(const json& entry, hooks::species_traits& s,
             s.never_met_on_journeys = true_or_false(value, key);
         else if (key == "hailable")
             s.hailable = true_or_false(value, key);
+        else if (key == "warrior")
+            s.warrior = true_or_false(value, key);
         else if (key == "refuses_combat") {
             static constexpr std::pair<const char*, combat::refusal> ways[] = {
                 {"no", combat::refusal::no},
@@ -1171,6 +1173,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                                          ", and a mod cannot add one yet");
             only(entry, {"never_met_on_journeys",
                          "hailable",
+                         "warrior",
                          "attacks",
                          "refuses_combat",
                          "holds_target",

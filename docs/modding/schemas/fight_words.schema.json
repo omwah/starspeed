@@ -102,6 +102,9 @@
           },
           "passing": {
             "type": "string"
+          },
+          "approach": {
+            "type": "string"
           }
         },
         "additionalProperties": false

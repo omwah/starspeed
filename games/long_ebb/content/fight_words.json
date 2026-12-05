@@ -26,16 +26,19 @@
   "assist_off": "Flight assist off. Coasting.",
   "hails": {
     "vellid": {
-      "closing": "Vellid kites hold off your bow. Press a key to hail them.",
-      "passing": "Vellid kites hold off your bow. Press a key to hail them."
+      "closing": "Vellid kites hold off your bow. Press P to hail them.",
+      "passing": "Vellid kites hold off your bow. Press P to hail them.",
+      "approach": "The Vellid hail you and ask what you are doing."
     },
     "orrow": {
-      "closing": "Orrow hammers come on. Press a key to hail them before they fire.",
-      "passing": "An Orrow patrol runs beside you. Press a key to hail it."
+      "closing": "Orrow hammers come on. Press P to hail them before they fire.",
+      "passing": "An Orrow patrol runs beside you. Press P to hail it.",
+      "approach": "The Orrow signal: turn back or we fight."
     },
     "sesh": {
-      "closing": "Sesh skiffs wheel in for their toll. Press a key to hail them.",
-      "passing": "Sesh skiffs wheel past. Press a key to hail them."
+      "closing": "Sesh skiffs wheel in for their toll. Press P to hail them.",
+      "passing": "Sesh skiffs wheel past. Press P to hail them.",
+      "approach": "The Sesh hail you and ask what you are doing."
     }
   }
 }

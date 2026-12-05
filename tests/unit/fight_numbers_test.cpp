@@ -160,7 +160,11 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"blaster_cost", 0x155},
                                                                  {"blaster_full", 0x800},
                                                                  {"blaster_rise", 5},
-                                                                 {"spin_rate", 0x80}};
+                                                                 {"spin_rate", 0x80},
+                                                                 {"meeting_still_frames", 0},
+                                                                 {"meeting_still_speed", 0},
+                                                                 {"meeting_approach_gain", 0},
+                                                                 {"meeting_approach_frames", 30}};
     const fight_numbers numbers;
     const auto fields = combat::fight_number_fields();
     ASSERT_EQ(fields.size(), original.size());

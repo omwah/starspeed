@@ -57,6 +57,10 @@ struct species_traits : combat::fight_traits { // (the base: what a fight asks)
     /// (whether the fleet attacks or not) and a key opens a conversation with it, whose end decides
     /// between a fight and flying on.
     bool hailable = false;
+    /// In a meeting that may be flown (see `fight_numbers::meeting_still_frames`) a fleet of it
+    /// does not hail a ship that approaches: it warns it off, in its `approach` line, and the fight
+    /// begins.
+    bool warrior = false;
     std::map<int, attack_rule> attacks; ///< by cluster
 
     // Conquest and what follows a fight (the names are of handlers a module registers).

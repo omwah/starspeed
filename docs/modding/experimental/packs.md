@@ -168,7 +168,9 @@ no such file.
 launches are made (sizes, hulls, speeds, turn rates, how far under the ship they leave from), the escape pod and the probe,
 the main gun, the cannon and the blasters (damage, speed, size, how long a bolt lives, how far it is aimed), what a
 collision costs, how far a craft may stray, how far a ship sees and flees, the warning before an attack, the demand's
-counts and clocks, the score and salvage a fight gives, and the length of the slow beat. A number the file leaves out is the
+counts and clocks, the score and salvage a fight gives, the length of the slow beat, and the four `meeting_` numbers of a fleet met on a journey that may be flown
+(`meeting_still_frames`, `meeting_still_speed`, `meeting_approach_gain` and `meeting_approach_frames`: the original games'
+are 0, 0, 0 and 30, which leave the fixed hold; see [the species' `hailable` and `warrior`](README.md)). A number the file leaves out is the
 original games'; the schema lists every key with its range and the original games' value. A number counted in ticks is
 multiplied by the ticks of a frame, as the program does.
 

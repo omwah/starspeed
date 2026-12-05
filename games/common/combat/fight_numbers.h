@@ -111,6 +111,16 @@ struct fight_numbers {
     int blaster_rise = 5;     ///< charge gained each tick
     int spin_rate = 0x80;     ///< the turn of the first of the nine spinning angles each tick
 
+    // A fleet met on a journey that may be hailed (frames of the cockpit's clock, 15 to the
+    // second). A cockpit that holds the ship for such a meeting lets it be flown (the throttle
+    // only) when `meeting_still_frames` is above 0.
+    int meeting_still_frames = 0; ///< 0: the meeting is the original's fixed hold; above: frames
+                                  ///< the ship must stand still for the fleet's attack to be rolled
+    int meeting_still_speed = 0; ///< the ship stands still at or below this speed
+    int meeting_approach_gain =
+        0; ///< above 0: the ship has approached when its speed has risen by this much
+    int meeting_approach_frames = 30; ///< ... within this many frames
+
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 
     /// Which numbers the game gave in a file, in the order of `fight_number_fields()`.
