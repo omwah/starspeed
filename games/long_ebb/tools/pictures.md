@@ -167,7 +167,9 @@ exactly every second pixel of the picture. For that the patterns' cells, the dit
 `quantise`), are two pixels wide, which makes them one pixel wide at rest, and nothing is drawn thinner than three
 pixels, so that no line is lost. On the way in and out the disc is smaller, down to a speck of radius 2, and the
 patterns then show coarser for a moment. The disc never turns and its light never moves: what a flat disc cannot
-show is listed under `scenery` in `docs/modding/experimental/ship-content.md`.
+show is listed under `scenery` in `docs/modding/experimental/ship-content.md`. Models of the same seven places, which
+could turn and be lit, are made by `tools/bodies3d.py` (`tools/bodies3d.md`); the game does not draw them yet, and
+these discs stay as what is drawn where a model is not.
 
 | Place | What is seen | Ramps |
 |---|---|---|

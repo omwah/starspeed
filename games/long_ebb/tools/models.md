@@ -1,6 +1,7 @@
 # Models: how they are made and what they follow
 
-Ten models in `models/*.glb` and their collision boxes in `content/ships.json`, all written by `tools/ships.py`.
+Ten ship models in `models/*.glb` and their collision boxes in `content/ships.json`, all written by `tools/ships.py`.
+(The nine models of the far-off bodies are at the end, under "The far-off bodies".)
 
 ## Rebuild
 
@@ -191,3 +192,12 @@ The tug's five boxes are not cut: its cabin box holds the eye of the view (`eye`
 - The bolt is the Orrow hammer's heavy shot, so it has ember colours of its own (`bolt_core`, `bolt_edge`).
 - `tools/check_ledger.py` checks any area's ledger, or all of them: a ledger may list `directories` whose every
   file must be listed in it.
+
+## The far-off bodies
+
+Nine more models in `models/`, the set `bodies` (`models/bodies.json`), are the far-off body of each system: suns,
+moons and worlds for the cockpit's window. `tools/bodies3d.py` writes them without Blender (`python3 tools/bodies3d.py .`),
+with a seed for each place, and `check_models.py` and `models_ledger.py` take them in beside the ships. They follow
+other rules than the ships (1 unit is the radius of the picture's circle, +y is the axis a body turns about, and
+every material is a run of palette entries from its unlit colour to its lit one), and the game does not draw them
+yet: `tools/bodies3d.md` has the rules, what the game can draw today and what it would have to do.

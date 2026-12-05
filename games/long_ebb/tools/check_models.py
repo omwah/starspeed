@@ -1,4 +1,4 @@
-"""Checks the ship models against content/ships.json.
+"""Checks the ship models against content/ships.json, and the far-off bodies' models.
 
     python3 tools/check_models.py
 
@@ -6,6 +6,15 @@ For each model: gltf_validator reports no errors or warnings; trimesh reads it; 
 triangles (the tug under 3,000: see tools/models.md), as many as ships.json says; its bounds are the written bounds; every point is inside
 one of its written boxes; every colour is one of the shared colours. Needs trimesh, numpy and
 gltf_validator on the path. Exits 1 on any failure.
+
+For each model of a far-off body (tools/bodies3d.py, tools/bodies3d.md): the validator reports nothing; it
+has under 2,000 triangles and no more colours than bodies3d.py allows; no point is further than 1 from its
+origin; every triangle has an area, its own three points, and normals that are its own face's, the way its
+corners wind; every material is named by its colour run, its base colour is the run's last entry in the
+shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place may
+use; a face that is lit steps from
+dark to light. The set's list (models/bodies.json) and the keys for the cockpit (tools/scenery_next.json)
+are what bodies3d.py writes and name the models there are, and each place still has its disc.
 """
 
 import json
@@ -22,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
+import bodies3d  # noqa: E402
 
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 NEAR = 2e-4
@@ -29,6 +39,112 @@ NEAR = 2e-4
 # a hull of 43 m, 3,000.
 LIMIT = 2000
 LIMITS = {"tug": 3000}
+
+
+def lightness(entry):
+    red, green, blue = bodies3d.P["colours"][entry]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def normals_of(data, doc):
+    """Each primitive's normals, in the order glb_read gives the parts."""
+    blob = data[20 + int.from_bytes(data[12:16], "little") + 8:]
+    out = []
+    for prim in doc["meshes"][0]["primitives"]:
+        a = doc["accessors"][prim["attributes"]["NORMAL"]]
+        view = doc["bufferViews"][a["bufferView"]]
+        start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
+        out.append(np.frombuffer(blob, dtype="<f4", count=a["count"] * 3, offset=start).reshape(-1, 3))
+    return out
+
+
+def bodies():
+    """The far-off bodies' models: what is wrong with them."""
+    failures = []
+    palette = bodies3d.P
+    for name in bodies3d.MODELS:
+        path = os.path.join(ROOT, "models", name + ".glb")
+        ramps = bodies3d.RAMPS[bodies3d.place_of(name)]
+        bad = []
+        report = json.loads(subprocess.run(["gltf_validator", "-o", path], capture_output=True, text=True).stdout)
+        issues = report["issues"]
+        if issues["numErrors"] or issues["numWarnings"] or issues["numInfos"] or issues["numHints"]:
+            bad.append("validator: %d errors, %d warnings, %d notes" % (
+                issues["numErrors"], issues["numWarnings"], issues["numInfos"] + issues["numHints"]))
+        if any(r.get("storage") != "glb" for r in report["info"].get("resources", [])):
+            bad.append("names data outside the file")
+        allowed = set()
+        for ramp in ramps:
+            first, count = palette["ramps"][ramp]
+            allowed |= set(range(first, first + count))
+        with open(path, "rb") as f:
+            data = f.read()
+        doc = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+        if len(doc["nodes"]) != 1 or any(k in doc["nodes"][0] for k in ("matrix", "translation", "rotation", "scale")):
+            bad.append("its node moves it")
+        triangles, far, colours = 0, 0.0, 0
+        for part, normal in zip(glb_read.read(path), normals_of(data, doc)):
+            colours += 1
+            run = part["extras"].get("ramp")
+            if not run or part["name"] != bodies3d.name_of(run):
+                bad.append("material %s is not named by its colour run %s" % (part["name"], run))
+                continue
+            if tuple(round(c * 255) for c in part["colour"]) != tuple(palette["colours"][run[-1]]):
+                bad.append("material %s: its base colour is not entry %d" % (part["name"], run[-1]))
+            if part["extras"].get("colours") != [list(palette["colours"][e]) for e in run]:
+                bad.append("material %s: its colours are not its entries'" % part["name"])
+            if not set(run) <= allowed:
+                bad.append("material %s names an entry outside %s" % (part["name"], "/".join(ramps)))
+            if len(run) not in (1, len(bodies3d.STEPS)):
+                bad.append("material %s has %d entries" % (part["name"], len(run)))
+            # (a lit face gets no darker as it turns to the light. Its first entry is its night's; a lamp, whose
+            # night is brighter than its day, is still lit at dusk, so its second entry is the lamp's too)
+            lit = run[2:] if lightness(run[0]) > lightness(run[-1]) else run[1:]
+            if any(lightness(a) > lightness(b) + 1e-6 for a, b in zip(lit, lit[1:])):
+                bad.append("material %s does not step from dark to light" % part["name"])
+            points = np.array(part["points"], dtype=np.float64)
+            order = np.array(part["triangles"])
+            if sorted(order.reshape(-1).tolist()) != list(range(len(points))):
+                bad.append("material %s: triangles share points" % part["name"])
+                continue
+            far = max(far, float(np.sqrt((points * points).sum(-1)).max()))
+            corners = points[order]
+            face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            area = np.sqrt((face * face).sum(-1))
+            triangles += len(order)
+            if (area < 1e-9).any():
+                bad.append("material %s: %d triangles with no area" % (part["name"], int((area < 1e-9).sum())))
+                continue
+            off = np.abs(np.array(normal, dtype=np.float64)[order] - (face / area[:, None])[:, None, :]).max()
+            if off > 2e-3:
+                bad.append("material %s: normals are not the faces' own (%.4f off)" % (part["name"], off))
+        if triangles >= bodies3d.LIMIT:
+            bad.append("%d triangles" % triangles)
+        if colours > bodies3d.MOST_COLOURS:
+            bad.append("%d colours" % colours)
+        if far > 1.0:
+            bad.append("reaches %.4f from its origin" % far)
+        if len(trimesh.load(path, force="mesh").faces) != triangles:
+            bad.append("trimesh reads another number of triangles")
+        print("%-14s %4d triangles  %2d colours  reach %.3f  %s" % (
+            name, triangles, colours, far, "FAIL: " + "; ".join(bad) if bad else "ok"))
+        failures += [name + ": " + b for b in bad]
+    for path, want in ((os.path.join(ROOT, "models", "bodies.json"), bodies3d.set_list()),
+                       (os.path.join(HERE, "scenery_next.json"), bodies3d.looks())):
+        with open(path, encoding="utf-8", newline="") as f:
+            if f.read() != want:
+                failures.append(os.path.relpath(path, ROOT) + " is not what bodies3d.py writes")
+    with open(os.path.join(HERE, "scenery_next.json"), encoding="utf-8") as f:
+        places = json.load(f)["scenery"]["models"]["places"]
+    if list(places) != list(bodies3d.PLACES):
+        failures.append("scenery_next.json does not name the seven places in order")
+    named = [m for look in places.values() for m in (look["model"], look.get("still")) if m]
+    if sorted(named) != sorted(bodies3d.MODELS):
+        failures.append("scenery_next.json names %s" % named)
+    for place in bodies3d.PLACES:
+        if not os.path.isfile(os.path.join(ROOT, "pictures", "bodies", place + ".png")):
+            failures.append("pictures/bodies/%s.png, the disc the model falls back to, is missing" % place)
+    return failures
 
 
 def main():
@@ -44,7 +160,7 @@ def main():
         failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
-    if found != sorted(n + ".glb" for n in NAMES):
+    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS)):
         failures.append("models/ holds %s" % found)
     for name in NAMES:
         path = os.path.join(ROOT, "models", name + ".glb")
@@ -87,6 +203,7 @@ def main():
             name, triangles, np.round(hi - lo, 2).tolist(), radius, len(entry["boxes"]),
             "yes" if mesh.is_watertight else "no", "FAIL: " + "; ".join(bad) if bad else "ok"))
         failures += [name + ": " + b for b in bad]
+    failures += bodies()
     for f in failures:
         print("FAIL", f)
     sys.exit(1 if failures else 0)

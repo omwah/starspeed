@@ -1,0 +1,285 @@
+# The far-off bodies as models
+
+The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
+`tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
+the system's sun: what the game can draw today, nine models and the pack's data for them, and what the game would
+have to do. **Nothing here is drawn by the game yet.** The discs stay, `content/cockpit.json` is as it was, and the
+set `bodies` and the file `tools/scenery_next.json` are read by nothing.
+
+## Rebuild
+
+From `games/long_ebb/` (no Blender):
+
+    python3 tools/bodies3d.py .                    # models/<the nine>.glb, models/bodies.json, tools/scenery_next.json
+    python3 tools/bodies3d.py . lectern            # one place's models (and the two lists)
+    python3 tools/check_models.py                  # the ships' checks, then the bodies'
+    python3 tools/models_ledger.py                 # ledger/models.toml
+    python3 tools/check_ledger.py models
+    python3 tools/preview_bodies3d.py . OUT_DIR    # bodies3d_sheet.png and bodies3d_turn.png, to look at
+
+`bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses; `preview_bodies3d.py`
+needs numpy and Pillow; the check needs what the ships' check needs. The files come out the same on every run:
+the noise is a hash of whole numbers with a seed for each place (`SEEDS`: harbour 211, margin 252, lectern 293,
+anvil 334, slag 375, shepherd 416, lowwater 457), the points are rounded to five places before they are written,
+and the file is laid out by the script itself. Another machine's sine and cosine could differ in a last bit, which
+the rounding hides unless a point lies exactly between two rounded values; that has not been tried on another
+machine.
+
+## 1. What the game can draw today
+
+Read from the code; where a thing was not run, it says so under "Not verified" at the end.
+
+**A model far away is drawn as a real mesh, with no change to the painters, if it is placed with care.** The path is
+the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh source reads a set the first time a
+`model_ref` names it (`pack_meshes::find` in `games/common/pack/pack_game.cpp`, any set name), and a painter draws a
+`draw_object` (a model, a place from the camera in whole units, an orientation) in a `view3d`.
+
+| Thing | What the code does | Where |
+|---|---|---|
+| File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture. Vertex colours, emission, and a material's `extras` are not read | `engine/formats/modern/gltf_read.cpp` |
+| Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/common/supply/mesh_content.cpp` |
+| Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/common/present/mesh_painter.cpp` |
+| Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
+| Depth's grain | Depths are 32-bit floats (`D32_FLOAT` on the GPU, 16 bits if the device has no such format). The grain is about distance squared over 3.6e10 units: 0.03 units at 1,000, 2 at 8,000, 75 at 50,000, 4,800 at 400,000. So a body 5,000 across its radius drawn at 400,000 units has its front and back in the same two depth steps, and its faces are sorted by the order they are drawn in | `fill_triangle`, `engine/platform/sdl_gpu.cpp` |
+| Size on the picture | A mesh is projected at **half** the view's focal length: a radius R at distance D is `focal / 2 * R / D` across (the unit test `a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis` holds this). The disc is `body_radius * focal / distance`, so with the pack's numbers (5,000 at 50,000, focal 832) the disc's radius is 83 and a mesh of the same radius at the same distance would be 41.6 | `mesh_placement::on_picture`, `combat_screen::draw_scenery` |
+| Shape on the picture | `view3d::wide_pixels` is false and the cockpit never sets it, so the up axis of the view is multiplied by 0.75: a ball drawn as a mesh in the cockpit's view is an oval three quarters as high as it is wide. (The ships' meshes are drawn the same way.) The disc is round | `view_matrix` in `mesh_painter.cpp`, `combat_screen::draw_objects_into` |
+| Culling | None. Both painters draw every triangle, front and back, and the depth test decides. A triangle wholly nearer than 2 units is dropped and one that crosses that depth is cut | `paint_flat`, `SDL_GPU_CULLMODE_NONE` |
+| Light | There is a lighting model, one light for a whole pass: `view3d::light` (a direction, not a place; the cockpit leaves it at `{-36, 36, 36}`), turned into each object's own axes by the object's orientation only. A face shows its base colour times `0.35 + 0.65 * max(0, n . l)`, never over 1. The software painter takes one normal for a triangle (flat); the GPU takes the points' normals, so a model with one normal a face is flat there too. With `view3d::shaded` false a face shows its base colour | `place_mesh`, `paint_flat`, `engine/platform/shaders/mesh.vert` |
+| Colour | True colour (the meshes go on an RGBA layer over the cockpit's indexed picture, under the sight). No palette, no ramp, no second colour for an unlit face, nothing that glows by itself: a lamp on a night side is drawn at 35 % | `combat_screen::use_mesh_layer` |
+| Pictures on a model | The GPU painter draws a base colour picture; the software painter ignores it. The pack's models have none | `paint_flat` |
+| The wide world | Places are whole numbers of 1/256 unit in 32 bits, so a body can stand up to 8,388,607 units from the middle: a thing at 50,000 or 400,000 could be a body of the fight. It should not be: it would be bumped, shot and shown on the radar, and the far-off body has no parallax. It is scenery, placed from the eye | `games/common/combat/wide/body.h` |
+
+So, with the pack's numbers:
+
+- A body of radius 5,000 put at 50,000 units and drawn in the ships' pass is half the disc's width, an oval, and on
+  the GPU's edge of sight; at 400,000 the GPU does not draw it at all and the software painter cannot sort it.
+- The same body drawn **in a pass of its own**, small and near, is exact: the pass is given `wide_pixels` true (round),
+  twice the layout's focal length (so that the half is undone), and the model at `distance * (model's radius /
+  body_radius)` units straight ahead. The far-off body has no parallax, so only the ratio of its radius to its distance
+  shows, and a model of radius 100 at 1,000 units is the body of radius 5,000 at 50,000. The set's list gives the
+  models a radius of 100 for this: at rest the model is 1,000 units off (depth grain 0.03 units), on arrival 8,000 (2
+  units, when it is ten pixels across), and at the smallest the disc gets (a radius of 2 pixels) 41,600, inside the
+  GPU's 65,538.
+
+That pass needs no change to a painter, to `place_mesh`, to the glTF reader or to a shader. What it cannot do is in
+the next list.
+
+### What the game lacks
+
+| # | Gap | File, function | Change |
+|---|---|---|---|
+| 1 | Scenery is only ever a picture | `games/common/supply/cockpit_content_json.cpp` `read_scenery_world`; `cockpit_content.h` `scenery_look`; `docs/modding/schemas/cockpit_content.schema.json` | read `scenery.models` (below) |
+| 2 | The fight's screen is given a picture, not a model | `games/common/screens/screens.h` `combat_screen::assets`; `games/common/campaign/campaign_screens.cpp` (where `a.scenery` is set) | give the place's model, its still model, axis, light and turn time |
+| 3 | Nothing draws a model as scenery | `games/common/screens/combat_screen.cpp` `draw_scenery` | a pass of the painter before the ships' (below) |
+| 4 | The ships' pass clears the mesh layer | `combat_screen::draw_objects_into`, `draw_objects_wide_into` (`use_mesh_layer(target, true)`) | not afresh when the scenery's pass has drawn |
+| 5 | Nothing turns scenery | `combat_screen` | an angle from the fight's frames |
+| 6 | The opening and closing dither is the disc's | `cockpit_compositor::disc` | the same 4 x 4 mask over the model's pixels on the layer |
+| 7 | A face has one colour, times the light: no palette steps, no night colour, no lamp | `gltf_read.cpp` (`extras`), `mesh_painter.h` `mesh_model::part`, `paint_flat`, `gpu_painter::draw`, `engine/render/gpu_surface.h` `gpu_draw`, `engine/platform/shaders/mesh.vert` and `mesh.frag` | colour runs (stage 2 below) |
+| 8 | Back faces are drawn | `paint_flat`; the pipeline in `sdl_gpu.cpp` | optional: skip a triangle that faces away, in the scenery's pass |
+| 9 | A body casts no shadow (a ring's on its world, a world's on its ring) | none | not asked for: the models do without |
+| 10 | Nothing see-through: no corona, coma or soft tail | the layer is drawn opaque | not asked for: the models do without (see "What a model does not show") |
+
+## 2. The models
+
+Nine files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`:
+
+| File | Place | What | Triangles | Colours |
+|---|---|---|---|---|
+| `harbour.glb` | Harbour | the gold sun: a ball that swells and sinks a little, grained, five spots; lit from the ship, so bright in its middle and darker and redder to its limb | 1,620 | 10 |
+| `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns, nine towers joined by lit walks, which are lamps by night and the ground's colour by day | 1,743 | 14 |
+| `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis; the lamps of the stacks, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs and a cap) where the twenty-sixth would be | 1,864 | 26 |
+| `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom, fourteen forge lights round its lip and fire in the seams of the crust near it | 1,662 | 28 |
+| `slag.glb` | Slag | the dull red sun, nine heavy spots, lumpier than Harbour's | 1,280 | 10 |
+| `slag_world.glb` | Slag | the ore ground before the sun, down and to the right and nearer the ship: a small scorched world with its light worked out here from the sun behind it (so it is a crescent), slag in its seams and old ice at its pole. It keeps its place while the sun turns | 320 | 36 |
+| `shepherd.glb` | Shepherd | the comet, a lump with facets, in the Sesh riding-ring: three hoops, fourteen lamps round the outer one | 972 | 19 |
+| `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun: seven streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 218 | 9 |
+| `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker seams), the broken ring round its middle (two bands with a gap between, a third of it gone) and five bergs | 1,992 | 27 |
+
+### Conventions (the same for all nine)
+
+- **Scale:** 1 unit is the radius of the picture's circle, the one `body_radius` stands for. No point is further
+  than 1 from the origin, as nothing in a picture is outside its circle, so the model takes the room the disc takes.
+  The set's list multiplies by 100 and gives each a radius of 100 (why 100 is under "What the game can draw today").
+- **Axes:** glTF's: +y is the axis the model turns about. The model is built as the ship sees it at the start of a
+  turn, with +z turned to the ship and +x to the ship's right. Nothing is scaled or turned by a node.
+- **Origin:** the middle of the body that turns (the sun's, the comet's, the world's).
+- **Shading:** flat. Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
+- **Size limit:** under 2,000 triangles a file, the ships' rule. Two places have two files; the most a place draws is
+  1,992 (Lowwater). A ball is a twenty-sided solid with each face cut 8 x 8 or 9 x 9 (1,280 or 1,620 triangles),
+  which gives a rim of some 45 edges: at the disc's resting size it is round to a fifth of a pixel.
+- **Colours:** at most 40 a file (each is a material and so a draw of its own).
+
+### Colour runs (the shading that is made here)
+
+Every material is a **colour run**: one or five entries of the shared palette (`tools/palette.json`), all in the
+ramps its place may use (`RAMPS` in `bodies3d.py`, the pictures' ramps for the same place). The material is named by
+them (`e98_102_105_108_110`), its glTF base colour is the **last** entry (the palette's value over 255, as the ships
+have theirs), and its `extras` hold the whole run twice over: `ramp`, the entries, and `colours`, the same as
+`[red, green, blue]` of 0 to 255, so that a painter needs no palette to use them.
+
+- A run of **five** is a face lit by the place's sun: the first entry is what it shows turned away from the light,
+  the other four what it steps through as it turns to face it. For most faces they are five places up one ramp
+  (16 %, 40 %, 62 %, 82 % and all of the face's own tone, `STEPS`) with the night's entry taken from a darker, bluer
+  ramp. A **lamp** has a bright first entry: it is a lit window by night, still lit at dusk (the second entry), and
+  its ground's colour by day. A sun's face is lit from the ship, and its five run from its limb to its middle.
+- A run of **one** shows that colour however it is lit: a lantern, a fire, a tail, and the faces of Slag's small
+  world, whose light is worked out by the script because its sun is not where the pass's one light is.
+
+With `t = n . l` for a face (its normal and the way to the light, both of length 1), a run of five shows entry 0
+where `t <= 0`, and otherwise entry `1 + min(3, floor(t * 4))`. That rule is the preview's and is what stage 2 of
+the contract asks of the game. A game that reads none of this (today's) shows the base colour times
+`0.35 + 0.65 * max(0, t)`: every model is still right, softer, without its lamps by night and with its fires dimmed
+on the night side. The preview shows both.
+
+### What a model does not show, that its picture does
+
+A model has no see-through part and casts no shadow, and a face is one colour. So: the suns have no corona and no
+tongues of fire at the edge; Shepherd has no coma and its tails are solid streamers; Lowwater's ring casts no shadow
+on the world, nor the world on the ring; Anvil has no glow in the sky beyond its hollow, and its seams of fire are
+whole faces, not lines; Margin's and Lectern's lamps are faces and studs, not points with a spill of light; the great
+lantern of Lectern is on the necklace, not beside the world. The pictures are finer at rest. What the models give is
+what the pictures cannot: the body turns, its lit side is where its sun is, a hollow, a crater and a ring are real
+shapes, lamps come on as a place turns into its night, and a mesh is drawn at the window's own pixels (two to a unit
+in a window of 1920 x 1080, where the disc is one).
+
+## 3. The preview
+
+`python3 tools/preview_bodies3d.py . OUT_DIR` writes two pictures, which are not shipped:
+
+- `bodies3d_sheet.png`: the seven places in four rows: the disc the cockpit draws today; the model lit from the left
+  (the suns from the ship) at the disc's resting size, 167 pixels; the model as `tools/scenery_next.json` turns and
+  lights it at two pixels to a unit; and the model as the game's painter shades a mesh today, with no colour runs.
+- `bodies3d_turn.png`: Lectern and Shepherd at eight points of one turn.
+
+The game does not draw the models, so the script does, in Python with numpy, the way the software painter draws a
+mesh: flat triangles, a depth for every pixel, a pixel drawn where its middle is covered, no smoothing, both sides
+of every triangle, from ten radii off (the resting distance over the body's radius).
+
+## 4. The contract for the game
+
+### The pack's data
+
+`models/bodies.json` is a set's list as the game reads one today; the number of a model is its place in the list.
+
+New keys in `content/cockpit.json`, `scenery` (they are written out in `tools/scenery_next.json`, to be copied in when
+the game reads them; `check_models.py` holds that file to what `bodies3d.py` writes):
+
+```json
+"models": {
+ "set": "bodies",
+ "places": {
+  "harbour": {"model": "harbour", "axis": [120, 981, 150], "light": "eye", "turn_seconds": 480},
+  "slag": {"model": "slag", "still": "slag_world", "axis": [-100, 983, 151], "light": "eye", "turn_seconds": 600},
+  "lectern": {"model": "lectern", "axis": [202, 909, 364], "light": [-898, 385, 214], "turn_seconds": 240}
+ }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `set` | the set of models (`models/<set>.json`): a plain name |
+| `places` | by a system's name in lower case, as the picture is found. A system that is not named, or whose model is not in the set, has its disc as before |
+| `model` | the name of a mesh in the set: the body, which turns |
+| `still` | optional: a second mesh drawn with it in the same place, which does not turn |
+| `axis` | the way the model's +y points, as the ship sees the body when it is level and faces it: `[x, y, z]`, x to the ship's right, y up (the world's up), z towards the ship. Whole numbers from -32768 to 32767, not all zero; only the direction counts. Left out: `[0, 1, 0]` |
+| `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"` |
+| `turn_seconds` | how long one turn takes, 0 to 86400 whole seconds; 0 or left out: it does not turn |
+
+The axes are the ship's view of the body and not the world's on purpose: a system takes its direction in the world
+from `directions` by its name, and data in the world's axes would have to be worked out again whenever that list
+changed. The game turns them into the world's once, from the body's direction `d`: towards the ship is `-d`, right is
+`d x up` and up is `right x d`, with the world's up `(0, 0, 1)` (and right `(1, 0, 0)` if `d` is straight up or
+down). Axis and light are then fixed in the world: as the ship turns or rolls the body turns in the view with the
+stars, and its lit side stays towards its sun. `scenery` needs `directions` and `distances` for `models` to be used
+(without them the model has no place or size); `folder` stays needed, and the discs stay the fallback.
+
+**The model's attitude.** Its +y is `axis`. Its +z is the way to the ship made square to the axis (if the axis points
+at the ship: the world's up made square to it). Its +x is `y x z`. The model is turned about its +y by the angle
+`65536 * frame / (turn_seconds * frames a second)` of a whole turn of 65536, right-handed: what faces the ship goes
+to the ship's right. `still` has the same attitude with the angle 0. (`make_mesh_model` turns a glTF model half a
+turn about its up axis into the game's object space, nose along -z; the attitude has to allow for that, and the
+first test below is there to catch it.) The frame is the fight's count of frames since the screen began, so a
+turn is the same on every run; it goes on while the body is drawn at all, the arrival and the rush included.
+
+### Stage 1: the model in place of the disc (no change to a painter or a shader)
+
+| Where | Change |
+|---|---|
+| `games/common/supply/cockpit_content.h`, `scenery_look` | add `model_set`, and by place: `model`, `still`, `axis`, `light`, `lit_from_eye`, `turn_seconds` |
+| `games/common/supply/cockpit_content_json.cpp`, `read_scenery_world` | read `models` as above; a key that is not named, a value of the wrong kind or out of range stops the launcher naming the file and the place in it, as the other keys do. It does not check that the set or the mesh exists |
+| `docs/modding/schemas/cockpit_content.schema.json`, `docs/modding/experimental/ship-content.md` | the keys; the sentence that reserves `models/system_<n>.glb` goes |
+| `games/common/screens/screens.h`, `combat_screen::assets` | beside `scenery`: `scenery_model` and `scenery_still` (a `present::model_ref` each, the set's name and the mesh's number, -1 for none), `scenery_radius_units` (the list's `radius`), and in `scenery_placing`: `axis`, `light`, `lit_from_eye`, `turn_frames` |
+| `games/common/campaign/campaign_screens.cpp`, where `a.scenery` is set | look the place up in `models`, find the mesh's number and radius in the set's list (`content_source::meshes`), turn `axis` and `light` into the world's axes from the body's direction, and fill the above. The picture is still loaded |
+| `games/common/screens/combat_screen.cpp`, `draw_scenery` | work out the radius in pixels, the middle (`x`, `y`) and the fade as now. Then, if there is a model and the presentation draws meshes (`use_mesh_layer` gave the target a layer), call the new `draw_scenery_model` and do not draw the disc; otherwise the disc as now |
+| new `combat_screen::draw_scenery_model(int radius, int x, int y, int fade)` | one pass of `painter_`: a `view3d` with the camera of a level ship at heading 0, `wide_pixels` true, `shaded` true, the cockpit's window with `centre_x`, `centre_y` moved to the body's middle and `focal` twice the layout's; `light` the way to the sun in the camera's axes scaled to a length of 16384 (for `lit_from_eye`: straight at the camera); `use_mesh_layer(target, true)`; `begin`; a `draw_object` for the model and one for the still, both straight ahead at `scenery_radius_units * layout focal / radius` units (whole, at least 3 times the radius in units), their orientation the model's attitude (above) times the ship's camera; `end`. Then the fade: every pixel of the layer inside the body's square whose place in the 4 x 4 mask of `cockpit_compositor::disc` (by its unit, not its pixel) is not under `fade` is made clear. It sets a flag that the layer holds scenery |
+| `combat_screen::draw_objects_into`, `draw_objects_wide_into` | `use_mesh_layer(target, !scenery_on_layer)`, and the flag cleared: the ships' pass draws over the body, with a depth buffer of its own, so a ship is never behind it |
+| `combat_screen` | a count of the fight's frames for the turn (or the one it has), not run on while the fight is paused |
+
+The body is then round, the disc's size to within a pixel, in the disc's place, behind every ship, over the stars,
+clipped to the window as the ships are, and absent where meshes are not drawn (the disc is drawn there).
+
+### Stage 2: colour runs
+
+| Where | Change |
+|---|---|
+| `engine/formats/modern/gltf_read.h`, `gltf_mesh` | `std::vector<std::array<std::uint8_t, 3>> ramp`: the material's `extras.colours` (1 to 8 rows of three numbers 0 to 255; anything else: empty) |
+| `engine/formats/modern/gltf_read.cpp`, `read_model` | read it from the material's `extras` |
+| `games/common/present/mesh_painter.h`, `mesh_model::part`; `make_mesh_model` | carry `ramp` |
+| `mesh_painter.cpp`, `paint_flat` | for a part with a ramp of N: `t` is `towards` as it is worked out now (before the ambient part); N = 1, or the view unlit: `ramp[0]`; `t <= 0`: `ramp[0]`; else `ramp[1 + min(N - 2, floor(t * (N - 1)))]`; the colour is written as it stands. A part with no ramp is drawn as now |
+| `engine/render/gpu_surface.h`, `gpu_draw`; `gpu_painter::draw`; `engine/platform/shaders/mesh.vert`, `mesh.frag`; `engine/platform/sdl_gpu.cpp` | the run and its length in the draw's uniforms; the vertex shader passes `dot(normal, light)` on unclamped (flat, since a face's points share a normal), the fragment shader picks the entry by the same rule. Shaders are rebuilt (`tools/shaders`) |
+| `mesh_painter.cpp`, `shape_of` (what an uploaded model is checked against) | mix the ramp in |
+
+The ships have no `extras` and are drawn as they are.
+
+### Tests to write
+
+- `scenery_model.a_model_faces_the_ship_with_its_z_and_turns_to_the_right`: a mesh of one triangle on +z, coloured;
+  at angle 0 it is drawn at the middle, a quarter turn on it is at the right edge, a half turn on it is hidden.
+- `scenery_model.is_round_and_as_wide_as_the_disc`: a ball of the list's radius at rest covers the disc's circle to
+  within a pixel each way, across and up, at 1 and at 2 pixels to a unit; and at the arrival's distance.
+- `scenery_model.lies_where_the_disc_lies`: for several attitudes of the ship, roll included, the middle of the
+  drawn pixels is the disc's middle to within a pixel; nothing is drawn when the body is behind the ship.
+- `scenery_model.is_lit_from_its_sun_whatever_the_ship_does`: a ball lit from the world's left has its bright half
+  on the left with the ship level, and on the top with the ship rolled a quarter turn; `"eye"` gives a middle
+  brighter than the limb at any attitude.
+- `scenery_model.a_ship_is_drawn_over_it`: a ship's mesh straight before the body, at any distance, hides it.
+- `scenery_model.opens_and_closes_by_the_discs_mask`: at each of the sixteen fades the drawn units are the ones the
+  mask allows.
+- `scenery_model.turns_by_the_fights_frames`: the angle after n frames, and that two runs give the same pixels.
+- `scenery_model.falls_back_to_the_disc`: no `models`, a place not named, a set that cannot be read, and a
+  presentation that draws no meshes each give the picture's disc, pixel for pixel as now.
+- `cockpit_content.reads_the_scenery_models` and `...refuses_a_bad_scenery_model` (each wrong key, kind and range,
+  naming the place in the file).
+- `long_ebb.every_system_has_a_body_model_in_the_set`: each name in `places` is a system of the game, and each
+  `model` and `still` is a mesh of the set with the list's radius.
+- Stage 2: `gltf_read.reads_a_materials_colour_run`; `mesh_painter.a_colour_run_steps_with_the_light` (software, each
+  step's edge); `mesh_painter.gpu_and_software_agree_on_a_colour_run` (beside the GPU tests there are).
+- The original games' pinned fights and golden pictures do not change (they have no scenery models). The Long Ebb's
+  pinned fights change only in their pictures when `models` is copied into `content/cockpit.json`, and are recorded
+  again then.
+
+### What it costs
+
+- **Reading:** nine files, 1.1 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 12,000 triangles, 36,000 points). One place draws at most 1,992 triangles (Slag's two files 1,600).
+- **Software painter, a frame:** each triangle is turned and lit once (2,000 of them: tens of microseconds), and
+  filled. At rest the body covers at most 21,600 units, and both sides of it are drawn: about 45,000 depth tests at
+  one pixel to a unit, 175,000 at two (1920 x 1080). The second pass clears a depth buffer of its own, the size of
+  the layer (2 million floats at 1920 x 1080); keeping one buffer for both passes and clearing only the body's square
+  between them would save that, and gap 8 (dropping the faces turned away) halves the filling.
+- **GPU painter, a frame:** a draw for each colour (at most 40 a file; Slag's two files 46 together), and one more
+  layer drawn and read back, since each pass of the painter is its own layer. If that is too dear, the body can be
+  drawn in the ships' pass instead, which needs a scale on `draw_object` and a depth range of the pass's own.
+- **Fight's frame rate:** the angle steps once a frame of the fight; the quickest turn here (Shepherd's, 120
+  seconds) moves the rim a quarter of a pixel a frame at rest.
+
+## Not verified
+
+- No model has been drawn by the game. The table under "What the game can draw today" is read from the code and
+  from the unit tests named in it; the half focal length is held by a test, the oval (the 0.75) and the far limit
+  are read from `view_matrix` and `place_mesh` and were not run.
+- The game's glTF reader (`decode_gltf`) was run on the nine files in a program made for the purpose and not kept:
+  it takes each, with the parts and triangles the table gives and a normal for every point. The set's list was not
+  read by the game, nor a mesh made or drawn from the files.
+- The files were built on one machine only.
+- The turn times, the axes and the lights are first choices, made to match the pictures; none has been seen moving.

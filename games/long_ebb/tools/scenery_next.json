@@ -1,0 +1,16 @@
+{
+ "scenery": {
+  "models": {
+   "set": "bodies",
+   "places": {
+    "harbour": {"model": "harbour", "axis": [120, 981, 150], "light": "eye", "turn_seconds": 480},
+    "margin": {"model": "margin", "axis": [-180, 951, 250], "light": [-794, 419, 441], "turn_seconds": 300},
+    "lectern": {"model": "lectern", "axis": [202, 909, 364], "light": [-898, 385, 214], "turn_seconds": 240},
+    "anvil": {"model": "anvil", "axis": [100, 974, 201], "light": [-520, 583, 624], "turn_seconds": 360},
+    "slag": {"model": "slag", "still": "slag_world", "axis": [-100, 983, 151], "light": "eye", "turn_seconds": 600},
+    "shepherd": {"model": "shepherd", "still": "shepherd_tail", "axis": [160, 902, 401], "light": [-741, -601, 300], "turn_seconds": 120},
+    "lowwater": {"model": "lowwater", "axis": [-303, 889, 343], "light": [718, 435, 544], "turn_seconds": 420}
+   }
+  }
+ }
+}

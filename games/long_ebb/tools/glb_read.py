@@ -1,7 +1,7 @@
 """Reads the triangles of a binary glTF file (standard library only).
 
-read(path) gives a list of parts: {"name", "colour" (r, g, b, 0 to 1), "points" [(x, y, z)],
-"triangles" [(a, b, c)]}, with each node's place applied.
+read(path) gives a list of parts: {"name", "colour" (r, g, b, 0 to 1), "extras" (the material's own
+notes, {} if it has none), "points" [(x, y, z)], "triangles" [(a, b, c)]}, with each node's place applied.
 """
 
 import json
@@ -69,12 +69,13 @@ def read(path):
                 points = [tuple(matrix[r][0] * p[0] + matrix[r][1] * p[1] + matrix[r][2] * p[2] + matrix[r][3]
                                 for r in range(3)) for p in accessor(primitive["attributes"]["POSITION"])]
                 order = accessor(primitive["indices"]) if "indices" in primitive else list(range(len(points)))
-                colour, name = (1.0, 1.0, 1.0), ""
+                colour, name, extras = (1.0, 1.0, 1.0), "", {}
                 if "material" in primitive:
                     mat = doc["materials"][primitive["material"]]
                     name = mat.get("name", "")
                     colour = tuple(mat.get("pbrMetallicRoughness", {}).get("baseColorFactor", (1, 1, 1, 1))[:3])
-                parts.append({"name": name, "colour": colour, "points": points,
+                    extras = mat.get("extras", {})
+                parts.append({"name": name, "colour": colour, "extras": extras, "points": points,
                               "triangles": [tuple(order[i:i + 3]) for i in range(0, len(order), 3)]})
         for child in node.get("children", []):
             walk(child, matrix)
