@@ -795,7 +795,17 @@ void wide_world::move_all() {
         if (p.turns && !(o.category == 1 || o.category == 2)) {
             const i64 sum =
                 std::min<i64>(0x7FFFFFFF, abs64(p.yaw) + abs64(p.pitch) + abs64(p.roll));
-            p.tip = tip_travel(static_cast<angle>(sum), shape_of_body(i).bound);
+            const auto& shape = shape_of_body(i);
+            i64 reach = shape.bound;
+            if (numbers_.spin_about_centre != 0) {
+                // The body turns about its centre of mass and its origin takes the difference
+                // (`keep_centre`): the origin travels by up to the turn of the centre's arm, and
+                // the farthest point is as far from the centre of mass as the bound and the arm.
+                const i64 arm = length(widen(shape.centre_of_mass));
+                p.linear += tip_travel(static_cast<angle>(sum), arm);
+                reach += arm;
+            }
+            p.tip = tip_travel(static_cast<angle>(sum), reach);
         }
     }
 
@@ -837,6 +847,7 @@ void wide_world::move_all() {
             if (need > cap)
                 deep_.push_back({a, b, need});
         }
+    parts_last = parts;
     // The pairs that need more than the parts give: how many places to test in each part.
     in_deep_.assign(static_cast<std::size_t>(count), 0);
     for (auto& d : deep_) {

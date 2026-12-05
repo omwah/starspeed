@@ -199,6 +199,8 @@ public:
     /// How many closing bumps have been worked out since the fight began (each changes the
     /// momentum of its two bodies by at most their masses' sum, from rounding).
     std::int64_t bumps = 0;
+    /// How many parts the last frame's motion was cut into (1 or more).
+    int parts_last = 1;
     /// The blows on the flown craft since `impacts.clear()`, as `fight_sim::impacts` gives them.
     std::vector<combat::impact> impacts;
 

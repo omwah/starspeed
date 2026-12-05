@@ -376,3 +376,67 @@ TEST(wide_centre_spin, a_ship_swung_into_a_still_one_hits_it_with_the_speed_of_i
     const double centred = swing_into_ship(-2000, 1, 2).drift;
     EXPECT_GT(centred, 0);
 }
+
+namespace {
+
+/// How many parts the frame is cut into when a ship whose centre of mass is off its origin spins
+/// by `spin` (angle units a frame, about the yaw axis) beside a still one just within the margin,
+/// with `spin_about_centre` as `mode`; and what the cut ought to be by the farthest point's travel.
+struct cut_result {
+    int parts = 0;
+    int expected = 0;
+};
+
+cut_result cut_of_a_spinning_ship(int mode, int spin) {
+    rig r;
+    auto numbers = free_numbers(mode);
+    numbers.ship_ship = 1;
+    wide::wide_world w(r.env, numbers);
+    wide::spawn_player(w);
+    w.bodies[0].at = {-100000000, 0, 0};
+    const int first = ship_at(w, 0), second = ship_at(w, 0);
+    for (const int i : {first, second}) {
+        w.bodies[static_cast<std::size_t>(i)].category = 5;
+        w.bodies[static_cast<std::size_t>(i)].owner = 2;
+    }
+    const auto& shape = w.shape_of_body(first);
+    w.bodies[static_cast<std::size_t>(first)].spin = {0, 0, spin};
+    w.bodies[static_cast<std::size_t>(second)].at = {
+        static_cast<std::int32_t>(2 * shape.bound + 4096), 0, 0};
+    frame(w);
+    cut_result out;
+    out.parts = w.parts_last;
+    // The farthest point of the spinning ship travels by the turn of its distance from the centre
+    // of mass, and its origin by the turn of the centre's distance from it (about the centre of
+    // mass: both of them), the other ship does not move.
+    std::int64_t reach = shape.bound, linear = 0;
+    const auto c = shape.centre_of_mass;
+    const auto arm = wide::length(wide::vec64{c.x, c.y, c.z});
+    if (mode != 0) {
+        reach += arm;
+        linear += wide::tip_travel(static_cast<wide::angle>(spin), arm);
+    }
+    const auto travel = linear + wide::tip_travel(static_cast<wide::angle>(spin), reach);
+    out.expected = wide::substeps(travel, std::min(shape.thin, shape.thin), 32);
+    return out;
+}
+
+} // namespace
+
+TEST(wide_centre_spin,
+     the_parts_of_a_frame_count_the_travel_of_a_body_that_turns_about_its_centre) {
+    int more = 0;
+    for (const int turn : {1500, 3000, 6000, 12000, 24000}) {
+        const int spin = turn << 16;
+        const auto about_origin = cut_of_a_spinning_ship(0, spin);
+        const auto about_centre = cut_of_a_spinning_ship(1, spin);
+        // The original way is as it was: the far point's arc about the origin.
+        EXPECT_EQ(about_origin.parts, about_origin.expected) << turn;
+        // Turning about the centre of mass the far point is farther from the pivot and the
+        // origin moves: as many parts as that travel needs, and never fewer than the other way.
+        EXPECT_EQ(about_centre.parts, about_centre.expected) << turn;
+        EXPECT_GE(about_centre.parts, about_origin.parts) << turn;
+        more += about_centre.parts > about_origin.parts;
+    }
+    EXPECT_GT(more, 0);
+}
