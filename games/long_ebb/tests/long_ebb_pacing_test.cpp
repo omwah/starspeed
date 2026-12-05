@@ -369,7 +369,8 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     // six or more bolts in all, holds off a handful of times and does not flip its mode every
     // frame. (A hammer that had the still tug inside its turning circle circled it for ever, and
     // one that chased a tug thrown from a ram at nearly its own speed fired without a pause: the
-    // script ends a charge after 300 frames, and comes about only with room to line up.)
+    // script ends a charge whose gap has stopped falling, and comes about only with room to line
+    // up, by the hammer's turning circle.)
     const bool report = std::getenv("EBB_PACING_REPORT") != nullptr;
     for (std::uint32_t seed = 1; seed <= 8; ++seed) {
         const auto r = game.sit(3, 1, 120, seed);

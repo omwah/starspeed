@@ -209,31 +209,41 @@ ss.species_maker("ebb_kites", {
 
 -- The Orrow's hammer and sparks. `leader` is the hammer's place in the table, or -1 when there is none; `passes` is how
 -- many passes it has made, `hold` the heading it holds on the one it is making (16 bits) and `across` which side of the
--- tug it passes on (1 or -1).
-local hammers = { leader = -1, passes = 0, hold = 0, across = 1, charge = 0 }
+-- tug it passes on (1 or -1). `mark` and `since` belong to the charge it is making: the gap it last made progress
+-- from and the frames since. (There is one set of them for every hammer, which is right only while
+-- a fight has a single leader, as the fleets here have.)
+local hammers = { leader = -1, passes = 0, hold = 0, across = 1, mark = 0, since = 0 }
 
 -- The gap at which the hammer stops charging and holds off to pass, and how near it may fire from.
 local HOLD_OFF_GAP, HAMMER_RANGE = 1800, 4000
 -- The hammer holds off only with the tug within this of its nose (it will pass it), and for no longer than this many frames
--- (eight seconds): a tug that drifts beside it or behind it does not keep it holding a heading that points away. It comes
--- about once the tug is well behind it (further than 0x6000 off the nose) and at least COME_ABOUT_GAP off, so that it turns
--- with room to line up for the next charge; its turning circle is a radius of some 1000 units, and it coming about with the
--- tug still near put the tug inside the circle.
+-- (eight seconds): a tug that drifts beside it or behind it does not keep it holding a heading that points away.
 local HOLD_OFF_AHEAD, HOLD_OFF_FRAMES = 0x2000, 135
-local COME_ABOUT_GAP = 3000
+-- The radius of the circle a ship flies at its top speed with its turn rate full on. A frame moves it speed/8 units for
+-- each speed unit (the world's four ticks of eight fine units, at 256 to the unit) and turns it by turn_rate/15
+-- sixteen-bit units (the turn rate is by the second, at 15 frames a second), so the radius is speed * 15 * 65536 /
+-- (8 * 2 pi * turn_rate) = speed * 19556 / turn_rate: 1337 units for the hammer.
+local function turning_radius(s)
+  return s.top_speed * 19556 // math.max(1, s.turn_rate)
+end
+-- The frames a half turn takes at the ship's turn rate.
+local function half_turn_frames(s)
+  return 32768 * 15 // math.max(1, s.turn_rate)
+end
 -- How far from the tug's middle the hammer's middle passes, in quarters of the hammer's radius: the first pass of a fight is
 -- the close one (three quarters of the radius: its flank goes by with the tug's whole hull to spare, a near miss), the
 -- rest give it a radius and a half.
 local CLOSE_PASS, WIDE_PASS = 4, 6
--- The most frames a hammer spends on a charge. Its turning circle (a radius of some 1000 units) is wider than the hold-off gap,
--- so a hammer that has the tug inside it circles for ever, and one that is chasing a tug thrown away at nearly its own speed
--- never closes the gap: after this many frames without a hold-off it holds off as it is, on the heading it has, and comes
--- about for a fresh charge from a distance. (The first charge, from 9000 off, takes about 210 frames.)
-local CHARGE_FRAMES = 300
+-- A charge whose gap has not fallen by this many units from where it last did within a half turn and a half again has
+-- failed: a hammer that has the tug inside its turning circle circles it for ever, and one that is chasing a tug thrown
+-- away at nearly its own speed never closes the gap. It holds off as it is, on the heading it has, and comes about for
+-- a fresh charge from a distance. (The gap grows while the hammer turns round at the start of a charge, which the window
+-- allows for.)
+local CHARGE_PROGRESS = 100
 
 ss.species_maker("ebb_hammers", {
   spawn = function(_, level)
-    hammers.leader, hammers.passes, hammers.charge = -1, 0, 0
+    hammers.leader, hammers.passes, hammers.mark, hammers.since = -1, 0, 0, 0
     struck = {}
     if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 9000, 0, 0x8000) or -1 end
     -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
@@ -256,7 +266,12 @@ ss.species_maker("ebb_hammers", {
         s.want_yaw = urge(wrap(hammers.hold - s.heading), 2)
         s.want_pitch = urge(-wrap(s.pitch), 1)
         s.timer = s.timer - 1
-        if (abs(a.yaw_error) > 0x6000 and a.gap >= COME_ABOUT_GAP) or s.timer <= 0 then s.mode = 0 end
+        -- It comes about once the tug is well behind it (further than 0x6000 off the nose) and so far off that it turns with
+        -- room to line up for the next charge: the diameter of its turning circle and the hold-off gap. (One that came about
+        -- with the tug nearer put the tug inside the circle.)
+        if (abs(a.yaw_error) > 0x6000 and a.gap >= 2 * turning_radius(s) + HOLD_OFF_GAP) or s.timer <= 0 then
+          s.mode, hammers.mark, hammers.since = 0, 0, 0
+        end
         return
       end
       a = face(i, 0, 2)
@@ -268,12 +283,13 @@ ss.species_maker("ebb_hammers", {
         hammers.hold = (s.heading + a.yaw_error + hammers.across * angle) & 0xFFFF
         hammers.passes = hammers.passes + 1
         s.mode, s.timer = 1, HOLD_OFF_FRAMES
-        hammers.charge = 0
         return
       end
-      hammers.charge = hammers.charge + 1
-      if hammers.charge >= CHARGE_FRAMES then
-        hammers.charge = 0
+      -- (Progress is the gap falling CHARGE_PROGRESS below where it was last marked; the first frame of a charge marks it.)
+      hammers.since = hammers.since + 1
+      if hammers.mark == 0 or a.gap <= hammers.mark - CHARGE_PROGRESS then
+        hammers.mark, hammers.since = a.gap, 0
+      elseif hammers.since >= half_turn_frames(s) * 3 // 2 then
         hammers.hold = s.heading & 0xFFFF
         s.mode, s.timer = 1, HOLD_OFF_FRAMES
         return
