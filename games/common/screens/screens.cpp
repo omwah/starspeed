@@ -285,12 +285,6 @@ std::optional<int> system_screen::line_under(int x, int y, int line_height) cons
 }
 
 screen_action system_screen::update(screen_context& ctx) {
-    std::string refused;
-    if (auto filed = file_keys_.poll(ctx.input, name(), system_, &refused))
-        return std::move(*filed);
-    if (!refused.empty())
-        status_ =
-            std::move(refused); // (a save key where the game does not let the page be saved at)
     if (talked_) {
         // Back from the conversation: if it ended in hostilities ("Fight"), the ship goes into
         // battle with the system's base.
@@ -309,6 +303,14 @@ screen_action system_screen::update(screen_context& ctx) {
             if (auto next = leave_())
                 return screen_action::replace(std::move(next));
     }
+    // (The save and load keys come after what the conversation left to do: a save would keep a page
+    // whose attack is still to come.)
+    std::string refused;
+    if (auto filed = file_keys_.poll(ctx.input, name(), system_, &refused))
+        return std::move(*filed);
+    if (!refused.empty())
+        status_ =
+            std::move(refused); // (a save key where the game does not let the page be saved at)
     auto answer = ui::menu::result::none;
     bool pointed = false; // (a click took the line under the pointer)
     if (layout_.pointer) {

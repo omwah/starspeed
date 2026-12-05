@@ -699,6 +699,51 @@ TEST(file_keys, a_save_key_where_no_dialog_opens_puts_the_refusal_line_up) {
     EXPECT_EQ(shown->message(), "NOT HERE");
 }
 
+// A conversation that ends in hostilities is answered on the page's first tick: a save key pressed
+// in that same tick waits (it would keep a page whose attack is still to come).
+TEST(system_screen, the_attack_after_a_conversation_comes_before_a_save_key_of_the_same_tick) {
+    fixture f;
+    auto fight = [](int, entt::entity) -> std::unique_ptr<ui::screen> {
+        return std::make_unique<marker_screen>(1);
+    };
+    auto angry = nlohmann::json::parse(R"({
+      "start": "hello",
+      "nodes": {
+        "hello": { "text": "hello", "choices": [
+          { "text": "opt.peace", "target": "reply", "effects": [ { "var": "hostile", "set": 2 } ] } ] },
+        "reply": { "text": "reply" } } })");
+    auto graph = dialog::parse_graph(angry);
+    ASSERT_TRUE(graph);
+    const auto player = *f.world.view<player_tag>().begin();
+    auto page = std::make_unique<screens::system_screen>(
+        f.env(), f.systems[1],
+        [&](int) -> std::unique_ptr<ui::screen> {
+            return std::make_unique<screens::dialog_screen>(
+                std::make_shared<const dialog::graph>(*graph),
+                f.world.get<variables>(player).values, f.strings, "FEL");
+        },
+        nullptr, nullptr, nullptr, fight);
+    page->set_file_dialog(
+        [](bool, std::string_view, entt::entity,
+           std::shared_ptr<std::unique_ptr<ui::screen>>) -> std::unique_ptr<ui::screen> {
+            return std::make_unique<marker_screen>(2);
+        });
+    f.s.screens().push(std::move(page));
+    f.s.tap("key:return"); // TALK
+    ASSERT_EQ(f.s.screens().size(), 2u);
+    f.s.tap("key:return"); // the answer
+    f.s.tap("key:return"); // CONTINUE: the conversation ends, back on the page
+    ASSERT_EQ(f.s.screens().size(), 1u);
+    // The page's first tick since: Alt with G, and the attack.
+    f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    f.s.tap("key:g");
+    f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+    ASSERT_EQ(f.s.screens().size(), 2u);
+    const auto* top = dynamic_cast<marker_screen*>(f.s.screens().top());
+    ASSERT_NE(top, nullptr);
+    EXPECT_EQ(top->id, 1) << "the fight, not the save dialog";
+}
+
 TEST(system_screen, cannot_mine_a_system_the_ship_is_not_at) {
     fixture f;
     f.world.get<system_deposits>(f.systems[1]).slots[0] = 1;
