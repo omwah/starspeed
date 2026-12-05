@@ -25,6 +25,10 @@ struct mesh_model {
         std::vector<std::uint32_t> indices; ///< three a triangle
         std::array<float, 4> colour{1, 1, 1, 1};
         int texture = -1; ///< in `textures`, or -1
+        /// A lamp: the material is emissive, and the painters give it a soft glow of its own
+        /// colour (the emissive factor's, or the base colour where that is black and white).
+        bool lamp = false;
+        std::array<float, 3> glow{0, 0, 0};
     };
     std::vector<part> parts;
     std::vector<content::image> textures; ///< RGBA pictures

@@ -144,7 +144,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 211
-sha256 = "33a285f603e584b2ad7330783516e0428c88d47492a0b91da5233f02236fde81"
+sha256 = "db02e367273f20ea234c1f50b2efea2deed783cdc370343df9ea61f05805a98a"
 licence = "CC0-1.0"
 
 [[file]]

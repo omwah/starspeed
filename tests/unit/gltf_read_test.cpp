@@ -27,7 +27,7 @@ std::vector<std::uint8_t> triangle_file(float x, int third = 2) {
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"translation":[)" +
         std::to_string(x) +
         R"(,0,0]}],"meshes":[{"name":"hull","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
-        R"("materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.25,1,1]}}],)"
+        R"("materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.25,1,1]},"emissiveFactor":[0.5,0.25,0]}],)"
         R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
         R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
         R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":8}],)"
@@ -67,6 +67,10 @@ TEST(gltf_read, reads_a_triangle_in_the_place_its_node_puts_it_with_its_colour) 
     EXPECT_FLOAT_EQ(mesh.colour[1], 0.25f);
     EXPECT_EQ(mesh.texture, -1);
     EXPECT_TRUE(mesh.normals.empty());
+    // (An emissive material is read: the part gives light of its own.)
+    EXPECT_FLOAT_EQ(mesh.emissive[0], 0.5f);
+    EXPECT_FLOAT_EQ(mesh.emissive[1], 0.25f);
+    EXPECT_FLOAT_EQ(mesh.emissive[2], 0.f);
 }
 
 TEST(gltf_read, refuses_an_index_beyond_the_points_a_cut_file_and_what_is_no_gltf) {

@@ -201,7 +201,7 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             if (!ahead)
                 continue; // (a triangle wholly nearer than the original draws is left out)
             float shade = 1.0f;
-            if (lit) {
+            if (lit && !part.lamp) {
                 auto normal =
                     cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
                           {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
@@ -253,6 +253,81 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             }
             for (std::size_t n = 2; n < sides; ++n)
                 fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
+        }
+    }
+}
+
+/// The four bytes of the pixel at `x`, `y` of the target's RGBA picture.
+std::uint8_t* pixel_at(const paint_target& target, int x, int y) {
+    return target.rgba + (static_cast<std::size_t>(y) * static_cast<std::size_t>(target.width) +
+                          static_cast<std::size_t>(x)) *
+                             4;
+}
+
+/// A soft glow about each lamp of `model` (a part whose material is emissive) that is in sight:
+/// a few concentric discs of the lamp's colour, each blended over what is there by a little more
+/// than the one outside it. The lamp is in sight where the pixel at the middle of one of its
+/// triangles shows the lamp's own colour (nothing nearer is drawn over it). The discs' size is the
+/// triangle's own, so the glow is as many pixels as the lamp is, at whatever scale the picture is.
+void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+               const render::rect& cut) {
+    // (How much of the lamp's colour each ring takes in, in 256ths, outermost first, and how far
+    // out each reaches in lamps' radii.)
+    constexpr std::array<int, 3> weight{22, 36, 60};
+    constexpr std::array<int, 3> reach{9, 6, 4}; // (in quarters of the lamp's size)
+    for (const auto& part : model.parts) {
+        if (!part.lamp || !well_formed(part))
+            continue;
+        std::array<std::uint8_t, 3> colour{};
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            colour[ch] = static_cast<std::uint8_t>(
+                std::lround(std::clamp(part.colour[ch], 0.0f, 1.0f) * 255.0f));
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            double x = 0, y = 0, size = 0;
+            std::array<std::array<double, 2>, 3> at{};
+            bool seen = true;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                const auto where = place.project({p.x, p.y, p.z});
+                if (!where) {
+                    seen = false;
+                    break;
+                }
+                at[n] = {(*where)[0], (*where)[1]};
+                x += at[n][0] / 3, y += at[n][1] / 3;
+            }
+            if (!seen)
+                continue;
+            for (std::size_t n = 0; n < 3; ++n)
+                size = std::max(size, std::hypot(at[n][0] - x, at[n][1] - y));
+            const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
+            if (cx < cut.x || cy < cut.y || cx >= cut.x + cut.w || cy >= cut.y + cut.h)
+                continue;
+            // (Not seen if something else is drawn over the lamp there.)
+            const auto* centre = pixel_at(target, cx, cy);
+            bool shown = true;
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
+            if (!shown)
+                continue;
+            const int base = std::max(2, static_cast<int>(std::lround(size)));
+            for (std::size_t ring = 0; ring < weight.size(); ++ring) {
+                const int radius = std::max(1, base * reach[ring] / 4);
+                const int y0 = std::max(cut.y, cy - radius),
+                          y1 = std::min(cut.y + cut.h - 1, cy + radius);
+                const int x0 = std::max(cut.x, cx - radius),
+                          x1 = std::min(cut.x + cut.w - 1, cx + radius);
+                for (int py = y0; py <= y1; ++py)
+                    for (int px = x0; px <= x1; ++px) {
+                        if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > radius * radius)
+                            continue;
+                        auto* to = pixel_at(target, px, py);
+                        for (std::size_t ch = 0; ch < 3; ++ch)
+                            to[ch] = static_cast<std::uint8_t>(
+                                to[ch] + (int{colour[ch]} - int{to[ch]}) * weight[ring] / 256);
+                        to[3] = 255;
+                    }
+            }
         }
     }
 }
@@ -316,9 +391,11 @@ public:
                           std::numeric_limits<float>::infinity());
             depth_ready_ = true;
         }
-        paint_flat(*model,
-                   place_mesh(view_, object, target_.width, target_.height, target_.per_unit),
-                   target_, window_pixels(view_, target_), depth_);
+        const auto place =
+            place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
+        const auto cut = window_pixels(view_, target_);
+        paint_flat(*model, place, target_, cut, depth_);
+        add_glows(*model, place, target_, cut);
     }
 
     void end() override { target_ = {}; }
@@ -382,7 +459,7 @@ public:
                     ? kept->textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
-            d.light = light;
+            d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
             draws_.push_back(d);
         }
@@ -414,6 +491,8 @@ public:
                 for (const auto& [model, place] : placed_)
                     paint_flat(*model, place, target_, cut, depth);
             }
+            for (const auto& [model, place] : placed_)
+                add_glows(*model, place, target_, cut);
         }
         draws_.clear();
         placed_.clear();
@@ -635,6 +714,8 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
     for (const auto& mesh : model.meshes) {
         mesh_model::part part;
         part.colour = mesh.colour;
+        part.lamp = mesh.emissive[0] > 0 || mesh.emissive[1] > 0 || mesh.emissive[2] > 0;
+        part.glow = mesh.emissive;
         if (mesh.texture >= 0 && static_cast<std::size_t>(mesh.texture) < texture_of.size())
             part.texture = texture_of[static_cast<std::size_t>(mesh.texture)];
         part.indices = mesh.indices;

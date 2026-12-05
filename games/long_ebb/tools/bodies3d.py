@@ -674,12 +674,17 @@ def name_of(mat):
     return "e" + "_".join(str(e) for e in mat)
 
 
+# The models whose lamps (their faces of one colour) are emissive materials, which the game gives a glow.
+GLOWING = ("ark",)
+
+
 def glb(name, mesh):
     """The bytes of a binary glTF file: one mesh, a primitive for each colour run in the order of
     their names, each triangle with its own three points and its own normal, a material for each
     whose base colour is the run's last entry (the palette's value over 255, as the ships have
     theirs) and whose `extras` hold the whole run: `ramp`, its palette entries, and `colours`,
-    the same as red, green and blue of 0 to 255."""
+    the same as red, green and blue of 0 to 255. In a model of `GLOWING` a run of one is a lamp, and its material
+    has an `emissiveFactor` of its colour."""
     tris = np.round(np.array(mesh.tris, dtype=np.float64), 5).astype(np.float32)
     normal = np.cross(tris[:, 1].astype(np.float64) - tris[:, 0], tris[:, 2].astype(np.float64) - tris[:, 0])
     normal = (normal / np.sqrt((normal * normal).sum(-1, keepdims=True))).astype(np.float32)
@@ -710,10 +715,14 @@ def glb(name, mesh):
         primitives.append({"attributes": {"POSITION": first, "NORMAL": first + 1}, "indices": first + 2,
                            "material": at, "mode": 4})
         red, green, blue = P["colours"][mat[-1]]
-        materials.append({"name": name_of(mat),
-                          "pbrMetallicRoughness": {"baseColorFactor": [red / 255, green / 255, blue / 255, 1.0],
-                                                   "metallicFactor": 0.0, "roughnessFactor": 1.0},
-                          "extras": {"ramp": list(mat), "colours": [list(P["colours"][e]) for e in mat]}})
+        material = {"name": name_of(mat),
+                    "pbrMetallicRoughness": {"baseColorFactor": [red / 255, green / 255, blue / 255, 1.0],
+                                             "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                    "extras": {"ramp": list(mat), "colours": [list(P["colours"][e]) for e in mat]}}
+        if name in GLOWING and len(mat) == 1:
+            # (A lamp gives light of its own: the game draws a soft glow of this colour about it.)
+            material["emissiveFactor"] = [red / 255, green / 255, blue / 255]
+        materials.append(material)
     while len(blob) % 4:
         blob.append(0)
     doc = {"asset": {"version": "2.0", "generator": "tools/bodies3d.py"}, "scene": 0, "scenes": [{"nodes": [0]}],

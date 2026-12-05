@@ -21,6 +21,8 @@ struct gltf_mesh {
     std::vector<std::uint32_t> indices;         ///< three for each triangle
     std::array<float, 4> colour = {1, 1, 1, 1}; ///< the material's base colour
     int texture = -1; ///< the index in `gltf_model::images` of its base colour picture, or -1
+    /// The material's emissive colour (red, green, blue), or none: it gives light of its own.
+    std::array<float, 3> emissive = {0, 0, 0};
 };
 
 /// A model read from a glTF file.

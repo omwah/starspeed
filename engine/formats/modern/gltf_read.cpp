@@ -148,6 +148,9 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                      world[1] * x + world[5] * y + world[9] * z,
                      world[2] * x + world[6] * y + world[10] * z};
             }
+            if (prim.material)
+                std::copy(std::begin(prim.material->emissive_factor),
+                          std::end(prim.material->emissive_factor), mesh.emissive.begin());
             if (prim.material && prim.material->has_pbr_metallic_roughness) {
                 const auto& pbr = prim.material->pbr_metallic_roughness;
                 std::copy(std::begin(pbr.base_color_factor), std::end(pbr.base_color_factor),

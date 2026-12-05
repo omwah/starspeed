@@ -56,6 +56,11 @@ game's light. Where it has none, or the device is lost while the game runs, the 
 flat-shaded triangles in their base colours, without their pictures, nearest in front. The two do not look the same,
 though they cover nearly the same pixels. A scene is all original models or all meshes.
 
+A material with an **emissive factor** (glTF's `emissiveFactor`, any of the three above 0) is a lamp: its faces show their
+base colour however the light falls, and where one is in sight (nothing nearer is drawn over its middle) both painters lay
+a soft glow of that colour about it, three discs blended over the picture, each a little stronger than the one outside it,
+reaching about two sizes of the lamp out. A model with no emissive material is drawn as it was.
+
 The path is chosen before the window is made: the original games never open a GPU. A build made with
 `-DSTARSPEED_GPU=OFF` has no GPU path and always uses the software painter.
 

@@ -143,7 +143,9 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 | Tug dock: a cradle under the hull open to her right, two arms, four lamps | -0.06 to 0.11, y -0.12 to -0.25 | `steel`, `grey`, `paint`, `glow` |
 | Windows: ten lit, in three rows down each side | along the drum | `glow` |
 
-A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit. What
+A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit, and its
+material has an `emissiveFactor` of that colour, which makes the game lay a soft glow about it (`GLOWING` in
+`bodies3d.py` says which models do; the worlds' studs do not). What
 was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md`.
 
 ### Conventions (the same for all sixteen)

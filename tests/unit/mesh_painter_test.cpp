@@ -289,6 +289,58 @@ TEST(mesh_painter, software_lights_a_face_by_the_games_light) {
     EXPECT_EQ(plain.at(32, 20)[0], 128);
 }
 
+TEST(mesh_painter, a_lamp_is_unshaded_and_has_a_soft_glow_of_its_colour_about_it) {
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    view.light = {100, 0, 0}; // across the lamp: a lit face would be dim
+    auto lamp = test::square(10, {1, 0.5f, 0, 1});
+    lamp.parts[0].lamp = true;
+    lamp.parts[0].glow = {1, 0.5f, 0};
+    auto plain = test::square(10, {1, 0.5f, 0, 1});
+    rgba_canvas glowing(64, 40, 1), unlit(64, 40, 1);
+    for (auto* canvas : {&glowing, &unlit})
+        for (std::size_t i = 0; i < canvas->rgba.size(); i += 4) { // (a ground of blue)
+            canvas->rgba[i] = 0, canvas->rgba[i + 1] = 0;
+            canvas->rgba[i + 2] = 200, canvas->rgba[i + 3] = 255;
+        }
+    paint(glowing, lamp, view, 0, 300, 0);
+    paint(unlit, plain, view, 0, 300, 0);
+    // The lamp shows its colour however the light falls; a plain face is dimmed by it.
+    EXPECT_EQ(glowing.at(32, 20)[0], 255);
+    EXPECT_EQ(unlit.at(32, 20)[0], std::lround(0.35f * 255));
+    // Past the lamp's edge the glow is its red over the ground, less the farther out.
+    int reddened = 0;
+    for (int x = 0; x < 64; ++x)
+        if (std::abs(x - 32) > 6 && glowing.at(x, 20)[0] > 0)
+            ++reddened;
+    EXPECT_GT(reddened, 2);
+    EXPECT_GT(glowing.at(32 + 7, 20)[0], glowing.at(32 + 11, 20)[0]);
+    EXPECT_LT(glowing.at(32 + 7, 20)[0], 200) << "a glow, not the lamp's own colour";
+    EXPECT_EQ(glowing.at(32 + 29, 20)[0], 0) << "it does not spread across the picture";
+    EXPECT_EQ(unlit.at(32 + 7, 20)[0], 0) << "a face that is not a lamp has none";
+}
+
+TEST(mesh_painter, a_lamp_behind_a_nearer_surface_has_no_glow) {
+    const auto view = test::straight_view(64, 40);
+    auto lamp = test::square(10, {1, 0.5f, 0, 1});
+    lamp.parts[0].lamp = true;
+    auto cover = test::square(30, {0, 0, 1, 1});
+    const present::mesh_model* shown = &lamp;
+    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    rgba_canvas seen(64, 40, 1), hidden(64, 40, 1);
+    painter->begin(view, seen.target());
+    painter->draw(test::object_at(0, 400, 0, test::identity_q15()));
+    painter->end();
+    painter->begin(view, hidden.target());
+    painter->draw(test::object_at(0, 400, 0, test::identity_q15())); // (the lamp, far)
+    shown = &cover;
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15())); // (the cover, nearer)
+    painter->end();
+    EXPECT_GT(seen.at(32 + 8, 20)[3], 0) << "seen, it glows past its edge";
+    EXPECT_EQ(hidden.at(32, 20)[2], 255);
+    EXPECT_EQ(hidden.at(32, 20)[0], 0);
+}
+
 TEST(mesh_painter, software_paints_inside_the_targets_bracket) {
     const present::mesh_model* shown = nullptr;
     auto painter = present::make_software_painter(test::computed_trig(), always(shown));
