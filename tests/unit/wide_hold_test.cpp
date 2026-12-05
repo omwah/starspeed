@@ -174,7 +174,7 @@ TEST(wide_hold, a_torque_of_nothing_changes_nothing) {
     hold_world with(hold_numbers(0)), without(hold_numbers(0));
     const int a = ship_at(with.w, 0), b = ship_at(without.w, 0);
     with.at(a).spin = without.at(b).spin = {300000, -123457, 80001};
-    with.at(a).spin_aim = {0, 0, 0};
+    with.at(a).spin_aim = without.at(b).spin_aim = {50 << 16, -(30 << 16), 0};
     for (int f = 0; f < 2000; ++f) {
         frame(with.w);
         frame(without.w);

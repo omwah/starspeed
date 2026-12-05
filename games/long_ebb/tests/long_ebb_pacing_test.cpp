@@ -221,7 +221,7 @@ TEST(long_ebb_pacing,
             continue;
         const auto& first = fights.front();
         // (Measured over the five seeds: the sparks 19 to 25 seconds, 21 on the mean; the hammer
-        // 36 to 45, 40; two skiffs 20 to 23, 21; three skiffs 20 to 22, 21.)
+        // 36 to 45, 40; two skiffs 19 to 24, 21; three skiffs 20 to 21, 21.)
         for (const auto& f : fights) {
             EXPECT_TRUE(f.won) << "the starting tug cannot win: " << line_of(f);
             EXPECT_GE(f.seconds(), 12) << line_of(f);
@@ -245,10 +245,10 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     const auto lost = [](const auto& f) { return f.parts_lost; };
     // Measured over five seeds of each fleet (parts lost per fight, mean and most; the nearest the
     // fleet's hull came, farthest of the five; bolts the fleet fired), in the wide world:
-    //   sparks   3.2 and 5;   closest 1558;   6.6 bolts
+    //   sparks   3.2 and 5;   closest 1681;   6.8 bolts
     //   hammers  7.6 and 10;  closest -746;   12.6 bolts
-    //   gauntlet 2.0 and 4;   closest  494;   6.0 bolts
-    //   skiffs   1.4 and 2;   closest  513;   7.8 bolts
+    //   gauntlet 2.0 and 4;   closest  535;   6.0 bolts
+    //   skiffs   1.6 and 2;   closest  500;   6.0 bolts
     // The hammers cost the tug more of its parts than the sparks and the skiffs do, and not so
     // many that it cannot go on.
     EXPECT_GT(mean_of(hammers, lost), mean_of(sparks, lost));
@@ -326,7 +326,7 @@ TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_its_turn_rate_over_th
     // A frame's turn is `turn_rate / frame_ticks` (the world's frame_ticks is 15: a hammer's 0x1000
     // is some 26 degrees a second, a skiff's 0x3000 some 79). The heading read from a ship's
     // attitude moves by at most that in a frame, a bump left out (a blow turns a ship of itself),
-    // and a little more when the ship is banked, as its yaw is then read slantwise: a share of 1.31
+    // and a little more when the ship is banked, as its yaw is then read slantwise: a share of 1.32
     // at the most is measured, so one and a half is the bound, and it would be broken by a turn
     // rate that was taken for a quarter of what it is. The two ships that turn hard turn at their
     // rate at times.
