@@ -401,31 +401,37 @@ TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_for
     }
     const auto tug_boxes = player_boxes(1);
     const auto maul_boxes = player_boxes(14);
+    // (The tug's axes as they were as the maul left: the launch kicks the tug, and it turns a little
+    // on the kick, but the push is straight down in the frame it left in.)
+    const auto tug_facing = world.bodies[0].facing;
     ASSERT_TRUE(press(*game.walk, "key:k"));
     game.walk->run_ticks(1);
     const int made = world.viewpoint;
     ASSERT_GE(made, 2) << "the maul is flown from the moment it leaves";
     const auto at_made = [&]() { return world.bodies[static_cast<std::size_t>(made)]; };
     // (Where the craft is in the tug's frame, in whole units.)
-    const auto offset = [&]() {
+    const auto offset_in = [&](const auto& facing) {
         const auto& tug = world.bodies[0];
         const auto craft = at_made();
         const auto o = games::combat::wide::unrotate(
-            tug.facing, {static_cast<std::int64_t>(craft.at.x) - tug.at.x,
+            facing, {static_cast<std::int64_t>(craft.at.x) - tug.at.x,
                          static_cast<std::int64_t>(craft.at.y) - tug.at.y,
                          static_cast<std::int64_t>(craft.at.z) - tug.at.z});
         return std::array<int, 3>{static_cast<int>(o.x >> 8), static_cast<int>(o.y >> 8),
                                   static_cast<int>(o.z >> 8)};
     };
+    const auto offset = [&]() { return offset_in(world.bodies[0].facing); };
+    const auto fixed = [&]() { return offset_in(tug_facing); };
     ASSERT_GT(at_made().eject, 0);
-    const auto start = offset();
+    const auto start = fixed();
     const auto heading = at_made().heading;
     int lowest = start[2], ignited = -1;
     for (int step = 0; step < 400 && ignited < 0; ++step) {
-        const auto here = offset();
+        const auto here = fixed();
+        const auto live = offset();
         for (const auto& mine : maul_boxes)
             for (const auto& hull : tug_boxes)
-                ASSERT_FALSE(overlap(hull, mine, here))
+                ASSERT_FALSE(overlap(hull, mine, live))
                     << "the maul clears the tug as it is pushed";
         if (at_made().eject > 0) {
             // (Steering is locked and the drive is off while it is pushed.)
