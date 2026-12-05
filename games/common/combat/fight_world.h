@@ -104,12 +104,13 @@ struct fight_world {
     /// `rigid_contacts`).
     int rigid_spin_cap = 0;
 
-    // Attitude hold: a ship's flight assist brings its spin toward nothing (or toward the spin a
-    // turn it is asked for would leave it, a later `turn_accel`'s) by a limited torque, so that a
-    // ship a ram has left tumbling stops by its own steering, in a time that depends on its torque.
+    // Attitude hold: a ship's flight assist brings its spin toward nothing by a limited torque, so
+    // that a ship a ram has left tumbling stops by its own steering, in a time that depends on its
+    // torque. (A body has a spin aim the hold works toward, which is reserved: it is 0 in every
+    // fight today and only the unit tests set it; a later `turn_accel` would be its writer.)
     /// The most the assist changes a ship's spin about one axis in a frame, in sixteenths of a
     /// 16-bit angle unit a frame (16 is 1 unit: `spin_cap` and `rigid_spin_cap` count in whole
-    /// ones). It never carries the spin past its aim, and it works on ships only (not on shots,
+    /// ones). It never carries the spin past its aim (0), and it works on ships only (not on shots,
     /// parts or craft). The player's ship holds only while the player has the hold switched on.
     /// 0: no assist (the default: a spin goes only by `spin_decay_frames`).
     int hold_torque = 0;

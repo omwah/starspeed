@@ -36,8 +36,8 @@ struct body {
     /// `set_angles`).
     angle heading = 0, pitch = 0, roll = 0;
     vec spin; ///< the turn it keeps (2^32 to the turn, a frame, about its own x, y and z)
-    /// The spin the attitude hold brings `spin` to (same units; 0: none, which a body is left at
-    /// unless a rule that gives the ship a turning of its own sets it).
+    /// The spin the attitude hold brings `spin` to (same units). Reserved: it is 0 in every fight
+    /// today, nothing in a game sets it, and only the unit tests do.
     vec spin_aim;
     std::int32_t speed = 0, top_speed = 0; ///< along the nose (speed units)
     std::int32_t want_speed = 0;           ///< the speed it chases when `accel` is above 0

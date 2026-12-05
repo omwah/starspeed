@@ -257,9 +257,10 @@ past it), and each body's spin is worked on by itself, so the order of the bodie
 A turn a ship is asked to make (its own `want_yaw`, `want_pitch`, the player's keys) is made at once and is added to the
 spin, so the hold does not work against it: the steering does not fight itself, and the AI's turns are not held back.
 A later `turn_accel` (a commanded turn that builds up at a limited rate, as the spin would) would slot in here: the
-asked turn rate would be put in the body's spin aim (`body::spin_aim`, 0 now, which the world already works toward and
+asked turn rate would be put in the body's spin aim (`body::spin_aim`, which the world already works toward and
 clamps), and the instant turn taken out of the frame's turn, so that the hold's torque brings the spin to the asked rate
-by itself. Nothing sets the aim in a fight today.
+by itself. The aim is reserved: it is 0 in every fight today, nothing in a game or a pack can set it, and only the
+unit tests set it to check the world's handling of it.
 
 Each ship's torque is the pack's number made to fit it:
 
@@ -272,7 +273,8 @@ Each ship's torque is the pack's number made to fit it:
 The player's ship has the hold only while the player has it on (`wide_world::hold_player`, which the cockpit sets each
 frame from the player's key: see [controls](../../controls.md#attitude-hold)); the other ships always have theirs.
 With `hold_torque` 0 (the default) nothing is added to a fight or its hash. A fight with the player's hold off adds one
-word to its hash, and a body with an aim adds the aim.
+word to its hash. (The hash would also tell a body with a spin aim apart, but the aim is reserved and always 0 in a
+fight today, so that part is not used outside the unit tests.)
 
 ## How fast it is
 
