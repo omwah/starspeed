@@ -2690,3 +2690,45 @@ TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her
     EXPECT_GT(differing_pixels(front, none, window), 200) << "the ship in front is drawn";
     EXPECT_EQ(differing_pixels(behind, none, window), 0) << "the ship behind her is hidden";
 }
+
+TEST(long_ebb_cockpit, harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine_units_a_second) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The pack's own scenery record, as it is shipped, masses and all.)
+    cockpit_game game("starspeed_long_ebb_gravity", bodies::space, [](json& record) {
+        record.at("scenery") = json_of("content/cockpit.json").at("scenery");
+    });
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit = open_cockpit(game, "harbour");
+    ASSERT_NE(cockpit, nullptr);
+    auto& world = cockpit_game::world_of(*cockpit);
+    const auto bodies_of = scenery_of(*cockpit);
+    ASSERT_EQ(bodies_of.size(), 3u) << "(the world, the ark and the sun)";
+    EXPECT_EQ(bodies_of[0]->mass, 12000000);
+    EXPECT_EQ(bodies_of[1]->mass, 400000);
+    EXPECT_EQ(bodies_of[2]->mass, 2000000000);
+    // The tug at rest, its engines off, in the arrival's place; ten seconds of fight (17.5 frames
+    // a second, four ticks a frame).
+    game.walk->run_ticks(8);
+    auto& tug = world.bodies[0];
+    tug.speed = tug.want_speed = 0;
+    tug.drift = {}, tug.drift_frac = {};
+    world.assist_player = false;
+    world.player_throttle = 0;
+    const auto start = tug.at;
+    game.walk->run_ticks(4 * 175);
+    const double scale = 1.0 / 65536.0;
+    const double vx = tug.drift.x + tug.drift_frac.x * scale;
+    const double vy = tug.drift.y + tug.drift_frac.y * scale;
+    const double vz = tug.drift.z + tug.drift_frac.z * scale;
+    const double gained = std::sqrt(vx * vx + vy * vy + vz * vz); // fine units a frame
+    const double a = gained * 17.5 / 10.0; // fine units a second, each second
+    EXPECT_GT(a, 1.0) << "(it is felt)";
+    EXPECT_LT(a, 6.0) << "(a few fine units a second at most, at the arrival distance)";
+    // Toward the world, which is where the first body of scenery stands (the ark and the sun pull
+    // it a little aside).
+    const auto& at = bodies_of[0]->at;
+    const double dx = static_cast<double>(at.x) - start.x;
+    const double dy = static_cast<double>(at.y) - start.y;
+    const double dz = static_cast<double>(at.z) - start.z;
+    EXPECT_GT(vx * dx + vy * dy + vz * dz, 0.3 * gained * std::sqrt(dx * dx + dy * dy + dz * dz));
+}

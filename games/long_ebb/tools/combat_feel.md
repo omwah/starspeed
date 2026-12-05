@@ -167,6 +167,15 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   meets the tug 350 units off its line costs 72 where 105 was paid for a square one). The hammer's rams stay in the band
   decided for them: 57 at its top speed (280) on a still tug, 84 at 340 and 90 at 352 on a tug flying at it
   (`long_ebb_feel.in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_says` prints the table with `EBB_FEEL_REPORT`).
+- The bodies of a system pull ships and craft by formula (`gravity_constant` 2, thousandths; `gravity_feel` 3 and
+  `gravity_between` 0, as the defaults have them: ships and craft feel it, only the sky pulls). The masses are in
+  `content/cockpit.json`: the world `world_mass` 12,000,000, the sun `sun_mass` 2,000,000,000 and Harbour's ark
+  `body_mass` 400,000 (mass units; a tug is 512). They were chosen so that a tug at its arrival feels the world as a
+  pull of a few fine units a second each second and no more: measured in Harbour, 1.9 fine units a second a second from
+  all three together (a speed unit is 560 fine units a second), so a ship left to coast gains about one speed unit in
+  five minutes. The pull rises as the square of the nearness: at the world's surface (5000 units) 25 times what it is
+  at 25,000 units. The tug's flight assist cancels it as it cancels any drift. `long_ebb_cockpit.harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine_units_a_second`
+  holds the pull between 1 and 6.
 - The blast of a destroyed ship goes on with the ship's velocity (`explosion_keeps_velocity` 1) instead of stopping
   where it died. `shots_inherit_velocity` is 1: a bolt or a missile moves at the shooter's velocity plus its own, which is what a shot does.
   With it the skiffs' first hit came at 5.2 to 5.4 seconds, under the 5.5 second bound, and the skiffs were

@@ -21,10 +21,10 @@
       "folder": "bodies",
       "places": {
         "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 1000, "place": [2600, -1600, 30000],
-                    "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124}
+                    "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124, "body_mass": 400000}
       }
     },
-    "bodies": {"world_distance": 25000, "sun_distance": 1000000},
+    "bodies": {"world_distance": 25000, "sun_distance": 1000000, "world_mass": 12000000, "sun_mass": 2000000000},
     "folder": "bodies", "radius": 84, "dx": 250, "dy": -30,
     "directions": [[300, 1000, -40], [-250, 1000, 30], [120, 1000, 100], [-60, 1000, -80],
                    [380, 1000, 60], [-340, 1000, -30], [0, 1000, 20], [200, 1000, -100]],
