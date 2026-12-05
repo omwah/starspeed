@@ -832,9 +832,19 @@ void rigid_bump(response& out, const overlap& o, const motion& a, const motion& 
             const auto after = [&](const rigid_side& s, const vec64& cn, i64 sign, vec64& spin) {
                 spin = s.spin;
                 if (s.turns) {
-                    spin.x += sign * spin_change(r.j_normal, cn.x, 0, 0, s.mass, s.radius2.x);
-                    spin.y += sign * spin_change(r.j_normal, cn.y, 0, 0, s.mass, s.radius2.y);
-                    spin.z += sign * spin_change(r.j_normal, cn.z, 0, 0, s.mass, s.radius2.z);
+                    // (Held to 2^31 on each axis as a body's spin is: a small radius of gyration
+                    // and a hard push turn it by far more, and the cross product that follows
+                    // is below 2^60 only for a spin below 2^31.)
+                    constexpr i64 most = (i64{1} << 31) - 1;
+                    spin.x = clamp64(
+                        spin.x + sign * spin_change(r.j_normal, cn.x, 0, 0, s.mass, s.radius2.x),
+                        -most, most);
+                    spin.y = clamp64(
+                        spin.y + sign * spin_change(r.j_normal, cn.y, 0, 0, s.mass, s.radius2.y),
+                        -most, most);
+                    spin.z = clamp64(
+                        spin.z + sign * spin_change(r.j_normal, cn.z, 0, 0, s.mass, s.radius2.z),
+                        -most, most);
                 }
                 return vec64{s.velocity.x + sign * round_div(push.x, s.mass),
                              s.velocity.y + sign * round_div(push.y, s.mass),

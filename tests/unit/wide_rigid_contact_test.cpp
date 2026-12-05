@@ -904,3 +904,40 @@ TEST(wide_rigid_contact, the_asked_turn_pivots_about_the_origin_or_about_the_cen
                 static_cast<double>((arm - 400 * 256) * yaw / units_per_radian), 30.0);
     EXPECT_GT(std::abs(origin.r.closing), std::abs(centre.r.closing) * 3);
 }
+
+TEST(wide_rigid_contact, a_spin_made_by_the_friction_test_stays_below_two_to_the_31) {
+    // Two large bodies, one thin as a rod, with friction at the top of the pack's range and every
+    // speed and spin near the end of what a body may hold: the spin that the normal impulse would
+    // give a body of small radius of gyration, taken to test the sliding, is far past 2^31 and
+    // is held there (before, the cross product that followed it overflowed 64 bits: undefined
+    // behaviour that a sanitizer build reports, and an answer a few units off).
+    thing cube{{1936886542, -1917250182, -62769977},
+               {1208828709, 889794128, 325473686},
+               51628,
+               make_shape({box(-32000, -32000, -32000, 32000, 32000, 32000)}),
+               {}};
+    thing rod{{1785971410, 763464378, -1119908531},
+              {-1762234670, 1061870810, -1548569044},
+              58840,
+              make_shape({box(-16000, -1, -1, 32000, 1, 1)}),
+              {}};
+    cube.p.at = {106964742, 97354197, -103681035};
+    cube.p.facing = {521073718,  -928953057, 135830424, -809389359, -523218834,
+                     -473341762, 475702168,  127317619, -954158886};
+    rod.p.at = {101632836, 101632836, -101632836};
+    rod.p.facing = {-612055122, 7848842,   882183897,  -649669655, -730412416,
+                    -444239289, 596857917, -786992759, 421099192};
+    const auto o = wide::touch(cube.s, cube.p, rod.s, rod.p);
+    ASSERT_TRUE(o.hit);
+    const auto n = rigid_numbers(509, 100);
+    const auto r = wide::resolve(o, motion_of(cube), motion_of(rod), n);
+    EXPECT_EQ(r.closing, 21056480);
+    EXPECT_EQ(r.impulse, 649159130624);
+    // The same bump with the bodies the other way about is the mirror of it.
+    const auto o2 = wide::touch(rod.s, rod.p, cube.s, cube.p);
+    ASSERT_TRUE(o2.hit);
+    const auto m = wide::resolve(o2, motion_of(rod), motion_of(cube), n);
+    EXPECT_EQ(m.impulse, r.impulse);
+    EXPECT_EQ(m.dspin_a, r.dspin_b);
+    EXPECT_EQ(m.dspin_b, r.dspin_a);
+}
