@@ -518,8 +518,23 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
     const auto n = contact_numbers_of();
     const i32 fine_per_speed = to_fine_speed(1);
     const i32 mass_a = mass_of(ia), mass_b = mass_of(ib);
-    const auto r = resolve(o, motion_of(a, shape_of_body(ia), mass_a, fine_per_speed),
-                           motion_of(b, shape_of_body(ib), mass_b, fine_per_speed), n);
+    auto ma = motion_of(a, shape_of_body(ia), mass_a, fine_per_speed);
+    auto mb = motion_of(b, shape_of_body(ib), mass_b, fine_per_speed);
+    if (n.rigid) {
+        // What each is asked to turn by carries its contact point too (the frame's plan).
+        for (const auto& [m, i] : {std::pair{&ma, ia}, std::pair{&mb, ib}}) {
+            if (static_cast<std::size_t>(i) >= plans_.size())
+                continue;
+            const auto& p = plans_[static_cast<std::size_t>(i)];
+            const auto held = [](std::int64_t v) {
+                return static_cast<std::int32_t>(
+                    std::clamp<std::int64_t>(v, -0x7FFFFFFF, 0x7FFFFFFF));
+            };
+            m->asked = {held(p.ask_pitch), held(p.ask_roll), held(p.ask_yaw)};
+            m->asked_about_centre = numbers_.spin_about_centre >= 2;
+        }
+    }
+    const auto r = resolve(o, ma, mb, n);
     dirty_[static_cast<std::size_t>(ia)] = dirty_[static_cast<std::size_t>(ib)] = 1;
     auto drifted = [](body& x, const vec& dv) {
         x.drift = {narrow(static_cast<i64>(x.drift.x) + dv.x),

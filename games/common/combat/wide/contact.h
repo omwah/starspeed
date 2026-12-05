@@ -119,6 +119,13 @@ bool is_near(const shape& a, const pose& pa, const shape& b, const pose& pb, std
 struct motion {
     vec velocity;
     vec spin;
+    /// For the rigid bump: the turn the body is asked to make this frame (as `spin`: pitch, roll,
+    /// yaw, in units of 2^32 to the turn a frame), which carries it about `asked_pivot` whatever
+    /// the bump does (a kinematic term of the contact point's velocity: the body is as heavy as
+    /// it needs to be to keep it). `asked_about_centre`: the pivot is the centre of mass, not
+    /// the origin of the body.
+    vec asked;
+    bool asked_about_centre = false;
     std::int32_t mass = 1;
     std::int64_t gyration = 1;
     pose where;

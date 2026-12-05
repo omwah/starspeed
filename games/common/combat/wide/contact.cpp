@@ -658,6 +658,7 @@ struct rigid_side {
     vec64 spin;         ///< angular velocity in the body's axes, right-handed, in turn units
     vec64 arm;          ///< from the centre of mass to the contact point, world (within 2^28)
     vec64 arm_body;     ///< the same in the body's axes
+    vec64 kinematic;    ///< velocity of the contact point from the turn asked of the body
     vec64 radius2;      ///< squared radii of gyration about the body's axes (1 to 2^54)
     bool turns = false; ///< a bump may turn it
 };
@@ -675,6 +676,20 @@ rigid_side rigid_side_of(const motion& m, const vec& point, bool turns) {
              clamp64(static_cast<i64>(point.y) - m.where.at.y - centre.y, -reach, reach),
              clamp64(static_cast<i64>(point.z) - m.where.at.z - centre.z, -reach, reach)};
     s.arm_body = unrotate(s.facing, s.arm);
+    if (m.asked.x != 0 || m.asked.y != 0 || m.asked.z != 0) {
+        // The asked turn carries the contact point about the origin (or the centre of mass): its
+        // velocity is the turn crossed with the arm from the pivot, below 2^60 as the spin's is.
+        const vec64 from_pivot =
+            m.asked_about_centre
+                ? s.arm
+                : vec64{s.arm.x + centre.x, s.arm.y + centre.y, s.arm.z + centre.z};
+        const vec64 turn =
+            cross(rotate(s.facing, vec64{m.asked.x, m.asked.y, -static_cast<i64>(m.asked.z)}),
+                  from_pivot);
+        s.kinematic = {round_div(turn.x, turn_units_per_radian),
+                       round_div(turn.y, turn_units_per_radian),
+                       round_div(turn.z, turn_units_per_radian)};
+    }
     // (The spin is the flat world's: yaw to the right turns the other way about the up axis.)
     s.spin = {m.spin.x, m.spin.y, -static_cast<i64>(m.spin.z)};
     constexpr i64 most = i64{1} << 54;
@@ -693,9 +708,9 @@ rigid_side rigid_side_of(const motion& m, const vec& point, bool turns) {
 /// product is below 2^60 (spin below 2^31, arm below 2^28 on each axis).
 vec64 point_velocity(const rigid_side& s, const vec64& spin) {
     const vec64 turn = cross(rotate(s.facing, spin), s.arm);
-    return {s.velocity.x + round_div(turn.x, turn_units_per_radian),
-            s.velocity.y + round_div(turn.y, turn_units_per_radian),
-            s.velocity.z + round_div(turn.z, turn_units_per_radian)};
+    return {s.velocity.x + s.kinematic.x + round_div(turn.x, turn_units_per_radian),
+            s.velocity.y + s.kinematic.y + round_div(turn.y, turn_units_per_radian),
+            s.velocity.z + s.kinematic.z + round_div(turn.z, turn_units_per_radian)};
 }
 
 /// 1 (as 2^24) plus how much more the contact point of `s` gives to a push along `dir` (a Q30 unit

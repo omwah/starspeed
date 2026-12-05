@@ -32,6 +32,11 @@ description is in `docs/modding/experimental/fight-world.md`). The method, in wh
 - The contact point's velocity is `v + (spin x arm) / units_per_radian` (the arm from the centre of mass, world axes;
   the spin is turned into the world's and the yaw sign is the flat world's). The closing speed, the scrape and the
   damage use it.
+- The turn a body is asked to make in the frame (`motion::asked`, from the frame's plan: the same units and signs as
+  the spin) adds `(asked x pivot_arm) / units_per_radian` to the contact point's velocity, the arm running from the
+  origin (`spin_about_centre` 0 and 1) or the centre of mass (2; `motion::asked_about_centre`). It is a kinematic
+  term: the body has infinite inertia for it, so no impulse takes it away, and the spin that a bump gives is the
+  spin's. Below 2^60 as the spin's term is (asked below 2^31, arm below 2^29).
 - The normal impulse is `(1 + e) * closing / K` with `K = sum (1 + sum_i c_i^2 / k_i^2) / mass`, `c = arm x
   normal` in the body's axes. It is worked out as `speed_change * 2^24 * ma * mb / (mb * G_a + ma * G_b)` with `G`
   the Q24 gain `2^24 + sum_i c_i^2 * 2^24 / k_i^2`. With no turning (`G = 2^24`) this is `round(speed_change * ma * mb

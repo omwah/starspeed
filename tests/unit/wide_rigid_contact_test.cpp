@@ -833,3 +833,74 @@ TEST(wide_rigid_contact, a_bump_the_cap_holds_still_gives_the_rebound_of_the_tur
         kinetic_linear(a2) + kinetic_linear(b2) + kinetic_turning(a2) + kinetic_turning(b2);
     EXPECT_LE(e1, e0);
 }
+
+namespace {
+
+/// A still hitter against the end of a rod, and what the bump does when the rod is asked to turn
+/// (about the yaw axis) by `yaw` units a frame, about its origin or its centre of mass.
+struct asked_run {
+    wide::response r;
+    wide::overlap o;
+};
+
+asked_run bump_of_asked_turn(const thing& rod, int yaw, bool about_centre, bool rigid) {
+    thing hitter{{}, {}, 512, make_shape({box(-10, -10, -10, 20, 20, 20)}, 10), {}};
+    hitter.p.at = {-(30 * 256) + 64, 450 * 256, 0};
+    asked_run out;
+    out.o = wide::touch(hitter.s, hitter.p, rod.s, rod.p);
+    auto b = motion_of(rod);
+    b.asked = {0, 0, yaw};
+    b.asked_about_centre = about_centre;
+    auto n = rigid_numbers(300, 0);
+    n.rigid = rigid;
+    out.r = wide::resolve(out.o, motion_of(hitter), b, n);
+    return out;
+}
+
+/// The same with the turn that swings the end into the hitter (one of the two ways about yaw).
+asked_run swing_into_hitter(const thing& rod, int yaw, bool about_centre) {
+    const auto one = bump_of_asked_turn(rod, yaw, about_centre, true);
+    const auto other = bump_of_asked_turn(rod, -yaw, about_centre, true);
+    return one.r.impulse >= other.r.impulse ? one : other;
+}
+
+} // namespace
+
+TEST(wide_rigid_contact, a_turn_asked_of_a_body_carries_its_contact_point_into_the_other) {
+    // A rod whose end is 450 units from its origin, asked to turn by the angle that moves a point
+    // there 3000 fine units a frame.
+    thing rod{{}, {}, 3200, make_shape({box(-20, -500, -20, 40, 1000, 40)}, 500), {}};
+    const int yaw = static_cast<int>(3000.0L / (450 * 256) * units_per_radian);
+    const auto still = bump_of_asked_turn(rod, 0, false, true);
+    ASSERT_TRUE(still.o.hit);
+    EXPECT_EQ(still.r.impulse, 0) << "(nothing closes without the turn)";
+    const auto swung = swing_into_hitter(rod, yaw, false);
+    ASSERT_TRUE(swung.o.hit);
+    const real tail = static_cast<real>(swung.o.point.y) * yaw / units_per_radian;
+    EXPECT_NEAR(static_cast<double>(std::abs(swung.r.closing)), static_cast<double>(std::abs(tail)),
+                std::abs(static_cast<double>(tail)) * 0.02 + 2);
+    EXPECT_GT(std::abs(swung.r.closing), 2000);
+    EXPECT_GT(swung.r.impulse, 0);
+    const auto again = swing_into_hitter(rod, yaw, false);
+    EXPECT_EQ(again.r.impulse, swung.r.impulse);
+    EXPECT_EQ(again.r.dv_a, swung.r.dv_a);
+    // A bump that is not rigid reads nothing of the asked turn.
+    EXPECT_EQ(bump_of_asked_turn(rod, yaw, false, false).r.impulse, 0);
+    EXPECT_EQ(bump_of_asked_turn(rod, -yaw, false, false).r.impulse, 0);
+}
+
+TEST(wide_rigid_contact, the_asked_turn_pivots_about_the_origin_or_about_the_centre_of_mass) {
+    // The rod's box lies from 300 to 500 units: its centre of mass is 400 from its origin.
+    thing rod{{}, {}, 3200, make_shape({box(-20, 300, -20, 40, 200, 40)}, 500), {}};
+    const int yaw = static_cast<int>(1000.0L / (90 * 256) * units_per_radian);
+    const auto origin = swing_into_hitter(rod, yaw, false);
+    const auto centre = swing_into_hitter(rod, yaw, true);
+    ASSERT_TRUE(origin.o.hit);
+    ASSERT_TRUE(centre.o.hit);
+    const real arm = static_cast<real>(origin.o.point.y);
+    EXPECT_NEAR(static_cast<double>(std::abs(origin.r.closing)),
+                static_cast<double>(arm * yaw / units_per_radian), 30.0);
+    EXPECT_NEAR(static_cast<double>(std::abs(centre.r.closing)),
+                static_cast<double>((arm - 400 * 256) * yaw / units_per_radian), 30.0);
+    EXPECT_GT(std::abs(origin.r.closing), std::abs(centre.r.closing) * 3);
+}

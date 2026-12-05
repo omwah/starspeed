@@ -198,6 +198,10 @@ shove and the spin that physics gives:
   mass, so a body that spins into another (or into a wall) strikes it, and a point that moves away from a hull while
   the body drifts toward it does not. The closing speed (and so the damage, `damage_ref` times the square of the
   closing speed over `damage_ref_speed`, and the shake) and the scrape are those of the contact point.
+- A turn the body is asked to make in the frame (its pilot's or script's yaw, pitch and roll, not its spin) carries the
+  contact point too, as a motion no bump can change (the body is as heavy as it needs to be to keep it): a hammer
+  swung at a still ship strikes it with the speed of its swinging nose. The arm of that term runs from the origin
+  (`spin_about_centre` 0 and 1) or from the centre of mass (2). A body that is asked nothing is bumped as before.
 - The impulse is `(1 + restitution) * closing / K`, where `K` is the sum over the two bodies of
   `1/mass + (arm x normal) . I^-1 (arm x normal)`: a hit off the centre of a body is shared with its turning, so it
   shoves less and spins more than a hit through the centre.

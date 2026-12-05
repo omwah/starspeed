@@ -322,3 +322,57 @@ TEST(wide_centre_spin, a_rigid_spin_cap_replaces_the_spin_cap_of_a_rigid_bump_an
     EXPECT_EQ(spin_after_a_ram(0, 640), spin_after_a_ram(0, 0));
     EXPECT_LE(spin_after_a_ram(0, 640), 160);
 }
+
+namespace {
+
+/// The drift (fine units a frame, length) the still first ship has after one frame in which the
+/// second, its head a little inside the first's flank, is asked to turn by `yaw` (16-bit angle
+/// units), with the pack's contacts rigid or not and `spin_about_centre` as `mode`.
+struct swing_result {
+    double drift = 0;
+};
+
+swing_result swing_into_ship(int yaw, int rigid, int mode) {
+    rig r;
+    auto numbers = free_numbers(mode);
+    numbers.rigid_contacts = rigid;
+    numbers.spin_cap = 160;
+    numbers.ship_ship = 1;
+    wide::wide_world w(r.env, numbers);
+    wide::spawn_player(w);
+    w.bodies[0].at = {-100000000, 0, 0};
+    const int first = ship_at(w, 0), second = ship_at(w, 0);
+    for (const int i : {first, second}) {
+        w.bodies[static_cast<std::size_t>(i)].category = 5;
+        w.bodies[static_cast<std::size_t>(i)].owner = 2;
+    }
+    auto& turner = w.bodies[static_cast<std::size_t>(second)];
+    turner.at = {620 * 256, -700 * 256, 0};
+    turner.turn_rate = 30000;
+    turner.want_yaw = yaw;
+    frame(w);
+    swing_result out;
+    const auto& d = w.bodies[static_cast<std::size_t>(first)].drift;
+    out.drift = std::sqrt(double(d.x) * d.x + double(d.y) * d.y + double(d.z) * d.z);
+    return out;
+}
+
+} // namespace
+
+TEST(wide_centre_spin, a_ship_swung_into_a_still_one_hits_it_with_the_speed_of_its_tail) {
+    // The turn that is asked of the second ship carries its head toward the first (-2000) or away
+    // from it (2000); nothing asked is no blow, and a bump that is not rigid never reads it.
+    const double swung = swing_into_ship(-2000, 1, 1).drift;
+    EXPECT_GT(swung, 1000) << "(the head's speed, thrown at the still ship)";
+    EXPECT_EQ(swing_into_ship(0, 1, 1).drift, 0);
+    EXPECT_EQ(swing_into_ship(2000, 1, 1).drift, 0);
+    EXPECT_EQ(swing_into_ship(-2000, 0, 1).drift, 0);
+    // The same again is the same; a harder swing is a harder blow; the turn at its largest does
+    // not overflow.
+    EXPECT_EQ(swing_into_ship(-2000, 1, 1).drift, swung);
+    EXPECT_GT(swing_into_ship(-4000, 1, 1).drift, swung);
+    EXPECT_GT(swing_into_ship(-30000, 1, 1).drift, swung);
+    // About the centre of mass (mode 2) the head swings with its own arm from it.
+    const double centred = swing_into_ship(-2000, 1, 2).drift;
+    EXPECT_GT(centred, 0);
+}
