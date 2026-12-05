@@ -83,6 +83,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
+| `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 
 Inertia:
 
@@ -412,3 +413,13 @@ Things to know when a script writes:
 A script that serves a flat fight and a wide one asks which it is in with `fight.wide`, which is true in a wide fight
 and is no name in a flat one (reading it there raises an error), so it is asked with `pcall`:
 `local ok, wide = pcall(function() return fight.wide end)`.
+
+## Scenery
+
+With `scenery_bodies` above 0 the game may place bodies of scenery in the fight's space (category 8 of the
+table). Each has a place, a size in whole units, a mesh number, an attitude and a turn about its own up in a frame. A
+solid one keeps ships, craft and the player's ship out of its sphere (the radius plus the body's own reach): a body
+inside it is put on the surface along the line from its middle and loses the drift it had toward the middle, so
+it slides along the surface and is never stopped dead or caught. The nose speed is not touched. Shots pass through
+scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
+hash of a fight gains words only while bodies exist.

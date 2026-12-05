@@ -145,6 +145,14 @@ struct fight_world {
     /// default: the ship is braked only by being turned against its velocity).
     int reverse_fraction = 0;
 
+    // Scenery: bodies that are in the fight's space and not part of its fighting.
+    /// The most bodies of scenery a fight may hold: a world, a sun, a ring that does not turn with
+    /// its world. A scenery body is solid to ships and craft (a keep-out sphere they are pushed
+    /// out of, sliding along it) and nothing else: it has no hit points, is never a target or a
+    /// radar contact, is not struck by shots, is not removed when a fight ends and is not seen by
+    /// the ships' own thinking. 0 (the default): none, and a fight is as it was.
+    int scenery_bodies = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

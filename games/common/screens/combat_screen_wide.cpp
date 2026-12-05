@@ -249,7 +249,7 @@ void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int e
     const auto camera = fight.projection(eye);
     for (int i = eye == 0 ? 1 : 0; i < sim_->count(); ++i) {
         const auto o = sim_->at(i);
-        if (i == eye || o.state() == 0 || o.category == 7 || o.category == 0x80)
+        if (i == eye || o.state() == 0 || o.category == 7 || o.category == 8 || o.category == 0x80)
             continue;
         const auto d = fight.from_eye(eye, i);
         flight::radar::contact_wide c;

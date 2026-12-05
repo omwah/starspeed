@@ -132,8 +132,8 @@ bool wide_world::side_alive(int owner) const {
 /// the end of the fight when the last enemy goes, the parts that ride on it.
 void wide_world::remove(int index) {
     auto& o = bodies[static_cast<std::size_t>(index)];
-    if (o.state() == 0)
-        return;
+    if (o.state() == 0 || o.category == 8)
+        return; // (scenery stays whatever happens to the fight)
     if (on_remove)
         on_remove(*this, index);
     const auto old_category = o.category;
@@ -277,6 +277,74 @@ void wide_world::to_origin(int index) {
     }
 }
 
+// ---- scenery ---------------------------------------------------------------------------------
+
+int wide_world::add_scenery(const scenery_spec& spec) {
+    constexpr i64 reach = world_edge + world_edge / 2;
+    if (scenery_ >= numbers_.scenery_bodies || spec.radius < 1 || spec.radius > 8388607 ||
+        spec.turn > 0x7FFFFFFFu || abs64(spec.at.x) > reach || abs64(spec.at.y) > reach ||
+        abs64(spec.at.z) > reach)
+        return -1;
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    auto& o = bodies[static_cast<std::size_t>(n)];
+    o.model = spec.model;
+    o.set_state(8);
+    o.at = o.previous = spec.at;
+    o.set_facing(spec.facing);
+    o.radius = spec.radius;
+    o.kind = spec.solid ? 1 : 0;
+    o.spin = {0, 0, static_cast<i32>(spec.turn)};
+    ++scenery_;
+    return n;
+}
+
+/// Every body of scenery turns about its own up by its spin, and is made a rotation again.
+void wide_world::turn_scenery() {
+    for (int i = 0; i < count; ++i) {
+        auto& o = bodies[static_cast<std::size_t>(i)];
+        if (o.state() == 0 || o.category != 8 || o.spin.z == 0)
+            continue;
+        o.facing = orthonormal(turned(o.facing, static_cast<angle>(o.spin.z), 0, 0));
+    }
+}
+
+/// A ship, craft, pod or the player's ship that is inside a solid body of scenery (its middle
+/// nearer than the sphere's radius and the body's own bound) is put on the sphere's surface along
+/// the line from the sphere's middle, and what drift it has toward the middle is taken off: it
+/// slides along the surface and cannot be caught in it, whichever way it came.
+void wide_world::keep_out_of_scenery() {
+    for (int s = 0; s < count; ++s) {
+        const auto& sphere = bodies[static_cast<std::size_t>(s)];
+        if (sphere.state() == 0 || sphere.category != 8 || sphere.kind == 0)
+            continue;
+        const i64 radius = static_cast<i64>(sphere.radius) << fine_shift;
+        for (int i = 0; i < count; ++i) {
+            auto& o = bodies[static_cast<std::size_t>(i)];
+            if (o.state() == 0 || (o.owner & 0x80) ||
+                !(o.category == 3 || o.category == 4 || o.category == 5 || o.category == 6))
+                continue;
+            const vec64 d = minus(o.at, sphere.at);
+            const i64 distance = length(d);
+            const i64 least = radius + shape_of_body(i).bound;
+            if (distance >= least)
+                continue;
+            const vec n = distance > 0 ? unit30(d) : vec{0, 0, one};
+            const i64 to = least + 1;
+            o.at = held_in_world({static_cast<i64>(sphere.at.x) + mul30(n.x, to),
+                                  static_cast<i64>(sphere.at.y) + mul30(n.y, to),
+                                  static_cast<i64>(sphere.at.z) + mul30(n.z, to)});
+            const i64 inward =
+                -(mul30(o.drift.x, n.x) + mul30(o.drift.y, n.y) + mul30(o.drift.z, n.z));
+            if (inward > 0)
+                o.drift = {narrow(o.drift.x + mul30(n.x, inward)),
+                           narrow(o.drift.y + mul30(n.y, inward)),
+                           narrow(o.drift.z + mul30(n.z, inward))};
+        }
+    }
+}
+
 // ---- looking ---------------------------------------------------------------------------------
 
 /// Where the eye of `index` is.
@@ -368,7 +436,7 @@ world::sighting wide_world::in_sight(int eye) const {
     for (int i = 2; i < count; ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         if (o.owner == player_species || o.state() == 0 || o.owner == 0x80 || o.category == 1 ||
-            (o.category == 2 && eye == 0))
+            o.category == 8 || (o.category == 2 && eye == 0))
             continue;
         const vec64 d = minus(o.at, at);
         const i64 reach_units = length(d) >> fine_shift;
@@ -401,7 +469,8 @@ int wide_world::next_target(int current, const fight_traits& traits, int species
         if (++at >= count)
             at = 0;
         const auto& o = bodies[static_cast<std::size_t>(at)];
-        if (o.state() != 0 && o.owner != 1 && o.category > 2 && !(o.model & 0x80))
+        if (o.state() != 0 && o.owner != 1 && o.category > 2 && o.category != 8 &&
+            !(o.model & 0x80))
             return at;
     }
     return -1;
@@ -863,12 +932,14 @@ void wide_world::move_all() {
         o.drift = velocity_of(o);
         o.speed = 0;
     }
+    if (scenery_ > 0)
+        turn_scenery();
 
     // 1. What each body is asked to do this frame.
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
         auto& p = plans[static_cast<std::size_t>(i)];
-        if (o.state() == 0 || o.category == 7)
+        if (o.state() == 0 || o.category == 7 || o.category == 8)
             continue;
         p.moves = true;
         o.previous = o.at;
@@ -1001,6 +1072,8 @@ void wide_world::move_all() {
         if (!deep_.empty())
             test_between(k, parts);
         run_contacts(solid);
+        if (scenery_ > 0)
+            keep_out_of_scenery();
     }
 
     // 4. Damage the parts of the frame did to ships and craft.
@@ -1014,7 +1087,7 @@ void wide_world::move_all() {
     // the length of the step, the parts of ships, the edge of the world.
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
-        if (o.state() == 0 || o.category == 7)
+        if (o.state() == 0 || o.category == 7 || o.category == 8)
             continue;
         // (A body whose top speed is 0 cannot thrust at all: a ship meant to hold still, or a
         // craft whose engines are gone. It takes the larger of the two decays.)
@@ -1063,7 +1136,7 @@ void wide_world::move_all() {
     settle_parts();
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
-        if (o.state() == 0 || o.category == 7)
+        if (o.state() == 0 || o.category == 7 || o.category == 8)
             continue;
         if (abs64(o.at.x) > world_edge || abs64(o.at.y) > world_edge ||
             abs64(o.at.z) > world_edge) {
@@ -1619,7 +1692,7 @@ void wide_world::shot_step(int index) {
     for (int i = 0; i < count && !stop; ++i) {
         auto& other = bodies[static_cast<std::size_t>(i)];
         if (other.state() == 0 || i == index || (other.owner & 0x80) || other.category == 1 ||
-            other.owner == self.owner)
+            other.category == 8 || other.owner == self.owner)
             continue;
         // The shot's path of the frame as seen from what it may hit: where it started relative to
         // the target's start, set in the target's place now.
@@ -1771,6 +1844,7 @@ void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
     damage_unit = setup.damage_unit;
     if (setup.answer)
         approach_answer = *setup.answer;
+    scenery_ = 0;
     spawn_player(*this);
     system_number = setup.system_number;
     level = setup.level;

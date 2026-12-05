@@ -90,6 +90,17 @@ struct wide_aim {
     std::int64_t distance = 0; ///< fine units between the two centres
 };
 
+/// A body of scenery as `add_scenery` takes it: a world, a sun, a ring, placed in the fight's
+/// space.
+struct scenery_spec {
+    vec at;                  ///< where its middle is (fine units)
+    std::int32_t radius = 0; ///< its size, and the keep-out sphere's if it is solid (whole units)
+    std::uint16_t model = 0; ///< which mesh is drawn for it (the screen's own numbering)
+    mat facing = identity(); ///< its attitude: the model's right, nose and up in the world
+    angle turn = 0;          ///< its turn about its own up in a frame (2^32 to the turn)
+    bool solid = true;       ///< ships and craft are kept out of its sphere
+};
+
 /// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
 /// positive, pitch up positive, roll down to the right positive).
 struct turn_asked {
@@ -137,6 +148,20 @@ public:
     void face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll);
     /// Puts the body at the origin, level and still (its speed, drift and spin 0).
     void to_origin(int index);
+
+    // ---- scenery ---------------------------------------------------------------------------
+
+    /// Puts a body of scenery in the table (at the end of what is there, after the ships): a
+    /// category 8 body with no hit points, which is never a target, a radar contact, a thing the
+    /// ships' thinking sees, struck by a shot or removed (not even when the fight ends). A solid
+    /// one keeps ships, craft and the player's ship out of its sphere: a body that is inside it, or
+    /// goes in, is put on its surface along the line from the middle, and what drift it had toward
+    /// the middle is taken off (it slides, and is never stopped dead or caught). The body's own
+    /// nose speed is not touched. Returns its index, or -1 when the pack allows no scenery
+    /// (`scenery_bodies`) or no more, the radius is not 1 to 8388607 or the table is full.
+    int add_scenery(const scenery_spec& spec);
+    /// How many bodies of scenery the fight holds.
+    int scenery_count() const { return scenery_; }
 
     // ---- looking ---------------------------------------------------------------------------
 
@@ -363,7 +388,10 @@ private:
     std::int32_t to_fine_speed(std::int32_t speed) const;
     bool thrust_flown() const;
     void thrust_player();
+    void turn_scenery();
+    void keep_out_of_scenery();
 
+    int scenery_ = 0;
     environment env_;
     fight_world numbers_;
     body beyond_{};

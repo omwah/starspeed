@@ -201,6 +201,20 @@ int random_frame(wide_fight& sim, const enemy_species* species, orders& g) {
 
 constexpr int every = 100;
 
+/// The bodies of scenery a pack's number allows, placed in the fight's arena: spheres of a few
+/// hundred to several thousand units, the first almost on the player, so that ships and crowds
+/// meet them.
+void place_scenery(wide_fight& sim, const fight_world& numbers) {
+    for (int k = 0; k < numbers.scenery_bodies; ++k) {
+        wide::scenery_spec spec;
+        spec.at = {(k % 3 - 1) * 900 * 256, (k + 1) * 600 * 256, (k % 2) * 300 * 256};
+        spec.radius = 300 + 700 * k;
+        spec.model = static_cast<std::uint16_t>(k);
+        spec.turn = static_cast<std::uint32_t>(k) << 22;
+        (void)sim.world_ref().add_scenery(spec);
+    }
+}
+
 /// Flies `frames` frames of random orders in a wide fight of `species` with `numbers`.
 flown fly_random(const fight_world& numbers, const enemy_species& species, std::uint64_t seed,
                  int frames, int objects = 64, int away = 0) {
@@ -209,6 +223,7 @@ flown fly_random(const fight_world& numbers, const enemy_species& species, std::
     env.shape.objects = objects;
     wide_fight sim(env, numbers);
     sim.begin(toys::practice_setup(), &species);
+    place_scenery(sim, numbers);
     orders g{seed};
     flown out;
     for (int f = 0; f < frames; ++f) {
@@ -234,6 +249,7 @@ flown fly_hard(const fight_world& numbers, int frames, int player_speed = 12800,
     const toys::wide_crowd species(crowd);
     wide_fight sim(env, numbers);
     sim.begin(toys::practice_setup(), &species);
+    place_scenery(sim, numbers);
     sim.set_speed(0, player_speed);
     sim.set_top_speed(0, player_speed);
     flown out;
@@ -267,7 +283,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 41u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 42u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -314,7 +330,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 84u);
+    ASSERT_EQ(files.size(), 86u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));
@@ -331,7 +347,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
         EXPECT_EQ(hard.broken, "") << name;
         EXPECT_EQ(hard.hashes, fly_hard(*given, 100).hashes) << name;
     }
-    // (No hang: 84 files of 5 short fights.)
+    // (No hang: 86 files of 5 short fights.)
     EXPECT_LT(seconds_since(start), 600.0);
 }
 

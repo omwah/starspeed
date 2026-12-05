@@ -20,7 +20,7 @@ struct bump_record {
     std::int32_t frames = -1;  ///< frames since it happened (-1: none yet)
 };
 
-/// A thing in space: a ship, a shot, a craft, wreckage or a part riding on a ship.
+/// A thing in space: a ship, a shot, a craft, wreckage, a part riding on a ship, or scenery.
 ///
 /// Places are in fine units (1/256 of a unit; the flat world counts whole units). A body's speed
 /// is in the fight's speed units along its nose; its `drift` is a velocity of its own in fine
@@ -53,7 +53,11 @@ struct body {
     std::int32_t damage_taken = 0, damage_dealt = 0, hull = 0;
     std::int32_t mass = 0;     ///< mass units, 1 to 65535; 0: from the hull
     std::int32_t target = -1;  ///< index of what it is after
-    std::uint8_t category = 0; ///< 0 free; 1 shots; 2 missiles; 3 craft; 5 ships; 7 parts
+    /// 0 free; 1 shots; 2 missiles; 3 craft; 5 ships; 7 parts; 8 scenery
+    /// (`wide_world::add_scenery`: `model` is the mesh drawn, `radius` its size and the keep-out
+    /// sphere's in whole units, `kind` 1 if it is solid, `spin.z` its turn about its own up in a
+    /// frame; it never moves)
+    std::uint8_t category = 0;
     std::uint8_t owner = 0;    ///< which side (1 the player's); bit 7: being destroyed
     std::uint8_t flag_36 = 0, mode = 0, light = 0, flash = 0, weapons = 0, kind = 0;
     std::int8_t launch_type = -1; ///< for a craft the player launched: which kind
