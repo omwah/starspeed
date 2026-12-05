@@ -88,10 +88,11 @@ struct pacing_game {
     };
 
     /// Flies `species` at `level` for `seconds` against a tug that does nothing, counting what each
-    /// ship of the fleet does (a bolt is counted at the frame its ship's cooldown is set).
-    passive_record sit(int species, int level, int seconds) {
+    /// ship of the fleet does (a bolt is counted at the frame its ship's cooldown is set), from the
+    /// game's generator seeded with `seed`.
+    passive_record sit(int species, int level, int seconds, std::uint32_t seed = 1) {
         mend();
-        run.host->random().seed(1);
+        run.host->random().seed(seed);
         auto screen = run.game->make_combat(species, level, false);
         auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
         passive_record out;
@@ -370,6 +371,38 @@ TEST(long_ebb_pacing, the_hammer_charges_again_and_holds_off_for_a_few_seconds_a
     EXPECT_GE(r.hold_offs, 2);
     EXPECT_LE(r.hold_offs, 12);
     EXPECT_LE(r.mode_changes, 24);
+}
+
+TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_hold_seeds");
+    ASSERT_TRUE(game.begin());
+    // The test above flies one seed, and what a hammer does with its first charge depends on where
+    // its first bolts go (the fight is chaotic: it fires 3 bolts or 27 before its first hold, by
+    // seed). The same two minutes over seeds 1 to 8, printed with EBB_PACING_REPORT=1, and only
+    // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,
+    // six or more bolts in all, holds off a handful of times and does not flip its mode every
+    // frame.
+    const bool report = std::getenv("EBB_PACING_REPORT") != nullptr;
+    for (std::uint32_t seed = 1; seed <= 8; ++seed) {
+        const auto r = game.sit(3, 1, 120, seed);
+        ASSERT_FALSE(r.bolts.empty()) << "seed " << seed;
+        const int total = std::accumulate(r.bolts.begin(), r.bolts.end(), 0);
+        if (report) {
+            std::string bolts;
+            for (const int b : r.bolts)
+                bolts += " " + std::to_string(b);
+            std::fprintf(stderr,
+                         "HAMMER seed %u: bolts per ship [%s ] (first %d, all %d), hold-offs %d, "
+                         "mode changes %d\n",
+                         seed, bolts.c_str(), r.bolts.front(), total, r.hold_offs, r.mode_changes);
+        }
+        EXPECT_GE(r.bolts.front(), 3) << "seed " << seed;
+        EXPECT_GE(total, 6) << "seed " << seed;
+        EXPECT_GE(r.hold_offs, 2) << "seed " << seed;
+        EXPECT_LE(r.hold_offs, 12) << "seed " << seed;
+        EXPECT_LE(r.mode_changes, 24) << "seed " << seed;
+    }
 }
 
 TEST(long_ebb_pacing, a_skiffs_pass_shows_in_its_bank_and_no_ship_banks_past_sixty_degrees) {
