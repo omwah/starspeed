@@ -114,8 +114,10 @@ throttle meets it and every bump sends the two apart, and no frame leaves two hu
 bolt across the tug's nose or stern, 480 units from its middle, hits it.
 
 The hammer's own speed is 280 (25 metres a second). A thrusting hammer that meets the still tug at that speed closes at 280
-(25.5 m/s) and the ram costs 58 points; against a tug at its top speed of 60 flying at it, at 340 (31 m/s), 85: one and a
-half and two parts (40 each). The owner chose this on 2026-12-04: `damage_ref_speed` was 740, at which the same two rams cost
+(25.5 m/s) and the ram costs 58 points; against a tug at its top speed of 72 (three working cells of 24 each; it was 60, with 20 a
+cell, until the owner raised it on 2026-12-04) flying at it, at 352 (32 m/s), 91: one and a half and two and a half parts (40
+each). The tug's top speed is 24 a working cell (0, 24, 48, 72 and 96); a hammer's ram at the closing speed of each costs 58, 68, 79, 91
+and 104 points (the cap is 120). The owner chose this on 2026-12-04: `damage_ref_speed` was 740, at which the same two rams cost
 11 and 17, a shove and a fright; at 330 a ram is a wound that matters. The shake of a bump goes with the closing speed over
 twice `damage_ref_speed`, so with 330 `shake_most` was brought down from 52 to 26 to keep a hammer's ram at about 1.4
 percent of the layout's width (13 pixels of 960; 1.6 percent against a tug flying at it), and `heavy_impulse` is left

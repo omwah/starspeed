@@ -913,16 +913,16 @@ TEST(
     EXPECT_NEAR(rams[0].closing, 280, 10);
     EXPECT_NEAR(rams[1].closing, 280 + tug_top, 10);
     // What it costs goes with the square of the closing speed: 80 * (280 / 330)^2 is 57.6 points
-    // against a still tug, and 80 * (340 / 330)^2 is 84.9 against one that flies at it: one and a
-    // half to two parts (40 points each), under the 120 of the coasting charge. The tug's own
-    // shields are left out of both.
+    // against a still tug, and 80 * (352 / 330)^2 is 91.0 against one that flies at it at its
+    // top speed of 72: one and a half to two and a half parts (40 points each), under the 120 of
+    // the coasting charge. The tug's own shields are left out of both.
     EXPECT_GE(rams[0].cost, 55);
     EXPECT_LE(rams[0].cost, 60);
-    EXPECT_GE(rams[1].cost, 82);
-    EXPECT_LE(rams[1].cost, 88);
+    EXPECT_GE(rams[1].cost, 90);
+    EXPECT_LE(rams[1].cost, 95);
     // The ram is heavy (the heavy sound, and the sparks that go with it) and shakes the picture
-    // clearly: the strength is the closing speed over twice 330 (108 and 131 of 255), which with
-    // shake_least 4 and shake_most 26 is 13.3 and 15.3 pixels, 1.4 and 1.6 percent of the 960
+    // clearly: the strength is the closing speed over twice 330 (108 and 136 of 255), which with
+    // shake_least 4 and shake_most 26 is 13.3 and 15.7 pixels, 1.4 and 1.6 percent of the 960
     // pixels of the layout's width (between 1.2 and 2 percent), announced so that the screen
     // shakes.
     const auto layout_width = 960;
@@ -1020,7 +1020,7 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         int tug_bumps = 0, worst_after_bump = -(1 << 30);
         std::int64_t bumps = 0;
         const auto watch = screen->watch();
-        fly_cockpit(*game.walk, screen, f.species, f.level, 3, [&](int) {
+        const auto flown = fly_cockpit(*game.walk, screen, f.species, f.level, 3, [&](int) {
             if (watch.expired())
                 return;
             const auto& world = wide_world_of(*screen);
@@ -1039,9 +1039,10 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         if (std::getenv("EBB_FEEL_REPORT"))
             std::fprintf(stderr,
                          "%s: %lld bumps, the tug's %d, deepest %.1f units, closing after a bump "
-                         "at most %d\n",
+                         "at most %d; %s in %.1f s, closest %d\n",
                          f.name, static_cast<long long>(bumps), tug_bumps, deepest,
-                         worst_after_bump);
+                         worst_after_bump, flown.won ? "won" : "not won", flown.seconds(),
+                         flown.closest);
         if (f.meets_the_tug) {
             EXPECT_GT(bumps, 0) << f.name << ": hulls met";
             EXPECT_GT(tug_bumps, 0) << f.name << ": the tug ran into the fleet";

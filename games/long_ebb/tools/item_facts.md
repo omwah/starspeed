@@ -40,7 +40,7 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 | `lance_lens` | Lance lens | each working lens adds 30 to the lance's damage, over a base of 90 | the lance still fires, for 90 only (with two lenses, 150) | Orrow 7 | Vellid 2, Orrow 6, Sesh 3 |
 | `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
-| `cell_stack` | Cell stack | each working stack gives 20 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
+| `cell_stack` | Cell stack | each working stack gives 24 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
 | `star_compass` | Star compass | the rules give it no job in the flying or the fight, but the cockpit's compass dial reads it: while one is fitted and working, the dial points at the system chosen on the chart (its bearing and elevation, and its name on a plate); with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the compass dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
 | `range_eye` | Range eye | the same as the compass: no rule reads it | nothing the rules can show | nobody | Vellid 6, Orrow 1, Sesh 2 |
 

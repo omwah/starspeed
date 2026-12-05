@@ -159,7 +159,7 @@ TEST(long_ebb_rules,
     EXPECT_EQ(ship.drive_working(), 3);
     EXPECT_EQ(ship.main_gun_delay(), 60 - 3 * 12);
     EXPECT_EQ(ship.main_gun_damage(), 90 + 2 * 30);
-    EXPECT_EQ(ship.power_capacity(), 3 * 20);
+    EXPECT_EQ(ship.power_capacity(), 3 * 24);
     EXPECT_EQ(ship.shield_front(), 4);
     EXPECT_EQ(ship.shield_back(), 4);
     EXPECT_EQ(ship.fuel_for(60), std::optional<int>(40));

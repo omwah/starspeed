@@ -379,7 +379,7 @@ TEST(long_ebb_cockpit, each_bar_is_as_long_as_the_tugs_reading_of_it) {
     EXPECT_EQ(declared.spares[hornet], 1);
     const auto first = lengths();
     EXPECT_EQ(first,
-              (std::vector<int>{expected(0, 60), expected(1, 3), expected(2, 4), expected(3, 4),
+              (std::vector<int>{expected(0, 72), expected(1, 3), expected(2, 4), expected(3, 4),
                                 expected(4, 6), expected(5, 4), expected(6, 1), expected(7, 1)}));
     // A cell is lost: the power bar shortens. A fore screen is lost: the fore bar halves while the
     // aft one stays.
@@ -387,7 +387,7 @@ TEST(long_ebb_cockpit, each_bar_is_as_long_as_the_tugs_reading_of_it) {
     declared.bays[2][0].part = -1;
     declared.refresh();
     auto after = lengths();
-    EXPECT_EQ(after[0], expected(0, 40));
+    EXPECT_EQ(after[0], expected(0, 48));
     EXPECT_LT(after[0], first[0]);
     EXPECT_EQ(after[2], expected(2, 2));
     EXPECT_LT(after[2], first[2]);
@@ -796,19 +796,20 @@ TEST(long_ebb_cockpit, the_lances_meter_drains_in_proportion_whatever_the_guns_d
 TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     const composed_panel p;
-    // Four cells give the tug 80 (20 each): the slider's column ends at that, as its power bar
+    // Four cells give the tug 96 (24 each): the slider's column ends at that, as its power bar
     // does.
-    ASSERT_EQ(p.layout.slider.full, 80);
+    ASSERT_EQ(p.layout.slider.full, 96);
     EXPECT_EQ(p.layout.slider.full, p.layout.bars.at(0).full);
-    auto top = p.compose({.speed = 80});
-    auto half = p.compose({.speed = 40});
+    auto top = p.compose({.speed = 96});
+    auto half = p.compose({.speed = 48});
     auto stopped = p.compose({.speed = 0});
     EXPECT_EQ(p.slider_row(top), p.layout.slider.top);
     EXPECT_EQ(p.slider_row(half), p.layout.slider.top + p.layout.slider.travel / 2);
     EXPECT_EQ(p.slider_row(stopped), p.layout.slider.top + p.layout.slider.travel);
 }
 
-TEST(long_ebb_cockpit, the_tugs_top_speed_is_twenty_for_each_working_cell_and_the_slider_shows_it) {
+TEST(long_ebb_cockpit,
+     the_tugs_top_speed_is_twenty_four_for_each_working_cell_and_the_slider_shows_it) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_top_speed");
     ASSERT_TRUE(game.begin());
@@ -816,17 +817,17 @@ TEST(long_ebb_cockpit, the_tugs_top_speed_is_twenty_for_each_working_cell_and_th
     ASSERT_NE(screen, nullptr);
     auto& declared = *cockpit_game::tug(*screen).declared();
     // Three cells of the four, as the game gives the tug.
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 60);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 72);
     // The fourth cell, fitted and working, takes the top speed to what the slider's column ends at.
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 80);
-    // A cell lost: 20 the less.
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 96);
+    // A cell lost: 24 the less.
     declared.bays[3][0].part = -1;
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 60);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 72);
 }
 
 TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitted_and_working) {
@@ -963,7 +964,7 @@ TEST(long_ebb_cockpit,
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    ASSERT_EQ(speed.full, 80);
+    ASSERT_EQ(speed.full, 96);
     ASSERT_EQ(integrity.full, 28);
     // (The cells first, then the drive: a tug with half its parts working still flies.)
     const auto every_socket = [&](auto&& change) {
@@ -980,7 +981,7 @@ TEST(long_ebb_cockpit,
         const char* name;
         int speed, working;
     };
-    for (const auto& s : {stage{"empty", 0, 0}, stage{"half", 43, 14}, stage{"full", 80, 28}}) {
+    for (const auto& s : {stage{"empty", 0, 0}, stage{"half", 54, 14}, stage{"full", 96, 28}}) {
         // Every socket is fitted with a part of its bay; the first `working` of them work.
         int count = 0;
         every_socket([&](auto& socket, auto&) { socket.working = count++ < s.working; });
@@ -994,7 +995,7 @@ TEST(long_ebb_cockpit,
         ASSERT_TRUE(p.unshaken(picture)) << s.name;
         const int flown = screen->instruments().speed;
         EXPECT_LE(flown, s.speed) << s.name;
-        EXPECT_GE(flown, s.speed - 3) << s.name;
+        EXPECT_GE(flown, s.speed - 5) << s.name;
         const int speed_needle =
             (std::clamp(flown, 0, speed.full) * 46 + speed.full) / (2 * speed.full);
         const int parts_needle = (s.working * 46 + integrity.full) / (2 * integrity.full);

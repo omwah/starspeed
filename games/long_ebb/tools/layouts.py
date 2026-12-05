@@ -459,10 +459,10 @@ PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
 BAR_BACK, BAR_FRAME = 2, 8
 
 
-# The tug's best engines: 20 points of power for each of the four cells of its power bay (long_ebb_rules.h's
+# The tug's best engines: 24 points of power for each of the four cells of its power bay (long_ebb_rules.h's
 # power_per_cell), which is its top speed, and so the speed at which the slider stands at the top of its column; and
 # the delay of its lance with no emitter working (gun_delay), the wait that darkens the whole of its meter.
-FULL_POWER = 20 * 4
+FULL_POWER = 24 * 4
 FULL_GUN_WAIT = 60
 
 

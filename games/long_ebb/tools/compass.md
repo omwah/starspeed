@@ -171,7 +171,7 @@ A compass in a flat original fight reads nothing: only the wide world has the wh
   - the faces in row 3: `face_speed` at `[0, 108]`, with a red zone over the last tenth of the sweep and two chevrons
     under the hub, and `face_integrity` at `[36, 108]`, with a red zone over the first fifth (few parts left working),
     a green one over the last fifth and a bolted plate under the hub. Both dials turn the one run of needles;
-  - the speed dial reads the tug's speed against 80 (20 a working cell, four cells), the integrity dial the number of
+  - the speed dial reads the tug's speed against 96 (24 a working cell, four cells), the integrity dial the number of
     working fitted parts against 28, the number of sockets of the tug; the needle frame is
     `(reading * 46 + full) / (2 * full)`.
   The two dials sit at `gauge_speed` and `gauge_integrity` in `tools/places.py` (36 x 36 each), in round seats of the

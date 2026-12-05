@@ -142,7 +142,7 @@
   ],
   "max_y": 500,
   "travel": 100,
-  "full": 80
+  "full": 96
  },
  "fuel": {
   "x": 60,
@@ -174,7 +174,7 @@
    },
    "grows": "up",
    "source": "power",
-   "full": 80,
+   "full": 96,
    "colour": 173,
    "back": 2,
    "frame": 8
@@ -381,7 +381,7 @@
     108
    ],
    "source": "speed",
-   "full": 80
+   "full": 96
   },
   {
    "kind": "gauge",
