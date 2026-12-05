@@ -360,3 +360,71 @@ TEST(wide_impulse, an_impulse_on_a_body_is_a_change_of_velocity_and_the_moment_o
         EXPECT_EQ(std::abs(c.dspin.z), 1000);
     }
 }
+
+TEST(wide_impulse, a_launched_craft_has_one_mass_for_its_recoil_its_bump_and_its_blast) {
+    auto n = base_numbers();
+    n.missile_mass = 12000; // 12 mass units
+    n.recoil_fraction = 1000;
+    n.player_mass = 512;
+    n.blast_impulse = 2000;
+    n.blast_radius = 1000;
+    // Type 0 is the armed free missile (a hull of 1), type 1 the armed homing one, type 2 the
+    // craft that does no damage by itself (a hull of the craft's radius): each weighs the pack's
+    // 12 whatever its hull.
+    for (const int type : {0, 1, 2}) {
+        arena a(n);
+        a.at(0).at = {0, 0, 0};
+        const int m = a.w.launch_missile(type, -1);
+        ASSERT_GE(m, 2) << type;
+        EXPECT_EQ(a.w.mass_of(m), 12) << type;
+        // Recoil: the ship's momentum is the craft's, the other way, to the ship's rounding.
+        const auto v = a.w.velocity_of(a.at(m));
+        EXPECT_NEAR(static_cast<double>(a.at(0).drift.y) * 512.0, -static_cast<double>(v.y) * 12.0,
+                    512.0)
+            << type;
+        // Blast: it pushes by the same mass at the middle (12 units at 2 speed units, halved at
+        // half the radius), on a light ship in reach.
+        const auto where = a.at(m).at;
+        const int ship = a.ship(1, 10, {where.x + 500 * 256, where.y, where.z});
+        a.w.explode(m);
+        EXPECT_NEAR(static_cast<double>(a.at(ship).drift.x) * 10.0, 12.0 * 2 * fps * 0.5, 10.0)
+            << type;
+    }
+    // Without the pack's mass the craft weighs what its hull does, as it did.
+    auto bare = n;
+    bare.missile_mass = 0, bare.recoil_fraction = 0;
+    arena b(bare);
+    const int m = b.w.launch_missile(2, -1);
+    ASSERT_GE(m, 2);
+    EXPECT_EQ(b.w.mass_of(m), b.at(m).hull);
+}
+
+TEST(wide_impulse, a_craft_that_bumps_a_ship_keeps_the_momentum_it_was_launched_with) {
+    // The launched craft (the hornet's kind, a hull and a mass of its own) flies into a still
+    // ship and the two bump: the momentum of the pair is the same before and after, the craft's
+    // counted at the mass the launch gave it.
+    auto n = base_numbers();
+    n.missile_mass = 12000;
+    n.recoil_fraction = 1000;
+    n.player_mass = 512;
+    for (const int type : {2}) {
+        arena a(n);
+        a.at(0).at = {0, 0, 0};
+        const int m = a.w.launch_missile(type, -1);
+        ASSERT_GE(m, 2);
+        auto& c = a.at(m);
+        c.grace = 0;
+        c.speed = 0;
+        c.top_speed = 0;
+        const int ship = a.ship(1, 1700, {20000 * 256, 20000 * 256, 0});
+        c.at = c.previous = {20000 * 256, 20000 * 256 - 90 * 256, 0};
+        c.drift = {0, 150 * fps, 0};
+        const auto before = momentum(a, m, 1, a.w.mass_of(m)) + momentum(a, ship, 1, 1700);
+        for (int f = 0; f < 6; ++f)
+            a.frame();
+        const auto after = momentum(a, m, 1, a.w.mass_of(m)) + momentum(a, ship, 1, 1700);
+        EXPECT_GT(a.at(ship).drift.y, 0) << "the ship was struck (type " << type << ")";
+        EXPECT_NEAR(static_cast<double>(after), static_cast<double>(before), 1700.0 + 12.0) << type;
+    }
+}
+

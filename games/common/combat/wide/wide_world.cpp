@@ -1759,6 +1759,12 @@ int wide_world::launch_missile(int type, int target) {
         m.model = 2;
         m.hull = env_.numbers.armed_missile_hull;
     }
+    // (With `missile_mass` the launched body weighs that: one mass for the recoil that launched it,
+    // for what it does on a bump and for what a blast does to it, so that momentum is kept through
+    // all three.)
+    if (numbers_.missile_mass > 0)
+        m.mass =
+            static_cast<i32>(std::clamp<i64>((i64{numbers_.missile_mass} + 500) / 1000, 1, 65535));
     if (numbers_.shots_inherit_velocity != 0)
         m.drift = velocity_of(p);
     if (ws.eject_frames[t] > 0) {

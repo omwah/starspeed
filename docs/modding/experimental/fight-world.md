@@ -84,7 +84,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
-| `missile_mass` | the same for a missile a ship launches (its strike and its recoil; a pod or a probe is put out, not fired, and gives no kick). 0: none | 0 to 1000000 | 0 |
+| `missile_mass` | the same for a missile a ship launches (its strike and its recoil), and the mass the launched body has from then on, in whole units (rounded, at least 1): its recoil, a bump and a blast of its own all use that one mass, so momentum is kept through them. A pod or a probe is put out, not fired: it gives no recoil, its strike gives nothing and it has its own mass as it was. 0: none | 0 to 1000000 | 0 |
 | `recoil_fraction` | per mille of the momentum of what a ship fires or launches that the ship takes back, the other way. Needs `bolt_mass` or `missile_mass`. 0: none | 0 to 1000 | 0 |
 | `blast_impulse` | a destroyed body pushes the bodies near it away: at its middle its mass times this many thousandths of a speed unit. Needs `blast_radius`. 0: none | 0 to 100000 | 0 |
 | `blast_radius` | the reach of that push, in whole units | 0 to 32767 | 0 |
@@ -512,7 +512,7 @@ the other way, at the muzzle. A barrel off the ship's centre line turns the ship
 `recoil_fraction` 1000 the momentum of ship and shot together is kept.
 
 With `blast_impulse` and `blast_radius` above 0 a body that is destroyed (a ship, or a missile that bursts) pushes the
-ships, craft and the player's ship within `blast_radius` units of it away. At its middle the impulse is the destroyed
+ships, craft and the player's ship within `blast_radius` units of it away (a launched missile weighs its `missile_mass`; pods and probes are exempt from the recoil and the strike: they weigh what a body of their hull does). At its middle the impulse is the destroyed
 body's mass times `blast_impulse` thousandths of a speed unit; it falls in proportion to the distance to nothing at the
 radius. It acts at the middle of the nearest box of the body that is pushed, away from the blast, so a blast beside a
 ship turns it too. Parts, shots and scenery are not pushed.

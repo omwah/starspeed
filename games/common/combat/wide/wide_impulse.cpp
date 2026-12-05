@@ -56,10 +56,13 @@ void wide_world::push_body(int index, const vec& point, const vec64& impulse) {
     b.spin = {spun(b.spin.x, e.dspin.x), spun(b.spin.y, e.dspin.y), spun(b.spin.z, e.dspin.z)};
 }
 
-/// The mass of a shot (a bolt) or of a launched missile in the pack's thousandths of a mass unit
-/// (0: it has none).
+/// The mass of a shot (a bolt) or of a launched craft in the pack's thousandths of a mass unit (0:
+/// it has none). A craft weighs what the launch gave its body (`missile_mass`, whole units), the
+/// mass a bump and a blast use too.
 std::int64_t wide_world::shot_mass_milli(const body& shot) const {
-    return shot.category == 1 ? numbers_.bolt_mass : numbers_.missile_mass;
+    if (shot.category == 1)
+        return numbers_.bolt_mass;
+    return shot.mass > 0 ? static_cast<std::int64_t>(shot.mass) * milli : numbers_.missile_mass;
 }
 
 /// The shot at `shot` has struck the body `target` at the place `from` + (`to` - `from`) * `t` /
