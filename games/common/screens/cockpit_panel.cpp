@@ -89,7 +89,12 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
                                .gun_delay = readings.gun_delay},
                               assets_.light_colours);
     if (assets_.layout.bar_count > 0 && readings.model)
-        compositor_.draw_bars(bar_readings(assets_.layout, *readings.model, readings.fuel));
+        compositor_.draw_bars(
+            bar_readings(assets_.layout, *readings.model, readings.fuel, readings.speed));
+    if (assets_.layout.dial_count > 0)
+        compositor_.draw_dials(assets_.dial_sheets,
+                               dial_states(assets_.layout, readings.model, readings.fuel,
+                                           readings.speed, readings.compass));
     return compositor_.picture();
 }
 

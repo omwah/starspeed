@@ -198,6 +198,68 @@ void cockpit_compositor::draw_bars(std::span<const int> readings) {
     }
 }
 
+namespace {
+/// `a` divided by `b` (more than 0), rounded down also below zero.
+int floor_divide(int a, int b) {
+    return a / b - ((a % b != 0) && (a < 0));
+}
+} // namespace
+
+void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const content::image>> sheets,
+                                    std::span<const dial_state> states) {
+    for (int i = 0; i < layout_.dial_count && i < static_cast<int>(cockpit_dial::most); ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        if (k >= sheets.size() || k >= states.size() || !sheets[k])
+            continue;
+        const auto& d = layout_.dials[k];
+        const auto& sheet = *sheets[k];
+        const auto& s = states[k];
+        const auto frame = [&](const cockpit_point& cut, int step_x = 0, int step_y = 0) {
+            put(sheet, cut.x + step_x, cut.y + step_y, d.frame_w, d.frame_h, d.at.x, d.at.y,
+                height_ - 1);
+        };
+        const auto needle = [&](int number) {
+            const int n = std::clamp(number, 0, d.needles - 1);
+            frame(d.needle_cut, (n % d.needle_columns) * d.frame_w,
+                  (n / d.needle_columns) * d.frame_h);
+        };
+        if (d.what == cockpit_dial::kind::gauge) {
+            frame(d.face);
+            const int reading = std::clamp(s.reading, 0, d.full);
+            needle((reading * (d.needles - 1) * 2 + d.full) / (2 * d.full));
+            continue;
+        }
+        const auto plate = [&](bool lit) {
+            if (d.plate.has)
+                put(sheet, lit ? d.plate.cut.x : d.plate.cut_dim.x,
+                    lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at.x,
+                    d.plate.at.y, height_ - 1);
+        };
+        if (!s.fitted) {
+            frame(d.socket.value_or(d.face_dim.value_or(d.face)));
+            plate(false);
+        } else if (!s.chosen) {
+            frame(d.face_dim.value_or(d.face));
+            frame(d.stowed.value_or(d.face_dim.value_or(d.face)));
+            plate(false);
+        } else {
+            frame(d.face);
+            if (d.elevations > 0) {
+                const int half = d.elevations / 2;
+                const int place = half + std::clamp(floor_divide(s.elevation + d.elevation_step / 2,
+                                                                 d.elevation_step),
+                                                    -half, half);
+                frame(d.elevation_cut, place * d.frame_w);
+            }
+            const int unit = std::max(1, 65536 / d.needles);
+            needle(((s.bearing & 0xFFFF) + unit / 2) / unit % d.needles);
+            if (s.in_sight && d.pip)
+                frame(*d.pip);
+            plate(true);
+        }
+    }
+}
+
 void cockpit_compositor::streaking_stars(const flight::starfield& stars, int left, int top,
                                          int width, int height, int percent) {
     // (The middle of the view is one column and row short of the window's.)
@@ -360,7 +422,7 @@ void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel
         std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     fill(0, 0, width(), view_h, 0);
     // The radar's field is clear for the marks.
-    fill(m.radar_x, m.radar_y, layout_.radar.w, layout_.radar.h, 0);
+    fill(m.radar_x, m.radar_y, radar_drawing_w(layout_), radar_drawing_h(layout_), 0);
 }
 
 void cockpit_compositor::missile_gauges(const content::image& picture,

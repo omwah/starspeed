@@ -29,4 +29,15 @@ screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t d
 screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int32_t dy,
                                 std::int32_t dz, int centre_x, int centre_y, int focal = 256);
 
+/// A point seen from the camera, in the camera's own axes and the units of the point.
+struct camera_point {
+    std::int64_t right = 0, up = 0, ahead = 0;
+};
+
+/// The point (dx, dy, dz) (the game's axes, dz up) turned by `camera` into the camera's own: the
+/// first three sums of `project_point_wide`, whole and before any division, with the camera's
+/// Q15 entries doubled out (so a point at distance d comes out about 2^16 times as long as d for
+/// the sums to keep their last bits: only the proportions between the three are used).
+camera_point camera_vector(const matrix& camera, std::int32_t dx, std::int32_t dy, std::int32_t dz);
+
 } // namespace starspeed::games::flight

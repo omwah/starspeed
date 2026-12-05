@@ -720,6 +720,17 @@ public:
         /// size. Null: none.
         std::shared_ptr<const content::image> scenery;
         int scenery_radius = 0, scenery_dx = 0, scenery_dy = 0;
+        /// The sheet of each of the layout's dials (see `cockpit_dial`), in their order.
+        std::vector<std::shared_ptr<const content::image>> dial_sheets;
+        /// The place the compass points at: asked every frame, null or empty when none is chosen.
+        /// Its direction is in the world's axes (x across, y ahead, z up; only the direction
+        /// counts) and is the one a far-off body at that place is drawn in; its name goes on the
+        /// compass's plate.
+        struct destination_place {
+            std::array<int, 3> direction{0, 1, 0};
+            std::string name;
+        };
+        std::function<std::optional<destination_place>()> destination;
         /// How the body is placed and seen when a pack asks for more than the fixed disc. Each part
         /// is off by default (and the disc is then as it always was).
         struct scenery_placing {
@@ -863,6 +874,8 @@ public:
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
     instrument_readings instruments() const;
+    /// What the compass dial reads now (no place chosen: not `chosen`).
+    compass_reading compass_reading_now() const;
     /// Lets another see this cockpit for as long as it exists.
     std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
@@ -987,7 +1000,7 @@ private:
     };
     impact_shake impact_shake_;
     int scrape_gap_ = 0; ///< frames until a scrape may sound again
-    void draw_radar(render::renderer& r, int eye, int x0, int y0);
+    void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit);
     void refresh_lights();
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the
     /// presentation draws meshes; `fresh` empties it, otherwise what was drawn on it is kept.

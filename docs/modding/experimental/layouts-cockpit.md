@@ -77,6 +77,59 @@ works as the original games' does.
   of its column. Left out (0) it is 64, where the original games' best engines take it; a ship that can go faster, or
   never as fast, says its own, so that its fastest speed fills the column.
 
+## Larger screens
+
+The radar and the target's display are 100 x 75 units in the original games. Two optional keys let a pack give them
+more room.
+
+- `radar.field` (`"radar": {"x": 560, "y": 398, "w": 200, "h": 120, "field": [100, 75]}`): the size the radar is drawn
+  at, each way from 1 to 4096 (the default is the rectangle's own size, which draws it as it is). The radar's rings and
+  marks are drawn at that size and put on the rectangle scaled: each mark of the drawing is the block of pixels it
+  covers (the blocks tile the rectangle, so a mark is a block two units across in a field twice as wide), and a line
+  runs between the middles of the blocks of its two ends. The range, the rings' shapes and the marks stay the
+  drawing's. The missile's panel always has the drawing's own size (`missile.radar` is where its drawing starts, so
+  that place and the drawing's size must lie inside the space).
+- `display.focal` (`"display": {"x": 200, "y": 398, "w": 200, "h": 120, "focal": 410}`): how far the display's picture
+  plane is from its eye, 64 to 4096, in the display's units (default 256). The target is drawn from the same slant;
+  a longer focal draws it larger, so a display 1.6 times the size wants 1.6 times 256.
+
+## Dials
+
+`dials` (at most 4) are instruments that show one reading with a needle, drawn from frames of a picture of the pack.
+Every dial has a `picture` (the plain name of one of the pack's pictures), a `frame` size (default 64 x 64), its
+`at` (where the first frame's top left corner is laid), the `needles` (`count` of them, `columns` to a row, from
+`cut`, in the order of their numbers) and its `face` (where the lit dial is cut from). A dial's frames are laid one
+over another, so the pictures use colour 0 for what lets the one below show.
+
+- A `gauge` (`"kind": "gauge"`) lays its face and the needle frame its reading gives: `source` is what it reads
+  (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, and also `speed`, the ship's speed
+  now, and `integrity`, how many of the ship's fitted parts work; not item) and `full` the reading at which the needle
+  is at its last frame. The frame is `(reading * (count - 1) * 2 + full) / (2 * full)` with the reading kept from 0 to
+  `full`.
+- A `compass` (`"kind": "compass"`) points at the system chosen on the chart, in a game that has bodies of its own
+  to show (a far-off body in a direction of the world, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
+  it lays depends on three states:
+  - Its `item` (the id of an item of the game; left out, always) is not fitted and working in the ship: its `socket`
+    (an empty seat; the dim face where there is none) and nothing else.
+  - The item works and no place is chosen (or the chosen one is the system the ship is at): `face_dim`, then
+    `stowed`, the needle at rest.
+  - A place is chosen: the `face`, the bead (`elevations`: an odd `count` of frames from `cut` along the sheet,
+    one for each `step` angle units, the middle one level), the needle, and the `pip` (the lamp) when the place is
+    in the sight.
+
+  The place's direction in the world is the one its far-off body is drawn in, turned into the ship's own axes by
+  the camera the view uses. The `bearing` is the angle round from the nose, in 65536ths of a turn, positive to the
+  right; the `elevation` the angle above the nose's level plane. The needle is frame `((bearing + step / 2) / step)
+  mod count`, with `step = 65536 / count` (1024 for 64 needles); the bead is place `count / 2 + clamp(floor((elevation
+  + step / 2) / step), -count / 2, count / 2)`. The place is in the sight when both lie within 512.
+  An optional `plate` lays a plate (`at`, `size`, its two frames `cut` and `cut_dim`) under the compass: lit, with the
+  place's name, when a place is chosen; dim, with `idle` (or nothing), when the part works and none is; dim and
+  empty when it does not work. `text` is where the words start inside the plate, `colour` and `dim_colour` the
+  colours of the lit and the dim words.
+
+A dial's `item` must be an item of the game (a pack with a ship is checked against its items). A cockpit with no
+`dials` is drawn as before.
+
 ## What is checked
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file
@@ -145,7 +198,8 @@ draws the field as the original games do.
   entries that blink, which must differ; `missiles_per_row` (5 in the original games, at most 16) is how many missiles
   stand in a row of the crosses, which must then be four units wide for each. The two rows hold twice that many; more
   missiles than they hold light nothing beside them.
-- The radar's rings and marks are the original's at their size: a field larger than 100 x 75 has them in its middle.
+- The radar's rings and marks are the original's at their size: a field larger than that size has them in its middle,
+  or scaled to it (`radar.field`, above).
 - The sight, the bracket and the beams keep their shapes; the sight is at the window's middle.
 - The doors' picture is split and slid apart as the original's is (at its columns 154 and 166).
 - Steering by the mouse counts the movement across the space as the original counts it across 320 units, so a turn

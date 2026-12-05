@@ -81,4 +81,18 @@ screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int3
     return out;
 }
 
+camera_point camera_vector(const matrix& camera, std::int32_t dx, std::int32_t dy,
+                           std::int32_t dz) {
+    // (The camera's columns take the point as (dx, dz, dy), as `project_point_wide` has it.)
+    const std::int64_t v[3] = {dx, dz, dy};
+    std::int64_t p[3];
+    for (int c = 0; c < 3; ++c) {
+        std::int64_t sum = 0;
+        for (int r = 0; r < 3; ++r)
+            sum += v[r] * camera[static_cast<std::size_t>(3 * r + c)] * 2;
+        p[c] = sum;
+    }
+    return {p[0], p[1], p[2]};
+}
+
 } // namespace starspeed::games::flight

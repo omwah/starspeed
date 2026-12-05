@@ -341,6 +341,19 @@ public:
                                                            "]: \"" + id +
                                                            "\" is not an item of the game");
         }
+        // (And so is a compass's item.)
+        for (int i = 0; i < read->dial_count; ++i) {
+            const std::string id(read->dials[static_cast<std::size_t>(i)].item_id());
+            if (id.empty())
+                continue;
+            const bool known = ship_
+                                   ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
+                                   : !table_ || table_->find(id) >= 0;
+            if (!known)
+                return core::fail(core::errc::invalid, path + ": dials[" + std::to_string(i) +
+                                                           "]: \"" + id +
+                                                           "\" is not an item of the game");
+        }
         cockpit_layout_ = *read;
         return {};
     }

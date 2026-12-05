@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -79,6 +80,23 @@ public:
     /// `layout().bar_count`; a missing one reads nothing) says: its back colour and frame, then
     /// the part of its length that the reading is of its full one.
     void draw_bars(std::span<const int> readings);
+
+    /// What a dial shows (see `cockpit_dial`): for a compass, whether its part works and a place
+    /// is chosen, where the place lies and whether the nose is on it; for a gauge, its reading.
+    struct dial_state {
+        bool fitted = true, chosen = false, in_sight = false;
+        int bearing = 0, elevation = 0, reading = 0;
+    };
+    /// The layout's dials drawn on the picture (one for each of `layout().dial_count`; a missing
+    /// one is not drawn), each from its own sheet in `sheets` (a missing or small one draws what
+    /// there is of its frames). A compass lays, entry 0 clear: its seat (the frame `socket`, the
+    /// dim face where it has none) when the part is not fitted and working; the dim face and the
+    /// needle at rest when no place is chosen; otherwise the lit face, the bead, the needle that
+    /// is `((bearing + half a frame) / a frame) % needles` frames round and the lamp if the nose
+    /// is on the place. Its plate, where it has one, is lit when a place is chosen. A gauge lays
+    /// its face and the needle frame that its reading is of its full one, from 0 to the last.
+    void draw_dials(std::span<const std::shared_ptr<const content::image>> sheets,
+                    std::span<const dial_state> states);
 
     /// The stars in `window`, each pushed one as the line of its push; `percent` of the line is
     /// drawn (all of it by default, as the original games do; at 0 each is a point where the push

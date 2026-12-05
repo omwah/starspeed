@@ -75,7 +75,9 @@ enum class bar_source : std::uint8_t {
     drive,        ///< how much of the drive works
     plating,      ///< the ship's own plating
     fuel,         ///< what is in the tank (500 is a full one)
-    item          ///< how many of the ship's spares are of the item named
+    item,         ///< how many of the ship's spares are of the item named
+    speed,        ///< the ship's speed (a bar has no reading of it where nothing says it)
+    integrity     ///< how many of the ship's fitted parts work
 };
 
 /// One bar on the cockpit's panel: a place that fills from one end in step with a reading of the
@@ -96,6 +98,67 @@ struct cockpit_bar {
     /// The item's id.
     std::string_view item_id() const { return std::string_view(item.data()); }
     friend constexpr bool operator==(const cockpit_bar&, const cockpit_bar&) = default;
+};
+
+/// A place in the cockpit's space, or in a picture.
+struct cockpit_point {
+    int x = 0, y = 0;
+    friend constexpr bool operator==(const cockpit_point&, const cockpit_point&) = default;
+};
+
+/// A dial on the cockpit's panel: a face with a needle, drawn from frames cut from one sheet (a
+/// picture of the pack's) and laid at one place, which of them being a whole number worked out
+/// from a reading. Nothing is turned or scaled as it is drawn. Either the compass (the way to a
+/// chosen place, as a needle and a bead for how far above or below the nose it lies) or a gauge
+/// (a reading of the ship, as a needle that sweeps with it).
+struct cockpit_dial {
+    /// The most characters of a sheet's name, and the most dials a layout has.
+    static constexpr std::size_t most_name = 31;
+    static constexpr std::size_t most = 4;
+    enum class kind : std::uint8_t { compass, gauge };
+    kind what = kind::compass;
+    cockpit_point at; ///< where the frames' top left corner is laid
+    std::array<char, most_name + 1>
+        sheet{};                    ///< the name of the pack's picture the frames are cut from
+    int frame_w = 64, frame_h = 64; ///< the size of every frame
+    /// The needle frames: `needles` of them from `needle_cut`, `needle_columns` to a row of the
+    /// sheet, in the order of their numbers.
+    int needles = 64, needle_columns = 16;
+    cockpit_point needle_cut;
+    cockpit_point face;                    ///< the dial lit
+    std::optional<cockpit_point> face_dim; ///< the dial with no reading (compass: no place chosen)
+    std::optional<cockpit_point> stowed;   ///< the needle at rest (compass: no place chosen)
+    std::optional<cockpit_point> pip;      ///< the lamp lit (compass: the place is in the sight)
+    std::optional<cockpit_point> socket;   ///< an empty seat (compass: the part is not fitted)
+    /// The bead, for how far above or below the nose the place lies (compass): `elevations`
+    /// frames from `elevation_cut` along the sheet, one for each `elevation_step` angle units
+    /// (65536 to a turn), the middle one level.
+    int elevations = 0, elevation_step = 1024;
+    cockpit_point elevation_cut;
+    /// The item that must be fitted, and working, for the dial to work (compass): empty is any.
+    std::array<char, cockpit_bar::most_item + 1> item{};
+    /// What a gauge reads: a source as the bars have, and the reading at which the needle is at its
+    /// last frame (a reading of 0 is the first).
+    bar_source source = bar_source::speed;
+    int index = 0, full = 1;
+    /// A plate for words beside a compass: where it is laid, its size, its two frames and where in
+    /// it the words start, and the colours of the words of a place chosen and of none.
+    struct plate_place {
+        bool has = false;
+        cockpit_point at, cut, cut_dim, text;
+        int w = 88, h = 22;
+        std::uint8_t colour = 14, dim_colour = 8;
+        std::array<char, 32> idle{}; ///< the words of a compass that works with no place chosen
+        friend constexpr bool operator==(const plate_place&, const plate_place&) = default;
+    } plate;
+
+    /// The sheet's name.
+    std::string_view sheet_name() const { return std::string_view(sheet.data()); }
+    /// The item's id.
+    std::string_view item_id() const { return std::string_view(item.data()); }
+    /// The plate's idle words.
+    std::string_view idle_words() const { return std::string_view(plate.idle.data()); }
+    friend constexpr bool operator==(const cockpit_dial&, const cockpit_dial&) = default;
 };
 
 /// The layout record of the cockpit and its views.
@@ -144,8 +207,16 @@ struct cockpit_layout {
     std::array<int, 4> blink{13, 16, 17, 18};
     /// The radar's field on the panel (the marks are clipped to it; its middle is the ship's).
     cockpit_rect radar{0xA1, 0x7C, 100, 75};
+    /// The size the radar is drawn at before it is put on the field above (0: the field's own, so
+    /// that it is drawn as it is). A larger field than this is the same drawing scaled: a mark
+    /// becomes a block, and a line is drawn between the blocks its ends are. The missile's panel
+    /// has the drawing's own size, never scaled.
+    int radar_field_w = 0, radar_field_h = 0;
     /// The target's display, where the chosen target turns.
     cockpit_rect display{0x3C, 0x7C, 100, 75};
+    /// How far the display's picture plane is from its eye, in the display's units (256 in the
+    /// original games): a display larger than 100 x 75 shows the target larger with a longer one.
+    int display_focal = 256;
     /// The target's hull bar: the row it is drawn on and its middle, and the part of the row that
     /// is cleared for it (`clear_from` to `clear_to`); its whole length in one colour, what is left
     /// of it in another.
@@ -211,6 +282,9 @@ struct cockpit_layout {
     /// first `bar_count` of them; none in the original games' cockpit.
     std::array<cockpit_bar, cockpit_bar::most> bars{};
     int bar_count = 0;
+    /// Dials on the panel, the first `dial_count` of them; none in the original games' cockpit.
+    std::array<cockpit_dial, cockpit_dial::most> dials{};
+    int dial_count = 0;
     /// The first of the five palette entries of the red glow along the panels.
     int glow_first = 26;
     /// The sight's colour.
@@ -259,6 +333,15 @@ struct cockpit_layout {
 
     friend constexpr bool operator==(const cockpit_layout&, const cockpit_layout&) = default;
 };
+
+/// The size the radar is drawn at: the layout's `radar_field` where it has one, the field's own
+/// size where it has not.
+constexpr int radar_drawing_w(const cockpit_layout& l) {
+    return l.radar_field_w > 0 ? l.radar_field_w : l.radar.w;
+}
+constexpr int radar_drawing_h(const cockpit_layout& l) {
+    return l.radar_field_h > 0 ? l.radar_field_h : l.radar.h;
+}
 
 /// The radar's tables with the ranges the layout gives (none given: `tables` as they are).
 flight::radar::tables with_layout_ranges(const cockpit_layout& layout,

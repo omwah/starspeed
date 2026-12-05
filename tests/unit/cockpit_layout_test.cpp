@@ -1,6 +1,8 @@
 // The cockpit laid out by its record: the reader of a pack's record, every element drawn where a
 // moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
 #include "cockpit_test_assets.h"
+#include "games/common/flight/attitude.h"
+#include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
@@ -208,6 +210,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
     moved.eye = {1, 2, 3};      // (and so is the eye)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
+    moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
     moved.sky.colours.entries = {{200, 201}};
     moved.dust.count = 20, moved.dust.colours.count = 1,
@@ -239,7 +242,10 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
                 for (const auto& [key, v] : value.items())
                     same(v, shape.at("properties").at(key), where + "." + key);
             };
-    same(written, schema, "");
+    // (The dials have a test of their own: a compass and a gauge write different keys.)
+    auto without_dials = schema;
+    without_dials.at("properties").erase("dials");
+    same(written, without_dials, "");
 }
 
 // ---- Every element where the moved record puts it ----
@@ -1277,6 +1283,116 @@ TEST(cockpit_layout,
     }
 }
 
+namespace {
+
+/// The corners of the box that holds every pixel of `r` in `frame` that is not `ground`.
+struct drawn_box {
+    int left = 1 << 20, top = 1 << 20, right = -1, bottom = -1, count = 0;
+};
+drawn_box drawn_in(const content::image& frame, const cockpit_rect& r, std::uint8_t ground) {
+    drawn_box box;
+    for (int y = r.y; y < r.y + r.h; ++y)
+        for (int x = r.x; x < r.x + r.w; ++x)
+            if (pixel(frame, x, y) != ground) {
+                box.left = std::min(box.left, x - r.x), box.right = std::max(box.right, x - r.x);
+                box.top = std::min(box.top, y - r.y), box.bottom = std::max(box.bottom, y - r.y);
+                ++box.count;
+            }
+    return box;
+}
+
+/// The frame a cockpit of `l` shows after a few dozen ticks.
+content::image frame_after_ticks(const cockpit_layout& l) {
+    auto c = cockpit_of(l, 3, 40);
+    render::indexed_renderer r(l.space);
+    return frame_of(*c, r);
+}
+
+} // namespace
+
+TEST(cockpit_layout, a_radar_field_drawn_at_another_size_is_the_same_drawing_scaled_to_the_field) {
+    // The radar drawn at 100 x 75 on a field of that size, and on one twice as wide and twice as
+    // high: the second has the first's picture twice the size, and nothing outside the field.
+    auto small = moved_layout();
+    // (In a space of their own, clear of the other places.)
+    small.space = {800, 700, core::layout_space::pixel_shape::tall};
+    small.radar = {300, 400, 100, 75};
+    auto large = small;
+    large.radar = {300, 400, 200, 150};
+    large.radar_field_w = 100, large.radar_field_h = 75;
+    const auto a = frame_after_ticks(small), b = frame_after_ticks(large);
+    // (The ground is the picture's: no mark is in its colour.)
+    const auto first = drawn_in(a, small.radar, 0x55), second = drawn_in(b, large.radar, 0x55);
+    ASSERT_GT(first.count, 20);
+    EXPECT_GT(second.count, 2 * first.count);
+    EXPECT_LE(std::abs(second.left - 2 * first.left), 2);
+    EXPECT_LE(std::abs(second.top - 2 * first.top), 2);
+    EXPECT_LE(std::abs(second.right - (2 * first.right + 1)), 2);
+    EXPECT_LE(std::abs(second.bottom - (2 * first.bottom + 1)), 2);
+    // Nothing is drawn beside the field.
+    EXPECT_EQ(pixel(b, large.radar.x - 1, large.radar.y + 75), 0x55);
+    EXPECT_EQ(pixel(b, large.radar.x + large.radar.w, large.radar.y + 75), 0x55);
+}
+
+TEST(cockpit_layout, a_radar_with_no_field_of_its_own_is_drawn_exactly_as_it_was) {
+    // A field equal to the rectangle is no scaling at all: the same picture as no field.
+    auto plain = moved_layout();
+    auto same = plain;
+    same.radar_field_w = plain.radar.w, same.radar_field_h = plain.radar.h;
+    EXPECT_EQ(frame_after_ticks(plain).pixels, frame_after_ticks(same).pixels);
+}
+
+TEST(cockpit_layout, the_displays_window_has_the_focal_the_layout_gives_and_256_by_default) {
+    // (The meshes' painter reads the window's focal: see the mesh painter's tests.)
+    auto l = moved_layout();
+    EXPECT_EQ(games::screens::combat_screen::display_window(l).focal, 256);
+    EXPECT_EQ(
+        games::screens::combat_screen::display_window(games::screens::original_cockpit_layout())
+            .focal,
+        256);
+    l.display = {200, 398, 200, 120};
+    l.display_focal = 410;
+    const auto window = games::screens::combat_screen::display_window(l);
+    EXPECT_EQ(window.focal, 410);
+    EXPECT_EQ(window.left, 200);
+    EXPECT_EQ(window.right, 399);
+    EXPECT_EQ(window.bottom, 517);
+}
+
+TEST(cockpit_layout, the_radars_field_and_the_displays_focal_are_read_written_and_kept_to_range) {
+    auto varied = moved_layout();
+    varied.radar_field_w = 100, varied.radar_field_h = 75, varied.display_focal = 410;
+    const auto text = games::screens::write_cockpit_layout(varied);
+    const auto back = games::screens::read_cockpit_layout(text, "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, varied);
+    const auto original = nlohmann::json::parse(
+        games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()));
+    EXPECT_FALSE(original.at("radar").contains("field"));
+    EXPECT_FALSE(original.at("display").contains("focal"));
+    const auto plain = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(plain);
+    EXPECT_EQ(plain->radar_field_w, 0);
+    EXPECT_EQ(plain->display_focal, 256);
+    const std::vector<std::pair<std::string, std::string>> bad{
+        {R"({"radar": {"field": [0, 75]}})", "radar: 'field'"},
+        {R"({"radar": {"field": [100]}})", "radar: 'field'"},
+        {R"({"radar": {"field": [5000, 75]}})", "radar: 'field'"},
+        {R"({"display": {"focal": 63}})", "display: 'focal'"},
+        {R"({"display": {"focal": 4097}})", "display: 'focal'"},
+        {R"({"display": {"focal": "400"}})", "display: 'focal'"},
+    };
+    for (const auto& [record, place] : bad) {
+        const auto read = games::screens::read_cockpit_layout(record, "c.json");
+        ASSERT_FALSE(read) << record;
+        EXPECT_NE(read.error().message.find(place), std::string::npos) << record;
+    }
+    // The missile's panel keeps the drawing's size: a drawing must fit the space from its place.
+    const auto wide = games::screens::read_cockpit_layout(
+        R"({"radar": {"field": [100, 75]}, "missile": {"radar": [250, 150]}})", "c.json");
+    EXPECT_FALSE(wide) << "a drawing 100 wide from column 250 of 320 does not fit";
+}
+
 TEST(cockpit_layout, eye_is_read_written_and_kept_to_its_range) {
     auto varied = moved_layout();
     varied.eye = {-20, 468, 152};
@@ -1371,7 +1487,7 @@ TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) 
               "layouts/cockpit.json: lights: there is nothing called 'glow'");
     EXPECT_EQ(refused(bar(R"("source": "mana", "full": 3)")),
               "layouts/cockpit.json: bars[0]: 'source' must be one of gauge, power, shield_front, "
-              "shield_back, drive, plating, fuel and item");
+              "shield_back, drive, plating, fuel, item, speed and integrity");
     EXPECT_EQ(refused(bar(R"("source": "power")")),
               "layouts/cockpit.json: bars[0]: 'full' is needed: the reading at which the bar is "
               "full");
@@ -1647,4 +1763,240 @@ TEST(cockpit_layout, a_sky_fills_the_view_and_leaves_the_stars_field_and_its_num
     // Both edges of the view have stars.
     EXPECT_GT(lit(fb, w.x, w.x + w.w / 5), 0);
     EXPECT_GT(lit(fb, w.x + w.w - w.w / 5, w.x + w.w), 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The dials: a compass and gauges, one needle mechanism.
+
+namespace {
+
+/// A dial record of frames 4 x 4: 64 needles 16 to a row from (0, 0), then in the row below the
+/// compass's face, dim face, stowed needle, lamp and seat, and nine bead frames from (20, 16).
+const char* const compass_json = R"({"kind": "compass", "at": [10, 10], "picture": "sheet",
+  "frame": [4, 4], "needles": {"count": 64, "columns": 16, "cut": [0, 0]}, "face": [0, 16],
+  "face_dim": [4, 16], "stowed": [8, 16], "pip": [12, 16], "socket": [16, 16],
+  "elevations": {"count": 9, "cut": [20, 16], "step": 1024}, "item": "star_compass"})";
+const char* const gauge_json = R"({"kind": "gauge", "at": [30, 10], "picture": "gauges",
+  "frame": [4, 4], "needles": {"count": 24, "columns": 8, "cut": [0, 0]}, "face": [0, 12],
+  "source": "speed", "full": 80})";
+
+cockpit_layout dial_layout() {
+    const auto l = games::screens::read_cockpit_layout(
+        std::string(R"({"space": [320, 200], "dials": [)") + compass_json + "," + gauge_json + "]}",
+        "c.json");
+    EXPECT_TRUE(l) << (l ? "" : l.error().message);
+    return l ? *l : cockpit_layout{};
+}
+
+/// A sheet of 64 x 24 whose frame (column c, row r) is all of the colour 1 + 16 r + c, or (with
+/// `clear_needles`) whose needle rows are clear.
+std::shared_ptr<const content::image> frames(bool clear_needles = false) {
+    auto image = std::make_shared<content::image>();
+    image->width = 64, image->height = 24;
+    image->pixels.resize(64 * 24);
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 64; ++x)
+            image->pixels[static_cast<std::size_t>(y * 64 + x)] =
+                clear_needles && y < 16 ? 0 : static_cast<std::uint8_t>(1 + 16 * (y / 4) + x / 4);
+    return image;
+}
+
+/// The colour the dial `i` lays at its corner, drawn with `state`.
+int dial_colour(const cockpit_layout& l, std::size_t i, const cockpit_compositor::dial_state& state,
+                bool clear_needles = false) {
+    cockpit_compositor compositor(l);
+    compositor.picture().assign(compositor.picture().size(), 0);
+    std::vector<std::shared_ptr<const content::image>> sheets{frames(clear_needles),
+                                                              frames(clear_needles)};
+    std::vector<cockpit_compositor::dial_state> states(2, state);
+    compositor.draw_dials(sheets, states);
+    const auto& d = l.dials[i];
+    return compositor.picture()[static_cast<std::size_t>(d.at.y * l.space.width + d.at.x)];
+}
+
+constexpr int cell(int column, int row) {
+    return 1 + 16 * row + column;
+}
+
+} // namespace
+
+TEST(cockpit_layout, a_compass_with_no_part_shows_its_seat_and_never_a_needle) {
+    const auto l = dial_layout();
+    cockpit_compositor::dial_state state;
+    state.fitted = false, state.chosen = true, state.bearing = 5000, state.in_sight = true;
+    EXPECT_EQ(dial_colour(l, 0, state), cell(4, 4)); // the seat
+    // (Without a seat of its own the dim face stands in.)
+    auto no_seat = l;
+    no_seat.dials[0].socket.reset();
+    EXPECT_EQ(dial_colour(no_seat, 0, state), cell(1, 4));
+}
+
+TEST(cockpit_layout, a_compass_with_a_part_and_no_place_chosen_is_dim_with_its_needle_stowed) {
+    const auto l = dial_layout();
+    cockpit_compositor::dial_state state;
+    state.fitted = true, state.chosen = false, state.bearing = 5000;
+    EXPECT_EQ(dial_colour(l, 0, state), cell(2, 4)); // the stowed needle over the dim face
+}
+
+TEST(cockpit_layout, a_compass_needle_is_the_bearing_in_frames_of_1024_and_the_lamp_the_sight) {
+    const auto l = dial_layout();
+    cockpit_compositor::dial_state state;
+    state.chosen = true;
+    const auto needle = [&](int bearing) {
+        state.bearing = bearing;
+        return dial_colour(l, 0, state);
+    };
+    EXPECT_EQ(needle(0), cell(0, 0));
+    EXPECT_EQ(needle(511), cell(0, 0));
+    EXPECT_EQ(needle(512), cell(1, 0));
+    EXPECT_EQ(needle(5 * 1024), cell(5, 0));
+    EXPECT_EQ(needle(16 * 1024), cell(0, 1)); // (the 17th frame starts the second row)
+    EXPECT_EQ(needle(63 * 1024), cell(15, 3));
+    // Just left of the nose, and the whole turn round, is the first frame again.
+    EXPECT_EQ(needle(65535), cell(0, 0));
+    EXPECT_EQ(needle(-1), cell(0, 0));
+    EXPECT_EQ(needle(65536 + 3 * 1024), cell(3, 0));
+    // The lamp lights over the needle only when the place is in the sight.
+    state.bearing = 0;
+    state.in_sight = true;
+    EXPECT_EQ(dial_colour(l, 0, state), cell(3, 4));
+}
+
+TEST(cockpit_layout, a_compass_bead_is_the_elevation_in_nine_places_and_clamps) {
+    const auto l = dial_layout();
+    cockpit_compositor::dial_state state;
+    state.chosen = true;
+    // (The needles are clear in this sheet, so the bead shows through them.)
+    const auto bead = [&](int elevation) {
+        state.elevation = elevation;
+        return dial_colour(l, 0, state, true);
+    };
+    const auto place = [](int n) { return cell(5 + n, 4); };
+    EXPECT_EQ(bead(0), place(4));
+    EXPECT_EQ(bead(511), place(4));
+    EXPECT_EQ(bead(-512), place(4));
+    EXPECT_EQ(bead(512), place(5));
+    EXPECT_EQ(bead(-513), place(3));
+    EXPECT_EQ(bead(4 * 1024), place(8));
+    EXPECT_EQ(bead(-4 * 1024), place(0));
+    EXPECT_EQ(bead(16000), place(8));
+    EXPECT_EQ(bead(-16000), place(0));
+}
+
+TEST(cockpit_layout, a_gauge_needle_is_its_reading_of_its_full_one_from_the_first_to_the_last) {
+    const auto l = dial_layout();
+    const auto needle = [&](int reading) {
+        cockpit_compositor::dial_state state;
+        state.reading = reading;
+        return dial_colour(l, 1, state);
+    };
+    EXPECT_EQ(needle(0), cell(0, 0));
+    EXPECT_EQ(needle(-9), cell(0, 0));
+    EXPECT_EQ(needle(40), cell(12 % 8, 12 / 8));
+    EXPECT_EQ(needle(80), cell(23 % 8, 23 / 8));
+    EXPECT_EQ(needle(999), cell(23 % 8, 23 / 8));
+    // A dial with no sheet is left alone.
+    cockpit_compositor compositor(l);
+    compositor.picture().assign(compositor.picture().size(), 0);
+    std::vector<std::shared_ptr<const content::image>> none{nullptr, nullptr};
+    std::vector<cockpit_compositor::dial_state> states(2);
+    compositor.draw_dials(none, states);
+    for (const auto p : compositor.picture())
+        EXPECT_EQ(p, 0);
+}
+
+TEST(cockpit_layout, the_dials_are_read_written_and_refused_naming_the_dial) {
+    const auto l = dial_layout();
+    ASSERT_EQ(l.dial_count, 2);
+    EXPECT_EQ(l.dials[0].item_id(), "star_compass");
+    EXPECT_EQ(l.dials[1].source, games::screens::bar_source::speed);
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(l), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, l);
+    // The original's cockpit has none and writes none.
+    const auto original = nlohmann::json::parse(
+        games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()));
+    EXPECT_FALSE(original.contains("dials"));
+    EXPECT_EQ(games::screens::original_cockpit_layout().dial_count, 0);
+    const auto refused = [](const std::string& dial) {
+        const auto r =
+            games::screens::read_cockpit_layout(R"({"dials": [)" + dial + "]}", "c.json");
+        return r ? std::string() : r.error().message;
+    };
+    const auto edit = [](const char* base, const char* from, const char* to) {
+        std::string s = base;
+        s.replace(s.find(from), std::string(from).size(), to);
+        return s;
+    };
+    const auto names = [&](const std::string& text, const char* what) {
+        EXPECT_NE(text.find(what), std::string::npos) << text;
+    };
+    names(refused(edit(gauge_json, "\"full\": 80", "\"full\": 0")), "dials[0]: 'full'");
+    names(refused(edit(gauge_json, "\"speed\"", "\"mana\"")), "dials[0]: 'source'");
+    names(refused(edit(compass_json, "\"count\": 9", "\"count\": 8")),
+          "dials[0].elevations: 'count' must be odd");
+    names(refused(edit(compass_json, "\"count\": 64", "\"count\": 0")),
+          "dials[0].needles: 'count'");
+    names(refused(edit(compass_json, "\"picture\": \"sheet\"", "\"picture\": \"a b\"")),
+          "dials[0]: 'picture'");
+    names(refused(edit(gauge_json, "\"source\"", "\"item\": \"x\", \"source\"")),
+          "'item' is for a compass");
+    names(refused(edit(compass_json, "\"item\"", "\"full\": 3, \"item\"")), "is for a gauge");
+    names(refused(edit(compass_json, "\"at\": [10, 10], ", "")), "'at' is needed");
+    names(refused(edit(compass_json, "\"kind\": \"compass\"", "\"kind\": \"dial\"")),
+          "'kind' must be");
+    // At most four.
+    std::string five = compass_json;
+    for (int i = 0; i < 4; ++i)
+        five += std::string(",") + gauge_json;
+    names(refused(five), "at most 4 dials");
+}
+
+TEST(cockpit_layout, the_schema_names_the_keys_of_the_dials_the_writer_has) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/cockpit_layout.schema.json");
+    ASSERT_TRUE(in);
+    const auto schema = nlohmann::json::parse(in);
+    const auto& dials = schema.at("properties").at("dials");
+    EXPECT_EQ(dials.at("maxItems"), static_cast<int>(games::screens::cockpit_dial::most));
+    std::set<std::string> schema_keys, written_keys;
+    for (const auto& [key, v] : dials.at("items").at("properties").items())
+        schema_keys.insert(key);
+    auto both = dial_layout();
+    both.dials[0].plate.has = true;
+    const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(both));
+    for (const auto& dial : written.at("dials"))
+        for (const auto& [key, v] : dial.items())
+            written_keys.insert(key);
+    EXPECT_EQ(written_keys, schema_keys);
+}
+
+TEST(cockpit_layout, the_camera_turns_a_world_direction_into_the_ships_own_axes) {
+    const auto identity = games::flight::identity();
+    // Straight ahead (world +y) is ahead of the camera, +x to its right, +z up.
+    const auto ahead = games::flight::camera_vector(identity, 0, 30000, 0);
+    EXPECT_EQ(ahead.right, 0);
+    EXPECT_EQ(ahead.up, 0);
+    EXPECT_GT(ahead.ahead, 0);
+    const auto right = games::flight::camera_vector(identity, 30000, 0, 0);
+    EXPECT_GT(right.right, 0);
+    EXPECT_EQ(right.ahead, 0);
+    const auto up = games::flight::camera_vector(identity, 0, 0, 30000);
+    EXPECT_GT(up.up, 0);
+    EXPECT_EQ(up.right, 0);
+    EXPECT_EQ(up.ahead, 0);
+    EXPECT_EQ(right.right, ahead.ahead);
+    EXPECT_EQ(up.up, ahead.ahead);
+}
+
+TEST(cockpit_layout, a_compass_of_no_ship_is_not_fitted_and_a_gauge_reads_nothing) {
+    const auto l = dial_layout();
+    games::screens::compass_reading reading;
+    reading.chosen = true;
+    const auto states = games::screens::dial_states(l, nullptr, 0, 40, reading);
+    ASSERT_EQ(states.size(), 2u);
+    EXPECT_FALSE(states[0].fitted);
+    EXPECT_TRUE(states[0].chosen);
+    EXPECT_EQ(states[1].reading, 0);
 }

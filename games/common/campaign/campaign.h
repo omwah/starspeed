@@ -734,8 +734,21 @@ private:
     std::shared_ptr<const content::image> load_cockpit();
     /// The cockpit's layout: the content's record, or the original games' cockpit.
     screens::cockpit_layout cockpit_layout_in_use() const;
+    /// The sheet of each dial of the cockpit's layout, in their order (a missing picture: null).
+    std::vector<std::shared_ptr<const content::image>> dial_sheets_in_use() const;
+    /// The system chosen on the chart as the next stop (or null: none, or the one the ship is at).
+    entt::entity chosen_destination();
+    /// The direction in the world a far-off body of the system called `name` (in lower case) is
+    /// drawn in, one of the pack's by a sum of the name's letters; none when the pack gives none.
+    std::optional<std::array<int, 3>> scenery_direction(std::string name) const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
+    /// A dial's sheet, read once: the picture's name and what it holds (null if there is none).
+    struct dial_sheet {
+        std::string name;
+        std::shared_ptr<const content::image> picture;
+    };
+    mutable std::vector<dial_sheet> dial_sheet_cache_;
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien
     std::shared_ptr<const formats::pan_file> backdrop_pan_;

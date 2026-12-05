@@ -34,6 +34,49 @@ screens::cockpit_layout campaign::cockpit_layout_in_use() const {
     return screens::original_cockpit_layout();
 }
 
+std::vector<std::shared_ptr<const content::image>> campaign::dial_sheets_in_use() const {
+    std::vector<std::shared_ptr<const content::image>> out;
+    const auto layout = cockpit_layout_in_use();
+    for (int i = 0; i < layout.dial_count; ++i) {
+        const auto name = std::string(layout.dials[static_cast<std::size_t>(i)].sheet_name());
+        auto found = std::ranges::find(dial_sheet_cache_, name, &dial_sheet::name);
+        if (found == dial_sheet_cache_.end())
+            found =
+                dial_sheet_cache_.insert(dial_sheet_cache_.end(), {name, content_->picture(name)});
+        out.push_back(found->picture);
+    }
+    return out;
+}
+
+entt::entity campaign::chosen_destination() {
+    entt::entity chosen = entt::null;
+    const auto systems = systems_in_file_order(world_);
+    for (const auto e : world_.view<variables>()) {
+        const int kept = world_.get<variables>(e).get(world_var::chart_selected);
+        if (kept > 0 && static_cast<std::size_t>(kept) <= systems.size())
+            chosen = systems[static_cast<std::size_t>(kept) - 1];
+    }
+    if (chosen == entt::null)
+        chosen = travelling().journey().to;
+    if (chosen == entt::null || !world_.valid(chosen) || !world_.all_of<star_system_info>(chosen))
+        return entt::null;
+    const auto& there = world_.get<star_system_info>(chosen);
+    const auto here = ship_position();
+    return there.x == here[0] && there.y == here[1] && there.z == here[2] ? entt::null : chosen;
+}
+
+std::optional<std::array<int, 3>> campaign::scenery_direction(std::string name) const {
+    const auto& look = fights_part().scenery;
+    if (look.directions.empty())
+        return std::nullopt;
+    // (A system's own direction: one of the pack's, by a sum of its name's letters that does not
+    // change from run to run or machine to machine.)
+    std::uint32_t sum = 2166136261u;
+    for (const unsigned char ch : name)
+        sum = (sum ^ ch) * 16777619u;
+    return look.directions[sum % look.directions.size()];
+}
+
 std::shared_ptr<const content::image> campaign::load_bracket() {
     // The target bracket is a 17 x 11 piece of a picture, at (0x74, 0x93).
     constexpr int left = 0x74, top = 0x93, width = 0x11, height = 0x0B;
@@ -281,16 +324,27 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.scenery = content_->picture(look.folder + "/" + name);
         a.scenery_radius = look.radius, a.scenery_dx = look.dx, a.scenery_dy = look.dy;
         a.scenery_view = look.view;
-        if (!look.directions.empty()) {
-            // (A system's own direction: one of the pack's, by a sum of its name's letters that
-            // does not change from run to run or machine to machine.)
-            std::uint32_t sum = 2166136261u;
-            for (const unsigned char ch : name)
-                sum = (sum ^ ch) * 16777619u;
-            a.scenery_view.direction = look.directions[sum % look.directions.size()];
+        if (const auto direction = scenery_direction(name)) {
+            a.scenery_view.direction = *direction;
             a.scenery_view.has_direction = true;
         }
     }
+    // (The compass points at the system chosen on the chart, in the direction its body has.)
+    a.dial_sheets = dial_sheets_in_use();
+    a.destination = [this]() -> std::optional<screens::combat_screen::assets::destination_place> {
+        const auto to = chosen_destination();
+        if (to == entt::null)
+            return std::nullopt;
+        const auto& name = world_.get<star_system_info>(to).name;
+        std::string lower = name;
+        std::ranges::transform(lower, lower.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        const auto direction = scenery_direction(lower);
+        if (!direction)
+            return std::nullopt;
+        return screens::combat_screen::assets::destination_place{*direction, name};
+    };
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };
@@ -684,6 +738,7 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
         return false;
     a.cockpit.picture = fights_part().cockpit;
     a.cockpit.layout = cockpit_layout_in_use();
+    a.cockpit.dial_sheets = dial_sheets_in_use();
     a.cockpit.lights = fights_part().lights;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);

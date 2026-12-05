@@ -3,7 +3,19 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 
+#include <string>
+
 namespace starspeed::games::screens {
+
+/// What the compass dial reads: whether a place is chosen, and where it lies from the ship.
+struct compass_reading {
+    bool chosen = false; ///< a destination is chosen
+    int bearing = 0;   ///< how far round it is to the right of the nose, in the ship's level plane
+                       ///< (65536 to a turn)
+    int elevation = 0; ///< how far above that plane (positive) or below it (-16384 to 16384)
+    bool in_sight = false; ///< the nose is on it, to within a few degrees
+    std::string name;      ///< its name, for the compass's plate
+};
 
 /// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
 /// the menus) read what the cockpit under them does.
@@ -17,6 +29,7 @@ struct instrument_readings {
     int speed = 0;                              ///< as the speed slider shows it
     int gun_wait = 0;                           ///< what the gun has still to wait (its meter)
     int gun_delay = 0; ///< the delay of the shot it is the rest of (0: not told)
+    compass_reading compass; ///< what the compass dial shows
 };
 
 } // namespace starspeed::games::screens

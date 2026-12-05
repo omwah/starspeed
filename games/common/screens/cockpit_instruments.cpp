@@ -99,54 +99,100 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
     return dark_bars(table, combat::original_ship_model(ship));
 }
 
+namespace {
+/// What `source` reads of `ship`, the tank and the speed (`index` is the gauge's, `item` the id of
+/// the item a bar of that source counts).
+int reading_of(bar_source source, int index, std::string_view item, const combat::ship_model& ship,
+               int fuel, int speed) {
+    const auto* const declared = ship.declared();
+    switch (source) {
+    case bar_source::gauge:
+        return ship.gauge_total(index).value_or(0);
+    case bar_source::power:
+        return ship.power_capacity();
+    case bar_source::shield_front:
+        return ship.shield_front();
+    case bar_source::shield_back:
+        return ship.shield_back();
+    case bar_source::drive:
+        return ship.drive_working();
+    case bar_source::plating:
+        return ship.plating();
+    case bar_source::fuel:
+        return fuel;
+    case bar_source::speed:
+        return speed;
+    case bar_source::integrity: {
+        int working = 0;
+        if (declared)
+            for (const auto& bay : declared->bays)
+                for (const auto& socket : bay)
+                    working += socket.working && socket.part >= 0;
+        return working;
+    }
+    case bar_source::item:
+        if (declared && declared->layout) {
+            const auto& ids = declared->layout->item_ids;
+            const auto at = std::ranges::find(ids, item);
+            const auto number = static_cast<std::size_t>(at - ids.begin());
+            if (at != ids.end() && number < declared->spares.size())
+                return declared->spares[number];
+        }
+        return 0;
+    }
+    return 0;
+}
+} // namespace
+
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
-                              int fuel) {
+                              int fuel, int speed) {
     std::vector<int> out;
-    bar_readings(layout, ship, fuel, out);
+    bar_readings(layout, ship, fuel, out, speed);
     return out;
 }
 
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
-                  std::vector<int>& out) {
+                  std::vector<int>& out, int speed) {
     out.clear();
-    const auto* const declared = ship.declared();
     for (int i = 0; i < layout.bar_count; ++i) {
         const auto& bar = layout.bars[static_cast<std::size_t>(i)];
-        int value = 0;
-        switch (bar.from) {
-        case bar_source::gauge:
-            value = ship.gauge_total(bar.index).value_or(0);
-            break;
-        case bar_source::power:
-            value = ship.power_capacity();
-            break;
-        case bar_source::shield_front:
-            value = ship.shield_front();
-            break;
-        case bar_source::shield_back:
-            value = ship.shield_back();
-            break;
-        case bar_source::drive:
-            value = ship.drive_working();
-            break;
-        case bar_source::plating:
-            value = ship.plating();
-            break;
-        case bar_source::fuel:
-            value = fuel;
-            break;
-        case bar_source::item:
-            if (declared && declared->layout) {
-                const auto& ids = declared->layout->item_ids;
-                const auto at = std::ranges::find(ids, bar.item_id());
-                const auto number = static_cast<std::size_t>(at - ids.begin());
-                if (at != ids.end() && number < declared->spares.size())
-                    value = declared->spares[number];
-            }
-            break;
-        }
-        out.push_back(value);
+        out.push_back(reading_of(bar.from, bar.index, bar.item_id(), ship, fuel, speed));
     }
+}
+
+int working_parts_of(const combat::ship_model& ship, std::string_view item) {
+    const auto* const declared = ship.declared();
+    if (!declared || !declared->layout)
+        return 0;
+    const auto& ids = declared->layout->item_ids;
+    int found = 0;
+    for (const auto& bay : declared->bays)
+        for (const auto& socket : bay)
+            if (socket.working && socket.part >= 0 &&
+                static_cast<std::size_t>(socket.part) < ids.size() &&
+                ids[static_cast<std::size_t>(socket.part)] == item)
+                ++found;
+    return found;
+}
+
+std::vector<cockpit_compositor::dial_state> dial_states(const cockpit_layout& layout,
+                                                        const combat::ship_model* ship, int fuel,
+                                                        int speed, const compass_reading& compass) {
+    std::vector<cockpit_compositor::dial_state> out;
+    for (int i = 0; i < layout.dial_count; ++i) {
+        const auto& d = layout.dials[static_cast<std::size_t>(i)];
+        cockpit_compositor::dial_state s;
+        if (d.what == cockpit_dial::kind::gauge) {
+            s.reading = ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed) : 0;
+        } else {
+            s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
+            s.chosen = compass.chosen;
+            s.bearing = compass.bearing, s.elevation = compass.elevation;
+            s.in_sight = compass.in_sight;
+        }
+        out.push_back(s);
+    }
+    return out;
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,

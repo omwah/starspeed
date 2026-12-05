@@ -35,6 +35,8 @@ public:
         std::vector<combat_screen::assets::light_rect> lights;
         std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
+        /// The sheet of each of the layout's dials (see `cockpit_dial`), in their order.
+        std::vector<std::shared_ptr<const content::image>> dial_sheets;
         flight::palette_blink::tables blink_tables;
         /// Where the panel's instruments are (the picture is the layout's space).
         cockpit_layout layout = original_cockpit_layout();

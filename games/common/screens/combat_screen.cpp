@@ -1,4 +1,5 @@
 #include "games/common/combat/fight_shape.h"
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -128,7 +129,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     stars_.set_size(assets_.layout.stars);
     missile_stars_.set_size(assets_.layout.stars);
     setup_sky();
-    radar_.set_field(assets_.layout.radar.w, assets_.layout.radar.h);
+    radar_.set_field(radar_drawing_w(assets_.layout), radar_drawing_h(assets_.layout));
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
         if (assets_.missile_panel && assets_.missile_panel->width == assets_.layout.space.width &&
@@ -1419,27 +1420,58 @@ void combat_screen::draw_target_hull(render::renderer& r) {
     draw_hull_bar(r, o.hull, o.damage_taken, assets_.layout.hull_bar);
 }
 
-void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
-    // The marks go on the field under the view: a pixel or a line at a time.
+void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit) {
+    // The marks go on the field under the view: a pixel or a line at a time. Where the cockpit's
+    // field is larger than the drawing (`radar_field`), a mark is a block of the pixels it covers
+    // (the blocks tile the field) and a line runs between the middles of the blocks of its ends.
     class field final : public flight::radar_canvas {
     public:
-        field(render::renderer& target, int x0, int y0, int w, int h) : r_(target) {
+        field(render::renderer& target, int x0, int y0, int drawn_w, int drawn_h, int w, int h)
+            : r_(target), drawn_w_(drawn_w), drawn_h_(drawn_h), w_(w), h_(h) {
             view_.origin_x = x0, view_.origin_y = y0;
             view_.max_x = w - 1, view_.max_y = h - 1;
         }
         void plot(int x, int y, int colour) override {
-            r_.plot(view_, {static_cast<render::color_index>(colour), render::color_op::replace}, x,
-                    y);
+            const render::pen op{static_cast<render::color_index>(colour),
+                                 render::color_op::replace};
+            if (!scaled()) {
+                r_.plot(view_, op, x, y);
+                return;
+            }
+            const int left = across(x), right = across(x + 1) - 1, top = down(y),
+                      bottom = down(y + 1) - 1;
+            for (int j = top; j <= std::max(top, bottom); ++j)
+                for (int i = left; i <= std::max(left, right); ++i)
+                    r_.plot(view_, op, i, j);
         }
         void line(int x0, int y0, int x1, int y1, int colour) override {
-            r_.line(view_, {static_cast<render::color_index>(colour), render::color_op::replace},
-                    x0, y0, x1, y1);
+            const render::pen op{static_cast<render::color_index>(colour),
+                                 render::color_op::replace};
+            if (!scaled()) {
+                r_.line(view_, op, x0, y0, x1, y1);
+                return;
+            }
+            r_.line(view_, op, middle_across(x0), middle_down(y0), middle_across(x1),
+                    middle_down(y1));
         }
 
     private:
+        bool scaled() const { return drawn_w_ != w_ || drawn_h_ != h_; }
+        /// The first column and row of the block of the drawing's column or row `n` (which may
+        /// lie outside the drawing: it is clipped to the field as it is unscaled).
+        int across(int n) const { return floor_div(n * w_, drawn_w_); }
+        int down(int n) const { return floor_div(n * h_, drawn_h_); }
+        int middle_across(int n) const { return floor_div((2 * n + 1) * w_, 2 * drawn_w_); }
+        int middle_down(int n) const { return floor_div((2 * n + 1) * h_, 2 * drawn_h_); }
+        static int floor_div(int a, int b) {
+            return a / b - ((a % b != 0) && ((a < 0) != (b < 0)));
+        }
         render::renderer& r_;
         render::view view_;
-    } canvas(r, x0, y0, radar_.field_width(), radar_.field_height());
+        int drawn_w_, drawn_h_, w_, h_;
+    } canvas(r, x0, y0, radar_.field_width(), radar_.field_height(),
+             in_cockpit ? assets_.layout.radar.w : radar_.field_width(),
+             in_cockpit ? assets_.layout.radar.h : radar_.field_height());
     radar_.draw_rings(canvas);
     if (sim_->wide())
         return draw_radar_contacts_wide(canvas, eye);
@@ -1749,7 +1781,13 @@ int combat_screen::focal_across(int across) const {
 
 space3d::view_window combat_screen::display_window(const cockpit_layout& layout) {
     const auto& d = layout.display;
-    return {d.x, d.y, d.x + d.w - 1, d.y + d.h - 1, d.x + (d.w - 1) / 2, d.y + d.h / 2};
+    return {d.x,
+            d.y,
+            d.x + d.w - 1,
+            d.y + d.h - 1,
+            d.x + (d.w - 1) / 2,
+            d.y + d.h / 2,
+            layout.display_focal};
 }
 
 screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
@@ -1869,7 +1907,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
             draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, sim_->viewpoint(),
                                assets_.numbers.bolt_range);
         // (The target's brackets are drawn from the ship's own view only.)
-        draw_radar(r, sim_->viewpoint(), l.missile.radar_x, l.missile.radar_y);
+        draw_radar(r, sim_->viewpoint(), l.missile.radar_x, l.missile.radar_y, false);
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},
@@ -1887,8 +1925,45 @@ int combat_screen::slider_speed() const {
     return surging ? 0 : std::clamp<int>(sim_->at(0).speed, 0, best);
 }
 
+// Where the chosen destination lies from the ship, as the compass reads it: its direction in the
+// world, turned into the ship's own axes by the camera the view uses, then the angle round from
+// the nose in the ship's level plane and the angle above it. Only the wide world has a camera in
+// whole numbers, so only it has a compass; any other fight reads no place.
+compass_reading combat_screen::compass_reading_now() const {
+    compass_reading out;
+    if (!assets_.destination || !sim_->wide())
+        return out;
+    const auto place = assets_.destination();
+    if (!place)
+        return out;
+    // (Scaled so that the largest part is 30000: only the direction matters.)
+    const auto& d = place->direction;
+    const std::int64_t most = std::max({std::abs(d[0]), std::abs(d[1]), std::abs(d[2]), 1});
+    const auto part = [&](int n) {
+        return static_cast<std::int32_t>(std::int64_t{n} * 30000 / most);
+    };
+    const auto at =
+        flight::camera_vector(sim_->wide()->projection(0), part(d[0]), part(d[1]), part(d[2]));
+    using combat::wide::atan2_turn;
+    const auto turns = [](combat::wide::angle a) {
+        return static_cast<int>((static_cast<std::uint64_t>(a) + 0x8000) >> 16);
+    };
+    out.chosen = true;
+    out.name = place->name;
+    out.bearing = turns(atan2_turn(at.ahead, at.right)) & 0xFFFF;
+    const auto level = static_cast<std::int64_t>(combat::wide::isqrt64(
+        static_cast<std::uint64_t>(at.right * at.right + at.ahead * at.ahead)));
+    // (From the level plane toward up: a whole turn is 65536, and below the plane is negative.)
+    out.elevation = static_cast<std::int16_t>(turns(atan2_turn(level, at.up)));
+    // The nose is on it within half a needle frame and half a bead's step each way.
+    const int off = out.bearing < 0x8000 ? out.bearing : out.bearing - 0x10000;
+    out.in_sight = std::abs(off) <= 512 && std::abs(out.elevation) <= 512;
+    return out;
+}
+
 instrument_readings combat_screen::instruments() const {
     instrument_readings now;
+    now.compass = compass_reading_now();
     now.ship = ship_.systems();
     now.model = &*ship_;
     now.missiles = carried_craft();
@@ -2042,9 +2117,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
         compositor_.compose_panel(panel_, *assets_.cockpit, readings, assets_.light_colours);
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
         if (assets_.layout.bar_count > 0) {
-            bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_);
+            bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed);
             compositor_.draw_bars(bar_values_);
         }
+        if (assets_.layout.dial_count > 0)
+            compositor_.draw_dials(assets_.dial_sheets,
+                                   dial_states(assets_.layout, &*ship_, readings.fuel,
+                                               readings.speed, compass_reading_now()));
         // The stars, before the ships.
         if (sky_on())
             draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, l.focal);
@@ -2083,7 +2162,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         window.origin_x = w.x, window.origin_y = w.y;
         window.max_x = w.w - 1, window.max_y = w.h - 1;
         draw_target_bracket(r, window, w.w / 2, w.h / 2);
-        draw_radar(r, 0, l.radar.x, l.radar.y);
+        draw_radar(r, 0, l.radar.x, l.radar.y, true);
         draw_target_hull(r);
     } else if (!assets_.cockpit) {
         const int cx = l.plain.view_w / 2, cy = l.plain.view_h / 2;
@@ -2094,6 +2173,27 @@ void combat_screen::draw_scene(screen_context& ctx) {
     }
 
     if (assets_.cockpit) {
+        // A compass's plate: the chosen place's name, or its idle words while the part works.
+        if (assets_.layout.dial_count > 0) {
+            const auto compass = compass_reading_now();
+            const auto states = dial_states(assets_.layout, &*ship_, 0, 0, compass);
+            const auto& font =
+                assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
+            for (int i = 0; i < assets_.layout.dial_count; ++i) {
+                const auto& d = assets_.layout.dials[static_cast<std::size_t>(i)];
+                if (d.what != cockpit_dial::kind::compass || !d.plate.has ||
+                    !states[static_cast<std::size_t>(i)].fitted)
+                    continue;
+                const std::string words =
+                    compass.chosen ? compass.name : std::string(d.idle_words());
+                if (words.empty())
+                    continue;
+                render::text_style st;
+                st.fg = compass.chosen ? d.plate.colour : d.plate.dim_colour;
+                ctx.renderer.draw_text({}, font, st, d.plate.at.x + d.plate.text.x,
+                                       d.plate.at.y + d.plate.text.y, words);
+            }
+        }
         // The cockpit shows its state in its instruments; a line goes in the bar under the view.
         std::string line = banner_clock_ > 0 ? banner_ : std::string();
         if (!line.empty()) {

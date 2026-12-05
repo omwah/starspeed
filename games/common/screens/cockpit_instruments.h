@@ -4,7 +4,9 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/flight_math.h"
+#include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/instruments.h"
 #include "render/renderer.h"
 
 #include <array>
@@ -60,11 +62,22 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
 /// when it is full): the readings the bar's `source` names, none for a source the ship does not
 /// have.
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
-                              int fuel);
+                              int fuel, int speed = 0);
 /// The same, put into `out` (which is cleared first): a caller that asks every frame keeps one
 /// vector and does not allocate each time.
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
-                  std::vector<int>& out);
+                  std::vector<int>& out, int speed = 0);
+
+/// How many sockets of the ship hold a working part of the item with this id (0 for a ship that
+/// is not declared, or an id it has not).
+int working_parts_of(const combat::ship_model& ship, std::string_view item);
+
+/// What each dial of `layout` (its first `dial_count`) shows: a compass works when the item it
+/// names is fitted and working (any, for one that names none) and shows `compass`; a gauge reads
+/// its source of `ship`, the tank (`fuel`) and `speed`.
+std::vector<cockpit_compositor::dial_state> dial_states(const cockpit_layout& layout,
+                                                        const combat::ship_model* ship, int fuel,
+                                                        int speed, const compass_reading& compass);
 
 /// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
 /// pixel apart.

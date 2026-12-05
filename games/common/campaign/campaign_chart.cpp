@@ -460,6 +460,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             screens::starmap_screen::assets a;
             a.cockpit.picture = fights_part().cockpit;
             a.cockpit.layout = cockpit_layout_in_use();
+            a.cockpit.dial_sheets = dial_sheets_in_use();
             a.cockpit.lights = fights_part().lights;
             for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
                 a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
@@ -607,6 +608,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     screens::status_screen::assets a;
     a.cockpit.picture = fights_part().cockpit;
     a.cockpit.layout = cockpit_layout_in_use();
+    a.cockpit.dial_sheets = dial_sheets_in_use();
     a.cockpit.lights = fights_part().lights;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
