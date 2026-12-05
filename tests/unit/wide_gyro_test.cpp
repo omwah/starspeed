@@ -301,3 +301,22 @@ TEST(wide_gyro, a_run_twice_and_a_copy_give_the_same_hash) {
     };
     EXPECT_EQ(run(), run());
 }
+
+TEST(wide_gyro, a_spin_that_has_died_away_leaves_no_fraction_to_precess_on) {
+    // A body whose spin the decay takes to nothing has nothing below the units left either: a
+    // body at rest does not go on turning on what the rounding left on two axes.
+    auto numbers = free_numbers(1);
+    numbers.spin_decay_frames = 60;
+    gyro_world g(numbers);
+    auto& o = g.body();
+    o.spin = {30, -20, 0};
+    o.spin_frac = {65535, 65535, 0};
+    for (int f = 0; f < 3; ++f)
+        g.frame();
+    EXPECT_EQ(o.spin, (wide::vec{}));
+    EXPECT_EQ(o.spin_frac, (wide::vec{}));
+    const auto at_rest = o.facing;
+    for (int f = 0; f < 200; ++f)
+        g.frame();
+    EXPECT_EQ(o.facing, at_rest) << "it stays where it is";
+}

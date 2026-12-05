@@ -191,8 +191,8 @@ centre, in the ship's own axes and units (x across, y ahead, z up, as in `conten
 with the ship and starts there, so a bay on the ship's keel can launch its own craft; it keeps the ship's heading and
 its view. The pack must keep the place clear of the ship's boxes: the engine does not check it. In the wide fight a kind
 may also give `eject_frames` and `eject_speed` (whole numbers, 0 to 1000 and 0 to 255; both 0 when left out): the craft is
-pushed out of its bay, so for that many frames its drive is off and its steering locked and it goes on with the ship's
-velocity plus a push of that speed (in speed units) straight down in the ship's own frame, then its drive lights and it
+pushed out of its bay, so for that many frames its drive is off and its steering locked and it goes on with a push of that
+speed (in speed units) straight down in the ship's own frame, plus the ship's velocity where the pack's `shots_inherit_velocity` is 1, then its drive lights and it
 is flown as any craft is, from a speed of 0 up to its own. Without them it flies from the first frame. Without `launch_at` every kind
 leaves from one place under the ship, as in the original games. A kind of craft may also name an `item` (the id of an
 item the ship fits) and the file a `probe_item`: with them a launch of that craft, or of the probe, spends one of the

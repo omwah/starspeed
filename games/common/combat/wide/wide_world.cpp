@@ -783,7 +783,8 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
         const auto& sb = shape_of_body(ib);
         const vec64 ca = centre_of(a, sa), cb = centre_of(b, sb);
         // The share of the way from `a`'s centre to `b`'s that is `a`'s: its moment of inertia
-        // over the sum of both (the one that turns less is the one the point is moved toward).
+        // over the sum of both (so the point lies nearer the body with the smaller moment, the one
+        // that turns more easily).
         const auto moment = [](i32 mass, const shape& sh) {
             return static_cast<i64>(mass) *
                    std::max<i64>(1, (sh.gyration2.x + sh.gyration2.y + sh.gyration2.z) >> 24);
@@ -1349,6 +1350,14 @@ void wide_world::move_all() {
             o.spin = {held(o.spin.x, o.spin_aim.x), held(o.spin.y, o.spin_aim.y),
                       held(o.spin.z, o.spin_aim.z)};
         }
+        // (A spin that is gone has no fraction left: a body at rest does not precess on what the
+        // decay, the hold or a cap left below the whole units.)
+        if (o.spin.x == 0)
+            o.spin_frac.x = 0;
+        if (o.spin.y == 0)
+            o.spin_frac.y = 0;
+        if (o.spin.z == 0)
+            o.spin_frac.z = 0;
         if (o.last_bump.frames >= 0 && o.last_bump.frames < 1000)
             ++o.last_bump.frames;
         if (plans.size() > static_cast<std::size_t>(i) && plans[static_cast<std::size_t>(i)].turns)
