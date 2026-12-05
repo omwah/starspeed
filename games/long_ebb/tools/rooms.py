@@ -1,6 +1,6 @@
 """Builds and renders the game's rooms and backdrops in Blender, all in code.
 
-    blender --background --factory-startup --python tools/rooms.py -- <name|all> <out dir> [--quick N]
+    blender --background --factory-startup --python tools/rooms.py -- <name|all> <out dir> [--quick N] [--flat]
 
 Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
@@ -9,7 +9,9 @@ them, say). tools/pictures.py turns these into the game's indexed pictures.
 The panels trade_back and room_back are reliefs seen square on, laid out in the units of the screens
 they lie under, so the wells are where the layouts put things. The cockpit, the hornet_panel and the
 frame are seen from the seat, with a vanishing point (cockpit_art.py), and keep their wells' places
-by sinking each along the lines of sight through its rectangle.
+by sinking each along the lines of sight through its rectangle. With --flat a room is rendered in one
+grey with its wells' floors black and written as <name>.flat.png: its shapes alone, to judge its
+silhouette by, and (the cockpit's) for tools/silhouette.py to hold against the places.
 """
 import math
 import os
@@ -171,14 +173,42 @@ except ImportError:
     pass
 
 
+# The materials a flat render keeps black: the floors of the wells and the hull behind a view.
+FLAT_BLACK = ("well", "black", "screen", "screen_dim")
+
+
+def flatten():
+    """Makes the scene one grey clay under white lights, the wells' floors black: its shapes alone."""
+    import bpy
+    clay = B.mat("clay", (150, 150, 150), 0.9)
+    floor = B.glow("clay_floor", (0, 0, 0), 0.0)
+    for o in bpy.context.scene.objects:
+        if o.type not in ("MESH", "CURVE"):
+            continue
+        names = [m.name.split(".")[0] for m in o.data.materials if m is not None]
+        dark = bool(names) and names[0] in FLAT_BLACK
+        o.data.materials.clear()
+        o.data.materials.append(floor if dark else clay)
+    for o in bpy.context.scene.objects:
+        if o.type == "LIGHT":
+            o.data.color = (1.0, 1.0, 1.0)
+    B.world((255, 255, 255), 0.35)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     name, out = args[0], os.path.abspath(args[1])
     quick = int(args[args.index("--quick") + 1]) if "--quick" in args else 1
+    flat = "--flat" in args
     names = list(SCENES) if name == "all" else name.split(",")
     for n in names:
         B.reset(seed=sum(n.encode()))
         made = SCENES[n]()
+        if flat and not made.get("rendered"):
+            flatten()
+            B.render(os.path.join(out, n + ".flat.png"), made["width"], made["height"], made["samples"],
+                     made.get("clear", False), quick, made.get("border"))
+            continue
         if made.get("rendered"):
             made["rendered"](out, quick)
             continue

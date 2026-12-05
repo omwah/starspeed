@@ -20,6 +20,8 @@ provenance check, which list every file in the game's directory.
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
     python3 tools/preview_pictures.py . <some directory>                # contact sheets and mock-ups, to look at
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- cockpit "$PWD/tools/build" --flat
+    python3 tools/silhouette.py tools/build/cockpit.flat.png <a png>    # the cockpit's shapes held against its places
 
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, `views.py`
 and `systems.py`) takes one name, several with commas, or `all`, and `--quick 2` for a fast look at half size; `icons.py`
@@ -31,6 +33,14 @@ room, and `cockpit_art.py`, which builds the cockpit, the hornet's panel and the
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `orrow.py`, which builds the Orrow's hall and its
 smith) takes one name, several with commas, or
 `all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
+With `--flat`, `rooms.py` renders a room in one grey with its wells' floors black (`<name>.flat.png`): the shapes
+alone, with no paint to flatter them. `silhouette.py` reads the cockpit's flat render: it asks that the view is clear
+and the room solid round it, that the places lie in the space, outside the view and apart, and that each place the
+game draws in is dark right across (a well, with no lip or fastener standing in it), and writes the render at twice
+the size with the view and every place outlined and named. It knows the wells of the redesigned console's places
+(`places.COCKPIT_NEXT`, with `next`), which the room made for them is to pass. The live cockpit was made before this
+check and does not pass it: the tops and walls of its pods stand a little way into five of its wells (the message's,
+the hull bar's, the meter's, the slider's and the tank's), which `pictures.py` paints over.
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
 processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this

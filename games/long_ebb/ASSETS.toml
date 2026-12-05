@@ -1620,7 +1620,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "e63053177f7d5efd917d4b953839a0e0ca9849d97afbcfaab6b064f3b77838dd"
+sha256 = "fb06df4f20471f3f34dc591fa782c7128df75bd4a2236900fd3783a0059da5d3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1662,7 +1662,7 @@ licence = "MIT"
 [[file]]
 path = "tools/rooms.py"
 generator = "hand-written"
-sha256 = "0adee11fe7417ea5a279755dcfe34ba956138ccadbb138d67c3b255e4bb669a2"
+sha256 = "5def46d63ab142e96e3518e4eeda63277354a423cb72801cde699a1eb8c5c4d6"
 licence = "MIT"
 
 [[file]]
@@ -1696,6 +1696,12 @@ command = "python3 tools/colours.py"
 inputs = ["tools/palette.json"]
 sha256 = "97fcc9adb75eb8473b9fa09ed7a2dbe4fe3b8e3904e8030feb59948999fe8617"
 licence = "CC0-1.0"
+
+[[file]]
+path = "tools/silhouette.py"
+generator = "hand-written"
+sha256 = "a26094f0360b91af641156fe210a0fa6dae29a8bac6d4de5a2bd44dce0ad75f5"
+licence = "MIT"
 
 [[file]]
 path = "tools/solve_economy.py"
