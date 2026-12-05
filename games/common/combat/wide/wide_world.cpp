@@ -84,6 +84,23 @@ void shrink(vec& v, i64 by) {
          static_cast<i32>(divide(static_cast<i64>(v.z) * (len - by), len))};
 }
 
+/// `shrink` for a body's drift with the part of its velocity below a fine unit (`drift_frac`) that
+/// gravity keeps: the part is made shorter in the same proportion, and is 0 when the drift is.
+void shrink(vec& v, vec& frac, i64 by) {
+    if (by <= 0)
+        return;
+    const i64 len = length(widen(v));
+    if (len <= by) {
+        v = {};
+        frac = {};
+        return;
+    }
+    frac = {static_cast<i32>(static_cast<i64>(frac.x) * (len - by) / len),
+            static_cast<i32>(static_cast<i64>(frac.y) * (len - by) / len),
+            static_cast<i32>(static_cast<i64>(frac.z) * (len - by) / len)};
+    shrink(v, by);
+}
+
 /// The part `k` of `n` of a turn of `total` (2^32 to the turn, signed), as an angle.
 angle share_of(i64 total, int k, int n) {
     return static_cast<angle>(static_cast<std::uint32_t>(static_cast<i64>(divide(total * k, n))));
@@ -261,6 +278,7 @@ void wide_world::to_origin(int index) {
     auto& o = bodies.at(static_cast<std::size_t>(index));
     o.at = o.previous = {};
     o.drift = {};
+    o.drift_frac = {};
     o.spin = {};
     o.speed = 0;
     o.set_angles(0, 0, 0);
@@ -356,6 +374,24 @@ void wide_world::keep_out_of_scenery() {
             o.at = held_in_world({static_cast<i64>(sphere.at.x) + mul30(n.x, to),
                                   static_cast<i64>(sphere.at.y) + mul30(n.y, to),
                                   static_cast<i64>(sphere.at.z) + mul30(n.z, to)});
+            if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0) {
+                // (The velocity with the part gravity keeps below a fine unit, in 2^-16 of one: the
+                // inward part is taken off that too, and what is left is kept as it was.)
+                const i64 whole[3] = {(static_cast<i64>(o.drift.x) << 16) + o.drift_frac.x,
+                                      (static_cast<i64>(o.drift.y) << 16) + o.drift_frac.y,
+                                      (static_cast<i64>(o.drift.z) << 16) + o.drift_frac.z};
+                const i64 into = -(mul30(whole[0], n.x) + mul30(whole[1], n.y) + mul30(whole[2], n.z));
+                if (into > 0) {
+                    const i64 moved[3] = {whole[0] + mul30(n.x, into), whole[1] + mul30(n.y, into),
+                                          whole[2] + mul30(n.z, into)};
+                    o.drift = {narrow(moved[0] >> 16), narrow(moved[1] >> 16),
+                               narrow(moved[2] >> 16)};
+                    o.drift_frac = {static_cast<i32>(moved[0] & 0xFFFF),
+                                    static_cast<i32>(moved[1] & 0xFFFF),
+                                    static_cast<i32>(moved[2] & 0xFFFF)};
+                }
+                continue;
+            }
             const i64 inward =
                 -(mul30(o.drift.x, n.x) + mul30(o.drift.y, n.y) + mul30(o.drift.z, n.z));
             if (inward > 0)
@@ -699,9 +735,10 @@ void wide_world::thrust_player() {
             const vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
             const vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
             const i64 len = length(gap);
-            if (len <= limit)
+            if (len <= limit) {
                 v = goal;
-            else
+                o.drift_frac = {}; // (the velocity is the goal's, whole)
+            } else
                 v = {v.x + gap.x * limit / len, v.y + gap.y * limit / len,
                      v.z + gap.z * limit / len};
         } else if (asked > 0) {
@@ -725,9 +762,9 @@ void wide_world::thrust_player() {
         // (No engines at work: the velocity decays as a drift does, by the larger of the two
         // without power.)
         vec held{narrow(v.x), narrow(v.y), narrow(v.z)};
-        shrink(held, o.top_speed <= 0
-                         ? std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay)
-                         : numbers_.drift_decay);
+        shrink(held, o.drift_frac,
+               o.top_speed <= 0 ? std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay)
+                                : numbers_.drift_decay);
         v = widen(held);
     }
     // The speed along the nose, forward and to the nearest whole speed; the rest is the drift
@@ -1326,11 +1363,12 @@ void wide_world::move_all() {
         } else if (keeps_drift(o)) {
             // (a shot or blast that carries its launcher's or victim's velocity)
         } else if (thrusting)
-            shrink(o.drift, numbers_.thrust_cancel);
+            shrink(o.drift, o.drift_frac, numbers_.thrust_cancel);
         else if (unpowered)
-            shrink(o.drift, std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
+            shrink(o.drift, o.drift_frac,
+                   std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
-            shrink(o.drift, numbers_.drift_decay);
+            shrink(o.drift, o.drift_frac, numbers_.drift_decay);
         if (static_cast<std::size_t>(i) < plans.size() && plans[static_cast<std::size_t>(i)].gyro)
             end_precession(o, plans[static_cast<std::size_t>(i)]);
         // (A decay of 0 frames is no decay: the spin stays, with its rate and axis.)

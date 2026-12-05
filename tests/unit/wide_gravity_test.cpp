@@ -350,3 +350,53 @@ TEST(wide_gravity, the_share_of_a_pull_in_64_bits_is_what_the_128_bit_product_gi
         ASSERT_EQ(wide::mul_shr30(n, pull), wide::mul_div(n, pull, most_n)) << n << " " << pull;
     }
 }
+
+TEST(wide_gravity, a_body_put_back_at_rest_has_no_remainder_of_velocity_left_in_it) {
+    sky s(numbers_with(1000));
+    s.body(-400000, 0, 0, 10000000, 5000);
+    s.frames(5);
+    ASSERT_NE(s.at(0).drift_frac.x, 0) << "(the player's ship has gathered a remainder)";
+    s.w.to_origin(0);
+    EXPECT_EQ(s.at(0).drift, (wide::vec{}));
+    EXPECT_EQ(s.at(0).drift_frac, (wide::vec{})) << "(at rest is at rest)";
+}
+
+TEST(wide_gravity, thrust_cancelling_a_drift_to_rest_takes_the_remainder_too) {
+    fight_world n = numbers_with(1000);
+    n.thrust_cancel = 800;
+    sky s(n);
+    s.body(-400000, 0, 0, 10000000, 5000);
+    const int i = s.ship(0, 0, 0);
+    s.at(i).top_speed = 100;
+    s.at(i).speed = s.at(i).want_speed = 5; // (its engines are at work)
+    s.at(i).drift = {40, 0, 0};
+    s.at(i).drift_frac = {30000, 0, 0};
+    s.frames(1);
+    EXPECT_EQ(s.at(i).drift, (wide::vec{})) << "(800 fine units a frame take off 40)";
+    EXPECT_EQ(s.at(i).drift_frac, (wide::vec{}));
+}
+
+TEST(wide_gravity, a_drift_cancelled_in_part_loses_its_remainder_in_proportion) {
+    fight_world n = numbers_with(0);
+    n.thrust_cancel = 100;
+    sky s(n);
+    const int i = s.ship(0, 0, 0);
+    s.at(i).top_speed = 100;
+    s.at(i).speed = s.at(i).want_speed = 5;
+    s.at(i).drift = {400, 0, 0};
+    s.at(i).drift_frac = {60000, 0, 0};
+    s.frames(1);
+    EXPECT_EQ(s.at(i).drift.x, 300);
+    EXPECT_NEAR(s.at(i).drift_frac.x, 45000, 2) << "(three quarters of what it was)";
+}
+
+TEST(wide_gravity, the_keep_out_takes_the_inward_part_of_the_remainder_off_too) {
+    sky s(numbers_with(0));
+    const int ball = s.body(10000, 0, 0, 0, 100, true);
+    ASSERT_GE(ball, 0);
+    const int i = s.ship(10050, 0, 0);
+    s.at(i).drift = {-3, 0, 0};
+    s.at(i).drift_frac = {40000, 0, 0}; // (-2.39 fine units a frame in all: toward the middle)
+    s.frames(1);
+    EXPECT_NEAR(velocity_x(s.at(i)), 0.0, 0.001) << "(no motion toward the sphere is left)";
+}
