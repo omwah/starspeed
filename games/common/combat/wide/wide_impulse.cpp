@@ -87,9 +87,10 @@ void wide_world::shot_strikes(int shot, int target, const vec& from, const vec& 
 }
 
 /// The shooter at `index` has made the shot `shot` (at its muzzle): it takes `recoil_fraction` per
-/// mille of the shot's momentum in its own frame (the nose times the muzzle speed, which is all the
-/// shooter gave it; what it carries of the shooter's velocity is the shooter's already), the other
-/// way, at the muzzle.
+/// mille of the shot's momentum in its own frame, the other way, at the muzzle. That is the nose
+/// times the muzzle speed plus the push of a craft pushed out of its bay (its drift less the
+/// shooter's velocity where it took that): all the shooter gave the shot; what it carries of the
+/// shooter's velocity is the shooter's already.
 void wide_world::recoil_from(int index, int shot) {
     if (numbers_.recoil_fraction <= 0)
         return;
@@ -98,13 +99,23 @@ void wide_world::recoil_from(int index, int shot) {
     if (mass_s <= 0)
         return;
     const i64 muzzle = static_cast<i64>(s.speed) * to_fine_speed(1);
-    const auto back = [&](std::int32_t nose) {
+    std::array<i64, 3> pushed{};
+    if (s.eject > 0) {
+        const vec carried = numbers_.shots_inherit_velocity != 0
+                                ? velocity_of(bodies[static_cast<std::size_t>(index)])
+                                : vec{};
+        pushed = {static_cast<i64>(s.drift.x) - carried.x, static_cast<i64>(s.drift.y) - carried.y,
+                  static_cast<i64>(s.drift.z) - carried.z};
+    }
+    const auto back = [&](std::int32_t nose, i64 push) {
         // The nose is Q30: the impulse is mass (in thousandths) times per mille times the speed
         // along the axis.
-        return -scaled(scaled(muzzle, nose, i64{1} << 30), mass_s * numbers_.recoil_fraction,
-                       milli * milli);
+        const i64 along = scaled(muzzle, nose, i64{1} << 30) + push;
+        return -scaled(along, mass_s * numbers_.recoil_fraction, milli * milli);
     };
-    push_body(index, s.at, {back(s.facing[1]), back(s.facing[4]), back(s.facing[7])});
+    push_body(index, s.at,
+              {back(s.facing[1], pushed[0]), back(s.facing[4], pushed[1]),
+               back(s.facing[7], pushed[2])});
 }
 
 /// The blast of the body at `victim`, which is being destroyed: every ship, craft and the player's
