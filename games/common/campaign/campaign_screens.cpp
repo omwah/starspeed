@@ -431,8 +431,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             else
                 info.trailer[2] = 1; // (surveyed)
             auto chart = make_chart();
-            if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get()))
+            if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get())) {
                 map->show_information(system);
+                // (A game that says where it may be saved: its page is no place, and says so.)
+                map->set_file_dialog(page_file_keys(), page_refusal());
+            }
             return chart;
         };
         // One with a species is met: the probe goes down and the ship's translator opens the
@@ -962,6 +965,13 @@ screens::file_keys::opener campaign::page_file_keys() {
             save_site_.reset();
             return dialog;
         };
+}
+
+/// The line for a save key where the game does not let the screen be saved at.
+std::string campaign::page_refusal() const {
+    if (!data().saving.refusal.empty())
+        return data().saving.refusal;
+    return dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
 }
 
 std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {

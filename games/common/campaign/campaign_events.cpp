@@ -79,7 +79,7 @@ campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, boo
     map->set_emergency(asking(true));
     map->set_close_when([go] { return *go != 0; });
     if (!no_save)
-        map->set_file_dialog(page_file_keys()); // (not while a fleet is closing)
+        map->set_file_dialog(page_file_keys(), page_refusal()); // (not while a fleet is closing)
     return {std::move(chart), go};
 }
 

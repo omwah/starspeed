@@ -140,7 +140,9 @@ public:
     /// Flying takes the page's place with the screen `leave` makes, when it makes one.
     void set_fly_leaves(leave_factory leave) { leave_ = std::move(leave); }
     /// Lets the keys of the save and load dialog work on the page.
-    void set_file_dialog(file_keys::opener open) { file_keys_.set(std::move(open)); }
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
     /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
     void set_starting_pods(int pods) { starting_pods_ = pods; }
     /// The scan just made at this system was refused by its people (the page says so where the

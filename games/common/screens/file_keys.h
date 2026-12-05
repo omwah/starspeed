@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -24,14 +25,20 @@ public:
         bool saving, std::string_view screen, entt::entity system,
         std::shared_ptr<std::unique_ptr<ui::screen>> sink)>;
 
-    /// Gives the screen its dialog (without one the keys do nothing).
-    void set(opener open) { open_ = std::move(open); }
+    /// Gives the screen its dialog (without one the keys do nothing). `refusal` is the line a save
+    /// asked for where the screen is no place to save is answered with (empty: none).
+    void set(opener open, std::string refusal = {}) {
+        open_ = std::move(open);
+        refusal_ = std::move(refusal);
+    }
     bool active() const { return static_cast<bool>(open_); }
 
     /// What the screen named, at `system`, does with this tick's keys: a dialog to put over it, or
     /// the game a dialog loaded in its place. Nothing when neither.
+    /// A save the screen is no place for (no dialog is made) leaves the refusal line in `said`, if
+    /// one is given.
     std::optional<ui::screen_action> poll(const input::input_state& in, std::string_view screen,
-                                          entt::entity system) {
+                                          entt::entity system, std::string* said = nullptr) {
         if (!open_)
             return std::nullopt;
         if (*loaded_)
@@ -42,11 +49,14 @@ public:
             return std::nullopt;
         if (auto dialog = open_(saving, screen, system, loaded_))
             return ui::screen_action::push(std::move(dialog));
+        if (saving && said)
+            *said = refusal_;
         return std::nullopt;
     }
 
 private:
     opener open_;
+    std::string refusal_;
     std::shared_ptr<std::unique_ptr<ui::screen>> loaded_ =
         std::make_shared<std::unique_ptr<ui::screen>>();
 };

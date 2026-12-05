@@ -114,7 +114,11 @@ public:
     /// makes none (or this is not set) the chart is popped, as the original games' is.
     void set_leave(std::function<std::unique_ptr<screen>()> leave) { leave_ = std::move(leave); }
     /// Lets the keys of the save and load dialog work on the chart and on a system's page of it.
-    void set_file_dialog(file_keys::opener open) { file_keys_.set(std::move(open)); }
+    void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
+        file_keys_.set(std::move(open), std::move(refusal));
+    }
+    /// The line the chart shows in its bar (a refusal, a mining report), empty when none.
+    const std::string& status() const { return status_; }
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this

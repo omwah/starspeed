@@ -642,6 +642,9 @@ private:
     /// says where it may be saved (none in a game that does not: the original games' dialog is the
     /// cockpit's alone). A save made with them resumes where the screen says (see `save_from`).
     screens::file_keys::opener page_file_keys();
+    /// The line a save key on one of those screens is answered with where the game does not let
+    /// the screen be saved at: the game's own refusal, else the dialog's "not now" line.
+    std::string page_refusal() const;
     /// The system the ship is at (see `save_from`).
     entt::entity ship_system();
     std::string travel_words(std::size_t index) const;

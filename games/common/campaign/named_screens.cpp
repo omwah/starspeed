@@ -78,7 +78,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
                     here = world_.get<location>(p).system;
                 return raise_flow_event("chart_left", here);
             });
-            chart->set_file_dialog(page_file_keys());
+            chart->set_file_dialog(page_file_keys(), page_refusal());
         }
         return page;
     }
@@ -88,7 +88,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         if (!chart || args.system == entt::null)
             return nullptr;
         chart->show_information(args.system);
-        chart->set_file_dialog(page_file_keys());
+        chart->set_file_dialog(page_file_keys(), page_refusal());
         return chart->informing() ? std::move(page) : nullptr;
     }
     if (name == "system_view") // (the page of a system by itself: talk, trade, mine, fly, leave)

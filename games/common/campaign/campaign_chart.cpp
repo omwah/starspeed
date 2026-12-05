@@ -824,7 +824,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     // (A game's flow may take flying from the page to a screen of its own, the `fly` event; the
     // original games' flow says nothing, and flying opens the flight view over the page.)
     page->set_fly_leaves([this, system] { return raise_flow_event("fly", system); });
-    page->set_file_dialog(page_file_keys());
+    page->set_file_dialog(page_file_keys(), page_refusal());
     page->set_starting_pods(data().numbers.starting_pods);
     page->set_scan_refused(scan_refused_);
     if (data().systems.declared)

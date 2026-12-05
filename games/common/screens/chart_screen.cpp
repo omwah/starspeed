@@ -321,8 +321,14 @@ screen_action starmap_screen::update(screen_context& ctx) {
         return screen_action::pop();
     if (panel_)
         panel_->tick();
-    if (auto filed = file_keys_.poll(ctx.input, name(), selected()))
+    std::string refused;
+    if (auto filed = file_keys_.poll(ctx.input, name(), selected(), &refused))
         return std::move(*filed);
+    if (!refused.empty()) {
+        // (A save key where the game does not let the chart be saved at says so.)
+        status_ = std::move(refused);
+        status_ticks_ = message_seconds * 70;
+    }
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
     const auto& in = ctx.input;

@@ -667,6 +667,38 @@ TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
     EXPECT_EQ(deposits.slots[8], 1);
 }
 
+// A game that does not let a screen be saved at gives its dialog no way to open a save there; the
+// key then says why, on the chart's bar and on a system's page, instead of doing nothing.
+TEST(file_keys, a_save_key_where_no_dialog_opens_puts_the_refusal_line_up) {
+    fixture f;
+    const auto refuse =
+        [](bool saving, std::string_view, entt::entity,
+           std::shared_ptr<std::unique_ptr<ui::screen>>) -> std::unique_ptr<ui::screen> {
+        EXPECT_TRUE(saving);
+        return nullptr;
+    };
+    auto chart = f.chart();
+    auto* map = dynamic_cast<screens::starmap_screen*>(chart.get());
+    ASSERT_NE(map, nullptr);
+    map->set_file_dialog(refuse, "NOT HERE");
+    f.s.screens().push(std::move(chart));
+    f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    f.s.tap("key:g");
+    f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+    EXPECT_EQ(map->status(), "NOT HERE");
+
+    auto page = std::make_unique<screens::system_screen>(
+        f.env(), f.systems[0], [](int) { return std::unique_ptr<ui::screen>(); });
+    auto* const shown = page.get();
+    shown->set_file_dialog(refuse, "NOT HERE");
+    f.s.screens().push(std::move(page));
+    EXPECT_TRUE(shown->message().empty());
+    f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    f.s.tap("key:g");
+    f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+    EXPECT_EQ(shown->message(), "NOT HERE");
+}
+
 TEST(system_screen, cannot_mine_a_system_the_ship_is_not_at) {
     fixture f;
     f.world.get<system_deposits>(f.systems[1]).slots[0] = 1;
