@@ -353,8 +353,19 @@ bool combat_screen::save_refused() const {
 }
 
 bool combat_screen::underway() const {
-    return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 || drive_left_ > 0 ||
-           flash_clock_ != 0;
+    return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 || drive_left_ > 0;
+}
+
+/// The save key while the ship is in the drive, going into it or coming out of it: no dialog opens,
+/// and the refusal line is put up. @return whether it was the save key.
+bool combat_screen::refuse_save_underway(screen_context& ctx) {
+    if (!assets_.on_file_dialog || !assets_.save_at_rest_only || !underway())
+        return false;
+    if (!controls_->orders(ctx.input, situation()).save_game)
+        return false;
+    banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here : assets_.no_save_in_battle;
+    banner_clock_ = banner_seconds * 15;
+    return true;
 }
 
 bool combat_screen::can_pause() const {
@@ -1023,6 +1034,10 @@ screen_action combat_screen::update(screen_context& ctx) {
 }
 
 screen_action combat_screen::step(screen_context& ctx) {
+    // (The save key in the drive, going into it or coming out of it takes no dialog: it says why.
+    // A key in the passage by a world ends the passage.)
+    if (passing_ == 0)
+        refuse_save_underway(ctx);
     if (!drive_hits_.empty())
         return drive_hit_step(ctx);
     if (passing_ > 0) {

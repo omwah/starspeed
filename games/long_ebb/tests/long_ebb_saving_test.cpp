@@ -352,8 +352,13 @@ TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     for (int i = 0; i < 60 && game.walk->screen_name() != "cockpit"; ++i)
         game.walk->run_ticks(5);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    ASSERT_TRUE(cockpit->driving() || cockpit->coming_in()) << "the ship is in the drive";
     with_alt(game, "key:g");
     EXPECT_EQ(game.walk->screen_name(), "cockpit") << "no dialog in the drive";
+    EXPECT_EQ(cockpit->banner(), "NOT HERE") << "the refusal line is shown";
     EXPECT_TRUE(game.run.game->saved_names().empty());
 }
 

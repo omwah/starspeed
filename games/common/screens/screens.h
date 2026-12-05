@@ -1010,6 +1010,8 @@ private:
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting
     bool underway() const;     ///< in the drive, going into it or coming out of it
+    /// The save key in the drive: answered with the refusal line. @return whether it was asked.
+    bool refuse_save_underway(screen_context& ctx);
     /// The drive is asked for: whether a trap in it went off instead.
     bool drive_trap_springs();
     /// The turns asked for are made (and remembered for the stars).
