@@ -40,7 +40,21 @@ description is in `docs/modding/experimental/fight-world.md`). The method, in wh
   normal impulse has been applied, held to `friction * normal impulse` and to the impulse that stops the sliding
   (with `K` taken along the sliding direction): it takes energy away and nothing else.
 - The change of spin is `units_per_radian * (j_n * c_n - j_s * c_s) / (64 * mass * k_i^2)` on each axis (`c` in
-  64ths of a fine unit), applied with no scaling and held to `spin_cap` for one bump.
+  64ths of a fine unit), applied with no scaling.
+- `spin_cap` holds the change of one axis in one bump, and it holds the whole bump: the bump is worked out by `solve`
+  (everything from the normal impulse to the changes of spin) for the two bodies as they are; if the largest axis of
+  a body's change is over the cap, that body's `radius2` is raised (`raised`: the three squared radii in one
+  proportion, `2^40 / scale` times their own; a gain and a change of spin both read the radii, so the bump is that
+  of a body of the raised inertia) and `solve` is run again for a scale found by interpolation, and by halving the
+  gap now and then, between a scale that turns the body by no more than the cap and one that turns it by more. Both
+  bodies are fitted from the same state in a round, so that the answer does not depend on which is `a`, until neither
+  is over (a few rounds; at most 24). A body that is left turning by less than the cap (friction can do this: the
+  turn is not monotone in the other body's scale then) is let back up, both together, if the cap still holds then.
+  The result is an exactly consistent bump of bodies with larger inertias: the contact points part at `e` times
+  the closing speed, linear momentum is kept, and so is angular momentum for the raised inertia, but not for the
+  shape's. The old spin of a body is counted with the raised inertia too, so a bump that slows a spinning body can
+  give back up to half the difference of the inertias times the old spin squared. Only a turn that is still over
+  after the 24 rounds is clipped to the cap (not seen in the random bumps of the tests).
 - Overflow: velocities are held to 2^24 on each axis and spins to 2^31, arms to 2^28, so that a contact point's speed is
   below 2^31 and the cross product `spin x arm` below 2^60. `c` is below 2^35 (64ths of a unit), `c^2 * 4096` is
   below 2^82 (the products are made in 128 bits by `mul_div`, `spin_change` and `divide_twice`, a portable 128-bit
@@ -51,6 +65,9 @@ description is in `docs/modding/experimental/fight-world.md`). The method, in wh
 
 Every number of a bump (restitution, friction, spin scale, spin cap, scrape speed, the damage numbers)
 is in `contact_numbers`, so that a pack can set them. A spin cap of 0 gives no spin.
+
+In `wide_world`, `rigid_spin_cap` (when given with `rigid_contacts`) is the `spin_cap` of the contact numbers and of
+the total spin a body may have about an axis.
 
 Units of `contact_numbers`: restitution, friction and spin scale are per mille; `spin_cap` is in units
 of 2^32 to the turn a frame (the units of a body's spin, at most 2^31 - 1); `scrape_speed`, the damage

@@ -185,11 +185,23 @@ struct response {
 /// the sliding direction of the contact point after the normal one, with the effective mass of that
 /// direction, held to `friction * normal impulse` and to the impulse that stops the sliding, so
 /// that it only ever takes energy away. A body whose bump gives no spin (`spin_cap` 0) is taken as
-/// one that does not turn (its rotational terms are left out). `spin_cap` still holds each axis of
-/// one bump's change of spin. Momentum is kept to within `mass_a + mass_b` on each axis, and the
-/// angular momentum about any point as well, up to the rounding of the arms. Range: as above, spins
-/// held to 2^31 on each axis, the contact point within 2^28 of each body's centre of mass; every
-/// product of the bump is worked out in 128 bits, so that nothing overflows for masses to 65535.
+/// one that does not turn (its rotational terms are left out). Momentum is kept to within
+/// `mass_a + mass_b` on each axis, and the angular momentum about any point as well, up to the
+/// rounding of the arms. Range: as above, spins held to 2^31 on each axis, the contact point within
+/// 2^28 of each body's centre of mass; every product of the bump is worked out in 128 bits, so that
+/// nothing overflows for masses to 65535.
+///
+/// `spin_cap` holds each axis of one bump's change of spin, and it holds the bump, not just the
+/// spin: if the impulse above would turn a body by more, the bump is worked out again with the
+/// inertia of that body about every axis raised in one proportion until its largest axis turns by
+/// the cap (the other body's too, if it is over, and again until neither is: a body that turns
+/// less gives the other a harder push). The bump is then that of bodies of those inertias, so that
+/// the contact points still part at `restitution` times the speed they closed at, linear momentum
+/// is kept, and the angular momentum is kept for the raised inertia (not for the shape's own; a
+/// turned body that was already spinning counts that old spin with its raised inertia too, so that
+/// slowing it can give back, at most, half the difference of the two inertias times its old spin
+/// squared). A turn that stays over the cap after all that (it does not happen in the cases
+/// tried) is held to it.
 response resolve(const overlap& o, const motion& a, const motion& b, const contact_numbers& n);
 
 /// The damage points of a ram at `closing_speed` (fine units a frame) between bodies of the two

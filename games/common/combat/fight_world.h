@@ -87,7 +87,8 @@ struct fight_world {
     /// 1: a bump is that of two rigid bodies: the contact point's velocity (with the spin), the
     /// effective mass with the rotational terms, the inertia of each shape about its centre of mass
     /// and the impulse applied as a change of velocity and of spin (`spin_scale` is then ignored;
-    /// `spin_cap` and `spin_decay_frames` still hold). 0: the scaled kick of `spin_scale`.
+    /// `spin_cap`, `rigid_spin_cap` and `spin_decay_frames` still hold). 0: the scaled kick of
+    /// `spin_scale`.
     int rigid_contacts = 0;
 
     /// Where a body's attitude pivots when it turns. 0: about its origin (as the original games'
@@ -95,6 +96,13 @@ struct fight_world {
     /// that the centre of mass keeps a straight line while it spins, and a turn it is asked for
     /// still pivots about the origin. 2: every turn pivots about the centre of mass.
     int spin_about_centre = 0;
+
+    /// With `rigid_contacts`, the most a bump turns a body about one axis, and the most a body's
+    /// spin about one axis can be, in 16-bit angle units a frame, in place of `spin_cap`. A bump
+    /// that would turn a body by more is worked out again with that body's inertia raised until it
+    /// turns by this much. 0: `spin_cap` (the default, and the only choice without
+    /// `rigid_contacts`).
+    int rigid_spin_cap = 0;
 
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;

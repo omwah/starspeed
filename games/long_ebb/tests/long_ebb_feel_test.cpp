@@ -663,12 +663,18 @@ TEST(long_ebb_feel, a_glancing_bump_keeps_most_of_the_tugs_way) {
     EXPECT_LT(after.energy, before.energy * 0.95) << "the bump takes energy from the pair";
     // The glance turns the tug: its nose swings away from the hammer (its heading grows, to the
     // right, as the flank is on its port side) by at least two degrees in the ten frames after, and
-    // never swings back toward the flank in the thirty frames that follow.
+    // does not swing back toward the flank of itself: once it has been turned it turns on (with
+    // the rigid cap the turn is wide enough that the tug comes round to the flank a second
+    // time, some nine frames on, and that second bump turns it back: the check ends there).
     constexpr double degree = 4294967296.0 / 360;
     EXPECT_GT(frames[static_cast<std::size_t>(bump_frame + 10)].heading - before.heading,
               2 * degree);
-    for (std::size_t f = static_cast<std::size_t>(bump_frame + 2); f < frames.size(); ++f)
+    const auto first_way = frames[static_cast<std::size_t>(bump_frame + 2)].tug;
+    for (std::size_t f = static_cast<std::size_t>(bump_frame + 2); f < frames.size(); ++f) {
+        if (std::hypot(frames[f].tug[0] - first_way[0], frames[f].tug[1] - first_way[1]) > 200)
+            break;
         EXPECT_GE(frames[f].heading, frames[f - 1].heading) << "frame " << f;
+    }
     // The hulls separate and do not lie inside each other by more than 5 units, at any frame.
     for (const auto& f : frames)
         EXPECT_LE(f.overlap, 5);

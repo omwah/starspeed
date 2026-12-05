@@ -78,9 +78,9 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   512 (`player_mass`), a kite 900, a spark 1100, a skiff 1700, a hammer 3200.
 - A bump is that of two rigid bodies (`rigid_contacts` 1): the contact point's velocity with the spin, the effective mass
   with the rotational terms, the inertia of each ship's boxes about its centre of mass, and the impulse applied as a change
-  of drift and of spin (`spin_scale` is then not read; `spin_cap` 160, about 15 degrees a second, still holds). A head-on
+  of drift and of spin (`spin_scale` is then not read; `rigid_spin_cap` 400, about 38 degrees a second about an axis, holds the spin of one bump and of a body: `spin_cap` 160 is the cap of a bump that is not rigid). A head-on
   ram through the centres costs, throws and shakes as before; a glance turns the tug. A spin dies away over
-  `spin_decay_frames` 40 (about 2.3 seconds; a ram by the hammer turns the tug some 12 degrees in all). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
+  `spin_decay_frames` 40 (about 2.3 seconds; a ram by the hammer at its charge turns the tug by up to 38 degrees a second about an axis at once, up to about 100 degrees in all). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
   it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
   cannot cancel its drift, and nothing else takes it away: after a ram it drifts on for ever at the speed it was thrown

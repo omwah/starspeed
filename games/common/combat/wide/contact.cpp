@@ -741,6 +741,35 @@ i64 spin_change(i64 j1, i64 c1, i64 j2, i64 c2, i64 mass, i64 k2) {
         negative);
 }
 
+/// One answer of the rigid bump for the two bodies as they are given: the impulses and the changes
+/// of spin each would make (in the body's axes, the yaw's sign as the flat world has it), not yet
+/// held to a cap.
+struct rigid_answer {
+    i64 j_normal = 0, j_slide = 0;
+    vec64 j;                ///< the whole impulse on `a` (the other body takes the opposite)
+    vec64 dspin_a, dspin_b; ///< the changes of spin
+};
+
+/// The scale of `raised`: 2^40 is the body's own inertia; a smaller scale raises it in proportion
+/// (to 2^40 / scale times its own).
+constexpr i64 whole_scale = i64{1} << 40;
+
+/// The body with its inertia about every axis raised to 2^40 / `scale` times its own (the scale
+/// from 1 to 2^40; the squared radii are held below 2^62).
+rigid_side raised(const rigid_side& s, i64 scale) {
+    rigid_side r = s;
+    constexpr i64 most = i64{1} << 62;
+    r.radius2 = {clamp64(mul_div(s.radius2.x, whole_scale, scale), 1, most),
+                 clamp64(mul_div(s.radius2.y, whole_scale, scale), 1, most),
+                 clamp64(mul_div(s.radius2.z, whole_scale, scale), 1, most)};
+    return r;
+}
+
+/// The most that one axis of a change of spin turns.
+i64 most_axis(const vec64& d) {
+    return std::max({abs64(d.x), abs64(d.y), abs64(d.z)});
+}
+
 /// The bump of two rigid bodies: see `resolve`.
 void rigid_bump(response& out, const overlap& o, const motion& a, const motion& b,
                 const contact_numbers& n, i64 ma, i64 mb) {
@@ -749,14 +778,14 @@ void rigid_bump(response& out, const overlap& o, const motion& a, const motion& 
     const vec& nv = o.normal;
 
     // How the two contact points move against each other, for the velocities and spins given.
-    const auto relative = [&](const vec64& spin_a, const vec64& spin_b, const vec64& va,
-                              const vec64& vb) {
-        rigid_side x = sa, y = sb;
-        x.velocity = va, y.velocity = vb;
-        const vec64 pa = point_velocity(x, spin_a), pb = point_velocity(y, spin_b);
+    const auto relative = [&](const rigid_side& x, const rigid_side& y, const vec64& spin_a,
+                              const vec64& spin_b, const vec64& va, const vec64& vb) {
+        rigid_side p = x, q = y;
+        p.velocity = va, q.velocity = vb;
+        const vec64 pa = point_velocity(p, spin_a), pb = point_velocity(q, spin_b);
         return vec64{pa.x - pb.x, pa.y - pb.y, pa.z - pb.z};
     };
-    const vec64 rel = relative(sa.spin, sb.spin, sa.velocity, sb.velocity);
+    const vec64 rel = relative(sa, sb, sa.spin, sb.spin, sa.velocity, sb.velocity);
     const i64 vn = dot30(rel, widen(nv));
     const vec64 slide{rel.x - mul30(vn, nv.x), rel.y - mul30(vn, nv.y), rel.z - mul30(vn, nv.z)};
     out.scrape = length(slide) > n.scrape_speed;
@@ -765,68 +794,157 @@ void rigid_bump(response& out, const overlap& o, const motion& a, const motion& 
     const i64 closing = -vn;
     out.closing =
         static_cast<std::int32_t>(clamp64(closing, 0, std::numeric_limits<std::int32_t>::max()));
-
-    // The normal impulse: (1 + e) * closing over K, K the sum of (1 + give) / mass of the two.
-    // (K * ma * mb is in Q24, below 2^16 * 2^62 * 2: it is worked out in 128 bits.)
     const i64 e = clamp64(n.restitution, 0, 1000);
     const i64 speed_change = round_div(closing * (1000 + e), 1000);
-    vec64 cn_a, cn_b;
-    const i64 give_a = give_of(sa, nv, cn_a), give_b = give_of(sb, nv, cn_b);
-    const i64 j_normal = mul_div_wide(speed_change * (i64{1} << 24), ma * mb,
-                                      plus128(mul_wide(mb, give_a), mul_wide(ma, give_b)));
 
-    // The sliding impulse, after the normal one: the contact points' sliding then, a Coulomb
-    // friction held to what would stop it (so that it never gives energy).
-    i64 j_slide = 0;
-    vec slide_dir;
-    vec64 ct_a, ct_b;
-    if (n.friction > 0 && j_normal > 0) {
-        const vec64 push = along(nv, j_normal);
-        const auto after = [&](const rigid_side& s, const vec64& cn, i64 sign, vec64& spin) {
-            spin = s.spin;
-            if (s.turns) {
-                spin.x += sign * spin_change(j_normal, cn.x, 0, 0, s.mass, s.radius2.x);
-                spin.y += sign * spin_change(j_normal, cn.y, 0, 0, s.mass, s.radius2.y);
-                spin.z += sign * spin_change(j_normal, cn.z, 0, 0, s.mass, s.radius2.z);
+    // The answer for the two bodies `xa` and `xb` (the bodies as they are, or with the inertia of
+    // one raised).
+    const auto solve = [&](const rigid_side& xa, const rigid_side& xb) {
+        rigid_answer r;
+        // The normal impulse: (1 + e) * closing over K, K the sum of (1 + give) / mass of the two.
+        // (K * ma * mb is in Q24, below 2^16 * 2^62 * 2: it is worked out in 128 bits.)
+        vec64 cn_a, cn_b;
+        const i64 give_a = give_of(xa, nv, cn_a), give_b = give_of(xb, nv, cn_b);
+        r.j_normal = mul_div_wide(speed_change * (i64{1} << 24), ma * mb,
+                                  plus128(mul_wide(mb, give_a), mul_wide(ma, give_b)));
+
+        // The sliding impulse, after the normal one: the contact points' sliding then, a Coulomb
+        // friction held to what would stop it (so that it never gives energy).
+        vec slide_dir;
+        vec64 ct_a, ct_b;
+        if (n.friction > 0 && r.j_normal > 0) {
+            const vec64 push = along(nv, r.j_normal);
+            const auto after = [&](const rigid_side& s, const vec64& cn, i64 sign, vec64& spin) {
+                spin = s.spin;
+                if (s.turns) {
+                    spin.x += sign * spin_change(r.j_normal, cn.x, 0, 0, s.mass, s.radius2.x);
+                    spin.y += sign * spin_change(r.j_normal, cn.y, 0, 0, s.mass, s.radius2.y);
+                    spin.z += sign * spin_change(r.j_normal, cn.z, 0, 0, s.mass, s.radius2.z);
+                }
+                return vec64{s.velocity.x + sign * round_div(push.x, s.mass),
+                             s.velocity.y + sign * round_div(push.y, s.mass),
+                             s.velocity.z + sign * round_div(push.z, s.mass)};
+            };
+            vec64 spin_a, spin_b;
+            const vec64 va = after(xa, cn_a, 1, spin_a), vb = after(xb, cn_b, -1, spin_b);
+            const vec64 rel2 = relative(xa, xb, spin_a, spin_b, va, vb);
+            const i64 vn2 = dot30(rel2, widen(nv));
+            const vec64 slide2{rel2.x - mul30(vn2, nv.x), rel2.y - mul30(vn2, nv.y),
+                               rel2.z - mul30(vn2, nv.z)};
+            const i64 slide_speed = length(slide2);
+            if (slide_speed > 0) {
+                slide_dir = unit30(slide2);
+                const u128 k_slide = plus128(mul_wide(mb, give_of(xa, slide_dir, ct_a)),
+                                             mul_wide(ma, give_of(xb, slide_dir, ct_b)));
+                const i64 stop = mul_div_wide(slide_speed * (i64{1} << 24), ma * mb, k_slide);
+                r.j_slide =
+                    std::min(round_div(r.j_normal * clamp64(n.friction, 0, 1000), 1000), stop);
             }
-            return vec64{s.velocity.x + sign * round_div(push.x, s.mass),
-                         s.velocity.y + sign * round_div(push.y, s.mass),
-                         s.velocity.z + sign * round_div(push.z, s.mass)};
+        }
+        const vec64 jn = along(nv, r.j_normal), js = along(slide_dir, r.j_slide);
+        r.j = {jn.x - js.x, jn.y - js.y, jn.z - js.z};
+
+        // The spin: the angular impulse (arm x J) over the inertia of each axis, no scaling.
+        if (turns) {
+            const auto turned = [&](const rigid_side& s, const vec64& cn, const vec64& ct,
+                                    i64 sign) {
+                return vec64{
+                    sign * spin_change(r.j_normal, cn.x, r.j_slide, ct.x, s.mass, s.radius2.x),
+                    sign * spin_change(r.j_normal, cn.y, r.j_slide, ct.y, s.mass, s.radius2.y),
+                    -sign * spin_change(r.j_normal, cn.z, r.j_slide, ct.z, s.mass, s.radius2.z)};
+            };
+            r.dspin_a = turned(xa, cn_a, ct_a, 1);
+            r.dspin_b = turned(xb, cn_b, ct_b, -1);
+        }
+        return r;
+    };
+
+    rigid_answer r = solve(sa, sb);
+    if (turns) {
+        // A turn past the cap is not allowed. The bump is then solved again with the inertia of
+        // the body that would turn too far raised, until its largest axis turns by the cap and
+        // no more: the impulse is the one of that body, so that the contact points still part at
+        // `e` times the speed they closed at, and linear momentum, and the angular momentum of the
+        // body with its raised inertia, are kept, and no energy is made. (A body that turns less
+        // gives the other a harder push, so the fit is repeated for both until neither is over.)
+        const i64 cap = n.spin_cap;
+        i64 scale_a = whole_scale, scale_b = whole_scale;
+        // The largest scale up to `top` for the first (or the second) body that holds its turn to
+        // the cap (to within 1/4096 of it), with the other body's inertia as it is now. The turn
+        // grows with the scale, so the scale is found between one that is under the cap and one
+        // that is over it, by interpolating and, when that does not halve the gap, by halving it.
+        // `turn_top` is the turn at `top` if that is known (else 0).
+        const auto fit = [&](bool first, i64 top, i64 turn_top) {
+            const auto turn_at = [&](i64 s) {
+                const rigid_answer x = first ? solve(raised(sa, s), raised(sb, scale_b))
+                                             : solve(raised(sa, scale_a), raised(sb, s));
+                return most_axis(first ? x.dspin_a : x.dspin_b);
+            };
+            i64 low = 1, high = top;
+            i64 turn_low = 0, turn_high = turn_top > 0 ? turn_top : turn_at(top);
+            if (turn_high <= cap)
+                return top;
+            bool halve = false;
+            while (high - low > 1 && cap - turn_low > (cap >> 12)) {
+                const i64 span = high - low;
+                const i64 guess = halve ? low + span / 2
+                                        : low + mul_div(span, cap - turn_low,
+                                                        std::max<i64>(turn_high - turn_low, 1));
+                const i64 mid = clamp64(guess, low + 1, high - 1);
+                const i64 turn = turn_at(mid);
+                if (turn > cap)
+                    high = mid, turn_high = turn;
+                else
+                    low = mid, turn_low = turn;
+                halve = !halve && (high - low) * 2 > span;
+            }
+            return low;
         };
-        vec64 spin_a, spin_b;
-        const vec64 va = after(sa, cn_a, 1, spin_a), vb = after(sb, cn_b, -1, spin_b);
-        const vec64 rel2 = relative(spin_a, spin_b, va, vb);
-        const i64 vn2 = dot30(rel2, widen(nv));
-        const vec64 slide2{rel2.x - mul30(vn2, nv.x), rel2.y - mul30(vn2, nv.y),
-                           rel2.z - mul30(vn2, nv.z)};
-        const i64 slide_speed = length(slide2);
-        if (slide_speed > 0) {
-            slide_dir = unit30(slide2);
-            const u128 k_slide = plus128(mul_wide(mb, give_of(sa, slide_dir, ct_a)),
-                                         mul_wide(ma, give_of(sb, slide_dir, ct_b)));
-            const i64 stop = mul_div_wide(slide_speed * (i64{1} << 24), ma * mb, k_slide);
-            j_slide = std::min(round_div(j_normal * clamp64(n.friction, 0, 1000), 1000), stop);
+        // (Both bodies are fitted from the same state in a round, so that the answer does not
+        // depend on which body is `a`; the scales only fall in these rounds, so they settle.)
+        for (int round = 0; round < 24; ++round) {
+            const i64 turn_a = most_axis(r.dspin_a), turn_b = most_axis(r.dspin_b);
+            if (turn_a <= cap && turn_b <= cap)
+                break;
+            const i64 next_a = turn_a > cap ? fit(true, scale_a, turn_a) : scale_a;
+            const i64 next_b = turn_b > cap ? fit(false, scale_b, turn_b) : scale_b;
+            scale_a = next_a, scale_b = next_b;
+            r = solve(raised(sa, scale_a), raised(sb, scale_b));
+        }
+        // Friction can make a body turn less for a harder push on the other, leaving a body that
+        // turns by less than the cap with its inertia raised more than it need be: such a body is
+        // let back up (both together: each then turns the other less, so the cap still holds,
+        // which is checked).
+        for (int round = 0; round < 4; ++round) {
+            const i64 turn_a = most_axis(r.dspin_a), turn_b = most_axis(r.dspin_b);
+            const i64 slack = cap - (cap >> 10);
+            const bool up_a = scale_a < whole_scale && turn_a < slack,
+                       up_b = scale_b < whole_scale && turn_b < slack;
+            if (!up_a && !up_b)
+                break;
+            const i64 next_a = up_a ? fit(true, whole_scale, 0) : scale_a;
+            const i64 next_b = up_b ? fit(false, whole_scale, 0) : scale_b;
+            const rigid_answer x = solve(raised(sa, next_a), raised(sb, next_b));
+            if (most_axis(x.dspin_a) > cap || most_axis(x.dspin_b) > cap)
+                break;
+            scale_a = next_a, scale_b = next_b;
+            r = x;
         }
     }
-    const vec64 jn = along(nv, j_normal), js = along(slide_dir, j_slide);
-    const vec64 j{jn.x - js.x, jn.y - js.y, jn.z - js.z};
-    out.impulse = length(j);
-    out.dv_a = narrow({round_div(j.x, ma), round_div(j.y, ma), round_div(j.z, ma)});
-    out.dv_b = narrow({-round_div(j.x, mb), -round_div(j.y, mb), -round_div(j.z, mb)});
-
-    // The spin: the angular impulse (arm x J) over the inertia of each axis, no scaling.
+    out.impulse = length(r.j);
+    out.dv_a = narrow({round_div(r.j.x, ma), round_div(r.j.y, ma), round_div(r.j.z, ma)});
+    out.dv_b = narrow({-round_div(r.j.x, mb), -round_div(r.j.y, mb), -round_div(r.j.z, mb)});
     if (turns) {
+        // (A turn still past the cap, which the rounds above leave only in the rarest cases, is
+        // held to it.)
         const i64 cap = n.spin_cap;
-        const auto turned = [&](const rigid_side& s, const vec64& cn, const vec64& ct, i64 sign) {
-            const vec64 d{sign * spin_change(j_normal, cn.x, j_slide, ct.x, s.mass, s.radius2.x),
-                          sign * spin_change(j_normal, cn.y, j_slide, ct.y, s.mass, s.radius2.y),
-                          sign * spin_change(j_normal, cn.z, j_slide, ct.z, s.mass, s.radius2.z)};
+        const auto held_to_cap = [&](const vec64& d) {
             return vec{static_cast<std::int32_t>(clamp64(d.x, -cap, cap)),
                        static_cast<std::int32_t>(clamp64(d.y, -cap, cap)),
-                       static_cast<std::int32_t>(clamp64(-d.z, -cap, cap))};
+                       static_cast<std::int32_t>(clamp64(d.z, -cap, cap))};
         };
-        out.dspin_a = turned(sa, cn_a, ct_a, 1);
-        out.dspin_b = turned(sb, cn_b, ct_b, -1);
+        out.dspin_a = held_to_cap(r.dspin_a);
+        out.dspin_b = held_to_cap(r.dspin_b);
     }
 }
 

@@ -75,6 +75,7 @@ Rigid bumps (see "Rigid bumps" below):
 | Key | Meaning | Range | Default |
 |---|---|---|---|
 | `rigid_contacts` | 1: a bump is that of two rigid bodies; `spin_scale` is then ignored. 0: the scaled kick above | 0 to 1 | 0 |
+| `rigid_spin_cap` | with `rigid_contacts`, in place of `spin_cap`: the most a bump turns a body about one axis, and the most a body's spin about one axis can be, in 16-bit angle units a frame (400 is about 2.2 degrees a frame, 38 degrees a second at 17.5 frames a second). A bump that would turn a body by more is worked out again with that body's inertia raised until it turns by this much (see below). 0: `spin_cap` | 0 to 32767 | 0 |
 | `spin_about_centre` | where a body's attitude pivots: 0 about its origin; 1 its spin pivots it about its centre of mass and a turn it is asked for about its origin; 2 every turn about its centre of mass (see "Where a body turns") | 0 to 2 | 0 |
 
 Inertia:
@@ -208,15 +209,29 @@ shove and the spin that physics gives:
   is far from its origin is not quite consistent, so keep a shape's origin near its middle.
 - The impulse is applied as a change of velocity (`J / mass`) and a change of spin (`I^-1 (arm x J)`); there is no
   scale. `spin_scale` is ignored. A bump that gives a body no spin (`spin_cap` 0) leaves the body's turning out of
-  its effective mass too, as though it could not turn. `spin_cap` still holds the change of spin of one bump about
-  each axis; `spin_decay_frames` still makes a spin die away. A spin that does not die away (a large
+  its effective mass too, as though it could not turn. `spin_cap` (or `rigid_spin_cap`, when it is given) still holds the
+  change of spin of one bump about each axis, and the total spin of a body about each axis; `spin_decay_frames` still
+  makes a spin die away. A spin that does not die away (a large
   `spin_decay_frames`) leaves a body tumbling for a long time after a hard hit: pick the decay for the look you want.
 - Friction is a second impulse along the contact point's sliding after the normal one, with the effective mass of
   that direction, held to `friction` times the normal impulse and to the impulse that would stop the sliding, so
   that it only ever takes energy away.
 
 Total energy (linear and rotational) never rises in a bump, up to rounding, and `restitution` 1000 keeps it;
-linear momentum is kept to within the two masses a bump, and angular momentum about any point as well.
+linear momentum is kept to within the two masses a bump, and angular momentum about any point as well, as long as
+no cap holds.
+
+When the cap holds (the bump would turn a body about one axis by more than `spin_cap`, or `rigid_spin_cap` when it is
+given), the bump is not the free one with a clipped turn, which would push as if the body turned freely and then not
+let it turn. It is worked out again with the inertia of the body that would turn too far raised, in the same
+proportion about all three axes, until its largest axis turns by the cap and no more (and the other body's too if it is
+over: raising one makes the other turn more). The contact points then part at `restitution` times the speed they
+closed at, as in a free bump; the shove is harder (a body that turns less gives the other a harder push) and the
+turn is smaller than the free one. Linear momentum is kept, and angular momentum for the raised inertia, but not for
+the shape's own, so it is not kept about the contact in that case; the energy of the bump with the raised inertias
+is not made either, though a body that was already spinning has that old spin counted with its raised inertia, so
+slowing it can give back half the difference of the two inertias times its old spin squared. With friction a body can
+end up turning somewhat less than the cap (its inertia is raised more than it need be).
 
 ## How fast it is
 

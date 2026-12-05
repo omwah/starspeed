@@ -479,7 +479,10 @@ contact_numbers wide_world::contact_numbers_of() const {
     n.restitution = numbers_.restitution;
     n.friction = numbers_.friction;
     n.spin_scale = numbers_.spin_scale;
-    n.spin_cap = static_cast<angle>(std::clamp(numbers_.spin_cap, 0, 0x7FFF)) << 16;
+    const int cap = numbers_.rigid_contacts != 0 && numbers_.rigid_spin_cap > 0
+                        ? numbers_.rigid_spin_cap
+                        : numbers_.spin_cap;
+    n.spin_cap = static_cast<angle>(std::clamp(cap, 0, 0x7FFF)) << 16;
     n.scrape_speed = to_fine_speed(numbers_.scrape_speed);
     n.damage_ref_speed = std::max(1, to_fine_speed(numbers_.damage_ref_speed));
     n.damage_ref = numbers_.damage_ref;

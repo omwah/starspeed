@@ -12,9 +12,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <gtest/gtest.h>
 #include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 using namespace starspeed::games;
@@ -369,12 +371,15 @@ namespace {
 
 /// What a random bump left: the worst of each law, and how many bumps counted.
 struct audit {
-    int bumps = 0, skipped = 0;
+    int bumps = 0, capped = 0;  ///< bumps counted; of them, the ones the cap held
     real worst_momentum = 0;    ///< over the allowed (ma + mb) / 2, 1.0 is at the limit
     real worst_angular = 0;     ///< over its tolerance
     real worst_energy_gain = 0; ///< energy made over its tolerance
     real worst_conserving = 0;  ///< at e = 1 with no friction: the energy change over its tolerance
     real worst_mirror = 0;      ///< any difference in the mirror result (0: exact)
+    real worst_raised = 0;      ///< a capped bump: how far the turn is from one raised inertia
+    real worst_cap = 0;         ///< a capped bump: the largest turn over the cap (1.0 at the cap)
+    real least_cap = 1e9;       ///< a capped bump: the largest turn of a held body over the cap
 };
 
 /// A random body of a bump: a shape from a short list (a cube, a rod, a hull with a wing that puts
@@ -408,11 +413,12 @@ std::vector<wide::shape> random_shapes() {
 }
 
 /// `count` random bumps with the numbers given, each checked against the laws.
-audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_mass = 65535) {
+audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_mass = 65535,
+                       wide::angle cap = 0x7FFF0000u) {
     audit out;
     rng g(seed);
     const auto shapes = random_shapes();
-    // (Pairs are drawn until `count` of them are bumps that close and were not held by the cap.)
+    // (Pairs are drawn until `count` of them are bumps that close.)
     for (int trial = 0; out.bumps < count && trial < count * 60; ++trial) {
         const thing a = random_thing(g, shapes, max_mass, 20000, 3000000);
         const thing b = random_thing(g, shapes, max_mass, 20000, 3000000);
@@ -421,28 +427,85 @@ audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_m
             continue;
         const int e = conserving ? 1000 : static_cast<int>(g.between(0, 1000));
         const int friction = conserving ? 0 : static_cast<int>(g.between(0, 1000));
-        const auto n = rigid_numbers(e, friction);
+        const auto n = rigid_numbers(e, friction, cap);
         const auto r = wide::resolve(o, motion_of(a), motion_of(b), n);
         if (r.impulse <= 0)
             continue;
-        // (A bump the cap held, or that leaves a spin at the cap, is not a free bump: the world
-        // holds the spin of a body to the cap, and the laws are those of the free one.)
-        const i64 cap = n.spin_cap;
-        bool held = false;
-        for (const auto* t : {&a, &b}) {
-            const auto& d = t == &a ? r.dspin_a : r.dspin_b;
-            held = held || std::abs(static_cast<i64>(t->spin.x) + d.x) >= cap ||
-                   std::abs(static_cast<i64>(t->spin.y) + d.y) >= cap ||
-                   std::abs(static_cast<i64>(t->spin.z) + d.z) >= cap ||
-                   std::abs(static_cast<i64>(d.x)) >= cap ||
-                   std::abs(static_cast<i64>(d.y)) >= cap || std::abs(static_cast<i64>(d.z)) >= cap;
-        }
-        if (held) {
-            ++out.skipped;
-            continue;
-        }
+        // A bump the cap holds is one whose free answer (the same bump with the largest cap) turns
+        // a body by more than the cap: its turn is that of a body with a raised inertia, and the
+        // laws of it are not those of the free bump.
+        const auto most_of = [](const wide::vec& d) {
+            return std::max({std::abs(static_cast<i64>(d.x)), std::abs(static_cast<i64>(d.y)),
+                             std::abs(static_cast<i64>(d.z))});
+        };
+        const auto free_bump =
+            wide::resolve(o, motion_of(a), motion_of(b), rigid_numbers(e, friction));
+        // (A turn within a part in 2000 of the cap is a held one: the answer with the largest cap
+        // is itself fitted to that cap when the free bump turns past it.)
+        const i64 near_cap = static_cast<i64>(cap) - (static_cast<i64>(cap) >> 11);
+        const bool held_a = most_of(free_bump.dspin_a) > static_cast<i64>(cap) ||
+                            most_of(r.dspin_a) >= near_cap,
+                   held_b = most_of(free_bump.dspin_b) > static_cast<i64>(cap) ||
+                            most_of(r.dspin_b) >= near_cap;
+        const bool held = held_a || held_b;
         ++out.bumps;
+        out.capped += held ? 1 : 0;
         const thing a2 = after(a, r.dv_a, r.dspin_a), b2 = after(b, r.dv_b, r.dspin_b);
+        // What a held body's old spin is worth in energy that its raised inertia counts and its
+        // real one does not (the energy a bump may give back when it slows that spin).
+        real raised_spin_energy = 0;
+        if (held) {
+            // No turn is past the cap, one held body of the bump turns by about the cap (by the cap
+            // to a part in 2^10 when there is no friction), and the three axes of each held body
+            // turn as one inertia raised in proportion: each axis' change of angular momentum is
+            // the same share of the impulse's moment about the centre of mass.
+            real most_held = 0;
+            for (const auto& d : {r.dspin_a, r.dspin_b})
+                out.worst_cap = std::max<real>(out.worst_cap, static_cast<real>(most_of(d)) /
+                                                                  static_cast<real>(cap));
+            for (const auto* side : {&a, &b}) {
+                const bool first = side == &a;
+                if (!(first ? held_a : held_b))
+                    continue;
+                const auto& dv = first ? r.dv_a : r.dv_b;
+                const auto& dspin = first ? r.dspin_a : r.dspin_b;
+                most_held =
+                    std::max(most_held, static_cast<real>(most_of(dspin)) / static_cast<real>(cap));
+                const v3 arm = minus(world_of(o.point), centre_of(*side));
+                const v3 moment_world = cross(arm, times(world_of(dv), side->mass));
+                // The moment in the body's axes (the columns of the attitude are the axes).
+                const v3 m_body = {dot(moment_world, column(side->p.facing, 0)),
+                                   dot(moment_world, column(side->p.facing, 1)),
+                                   dot(moment_world, column(side->p.facing, 2))};
+                const v3 w = omega_body(dspin);
+                const v3 w0 = omega_body(side->spin);
+                const real k2[3] = {static_cast<real>(side->s.gyration2.x),
+                                    static_cast<real>(side->s.gyration2.y),
+                                    static_cast<real>(side->s.gyration2.z)};
+                std::size_t top = 0;
+                for (std::size_t k = 1; k < 3; ++k)
+                    top = std::fabs(m_body[k]) > std::fabs(m_body[top]) ? k : top;
+                const real raise = w[top] * side->mass * k2[top] / m_body[top];
+                const real size = std::sqrt(dot(m_body, m_body));
+                const real arm_size = std::sqrt(dot(arm, arm));
+                // (The impulse is known to the rounding of the velocity change: half a mass.)
+                const real slack = 0.03L * std::fabs(raise) * size + 1.8L * side->mass * arm_size;
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const real tolerance = slack + 2 * side->mass * k2[k] / units_per_radian;
+                    out.worst_raised = std::max(
+                        out.worst_raised,
+                        std::fabs(w[k] * side->mass * k2[k] - raise * m_body[k]) / tolerance);
+                    // The raised inertia is the real one over `raise`: its extra share of the old
+                    // spin's energy.
+                    if (raise > 0.0L)
+                        raised_spin_energy +=
+                            0.5L * side->mass * k2[k] * (1 / raise - 1) * w0[k] * w0[k];
+                }
+                out.worst_raised = std::max(
+                    out.worst_raised, raise > 1 + slack / std::max<real>(size, 1) ? 2.0L : 0.0L);
+            }
+            out.least_cap = std::min(out.least_cap, most_held);
+        }
 
         // Linear momentum: each of the two velocity changes is rounded to the nearest, so that the
         // momentum is out by at most half of each mass on an axis.
@@ -471,7 +534,8 @@ audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_m
         real worst = 0;
         for (int k = 0; k < 3; ++k)
             worst = std::max(worst, std::fabs(l1[k] - l0[k]) / tolerance_l);
-        out.worst_angular = std::max(out.worst_angular, worst);
+        if (!held)
+            out.worst_angular = std::max(out.worst_angular, worst);
 
         // Energy: none made beyond the rounding of the velocity changes (each is half a unit off on
         // an axis: a change of energy of the body's momentum times half a unit) and of the spin
@@ -490,8 +554,10 @@ audit run_random_bumps(std::uint64_t seed, int count, bool conserving, int max_m
             // unit of speed times the reduced mass, at the closing speed.)
             1.8L * std::min(a.mass, b.mass) * r.closing +
             0.87L * (a.mass * top_a * spin_a + b.mass * top_b * spin_b) / units_per_radian + 1;
-        out.worst_energy_gain = std::max(out.worst_energy_gain, (e1 - e0) / tolerance_e);
-        if (conserving)
+        // (A held bump gives back at most what the raised inertia counts in the old spin.)
+        out.worst_energy_gain =
+            std::max(out.worst_energy_gain, (e1 - e0) / (tolerance_e + 1.05L * raised_spin_energy));
+        if (conserving && !held)
             out.worst_conserving = std::max(out.worst_conserving, std::fabs(e1 - e0) / tolerance_e);
 
         // The mirror: the same bump with the bodies the other way round.
@@ -545,6 +611,36 @@ TEST(wide_rigid_contact, swapping_the_two_bodies_gives_the_mirror_result_exactly
     EXPECT_EQ(a.worst_mirror, 0);
 }
 
+TEST(wide_rigid_contact, with_the_real_cap_a_held_bump_keeps_every_law_that_holds_for_it) {
+    // The pack's cap of 160 (16-bit units): many bumps are held. A held body turns by the cap and
+    // no more, as one whose inertia is raised in proportion on every axis; momentum is kept, no
+    // energy is made, and swapping the bodies gives the mirror result. The free bumps among them
+    // keep angular momentum as before.
+    const wide::angle cap = 160u << 16;
+    const auto a = run_random_bumps(0x5EED0007, 4000, false, 65535, cap);
+    EXPECT_EQ(a.bumps, 4000);
+    EXPECT_GT(a.capped, 2000) << "(the cap holds a good part of the bumps)";
+    EXPECT_LE(a.worst_cap, 1.0L) << "(no turn is past the cap)";
+    EXPECT_GE(a.least_cap, 0.8L) << "(a held bump turns a body by about the cap)";
+    EXPECT_LE(a.worst_raised, 1.0L) << "(the three axes turn as one raised inertia)";
+    EXPECT_LE(a.worst_momentum, 1.0L + 1e-9L);
+    EXPECT_LE(a.worst_angular, 1.0L);
+    EXPECT_LE(a.worst_energy_gain, 1.0L);
+    EXPECT_EQ(a.worst_mirror, 0);
+    const auto light = run_random_bumps(0x5EED0008, 4000, false, 1000, cap);
+    EXPECT_GT(light.capped, 2000);
+    EXPECT_LE(light.worst_cap, 1.0L);
+    EXPECT_LE(light.worst_raised, 1.0L);
+    EXPECT_LE(light.worst_energy_gain, 1.0L);
+    EXPECT_EQ(light.worst_mirror, 0);
+    // With restitution 1 and no friction the energy is kept for the free bumps, and never made for
+    // the held ones.
+    const auto kept = run_random_bumps(0x5EED0009, 4000, true, 65535, cap);
+    EXPECT_LE(kept.worst_conserving, 1.0L);
+    EXPECT_GE(kept.least_cap, 0.999L) << "(with no friction a held body turns by the cap)";
+    EXPECT_LE(kept.worst_energy_gain, 1.0L);
+}
+
 TEST(wide_rigid_contact, the_extremes_of_mass_speed_spin_and_size_come_out_as_the_exact_answer) {
     // The biggest and smallest masses, the largest speeds (held to 2^24 on an axis) and spins
     // (2^31), boxes the size of the int16 box list allows (the arms reach 2^23 and more): the
@@ -554,7 +650,7 @@ TEST(wide_rigid_contact, the_extremes_of_mass_speed_spin_and_size_come_out_as_th
     const auto rod = make_shape({box(-30000, -20, -20, 60000, 40, 40)}, 100);
     const std::array<wide::shape, 3> shapes{big, small, rod};
     const std::array<int, 2> masses{1, 65535};
-    int tried = 0;
+    int tried = 0, held_tried = 0;
     for (const auto& sa : shapes)
         for (const auto& sb : shapes)
             for (const int ma : masses)
@@ -574,6 +670,45 @@ TEST(wide_rigid_contact, the_extremes_of_mass_speed_spin_and_size_come_out_as_th
                         const auto r = wide::resolve(o, motion_of(a), motion_of(b), n);
                         if (r.impulse <= 0)
                             continue;
+                        // (A turn the cap holds is a bump of a raised inertia, not the free one:
+                        // its answer is that the contact points part at the speed they closed at,
+                        // whatever the turn, to the rounding of the arms.)
+                        if (std::max({std::abs(static_cast<i64>(r.dspin_a.x)),
+                                      std::abs(static_cast<i64>(r.dspin_a.y)),
+                                      std::abs(static_cast<i64>(r.dspin_a.z)),
+                                      std::abs(static_cast<i64>(r.dspin_b.x)),
+                                      std::abs(static_cast<i64>(r.dspin_b.y)),
+                                      std::abs(static_cast<i64>(r.dspin_b.z))}) >
+                            i64{0x7FFF0000} - (i64{0x7FFF0000} >> 10)) {
+                            const auto point_of = [&](const thing& t, const wide::vec& dv,
+                                                      const wide::vec& dspin) {
+                                // (The spin is summed in long doubles: the test's own spins are
+                                // at the top of 32 bits.)
+                                const v3 arm = minus(world_of(o.point), centre_of(t));
+                                const v3 held_v =
+                                    world_of({std::clamp(t.v.x, -(1 << 24), 1 << 24),
+                                              std::clamp(t.v.y, -(1 << 24), 1 << 24),
+                                              std::clamp(t.v.z, -(1 << 24), 1 << 24)});
+                                const v3 total = {
+                                    (static_cast<real>(t.spin.x) + dspin.x) / units_per_radian,
+                                    (static_cast<real>(t.spin.y) + dspin.y) / units_per_radian,
+                                    -(static_cast<real>(t.spin.z) + dspin.z) / units_per_radian};
+                                return plus(plus(held_v, world_of(dv)),
+                                            cross(rotated(t.p.facing, total), arm));
+                            };
+                            const v3 nn = unit_of(o.normal);
+                            const real before =
+                                dot(minus(point_of(a, {}, {}), point_of(b, {}, {})), nn);
+                            const real apart = dot(minus(point_of(a, r.dv_a, r.dspin_a),
+                                                         point_of(b, r.dv_b, r.dspin_b)),
+                                                   nn);
+                            if (before < 0) {
+                                ++held_tried;
+                                EXPECT_NEAR(static_cast<double>(apart / -before), 1.0, 2e-2)
+                                    << "masses " << ma << ", " << mb << " speed " << speed;
+                            }
+                            continue;
+                        }
                         ++tried;
                         // The answer in long doubles, from the same arms and the same inertias.
                         // (The arms are whole fine units, the turned centre of mass rounded term by
@@ -618,7 +753,8 @@ TEST(wide_rigid_contact, the_extremes_of_mass_speed_spin_and_size_come_out_as_th
                         EXPECT_NEAR(static_cast<double>(dva), static_cast<double>(j / ma),
                                     static_cast<double>(2 + j / ma * 2e-2));
                     }
-    EXPECT_GT(tried, 20) << "(the cases were bumps)";
+    EXPECT_GT(tried, 3) << "(the cases were bumps)";
+    EXPECT_GT(held_tried, 10) << "(and the ones the cap holds were bumps)";
 }
 
 TEST(wide_rigid_contact, friction_takes_energy_and_the_tangent_speed_never_reverses) {
@@ -639,4 +775,61 @@ TEST(wide_rigid_contact, friction_takes_energy_and_the_tangent_speed_never_rever
         EXPECT_LE(a2.v.y, last) << "friction " << friction;
         last = a2.v.y;
     }
+}
+
+namespace {
+
+/// How fast the contact point `point` of the body `t` moves along `n` once the body has `dv` and
+/// `dspin` added: its velocity plus its turning crossed with the arm from the centre of mass (fine
+/// units a frame).
+real normal_speed_of_point(const thing& t, const wide::vec& dv, const wide::vec& dspin,
+                           const v3& point, const v3& n) {
+    const thing t2 = after(t, dv, dspin);
+    const v3 w = rotated(t2.p.facing, omega_body(t2.spin));
+    const v3 arm = minus(point, centre_of(t2));
+    return dot(plus(world_of(t2.v), cross(w, arm)), n);
+}
+
+} // namespace
+
+TEST(wide_rigid_contact, a_bump_the_cap_holds_still_gives_the_rebound_of_the_turn_it_allows) {
+    // The same end-on hit on a rod as above but three times as fast: the free bump turns the rod by
+    // 0.034 radians a frame, the cap (160 of 16-bit units, 0.0153 radians) holds it. The impulse is
+    // then the one for the turn the rod is allowed (its inertia about the axis counted as raised
+    // until it turns by the cap), so that the two contact points part at exactly e times the speed
+    // they closed at: not the free bump's impulse with only part of its turn.
+    thing rod{{}, {}, 3200, make_shape({box(-20, -500, -20, 40, 1000, 40)}, 500), {}};
+    thing hitter{{12000, 0, 0}, {}, 512, make_shape({box(-10, -10, -10, 20, 20, 20)}, 10), {}};
+    hitter.p.at = {-(30 * 256) + 64, 450 * 256, 0};
+    const auto o = wide::touch(hitter.s, hitter.p, rod.s, rod.p);
+    ASSERT_TRUE(o.hit);
+    constexpr wide::angle cap = 160u << 16;
+    const auto free_turn =
+        wide::resolve(o, motion_of(hitter), motion_of(rod), rigid_numbers(300, 0));
+    ASSERT_GT(std::abs(static_cast<i64>(free_turn.dspin_b.z)), 2 * static_cast<i64>(cap))
+        << "(the case is one the cap holds)";
+    const auto held =
+        wide::resolve(o, motion_of(hitter), motion_of(rod), rigid_numbers(300, 0, cap));
+    EXPECT_LE(std::abs(static_cast<i64>(held.dspin_b.z)), static_cast<i64>(cap));
+    EXPECT_GE(std::abs(static_cast<i64>(held.dspin_b.z)), static_cast<i64>(cap) - (cap >> 10))
+        << "(the turn is the cap, not less)";
+    EXPECT_GT(held.impulse, free_turn.impulse) << "(a body that turns less pushes back harder)";
+    // The rebound: the points part at 0.3 of the speed they closed at.
+    const v3 point = world_of(o.point), n = unit_of(o.normal);
+    const real before = normal_speed_of_point(hitter, {}, {}, point, n) -
+                        normal_speed_of_point(rod, {}, {}, point, n);
+    const real rebound = normal_speed_of_point(hitter, held.dv_a, held.dspin_a, point, n) -
+                         normal_speed_of_point(rod, held.dv_b, held.dspin_b, point, n);
+    ASSERT_LT(before, 0);
+    EXPECT_NEAR(static_cast<double>(rebound / -before), 0.3, 0.003);
+    // Linear momentum is kept and no energy is made.
+    const auto a2 = after(hitter, held.dv_a, held.dspin_a);
+    const auto b2 = after(rod, held.dv_b, held.dspin_b);
+    EXPECT_NEAR(static_cast<double>(a2.mass * static_cast<real>(a2.v.x) +
+                                    b2.mass * static_cast<real>(b2.v.x)),
+                static_cast<double>(hitter.mass * static_cast<real>(hitter.v.x)), 4000.0);
+    const real e0 = kinetic_linear(hitter) + kinetic_linear(rod);
+    const real e1 =
+        kinetic_linear(a2) + kinetic_linear(b2) + kinetic_turning(a2) + kinetic_turning(b2);
+    EXPECT_LE(e1, e0);
 }

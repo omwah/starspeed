@@ -29,5 +29,6 @@
  "explosion_keeps_velocity": 1,
  "rigid_contacts": 1,
  "spin_decay_frames": 40,
- "spin_about_centre": 1
+ "spin_about_centre": 1,
+ "rigid_spin_cap": 400
 }

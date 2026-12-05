@@ -273,3 +273,52 @@ TEST(wide_centre_spin, the_eye_of_the_flown_tug_moves_little_more_than_it_does_a
             << about_centre << " units a frame";
     }
 }
+
+namespace {
+
+/// The largest spin (about one axis, 16-bit angle units) either of two long ships has in the six
+/// frames after the second, flying at the first hard (2500 speed units) off its centre, has met it,
+/// with the pack's `spin_cap` at 160 and its `rigid_spin_cap` as given.
+int spin_after_a_ram(int rigid_contacts, int rigid_spin_cap) {
+    rig r;
+    auto numbers = free_numbers(1);
+    numbers.rigid_contacts = rigid_contacts;
+    numbers.spin_cap = 160;
+    numbers.rigid_spin_cap = rigid_spin_cap;
+    wide::wide_world w(r.env, numbers);
+    wide::spawn_player(w);
+    w.bodies[0].at = {-100000000, 0, 0};
+    const int first = ship_at(w, 0), second = ship_at(w, 0);
+    for (const int i : {first, second}) {
+        w.bodies[static_cast<std::size_t>(i)].category = 5;
+        w.bodies[static_cast<std::size_t>(i)].owner = 2;
+    }
+    w.bodies[static_cast<std::size_t>(second)].at = {300 * 256, 1700 * 256, 0};
+    w.bodies[static_cast<std::size_t>(second)].drift = {0, -80000, 0};
+    std::int64_t most = 0;
+    for (int f = 0; f < 6; ++f) {
+        frame(w);
+        for (const int i : {first, second})
+            for (const auto s : {w.bodies[static_cast<std::size_t>(i)].spin.x,
+                                 w.bodies[static_cast<std::size_t>(i)].spin.y,
+                                 w.bodies[static_cast<std::size_t>(i)].spin.z})
+                most = std::max<std::int64_t>(most, std::abs(static_cast<std::int64_t>(s)));
+    }
+    return static_cast<int>(most >> 16);
+}
+
+} // namespace
+
+TEST(wide_centre_spin, a_rigid_spin_cap_replaces_the_spin_cap_of_a_rigid_bump_and_of_no_other) {
+    // A ram off the centre turns the ships by more than 160 (the pack's spin cap) if it may.
+    const int capped = spin_after_a_ram(1, 0);
+    EXPECT_LE(capped, 160) << "(held to the spin cap)";
+    EXPECT_GE(capped, 150) << "(and turned up to it)";
+    // With a rigid cap of 640 the same ram turns a ship by more, up to 640.
+    const int more = spin_after_a_ram(1, 640);
+    EXPECT_GT(more, 160);
+    EXPECT_LE(more, 640);
+    // The key means nothing to a bump that is not rigid.
+    EXPECT_EQ(spin_after_a_ram(0, 640), spin_after_a_ram(0, 0));
+    EXPECT_LE(spin_after_a_ram(0, 640), 160);
+}
