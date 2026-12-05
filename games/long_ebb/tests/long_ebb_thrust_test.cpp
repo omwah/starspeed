@@ -418,3 +418,49 @@ TEST(long_ebb_thrust, a_tug_moving_backward_or_sideways_with_the_throttle_shut_i
     EXPECT_NE(moving.cockpit->banner().find(treaty), std::string::npos)
         << "one that moves, any way, is";
 }
+
+TEST(long_ebb_thrust, the_engines_note_follows_the_throttle_in_a_change_of_view) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    while (game.pace() < 72 * 32 - 1)
+        game.frame();
+    game.with_alt("key:b");
+    game.walk->feed(key("key:left_shift", true));
+    ASSERT_TRUE(press(*game.walk, "key:_"));
+    game.walk->feed(key("key:left_shift", false));
+    game.frame();
+    heard_cues heard;
+    game.run.session->set_sound(&heard.player);
+    // The throttle is shut (the engines idle) though the tug coasts: the turret hears no hum.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frame();
+    EXPECT_FALSE(heard.has("effect.cockpit.ship_hum"));
+    EXPECT_TRUE(heard.has("control.engines_quiet"));
+    // With the throttle up, a change of view hums.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frame();
+    EXPECT_TRUE(heard.has("effect.cockpit.ship_hum"));
+}
+
+TEST(long_ebb_thrust, the_spindrive_begins_with_the_engines_running_and_no_start_up_note) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    game.run.session->screens().pop();
+    // The rush: the drive's own throttle starts at 10, as the engines were at work when it began.
+    auto next = game.run.game->make_combat(2, 1, false);
+    auto rush = game.run.game->drive_view(std::move(next), 60);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(rush.get());
+    ASSERT_NE(cockpit, nullptr);
+    ASSERT_TRUE(cockpit->driving());
+    heard_cues heard;
+    game.run.session->set_sound(&heard.player);
+    game.run.session->screens().push(std::move(rush));
+    game.walk->run_ticks(8);
+    EXPECT_TRUE(cockpit->driving());
+    EXPECT_FALSE(heard.has("effect.cockpit.ship_engines_start"));
+}

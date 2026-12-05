@@ -196,6 +196,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         drive_left_ = assets_.drive_frames;
         sim_->set_speed(0, 10);
         throttle_.target = 10;
+        thrust_throttle_ = 10; // (the engines are running as the drive begins: no start-up note)
     }
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
@@ -256,7 +257,10 @@ void combat_screen::say(std::string line) {
 }
 
 void combat_screen::view_sound() {
-    const auto heard = flight::cues_of_view(sim_->at(sim_->viewpoint()).speed, sim_->viewpoint());
+    // (A ship flown by thrust, or its turret, is heard by its throttle, as its engines' note is.)
+    const int speed = thrust_fight() && sim_->viewpoint() < 2 ? throttle_.target
+                                                              : sim_->at(sim_->viewpoint()).speed;
+    const auto heard = flight::cues_of_view(speed, sim_->viewpoint());
     cues_.push_back(heard.quiet);
     if (!heard.hum.empty())
         cues_.push_back(heard.hum);
@@ -1983,6 +1987,7 @@ void combat_screen::leave_missile(bool heard) {
     // setting, and the ship's speed along its nose is not it.)
     if (!thrust_fight() || assist_on_)
         throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
+    thrust_throttle_ = throttle_.target; // (the engines' note picks up from the throttle as it is)
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     if (heard)
         view_sound();
