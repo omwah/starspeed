@@ -5,10 +5,12 @@
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
 #include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/scenery_models.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -194,7 +196,12 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
+    const auto camera = sim_->wide()->projection(eye);
     for (auto item : view.wide_seen) {
+        if (item.scenery) {
+            draw_scenery_body(item, camera);
+            continue;
+        }
         item.y += back;
         if (item.how == seen_object::as::explosion)
             shrink_explosion_wide(item);
@@ -240,6 +247,39 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     if (view.glare)
         for (int y = 0; y <= max_y; ++y)
             std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
+}
+
+/// A body of scenery as a mesh in the ships' own pass, so that a ship in front of it is in front
+/// and a ship behind it is hidden. Its mesh has a radius of `list_radius` units and is drawn as
+/// large as the body's radius; a body too far for the painter's depths (the far clip is 65,538
+/// units) is drawn as the same picture nearer and smaller (its place and size both scaled by what
+/// brings it within 60,000), which no ship can tell from where it is. It is lit from the way its
+/// pack gives (fixed in the world, so that it keeps its day side as the ship flies round it), or
+/// from the ship.
+void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {
+    const auto& set = assets_.scenery_bodies;
+    std::size_t at = 0;
+    while (at < scenery_index_.size() && scenery_index_[at] != item.index)
+        ++at;
+    if (at >= set.items.size() || at >= scenery_index_.size())
+        return;
+    const auto& body = set.items[at];
+    const present::model_ref mesh{set.set, body.mesh};
+    if (!painter_->has_model(mesh))
+        return;
+    constexpr double reach = 60000.0;
+    const double away =
+        std::sqrt(double(item.x) * item.x + double(item.y) * item.y + double(item.z) * item.z);
+    const double k = std::min(1.0, reach / std::max(1.0, away + item.radius));
+    present::draw_object o;
+    o.model = mesh;
+    o.x = static_cast<std::int32_t>(std::lround(item.x * k));
+    o.y = static_cast<std::int32_t>(std::lround(item.z * k));
+    o.z = -static_cast<std::int32_t>(std::lround(item.y * k));
+    o.orientation = item.orientation;
+    o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
+    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
+    painter_->draw(o);
 }
 
 /// The marks of the radar for a wide fight: every body but the viewer's own, the ship among them

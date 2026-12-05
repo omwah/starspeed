@@ -45,7 +45,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
     // (From the ship and from its turret, which is inside it, neither is drawn.)
     for (int i = eye < 2 ? 2 : 0; i < world.count; ++i) {
         const auto& b = world.bodies[static_cast<std::size_t>(i)];
-        if (i == eye || b.state() == 0 || (b.model & 0x80))
+        if (i == eye || b.state() == 0 || (b.category != 8 && (b.model & 0x80)))
             continue;
         order.push_back({i, square_of(fight.from_eye(eye, i))});
     }
@@ -61,6 +61,16 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         const auto d = fight.from_eye(eye, p.index);
         s.x = d[0], s.y = d[1], s.z = d[2];
         auto facing = b.facing;
+        if (b.category == 8) {
+            // (Scenery: its mesh at its size, never lit up by a hit; the flash of what was drawn
+            // before it is left for what comes after.)
+            s.scenery = true;
+            s.model = b.model;
+            s.radius = b.radius;
+            s.orientation = combat::orientation_of(facing);
+            seen.push_back(s);
+            continue;
+        }
         if (b.state() == 0x8000) {
             s.how = seen_object::as::explosion;
             s.model = world.next_explosion_model(p.index);

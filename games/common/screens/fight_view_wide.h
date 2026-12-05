@@ -14,13 +14,15 @@ namespace starspeed::games::screens {
 
 /// One thing in view from the eye of a wide fight, in the order it is drawn.
 struct seen_wide {
+    /// What it is drawn as: `seen_object::as`, or a body of scenery (a mesh at a size of its own).
     seen_object::as how = seen_object::as::ship;
+    bool scenery = false;
     int index = 0;
     std::uint16_t model = 0;
     std::int32_t x = 0, y = 0, z = 0; ///< units from the eye, along the world's axes
     space3d::mat3 orientation{};      ///< as it is turned for drawing
     bool lit = false;                 ///< drawn all in the one bright colour: it has just been hit
-    std::int32_t radius = 0;          ///< of an explosion
+    std::int32_t radius = 0;          ///< of an explosion, or of a body of scenery in units
     std::uint8_t light = 0;           ///< which of its optional surfaces show
     bool parts_shown = false;         ///< `light` counts (not for shots and craft)
 };

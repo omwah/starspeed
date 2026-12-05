@@ -459,3 +459,36 @@ TEST(mesh_painter, keeps_what_it_uploads_and_without_a_gpu_paints_in_software) {
     soft->end();
     EXPECT_TRUE(canvas.drawn(32, 20));
 }
+
+TEST(mesh_painter,
+     an_objects_size_scales_its_points_about_its_middle_and_a_light_of_its_own_is_used) {
+    const auto view = test::straight_view(320, 200);
+    auto object = test::object_at(40, 600, 10, test::identity_q15());
+    const auto plain = present::place_mesh(view, object, 320, 200, 1);
+    object.size = 50.0f;
+    const auto large = present::place_mesh(view, object, 320, 200, 1);
+    // (The middle stays; a point 2 units off the middle is 50 times as far from it.)
+    const auto m0 = plain.project({0, 0, 0}), m1 = large.project({0, 0, 0});
+    ASSERT_TRUE(m0);
+    ASSERT_TRUE(m1);
+    EXPECT_NEAR((*m0)[0], (*m1)[0], 1e-6);
+    EXPECT_NEAR((*m0)[1], (*m1)[1], 1e-6);
+    const auto p0 = plain.project({2, 0, 0}), p1 = large.project({2, 0, 0});
+    ASSERT_TRUE(p0);
+    ASSERT_TRUE(p1);
+    EXPECT_NEAR(((*p1)[0] - (*m1)[0]) / ((*p0)[0] - (*m0)[0]), 50.0, 0.5);
+    // A size is not given by default.
+    EXPECT_EQ(present::draw_object{}.size, 1.0f);
+
+    // A light of the object's own (camera space) takes the place of the view's.
+    auto lit = test::straight_view(320, 200);
+    lit.shaded = true;
+    lit.light = {0, 0, 16384};
+    auto thing = test::object_at(0, 600, 0, test::identity_q15());
+    const auto view_light = present::place_mesh(lit, thing, 320, 200, 1).light;
+    thing.light = space3d::vec3{16384, 0, 0};
+    const auto own = present::place_mesh(lit, thing, 320, 200, 1).light;
+    EXPECT_NE(view_light, own);
+    EXPECT_NEAR(std::abs(own[0]) + std::abs(own[1]) + std::abs(own[2]), 1.0, 1e-5);
+    EXPECT_NEAR(std::abs(own[0]), 1.0, 1e-5);
+}

@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -72,6 +73,12 @@ struct draw_object {
     std::span<const std::int16_t> animation; ///< moving parts and optional surfaces, by slot
     bool lit = false;                        ///< filled in the colour that flashes
     bool plain = false;                      ///< the plain version, where the model has one
+    /// How many times the mesh's own units it is drawn (a mesh only; 1: as the model is). A far-off
+    /// body of the fight is a mesh of a radius of 100 units drawn as large as the body is.
+    float size = 1.0f;
+    /// The light's direction in camera space for this object alone (a mesh only; none: the
+    /// view's).
+    std::optional<space3d::vec3> light;
 };
 
 /// Object `object` of `catalog`, which must have it.

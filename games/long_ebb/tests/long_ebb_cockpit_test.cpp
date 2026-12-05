@@ -1950,3 +1950,134 @@ TEST(long_ebb_cockpit, a_pack_whose_rules_allow_no_scenery_places_none) {
         game.run.session->screens().pop();
     }
 }
+
+TEST(long_ebb_cockpit, the_bodies_in_space_stand_where_the_discs_stand_in_all_seven_systems) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game discs("starspeed_long_ebb_space_discs", bodies::discs);
+    cockpit_game space("starspeed_long_ebb_space_bodies", bodies::space);
+    cockpit_game bare("starspeed_long_ebb_space_none", bodies::none);
+    for (auto* game : {&discs, &space, &bare})
+        ASSERT_TRUE(game->begin());
+    const auto window = cockpit_window();
+    for (const char* const name : system_names) {
+        SCOPED_TRACE(name);
+        // The bodies are in place from the first frame (no growing, no fade); half way in and at
+        // rest the picture is the same.
+        const auto middle = arrival_picture(space, name, 20);
+        const auto with_discs = arrival_picture(discs, name, 700);
+        const auto rest = arrival_picture(space, name, 700);
+        const auto without = arrival_picture(bare, name, 700);
+        ASSERT_FALSE(rest.pixels.empty());
+        shoot(middle, std::string("space_") + name + "_middle.png");
+        shoot(with_discs, std::string("space_") + name + "_rest_discs.png");
+        shoot(rest, std::string("space_") + name + "_rest.png");
+        EXPECT_GT(differing_pixels(middle, without, window), 1000)
+            << "the bodies are there at once";
+        const auto flat = marks_between(with_discs, without, window, 16);
+        const auto solid = marks_between(rest, without, window, 16);
+        ASSERT_EQ(flat.size(), 2u);
+        ASSERT_EQ(solid.size(), 2u);
+        for (std::size_t i = 0; i < 2; ++i) {
+            SCOPED_TRACE(i ? "world" : "sun");
+            // (Pixels are two to a unit. A body of the fight's space is placed as a ship is, by
+            // the ships' own projection: a unit of height is a unit of width, where the disc's
+            // place is squashed by the original's three quarters, so the height may differ by a
+            // third of its offset from the middle. A real sphere in a wide view is stretched by
+            // perspective away from the middle, and the worlds' rims, rings and tails reach past
+            // the unit sphere, so the middle of what is seen moves outward by up to a twentieth
+            // of the window and the radius grows by a tenth.)
+            EXPECT_NEAR(solid[i].x, flat[i].x, std::string(name) == "shepherd" && i ? 32 : 24);
+            EXPECT_NEAR(solid[i].y, flat[i].y, 30);
+            EXPECT_LE(solid[i].radius, flat[i].radius * 1.12 + 4);
+            EXPECT_GE(solid[i].radius, flat[i].radius * (i ? 0.65 : 0.3));
+        }
+    }
+}
+
+TEST(long_ebb_cockpit, a_ship_in_front_of_the_world_is_in_front_and_one_behind_it_is_hidden) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto window = cockpit_window();
+    const auto direction = json_of("content/cockpit.json").at("scenery").at("directions").at(0);
+    const int species = 4;
+    // 0: a ship 3,000 units off toward the world; 1: one 40,000 off, behind it (the world stands
+    // 20,000 to 30,000 off); 2: no ship.
+    const auto picture = [&](int where) {
+        cockpit_game game("starspeed_long_ebb_space_ship", bodies::space);
+        if (!game.begin())
+            return content::image{};
+        entt::entity system = entt::null;
+        for (const auto entity : game.run.game->world().view<games::star_system_info>())
+            if (game.run.game->world().get<games::star_system_info>(entity).name == "Lectern")
+                system = entity;
+        auto screen = game.run.game->make_combat(species, 1, false, system);
+        auto* const combat = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        if (!combat)
+            return content::image{};
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(2000);
+        auto& world = cockpit_game::world_of(*combat);
+        int ship = -1;
+        for (int i = world.count - 1; i >= 2; --i) {
+            auto& b = world.bodies[static_cast<std::size_t>(i)];
+            if (b.category == 5 && b.owner == species && ship < 0)
+                ship = i;
+            else if (b.category == 5 || b.category == 3)
+                world.remove(i);
+        }
+        if (ship < 2)
+            return content::image{};
+        put_body(world, 0, 0, 0, 0);
+        turn_body(world, 0, 0, 0, 0);
+        world.bodies[0].speed = 0;
+        if (where == 2) {
+            world.remove(ship);
+        } else {
+            const int k = where == 0 ? 3 : 38;
+            put_body(world, ship, direction.at(0).get<int>() * k, direction.at(1).get<int>() * k,
+                     direction.at(2).get<int>() * k);
+            turn_body(world, ship, 0, 0, 0);
+            world.bodies[static_cast<std::size_t>(ship)].speed = 0;
+            world.bodies[static_cast<std::size_t>(ship)].top_speed = 0;
+        }
+        game.walk->run_ticks(12);
+        return game.walk->picture();
+    };
+    const auto front = picture(0), behind = picture(1), none = picture(2);
+    ASSERT_FALSE(front.pixels.empty());
+    ASSERT_FALSE(behind.pixels.empty());
+    ASSERT_FALSE(none.pixels.empty());
+    EXPECT_GT(differing_pixels(front, none, window), 200) << "the ship in front is drawn";
+    EXPECT_EQ(differing_pixels(behind, none, window), 0) << "the ship behind the world is hidden";
+}
+
+TEST(long_ebb_cockpit, a_world_in_space_is_lit_on_the_side_the_pack_gives) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game space("starspeed_long_ebb_space_light", bodies::space);
+    cockpit_game bare("starspeed_long_ebb_space_light_none", bodies::none);
+    for (auto* game : {&space, &bare})
+        ASSERT_TRUE(game->begin());
+    const auto window = cockpit_window();
+    for (const char* const name : {"lectern", "margin", "anvil"}) {
+        SCOPED_TRACE(name);
+        const auto with = arrival_picture(space, name, 700);
+        const auto without = arrival_picture(bare, name, 700);
+        const auto marks = marks_between(with, without, window, 16);
+        ASSERT_EQ(marks.size(), 2u);
+        const auto& world = marks[1];
+        // The brightness of the left third of the world's disc against the right third.
+        long left = 0, right = 0;
+        for (int y = static_cast<int>(world.y - world.radius); y < world.y + world.radius; ++y)
+            for (int x = static_cast<int>(world.x - world.radius); x < world.x + world.radius;
+                 ++x) {
+                if (at(with, x, y) == at(without, x, y))
+                    continue;
+                const auto c = at(with, x, y);
+                const long luma = c.r + c.g + c.b;
+                if (x < world.x - world.radius / 3)
+                    left += luma;
+                else if (x > world.x + world.radius / 3)
+                    right += luma;
+            }
+        EXPECT_GT(left, right * 12 / 10) << "the sun is to the left";
+    }
+}

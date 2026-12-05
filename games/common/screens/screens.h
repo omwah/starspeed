@@ -1316,6 +1316,7 @@ private:
     std::vector<int> scenery_index_;
     bool bodies_in_space_ = false;
     void place_scenery_bodies();
+    void draw_scenery_body(const seen_wide& item, const flight::matrix& camera);
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together

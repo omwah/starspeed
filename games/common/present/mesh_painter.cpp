@@ -580,7 +580,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
             centre[c] += from[r] * v[r][c];
     for (std::size_t r = 0; r < 3; ++r)
         for (std::size_t c = 0; c < 3; ++c)
-            out.axes[r][c] = axes[r][c];
+            out.axes[r][c] = axes[r][c] * static_cast<double>(object.size);
     for (std::size_t c = 0; c < 3; ++c)
         out.centre[c] = centre[c];
 
@@ -606,10 +606,11 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
 
     if (view.shaded) {
         // The light through the object's own turn only, as the original lights a model's faces.
+        const auto& light = object.light ? *object.light : view.light;
         std::array<double, 3> l{};
         for (std::size_t c = 0; c < 3; ++c)
             for (std::size_t r = 0; r < 3; ++r)
-                l[c] += view.light[r] * static_cast<double>(object.orientation[c][r]);
+                l[c] += light[r] * static_cast<double>(object.orientation[c][r]);
         const double length = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
         if (length > 0)
             for (std::size_t c = 0; c < 3; ++c)

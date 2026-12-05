@@ -452,7 +452,9 @@ void combat_screen::recharge_weapons(int ticks) {
 void combat_screen::place_scenery_bodies() {
     const auto& set = assets_.scenery_bodies;
     auto* const fight = sim_->wide();
-    if (!fight || set.items.empty() || assets_.drive_frames > 0 ||
+    const auto* const drawing = assets_.player.presentation;
+    if (!fight || set.items.empty() || assets_.drive_frames > 0 || !drawing ||
+        !drawing->draws_meshes() ||
         assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()))
         return;
     auto& world = fight->world_ref();
@@ -888,6 +890,9 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
 // out, with the drive's rush drawn too; with a fade it opens and closes as a dither.
 void combat_screen::draw_scenery(const flight::attitude& look, int left, int top, int w_across,
                                  int h_down, int focal) {
+    // (Bodies in the fight's own space are drawn with the ships, as meshes.)
+    if (bodies_in_space_)
+        return;
     const auto& v = assets_.scenery_view;
     const bool sized = v.distance > 0 && v.body_radius > 0;
     if (!assets_.scenery || (!sized && (assets_.scenery_radius <= 0 || drive_left_ > 0)))

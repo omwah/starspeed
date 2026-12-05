@@ -543,3 +543,29 @@ TEST(wide_fight, a_copy_taken_in_the_middle_of_a_wide_fight_stays_where_it_was) 
     EXPECT_NE(sim.hash(), before);
     EXPECT_EQ(copy->hash(), before);
 }
+
+TEST(wide_fight, a_body_of_scenery_is_seen_with_the_ships_far_to_near_at_any_distance) {
+    rig r;
+    fight_world numbers;
+    numbers.scenery_bodies = 2;
+    wide_fight f(r.env(), numbers);
+    wide::spawn_player(f.world_ref());
+    place(f, 2, 0, 3000, 0);
+    wide::scenery_spec near_one, far_one;
+    near_one.at = {0, 20000 * 256, 0}, near_one.radius = 5000, near_one.model = 7;
+    far_one.at = {100000 * 256, 900000 * 256, 0}, far_one.radius = 68000, far_one.model = 9;
+    ASSERT_GE(f.world_ref().add_scenery(near_one), 0);
+    ASSERT_GE(f.world_ref().add_scenery(far_one), 0);
+    const auto seen = screens::look_from_wide(f, 0);
+    // The sun, the world, the ship: farthest first, whatever each is.
+    ASSERT_EQ(seen.size(), 3u);
+    EXPECT_TRUE(seen[0].scenery);
+    EXPECT_EQ(seen[0].model, 9);
+    EXPECT_EQ(seen[0].radius, 68000);
+    EXPECT_EQ(seen[0].y, 900000 - f.world_ref().eye_at(0).y / fine);
+    EXPECT_TRUE(seen[1].scenery);
+    EXPECT_EQ(seen[1].model, 7);
+    EXPECT_FALSE(seen[2].scenery);
+    // What the target key finds is the ship.
+    EXPECT_EQ(f.next_target(-1, {}, 2), 2);
+}
