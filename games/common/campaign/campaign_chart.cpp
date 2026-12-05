@@ -1156,7 +1156,7 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
     const int species = args.number("species", no_meeting), level = args.number("level", 3);
     const int next = args.number("next", 0);
     const auto to = args.system;
-    if (species < 2 || next < 1 || to == entt::null || !world_.valid(to) ||
+    if (!is_alien(species) || next < 1 || to == entt::null || !world_.valid(to) ||
         !world_.all_of<star_system_info>(to))
         return nullptr;
     const auto& target = world_.get<star_system_info>(to);
