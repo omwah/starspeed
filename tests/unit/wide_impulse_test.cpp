@@ -428,6 +428,38 @@ TEST(wide_impulse, a_craft_that_bumps_a_ship_keeps_the_momentum_it_was_launched_
     }
 }
 
+TEST(wide_impulse, a_blast_that_pushes_a_body_into_another_makes_no_energy_by_the_contact) {
+    // Recoil, blast and contact together: a blast pushes a ship toward another that is still,
+    // they bump, and the energy of the pair after the bump is the push's (less what the bump
+    // takes out): the contact makes none.
+    auto n = base_numbers();
+    n.blast_impulse = 6000;
+    n.blast_radius = 1500;
+    n.missile_mass = 12000;
+    n.recoil_fraction = 1000;
+    arena a(n);
+    const int victim = a.ship(1, 3200, {20000 * 256, 20000 * 256, 0});
+    const int pushed = a.ship(1, 400, {20000 * 256 + 300 * 256, 20000 * 256, 0});
+    const int block = a.ship(1, 1000, {20000 * 256 + 420 * 256, 20000 * 256, 0});
+    a.w.explode(victim);
+    const auto energy = [&](int i, int mass) {
+        const auto v = a.w.velocity_of(a.at(i));
+        return static_cast<real>(mass) *
+               (static_cast<real>(v.x) * v.x + static_cast<real>(v.y) * v.y +
+                static_cast<real>(v.z) * v.z) /
+               2;
+    };
+    const real pushed_energy = energy(pushed, 400) + energy(block, 1000);
+    ASSERT_GT(a.at(pushed).drift.x, 0) << "the blast pushed it";
+    const std::int64_t p_before = momentum(a, pushed, 0, 400) + momentum(a, block, 0, 1000);
+    for (int f = 0; f < 30; ++f)
+        a.frame();
+    const real after = energy(pushed, 400) + energy(block, 1000);
+    EXPECT_LE(after, pushed_energy * 1.001L) << "a bump takes energy out and puts none in";
+    const std::int64_t p_after = momentum(a, pushed, 0, 400) + momentum(a, block, 0, 1000);
+    EXPECT_NEAR(static_cast<double>(p_after), static_cast<double>(p_before), 1400.0 * 2);
+}
+
 TEST(wide_impulse, a_craft_pushed_out_of_its_bay_does_not_steer_until_the_push_is_over) {
     // A guided craft (a homing missile) asked to turn while it is pushed out does not turn, and
     // it turns once the push is over. (A homing craft aims itself each frame: what it is asked is

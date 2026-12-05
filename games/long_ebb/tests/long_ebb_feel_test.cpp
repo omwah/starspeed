@@ -1255,7 +1255,7 @@ namespace {
 /// the ship's coming at the tug, the tug's going at the ship), the ship `ship_nose` units ahead of
 /// its middle, the two noses 600 units apart; -1 if they never meet.
 int ram_cost(wide_world& world, int ship, int ship_nose, int ship_speed, int tug_speed,
-             int lateral = 0) {
+             int lateral = 0, std::array<std::int64_t, 3>* tug_spin = nullptr) {
     put_body(world, 0, 0, 1400, 0);
     turn_body(world, 0, 0, 0, 0);
     world.bodies[0].speed = 0;
@@ -1269,8 +1269,16 @@ int ram_cost(wide_world& world, int ship, int ship_nose, int ship_speed, int tug
     world.bumped_by = -1;
     world.events.clear();
     int cost = 0;
-    for (int frame = 0; frame < 90; ++frame)
+    std::array<std::int64_t, 3> turned{};
+    for (int frame = 0; frame < 90; ++frame) {
         step_world(world);
+        const auto& spin = world.bodies[0].spin;
+        turned = {std::max<std::int64_t>(turned[0], std::abs(std::int64_t{spin.x})),
+                  std::max<std::int64_t>(turned[1], std::abs(std::int64_t{spin.y})),
+                  std::max<std::int64_t>(turned[2], std::abs(std::int64_t{spin.z}))};
+    }
+    if (tug_spin)
+        *tug_spin = turned;
     const bool met = world.bumped_by == ship;
     for (const auto& e : world.events)
         if (e.what == games::combat::event::kind::player_struck)
@@ -1283,12 +1291,19 @@ int ram_cost(wide_world& world, int ship, int ship_nose, int ship_speed, int tug
 
 TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_says) {
     SKIP_WITHOUT_LARGE_FILES();
+    // What the rams cost, in points of damage, at the closing speeds below (the table of
+    // `tools/fights.md`: a hammer at its top speed on a still tug 58, on a tug flying at it at 72,
+    // 91). The costs are in the order of the speeds below; -1: the two never meet.
     struct ship_case {
         const char* name;
         int species, nose, top;
+        std::array<int, 7> by_speed;
+        std::array<int, 3> by_offset;
     };
     const ship_case ships[] = {
-        {"hammer", 3, 1125, 280}, {"skiff", 4, 388, 575}, {"kite", 2, 517, 0}};
+        {"hammer", 3, 1125, 280, {58, 85, 0, 91, 0, 80, 118}, {117, 117, 115}},
+        {"skiff", 4, 388, 575, {120, 120, 0, 120, 0, 71, 104}, {100, 88, 76}},
+        {"kite", 2, 517, 0, {-1, 0, 0, 0, 0, 59, 87}, {85, 79, 67}}};
     for (const auto& s : ships) {
         feel_game game("starspeed_long_ebb_feel_ram_table");
         ASSERT_TRUE(game.begin());
@@ -1298,6 +1313,7 @@ TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_sa
         auto& world = wide_world_of(*screen);
         const int ship = lone_ship(world, 100, 1 << 20);
         ASSERT_GE(ship, 2) << s.name;
+        std::size_t row = 0;
         for (const auto& [label, ship_speed, tug_speed] :
              {std::tuple{"ship at top speed, tug still", s.top, 0},
               std::tuple{"ship at top speed, tug at 60 coming", s.top, 60},
@@ -1309,14 +1325,43 @@ TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_sa
             if (std::getenv("EBB_FEEL_REPORT"))
                 std::fprintf(stderr, "RAMTABLE %s | %s | closing %d | cost %d\n", s.name, label,
                              ship_speed + tug_speed, cost);
+            const int want = s.by_speed[row++];
+            if (want < 0)
+                EXPECT_EQ(cost, -1) << s.name << ": " << label;
+            else
+                EXPECT_NEAR(cost, want, 2) << s.name << ": " << label;
         }
+        row = 0;
         for (const int lateral : {100, 200, 350}) {
             const int cost = ram_cost(world, ship, s.nose, 400, 0, lateral);
             if (std::getenv("EBB_FEEL_REPORT"))
                 std::fprintf(stderr,
                              "RAMTABLE %s | ship at 400, %d units off the tug's line | cost %d\n",
                              s.name, lateral, cost);
+            EXPECT_NEAR(cost, s.by_offset[row++], 2)
+                << s.name << ": " << lateral << " units off the tug's line";
         }
         game.run.session->screens().pop();
     }
+}
+
+TEST(long_ebb_feel, a_ram_through_the_tugs_middle_does_not_turn_it_and_one_off_it_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_ram_spin");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    game.idle_engines();
+    auto& world = wide_world_of(*screen);
+    const int ship = lone_ship(world, 100, 1 << 20);
+    ASSERT_GE(ship, 2);
+    std::array<std::int64_t, 3> centred{}, off{};
+    const int through = ram_cost(world, ship, 1125, 280, 0, 0, &centred);
+    EXPECT_GT(through, 0) << "the ram hits";
+    EXPECT_EQ(centred[2], 0) << "no turn about the tug's up";
+    EXPECT_EQ(centred[0], 0);
+    EXPECT_EQ(centred[1], 0);
+    EXPECT_GT(ram_cost(world, ship, 1125, 280, 0, 350, &off), 0);
+    EXPECT_GT(off[2], 0) << "a ram off the middle turns the tug";
+    game.run.session->screens().pop();
 }
