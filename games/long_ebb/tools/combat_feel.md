@@ -171,11 +171,15 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   `gravity_between` 0, as the defaults have them: ships and craft feel it, only the sky pulls). The masses are in
   `content/cockpit.json`: the world `world_mass` 12,000,000, the sun `sun_mass` 2,000,000,000 and Harbour's ark
   `body_mass` 400,000 (mass units; a tug is 512). They were chosen so that a tug at its arrival feels the world as a
-  pull of a few fine units a second each second and no more: measured in Harbour, 1.9 fine units a second a second from
-  all three together (a speed unit is 560 fine units a second), so a ship left to coast gains about one speed unit in
-  five minutes. The pull rises as the square of the nearness: at the world's surface (5000 units) 25 times what it is
-  at 25,000 units. The tug's flight assist cancels it as it cancels any drift. `long_ebb_cockpit.harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine_units_a_second`
-  holds the pull between 1 and 6.
+  pull of a few fine units a second each second and no more: at Harbour's arrival (the world 25,000 units off) the
+  world alone pulls 3.0 fine units a second each second and the world, the ark and the sun together 3.9 (a speed unit
+  is 560 fine units a second), so a ship left to coast gains one speed unit in about two and a half minutes. The pull
+  rises as the square of the nearness: at the world's surface (5000 units) 25 times what it is at 25,000 units.
+  `long_ebb_cockpit.harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_law_says` runs the frames itself and
+  holds the tug's velocity to the integer law from the real places to a hundredth. `gravity_through_thrust` 1 keeps what
+  the pulls add out of the reach of thrust cancelling and the flight assist (without it a ship whose engines are at
+  work, and the assisted tug, feel almost none of it: 800 fine units a frame are cancelled against a pull of about a
+  hundred-thousandth of one); a ship then has to thrust against the pull as it would against any force. The Long Ebb pack leaves it at 0 for now: turned on, 11 tests of the hails, the first journeys, saving and the feud scans (which fly the tug through a sky) no longer hold, as the tug and the patrols then fall toward the worlds, and the pins of the three fights do not move (their fights have no sky).
 - The blast of a destroyed ship goes on with the ship's velocity (`explosion_keeps_velocity` 1) instead of stopping
   where it died. `shots_inherit_velocity` is 1: a bolt or a missile moves at the shooter's velocity plus its own, which is what a shot does.
   With it the skiffs' first hit came at 5.2 to 5.4 seconds, under the 5.5 second bound, and the skiffs were

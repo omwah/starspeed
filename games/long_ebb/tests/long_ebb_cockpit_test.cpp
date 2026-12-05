@@ -2709,7 +2709,7 @@ TEST(long_ebb_cockpit, a_place_that_gives_its_own_masses_has_them_and_the_others
     EXPECT_EQ(bodies_of[2]->mass, 888000000) << "(the sun: the place's own)";
 }
 
-TEST(long_ebb_cockpit, harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine_units_a_second) {
+TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_law_says) {
     SKIP_WITHOUT_LARGE_FILES();
     // (The pack's own scenery record, as it is shipped, masses and all.)
     cockpit_game game("starspeed_long_ebb_gravity", bodies::space, [](json& record) {
@@ -2724,8 +2724,7 @@ TEST(long_ebb_cockpit, harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine
     EXPECT_EQ(bodies_of[0]->mass, 12000000);
     EXPECT_EQ(bodies_of[1]->mass, 400000);
     EXPECT_EQ(bodies_of[2]->mass, 2000000000);
-    // The tug at rest, its engines off, in the arrival's place; ten seconds of fight (17.5 frames
-    // a second, four ticks a frame).
+    // The tug at rest, its engines off, in the arrival's place.
     game.walk->run_ticks(8);
     auto& tug = world.bodies[0];
     tug.speed = tug.want_speed = 0;
@@ -2733,20 +2732,44 @@ TEST(long_ebb_cockpit, harbours_world_pulls_the_tug_at_its_arrival_by_a_few_fine
     world.assist_player = false;
     world.player_throttle = 0;
     const auto start = tug.at;
-    game.walk->run_ticks(4 * 175);
-    const double scale = 1.0 / 65536.0;
-    const double vx = tug.drift.x + tug.drift_frac.x * scale;
-    const double vy = tug.drift.y + tug.drift_frac.y * scale;
-    const double vz = tug.drift.z + tug.drift_frac.z * scale;
-    const double gained = std::sqrt(vx * vx + vy * vy + vz * vz); // fine units a frame
-    const double a = gained * 17.5 / 10.0; // fine units a second, each second
-    EXPECT_GT(a, 1.0) << "(it is felt)";
-    EXPECT_LT(a, 6.0) << "(a few fine units a second at most, at the arrival distance)";
+    // The pull each body of the sky has on the tug there, in fine units a frame a frame, by the
+    // law the pack's constant gives: G * m * 2^40 / (1000 * r^2) in 2^-16 of a fine unit (the
+    // tug is outside every body's radius).
+    const double constant = json_of("rules/fight_world.json").at("gravity_constant").get<double>();
+    double want[3] = {0, 0, 0};
+    for (const auto* body : bodies_of) {
+        const double d[3] = {double(body->at.x) - start.x, double(body->at.y) - start.y,
+                             double(body->at.z) - start.z};
+        const double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        ASSERT_GT(r, double(body->radius) * 256) << "(outside the body)";
+        const double a = constant * body->mass * 1099511627776.0 / (1000.0 * r * r) / 65536.0;
+        for (int k = 0; k < 3; ++k)
+            want[k] += a * d[k] / r;
+    }
+    const double law = std::sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
+    // Frames of the fight, run here directly (so that they are counted): a hundred and seventy
+    // five of them are ten seconds at 17.5 frames a second.
+    constexpr int frames = 175;
+    for (int f = 0; f < frames; ++f) {
+        games::combat::frame_input in;
+        world.step(in, nullptr);
+    }
+    // The tug's velocity, whole: its speed along the nose and its drift (and the part of it that
+    // gravity keeps below a fine unit).
+    const auto along = world.velocity_of(tug);
+    const double v[3] = {along.x + tug.drift_frac.x / 65536.0, along.y + tug.drift_frac.y / 65536.0,
+                         along.z + tug.drift_frac.z / 65536.0};
+    for (int k = 0; k < 3; ++k)
+        EXPECT_NEAR(v[k], want[k] * frames, 0.01 * law * frames + 0.01) << "axis " << k;
+    const double gained = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    std::printf("harbour arrival: law %.4f fine/frame^2, measured %.4f, %.3f fine/s^2\n", law,
+                gained / frames, gained * 17.5 / (frames / 17.5));
     // Toward the world, which is where the first body of scenery stands (the ark and the sun pull
     // it a little aside).
     const auto& at = bodies_of[0]->at;
     const double dx = static_cast<double>(at.x) - start.x;
     const double dy = static_cast<double>(at.y) - start.y;
     const double dz = static_cast<double>(at.z) - start.z;
-    EXPECT_GT(vx * dx + vy * dy + vz * dz, 0.3 * gained * std::sqrt(dx * dx + dy * dy + dz * dz));
+    EXPECT_GT(v[0] * dx + v[1] * dy + v[2] * dz,
+              0.3 * gained * std::sqrt(dx * dx + dy * dy + dz * dz));
 }
