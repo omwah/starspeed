@@ -122,4 +122,24 @@ space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& cam
     return out;
 }
 
+std::int64_t scenery_mesh_distance(int radius_units, int radius, int focal) {
+    if (radius_units <= 0 || radius < 1 || focal < 1)
+        return 0;
+    const std::int64_t distance = std::int64_t{focal} * radius_units / radius;
+    if (distance < 2 * std::int64_t{radius_units} || distance + radius_units >= 65535)
+        return 0;
+    return distance;
+}
+
+scenery_mesh_choice choose_scenery_meshes(const scenery_mesh_body& world,
+                                          const scenery_mesh_body& sun, int focal) {
+    const auto stands = [&](const scenery_mesh_body& b) {
+        return b.has_mesh && scenery_mesh_distance(b.radius_units, b.radius, focal) > 0;
+    };
+    scenery_mesh_choice choice;
+    choice.world = world.seen && stands(world);
+    choice.sun = sun.seen && stands(sun) && (choice.world || !world.seen);
+    return choice;
+}
+
 } // namespace starspeed::games::screens

@@ -308,6 +308,57 @@ TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_
     EXPECT_GT(std::abs(turned[2]), 16000);
 }
 
+TEST(scenery_models, a_mesh_stands_off_only_where_it_can_be_as_wide_as_its_disc_and_in_range) {
+    using screens::scenery_mesh_distance;
+    // A model of 100 that is to look 20 pixels across a picture plane 400 away stands 2,000 off.
+    EXPECT_EQ(scenery_mesh_distance(100, 20, 400), 2000);
+    // Its nearest is twice its radius, which is half the picture plane in pixels across: a disc
+    // of that radius is as wide as it gets, and a wider one is the disc's alone.
+    EXPECT_EQ(scenery_mesh_distance(100, 200, 400), 200);
+    EXPECT_EQ(scenery_mesh_distance(100, 201, 400), 0);
+    EXPECT_EQ(scenery_mesh_distance(100, 250, 400), 0);
+    // The far end is the painter's 65535 depths, the model's radius too.
+    EXPECT_EQ(scenery_mesh_distance(100, 1, 650), 65000);
+    EXPECT_EQ(scenery_mesh_distance(100, 1, 656), 0);
+    // Nothing to stand for: no radius, no pixels, no plane.
+    EXPECT_EQ(scenery_mesh_distance(0, 20, 400), 0);
+    EXPECT_EQ(scenery_mesh_distance(100, 0, 400), 0);
+    EXPECT_EQ(scenery_mesh_distance(100, 20, 0), 0);
+}
+
+TEST(scenery_models, the_sun_is_a_mesh_only_where_the_world_over_it_is_one_too) {
+    using screens::choose_scenery_meshes;
+    using screens::scenery_mesh_body;
+    const scenery_mesh_body near_world{true, true, 100, 20}, near_sun{true, true, 100, 10};
+    auto choice = choose_scenery_meshes(near_world, near_sun, 800);
+    EXPECT_TRUE(choice.world);
+    EXPECT_TRUE(choice.sun);
+    // A world 2 pixels across at 1,400 stands 70,000 off: a disc. Its sun, which would stand,
+    // is a disc with it.
+    const scenery_mesh_body far_world{true, true, 100, 2}, big_sun{true, true, 100, 3};
+    choice = choose_scenery_meshes(far_world, big_sun, 1400);
+    EXPECT_FALSE(choice.world);
+    EXPECT_FALSE(choice.sun);
+    // A world that is seen but has no mesh is a disc, and its sun is one with it; a world behind
+    // the ship is not drawn at all and leaves its sun free.
+    choice = choose_scenery_meshes({true, false, 100, 20}, near_sun, 800);
+    EXPECT_FALSE(choice.world);
+    EXPECT_FALSE(choice.sun);
+    choice = choose_scenery_meshes({false, true, 100, 20}, near_sun, 800);
+    EXPECT_FALSE(choice.world);
+    EXPECT_TRUE(choice.sun) << "nothing of the world to be over";
+    // A sun that cannot stand is a disc and the world still a mesh (the world is over it).
+    choice = choose_scenery_meshes(near_world, {true, true, 100, 1}, 1400);
+    EXPECT_TRUE(choice.world);
+    EXPECT_FALSE(choice.sun);
+    // A sun behind the ship or without a mesh is not a mesh.
+    choice = choose_scenery_meshes(near_world, {false, true, 100, 10}, 800);
+    EXPECT_FALSE(choice.sun);
+    choice = choose_scenery_meshes(near_world, {true, false, 100, 10}, 800);
+    EXPECT_FALSE(choice.sun);
+    EXPECT_TRUE(choice.world);
+}
+
 TEST(scenery_models, a_systems_name_in_capitals_is_read_as_the_name_in_lower_case) {
     const auto read = [](const std::string& body) {
         return supply::read_cockpit_content_json(

@@ -1619,6 +1619,59 @@ TEST(long_ebb_cockpit, a_set_with_a_file_missing_leaves_the_discs_drawn_not_noth
     }
 }
 
+namespace {
+
+/// A game whose cockpit has the bodies as `how` with a world of `world_radius` and a sun of
+/// `sun_radius` (in world units, a sun 5 degrees from the world), run with a field of view of
+/// `degrees`.
+struct sized_bodies {
+    sized_bodies(const char* saves, bodies how, int world_radius, int sun_radius, int degrees)
+        : game(saves, how, [=](json& record) {
+              auto& scenery = record.at("scenery");
+              scenery.at("distances")["body_radius"] = world_radius;
+              scenery.at("world")["body_radius"] = world_radius;
+              scenery.at("sun")["body_radius"] = sun_radius;
+              scenery.at("sun")["offset_degrees"] = 5;
+              scenery.at("sun").erase("offsets");
+          }) {
+        EXPECT_TRUE(game.begin());
+        game.run.preferences->change(
+            [=](settings::settings& s) { s.video.field_of_view = degrees; });
+    }
+    cockpit_game game;
+};
+
+} // namespace
+
+TEST(long_ebb_cockpit, a_sun_is_a_disc_where_its_world_falls_back_to_its_own) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // At 60 degrees the world of 100 is two pixels across, a speck 72,000 units off: further than
+    // the painter's depths hold, so it stays a disc, and the sun of 150 (4 pixels, 36,000 off),
+    // which a model could be drawn for, is then a disc too: a mesh sun would be over the disc.
+    sized_bodies discs("starspeed_long_ebb_far_discs", bodies::discs, 100, 150, 60);
+    sized_bodies models("starspeed_long_ebb_far_models", bodies::models, 100, 150, 60);
+    for (const char* const name : {"lectern", "margin"}) {
+        const auto expected = arrival_picture(discs.game, name, 700);
+        const auto got = arrival_picture(models.game, name, 700);
+        ASSERT_FALSE(expected.pixels.empty());
+        EXPECT_EQ(got.pixels, expected.pixels) << name;
+    }
+}
+
+TEST(long_ebb_cockpit, a_body_whose_disc_is_wider_than_a_model_can_be_made_stays_a_disc) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // At 150 degrees the picture plane is 223 away and a model at its nearest (twice its radius
+    // off) is 111 pixels across: a world whose disc is wider is drawn as the disc.
+    sized_bodies discs("starspeed_long_ebb_wide_discs", bodies::discs, 40000, 3000, 150);
+    sized_bodies models("starspeed_long_ebb_wide_models", bodies::models, 40000, 3000, 150);
+    for (const char* const name : {"lectern", "margin"}) {
+        const auto expected = arrival_picture(discs.game, name, 700);
+        const auto got = arrival_picture(models.game, name, 700);
+        ASSERT_FALSE(expected.pixels.empty());
+        EXPECT_EQ(got.pixels, expected.pixels) << name;
+    }
+}
+
 TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_lies_still) {
     SKIP_WITHOUT_LARGE_FILES();
     // (Without suns: a sun's model turns too, once in 900 seconds.)

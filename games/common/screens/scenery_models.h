@@ -40,4 +40,33 @@ space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& cam
 /// right, y up, z towards the ship) and of length 16384.
 space3d::vec3 light_in_camera(const std::array<double, 3>& world, const flight::matrix& camera);
 
+/// How far ahead of a level camera whose picture plane is `focal` away a mesh of `radius_units`
+/// stands to look `radius` pixels from its middle (the picture plane the painter has is twice as
+/// far and meshes are projected at half of it); 0 where it cannot stand so: where the disc is
+/// larger than the mesh can be made (the mesh cannot stand nearer than twice its radius, which
+/// makes it `focal / 2` pixels), or the distance and the radius are not within the 65535 units
+/// the painter's depths hold (the GPU cuts what lies further than 2^31 of 32767 to a unit).
+std::int64_t scenery_mesh_distance(int radius_units, int radius, int focal);
+
+/// What of a system's two bodies are drawn as meshes in place of their discs.
+struct scenery_mesh_choice {
+    bool world = false, sun = false;
+};
+
+/// One of the bodies as the choice sees it: its mesh (`has_mesh`: the presentation has the
+/// meshes it needs), its radius in model units and its disc's radius in pixels, and whether it is
+/// in front of the ship at all (`seen`).
+struct scenery_mesh_body {
+    bool seen = false, has_mesh = false;
+    int radius_units = 0, radius = 0;
+};
+
+/// Decides both bodies together, before either is drawn: each is a mesh when it has its mesh and
+/// can stand off (`scenery_mesh_distance`), and the sun, which the world is drawn over, is
+/// a mesh only if the world is one too, unless the world is not drawn at all. (The meshes are on a
+/// layer over the picture's discs: a sun that was a mesh over a world that is a disc would turn
+/// them round.)
+scenery_mesh_choice choose_scenery_meshes(const scenery_mesh_body& world,
+                                          const scenery_mesh_body& sun, int focal);
+
 } // namespace starspeed::games::screens

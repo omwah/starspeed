@@ -942,50 +942,68 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
         const auto a = static_cast<std::uint16_t>(angle);
         return std::pair{int{assets_.player.trig->sin(a)}, int{assets_.player.trig->cos(a)}};
     };
-    // The sun first, so that the world is over it where they overlap. Each is dropped whole while
-    // it is behind the ship, whatever the other does.
+    // Where each body is and how large, before either is drawn (each is dropped whole while it is
+    // behind the ship, whatever the other does).
     const auto& sv = assets_.scenery_sun_view;
-    if (assets_.scenery_sun && (sized || assets_.scenery_radius > 0)) {
-        std::pair<int, int> at = world_at;
-        bool seen = true;
+    const bool world_seen = world_at.first != std::numeric_limits<int>::min();
+    const bool has_sun = assets_.scenery_sun && (sized || assets_.scenery_radius > 0);
+    std::pair<int, int> sun_at = world_at;
+    bool sun_seen = has_sun;
+    if (has_sun) {
         if (v.has_direction && sv.has_direction)
-            seen = project(sv.direction, at);
-        else if (world_at.first != std::numeric_limits<int>::min()) {
+            sun_seen = project(sv.direction, sun_at);
+        else if (world_seen) {
             const auto shift = sun_shift(focal, sv.light, sv.offset_degrees);
-            at.first += shift[0], at.second += shift[1];
+            sun_at.first += shift[0], sun_at.second += shift[1];
         } else
-            seen = false;
-        // (Without distances the sun is the world's fixed radius in the ratio of the two bodies.)
-        const int fixed = v.body_radius > 0
-                              ? static_cast<int>(std::max<std::int64_t>(
-                                    1, assets_.scenery_radius * sv.body_radius / v.body_radius))
-                              : std::max(1, assets_.scenery_radius / 3);
-        if (seen) {
-            const int radius = radius_of(sv.body_radius, fixed);
-            const auto turned = turn_of(m.sun_turn_seconds, 0);
-            if (!meshes ||
-                !draw_scenery_meshes(m.sun, -1, m.sun_radius, radius, at.first, at.second,
-                                     {w.x, w.y, w.w, w.h}, focal, fade, fresh,
-                                     turned_about_y(m.sun_axes, turned.first, turned.second), {},
-                                     nullptr, projection))
-                compositor_.disc(*assets_.scenery_sun, radius, at.first, at.second, w.x, w.y, w.w,
-                                 w.h, fade);
-            else
-                fresh = false;
-        }
+            sun_seen = false;
     }
-    if (world_at.first != std::numeric_limits<int>::min()) {
-        const int radius = radius_of(v.body_radius, assets_.scenery_radius);
+    // (Without distances the sun is the world's fixed radius in the ratio of the two bodies.)
+    const int fixed = v.body_radius > 0
+                          ? static_cast<int>(std::max<std::int64_t>(
+                                1, assets_.scenery_radius * sv.body_radius / v.body_radius))
+                          : std::max(1, assets_.scenery_radius / 3);
+    const int sun_radius = has_sun ? radius_of(sv.body_radius, fixed) : 0;
+    const int world_radius = radius_of(v.body_radius, assets_.scenery_radius);
+    // Which are meshes, decided together: the meshes are on a layer over the picture's discs, so
+    // a sun that was a mesh over a world that is a disc would be drawn over it.
+    const auto mesh_of = [&](bool seen, int mesh, int still, int units, int radius) {
+        scenery_mesh_body body;
+        body.seen = seen;
+        body.radius_units = units, body.radius = radius;
+        const auto* const drawing = assets_.player.presentation;
+        body.has_mesh = meshes && mesh >= 0 && drawing && drawing->draws_meshes() &&
+                        painter_->has_model({m.set, mesh}) &&
+                        (still < 0 || painter_->has_model({m.set, still}));
+        return body;
+    };
+    const auto chosen =
+        choose_scenery_meshes(mesh_of(world_seen, m.world, m.still, m.world_radius, world_radius),
+                              mesh_of(sun_seen, m.sun, -1, m.sun_radius, sun_radius), focal);
+    // The sun first, so that the world is over it where they overlap.
+    if (has_sun && sun_seen) {
+        const auto turned = turn_of(m.sun_turn_seconds, 0);
+        if (chosen.sun &&
+            draw_scenery_meshes(m.sun, -1, m.sun_radius, sun_radius, sun_at.first, sun_at.second,
+                                {w.x, w.y, w.w, w.h}, focal, fade, fresh,
+                                turned_about_y(m.sun_axes, turned.first, turned.second), {},
+                                nullptr, projection))
+            fresh = false;
+        else
+            compositor_.disc(*assets_.scenery_sun, sun_radius, sun_at.first, sun_at.second, w.x,
+                             w.y, w.w, w.h, fade);
+    }
+    if (world_seen) {
         const auto turned = turn_of(m.world_turn_seconds, m.turned);
         const auto still = turn_of(0, 0);
-        if (!meshes ||
-            !draw_scenery_meshes(m.world, m.still, m.world_radius, radius, world_at.first,
+        if (!chosen.world ||
+            !draw_scenery_meshes(m.world, m.still, m.world_radius, world_radius, world_at.first,
                                  world_at.second, {w.x, w.y, w.w, w.h}, focal, fade, fresh,
                                  turned_about_y(m.world_axes, turned.first, turned.second),
                                  turned_about_y(m.world_axes, still.first, still.second),
                                  m.lit_from_eye ? nullptr : &m.light, projection))
-            compositor_.disc(*assets_.scenery, radius, world_at.first, world_at.second, w.x, w.y,
-                             w.w, w.h, fade);
+            compositor_.disc(*assets_.scenery, world_radius, world_at.first, world_at.second, w.x,
+                             w.y, w.w, w.h, fade);
     }
 }
 
@@ -1000,13 +1018,10 @@ bool combat_screen::draw_scenery_meshes(int mesh, int still, int radius_units, i
                                         const std::array<std::array<double, 3>, 3>& still_axes,
                                         const std::array<double, 3>* light,
                                         const flight::matrix& camera) {
-    if (mesh < 0 || radius_units <= 0 || radius < 1 || focal < 1)
-        return false;
-    // (Depths are 32 bits, a unit 32767 of them, and the GPU cuts what lies further than 2^31: a
-    // body that small is left to its disc.)
-    const std::int64_t distance =
-        std::max<std::int64_t>(2 * radius_units, std::int64_t{focal} * radius_units / radius);
-    if (distance + radius_units >= 65535)
+    // (The caller has chosen the body for a mesh with `choose_scenery_meshes`; this is its own
+    // guard.)
+    const std::int64_t distance = scenery_mesh_distance(radius_units, radius, focal);
+    if (mesh < 0 || distance <= 0)
         return false;
     // (A body whose mesh the presentation has not, or cannot read, is left to its disc: the
     // painter would draw nothing for it.)
