@@ -266,3 +266,20 @@ TEST(wide_thrust, only_the_players_ship_flies_by_thrust_and_a_craft_flown_coasts
         with.frame(-1);
     EXPECT_EQ(with.velocity().y, 300);
 }
+
+TEST(wide_thrust, a_throttle_above_the_top_speed_asks_the_assist_for_no_more_than_the_top) {
+    // The cells are lost (the top speed comes down) while the throttle stays where it was.
+    sortie f(thrust_numbers(96, 80), 80);
+    for (int i = 0; i < 40; ++i)
+        f.frame(80);
+    ASSERT_EQ(speed_of(f.velocity()), 80 * f.fps());
+    f.ship().top_speed = 20;
+    for (int i = 0; i < 400; ++i)
+        f.frame(80);
+    EXPECT_EQ(speed_of(f.velocity()), 20 * f.fps()) << "the engines bring it to the top and hold";
+    // (From rest the same: the throttle's excess is not asked for.)
+    sortie g(thrust_numbers(96, 80), 20);
+    for (int i = 0; i < 400; ++i)
+        g.frame(80);
+    EXPECT_EQ(speed_of(g.velocity()), 20 * g.fps());
+}

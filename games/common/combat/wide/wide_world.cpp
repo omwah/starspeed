@@ -552,7 +552,7 @@ void wide_world::thrust_player() {
     const bool engaged = limit > 0 && player_throttle >= 0 && (assist_player || asked > 0);
     if (limit > 0 && player_throttle >= 0) {
         if (assist_player) {
-            const i64 want = asked * fps;
+            const i64 want = std::min(asked, top) * fps; // (the engines give no more than the top)
             const vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
             const vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
             const i64 len = length(gap);
