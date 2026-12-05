@@ -65,6 +65,17 @@ struct feel_game {
         return combat;
     }
 
+    /// The tug's engines idle: the flight assist off and the throttle shut, so that nothing pushes
+    /// the velocity and a test that sets the tug's speed each frame has it flown at that speed
+    /// (with the assist on and the throttle shut the engines would brake it as it goes).
+    void idle_engines() {
+        walk->feed(key("key:left_alt", true));
+        walk->run_ticks(1);
+        press(*walk, "key:b");
+        walk->feed(key("key:left_alt", false));
+        walk->run_ticks(2);
+    }
+
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
 };
@@ -207,6 +218,7 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
              {attitude{0, 0, 0}, attitude{0x2000, 0x0800, 0}, attitude{0xC000, 0xFA00, 0x1000}}) {
             auto* const screen = game.fight(2, 1, 4);
             ASSERT_NE(screen, nullptr);
+            game.idle_engines();
             auto& world = wide_world_of(*screen);
             const int top = std::max<int>(world.bodies[0].top_speed, 2);
             for (const int speed : {0, top / 2, top}) {
@@ -282,6 +294,7 @@ TEST(long_ebb_feel, the_tug_meets_a_ship_by_its_own_boxes_and_not_by_a_sphere_ro
     for (const auto& [lateral, expected] : {std::pair{650, true}, std::pair{900, false}}) {
         auto* const screen = game.fight(2, 1, 4);
         ASSERT_NE(screen, nullptr);
+        game.idle_engines();
         auto& world = wide_world_of(*screen);
         const int kite = kite_at(world, lateral, 3000, 0);
         fly_tug(world, 0, 1800, 36);
@@ -448,6 +461,7 @@ TEST(long_ebb_feel, a_rammed_kite_drifts_on_at_the_speed_it_was_thrown) {
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);
+    game.idle_engines();
     auto& world = wide_world_of(*screen);
     // The kite holds still by its own script (it asks for no speed and has none to give: its top
     // speed is 0). The tug runs into it at full throttle and then leaves.
@@ -747,6 +761,7 @@ TEST(long_ebb_feel, a_hull_that_touches_the_tugs_nose_is_at_its_window) {
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);
+    game.idle_engines();
     auto& world = wide_world_of(*screen);
     // The kite faces the tug, its nose 516 units ahead of its middle.
     const int kite = kite_at(world, 0, 3000, 0);
