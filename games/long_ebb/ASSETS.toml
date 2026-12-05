@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "b140050d504ead0756c5a540e964daa74db1e12cc8bbabe3fe7ac126f14be89e"
+sha256 = "dff45f4ce9929233b2b3f4633527b1f80de703e0e600ebdb6402b2d6c6ec59ea"
 licence = "CC0-1.0"
 
 [[file]]
@@ -23,6 +23,38 @@ path = "audio/deal.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py deal"
 sha256 = "fbfeff42cefccf5f92513d83273d14654f56249acb5a4b700a0334d33d7c9091"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_loop.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_loop"
+seed = 61
+sha256 = "5e4d4ddaac8bd656a16d8791a54287c9312371338cbfc45e066e48a89490c6d6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_run.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_run"
+seed = 61
+sha256 = "47655a2ef9ed6425958343dba49c5df6e3ea73fbcf8e36e1c90384029c4cc227"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_spin_down.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_spin_down"
+seed = 61
+sha256 = "306994dd2b96f3c879a40d5ad4d76e181c14f03afda2ef8ca2924b994a94be21"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_spin_up.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py drive_spin_up"
+seed = 61
+sha256 = "6a66f1ed5aa277d214004c33148b82fb1523f602d7c5a52af8be7aa31542a334"
 licence = "CC0-1.0"
 
 [[file]]
@@ -164,7 +196,7 @@ path = "cues.json"
 generator = "tools/cues_merge.py"
 command = "python3 tools/cues_merge.py"
 inputs = ["tools/cues.fragment.json"]
-sha256 = "19c75e4f7912636652cdc76721d1817d67c47720cd3050c73c92f48d4cbd7cae"
+sha256 = "8e8bc8852ae2553f42b8c9db310c484c9228c1c8d8b54ad3fe5c17482f9c3a6f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -323,7 +355,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "eea2486b39396edb81a9a6f7c3752dd70b6359d5b5875aa9285e7c6d70336e08"
+sha256 = "a7bcabc7c9c105a6535458ca957c7a48d68b6272a05dd7b26aeacb7c02404fd8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -336,7 +368,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "075ca9e1e40d487aeb560f5bcd65e5ac10797eb770feac5820083d5b2e12bc3f"
+sha256 = "1ef7ac3c22591457515edbeb4bd92f72d4c6f6ddb9ef906a73a9d6df8720feca"
 licence = "CC0-1.0"
 
 [[file]]
@@ -369,7 +401,7 @@ licence = "CC0-1.0"
 path = "ledger/audio.toml"
 generator = "tools/check_ledger_audio.py"
 command = "python3 tools/check_ledger_audio.py --update"
-sha256 = "76a87631a50632a6fa484e3dfde58b4f92a0fd4eb972025bfcc7d0b527fd09da"
+sha256 = "e071d264f05bdbf1745918d334d6ea394f356413af84a0bb77a406c501ce2f74"
 licence = "CC0-1.0"
 
 [[file]]
@@ -383,13 +415,13 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "5b46b3dbdb0155054167ccbdf766fd2f2d7f0d98cf3e310e443c6f6836934b0a"
+sha256 = "02b73390f9efcfe27b801c3b76dea484c1cd48f271f5cb72096ea1851ced9286"
 licence = "CC0-1.0"
 
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "80dcb80e0a45a0cd9aa9cd0993d7bc68716749ae0bcf6ba061ed599b02de8881"
+sha256 = "f12fedf596ac9b0ab7446b84bdcb93ebbb0410c73fb49844d856ca8900f0634e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -731,6 +763,22 @@ command = "blender --background --factory-startup --python tools/icons.py -- too
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "1d2620cb08bedb15fb21fda0fce8653ec73a12092d634281e6d2a202bb0a89be"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/compass.cuts.json"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "608c5e08a999f8e5c4322640be7b77aef94e6d0247ac3cb8d54490d25952109b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/compass_sheet.png"
+generator = "tools/compass.py"
+command = "python3 tools/compass.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "ad4b66cba4f472d781d07553078398f3bc9d9036f7cf0b39e9f7fc7238818b7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1199,7 +1247,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "f1460f8b12af4805c89308f628175785af869950569fa04f1c5c5fdf53d615e5"
+sha256 = "6e088121ffad7132408ecbe7818d664669c9e35a0d158287e5d937d2f5cd463e"
 licence = "MIT"
 
 [[file]]
@@ -1337,7 +1385,7 @@ licence = "MIT"
 [[file]]
 path = "tools/audio.md"
 generator = "hand-written"
-sha256 = "ae5c2b1a6af469959e85c88536a0e7002677e4bc8c6bd01af52cec617d53ed18"
+sha256 = "e914c5f8c25f7e0cd496d1c1b9a92c9a36770004ffe9f0f495de9845863f9a7d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1373,7 +1421,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_fit.py"
 generator = "hand-written"
-sha256 = "03d2bc2e0a30f3c47a8972561e55710b9d9eb04dfb28eaa133c2d0d5d3f8517a"
+sha256 = "755cfb4433edab9ecadc10e16e2f300df44172ccf137300723c591a0e4c79b63"
 licence = "MIT"
 
 [[file]]
@@ -1397,13 +1445,13 @@ licence = "MIT"
 [[file]]
 path = "tools/check_ledger_pictures.py"
 generator = "hand-written"
-sha256 = "338041ffe8017c359261c8392a00d909c902445e8cedd2a6854f92c8dee7514f"
+sha256 = "2676642bba1285a265910f41b747e2cfc5752ab20eacdee21c3c9ff249153817"
 licence = "MIT"
 
 [[file]]
 path = "tools/check_levels.py"
 generator = "hand-written"
-sha256 = "7baa6aa9264269ab14ecf3b920462fe2ec2d55fd29419a9ed52b57b1ad2a7689"
+sha256 = "88423e39c88dda27971944ef190e8df2c4b1f86aabd91323e4e7b49eed3afa3e"
 licence = "MIT"
 
 [[file]]
@@ -1425,6 +1473,12 @@ sha256 = "c4d070f5d338ed45e5d14054c2886835c98cb100b7f8c52a1797f82a1d67340c"
 licence = "MIT"
 
 [[file]]
+path = "tools/cockpit_next.json"
+generator = "hand-written"
+sha256 = "acd9e1c6caef5d1eeef14570f62215d25357343130071c230af331fd10152722"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/colours.py"
 generator = "hand-written"
 sha256 = "5f044a57afaf997a15ce2fde66801da9f99266831ba7379fb656eae1d790dda5"
@@ -1437,9 +1491,21 @@ sha256 = "4fb8270c24991f16c7bbd0ddfc50d8781fe3f3c2ce33b9c000be978eb74e8d8c"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/compass.md"
+generator = "hand-written"
+sha256 = "ff491b4a67fcfd7cc0374cd95d3a53ed9bd2f5cd9253d80598ae5cac12ef90ef"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/compass.py"
+generator = "hand-written"
+sha256 = "00848f1bcaab47418de4609b168f1ae97340a906bc1541eff9a46ee50529e8b5"
+licence = "MIT"
+
+[[file]]
 path = "tools/cues.fragment.json"
 generator = "hand-written"
-sha256 = "6795c3ea19f8fabe9db36f44b7ab88c071d65bcf5998875518129fc24d090e51"
+sha256 = "e2059a426abcb223ff42fcaeb2aea2043183850f616af9be28e47d6be88afb12"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1499,13 +1565,13 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "d0be1b4cf9171a7cbb40fea8da56b78e316a10b66aea703a322222572dcbd81f"
+sha256 = "17f938894197775b4f0aedf427a9d578270313c31ade81cb57ac2a6232927d02"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "d06c9d6a558ad8942ad53d27aba0f5f87cc468cc9817db93b755608f0e4aa763"
+sha256 = "e251d1429fe44d33bcb2928248b2e7365d5cdf6e19cfe97720e6decdaa454786"
 licence = "MIT"
 
 [[file]]
@@ -1554,7 +1620,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "a6d72af0f2c19022ee81eba3062ac152c7ec92443698ece24b8cfd0607335bd8"
+sha256 = "e63053177f7d5efd917d4b953839a0e0ca9849d97afbcfaab6b064f3b77838dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1566,13 +1632,13 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "4e7cefd858f02c85a40ce605d13b13f44e851cce93f903e2cfc814381b6685ad"
+sha256 = "c08804f117accdbd6bcfe18f68d9c526c766eb594bbf6005681de9efe35b4991"
 licence = "MIT"
 
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "b7ea64597098d3900461e9d9f25aae5328a660496b604a96cd02a68631e5b79e"
+sha256 = "1c28f3d2dc20f89670e1f2735a37f4d58eb2457128c72cb98190882d532968d9"
 licence = "MIT"
 
 [[file]]
@@ -1608,7 +1674,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sfx.py"
 generator = "hand-written"
-sha256 = "92ccdf4b00c8c9bce37452500f1ebb54ae0c9b8b52cc2452fc85bded0d2f4dc5"
+sha256 = "57ef2479482f87201cd6e4696f40789e7f6158bc3d8bda4d6a6ea8ab8f306304"
 licence = "MIT"
 
 [[file]]
@@ -1712,7 +1778,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "9ee4ac9ba1526d592a33890e1710c5036ebac3d84221b53d6532bf9bacea69e5"
+sha256 = "e2c2463a0f7093ba7428691360aa3e2bff2e27a73fd0030b1236d788f03b8aa8"
 licence = "CC0-1.0"
 
 [[file]]
