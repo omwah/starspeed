@@ -4283,9 +4283,6 @@ TEST(long_ebb_cockpit, flown_at_a_station_the_tug_rests_on_its_hull_and_is_never
         still = last - gap < 8 ? still + 1 : 0;
         last = gap;
     }
-    if (std::getenv("EBB_PROBE_REPORT"))
-        std::fprintf(stderr, "PROBE station: %d frames, gap %lld, still %d, start %.0f\n", frames,
-                     static_cast<long long>(last), still, away);
     EXPECT_EQ(in_a_box, 0) << "the tug was never left in a box";
     EXPECT_LT(frames, 12000) << "it came to rest";
     // It is stopped by the hull, well inside the sphere of the model's radius (a sphere would keep

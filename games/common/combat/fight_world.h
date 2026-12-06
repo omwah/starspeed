@@ -367,8 +367,8 @@ struct fight_world {
     int craft_thruster_top = 0;
 
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
-    /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is
-    /// the 65th).
+    /// of the loader's table (`game_data_files.cpp`, which is not the struct's), the first 64 in
+    /// `given` and those after them in `given_more` (its bit 0 is the 65th).
     std::uint64_t given = 0;
     std::uint64_t given_more = 0;
 

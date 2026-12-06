@@ -91,7 +91,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Shots, blasts and recoil"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
 | `gravity_constant` | the constant of gravity in thousandths, in whole units, mass units and frames (see "Gravity"): a body pulls another by `constant / 1000 * mass / distance^2`. 0: no gravity | 0 to 1000000 | 0 |
 | `gravity_feel` | with `gravity_constant`: which bodies feel the pull, the bits added: 1 ships (the player's too), 2 craft, 4 shots | 0 to 7 | 3 |
-| `gravity_reach` | with `gravity_constant`: the farthest a pull reaches, in whole units. 0: no limit | 0 to 8388607 | 0 |
+| `gravity_reach` | with `gravity_constant`: the farthest a pull reaches, in whole units (a body of the sky farther off than this pulls nothing either). 0: no limit | 0 to 8388607 | 0 |
 | `gravity_between` | with `gravity_constant`: 1: the bodies that feel the pull pull each other too, by their mass. 0: only the scenery pulls | 0 to 1 | 0 |
 | `gravity_through_thrust` | with `gravity_constant`: 1: what the pulls add to a body's velocity is kept apart (`fall`) from the drift that `thrust_cancel`, `drift_decay`, `unpowered_drift_decay` and the player's flight assist act on, so engines do not cancel gravity for nothing (see "Gravity"). 0: they act on the whole drift | 0 to 1 | 0 |
 | `leash_banner` | 1: the console says so when the craft the player flies first strays farther than `come_home_distance` (`fight.json`) from the ship on any axis and the ship's leash turns it back, and again only after it has come back inside (the words are `leash` in `fight_words.json`). 0: silent | 0 to 1 | 0 |
@@ -658,7 +658,8 @@ With `gravity_constant` above 0 it pulls ships, craft and shots by the law of th
 truly is, worked out in 128 bits (`wide_gravity.cpp`: a body of the sky of a given mass pulls exactly as a body of
 scenery of that mass at the same distance does; the mass over the square of the distance sets the pull, so that a
 world a hundred times as far off of ten thousand times the mass pulls as before). `gravity_reach` limits it as it
-limits the others' pull. The hash of a fight gains words only while bodies of the sky exist (their place, size and
+limits the others' pull: a ship, craft or shot farther than that many units from a body of the sky feels nothing
+from it, however large its mass (set the reach past the sky's distances, or 0, for a sky that pulls). The hash of a fight gains words only while bodies of the sky exist (their place, size and
 mass; not their attitude).
 
 ## What a blow shows
