@@ -2,7 +2,7 @@
 
 Keys and buttons are bound to **actions**. The table at the end lists every action with its default keys and
 buttons; `starspeed --controls` prints the same table from the program. The defaults are the original games' keys,
-with gamepad buttons beside them.
+with gamepad buttons beside them. A game may give some actions other keys; [The Long Ebb's](#the-long-ebb) are below.
 
 ## Frame times
 
@@ -81,13 +81,13 @@ a gamepad's south button) ends it, anything else goes back. The window's close b
 
 ## Graphics detail
 
-Alt-D in a fight steps the graphics detail down, and after the least comes the most again:
+Alt-D in a fight (Ctrl-D in The Long Ebb) steps the graphics detail down, and after the least comes the most again:
 
 - **Full**: everything is drawn.
 - **Still Target**: the picture of the chosen target stands still, seen from one side, instead of turning.
 - **Simple Ships**: also, the ships are drawn in their simpler shapes (where they have one) at every distance.
 
-The detail, airplane control (Alt-A) and sound on or off (Alt-V) are remembered from one run to the next.
+The detail, airplane control (Alt-A; The Long Ebb has it only in the Settings) and sound on or off (Alt-V) are remembered from one run to the next.
 
 ## Attitude hold
 
@@ -107,6 +107,35 @@ as hard as they can, taking off any sideways motion too. Alt-B switches the assi
 fight (it is not saved, and in a game without thrust in its numbers, the originals among them, the key does nothing):
 with it off the throttle is the engines' thrust setting (full is all of it, and there is no braking), the ship coasts,
 and to stop it you turn it against its velocity and burn. Other ships fly as they did.
+
+## The Long Ebb
+
+The Long Ebb's tug has maneuvering thrusters (see [the fight's world](modding/experimental/fight-world.md#maneuvering-thrusters)),
+and its fights have these keys where the table below, which is the original games', has others. Everything not listed keeps its key.
+The thrusters work only on the tug (not on a craft that is flown): a held key pushes by the force the game's numbers give, and
+equal and opposite keys cancel. Surge is the main drive's: the throttle. Roll is a spin about the nose, which the attitude hold takes
+off again; Shift with the turn keys still rolls as it did.
+
+| Action | The Long Ebb | Original games |
+|---|---|---|
+| `flight.heave_up`, `flight.heave_down` (strafe up, down) | W, S; gamepad d-pad up, down | none |
+| `flight.sway_left`, `flight.sway_right` (strafe left, right) | A, D; gamepad d-pad left, right | none |
+| `flight.roll_left`, `flight.roll_right` | Q, E; gamepad West, North | none |
+| `flight.throttle_up`, `flight.throttle_down` | R, F as well as `=` and `-` (Shift with F is a stop, as with `-`) | `=` and `-` only |
+| `flight.spindrive` | J (Alt-J the emergency spindrive) | S (Alt-S) |
+| `flight.jettison` | Ctrl-J | J |
+| `flight.engine_room` | Tab | E |
+| `flight.fighter` | H (Alt-H is still the attitude hold) | F |
+| `flight.kamikaze` | M | K |
+| `flight.missile_return` (recall) | Ctrl-R | R |
+| `flight.match_speed` | Ctrl-M | M |
+| `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
+| `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
+| `flight.guided_missile`, `flight.view_next` and the rest | unchanged (G, Alt-G the save dialog, Space) | |
+
+Where a key is shared (R, D, M, J, H) the Ctrl (`flight.ctrl`) or Alt held tells the two actions apart, and the plain one does not
+act while the other's modifier is held. A game's own keys are given by its module (`action_defaults` of The Long Ebb); the player's
+settings still override them as ever.
 
 ## Actions
 
@@ -143,32 +172,39 @@ and to stop it you turn it against its velocity and burn. Other ships fly as the
 | `flight.right` | `key:right`, `key:keypad_6` | Fight: turn right (with Shift: roll) |
 | `flight.shift` | `key:left_shift`, `key:right_shift` | Fight: hold to roll instead of turn |
 | `flight.navigate` | `key:n`, `pad:east` | Fight: the star chart over the fight (choose where to go, S there is the spindrive, Escape goes back) |
+| `flight.ctrl` | `key:left_ctrl`, `key:right_ctrl` | Fight: hold with a key that a game gives two actions (The Long Ebb: the jettison, the recall, the detail and the match speed go with it) |
 | `flight.alt` | `key:left_alt`, `key:right_alt` | Fight: hold with the spindrive key for the emergency spindrive |
 | `flight.fire` | `key:return`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
-| `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) |
+| `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) (The Long Ebb: M) |
 | `flight.guided_missile` | `key:g` | Fight: launch a guided missile (it follows the chosen target); with Alt held, the save dialog (not in battle) |
-| `flight.fighter` | `key:f` | Fight: launch a fighter (a small ship you fly, with blasters) |
-| `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
-| `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
+| `flight.fighter` | `key:f` | Fight: launch a fighter (a small ship you fly, with blasters) (The Long Ebb: H) |
+| `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) (The Long Ebb: Ctrl-R) |
+| `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights (The Long Ebb: Ctrl-M) |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, species gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
-| `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
-| `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) |
+| `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |
+| `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) (The Long Ebb: Tab) |
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
-| `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
+| `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) (The Long Ebb: no key; Settings, Controls, Airplane control) |
 | `flight.attitude_hold` | `key:h` | Fight: with Alt held, switch the ship's attitude hold (its steering stopping a spin) on or off, in a game whose fights have one |
 | `flight.flight_assist` | `key:b` | Fight: with Alt held, switch the ship's flight assist (the throttle sets a speed; off, it sets the engines' thrust and the ship coasts) on or off, in a game whose fights have thrust |
-| `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) |
+| `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) (The Long Ebb: Ctrl instead of Alt, Ctrl-D) |
 | `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every species) |
 | `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |
-| `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
+| `flight.jettison` | `key:j` | Fight: give up the components an enemy demands (The Long Ebb: Ctrl-J) |
 | `flight.throttle_full` | `key:+` | Fight: full throttle (also Shift with throttle up) |
-| `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |
-| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) |
+| `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up (The Long Ebb: also R) |
+| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) (The Long Ebb: also F) |
 | `flight.radar_out` | `key:.`, `key:x` | Fight: the radar sees twice as far |
 | `flight.radar_in` | `key:,`, `key:z` | Fight: the radar sees half as far; Z with Alt held shows ten times the frames in a second (from the ship) |
+| `flight.sway_left` |  | Fight: the maneuvering thrusters push the ship left, along its own axis (in a game whose fights have them; none by default, The Long Ebb has A) |
+| `flight.sway_right` |  | Fight: the maneuvering thrusters push the ship right (The Long Ebb has D) |
+| `flight.heave_up` |  | Fight: the maneuvering thrusters push the ship up along its own axis (The Long Ebb has W) |
+| `flight.heave_down` |  | Fight: the maneuvering thrusters push the ship down (The Long Ebb has S) |
+| `flight.roll_left` |  | Fight: the maneuvering thrusters roll the ship the way a roll to the left turns it, counterclockwise as the pilot sees it (The Long Ebb has Q, and the pad's West button) |
+| `flight.roll_right` |  | Fight: the maneuvering thrusters roll the ship the other way (The Long Ebb has E, and the pad's North button) |

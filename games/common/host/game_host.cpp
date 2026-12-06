@@ -32,6 +32,10 @@ public:
     core::result<void> register_action(ui::binding_entry action) override {
         return actions_.add(id(), std::move(action));
     }
+    core::result<void> set_action_defaults(const std::string& action,
+                                           std::vector<input::input_code> codes) override {
+        return actions_.set_defaults(id(), action, std::move(codes));
+    }
     void register_species_maker(std::string name, combat::species_makers::maker make) override {
         species_makers_->add(std::move(name), std::move(make));
     }

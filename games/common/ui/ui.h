@@ -52,6 +52,11 @@ public:
     /// naming who has it, as are a code that is not "key:", "pad:" or "mouse:" and a name, and a
     /// `where` other than 1 to 4.
     core::result<void> add(std::string_view owner, binding_entry entry);
+    /// Gives one of the program's own actions the codes it has by default in this run (a game's own
+    /// keys, where it differs from the original games'); refused for a name that is not one of them
+    /// or the codes of `add`'s kind.
+    core::result<void> set_defaults(std::string_view owner, const std::string& action,
+                                    std::vector<input::input_code> codes);
     const std::vector<binding_entry>& table() const { return table_; }
     /// The codes every action has until the settings say otherwise.
     input::bindings defaults() const;

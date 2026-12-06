@@ -38,6 +38,12 @@ struct throttle_orders {
     throttle_move slower = throttle_move::none; ///< applied after `faster`
 };
 
+/// What the maneuvering thrusters are asked for in a frame: -1, 0 or 1 along each axis (right, up,
+/// and the roll the steering's positive roll turns). Opposite keys held together cancel.
+struct thruster_orders {
+    int sway = 0, heave = 0, roll = 0;
+};
+
 /// What a control layer may need to know of the fight.
 struct flight_situation {
     int viewpoint = 0;     ///< what is flown or looked from: 0 the ship, 1 its turret, higher a craft
@@ -65,6 +71,9 @@ public:
     virtual flight_orders orders(const input::input_state& in, const flight_situation& now) = 0;
     /// Gathers the steering asked for until the next frame, and says what the throttle should do now.
     virtual throttle_orders fly(const input::input_state& in, const flight_situation& now) = 0;
+    /// The thrusters' keys held at any time since the last frame, which is then forgotten (a key
+    /// tapped between two frames still counts for one). A layer without thrusters asks for none.
+    virtual thruster_orders take_thrusters() { return {}; }
     /// The turn asked for since the last frame (before any limit; see `basis`), which is then forgotten.
     virtual flight::asked_turn take_turn(const flight_situation& now) = 0;
     /// The most that what is flown may turn in a second (65536 to a full turn), where `craft` is what it can turn in

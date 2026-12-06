@@ -74,6 +74,13 @@ void combat_screen::move_flown_wide() {
     if (world.numbers().thrust_accel > 0) {
         world.assist_player = assist_on_;
         world.player_throttle = viewpoint == 0 ? throttle_.target : -1;
+        // (The maneuvering thrusters are the tug's only: the keys held since the last frame, or
+        // none while a craft is flown.)
+        const auto thrusters = controls_->take_thrusters();
+        world.player_thrusters =
+            viewpoint == 0
+                ? decltype(world.player_thrusters){thrusters.sway, thrusters.heave, thrusters.roll}
+                : decltype(world.player_thrusters){};
         if (viewpoint == 0) {
             // (The engines' note follows the throttle: the speed along the nose is not theirs.)
             engine_sound(thrust_throttle_, throttle_.target);

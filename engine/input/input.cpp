@@ -177,4 +177,12 @@ bool input_state::repeated(const std::string& action) const {
     return repeated_.contains(action);
 }
 
+bool input_state::shares_code(const std::string& a, const std::string& b) const {
+    const auto& mine = bindings_->codes(a);
+    const auto& theirs = bindings_->codes(b);
+    return std::any_of(mine.begin(), mine.end(), [&](const input_code& code) {
+        return std::find(theirs.begin(), theirs.end(), code) != theirs.end();
+    });
+}
+
 } // namespace starspeed::input

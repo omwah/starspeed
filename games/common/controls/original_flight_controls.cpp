@@ -12,32 +12,71 @@ flight_orders original_orders(const input::input_state& in) {
     o.escape_pod = in.pressed("flight.escape_pod") && shift;
     // The pause's key (not the original's): with a Shift held, Escape is the pod's.
     o.pause = in.pressed("flight.pause") && !shift;
+    // A game may put two actions on one key and tell them apart by the Alt (the fighter on the
+    // attitude hold's) or the Ctrl (the jettison on the spindrive's, the recall on the throttle's,
+    // the detail on a thruster's key, the match speed on the kamikaze's) held with it; the original
+    // games share no key.
+    const bool ctrl = in.down("flight.ctrl");
+    const auto shares = [&](const char* a, const char* b) { return in.shares_code(a, b); };
+    const bool hold_shares = shares("flight.fighter", "flight.attitude_hold");
+    const bool match_shares = shares("flight.match_speed", "flight.kamikaze");
+    // (A chorded action is the key with the Ctrl held; the plain one it shares the key with is the
+    // key without.)
+    const auto chorded = [&](const char* action, const char* plain) {
+        return in.pressed(action) && !(shares(action, plain) && !ctrl);
+    };
     o.save_game = alt && in.pressed("flight.guided_missile");
     o.load_game = alt && in.pressed("flight.load");
     o.status_page = in.pressed("flight.status");
     o.engine_room = in.pressed("flight.engine_room");
     o.probe = in.pressed("flight.probe");
     o.navigate = in.pressed("flight.navigate");
-    o.spindrive = !alt && in.pressed("flight.spindrive");
-    o.emergency_spindrive = alt && in.pressed("flight.spindrive");
+    const bool drive_key =
+        in.pressed("flight.spindrive") && !(ctrl && shares("flight.spindrive", "flight.jettison"));
+    o.spindrive = !alt && drive_key;
+    o.emergency_spindrive = alt && drive_key;
     o.next_view = in.pressed("flight.view_next");
-    o.match_speed = in.pressed("flight.match_speed");
-    o.return_chassis = in.pressed("flight.missile_return");
+    o.match_speed = chorded("flight.match_speed", "flight.kamikaze");
+    o.return_chassis = chorded("flight.missile_return", "flight.throttle_up");
     o.go_to_origin = in.pressed("flight.origin");
-    o.lower_detail = alt && in.pressed("flight.detail");
+    o.lower_detail =
+        (shares("flight.detail", "flight.sway_right") ? ctrl : alt) && in.pressed("flight.detail");
     o.toggle_airplane = alt && in.pressed("flight.airplane");
     o.toggle_hold = alt && in.pressed("flight.attitude_hold");
     o.toggle_assist = alt && in.pressed("flight.flight_assist");
     o.fire = in.down("flight.fire");
-    o.jettison = in.pressed("flight.jettison");
+    o.jettison = chorded("flight.jettison", "flight.spindrive");
     o.next_target = in.pressed("flight.target_next");
     o.radar_out = in.pressed("flight.radar_out");
     o.radar_in = !alt && in.pressed("flight.radar_in");
     o.show_frame_rate = alt && in.pressed("flight.radar_in");
-    o.kamikaze = in.pressed("flight.kamikaze");
+    o.kamikaze = in.pressed("flight.kamikaze") && !(match_shares && ctrl);
     o.guided_missile = !alt && in.pressed("flight.guided_missile");
-    o.fighter = in.pressed("flight.fighter");
+    o.fighter = in.pressed("flight.fighter") && !(hold_shares && alt);
     return o;
+}
+
+void thruster_latch::note(const input::input_state& in) {
+    constexpr const char* actions[6] = {"flight.sway_right", "flight.sway_left",
+                                        "flight.heave_up",   "flight.heave_down",
+                                        "flight.roll_left",  "flight.roll_right"};
+    // (A thruster's key held with the Ctrl is the chorded action's: the detail's.)
+    const bool ctrl = in.down("flight.ctrl");
+    for (int i = 0; i < 6; ++i) {
+        const bool chorded = ctrl && i == 0 && in.shares_code(actions[i], "flight.detail");
+        if (!chorded && (in.pressed(actions[i]) || in.down(actions[i])))
+            held_[i] = true;
+    }
+}
+
+thruster_orders thruster_latch::take() {
+    thruster_orders out;
+    out.sway = (held_[0] ? 1 : 0) - (held_[1] ? 1 : 0);
+    out.heave = (held_[2] ? 1 : 0) - (held_[3] ? 1 : 0);
+    out.roll = (held_[4] ? 1 : 0) - (held_[5] ? 1 : 0);
+    for (auto& h : held_)
+        h = false;
+    return out;
 }
 
 void take_steering_key(const input::input_state& in, flight::asked_turn& keys, bool& key_taken) {
@@ -67,7 +106,11 @@ throttle_orders original_throttle(const input::input_state& in, bool& key_taken)
         key_taken = true;
         return true;
     };
-    const bool full = struck("flight.throttle_full"), up = struck("flight.throttle_up");
+    // (The throttle's key held with the Ctrl is the recall's, where the game puts it on that key.)
+    const bool recall_key =
+        in.down("flight.ctrl") && in.shares_code("flight.throttle_up", "flight.missile_return");
+    const bool full = struck("flight.throttle_full"),
+               up = !recall_key && struck("flight.throttle_up");
     const bool down = struck("flight.throttle_down");
     throttle_orders t;
     // (With Shift, the keys for a step up and a step down go all the way.)
@@ -85,6 +128,7 @@ flight_orders original_flight_controls::orders(const input::input_state& in, con
 }
 
 throttle_orders original_flight_controls::fly(const input::input_state& in, const flight_situation&) {
+    thrusters_.note(in);
     take_steering_key(in, keys_, key_taken_);
     const auto t = original_throttle(in, key_taken_);
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)

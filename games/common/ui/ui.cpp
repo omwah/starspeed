@@ -77,6 +77,12 @@ const std::vector<binding_entry>& binding_table() {
          "Fight: the star chart over the fight (choose where to go, S there is the spindrive, "
          "Escape goes back)",
          1},
+        {"flight.ctrl",
+         {"key:left_ctrl", "key:right_ctrl"},
+         "Fight: hold with a key that a game gives two actions (The Long Ebb: the jettison, the "
+         "recall, the "
+         "detail and the match speed go with it)",
+         1},
         {"flight.alt",
          {"key:left_alt", "key:right_alt"},
          "Fight: hold with the spindrive key for the emergency spindrive",
@@ -89,7 +95,10 @@ const std::vector<binding_entry>& binding_table() {
          {"key:space"},
          "Fight: the next view: blaster turret, each craft in flight, then the ship",
          1},
-        {"flight.kamikaze", {"key:k"}, "Fight: launch a kamikaze (a missile you fly yourself)", 1},
+        {"flight.kamikaze",
+         {"key:k"},
+         "Fight: launch a kamikaze (a missile you fly yourself) (The Long Ebb: M)",
+         1},
         {"flight.guided_missile",
          {"key:g"},
          "Fight: launch a guided missile (it follows the chosen target); with Alt held, the save "
@@ -97,15 +106,16 @@ const std::vector<binding_entry>& binding_table() {
          1},
         {"flight.fighter",
          {"key:f"},
-         "Fight: launch a fighter (a small ship you fly, with blasters)",
+         "Fight: launch a fighter (a small ship you fly, with blasters) (The Long Ebb: H)",
          1},
         {"flight.missile_return",
          {"key:r"},
-         "Fight: give up the craft being flown (its chassis goes back in the store)",
+         "Fight: give up the craft being flown (its chassis goes back in the store) (The Long Ebb: "
+         "Ctrl-R)",
          1},
         {"flight.match_speed",
          {"key:m"},
-         "Fight: a craft flown goes as fast as what is in its sights",
+         "Fight: a craft flown goes as fast as what is in its sights (The Long Ebb: Ctrl-M)",
          1},
         {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
         {"flight.load", {"key:l"}, "Fight: with Alt held, the load dialog (not in battle)", 1},
@@ -124,11 +134,11 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.spindrive",
          {"key:s"},
          "Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the "
-         "emergency spindrive (at a cost in components)",
+         "emergency spindrive (at a cost in components) (The Long Ebb: J)",
          1},
         {"flight.engine_room",
          {"key:e"},
-         "Fight: the engine room (from the ship or its turret)",
+         "Fight: the engine room (from the ship or its turret) (The Long Ebb: Tab)",
          1},
         {"flight.mouse_roll",
          {"mouse:right"},
@@ -136,7 +146,9 @@ const std::vector<binding_entry>& binding_table() {
          1},
         {"flight.airplane",
          {"key:a"},
-         "Fight: with Alt held, turn the up and down steering round (airplane control)",
+         "Fight: with Alt held, turn the up and down steering round (airplane control) (The Long "
+         "Ebb: no key; "
+         "Settings, Controls, Airplane control)",
          1},
         {"flight.attitude_hold",
          {"key:h"},
@@ -152,7 +164,9 @@ const std::vector<binding_entry>& binding_table() {
          1},
         {"flight.detail",
          {"key:d"},
-         "Fight: with Alt held, the next lower graphics detail (after the least, the most)",
+         "Fight: with Alt held, the next lower graphics detail (after the least, the most) (The "
+         "Long Ebb: Ctrl "
+         "instead of Alt, Ctrl-D)",
          1},
         {"flight.stick_roll",
          {"pad:left_shoulder"},
@@ -163,21 +177,55 @@ const std::vector<binding_entry>& binding_table() {
          {"key:home"},
          "Fight: put what is flown back at the middle of space, level and standing",
          1},
-        {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
+        {"flight.jettison",
+         {"key:j"},
+         "Fight: give up the components an enemy demands (The Long Ebb: Ctrl-J)",
+         1},
         {"flight.throttle_full",
          {"key:+"},
          "Fight: full throttle (also Shift with throttle up)",
          1},
-        {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},
+        {"flight.throttle_up",
+         {"key:=", "key:keypad_+"},
+         "Fight: throttle up (The Long Ebb: also R)",
+         1},
         {"flight.throttle_down",
          {"key:_", "key:keypad__"},
-         "Fight: throttle down (with Shift: stop)",
+         "Fight: throttle down (with Shift: stop) (The Long Ebb: also F)",
          1},
         {"flight.radar_out", {"key:.", "key:x"}, "Fight: the radar sees twice as far", 1},
         {"flight.radar_in",
          {"key:,", "key:z"},
          "Fight: the radar sees half as far; Z with Alt held shows ten times the frames in a "
          "second (from the ship)",
+         1},
+        {"flight.sway_left",
+         {},
+         "Fight: the maneuvering thrusters push the ship left, along its own axis (in a game "
+         "whose fights have them; none by default, The Long Ebb has A)",
+         1},
+        {"flight.sway_right",
+         {},
+         "Fight: the maneuvering thrusters push the ship right (The Long Ebb has D)",
+         1},
+        {"flight.heave_up",
+         {},
+         "Fight: the maneuvering thrusters push the ship up along its own axis (The Long Ebb has "
+         "W)",
+         1},
+        {"flight.heave_down",
+         {},
+         "Fight: the maneuvering thrusters push the ship down (The Long Ebb has S)",
+         1},
+        {"flight.roll_left",
+         {},
+         "Fight: the maneuvering thrusters roll the ship the way a roll to the left turns it, "
+         "counterclockwise as the pilot sees it (The Long Ebb has Q, and the pad's West button)",
+         1},
+        {"flight.roll_right",
+         {},
+         "Fight: the maneuvering thrusters roll the ship the other way (The Long Ebb has E, and "
+         "the pad's North button)",
          1},
     };
     return table;
@@ -211,6 +259,27 @@ core::result<void> action_registry::add(std::string_view owner, binding_entry en
     return {};
 }
 
+core::result<void> action_registry::set_defaults(std::string_view owner, const std::string& action,
+                                                 std::vector<input::input_code> codes) {
+    const auto refused = [&](const std::string& why) {
+        return core::fail(core::errc::invalid,
+                          std::string(owner) + " gives the action '" + action + "' " + why);
+    };
+    for (const auto& code : codes) {
+        const auto colon = code.find(':');
+        const auto kind = std::string_view(code).substr(0, colon);
+        if (colon == std::string::npos || colon + 1 == code.size() ||
+            (kind != "key" && kind != "pad" && kind != "mouse"))
+            return refused("the code '" + code + "', which is not key:, pad: or mouse: and a name");
+    }
+    for (auto& e : table_)
+        if (e.action == action && !owners_.contains(action)) {
+            e.codes = std::move(codes);
+            return {};
+        }
+    return refused("codes, but it is not one of the program's own");
+}
+
 input::bindings action_registry::defaults() const {
     input::bindings out;
     for (const auto& e : table_)
@@ -242,7 +311,18 @@ bool meant_to_share(const std::string& a, const std::string& b,
     };
     if ((with_alt(a) && opens_page(b)) || (with_alt(b) && opens_page(a)))
         return true;
-    return (a == "flight.pause" && b == "flight.escape_pod") || (b == "flight.pause" && a == "flight.escape_pod");
+    // A game may put two actions on one key and tell them apart by the Alt (the fighter and the
+    // attitude hold) or the Ctrl (the jettison and the spindrive, the recall and the throttle, the
+    // detail and a sway, the match speed and the kamikaze) held with it.
+    const auto pair = [&](const char* x, const char* y) {
+        return (a == x && b == y) || (a == y && b == x);
+    };
+    return pair("flight.pause", "flight.escape_pod") ||
+           pair("flight.spindrive", "flight.jettison") ||
+           pair("flight.fighter", "flight.attitude_hold") ||
+           pair("flight.missile_return", "flight.throttle_up") ||
+           pair("flight.detail", "flight.sway_right") ||
+           pair("flight.match_speed", "flight.kamikaze");
 }
 
 } // namespace
@@ -302,6 +382,7 @@ std::string binding_label(const std::string& action) {
         {"flight.shift", "Roll (hold)"},
         {"flight.navigate", "Star chart"},
         {"flight.alt", "Alt (hold)"},
+        {"flight.ctrl", "Ctrl (hold)"},
         {"flight.fire", "Fire"},
         {"flight.view_next", "Next view"},
         {"flight.kamikaze", "Kamikaze"},
@@ -330,6 +411,12 @@ std::string binding_label(const std::string& action) {
         {"flight.throttle_down", "Throttle down"},
         {"flight.radar_out", "Radar out"},
         {"flight.radar_in", "Radar in"},
+        {"flight.sway_left", "Thrust left"},
+        {"flight.sway_right", "Thrust right"},
+        {"flight.heave_up", "Thrust up"},
+        {"flight.heave_down", "Thrust down"},
+        {"flight.roll_left", "Roll left"},
+        {"flight.roll_right", "Roll right"},
     };
     const auto found = labels.find(action);
     if (found != labels.end())

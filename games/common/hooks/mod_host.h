@@ -31,6 +31,15 @@ public:
     /// refuses.
     virtual core::result<void> register_action(ui::binding_entry action) = 0;
 
+    /// Gives one of the program's own actions the codes it has by default in this game (the keys of
+    /// a game that differs from the original games'); refused as
+    /// `ui::action_registry::set_defaults` refuses. A host that has no registry refuses every one.
+    virtual core::result<void> set_action_defaults(const std::string& action,
+                                                   std::vector<input::input_code> codes) {
+        (void)action, (void)codes;
+        return core::fail(core::errc::invalid, "this host has no actions to give keys to");
+    }
+
     /// Registers what builds a species' rules, by name; one of the same name replaces what was there.
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
     /// As above, for a species built from the numbers the player's data files hold (see

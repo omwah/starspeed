@@ -41,6 +41,7 @@ throttle_orders quick_flight_controls::fly(const input::input_state& in, const f
     steer("flight.pitch_down", down_, keys_.pitch, -1);
     steer("flight.left", left_, shift ? keys_.roll : keys_.yaw, shift ? 1 : -1);
     steer("flight.right", right_, shift ? keys_.roll : keys_.yaw, shift ? -1 : 1);
+    thrusters_.note(in);
     // The throttle keys step and repeat as the original's do.
     bool throttle_key_taken = false;
     const auto t = original_throttle(in, throttle_key_taken);

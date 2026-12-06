@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/controls/flight_controls.h"
+#include "games/common/controls/original_flight_controls.h"
 
 #include <memory>
 
@@ -20,11 +21,13 @@ public:
     flight_orders orders(const input::input_state& in, const flight_situation& now) override;
     throttle_orders fly(const input::input_state& in, const flight_situation& now) override;
     flight::asked_turn take_turn(const flight_situation& now) override;
+    thruster_orders take_thrusters() override { return thrusters_.take(); }
     turn_basis basis() const override { return turn_basis::whole_frame; }
     bool keeps_aim() const override { return true; }
 
 private:
     std::shared_ptr<const flight_tuning> tuning_;
+    thruster_latch thrusters_;
     int mouse_dx_ = 0, mouse_dy_ = 0;
     bool mouse_rolls_ = false;
     int stick_x_ = 0, stick_y_ = 0;

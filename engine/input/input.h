@@ -93,6 +93,9 @@ public:
     bool released(const std::string& action) const;
     /// Whether a held key of `action` repeated (as the system repeats keys) since the last `end_tick`.
     bool repeated(const std::string& action) const;
+    /// Whether two actions have a code in common (a game may put one key to two, told apart by a
+    /// modifier).
+    bool shares_code(const std::string& a, const std::string& b) const;
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
     /// bound to). The mouse's buttons do not count, and nor does a modifier key by itself.
     bool any_pressed() const { return any_pressed_; }
