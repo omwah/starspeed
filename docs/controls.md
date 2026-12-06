@@ -58,6 +58,9 @@ pointer chooses the line it is over, and a click takes it. Where Escape has no o
 no orders, as while the ship comes out of the drive), it lets the mouse go, and a click in the window takes it
 back.
 
+In the ship viewer (a menu page, so the mouse is free) the left button held and dragged turns the model by hand:
+sideways turns it about its vertical axis, up and down tips it, and its own turn waits until the button is let go.
+
 A gamepad's left stick works as the original's joystick: in a fight it steers, and on the other screens it moves
 the pointer. Its buttons are bound to actions like keys.
 

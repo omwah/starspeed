@@ -132,6 +132,119 @@ TEST(long_ebb_extras, the_viewer_shows_all_ten_models_each_with_its_name_and_a_l
     EXPECT_EQ(game.walk->screen_name(), "extras") << "after the last, back where it was opened";
 }
 
+/// A fingerprint of a picture (FNV-1a over its pixels).
+std::uint64_t fingerprint(const content::image& image) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (const auto b : image.pixels)
+        h = (h ^ b) * 1099511628211ull;
+    return h;
+}
+
+/// The game at the first ship of its viewer.
+bool open_viewer(front& game) {
+    return game.begin() && game.choose(2) && game.walk->screen_name() == "extras" &&
+           game.choose(0) && game.walk->screen_name() == "ship_view";
+}
+
+const games::screens::ship_view_screen* viewer_of(front& game) {
+    return dynamic_cast<const games::screens::ship_view_screen*>(game.run.session->screens().top());
+}
+
+void pointer_to(front& game, int x, int y) {
+    const int per_unit =
+        game.walk->picture().width / std::max(1, game.run.session->screens().top()->layout().width);
+    game.walk->feed({input::input_event::kind::pointer, "", false, x * per_unit, y * per_unit});
+}
+
+TEST(long_ebb_extras, a_viewer_left_alone_turns_by_itself_as_it_always_did) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_hand_none");
+    ASSERT_TRUE(open_viewer(game));
+    ASSERT_TRUE(game.walk->run_ticks(240));
+    EXPECT_EQ(fingerprint(game.walk->picture()), 11125037916649631410ull)
+        << "the picture of 240 ticks";
+    EXPECT_EQ(viewer_of(game)->hand_yaw(), 0);
+    EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
+}
+
+TEST(long_ebb_extras,
+     dragging_with_the_left_button_turns_the_model_by_hand_and_holds_the_auto_turn) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_hand_drag");
+    ASSERT_TRUE(open_viewer(game));
+    ASSERT_TRUE(game.walk->run_ticks(60));
+    pointer_to(game, 400, 300);
+    ASSERT_TRUE(game.walk->run_ticks(2));
+    const auto* const viewer = viewer_of(game);
+    // A move across the picture's width is half a turn of yaw; a move of its height-wise pixels
+    // pitches likewise.
+    game.walk->feed(key("mouse:left", true));
+    ASSERT_TRUE(game.walk->run_ticks(1));
+    pointer_to(game, 496, 300); // 96 units right
+    ASSERT_TRUE(game.walk->run_ticks(1));
+    const int yaw_per_unit_numerator = 0x8000;
+    const int width = viewer->layout().width;
+    EXPECT_EQ(viewer->hand_yaw(), 96 * yaw_per_unit_numerator / width);
+    EXPECT_EQ(viewer->hand_pitch(), 0);
+    pointer_to(game, 496, 260); // 40 units up
+    ASSERT_TRUE(game.walk->run_ticks(1));
+    EXPECT_EQ(viewer->hand_pitch(),
+              static_cast<std::uint16_t>(-40 * yaw_per_unit_numerator / width));
+    pointer_to(game, 400, 260); // and back 96 to the left
+    ASSERT_TRUE(game.walk->run_ticks(1));
+    EXPECT_EQ(viewer->hand_yaw(), 0);
+    pointer_to(game, 432, 260);
+    ASSERT_TRUE(game.walk->run_ticks(1));
+    const auto held_yaw = viewer->hand_yaw();
+    ASSERT_NE(held_yaw, 0);
+    // While the button is down the model does not turn by itself.
+    ASSERT_TRUE(game.walk->run_ticks(8));
+    keep(game.walk->picture(), "viewer_held");
+    const auto auto_spin = viewer->spin();
+    ASSERT_TRUE(game.walk->run_ticks(60));
+    EXPECT_EQ(viewer->spin(), auto_spin);
+    EXPECT_EQ(viewer->hand_yaw(), held_yaw);
+    EXPECT_EQ(viewer->posed().heading, static_cast<std::uint16_t>(auto_spin + held_yaw));
+    // Released, it goes on turning from where it was left: the hand's angle stays, the turn goes on
+    // beneath it.
+    game.walk->feed(key("mouse:left", false));
+    ASSERT_TRUE(game.walk->run_ticks(60));
+    EXPECT_NE(viewer->spin(), auto_spin);
+    EXPECT_EQ(viewer->hand_yaw(), held_yaw);
+    EXPECT_EQ(viewer->posed().heading, static_cast<std::uint16_t>(viewer->spin() + held_yaw));
+    // Moving the pointer with the button up does nothing.
+    const auto yaw = viewer->hand_yaw(), pitch = viewer->hand_pitch();
+    pointer_to(game, 100, 100);
+    ASSERT_TRUE(game.walk->run_ticks(4));
+    EXPECT_EQ(viewer->hand_yaw(), yaw);
+    EXPECT_EQ(viewer->hand_pitch(), pitch);
+    keep(game.walk->picture(), "viewer_dragged");
+    // The next ship starts square.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    EXPECT_EQ(viewer_of(game)->hand_yaw(), 0);
+    EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
+}
+
+TEST(long_ebb_extras, a_drag_on_another_screen_is_ignored_by_the_viewer_opened_after_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_hand_other");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.choose(2));
+    ASSERT_EQ(game.walk->screen_name(), "extras");
+    pointer_to(game, 400, 300);
+    game.walk->feed(key("mouse:left", true));
+    pointer_to(game, 600, 200);
+    ASSERT_TRUE(game.walk->run_ticks(2));
+    game.walk->feed(key("mouse:left", false));
+    ASSERT_TRUE(game.walk->run_ticks(2));
+    if (game.walk->screen_name() != "extras") // (a click on a line may have chosen it)
+        GTEST_SKIP();
+    ASSERT_TRUE(game.choose(0));
+    ASSERT_EQ(game.walk->screen_name(), "ship_view");
+    EXPECT_EQ(viewer_of(game)->hand_yaw(), 0);
+    EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
+}
+
 /// Moves the cursor of the page on display to line `line` with the keys, and chooses it.
 bool pick(front& game, std::size_t line) {
     for (int guard = 0; guard < 12; ++guard) {

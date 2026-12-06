@@ -41,7 +41,9 @@ A ship that a ram has set spinning stops its own spin by steering against it, as
 
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
 turns each of the game's ten models in turn, the tug, the Hornet, the Gnat, the Maul, the hail buoy, the heavy bolt, the
-Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name and a line about it. Practice combat offers
+Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name and a line about it. Holding the left mouse button and dragging turns the model by hand (across
+the page is half a turn of yaw, up and down tips it); the model's own turn waits while the button is down and goes on
+from the angle it was left at when the button is let go, and the next model starts square. Practice combat offers
 each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in a new tug with every
 part fitted and the stores a new game starts with; it leaves the saved game, the hold and the story as they were. Both
 lines are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).

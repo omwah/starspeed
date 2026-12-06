@@ -525,6 +525,12 @@ public:
     const shot& showing() const { return parade_.species_list[species_][shot_]; }
     int distance() const { return shown_distance_; }
     std::uint16_t spin() const { return shown_spin_; }
+    /// How far the hand has turned the ship (the left mouse button held and dragged: across the
+    /// page's width is half a turn) from where it turns by itself and from how its species is
+    /// tipped. The ship's own turn waits while the button is held and goes on, from the angle it
+    /// was left at, when it is let go; the next ship starts square.
+    std::uint16_t hand_yaw() const { return hand_yaw_; }
+    std::uint16_t hand_pitch() const { return hand_pitch_; }
 
 private:
     static constexpr int usual_places = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4,
@@ -540,6 +546,8 @@ private:
     int distance_ = first_distance, shown_distance_ = first_distance;
     std::uint16_t spin_ = 0x8000, shown_spin_ = 0x8000; // (the turn starts half way round)
     int clock_ = 0, clock_skip_ = 0;
+    std::uint16_t hand_yaw_ = 0, hand_pitch_ = 0;
+    bool hand_held_ = false; ///< the left mouse button is down: the ship's own turn waits
     bool begun_ = false, new_colours_ = false, first_of_species_ = true;
     flight::starfield stars_;
     ship_palette palette_;

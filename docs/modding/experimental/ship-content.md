@@ -94,7 +94,10 @@ which names the file and the place in it. The file does not check that the pictu
 ## The ships the ship viewer shows: `content/viewer.json`
 
 The viewer (the `ship_view` screen) turns each ship in turn, coming up out of the distance with the stars streaming
-past, with its name and a line about it under it. Without this file the viewer is withheld. Schema:
+past, with its name and a line about it under it. Holding the left mouse button and dragging turns the ship by
+hand (across the page is half a turn of yaw, up and down tips it, with whole numbers only); its own turn waits while the
+button is down and goes on from the angle it was left at when it is let go. This is so for every viewer and needs no
+key. Without this file the viewer is withheld. Schema:
 [`viewer.schema.json`](../schemas/viewer.schema.json).
 
 ```json

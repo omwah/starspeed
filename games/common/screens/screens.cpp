@@ -1266,7 +1266,8 @@ void ship_view_screen::frame() {
     const int per_second = first_of_species_ ? 4 : frame_rate;
     first_of_species_ = false;
     distance_ += static_cast<std::int16_t>(showing().distance * 2 - distance_) / per_second;
-    spin_ = static_cast<std::uint16_t>(spin_ + ticks_per_frame * 0x80);
+    if (!hand_held_)
+        spin_ = static_cast<std::uint16_t>(spin_ + ticks_per_frame * 0x80);
     flight::starfield::motion m;
     m.speed = speed;
     m.frame_ticks = per_second;
@@ -1297,8 +1298,18 @@ screen_action ship_view_screen::update(screen_context& ctx) {
     }
     if (fleet_.blink)
         fleet_.blink->step();
+    // The left button held turns the ship by hand: across the page is half a turn, whatever the
+    // page's size.
+    hand_held_ = ctx.input.code_down("mouse:left");
+    if (hand_held_) {
+        const int width = std::max(1, parade_.space.width);
+        hand_yaw_ = static_cast<std::uint16_t>(hand_yaw_ + ctx.input.pointer_dx() * 0x8000 / width);
+        hand_pitch_ =
+            static_cast<std::uint16_t>(hand_pitch_ + ctx.input.pointer_dy() * 0x8000 / width);
+    }
     const bool back = ctx.input.pressed("ui.back");
     if (back || ctx.input.any_pressed()) {
+        hand_yaw_ = hand_pitch_ = 0;
         ctx.play(cues::confirm);
         if (back)
             return leave();
@@ -1323,9 +1334,9 @@ screen_action ship_view_screen::update(screen_context& ctx) {
 ship_view_screen::pose ship_view_screen::posed() const {
     pose p;
     p.model = showing().model;
-    p.heading = shown_spin_;
+    p.heading = static_cast<std::uint16_t>(shown_spin_ + hand_yaw_);
     const auto look = species_ < parade_.looks.size() ? parade_.looks[species_] : ship_look{};
-    p.pitch = static_cast<std::uint16_t>(look.pitch);
+    p.pitch = static_cast<std::uint16_t>(look.pitch + hand_pitch_);
     const auto away = [&](int angle) {
         return static_cast<std::int16_t>(-flight::flight_math::mul(
             static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
