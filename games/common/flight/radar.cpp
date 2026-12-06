@@ -140,8 +140,11 @@ void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const 
         const std::int64_t rim = most - most / 64;
         if (away > rim && away > 0) {
             const auto cut = [&](std::int64_t v) {
-                return static_cast<std::int64_t>(static_cast<double>(v) * static_cast<double>(rim) /
-                                                 static_cast<double>(away));
+                const auto cut_to = static_cast<std::int64_t>(
+                    static_cast<double>(v) * static_cast<double>(rim) / static_cast<double>(away));
+                // (An offset of a mark is 16 bits: at a long range the rim is past what they hold,
+                // and the estimate of the distance reads short by a sixty-fourth.)
+                return std::clamp<std::int64_t>(cut_to, -0x7FFE, 0x7FFE);
             };
             c.dx = cut(c.dx), c.dy = cut(c.dy), c.dz = cut(c.dz);
         }

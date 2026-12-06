@@ -407,6 +407,20 @@ flight_math sine_math() {
 }
 } // namespace
 
+TEST(radar, a_far_thing_is_drawn_at_the_rim_even_where_the_range_passes_16_bits) {
+    const auto math = sine_math();
+    radar r;
+    for (int i = 0; i < 4; ++i)
+        r.zoom_out();
+    r.set_reach(400);
+    ASSERT_GE(r.range(), 0x8000 * 2);
+    placing_canvas drawn;
+    radar::contact_wide far_off{3000000, 0, 0, 5, false};
+    far_off.clamp = true;
+    r.draw_contact_wide(drawn, math, identity(), far_off);
+    EXPECT_FALSE(drawn.plotted.empty()) << "the dot does not vanish";
+}
+
 TEST(radar, a_longer_reach_sees_further_and_puts_a_mark_nearer_the_middle) {
     const auto math = sine_math();
     radar r;
