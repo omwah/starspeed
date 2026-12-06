@@ -105,15 +105,16 @@ resumes), on the chart, or, from a system's page, on that page again.
 
 **Flying the craft.** The fighter (`H`) and the kamikaze craft (`M`) are flown from cockpits of their own, not the tug's
 (`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, painted in code by
-`tools/craft_art.py`, see `tools/pictures.md`). The **fighter** is flown from a canopy (struts and rails round the view) over
-a console with a bigger radar than the tug's (240 x 180 against 200 x 120) and three large instruments: the blasters'
-charge, the speed and the hull's integrity. It has **all the maneuvering thrusters** the tug has, on the same keys (`W` `S`
+`tools/craft_art.py`, see `tools/pictures.md`). Each has a view of 400 rows over a panel of 140. The **fighter** is flown
+from a canopy (a wide window between a thick bow, thick struts close to the sides and a glare shield) over a console with a
+radar wider than the tug's (216 x 116 against 200 x 120) and three large instruments: the blasters' charge, the speed and
+the hull's integrity, each a bar that stands on the floor of its well and reaches the well's top when whole. It has **all the maneuvering thrusters** the tug has, on the same keys (`W` `S`
 heave, `A` `D` sway, `R` `F` surge, `Q` `E` roll), with the same ease-in and fade (`thruster_ramp`, `thruster_settle`) but
 numbers of its own, smaller and quicker (`craft_thruster_sway` 36, `_heave` 36, `_surge` 48, `_roll` 240, `_top` 30 in
 `rules/fight_world.json`, against the tug's 24 a frame, 160 and 20), and the thrusters' dial reads them while it is flown. The
-**kamikaze craft** is flown from an armoured shell (heavy plates and a wide slit to see through) over a console with a
-radar in the middle (200 x 150) and its integrity and its speed either side of it: no charge, no part lights, no
-thrusters. The gnat and the turret keep the plain panel.
+**kamikaze craft** is flown from an armoured shell (heavy plates and a tall eight-sided window to see through) over a
+console with a radar in the middle (200 x 104) and its integrity and its speed either side of it, each a bar in a well of
+its own: no charge, no part lights, no thrusters. The gnat and the turret keep the plain panel.
 
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in

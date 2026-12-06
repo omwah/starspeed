@@ -685,6 +685,8 @@ def craft_places(name, show=None):
         missile["radar_size"] = [rw, rh]
     if "name" in c:
         missile["system_name"] = dict(zip("xywh", c["name"]))
+    if "speed_full" in c:
+        missile["speed_full"] = c["speed_full"]
     if show:
         missile["show"] = show
     return {"craft": c["craft"], "panel": c["panel"], "frame": c["frame"], "missile": missile}
@@ -817,6 +819,9 @@ def ending():
 def main():
     check = "--check" in sys.argv
     bad = False
+    for problem in places.craft_problems():
+        print("places.CRAFTS: " + problem)
+        bad = True
     for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk()),
                          ("cockpit", cockpit()), ("chart", chart()),
                          ("ending", ending())):

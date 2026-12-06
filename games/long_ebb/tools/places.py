@@ -154,45 +154,79 @@ HORNET = {
 
 # What the craft the tug carries are flown from (craft_art.py draws the pictures, layouts.py writes the places into the
 # cockpit's layout as `crafts`). `craft` is the kind: the number of its entry in rules/fight_shape.json's launch_types
-# (0 the maul, 2 the hornet). Both have the view across the top, 330 rows, with a frame laid over it, and a panel
-# under it. `radar` is the radar's rectangle (the drawing of 100 x 75 is put on it), `gauges` the room of the
-# instruments (cleared each frame), `columns` the x of the charge's, the speed's and the hull's piece, `cuts` where
-# the three pieces are cut from in the panel's picture (inside a place the game clears, so nothing shows them),
-# `rise` how many rows a piece rises at a full reading, `base` the row they rise from and `gauges_max_y` the row
-# they stop at.
+# (0 the maul, 2 the hornet). Both have the view across the top, 400 rows, with a frame laid over it, and a panel
+# of 140 rows under it. `radar` is the radar's rectangle (the drawing of 100 x 75 is put on it), `gauges` the room
+# the game clears each frame, `columns` the x of the charge's, the speed's and the hull's piece, `cuts` where the
+# three pieces are cut from in the panel's picture (inside a place the game clears, so nothing shows them).
+# A piece is as high as its well: `gauges_max_y` is the well's last row, `base` the row a piece's top is at when the
+# reading is nothing (CRAFT_PIECE_REST rows above the well's floor, so that its cap still shows, standing on the
+# floor), and `rise` the rest of the well's rows, so that a whole reading takes the piece's top to the well's top
+# and the piece still stands on the floor. `speed_full` is the craft's best speed (rules/fight_shape.json), at which
+# the speed's piece is whole.
+CRAFT_PIECE_REST = 4
 CRAFTS = {
-    # The fighter: a bigger radar than the tug's (240 x 180 against 200 x 120), and bigger instruments for the speed,
-    # the hull and the blasters' charge.
+    # The fighter: a radar wider than the tug's (216 x 116 against 200 x 120), and big instruments for the speed,
+    # the hull and the blasters' charge, in one well (`gauges`), the three columns evenly across it; the pieces are
+    # cut from the well itself, each from where it stands when whole.
     "hornet": {
-        "craft": 2, "view_h": 330,
-        "radar": (360, 352, 240, 180), "name": (360, 334, 240, 16),
-        "gauges": (40, 352, 256, 160), "gauges_max_y": 512, "piece": (56, 140), "rise": 140, "base": 506,
-        "columns": (48, 126, 204), "cuts": ((372, 360), (438, 360), (504, 360)),
+        "craft": 2, "view_h": 400,
+        "radar": (372, 420, 216, 116), "name": (372, 401, 216, 16),
+        "gauges": (40, 424, 264, 96), "gauges_max_y": 519, "piece": (60, 96), "rise": 92, "base": 516,
+        "columns": (58, 142, 226), "cuts": ((58, 424), (142, 424), (226, 424)), "speed_full": 150,
         # The canopy (craft_art.py): the bow's lower edge is at y = bow[0] + bow[1] * u * u and the glare
         # shield's top at sill[0] - sill[1] * u * u (u from -1 at the left to 1 at the right), the rails' inner
         # edge at x = rail[0] + rail[1] * y / view_h from each side, the opening's corners rounded by `round`;
-        # each strut a tube `strut[2]` wide from strut[0] up to strut[1] (and its mirror at the right), close
-        # beside the rail.
-        "bow": (9, 8), "sill": (324, 2), "rail": (4, 2), "round": 14, "strut": ((20, 324), (50, 6), 8),
+        # the shield's padding comes up the rails to the row `pad`; each strut is a thick tube `strut[2]` wide
+        # from strut[0] up to strut[1] (and its mirror at the right), leaning a little, close beside the rail.
+        "bow": (22, 22), "sill": (368, 8), "rail": (14, 5), "round": 36, "pad": 326,
+        "strut": ((40, 358), (76, 34), 22),
         "panel": "craft_hornet", "frame": "craft_hornet_frame",
     },
-    # The kamikaze craft: a shell with a wide slit to see through, a radar in the middle of its console (200 x 150,
-    # twice its drawing) and two readings either side of it, the hull's integrity at its left and the speed at its
+    # The kamikaze craft: a shell with a tall eight-sided window to see through, a radar in the middle of its
+    # console (200 x 104) and two readings either side of it, the hull's integrity at its left and the speed at its
     # right; no blasters, no part lights and no name of a system hit. The game clears the radar's field (and the
     # `gauges`, here the same rectangle), so the pieces are cut from inside it; the two readings' wells are painted
-    # black in the panel and the pieces are laid over them. `wells` are the wells' rectangles.
+    # black in the panel and the pieces are laid over them. `wells` are the wells' rectangles (as high as the
+    # radar's field, so that a piece as high as its well can be cut from the field).
     "maul": {
-        "craft": 0, "view_h": 330,
-        "radar": (380, 352, 200, 150),
-        "gauges": (380, 352, 200, 150), "gauges_max_y": 512, "piece": (72, 140), "rise": 140, "base": 506,
-        "columns": (272, 616, 272), "cuts": ((392, 358), (496, 358), (392, 358)), "skip": "signal",
-        "wells": ((266, 352, 84, 161), (610, 352, 84, 161)),
-        "slit": ((90, 165), (126, 103), (834, 103), (870, 165), (834, 227), (126, 227)),
-        "seams_x": (40, 920), "seams_y": (30, 300), "hazard_x": (140, 820), "hazard_y": ((38, 56), (274, 292)),
-        "bolts": ((150, 79), (810, 79), (150, 251), (810, 251), (330, 79), (630, 79), (330, 251), (630, 251)),
+        "craft": 0, "view_h": 400,
+        "radar": (380, 414, 200, 104),
+        "gauges": (380, 414, 200, 104), "gauges_max_y": 517, "piece": (72, 104), "rise": 100, "base": 514,
+        "columns": (272, 616, 272), "cuts": ((392, 414), (496, 414), (392, 414)), "skip": "signal", "speed_full": 250,
+        "wells": ((266, 414, 84, 104), (610, 414, 84, 104)),
+        "slit": ((126, 72), (834, 72), (870, 126), (870, 266), (834, 320), (126, 320), (90, 266), (90, 126)),
+        "seams_x": (40, 920), "seams_y": (0, 378), "hazard_x": (140, 820), "hazard_y": ((12, 28), (357, 369)),
+        "bolts": ((150, 51), (810, 51), (150, 341), (810, 341), (330, 51), (630, 51), (330, 341), (630, 341)),
         "panel": "craft_maul", "frame": "craft_maul_frame",
     },
 }
+
+
+def craft_problems():
+    """What is wrong with CRAFTS: a piece must stand on its well's floor at every reading and reach its top at a
+    whole one, and the pieces must be evenly across their well (or each in the middle of its own)."""
+    bad = []
+    for name, c in CRAFTS.items():
+        pw, ph = c["piece"]
+        wells = c.get("wells", (c["gauges"],))
+        for x, y, w, h in wells:
+            if ph != h or c["gauges_max_y"] != y + h - 1:
+                bad.append("%s: a piece is as high as its well and stops at the well's last row" % name)
+            if c["base"] != y + h - CRAFT_PIECE_REST or c["base"] - c["rise"] != y:
+                bad.append("%s: a piece rests %d rows above the floor and rises to the well's top"
+                           % (name, CRAFT_PIECE_REST))
+        shown = sorted(set(x for x, kind in zip(c["columns"], ("signal", "go", "stop")) if c.get("skip") != kind))
+        if len(wells) == 1:
+            x, _, w, _ = wells[0]
+            gap, edge = shown[1] - shown[0] - pw, shown[0] - x
+            if any(b - a - pw != gap for a, b in zip(shown, shown[1:])) or x + w - shown[-1] - pw != edge:
+                bad.append("%s: the columns are evenly across the well" % name)
+        else:
+            for col, (x, _, w, _) in zip(shown, sorted(wells)):
+                if col - x != x + w - col - pw:
+                    bad.append("%s: a piece is in the middle of its well" % name)
+    return bad
+
 
 TRADE = {
     "title": (280, 14, 400, 56),

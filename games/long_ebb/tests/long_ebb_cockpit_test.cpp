@@ -5033,11 +5033,11 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
     EXPECT_EQ(fighter.layout.craft_of(kind_of("gnat")), nullptr) << "the gnat has the plain panel";
     EXPECT_NE(fighter.place->panel, shell.place->panel);
     EXPECT_NE(fighter.place->frame, shell.place->frame);
-    // The fighter's radar is bigger than the tug's, and the pieces of its instruments are bigger
-    // than the plain panel's.
+    // The fighter's radar is wider than the tug's and larger than the radar's drawing, and the
+    // pieces of its instruments are bigger than the plain panel's.
     const auto& radar = fighter.layout.radar;
     EXPECT_GT(fighter.place->place.radar_w, radar.w);
-    EXPECT_GT(fighter.place->place.radar_h, radar.h);
+    EXPECT_GT(fighter.place->place.radar_h, 75);
     EXPECT_TRUE(fighter.place->place.show_radar);
     EXPECT_TRUE(fighter.place->place.show_charge);
     EXPECT_TRUE(fighter.place->place.show_speed);
@@ -5054,7 +5054,7 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
     EXPECT_FALSE(m.show_bars);
     EXPECT_FALSE(m.show_name);
     EXPECT_GE(m.radar_w, radar.w);
-    EXPECT_GT(m.radar_h, radar.h);
+    EXPECT_GT(m.radar_h, 75);
     EXPECT_LT(m.hull.x + m.piece_w, m.radar_x) << "the hull at the radar's left";
     EXPECT_GT(m.speed.x, m.radar_x + m.radar_w) << "the speed at the radar's right";
     EXPECT_LT(std::abs((m.radar_x + m.radar_w / 2) - 480), 4) << "the radar in the middle";
@@ -5078,27 +5078,56 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
         for (int y = 0; y < view_h; ++y)
             for (int x = 0; x < 960; ++x)
                 solid += c->frame_at(x, y) != 0;
-        // (The canopy leaves more than a fifth more of the view than its first painting, which left
-        // 234,521 pixels; the shell's slit is half as large again as its first, of 60,111.)
+        // (The view is 400 rows of the 540. The canopy leaves three quarters of it, 295,389 pixels,
+        // where its first painting left 234,521 of a view of 330 rows; the shell's window is tall,
+        // 190,509 pixels where its first slit was 60,111, and the shell still covers the larger
+        // half.)
+        EXPECT_EQ(view_h, 400);
         const int seen = view_h * 960 - solid;
         if (c == &fighter) {
-            EXPECT_GE(seen, 234521 * 6 / 5) << "the canopy leaves nearly all the view";
+            EXPECT_GE(seen, view_h * 960 * 3 / 4) << "the canopy leaves most of the view";
         } else {
-            EXPECT_GT(solid, view_h * 960 / 2) << "the shell covers most of the view";
-            EXPECT_GE(seen, 60111 * 3 / 2) << "the slit is wide";
-            EXPECT_LE(seen, 60111 * 8 / 5) << "and still a slit";
+            EXPECT_GE(seen, 180000) << "the window is wide and tall";
+            EXPECT_GT(solid, view_h * 960 / 2) << "and the shell covers the larger half";
         }
         for (int y = view_h; y < 540; ++y)
             for (int x = 0; x < 960; ++x)
                 ASSERT_EQ(c->frame_at(x, y), 0) << "the frame is of the view alone";
     }
-    // The canopy's struts keep to its sides: under the mirror and over the glare shield, nothing of
-    // the frame is between the outer eighths of the view.
+    // The canopy's struts keep close to its sides: under the bow and over the glare shield, nothing
+    // of the frame is further in than a ninth of the view from either side, and nothing hangs from
+    // the bow (it has no mirror).
     int across_middle = 0;
-    for (int y = 70; y < 300; ++y)
-        for (int x = 120; x < 840; ++x)
+    for (int y = 50; y < 345; ++y)
+        for (int x = 100; x < 860; ++x)
             across_middle += fighter.frame_at(x, y) != 0;
     EXPECT_EQ(across_middle, 0) << "no strut crosses the middle of the view";
+    int under_the_bow = 0;
+    for (int y = 26; y < 50; ++y)
+        for (int x = 400; x < 560; ++x)
+            under_the_bow += fighter.frame_at(x, y) != 0;
+    EXPECT_EQ(under_the_bow, 0) << "nothing hangs from the bow";
+    // The canopy's window runs from the bow to the glare shield, nearly the whole width; each
+    // strut is a thick tube beside its rail, with glass between the two.
+    EXPECT_EQ(fighter.frame_at(300, 30), 0);
+    EXPECT_EQ(fighter.frame_at(300, 362), 0);
+    EXPECT_NE(fighter.frame_at(300, 372), 0) << "the glare shield";
+    for (const int x : {24, 935})
+        EXPECT_EQ(fighter.frame_at(x, 200), 0) << "glass between the rail and the strut, at " << x;
+    for (const int from : {0, 480}) {
+        int strut = 0;
+        for (int x = from + 30; x < from + 450; ++x)
+            strut += fighter.frame_at(x, 200) != 0;
+        EXPECT_GE(strut, 20) << "a thick strut";
+        EXPECT_LE(strut, 30);
+    }
+    // The shell's window has eight sides: its top and bottom, its upright sides, and the four
+    // corners cut off.
+    for (const auto& [x, y] : {std::pair{480, 74}, {480, 318}, {92, 196}, {868, 196}, {130, 76}})
+        EXPECT_EQ(shell.frame_at(x, y), 0) << "the window at " << x << ", " << y;
+    for (const auto& [x, y] :
+         {std::pair{480, 68}, {480, 324}, {86, 196}, {874, 196}, {100, 84}, {860, 308}})
+        EXPECT_NE(shell.frame_at(x, y), 0) << "the shell at " << x << ", " << y;
     // The pieces the instruments are cut from lie where the game clears (the radar's field, the
     // room of the instruments), so that nothing of them shows.
     for (const auto* c : {&fighter, &shell}) {
@@ -5167,16 +5196,22 @@ TEST(long_ebb_cockpit, the_fighter_is_flown_from_a_canopy_with_a_big_radar_and_t
             ++panel_checked;
             panel_wrong += !(at(picture, 2 * x, 2 * y) == p.entry(c.panel_at(x, y)));
         }
-    EXPECT_GT(panel_checked, 8000);
+    EXPECT_GT(panel_checked, 6000);
     EXPECT_EQ(panel_wrong, 0) << "the panel is the hornet's own picture";
-    // The radar is bigger than the tug's and has marks all over its field: the part of it beyond
+    // The radar is wider than the tug's and has marks all over its field: the part of it beyond
     // the radar's drawing (100 x 75) is used.
     const rgb clear = at(picture, 2 * (m.radar_x + 2), 2 * (m.radar_y + 2));
-    EXPECT_GT(not_clear(picture, m.radar_x + 130, m.radar_y, m.radar_w - 130, m.radar_h, clear),
+    EXPECT_GT(not_clear(picture, m.radar_x + 100, m.radar_y, m.radar_w - 100, m.radar_h, clear),
               20);
-    EXPECT_GT(not_clear(picture, m.radar_x, m.radar_y + 95, m.radar_w, m.radar_h - 95, clear), 20);
+    EXPECT_GT(not_clear(picture, m.radar_x, m.radar_y + 75, m.radar_w, m.radar_h - 75, clear), 20);
     EXPECT_GT(m.radar_w, p.layout.at("radar").at("w").get<int>());
-    EXPECT_GT(m.radar_h, p.layout.at("radar").at("h").get<int>());
+    // The sight is in the middle of the view, which is the craft's own 400 rows.
+    const rgb sight = p.entry(p.layout.at("sight_colour").get<int>());
+    int sight_marks = 0;
+    for (int y = 2 * (m.view_h / 2 - 12); y < 2 * (m.view_h / 2 + 12); ++y)
+        for (int x = 2 * (480 - 12); x < 2 * (480 + 12); ++x)
+            sight_marks += at(picture, x, y) == sight;
+    EXPECT_GT(sight_marks, 20) << "the sight at the middle of the view";
     // The three instruments' pieces are laid at their columns (the room round them is cleared).
     const std::array<const games::screens::cockpit_cut*, 3> cuts{&m.charge, &m.speed, &m.hull};
     for (const auto* cut : cuts)
@@ -5249,7 +5284,7 @@ TEST(long_ebb_cockpit,
               20);
     // The speed's piece is at the rest of a craft that goes nowhere: its top rows at the base; the
     // hull's is whole, at its full height. (The wells under them are the picture's black.)
-    const rgb well = at(picture, 2 * (m.hull.x + 4), 2 * (m.piece_base - m.piece_rise - 8));
+    const rgb well = at(picture, 2 * (m.hull.x - 3), 2 * (m.piece_base - m.piece_rise + 4));
     EXPECT_GT(
         not_clear(picture, m.speed.x, m.gauges.y, m.piece_w, m.gauges_max_y - m.gauges.y, well),
         100);
@@ -5258,6 +5293,156 @@ TEST(long_ebb_cockpit,
         4000);
     EXPECT_TRUE(at(picture, 2 * (m.hull.x + 10), 2 * (m.piece_base - m.piece_rise + 20)) ==
                 p.entry(c.panel_at(m.hull.cut_x + 10, m.hull.cut_y + 20)));
+}
+
+TEST(long_ebb_cockpit, a_ship_dead_ahead_of_a_craft_is_drawn_at_the_sight_in_its_own_view) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* item : {"hornet", "maul"}) {
+        const int kind = kind_of(item);
+        const craft_cockpit c(kind);
+        ASSERT_NE(c.place, nullptr);
+        const int view_h = c.place->place.view_h;
+        const std::string saves = std::string("starspeed_long_ebb_craft_ahead_") + item;
+        cockpit_game game(saves.c_str());
+        ASSERT_TRUE(game.begin());
+        auto* const screen = game.fight(2, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        fly_craft(*screen, game, kind);
+        auto& world = cockpit_game::world_of(*screen);
+        int foe = -1;
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+                world.bodies[static_cast<std::size_t>(i)].owner != 1) {
+                foe = i;
+                break;
+            }
+        ASSERT_GE(foe, 2);
+        game.walk->run_ticks(1);
+        const auto without = game.walk->picture();
+        // The foe straight along the craft's nose (+y), still. (A ship put somewhere is drawn
+        // there a few ticks later.)
+        put_body(world, foe, 0, 2800, 0);
+        world.bodies[static_cast<std::size_t>(foe)].speed = 0;
+        world.bodies[static_cast<std::size_t>(foe)].drift = {};
+        game.walk->run_ticks(12);
+        const auto with = game.walk->picture();
+        shoot(with, std::string(item) + "_ship_ahead.png");
+        // What the foe changed in the view: its middle is the sight's place, the middle of the
+        // craft's own view (not of the plain panel's shorter one).
+        int left = 1920, right = -1, top = 1080, bottom = -1;
+        for (int y = 0; y < 2 * view_h; ++y)
+            for (int x = 2 * 280; x < 2 * 680; ++x)
+                if (!(at(with, x, y) == at(without, x, y))) {
+                    left = std::min(left, x), right = std::max(right, x);
+                    top = std::min(top, y), bottom = std::max(bottom, y);
+                }
+        ASSERT_GE(right, left) << item << ": the foe is seen";
+        EXPECT_GT(right - left, 80) << item << ": the ship itself, not the sight alone";
+        EXPECT_NEAR((left + right) / 2, 960, 40) << item;
+        EXPECT_NEAR((top + bottom) / 2, view_h, 40) << item << ": at the middle of the view's rows";
+    }
+}
+
+TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_reach_the_top) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const places p;
+    for (const char* item : {"hornet", "maul"}) {
+        const int kind = kind_of(item);
+        const craft_cockpit c(kind);
+        ASSERT_NE(c.place, nullptr);
+        const auto& m = c.place->place;
+        // The places: a piece is as high as the rows from the top it reaches to the floor, which
+        // is the last row the game lays it on, and a few of its rows show at no reading.
+        const int well_top = m.piece_base - m.piece_rise, floor = m.gauges_max_y;
+        EXPECT_EQ(m.piece_h, floor + 1 - well_top) << item;
+        EXPECT_GT(floor + 1 - m.piece_base, 0) << item;
+        EXPECT_LE(floor + 1 - m.piece_base, 6) << item;
+        const int best = json_of("rules/fight_shape.json")
+                             .at("launch_types")
+                             .at(static_cast<std::size_t>(kind))
+                             .at("speed")
+                             .get<int>();
+        EXPECT_EQ(m.speed_full, best) << item << ": the speed's piece is whole at its best speed";
+        // The panel's picture: the well is black from the top a piece reaches to the floor, and
+        // the rows over and under it are its ring.
+        const std::string saves = std::string("starspeed_long_ebb_craft_bars_") + item;
+        cockpit_game game(saves.c_str());
+        ASSERT_TRUE(game.begin());
+        auto* const screen = game.fight(2, 1, 4);
+        ASSERT_NE(screen, nullptr);
+        const int n = fly_craft(*screen, game, kind);
+        auto& world = cockpit_game::world_of(*screen);
+        auto& b = world.bodies[static_cast<std::size_t>(n)];
+        const int whole = b.hull;
+        ASSERT_GT(whole, 0);
+        struct reading {
+            const char* name;
+            int speed, damage;
+        };
+        // (The hull's piece shows the hull less half the damage taken; the kamikaze craft's hull
+        // is one point, whole or gone.)
+        for (const reading& r : {reading{"empty", 0, 2 * whole}, reading{"half", best / 2, whole},
+                                 reading{"full", best, 0}, reading{"over", best + best / 2, 0}}) {
+            b.speed = b.want_speed = r.speed;
+            b.damage_taken = r.damage;
+            game.walk->run_ticks(1);
+            const auto now = screen->sim().at(n);
+            const auto picture = game.walk->picture();
+            shoot(picture, std::string(item) + "_bars_" + r.name + ".png");
+            const int hull_rise = std::clamp((now.hull - (now.damage_taken >> 1)) * m.piece_rise /
+                                                 std::max(1, now.hull),
+                                             0, m.piece_rise);
+            const int speed_rise = std::clamp(now.speed, 0, best) * m.piece_rise / best;
+            if (std::string_view(r.name) == "empty") {
+                EXPECT_EQ(hull_rise, 0) << item;
+                EXPECT_EQ(speed_rise, 0) << item;
+            } else if (std::string_view(r.name) == "half") {
+                if (whole > 1)
+                    EXPECT_NEAR(hull_rise, m.piece_rise / 2, 2) << item;
+                EXPECT_NEAR(speed_rise, m.piece_rise / 2, m.piece_rise / 8) << item;
+            } else {
+                EXPECT_EQ(hull_rise, m.piece_rise) << item;
+                EXPECT_GE(speed_rise, m.piece_rise * 7 / 8) << item << " " << r.name;
+            }
+            const std::array<std::pair<const games::screens::cockpit_cut*, int>, 2> pieces{
+                {{&m.hull, hull_rise}, {&m.speed, speed_rise}}};
+            for (const auto& [cut, rise] : pieces) {
+                const int top = m.piece_base - rise;
+                const rgb empty = at(picture, 2 * (cut->x - 3), 2 * (well_top + 2));
+                int wrong = 0, above = 0;
+                for (int i = 0; i < m.piece_w; ++i) {
+                    // From its top down to the floor the column is the piece, row for row.
+                    for (int y = top; y <= floor; ++y)
+                        wrong += !(at(picture, 2 * (cut->x + i), 2 * y) ==
+                                   p.entry(c.panel_at(cut->cut_x + i, cut->cut_y + y - top)));
+                    // Over it the well is empty, up to the well's top.
+                    for (int y = well_top; y < top; ++y)
+                        above += !(at(picture, 2 * (cut->x + i), 2 * y) == empty);
+                    // The row under the floor and the row over the well's top are the panel's own
+                    // (the ring round the well), whatever the reading.
+                    for (const int y : {floor + 1, well_top - 1})
+                        wrong += !(at(picture, 2 * (cut->x + i), 2 * y) ==
+                                   p.entry(c.panel_at(cut->x + i, y)));
+                }
+                EXPECT_EQ(wrong, 0) << item << " " << r.name << ": the piece stands on the floor";
+                EXPECT_EQ(above, 0) << item << " " << r.name << ": nothing over the piece";
+                // The floor is the well's last row: the row under it is the ring, not the well.
+                EXPECT_NE(c.panel_at(cut->x + m.piece_w / 2, floor + 1),
+                          c.panel_at(cut->x - 3, well_top + 2))
+                    << item;
+                EXPECT_NE(c.panel_at(cut->x + m.piece_w / 2, well_top - 1),
+                          c.panel_at(cut->x - 3, well_top + 2))
+                    << item;
+            }
+        }
+        // Each piece is in the middle of its well, or the pieces are evenly across the one well.
+        if (m.show_charge) {
+            const int gap = m.speed.x - m.charge.x - m.piece_w;
+            EXPECT_EQ(m.hull.x - m.speed.x - m.piece_w, gap) << item;
+            EXPECT_EQ(m.charge.x - m.gauges.x, m.gauges.x + m.gauges.w - m.hull.x - m.piece_w)
+                << item << ": the three columns evenly across the well";
+        }
+    }
 }
 
 namespace {

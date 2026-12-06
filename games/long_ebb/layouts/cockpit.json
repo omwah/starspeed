@@ -709,56 +709,57 @@
    "panel": "craft_maul",
    "frame": "craft_maul_frame",
    "missile": {
-    "view_h": 330,
+    "view_h": 400,
     "gauges": {
      "x": 380,
-     "y": 352,
+     "y": 414,
      "w": 200,
-     "h": 150
+     "h": 104
     },
-    "gauges_max_y": 512,
-    "piece_base": 506,
-    "piece_rise": 140,
+    "gauges_max_y": 517,
+    "piece_base": 514,
+    "piece_rise": 100,
     "piece": [
      72,
-     140
+     104
     ],
     "filler": {
      "x": 578,
-     "y": 352,
+     "y": 414,
      "w": 2,
-     "h": 150
+     "h": 104
     },
     "filler_colour": 1,
     "charge": {
      "cut": [
       392,
-      358
+      414
      ],
      "x": 272
     },
     "speed": {
      "cut": [
       496,
-      358
+      414
      ],
      "x": 616
     },
     "hull": {
      "cut": [
       392,
-      358
+      414
      ],
      "x": 272
     },
     "radar": [
      380,
-     352
+     414
     ],
     "radar_size": [
      200,
-     150
+     104
     ],
+    "speed_full": 250,
     "show": {
      "charge": false,
      "bars": false,
@@ -771,62 +772,63 @@
    "panel": "craft_hornet",
    "frame": "craft_hornet_frame",
    "missile": {
-    "view_h": 330,
+    "view_h": 400,
     "gauges": {
      "x": 40,
-     "y": 352,
-     "w": 256,
-     "h": 160
+     "y": 424,
+     "w": 264,
+     "h": 96
     },
-    "gauges_max_y": 512,
-    "piece_base": 506,
-    "piece_rise": 140,
+    "gauges_max_y": 519,
+    "piece_base": 516,
+    "piece_rise": 92,
     "piece": [
-     56,
-     140
+     60,
+     96
     ],
     "filler": {
-     "x": 294,
-     "y": 352,
+     "x": 302,
+     "y": 424,
      "w": 2,
-     "h": 160
+     "h": 96
     },
     "filler_colour": 1,
     "charge": {
      "cut": [
-      372,
-      360
+      58,
+      424
      ],
-     "x": 48
+     "x": 58
     },
     "speed": {
      "cut": [
-      438,
-      360
+      142,
+      424
      ],
-     "x": 126
+     "x": 142
     },
     "hull": {
      "cut": [
-      504,
-      360
+      226,
+      424
      ],
-     "x": 204
+     "x": 226
     },
     "radar": [
-     360,
-     352
+     372,
+     420
     ],
     "radar_size": [
-     240,
-     180
+     216,
+     116
     ],
     "system_name": {
-     "x": 360,
-     "y": 334,
-     "w": 240,
+     "x": 372,
+     "y": 401,
+     "w": 216,
      "h": 16
-    }
+    },
+    "speed_full": 150
    }
   }
  ]
