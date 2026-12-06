@@ -78,14 +78,14 @@
   },
   "title_colour": 89,
   "help_colour": 28,
-  "tide": {
-   "colour": 200,
-   "spacing": 8
-  },
   "pointer": {
    "colour": 224,
    "reach": 80,
    "size": 14
+  },
+  "tide": {
+   "colour": 200,
+   "spacing": 8
   }
  }
 }

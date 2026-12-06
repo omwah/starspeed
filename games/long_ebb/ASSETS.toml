@@ -348,7 +348,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "400d8eec835c7d264c6c0fcc602650569b1fbd2b08217eb386cf3003e05c2de4"
+sha256 = "ca18076e5d445744e282f7c40ae55b6c02756ff90102a8c522f1f8f3723c1510"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1942,7 +1942,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "ff2f12d4cf85be02a3945c933506dde3673a229a31d8137ff381ef248786152e"
+sha256 = "835b44a7c9ca9fb929e6cc6ff0ad7294edc7ed5bed1d259034d3e78cc1f08ded"
 licence = "MIT"
 
 [[file]]
