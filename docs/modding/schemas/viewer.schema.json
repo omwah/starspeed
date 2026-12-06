@@ -15,6 +15,7 @@
       "items": {"type": "integer", "minimum": 16, "maximum": 4096}
     },
     "loop": {"description": "Whether the first ship comes again after the last, so that only Escape leaves (default false).", "type": "boolean"},
+    "hand": {"description": "Whether the left mouse button turns the ship by hand and the wheel zooms it (default false).", "type": "boolean"},
     "shape": {"description": "The shape of a pixel of the space (default tall).", "enum": ["tall", "square"]},
     "ships": {
       "type": "array",

@@ -46,6 +46,7 @@ public:
     std::uint16_t viewer_pitch = 0;
     core::layout_space viewer_space{};
     bool viewer_loop = false;
+    bool viewer_hand = false;
 
 private:
     combat::ship_holder player_ship_; ///< the ship as the last fight left it

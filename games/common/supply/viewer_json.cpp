@@ -60,7 +60,8 @@ core::result<viewer_list> read_viewer_json(std::string_view text, const std::str
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
     for (const auto& [key, value] : in.items())
-        if (key != "pitch" && key != "ships" && key != "space" && key != "shape" && key != "loop")
+        if (key != "pitch" && key != "ships" && key != "space" && key != "shape" && key != "loop" &&
+            key != "hand")
             return std::unexpected(bad(where, "'" + key + "' is not a key of the viewer's list"));
     viewer_list out;
     int pitch = 0;
@@ -89,6 +90,11 @@ core::result<viewer_list> read_viewer_json(std::string_view text, const std::str
         if (!at->is_boolean())
             return std::unexpected(bad(where, "'loop' must be true or false"));
         out.loop = at->get<bool>();
+    }
+    if (const auto at = in.find("hand"); at != in.end()) {
+        if (!at->is_boolean())
+            return std::unexpected(bad(where, "'hand' must be true or false"));
+        out.hand = at->get<bool>();
     }
     const auto places = in.find("ships");
     if (places == in.end())

@@ -1300,7 +1300,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         fleet_.blink->step();
     // The left button held turns the ship by hand: across the page is half a turn, whatever the
     // page's size.
-    hand_held_ = ctx.input.code_down("mouse:left");
+    hand_held_ = parade_.hand && ctx.input.code_down("mouse:left");
     if (hand_held_) {
         const int width = std::max(1, parade_.space.width);
         hand_yaw_ = static_cast<std::uint16_t>(hand_yaw_ + ctx.input.pointer_dx() * 0x8000 / width);
@@ -1308,9 +1308,9 @@ screen_action ship_view_screen::update(screen_context& ctx) {
             static_cast<std::uint16_t>(hand_pitch_ + ctx.input.pointer_dy() * 0x8000 / width);
     }
     // The wheel zooms (a notch is no key to move on).
-    if (ctx.input.code_pressed("mouse:wheel_up"))
+    if (parade_.hand && ctx.input.code_pressed("mouse:wheel_up"))
         zoom_ = std::min(zoom_most, zoom_ + zoom_notch);
-    if (ctx.input.code_pressed("mouse:wheel_down"))
+    if (parade_.hand && ctx.input.code_pressed("mouse:wheel_down"))
         zoom_ = std::max(zoom_least, zoom_ - zoom_notch);
     const bool back = ctx.input.pressed("ui.back");
     if (back || ctx.input.any_pressed()) {

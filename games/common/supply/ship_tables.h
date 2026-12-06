@@ -47,6 +47,7 @@ struct viewer_list {
     std::vector<std::vector<screens::ship_view_screen::shot>> species;
     std::uint16_t pitch = 0;
     bool loop = false; ///< after the last ship the first comes again, and only Escape leaves
+    bool hand = false; ///< the left mouse button turns the ship by hand and the wheel zooms
     core::layout_space
         space{}; ///< the space the viewer's page is laid out in (the original's: 320 by 200)
 };

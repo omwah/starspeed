@@ -3,6 +3,7 @@
   "shape": "square",
   "pitch": 2400,
   "loop": true,
+  "hand": true,
   "ships": [
     [
       {"model": 1, "name": "The Marrow, salvage tug",

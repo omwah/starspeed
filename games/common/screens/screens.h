@@ -511,6 +511,9 @@ public:
         /// Whether the first ship comes again after the last, so that only Escape leaves (a pack's
         /// viewer asks for it with `loop`); the original's ends by itself.
         bool loop = false;
+        /// Whether the left mouse button turns the ship by hand and the wheel zooms it (a pack's
+        /// viewer asks for it with `hand`); the original's has neither.
+        bool hand = false;
         /// The ships of the species at this place of `species`; nothing if its files are not there.
         std::function<std::optional<fleet>(std::size_t species)> load;
     };

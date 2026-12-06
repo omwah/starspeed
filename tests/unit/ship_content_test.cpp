@@ -696,6 +696,19 @@ TEST(viewer_list, gives_each_place_its_ships_with_their_words) {
     EXPECT_EQ(read->species[2][0].model, 3);
 }
 
+TEST(viewer_list, the_hand_is_off_unless_the_list_asks_for_it) {
+    const auto plain = supply::read_viewer_json(R"({"ships": []})", "content/viewer.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->hand);
+    const auto on = supply::read_viewer_json(R"({"hand": true})", "content/viewer.json");
+    ASSERT_TRUE(on) << on.error().message;
+    EXPECT_TRUE(on->hand);
+    const auto bad = supply::read_viewer_json(R"({"hand": 1})", "content/viewer.json");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("'hand' must be true or false"), std::string::npos)
+        << bad.error().message;
+}
+
 TEST(viewer_list, loop_is_off_unless_the_list_asks_for_it) {
     const auto plain = supply::read_viewer_json(R"({"ships": []})", "content/viewer.json");
     ASSERT_TRUE(plain) << plain.error().message;
