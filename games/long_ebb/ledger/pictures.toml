@@ -89,7 +89,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build lectern && blender --background --factory-startup --python tools/rooms.py -- system_lectern tools/build && python3 tools/pictures.py tools/build . system_lectern"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1521
-sha256 = "07af31b0983b017f3f621ede5a614419f1348930e958f38a915605bab1c7df35"
+sha256 = "2535be2108850153debe79fa909618afe20319d9e713df422c3dbf409ec54c4a"
 licence = "CC0-1.0"
 
 [[file]]
