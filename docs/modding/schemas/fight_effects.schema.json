@@ -4,6 +4,7 @@
   "description": "What a fight of the wide world shows where a blow strikes (a flash and sparks, in palette entries, for each weapon and what the blow did) and on the cockpit's window when the ship's own hull is struck. Experimental. Needs \"hit_effects\": 1 in rules/fight_world.json; a pack without the file shows nothing. Only a pack's own file counts (a mod cannot change it). The settings can turn the effects off (Settings, Display, Hit effects).",
   "type": "object",
   "properties": {
+    "sheet": {"description": "The picture the looks' and the viewport's \"picture\" are cut from: pictures/<sheet>.png (a palette picture, colour 0 clear), with pictures/<sheet>.cuts.json beside it: \"cuts\" (name to [x, y, width, height]), \"strips\" (name to {\"frames\": [cut names], \"centre\": [x, y], \"loops\": bool}) and \"marks\" ({\"scorch\": [cut names], \"crack\": [cut names], \"centre\": [x, y]}). A picture or file that is missing or bad is told of once on stderr and the effects are drawn without sprites. Empty or left out: none.", "type": "string"},
     "dealt": {"description": "Blows the player's side does (the lance, missiles, the craft's rams and rays on the enemy).", "$ref": "#/$defs/by_weapon"},
     "taken": {"description": "Blows done to the player's ship and its craft: a different look from `dealt`.", "$ref": "#/$defs/by_weapon"},
     "viewport": {
@@ -21,7 +22,7 @@
         "flash_frames": {"description": "How long the flash lasts for a blow of twice `damage_per_mark` or more (a lighter one flashes for a share of it, one frame at least; 0: no flash).", "type": "integer", "minimum": 0, "maximum": 600, "default": 0},
         "scorch_colour": {"description": "Palette entry of the soot.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
         "crack_colour": {"description": "Palette entry of the cracks.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
-        "picture": {"description": "Held for sprites a pack will make: a picture laid over the window by a mark in place of the drawn soot and cracks. Nothing draws it yet.", "type": "string"}
+        "picture": {"description": "Non-empty (any name; \"marks\" by custom): each mark also lays a soot sprite and a crack sprite, cut as the cuts file's \"marks\" says from the file's \"sheet\", over the window and the drawn soot and cracks, scaled to the mark's size and fading with it. Needs \"sheet\". Empty or left out: the drawn marks only.", "type": "string"}
       },
       "additionalProperties": false
     }
@@ -57,7 +58,7 @@
         "size": {"description": "The flash's radius at its start, in the fight's units (it shrinks over the life).", "type": "integer", "minimum": 0, "maximum": 4000, "default": 0},
         "sparks": {"description": "Pieces thrown off.", "type": "integer", "minimum": 0, "maximum": 32, "default": 0},
         "reach": {"description": "How far a spark flies in its life, in the fight's units.", "type": "integer", "minimum": 0, "maximum": 8000, "default": 0},
-        "picture": {"description": "Held for sprites a pack will make: a sheet of the pack's pictures to draw in place of the flash and sparks. Nothing draws it yet.", "type": "string"}
+        "picture": {"description": "The name of a strip of the file's \"sheet\" (as pictures/<sheet>.cuts.json names its \"strips\"; small letters, digits, underscores and dots): drawn over the flash and sparks, one frame after another through the look's life (a strip that \"loops\" runs round and round), the strip's \"centre\" on the blow. With a \"size\" the frame is drawn as wide as the flash is across (so it is smaller far away); with none, as it is in the picture. Needs \"sheet\". Left out: the look is drawn as it always was.", "type": "string", "pattern": "^[a-z][a-z0-9_.]*$"}
       },
       "additionalProperties": false
     }

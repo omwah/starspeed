@@ -4580,6 +4580,25 @@ TEST(long_ebb_cockpit, a_blow_is_seen_where_it_struck_in_a_look_for_each_weapon_
             count_of(picture, 0, 0, 960, 540, colour) - count_of(before, 0, 0, 960, 540, colour);
         EXPECT_GT(more, 30) << k.name;
     }
+    // The same blows on the tug from farther off, heavy ones too, for the shots only.
+    struct far_blow {
+        const char* name;
+        weapon how;
+        result what;
+    };
+    for (const auto& far : {far_blow{"on_tug_far_bolt_hull", weapon::bolt, result::hull},
+                            far_blow{"on_tug_far_bolt_shield", weapon::bolt, result::shield},
+                            far_blow{"on_tug_far_missile_hull", weapon::missile, result::hull},
+                            far_blow{"on_tug_far_ram_hull", weapon::ram, result::hull}}) {
+        const auto picture = picture_after(
+            [&](games::combat::wide::wide_world& w, int) {
+                auto s = blow(far.how, far.what, 0, true);
+                s.offset = {0, 3000 * fine_units, 0};
+                w.strikes.push_back(s);
+            },
+            "starspeed_long_ebb_hit_look");
+        shoot(picture, std::string("blow_") + far.name + ".png");
+    }
 }
 
 TEST(long_ebb_cockpit, a_blow_on_the_cabin_marks_the_window_with_soot_and_cracks_that_last) {

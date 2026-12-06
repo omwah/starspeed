@@ -793,6 +793,9 @@ private:
     screens::cockpit_layout cockpit_layout_in_use() const;
     /// The sheet of each dial of the cockpit's layout, in their order (a missing picture: null).
     std::vector<std::shared_ptr<const content::image>> dial_sheets_in_use() const;
+    /// The sprites of a blow the pack's effects name (null: it names none, or they are not there:
+    /// told of once on stderr).
+    std::shared_ptr<const screens::blow_art> blow_art_for(const combat::fight_effects& effects);
     /// The system chosen on the chart as the next stop (or null: none, or the one the ship is at).
     entt::entity chosen_destination();
     /// The direction in the world a far-off body of the system called `name` (in lower case) is

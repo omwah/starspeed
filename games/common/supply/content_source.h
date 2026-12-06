@@ -65,6 +65,12 @@ public:
 
     /// A picture with its own colours; null if the game has none or it cannot be read.
     virtual std::shared_ptr<const content::image> picture(std::string_view name) const = 0;
+    /// The text of `pictures/<name>.cuts.json`, which says where the parts of a picture are (the
+    /// sprites of a blow); none if the game has none.
+    virtual std::optional<std::string> picture_cuts(std::string_view name) const {
+        (void)name;
+        return std::nullopt;
+    }
     /// An animated scene; null likewise.
     virtual std::shared_ptr<const formats::pan_file> animation(std::string_view name) const = 0;
     /// The terrain picture a conversation names in its entry of the game's list of conversations

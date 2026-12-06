@@ -509,6 +509,14 @@ public:
             return nullptr;
         return std::make_shared<const content::image>(std::move(*image));
     }
+    std::optional<std::string> picture_cuts(std::string_view name) const override {
+        if (!safe_path(name))
+            return std::nullopt;
+        const auto file = files_.read("pictures/" + std::string(name) + ".cuts.json");
+        if (!file)
+            return std::nullopt;
+        return text_of(*file);
+    }
     /// A scene of the pack: a flip-book in `scenes/<name>.json` with the picture it names beside
     /// it (see `read_flipbook_scene`); null if there is none or it is bad.
     std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {

@@ -101,6 +101,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
     blow_view_.set_effects(assets_.effects);
+    blow_view_.set_art(assets_.sprites);
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {

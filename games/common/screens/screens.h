@@ -25,6 +25,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
+#include "games/common/screens/blow_art.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
@@ -962,6 +963,9 @@ public:
         /// the numbers' `hit_effects` for any of it.
         std::shared_ptr<const combat::fight_effects> effects;
         std::shared_ptr<bool> hit_effects_on;
+        /// The sprites the effects' pictures are cut from (null: the pack has none, or they
+        /// are missing).
+        std::shared_ptr<const screens::blow_art> sprites;
         std::string detail_text;
         /// What the attitude hold key says when it switches the hold on and off (empty: "Attitude
         /// hold on" and "Attitude hold off").

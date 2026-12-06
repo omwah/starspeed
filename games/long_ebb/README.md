@@ -144,7 +144,8 @@ flash across the glass. Bolts, missiles, rays and beams also shake the picture b
 push the tug a little. The flashes and marks can be turned off in the Settings, Display, Hit effects. The pack's numbers
 are `hit_effects`, `hit_shake` and `hit_nudge` in `rules/fight_world.json` and the looks are in `rules/fight_effects.json`
 (see [docs/modding/experimental/fight-world.md](../../docs/modding/experimental/fight-world.md#what-a-blow-shows)); the
-looks are drawn shapes in palette entries until sprites are made: each look and the window may name a `picture` for them.
+looks are drawn shapes in palette entries with the sprites of `pictures/hit_effects.png` over them: each look names the
+strip meant for it as its `picture` and the window its marks.
 
 **Meeting a fleet.** A fleet met on a journey does not open fire at once. The tug stands in the cockpit with the fleet
 near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the

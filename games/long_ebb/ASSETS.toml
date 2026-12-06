@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "20761d3ed66b87411b424f34662a7b7cac2cc4350540a74fb5c294370dda0e60"
+sha256 = "2b2264041b1ea34e4fc0b10a95bab4897cb3f29d7aa7bb81d531b3cb29554193"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1339,7 +1339,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_effects.json"
 generator = "hand-written"
-sha256 = "8480573fe9f6359915828c9f0954271d164fa3fc8195d8927eb8a83b7b751e0c"
+sha256 = "1164903f120b7077a6d752fdea8d85f8b467cb160106d9a2c4e4e3f634cd35c3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1672,7 +1672,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "0d016f85b24392280a195760dd2b07c9e7244657c10a9527e67335a51f0c19e0"
+sha256 = "79fb7d559cc0c942621f891270b73fe757c6a897835752627cc8681a8413ad9f"
 licence = "MIT"
 
 [[file]]
@@ -1756,7 +1756,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "9117c8c031de334385b6b59e092fec13f5ea42df59a23907c471aa5fa79227be"
+sha256 = "4d18d9345148f2bb6911aedd6cc36899b60aad9875e897be4cc66ff2a54a5400"
 licence = "MIT"
 
 [[file]]
@@ -2147,7 +2147,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "df092fa11536b3ff75dc5e6855a0c0cfbd45504163b16775fbfb1863c95f452d"
+sha256 = "aad50650f719269be4e92a1f392f36705f4d172c850e5e95b47b40dec029ee48"
 licence = "CC0-1.0"
 
 [[file]]

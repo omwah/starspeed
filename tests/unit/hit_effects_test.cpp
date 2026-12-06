@@ -9,6 +9,7 @@
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/screens/blow_art.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -85,7 +86,44 @@ struct options {
     int other_per_mille = 0;
     int hit_shake = 0;
     int window_yaw = -1; ///< a window turned by this (16-bit units), when 0 or more
+    std::shared_ptr<const screens::blow_art> art; ///< the sprites a look's picture is cut from
+    bool pictures = false;                        ///< the looks and the viewport name pictures
+    int picture_size = 0; ///< the looks' size when they name a picture (0: drawn as it is)
 };
+
+constexpr int strip_colour = 0xD8; ///< frame k of the test's strip is all of colour 0xD8 + k
+constexpr int scorch_sprite = 0xDE, crack_sprite = 0xDF;
+
+/// A sheet of the test's sprites: a strip of six frames of 8 x 8 (each all of its own colour),
+/// and under it one 8 x 8 scorch and one crack for the window (a half square each, as the two do
+/// not cover one another).
+std::shared_ptr<const screens::blow_art> test_art(bool loops = false) {
+    content::image sheet;
+    sheet.width = 64, sheet.height = 16;
+    sheet.pixels.assign(64 * 16, 0);
+    for (int k = 0; k < 6; ++k)
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                sheet.pixels[static_cast<std::size_t>(y * 64 + k * 8 + x)] =
+                    static_cast<std::uint8_t>(strip_colour + k);
+    for (int y = 8; y < 16; ++y)
+        for (int x = 0; x < 4; ++x) {
+            // (the scorch is the left half of its square and the crack the right half of its own)
+            sheet.pixels[static_cast<std::size_t>(y * 64 + x)] = scorch_sprite;
+            sheet.pixels[static_cast<std::size_t>(y * 64 + 12 + x)] = crack_sprite;
+        }
+    std::string json = R"({"cuts": {)";
+    for (int k = 0; k < 6; ++k)
+        json += "\"f" + std::to_string(k) + "\": [" + std::to_string(k * 8) + ", 0, 8, 8],";
+    json += R"("s": [0, 8, 8, 8], "c": [8, 8, 8, 8]},
+      "strips": {"spark": {"frames": ["f0","f1","f2","f3","f4","f5"], "centre": [4, 4], "loops": )";
+    json += loops ? "true" : "false";
+    json += R"(}}, "marks": {"scorch": ["s"], "crack": ["c"], "centre": [4, 4]}})";
+    auto art = std::make_shared<screens::blow_art>();
+    const auto wrong = screens::blow_art::read(json, sheet, *art);
+    EXPECT_EQ(wrong, "");
+    return art;
+}
 
 struct flown {
     screens::cockpit_layout layout;
@@ -114,8 +152,21 @@ struct flown {
         a.world_numbers.hit_shake = o.hit_shake;
         a.world_numbers.shake_least = 2, a.world_numbers.shake_most = 10,
         a.world_numbers.shake_frames = 8;
-        if (o.effects)
-            a.effects = test_effects(o.other_per_mille);
+        if (o.effects) {
+            auto e = std::make_shared<fight_effects>(*test_effects(o.other_per_mille));
+            if (o.pictures) {
+                e->sheet = "sheet";
+                for (auto& by_weapon : e->dealt)
+                    for (auto& look : by_weapon) {
+                        look.picture = "spark";
+                        if (o.picture_size != 0)
+                            look.size = std::max(0, o.picture_size);
+                    }
+                e->viewport.picture = "marks";
+            }
+            a.effects = e;
+        }
+        a.sprites = o.art;
         *on = o.switched_on;
         a.hit_effects_on = on;
         screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
@@ -485,6 +536,7 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
     ASSERT_EQ(read_says(data, R"({
       "dealt": {"bolt": {"hull": {"colours": [95, 88, 76], "size": 40, "life": 8, "sparks": 6, "reach": 120}}},
       "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "sheet"}}},
+      "sheet": "blows",
       "viewport": {"cabin_box": 4, "damage_per_mark": 20, "most_marks": 6, "life_frames": 900,
                    "fade_frames": 300, "flash_colour": 95, "flash_frames": 6}})"),
               "");
@@ -494,14 +546,184 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
     EXPECT_EQ(e.look(0, 0, false).sparks, 6);
     EXPECT_FALSE(e.look(0, 0, true).shown());
     EXPECT_EQ(e.look(4, 1, true).picture, "sheet");
+    EXPECT_EQ(e.sheet, "blows");
     EXPECT_EQ(e.viewport.cabin_box, 4);
     EXPECT_TRUE(e.viewport.shown());
-    for (const char* bad : {R"({"mystery": 1})", R"({"dealt": {"club": {}}})",
-                            R"({"dealt": {"bolt": {"hull": {"life": 5}}}})",
-                            R"({"dealt": {"bolt": {"hull": {"colours": [300], "life": 5}}}})",
-                            R"({"viewport": {"most_marks": 1}})"}) {
+    for (
+        const char* bad :
+        {R"({"mystery": 1})", R"({"dealt": {"club": {}}})",
+         R"({"dealt": {"bolt": {"hull": {"life": 5}}}})",
+         R"({"dealt": {"bolt": {"hull": {"colours": [300], "life": 5}}}})",
+         R"({"viewport": {"most_marks": 1}})",
+         R"({"taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "x"}}}})",
+         R"({"sheet": "blows", "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "A b"}}}})"}) {
         hooks::game_data other;
         EXPECT_NE(read_says(other, bad), "") << bad;
         EXPECT_FALSE(other.fight_effects.given) << bad;
     }
+}
+
+TEST(hit_effects, a_look_that_names_a_picture_draws_its_frames_one_after_another_at_the_place) {
+    options o;
+    o.pictures = true;
+    o.picture_size = -1;
+    o.art = test_art();
+    flown f(o);
+    f.frames(3);
+    const auto& win = f.layout.window;
+    // (Off to one side of the window's middle, where the target's bracket is drawn over it.)
+    const std::array<int, 3> aside = {100000, 0, 0};
+    f.blow(strike::weapon::bolt, strike::result::hull, ship_body, false, 40, -1, aside);
+    // Where the drawn flash of the same blow is, with no picture named.
+    flown plain;
+    plain.frames(3);
+    plain.blow(strike::weapon::bolt, strike::result::hull, ship_body, false, 40, -1, aside);
+    plain.one_frame();
+    const auto flashed = find(plain.picture(), win, dealt_hull, dealt_hull);
+    ASSERT_GT(flashed.count, 40);
+    std::vector<int> seen;
+    for (int i = 0; i < 9; ++i) {
+        f.one_frame();
+        const auto pic = f.picture();
+        int which = -1;
+        for (int k = 0; k < 6; ++k) {
+            const auto m = find(pic, win, strip_colour + k, strip_colour + k);
+            if (m.count == 0)
+                continue;
+            EXPECT_EQ(m.count, 64) << i;
+            which = k;
+            // The centre of the frame is on the blow, where the flash is drawn.
+            EXPECT_NEAR(m.mean_x, flashed.mean_x, 3) << i;
+            EXPECT_NEAR(m.mean_y, flashed.mean_y, 3) << i;
+        }
+        seen.push_back(which);
+    }
+    // The look lasts six frames: the six frames of the strip in order, then nothing.
+    EXPECT_EQ(std::vector<int>(seen.begin(), seen.begin() + 6),
+              (std::vector<int>{0, 1, 2, 3, 4, 5}));
+    EXPECT_EQ(seen.back(), -1);
+}
+
+TEST(hit_effects, a_picture_with_a_size_is_drawn_as_wide_as_the_flash_and_smaller_far_away) {
+    const auto drawn_at = [](int distance) {
+        options o;
+        o.pictures = true;
+        o.art = test_art();
+        o.picture_size = 400;
+        flown f(o);
+        f.frames(3);
+        f.blow(strike::weapon::bolt, strike::result::hull, ship_body, false, 40, -1,
+               {0, distance, 0});
+        f.one_frame();
+        return find(f.picture(), f.layout.window, strip_colour, strip_colour + 5).count;
+    };
+    const int near_count = drawn_at(-600 * 256), far_count = drawn_at(0);
+    EXPECT_GT(near_count, far_count);
+    EXPECT_GT(far_count, 0);
+}
+
+TEST(hit_effects, without_a_picture_nothing_is_drawn_differently) {
+    // The same blows with the sprites at hand but no look naming one, and with none at hand.
+    std::vector<std::uint64_t> pictures[2];
+    int n = 0;
+    for (const bool art : {false, true}) {
+        options o;
+        if (art)
+            o.art = test_art();
+        flown f(o);
+        f.frames(3);
+        f.blow(strike::weapon::bolt, strike::result::hull, ship_body, false);
+        f.blow(strike::weapon::ray, strike::result::hull, 0, true, 60, 4, {0, 0, 0},
+               {5000, 0, 800});
+        for (int i = 0; i < 12; ++i) {
+            f.one_frame();
+            pictures[n].push_back(hash_of(f.picture()));
+        }
+        ++n;
+    }
+    EXPECT_EQ(pictures[0], pictures[1]);
+}
+
+TEST(hit_effects, a_strip_that_is_missing_or_no_art_at_all_draws_the_flash_only) {
+    flown reference;
+    options named;
+    named.pictures = true;
+    named.art = std::make_shared<screens::blow_art>(); // (no strips, no marks)
+    flown none(named);
+    options absent;
+    absent.pictures = true;
+    flown unloaded(absent);
+    for (auto* f : {&reference, &none, &unloaded}) {
+        f->frames(3);
+        f->blow(strike::weapon::bolt, strike::result::hull, ship_body, false);
+        f->blow(strike::weapon::bolt, strike::result::hull, 0, true, 60, 4, {0, 0, 0},
+                {5000, 0, 0});
+        f->fight_frames(3);
+    }
+    EXPECT_EQ(hash_of(reference.picture()), hash_of(none.picture()));
+    EXPECT_EQ(hash_of(reference.picture()), hash_of(unloaded.picture()));
+}
+
+TEST(hit_effects, a_blow_on_the_cabin_lays_the_sprites_of_a_scorch_and_a_crack_over_the_window) {
+    options o;
+    o.pictures = true;
+    o.art = test_art();
+    flown f(o);
+    f.frames(3);
+    const auto& win = f.layout.window;
+    f.blow(strike::weapon::bolt, strike::result::hull, 0, true, 60, 4, {0, 0, 0}, {10000, 0, 0});
+    f.one_frame();
+    const auto pic = f.picture();
+    EXPECT_GT(find(pic, win, scorch_sprite, scorch_sprite).count, 100);
+    EXPECT_GT(find(pic, win, crack_sprite, crack_sprite).count, 100);
+    // The sprites are laid on the marks' place, over the drawn soot.
+    flown plain;
+    plain.frames(3);
+    plain.blow(strike::weapon::bolt, strike::result::hull, 0, true, 60, 4, {0, 0, 0},
+               {10000, 0, 0});
+    plain.one_frame();
+    const auto soot_at = find(plain.picture(), win, soot, soot);
+    ASSERT_GT(soot_at.count, 20);
+    // (A half square each: the two together are about the middle of the mark.)
+    const auto left_half = find(pic, win, scorch_sprite, scorch_sprite);
+    const auto right_half = find(pic, win, crack_sprite, crack_sprite);
+    EXPECT_NEAR((left_half.mean_x + right_half.mean_x) / 2, soot_at.mean_x, 12);
+    EXPECT_NEAR((left_half.mean_y + right_half.mean_y) / 2, soot_at.mean_y, 12);
+    // They fade with the mark and are gone with it.
+    f.fight_frames(8);
+    const int held = find(f.picture(), win, scorch_sprite, crack_sprite).count;
+    EXPECT_GT(held, 100);
+    f.fight_frames(14);
+    EXPECT_LT(find(f.picture(), win, scorch_sprite, crack_sprite).count, held);
+    f.fight_frames(30);
+    EXPECT_EQ(find(f.picture(), win, scorch_sprite, crack_sprite).count, 0);
+}
+
+TEST(hit_effects, the_cuts_are_read_and_a_bad_file_or_a_missing_strip_is_told) {
+    content::image sheet;
+    sheet.width = 16, sheet.height = 8;
+    sheet.pixels.assign(16 * 8, 5);
+    screens::blow_art art;
+    EXPECT_EQ(screens::blow_art::read(
+                  R"({"cuts": {"a": [0,0,8,8], "b": [8,0,8,8]},
+                      "strips": {"x.y": {"frames": ["a","b"], "centre": [4,4], "loops": true}}})",
+                  sheet, art),
+              "");
+    ASSERT_TRUE(art.strips.contains("x.y"));
+    EXPECT_EQ(art.strips.at("x.y").frames.size(), 2u);
+    EXPECT_TRUE(art.strips.at("x.y").loops);
+    for (const char* bad :
+         {"not json",
+          R"({"cuts": {"a": [0,0,99,8]}, "strips": {"s": {"frames": ["a"], "centre": [0,0]}}})",
+          R"({"cuts": {}, "strips": {"s": {"frames": ["a"], "centre": [0,0]}}})"}) {
+        screens::blow_art other;
+        EXPECT_NE(screens::blow_art::read(bad, sheet, other), "") << bad;
+    }
+    fight_effects fx;
+    fx.sheet = "s";
+    fx.dealt[0][0] = look_of(1);
+    fx.dealt[0][0].picture = "nothere";
+    EXPECT_EQ(art.lacks(fx), std::vector<std::string>{"strip nothere"});
+    fx.dealt[0][0].picture = "x.y";
+    EXPECT_TRUE(art.lacks(fx).empty());
 }

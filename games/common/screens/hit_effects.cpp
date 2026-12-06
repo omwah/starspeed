@@ -54,6 +54,13 @@ struct brush {
         r.line(v, {static_cast<render::color_index>(colour), render::color_op::replace}, x0 - left,
                y0 - top, x1 - left, y1 - top);
     }
+    /// A sprite (colour 0 clear) of `w` x `h` with its corner at (`x`, `y`).
+    void sprite(int x, int y, int w, int h, const content::image& image) {
+        if (w == image.width && h == image.height)
+            r.draw_sprite(v, x - left, y - top, image);
+        else
+            r.draw_sprite_scaled(v, x - left, y - top, w, h, image);
+    }
     /// A filled disc of `radius` (a pixel is a little taller than it is wide: the rows are the
     /// same).
     void disc(int cx, int cy, int radius, int colour) {
@@ -202,6 +209,23 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             draw.line(p.x + way[0] * near / 64, p.y + way[1] * near / 64, p.x + way[0] * far / 64,
                       p.y + way[1] * far / 64, colour);
         }
+        // The look's sprites over them: the frame of the age, the centre of it on the blow.
+        if (art_ && !look.picture.empty())
+            if (const auto found = art_->strips.find(look.picture); found != art_->strips.end()) {
+                const auto& strip = found->second;
+                const int frames = static_cast<int>(strip.frames.size());
+                const int which = strip.loops ? it.age % frames
+                                              : std::min(frames - 1, it.age * frames / look.life);
+                const auto& frame = *strip.frames[static_cast<std::size_t>(which)];
+                // (With a size the frame is as wide as the flash is across: smaller far away.)
+                int w = frame.width, h = frame.height;
+                if (look.size > 0) {
+                    w = std::max(4, 2 * std::min(most, pixels_of(look.size, window.focal, ahead)));
+                    h = std::max(1, frame.height * w / frame.width);
+                }
+                draw.sprite(p.x - strip.centre_x * w / frame.width,
+                            p.y - strip.centre_y * h / frame.height, w, h, frame);
+            }
     }
 }
 
@@ -260,6 +284,28 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
                     draw.line(x, y, nx, ny, v.crack_colour);
                 x = nx, y = ny;
             }
+        }
+        // The sprites of the pack's marks over them, one soot and one crack picked by the place.
+        if (art_ && !v.picture.empty() && !art_->scorch.empty() && !art_->crack.empty()) {
+            const int side = (m.size + 8) * 4;
+            const auto lay = [&](const std::vector<blow_art::frame>& list, unsigned pick) {
+                const auto& base = *list[pick % list.size()];
+                content::image faded;
+                const content::image* image = &base;
+                if (gone > 0) {
+                    faded = base;
+                    for (int y = 0; y < base.height; ++y)
+                        for (int x = 0; x < base.width; ++x)
+                            if (!keeps(x * 7 + static_cast<int>(pick), y * 5))
+                                faded.pixels[static_cast<std::size_t>(y * base.width + x)] = 0;
+                    image = &faded;
+                }
+                const int h = std::max(1, base.height * side / base.width);
+                draw.sprite(cx - art_->mark_centre_x * side / base.width,
+                            cy - art_->mark_centre_y * h / base.height, side, h, *image);
+            };
+            lay(art_->scorch, m.seed >> 3);
+            lay(art_->crack, m.seed >> 9);
         }
     }
 }

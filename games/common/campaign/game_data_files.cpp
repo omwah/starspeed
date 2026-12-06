@@ -36,6 +36,18 @@ std::string name_or_none(const json& value, const std::string& key) {
     return name_of(value, key);
 }
 
+// The name of a strip of a picture's cuts: small letters, digits, underscores and dots; may be
+// empty.
+std::string strip_name(const json& value, const std::string& field) {
+    const auto name = value.get<std::string>();
+    if (!name.empty() &&
+        (name.front() < 'a' || name.front() > 'z' ||
+         name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") != std::string::npos))
+        throw std::runtime_error(
+            "\"" + field + "\" must be a name of small letters, digits, underscores and dots");
+    return name;
+}
+
 int whole(const json& value, const std::string& field, int least, int most);
 void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
                std::initializer_list<const char*> optional = {});
@@ -776,14 +788,14 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     if (entry.contains("reach"))
         look.reach = whole(entry.at("reach"), "reach", 0, 8000);
     if (entry.contains("picture"))
-        look.picture = name_or_none(entry.at("picture"), "picture");
+        look.picture = strip_name(entry.at("picture"), "picture");
     return look;
 }
 
 /// Sets what the wide fights show where a blow strikes and on the window
 /// (`rules/fight_effects.json`).
 void read_fight_effects(const json& entry, combat::fight_effects& effects) {
-    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport"});
+    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport", "sheet"});
     static constexpr const char* weapons[] = {"bolt", "missile", "ram", "beam", "ray"};
     static constexpr const char* results[] = {"hull", "shield", "turned"};
     combat::fight_effects made;
@@ -826,6 +838,17 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
         opt("fade_frames", out.fade_frames, 0, 100000);
         if (v.contains("picture"))
             out.picture = name_or_none(v.at("picture"), "picture");
+    }
+    if (entry.contains("sheet"))
+        made.sheet = name_or_none(entry.at("sheet"), "sheet");
+    if (made.sheet.empty()) {
+        bool named = !made.viewport.picture.empty();
+        for (const auto* table : {&made.dealt, &made.taken})
+            for (const auto& by_weapon : *table)
+                for (const auto& look : by_weapon)
+                    named = named || !look.picture.empty();
+        if (named)
+            throw std::runtime_error("a \"picture\" needs the file's \"sheet\"");
     }
     made.given = true;
     effects = made;

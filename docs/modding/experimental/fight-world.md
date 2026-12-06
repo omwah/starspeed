@@ -680,15 +680,28 @@ The screen shows what a pack's `rules/fight_effects.json` says
   `turned`), a look: `colours` (palette entries, the brightest first), the flash's `size` (units, at its start, shrinking
   over its `life` in frames), the number of `sparks` and how far they fly (`reach`, units). The flash is discs of the
   colours, the brightest in the middle; a spark is a short line from the place, in the colours as they dim. The look
-  follows the body that was struck while it lasts. A look may name a `picture` (a place held for the sprites a pack will
-  make; nothing draws it yet: `hit_effects::draw_flash` is where it would be drawn).
+  follows the body that was struck while it lasts. A look may name a `picture`: a strip of the file's `sheet` (see below), drawn over
+  the flash and sparks.
 - `viewport` marks the cockpit's window when the ship's own hull is harmed and the view is from the ship: a blow on
   the box `cabin_box` of the ship's model counts in full, a blow on any other box by `other_per_mille`; every
   `damage_per_mark` of what counts makes a mark (one at least; the window holds at most `most_marks`, the oldest goes
   first): soot of `scorch_colour` and cracks of `crack_colour`, bigger for a heavier blow, on the side of the window the
   blow came to. The window also flashes in `flash_colour` for up to `flash_frames` (a blow of twice `damage_per_mark` or
   more flashes for all of it). A mark stays `life_frames` and then fades over `fade_frames`. The marks are kept for the
-  fight only; a new fight starts with a clean window. A shield that took the blow marks nothing.
+  fight only; a new fight starts with a clean window. A shield that took the blow marks nothing. With `picture` (and the
+  file's `sheet`) each mark also lays a sprite of soot and one of cracks over the window, over the drawn ones.
+- `sheet` names a picture of the pack's (`pictures/<sheet>.png`, a palette picture whose colour 0 is clear) with
+  `pictures/<sheet>.cuts.json` beside it, which says where everything is: `cuts` (a name to `[x, y, width, height]`),
+  `strips` (a name to `frames` (cut names, in order), the `centre` of a frame, which is the place of the blow, and
+  whether it `loops`) and `marks` (`scorch` and `crack`, each a list of cut names, and their `centre`). A look's
+  `picture` is the name of a strip. The strip runs through its frames over the look's `life` (frame = age x frames /
+  life), or round and round, a frame to a fight frame, if it loops. A look with a `size` draws the frame as wide as
+  the flash is across at that distance (never wider than a third of the window); one without draws it as it is in the
+  picture. The sprite goes over the flash and sparks, which the look still draws as it says (a pack that wants the
+  sprites alone gives `size` 0 and `sparks` 0). A mark's sprites are `(size + 8) x 4` pixels across, a soot and a crack
+  picked by the mark's place; they fade with it, pixel by pixel, as the drawn ones do. A picture or strip the pack
+  lacks is told of once on stderr and not drawn; the rest of the effect is drawn as ever. Drawn only, never part of the
+  fight. A game whose file names no `picture` draws as it always did.
 
 The player can turn all of it off (Settings, Display, Hit effects; `hit_effects = false` under `[video]` in the settings
 file); the shake and the nudge below are part of the fight's feel and stay. A pack that gives the file without

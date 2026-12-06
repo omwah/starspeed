@@ -3,8 +3,8 @@
 /// (for each weapon and what the blow did), and marks on the cockpit's window when the ship's own
 /// hull is struck. A game gives them in `rules/fight_effects.json`; a game that gives none shows
 /// nothing, as it always did. The colours are entries of the picture's palette, so a pack needs no
-/// new art; a look may also name a `picture` (a place held for sprites a pack will make), which
-/// nothing draws yet. Every number is a whole number.
+/// new art; a look may also name a `picture` (a strip of the file's `sheet`), drawn frame by frame
+/// at the place over the flash. Every number is a whole number.
 #include <array>
 #include <string>
 #include <vector>
@@ -20,8 +20,10 @@ struct hit_look {
     int life = 0;   ///< frames the effect lasts; 0: this effect is none
     int sparks = 0; ///< pieces thrown off
     int reach = 0;  ///< how far a spark flies in its life, in the fight's units
-    /// A sprite sheet of the pack's pictures that stands in for the drawn shapes where a pack has
-    /// one (held for later; nothing draws it today).
+    /// A strip of the file's `sheet` (as the sheet's cuts file names it) that is drawn at the place
+    /// over the flash and sparks, one frame after another through the look's life, the frame's
+    /// centre on the blow. With a `size` it is drawn as wide as the flash is across (so it grows
+    /// small with distance); with none, as the picture has it. Empty: nothing more is drawn.
     std::string picture;
     bool shown() const { return life > 0 && !colours.empty(); }
 };
@@ -40,7 +42,8 @@ struct viewport_look {
     int most_marks = 0;      ///< the marks the window holds at most
     int life_frames = 0;     ///< how long a mark stays in full
     int fade_frames = 0;     ///< how long it then takes to go
-    /// A picture laid over the window by a mark, in place of the drawn scorch and cracks (held).
+    /// Non-empty: each mark also lays a scorch and a crack of the sheet's `marks` over the window
+    /// (over the drawn ones); the name is the cuts file's `marks`.
     std::string picture;
     bool shown() const { return damage_per_mark > 0 && most_marks > 0 && life_frames > 0; }
 };
@@ -52,6 +55,9 @@ struct fight_effects {
     table dealt; ///< blows the player's side does (its lance, missiles, craft; on the enemy)
     table taken; ///< blows done to the player's ship and its craft
     viewport_look viewport;
+    /// The picture (`pictures/<sheet>.png`, with `<sheet>.cuts.json` beside it) the looks' and the
+    /// viewport's `picture` are cut from; empty: the pack has none.
+    std::string sheet;
     bool given = false; ///< the pack gave the file
 
     const hit_look& look(int weapon, int result, bool ours) const {

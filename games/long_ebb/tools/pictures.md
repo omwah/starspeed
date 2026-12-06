@@ -90,7 +90,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
-| `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square) and eight marks for the cockpit's window (96 x 96), colour 0 clear (see "The sprites of a blow"; the game does not draw them yet) |
+| `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square) and eight marks for the cockpit's window (96 x 96), colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
@@ -139,8 +139,11 @@ If the places must move, change `places.CRAFTS` and run `layouts.py` and `craft_
 
 What a blow shows where it strikes, as pictures: sprites for the looks of `rules/fight_effects.json` (each look may
 name a `picture`, and the window's marks one of their own) in place of the discs and lines the game draws from the
-looks' colours. **The game does not draw them yet**: the looks' `picture` is a name the game reads and holds, and
-`rules/fight_effects.json` names none, so the fights look as they did. The sheet is drawn in code, straight onto the
+looks' colours. **The game draws them**: `rules/fight_effects.json` names the sheet (`"sheet": "hit_effects"`), each look's
+`picture` is the strip meant for it (as `looks` below says) and the viewport's `picture` is `marks`; a strip is drawn over
+the look's flash and sparks, frame by frame through the look's life, as wide as the flash is across (the look's `size`), and
+the window's marks lay a scorch and a crack over the drawn ones, scaled by the mark's size and fading with it
+(`docs/modding/experimental/fight-world.md`). The sheet is drawn in code, straight onto the
 palette (no renders; two runs give the same bytes), and `hit_effects.cuts.json` says where everything is: `cuts`
 (`[x, y, width, height]` by name), `strips` (each strip's `frames` in order, the `frame`'s size, the `centre` of a
 frame, which is the place of the blow, and whether it `loops`), `marks` (the window's), `looks` (which strip is

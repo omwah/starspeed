@@ -4,6 +4,7 @@
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/flight/attitude.h"
+#include "games/common/screens/blow_art.h"
 #include "games/common/space3d/object_renderer.h"
 
 #include <array>
@@ -19,9 +20,9 @@ namespace starspeed::games::screens {
 /// by the simulation. Whole numbers only, and nothing random (the sparks' ways come from a count
 /// of the blows shown).
 ///
-/// A pack may later name a sprite sheet for a look (`hit_look::picture`); this class is where
-/// such a picture would be drawn in place of the flash and sparks (`draw_flash`), and in place of
-/// the soot and cracks (`draw_window`).
+/// A pack may name a strip of sprites for a look (`hit_look::picture`), drawn over the flash and
+/// sparks frame by frame (`draw_flash`), and sprites for the window's marks, drawn over the soot
+/// and cracks (`draw_window`); a look without one is drawn as it always was.
 class hit_effects {
 public:
     /// One effect on its way: where it is in the world follows its victim (`follow`).
@@ -44,6 +45,8 @@ public:
     void set_effects(std::shared_ptr<const combat::fight_effects> effects) {
         effects_ = std::move(effects);
     }
+    /// The sprites the effects' `picture`s are cut from (null: none are drawn).
+    void set_art(std::shared_ptr<const blow_art> art) { art_ = std::move(art); }
     bool has_effects() const { return effects_ && effects_->given; }
     /// Forgets everything shown (a new fight, or the effects switched off).
     void clear();
@@ -71,6 +74,7 @@ public:
 
 private:
     std::shared_ptr<const combat::fight_effects> effects_;
+    std::shared_ptr<const blow_art> art_;
     std::vector<item> items_;
     std::vector<mark> marks_;
     int flash_left_ = 0, flash_total_ = 0;

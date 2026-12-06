@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
 #include <optional>
 #include <string>
@@ -337,6 +338,29 @@ screens::cockpit_layout campaign::cockpit_layout_in_use() const {
     return screens::original_cockpit_layout();
 }
 
+std::shared_ptr<const screens::blow_art>
+campaign::blow_art_for(const combat::fight_effects& effects) {
+    if (!effects.given || effects.sheet.empty())
+        return nullptr;
+    const auto tell = [&](const std::string& what) {
+        if (missing_pictures_.insert("blow:" + what).second)
+            std::fprintf(stderr, "the sprites of a blow: %s\n", what.c_str());
+        return nullptr;
+    };
+    const auto picture = content_->picture(effects.sheet);
+    if (!picture)
+        return tell("there is no picture pictures/" + effects.sheet + ".png");
+    const auto cuts = content_->picture_cuts(effects.sheet);
+    if (!cuts)
+        return tell("there is no pictures/" + effects.sheet + ".cuts.json");
+    auto art = std::make_shared<screens::blow_art>();
+    if (const auto wrong = screens::blow_art::read(*cuts, *picture, *art); !wrong.empty())
+        return tell("pictures/" + effects.sheet + ".cuts.json: " + wrong);
+    for (const auto& what : art->lacks(effects))
+        tell("the cuts have no " + what);
+    return art;
+}
+
 std::vector<std::shared_ptr<const content::image>> campaign::dial_sheets_in_use() const {
     std::vector<std::shared_ptr<const content::image>> out;
     const auto layout = cockpit_layout_in_use();
@@ -496,6 +520,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.world_numbers = data().fight_world;
     a.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
     a.hit_effects_on = hit_effects_;
+    a.sprites = blow_art_for(data().fight_effects);
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())
         a.weapons = std::make_shared<const combat::weapon_stats>(a.shape.launch_types);
