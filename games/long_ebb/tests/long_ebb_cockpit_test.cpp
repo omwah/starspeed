@@ -1081,7 +1081,9 @@ TEST(long_ebb_cockpit,
             EXPECT_EQ(speed_needle, 23);
             EXPECT_EQ(parts_needle, 23);
         } else {
-            EXPECT_EQ(speed_needle, 12);
+            // (The retro thrusters catch up gently, so the tug has lost less of its speed than
+            // it would have to the whole thrust: the needle is a frame up on the parts'.)
+            EXPECT_EQ(speed_needle, 13);
             EXPECT_EQ(parts_needle, 12);
         }
         shoot(picture, std::string("console_gauges_") + s.name + ".png");
@@ -2871,7 +2873,12 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_under_the_arks_crad
             const auto v = world.velocity_of(tug);
             const std::int64_t pace = wide::length({v.x, v.y, v.z});
             const std::int64_t left = fine_between(tug.at, mark);
-            const std::int64_t stop = pace * pace / (2 * std::max(1, world.thrust_of_player()));
+            // (The engines stop it as hard as the thrust, but the retro thrusters catch up at
+            // `throttle_catch_up` a frame when the pack gives it.)
+            std::int64_t brake = world.thrust_of_player();
+            if (world.numbers().throttle_catch_up > 0)
+                brake = std::min<std::int64_t>(brake, world.numbers().throttle_catch_up);
+            const std::int64_t stop = pace * pace / (2 * std::max<std::int64_t>(1, brake));
             if (!shut && left <= stop + 2 * pace) {
                 // (Shift with the down key shuts the throttle.)
                 game.walk->feed(key("key:left_shift", true));
