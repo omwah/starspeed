@@ -45,7 +45,9 @@ truecolour renderer puts the whole pixels as it always has and lays each shaded 
 text's colour, to the share of ink; such a pixel then shows that colour and no longer follows the palette's changes
 (the whole pixels do). The font's bits are the pixels at least half ink, which every other routine draws; a text is
 measured and laid out the same either way, and a game's `soft_text = false` draws the bits in the truecolour renderer
-too. The indexed renderer, which cannot blend, draws the bits.
+too. Only a font drawn by the fine routine is blended: one whose `detail` is above 1 or whose cells are wider than 16
+columns; a soft font of narrower cells at `detail` 1 is drawn as its bits. The indexed renderer, which cannot blend,
+draws the bits.
 
 ## Transitions
 
