@@ -40,6 +40,7 @@ struct sdl_platform::impl {
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
     int logical_w = 0, logical_h = 0;   ///< the game's own size
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
+    bool smooth = false;                ///< the picture is scaled with a filter
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
 #ifdef STARSPEED_HAVE_GPU
     std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
@@ -156,6 +157,7 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     i.sample_rate = c.sample_rate;
     i.logical_w = c.logical_width;
     i.logical_h = c.logical_height;
+    i.smooth = c.smooth;
     i.picture_w = c.logical_width;
     i.picture_h = c.logical_height;
 
@@ -209,7 +211,7 @@ core::result<void> sdl_platform::present(const content::image& frame) {
                                       SDL_TEXTUREACCESS_STREAMING, rgba->width, rgba->height);
         if (!i.texture)
             return fail(errc::io, std::string("SDL_CreateTexture: ") + SDL_GetError());
-        SDL_SetTextureScaleMode(i.texture, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureScaleMode(i.texture, i.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
         i.texture_w = rgba->width;
         i.texture_h = rgba->height;
     }

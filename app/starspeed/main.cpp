@@ -769,6 +769,7 @@ int launch(int argc, char** argv) {
         pc.logical_width = pack_manifest->display->width;
         pc.logical_height = pack_manifest->display->height;
         pc.percent = prefs.video.window_percent > 0 ? prefs.video.window_percent : 50;
+        pc.smooth = pack_manifest->display->smooth;
     }
     pc.fullscreen = prefs.video.fullscreen;
     const bool software_forced =

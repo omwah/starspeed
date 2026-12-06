@@ -612,13 +612,14 @@ public:
     /// One that fills a frame of this size with each screen's space (see
     /// `make_framed_presentation`).
     truecolour_presentation(int frame_width, int frame_height, mesh_source meshes,
-                            std::shared_ptr<render::gpu_surface> gpu)
+                            std::shared_ptr<render::gpu_surface> gpu, bool soft_text)
         : per_unit_(1), frame_width_(std::max(1, frame_width)),
-          frame_height_(std::max(1, frame_height)), framed_(true), meshes_(std::move(meshes)),
-          gpu_(std::move(gpu)) {}
+          frame_height_(std::max(1, frame_height)), framed_(true), soft_text_(soft_text),
+          meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
         auto drawn = std::make_unique<render::two_plane_renderer>(per_unit_);
+        drawn->set_soft_text(soft_text_);
         if (framed_)
             drawn->set_unit_rule(
                 [w = frame_width_, h = frame_height_](const core::layout_space& s) {
@@ -644,6 +645,7 @@ private:
     int per_unit_;
     int frame_width_ = 0, frame_height_ = 0;
     bool framed_ = false;
+    bool soft_text_ = true;
     mesh_source meshes_;
     std::shared_ptr<render::gpu_surface> gpu_;
 };
@@ -818,9 +820,10 @@ make_truecolour_presentation(int per_unit, mesh_source meshes,
 
 std::unique_ptr<presentation> make_framed_presentation(int frame_width, int frame_height,
                                                        mesh_source meshes,
-                                                       std::shared_ptr<render::gpu_surface> gpu) {
+                                                       std::shared_ptr<render::gpu_surface> gpu,
+                                                       bool soft_text) {
     return std::make_unique<truecolour_presentation>(frame_width, frame_height, std::move(meshes),
-                                                     std::move(gpu));
+                                                     std::move(gpu), soft_text);
 }
 
 } // namespace starspeed::games::present

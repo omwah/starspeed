@@ -188,7 +188,8 @@ void apply_display(ext::registry& services, const pack_manifest& manifest, const
          meshes](std::unique_ptr<present::presentation>) -> std::unique_ptr<present::presentation> {
             return present::make_framed_presentation(
                 shown.width, shown.height,
-                [meshes](const present::model_ref& ref) { return meshes->find(ref); });
+                [meshes](const present::model_ref& ref) { return meshes->find(ref); }, nullptr,
+                shown.soft_text);
         });
 }
 

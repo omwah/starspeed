@@ -22,6 +22,9 @@ struct platform_config {
     int scale = 3; ///< initial window size as a multiple of the game's size
     int percent =
         0; ///< above 0: the window is this percent of the game's size instead (see `window_size.h`)
+    /// Scale the picture with a filter (linear: a picture shown at half size is the mean of each
+    /// block of four pixels), not by repeating pixels (the default).
+    bool smooth = false;
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)

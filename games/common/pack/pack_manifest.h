@@ -21,6 +21,13 @@ struct pack_display {
     /// Whether the game is drawn in true colour (see the presentation): each screen's space is then
     /// shown at the whole pixels to a unit that fill the reference picture.
     bool truecolour = false;
+    /// Whether a soft font (see `read_font_atlas`) is drawn with blended edges (`soft_text`,
+    /// default true; false draws such a font's bits, as any other font is drawn). Only a truecolour
+    /// game's pictures can blend.
+    bool soft_text = true;
+    /// Whether the window shows the picture filtered where it is scaled (`smooth`, default
+    /// false: the pixels are kept as they are, each as a block).
+    bool smooth = false;
     friend bool operator==(const pack_display&, const pack_display&) = default;
 };
 

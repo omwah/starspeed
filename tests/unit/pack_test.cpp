@@ -12,6 +12,7 @@
 #include "games/common/pack/pack_manifest.h"
 #include "games/common/present/presentation.h"
 #include "games/common/supply/content_source.h"
+#include "render/two_plane_renderer.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -648,13 +649,39 @@ TEST(pack_manifest, reads_how_the_game_is_shown_and_refuses_what_is_wrong_with_i
     EXPECT_EQ(part->display->height, 200);
     EXPECT_FALSE(part->display->truecolour);
 
+    // Soft text is on and the window's smoothing off unless the game says.
+    EXPECT_TRUE(shown->display->soft_text);
+    EXPECT_FALSE(shown->display->smooth);
+    const auto said = games::pack::read_pack_manifest(
+        head + "[display]\nwidth = 1920\nheight = 1080\nsoft_text = false\nsmooth = true\n");
+    ASSERT_TRUE(said) << said.error().message;
+    EXPECT_FALSE(said->display->soft_text);
+    EXPECT_TRUE(said->display->smooth);
+
     for (const char* bad :
-         {"display = 3\n", "[display]\nwidth = 159\n", "[display]\nwidth = 7681\n",
-          "[display]\nheight = 1080.5\n", "[display]\nwidth = \"wide\"\n",
-          "[display]\ntruecolour = 1\n", "[display]\nfullscreen = true\n"}) {
+         {"[display]\nsoft_text = 1\n", "[display]\nsmooth = \"yes\"\n", "display = 3\n",
+          "[display]\nwidth = 159\n", "[display]\nwidth = 7681\n", "[display]\nheight = 1080.5\n",
+          "[display]\nwidth = \"wide\"\n", "[display]\ntruecolour = 1\n",
+          "[display]\nfullscreen = true\n"}) {
         const auto r = games::pack::read_pack_manifest(head + bad);
         ASSERT_FALSE(r) << bad;
         EXPECT_NE(r.error().message.find("display"), std::string::npos) << r.error().message;
+    }
+}
+
+TEST(pack_manifest, a_game_that_says_soft_text_off_draws_its_soft_fonts_as_bits) {
+    for (const bool soft : {true, false}) {
+        ext::registry services;
+        services.provide<games::present::presentation>(
+            "starspeed.common", games::present::make_original_presentation());
+        games::pack::pack_manifest manifest;
+        manifest.display = games::pack::pack_display{1920, 1080, true, soft, false};
+        games::pack::apply_display(services, manifest);
+        const ext::service_ref<games::present::presentation> drawing(services);
+        const auto made = drawing->make_renderer();
+        const auto* planes = dynamic_cast<render::two_plane_renderer*>(made.get());
+        ASSERT_NE(planes, nullptr);
+        EXPECT_EQ(planes->soft_text(), soft);
     }
 }
 

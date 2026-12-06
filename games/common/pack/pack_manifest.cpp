@@ -180,6 +180,12 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
                     return core::fail(core::errc::invalid,
                                       "game.toml: display.truecolour must be true or false");
                 display.truecolour = *b;
+            } else if (name == "soft_text" || name == "smooth") {
+                const auto b = value.value_exact<bool>();
+                if (!b)
+                    return core::fail(core::errc::invalid,
+                                      "game.toml: display." + name + " must be true or false");
+                (name == "smooth" ? display.smooth : display.soft_text) = *b;
             } else
                 return core::fail(core::errc::invalid,
                                   "game.toml: there is nothing called 'display." + name + "'");
