@@ -96,8 +96,9 @@ which names the file and the place in it. The file does not check that the pictu
 The viewer (the `ship_view` screen) turns each ship in turn, coming up out of the distance with the stars streaming
 past, with its name and a line about it under it. Holding the left mouse button and dragging turns the ship by
 hand (across the page is half a turn of yaw, up and down tips it, with whole numbers only); its own turn waits while the
-button is down and goes on from the angle it was left at when it is let go. This is so for every viewer and needs no
-key. Without this file the viewer is withheld. Schema:
+button is down and goes on from the angle it was left at when it is let go. The mouse's wheel zooms the ship, from half to
+three times its usual size (in sixteenths, a notch being two of them), and the next ship comes at the usual size. This is
+so for every viewer and needs no key. Without this file the viewer is withheld. Schema:
 [`viewer.schema.json`](../schemas/viewer.schema.json).
 
 ```json

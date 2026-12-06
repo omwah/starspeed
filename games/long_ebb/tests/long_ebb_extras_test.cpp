@@ -260,6 +260,46 @@ TEST(long_ebb_extras,
     EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
 }
 
+/// One notch of the wheel: pressed and let go before the tick, as the platform gives it.
+void notch(front& game, const char* code) {
+    game.walk->feed(key(code, true));
+    game.walk->feed(key(code, false));
+    ASSERT_TRUE(game.walk->run_ticks(1));
+}
+
+TEST(long_ebb_extras,
+     the_wheel_zooms_the_model_between_half_and_three_times_and_the_next_one_starts_square) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_extras_zoom");
+    ASSERT_TRUE(open_viewer(game));
+    ASSERT_TRUE(game.walk->run_ticks(240));
+    const auto* const viewer = viewer_of(game);
+    EXPECT_EQ(viewer->zoom(), 16) << "sixteenths: 16 is the usual framing";
+    const auto at_rest = fingerprint(game.walk->picture());
+    notch(game, "mouse:wheel_up");
+    EXPECT_EQ(viewer->zoom(), 18);
+    EXPECT_EQ(viewer->showing().name, "The Marrow, salvage tug")
+        << "a notch of the wheel is no key to move on";
+    EXPECT_EQ(viewer->posed().zoom, 18);
+    notch(game, "mouse:wheel_down");
+    notch(game, "mouse:wheel_down");
+    EXPECT_EQ(viewer->zoom(), 14);
+    for (int i = 0; i < 40; ++i)
+        notch(game, "mouse:wheel_down");
+    EXPECT_EQ(viewer->zoom(), 8) << "half the usual size at the least";
+    keep(game.walk->picture(), "viewer_zoom_out");
+    for (int i = 0; i < 40; ++i)
+        notch(game, "mouse:wheel_up");
+    EXPECT_EQ(viewer->zoom(), 48) << "three times at the most";
+    keep(game.walk->picture(), "viewer_zoom_in");
+    EXPECT_NE(fingerprint(game.walk->picture()), at_rest);
+    EXPECT_EQ(game.walk->screen_name(), "ship_view");
+    // The next ship starts at the usual framing.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    EXPECT_EQ(viewer_of(game)->zoom(), 16);
+    EXPECT_EQ(viewer_of(game)->showing().name, "Hornet");
+}
+
 TEST(long_ebb_extras, a_drag_on_another_screen_is_ignored_by_the_viewer_opened_after_it) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_extras_hand_other");

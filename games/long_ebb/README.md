@@ -45,7 +45,7 @@ Maul, the hail buoy, the heavy bolt, the Vellid kite, the Orrow hammer and spark
 and a line about it (the ark is thirty tugs long; the viewer brings every model as near as it is large). Holding the left
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it); the
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
-the next model starts square. Practice combat offers
+the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
 each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in a new tug with every
 part fitted and the stores a new game starts with; it leaves the saved game, the hold and the story as they were. Both
 lines are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).

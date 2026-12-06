@@ -517,7 +517,8 @@ public:
     struct pose {
         int model = 0;
         std::uint16_t heading = 0, pitch = 0;
-        std::int16_t y = 0, z = 0; ///< down and away from the eye
+        std::int32_t y = 0, z = 0; ///< down and away from the eye
+        int zoom = 16;             ///< in sixteenths: 16 is the usual framing
         std::array<std::int16_t, 32> animation{};
     };
     pose posed() const;
@@ -531,6 +532,10 @@ public:
     /// was left at, when it is let go; the next ship starts square.
     std::uint16_t hand_yaw() const { return hand_yaw_; }
     std::uint16_t hand_pitch() const { return hand_pitch_; }
+    /// How large the ship is shown, in sixteenths of its usual size (the mouse's wheel: a notch is
+    /// two sixteenths, from 8 to 48; the next ship starts at 16).
+    int zoom() const { return zoom_; }
+    static constexpr int zoom_usual = 16, zoom_least = 8, zoom_most = 48, zoom_notch = 2;
 
 private:
     static constexpr int usual_places = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4,
@@ -547,6 +552,7 @@ private:
     std::uint16_t spin_ = 0x8000, shown_spin_ = 0x8000; // (the turn starts half way round)
     int clock_ = 0, clock_skip_ = 0;
     std::uint16_t hand_yaw_ = 0, hand_pitch_ = 0;
+    int zoom_ = zoom_usual;
     bool hand_held_ = false; ///< the left mouse button is down: the ship's own turn waits
     bool begun_ = false, new_colours_ = false, first_of_species_ = true;
     flight::starfield stars_;

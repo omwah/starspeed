@@ -1307,9 +1307,15 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         hand_pitch_ =
             static_cast<std::uint16_t>(hand_pitch_ + ctx.input.pointer_dy() * 0x8000 / width);
     }
+    // The wheel zooms (a notch is no key to move on).
+    if (ctx.input.code_pressed("mouse:wheel_up"))
+        zoom_ = std::min(zoom_most, zoom_ + zoom_notch);
+    if (ctx.input.code_pressed("mouse:wheel_down"))
+        zoom_ = std::max(zoom_least, zoom_ - zoom_notch);
     const bool back = ctx.input.pressed("ui.back");
     if (back || ctx.input.any_pressed()) {
         hand_yaw_ = hand_pitch_ = 0;
+        zoom_ = zoom_usual;
         ctx.play(cues::confirm);
         if (back)
             return leave();
@@ -1343,6 +1349,13 @@ ship_view_screen::pose ship_view_screen::posed() const {
     };
     p.y = away(parade_.pitch);
     p.z = away(0x4000 - parade_.pitch);
+    p.zoom = zoom_;
+    // Smaller than usual: the ship stands farther off in proportion. (Larger is the view's zoom, as
+    // the eye cannot come inside it.)
+    if (zoom_ < zoom_usual) {
+        p.y = p.y * zoom_usual / zoom_;
+        p.z = p.z * zoom_usual / zoom_;
+    }
     // Which of a ship's lit parts show is fixed for some species.
     const auto by_model = look.model_lights.find(p.model);
     const int lit = by_model != look.model_lights.end() ? by_model->second : look.lights;
@@ -1392,6 +1405,7 @@ void ship_view_screen::draw(screen_context& ctx) {
                                   0);
     }
     const auto shown = posed();
+    view3d_.zoom = 0x80 * std::max(shown.zoom, zoom_usual) / zoom_usual;
     if (shown.model >= 0 && static_cast<std::size_t>(shown.model) < fleet_.models->objects.size() &&
         !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty()) {
         auto model = present::object_of(*fleet_.models, static_cast<std::size_t>(shown.model));
