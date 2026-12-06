@@ -144,7 +144,7 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
     if (!in.keys(at,
                  {"view_h", "radar", "flash_colour", "gauges", "gauges_max_y", "piece_base",
                   "piece", "filler", "filler_colour", "hull", "speed", "charge", "dark_bar",
-                  "system_name", "name_colours", "radar_size", "piece_rise", "show"},
+                  "system_name", "name_colours", "radar_size", "piece_rise", "speed_full", "show"},
                  w))
         return false;
     if (!in.number(at, "view_h", 1, most_units, m.view_h, w) ||
@@ -177,7 +177,8 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
     m.name_shadow = static_cast<std::uint8_t>(shadow);
     if (!in.pair(at, "radar_size", 0, most_units, m.radar_w, m.radar_h, w))
         return false;
-    if (!in.number(at, "piece_rise", 1, most_units, m.piece_rise, w))
+    if (!in.number(at, "piece_rise", 1, most_units, m.piece_rise, w) ||
+        !in.number(at, "speed_full", 0, most_units, m.speed_full, w))
         return false;
     if ((m.radar_w == 0) != (m.radar_h == 0))
         return in.fail(w, "'radar_size' must give both sides or none (0 and 0: the drawing's own)");
@@ -998,6 +999,8 @@ json missile_json(const cockpit_layout::missile_place& m) {
         missile["radar_size"] = {m.radar_w, m.radar_h};
     if (m.piece_rise != 32)
         missile["piece_rise"] = m.piece_rise;
+    if (m.speed_full != 0)
+        missile["speed_full"] = m.speed_full;
     json shown;
     if (!m.show_radar)
         shown["radar"] = false;

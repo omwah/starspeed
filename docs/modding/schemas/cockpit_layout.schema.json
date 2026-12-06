@@ -140,6 +140,7 @@
         "system_name": {"description": "The name of the system last hit, centred over the width (default x 31, y 174, w 44, h 7).", "$ref": "#/$defs/rect"},
         "name_colours": {"description": "The name and its shadow a unit apart (default [26, 12]).", "type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2},
         "piece_rise": {"description": "How many rows a piece rises by at a full reading (default 32, for the original games' pieces 38 high).", "$ref": "#/$defs/size"},
+        "speed_full": {"description": "The speed at which the speed's piece stands at its full height, and no speed takes it higher (default 0: 200, and the piece of a faster craft rises past it, as in the original games).", "$ref": "#/$defs/place"},
         "radar_size": {"description": "The size the radar's drawing is put on the panel at, as the cockpit's radar is by radar.field (default [0, 0]: the drawing's own size; both sides or none).", "type": "array", "prefixItems": [{"$ref": "#/$defs/place"}, {"$ref": "#/$defs/place"}], "minItems": 2, "maxItems": 2},
         "show": {
           "description": "What the panel shows (all true by default): the radar, the craft's hull, speed and blasters' charge pieces, the ship's systems' bars gone dark as its systems are, and the name of the system last hit.",

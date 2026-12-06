@@ -392,6 +392,10 @@ struct cockpit_layout {
         /// How many rows a piece rises by at a full reading (32 in the original games, whose
         /// pieces are 38 high; a larger piece wants a larger number).
         int piece_rise = 32;
+        /// The speed at which the speed's piece stands at its full height, and no speed takes it
+        /// higher (0: 200, and the piece of a faster craft rises past it, as in the original
+        /// games).
+        int speed_full = 0;
         /// What the panel shows: the radar, and the three instruments (a piece that is not shown
         /// is not laid, and the blasters' charge is only ever shown for a craft that has blasters),
         /// the ship's systems' bars (gone dark as the ship's systems are) and the name of the

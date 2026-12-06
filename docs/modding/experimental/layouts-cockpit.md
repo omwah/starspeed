@@ -162,9 +162,15 @@ each kind its own, with `crafts` (at most 8):
   the cockpit's (the marks are blocks of pixels; both sides or none), and `show` says what the panel shows, each of
   `radar`, `hull`, `speed`, `charge` (the three pieces of the instruments at the right), `bars` (the ship's systems'
   bars gone dark) and `name` (the name of the system last hit) true or false (true when left out). A piece that is
-  not shown is not laid (`piece_rise` is how many rows a piece rises by at a full reading: 32 in the original games,
-  so a piece of 140 rows wants 140), so the room cleared for the instruments stays clear (put what the panel shows there in the
+  not shown is not laid, so the room cleared for the instruments stays clear (put what the panel shows there in the
   picture). The blasters' charge is shown only for a craft that has blasters.
+- A piece is laid with its top `piece_rise` rows above `piece_base` at a full reading and at `piece_base` at none, and
+  nothing of it is put below `gauges_max_y`: 32 rows in the original games, whose pieces are 38 high. For a piece
+  that stands on the floor of its well at every reading and reaches the well's top at a full one, make the piece as
+  high as the well, `gauges_max_y` the well's last row, `piece_base` the few rows above it that show at no reading,
+  and `piece_rise` the rest of the well's rows (a piece only as high as its rise leaves the rows under `piece_base`
+  empty at a full reading). `speed_full` is the speed at which the speed's piece is whole, and no speed takes it
+  higher; left out, the piece is whole at 200 and a faster craft's rises past it, as in the original games.
 - `panel` is the plain name of a picture of the game, the size of the space, that the craft is flown from and its pieces
   are cut from (left out: the missile's panel). `frame` is the plain name of one laid over the view, over the ships and
   their meshes and under the sight and the radar: colour 0 lets the view show, so it can hold a canopy's struts or an

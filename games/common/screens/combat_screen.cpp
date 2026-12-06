@@ -2394,8 +2394,13 @@ void combat_screen::next_view() {
 }
 
 int combat_screen::view_height() const {
-    // The turret sees over the whole screen; a craft over the top part with its instruments below.
-    return sim_->viewpoint() == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
+    // The turret sees over the whole screen; a craft over the top part with its instruments below
+    // (a craft that has places of its own, over as many rows as they say).
+    if (sim_->viewpoint() == 1)
+        return assets_.layout.space.height;
+    const int slot = craft_slot();
+    return slot >= 0 ? assets_.layout.crafts[static_cast<std::size_t>(slot)].place.view_h
+                     : assets_.layout.missile.view_h;
 }
 
 space3d::view_window combat_screen::scene_window() const {
@@ -2514,7 +2519,11 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     // `piece_rise`.)
     const int rise = place.piece_rise;
     craft.hull_rise = std::clamp(left * rise / hull, 0, 0x7FFF);
-    craft.speed_rise = m.speed * rise / 200;
+    // (The speed's piece is whole at 200 and a faster craft's rises past it, as in the original
+    // games, unless the place says at what speed it is whole: then it stops there.)
+    craft.speed_rise = place.speed_full > 0
+                           ? std::clamp<int>(m.speed, 0, place.speed_full) * rise / place.speed_full
+                           : m.speed * rise / 200;
     // The blasters' charge, for a craft that has blasters.
     craft.charge_rise = m.weapons != 0 ? charge_rows(blaster_charge_, rise) : 0;
     // (A craft's own panel is where its pieces are cut from, where it has one.)
@@ -2596,7 +2605,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},
-                    {0, 0, across, l.missile.view_h});
+                    {0, 0, across, place.view_h});
     }
 }
 
