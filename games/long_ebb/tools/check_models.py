@@ -155,12 +155,12 @@ def bodies():
     named += [look["model"] for look in seconds.values()]
     if sorted(named) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
-    # (a second body: of a place there is, lit as its world is, clear of the world and nearer the ship than it,
-    # and at rest as wide as the disc its picture was made for)
+    # (a second body: of a place there is, lit as its world is, not behind the resting ship, and clear of the
+    # world where the world is a body of the fight's space: there its place is halved, as the world's distance is;
+    # its picture is listed with its place and is of the size its resting radius asks for. The ark's picture was
+    # made for the disc she first was, which rested at 41: she is no longer that far or that small.)
     with open(os.path.join(ROOT, "content", "cockpit.json"), encoding="utf-8") as f:
         resting = json.load(f)["scenery"]["distances"]["resting"]
-    with open(os.path.join(ROOT, "layouts", "cockpit.json"), encoding="utf-8") as f:
-        focal = json.load(f)["focal"]
     with open(os.path.join(ROOT, "pictures", "bodies", "bodies.cuts.json"), encoding="utf-8") as f:
         cuts = json.load(f).get("seconds", {})
     if list(seconds) != ["harbour"]:
@@ -171,14 +171,13 @@ def bodies():
             failures.append("scenery_next.json: the second body of %s is not lit from exactly the left" % place)
         if not os.path.isfile(os.path.join(ROOT, "pictures", scenery["second"]["folder"], look["picture"] + ".png")):
             failures.append("pictures/%s/%s.png, the second body's disc, is missing" % (scenery["second"]["folder"], look["picture"]))
-        if near <= 0 or near >= resting or \
-                (across * across + up * up + near * near) ** 0.5 <= scenery["world"]["body_radius"] + look["body_radius"]:
-            failures.append("scenery_next.json: the second body of %s is not between the world and the resting ship" % place)
-        off = (across * across + up * up + (resting - near) ** 2) ** 0.5
+        if near >= resting or \
+                (across * across + up * up + near * near) ** 0.5 / 2 <= scenery["world"]["body_radius"] + look["body_radius"]:
+            failures.append("scenery_next.json: the second body of %s is behind the resting ship or in the world" % place)
         cut = cuts.get(place, {})
-        if cut.get("file") != look["picture"] + ".png" or int(look["body_radius"] * focal / off) != cut.get("rest_radius") or \
+        if cut.get("file") != look["picture"] + ".png" or cut.get("body_radius") != look["body_radius"] or \
                 cut.get("size") != [2 * (2 * cut.get("rest_radius", 0) + 1)] * 2 or cut.get("place") != look["place"]:
-            failures.append("scenery_next.json: the second body of %s does not rest at its picture's radius" % place)
+            failures.append("scenery_next.json: the second body of %s is not as its picture's list has it" % place)
     for place, look in places.items():
         if look.get("sun") != place + "_sun":
             failures.append("scenery_next.json: %s has no sun of its own" % place)

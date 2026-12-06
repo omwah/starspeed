@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "8fd522870e611d0150cccaebde496b16b67991e6611978a3e1a6cb718d46f46b"
+sha256 = "31a38edda677dae89364993a7811bfab6b6a3451ff0f28e048de39b8642e3c3c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -144,7 +144,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 211
-sha256 = "db02e367273f20ea234c1f50b2efea2deed783cdc370343df9ea61f05805a98a"
+sha256 = "cc016c9486c941be89f07ae84a3cbae7a894a5ec8ecc86f2a51e6da64cf65c20"
 licence = "CC0-1.0"
 
 [[file]]
