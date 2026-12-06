@@ -2290,6 +2290,28 @@ TEST(cockpit_layout,
               (std::vector<int>{17, 650}));
 }
 
+TEST(cockpit_layout, a_panel_composed_for_a_page_shows_the_clock_and_the_thrusters) {
+    auto l = clock_layout();
+    l.dials[0].item[0] = '\0'; // (fitted whatever the ship)
+    games::screens::cockpit_panel::assets a;
+    a.picture = plain_picture(l.space.width, l.space.height, 0);
+    a.layout = l;
+    a.dial_sheets = {frames()};
+    content::palette colours{};
+    const games::combat::original_ship_model ship;
+    const auto picture_of = [&](int day, int use) {
+        games::screens::cockpit_panel panel(a, colours);
+        games::screens::instrument_readings now;
+        now.model = &ship;
+        now.clock.day = day, now.thrust_use = use;
+        return panel.compose(now);
+    };
+    EXPECT_NE(picture_of(0, 0), picture_of(30, 0)) << "the day moves the clock's needle";
+    a.layout.dials[0].source = games::screens::bar_source::thrusters;
+    a.layout.dials[0].full = 1000;
+    EXPECT_NE(picture_of(0, 0), picture_of(0, 800)) << "the use moves the thrusters' needle";
+}
+
 TEST(cockpit_layout, the_schema_names_the_keys_of_the_dials_the_writer_has) {
     std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
                      "/docs/modding/schemas/cockpit_layout.schema.json");

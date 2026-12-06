@@ -147,7 +147,7 @@ public:
     const combat::ship_model& player_model() const { return *ships().player_model(); }
     /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
     /// at rest.
-    screens::instrument_readings instruments() const;
+    screens::instrument_readings instruments();
     /// The collision boxes of every model (null when the game's files gave none).
     const combat::hit_boxes* hit_boxes() const { return fights_part().hit_boxes.get(); }
     /// A conversation's world change (the action `event:<spec>` of its graph).

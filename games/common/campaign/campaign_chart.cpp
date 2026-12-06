@@ -352,7 +352,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     return make_chart(); // (a game without what the cockpit needs)
 }
 
-screens::instrument_readings campaign::instruments() const {
+screens::instrument_readings campaign::instruments() {
     screens::instrument_readings now;
     now.ship = ships().player_model().systems();
     now.model = &*ships().player_model();
@@ -375,6 +375,10 @@ screens::instrument_readings campaign::instruments() const {
         const int fuel = now.fuel;
         now = (*shown)->instruments();
         now.fuel = fuel;
+    } else {
+        // (With no cockpit alive the clock reads as the game says it does.)
+        auto seen = view();
+        now.clock = world_event_service().cockpit_clock(seen);
     }
     return now;
 }
