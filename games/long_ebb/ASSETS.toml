@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a2f94bc2efb232f878430757edaea92dfd9d0e3a524d4f0c12f2c06fc1a8c806"
+sha256 = "89037ad2ca33939abf0a82d91275db7f8d122a05207cb18920fb58045adad05c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -141,7 +141,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "e78271e350368af9404313fbecccf0cc711d139df4b92fffae0f0b0fcd7a1e3d"
+sha256 = "ba5960a726103c38991e0589588089be4a98b4d58090e96ea9cf8d85fbb2ec7f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -182,7 +182,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/viewer.json"
 generator = "hand-written"
-sha256 = "7ca052e94e89688aa36dbc5b85115381fa8f0c7fcb40bfa3fc7c512f88894958"
+sha256 = "71330c74ed23b50e89136f0d7714df0b747fef11a921f2325e8fff05d23958a8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -408,14 +408,14 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "2ae44c590940ed0d96f6a811fa30aa43b409563eb25807926aaf6f41efcdc15c"
+sha256 = "3ec04e50a0d65fd3099a78b26ab23a73deea925911e5dadf990d70d88af925e3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "9f8508fa854d6a1bf2358a09320ffa1ca50ae701c9936086fe8039927810a557"
+sha256 = "74cbde69d71f59bbee676ac4b3614cc4a96e2a8b886dd6be173bf23ddcae521d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -552,7 +552,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 211
-sha256 = "cc016c9486c941be89f07ae84a3cbae7a894a5ec8ecc86f2a51e6da64cf65c20"
+sha256 = "db02e367273f20ea234c1f50b2efea2deed783cdc370343df9ea61f05805a98a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -759,7 +759,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "31a38edda677dae89364993a7811bfab6b6a3451ff0f28e048de39b8642e3c3c"
+sha256 = "8fd522870e611d0150cccaebde496b16b67991e6611978a3e1a6cb718d46f46b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -842,7 +842,7 @@ path = "pictures/bodies/bodies.cuts.json"
 generator = "tools/bodies.py"
 command = "python3 tools/bodies.py ."
 inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "dd3b8c4bd16a9aba8acc297f83e0a554fa24c93c2e8748b33fcd63f82201839c"
+sha256 = "09d5b44d8d7fb2dd548b2a8df040a6a19d547187cee13c487dc1ca30ec00fd2c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -860,7 +860,7 @@ generator = "tools/bodies.py"
 command = "python3 tools/bodies.py . harbour_ark"
 inputs = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
 seed = 360
-sha256 = "0beaaa58f14053d9f71057d327a92b4a6dadef34d4dee5c969ac61a20dd5685f"
+sha256 = "5b48e249cf23d9fd9b33ce41b2d68691dfda61183fdf1c7cd7346cf6881f7243"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1132,7 +1132,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py"]
 seed = 1527
-sha256 = "155c930e2ef89a08aaac7eb3741a0bff00c17353c4259dea22ca81bbf8dc37be"
+sha256 = "45b5f166872fa08f5e0db727c7a5ed43c6cbe44fb9b9aa34267ee312d1f2ba7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "a4978513150ac5814ce665807e978babc0ba8855eed3c32ed7f5fac385b9bbc6"
+sha256 = "56e964754d74e6da08c0b8ec1e11a111f114c23a7ed853de850c4a566ca9a54b"
 licence = "MIT"
 
 [[file]]
@@ -1570,7 +1570,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_extras_test.cpp"
 generator = "hand-written"
-sha256 = "f65a0e8d011aebba811cbd260baaeee3f647dbdd60f6c5a496b36b80953137d2"
+sha256 = "0a57fdbcb349ab00eb18837edd8f5d24cee35279eea7be90e226700db48bc2dd"
 licence = "MIT"
 
 [[file]]
@@ -1696,7 +1696,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_thrust_test.cpp"
 generator = "hand-written"
-sha256 = "e593f028572ea066b0d701e20fff6c48fb258509c68e599b7e0fe524dce78729"
+sha256 = "fec247a546d1db1657c3e7f96f1ea4f842966ce07d2f1034b4f17e21701040ed"
 licence = "MIT"
 
 [[file]]
@@ -1714,13 +1714,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ark.py"
 generator = "hand-written"
-sha256 = "5e1ffa137283bcc4f70e8fa9d2b531b99c0430c3288c1ed59ccaf51e063fba46"
+sha256 = "7dce7c6e73d98b9f1dc657f60f3fcea41d5d10c889ddd30b2e2cde23892ce4c6"
 licence = "MIT"
 
 [[file]]
 path = "tools/assets_ledger.py"
 generator = "hand-written"
-sha256 = "0f8c1d4fd64462dd787411264353bcec08f5c6fc341f073e55e1903dc4e9954f"
+sha256 = "35870e9f93a3d3abb4fcdb5bfe898a520c5156bcde37327624fc7c2282050ed4"
 licence = "MIT"
 
 [[file]]
@@ -1750,19 +1750,19 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies3d.md"
 generator = "hand-written"
-sha256 = "e44b4a8b758e5c48dcc7dc0f4b4c511b12dc111995e36a8ddfa344c8382e445a"
+sha256 = "67cd0a7c76eeedac913d83f2a53e7f40ed6cac1002d3c1de04958b72b534af03"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/bodies3d.py"
 generator = "hand-written"
-sha256 = "62740aea19407292f30dcd59181eaae4f742ef7b5af26c7697cdcab34cb2bb4a"
+sha256 = "a3d498b646d87e6da3e2cca0fc6357db79d3d7ef4e452a1fc2b2fc9c3039c708"
 licence = "MIT"
 
 [[file]]
 path = "tools/bodies_pair.md"
 generator = "hand-written"
-sha256 = "c173d0b26e5ab00489747b273b30964b0985b0643ee9c060eae9cab10a710a6c"
+sha256 = "b6af9d9962bb4934d15cd62394dd4b622522541cc4a4684ace3cd67c8a0aa86c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1822,7 +1822,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_models.py"
 generator = "hand-written"
-sha256 = "675db41ab011bd61440f2662751e89eca674630fbcacec1aa2a6fd85e6be0609"
+sha256 = "2ffad9c8eb222b2e65645475090585bc6f1cc75a95d3b35f221e8dccf7ac3927"
 licence = "MIT"
 
 [[file]]
@@ -1852,7 +1852,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "f346e13db69680f8f519555c9efcb67cb5dfa6acc95a21f7c8f2b854438e3c20"
+sha256 = "6cd52332fe676310c2e7959cb58deeaa8a9bab6fe20f297ed5a256934920b86a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1900,13 +1900,13 @@ licence = "MIT"
 [[file]]
 path = "tools/fight_tables.py"
 generator = "hand-written"
-sha256 = "563071d5d70e9d1a53047be058cb71ab96c54197e3b6b9a6e719820e66b709f6"
+sha256 = "e0b43f23fff83194fd87dc8a96b5cf46237c8b32d47a19c35de7621c48e23f74"
 licence = "MIT"
 
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "a1b63fbabecc3e32573d974472e44ede72e510d0b7103d429dc2dbde000186c2"
+sha256 = "06fbb93625949ec051220512b0996eedeab38efdbfa619ca2d10eb3a65ed5923"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2046,7 +2046,7 @@ licence = "MIT"
 path = "tools/scenery_next.json"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
-sha256 = "f3ef7244dbe9641c90bc6b0f9cba38489a5e888f1884448e0d5399c71ac8f5dd"
+sha256 = "5de677265774a4a1156ca73a5289268ae93dda39d4ab05d383d1bfaa48234541"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2120,7 +2120,7 @@ licence = "MIT"
 [[file]]
 path = "tools/systems.py"
 generator = "hand-written"
-sha256 = "8cb6e396a61c52219a09e5550d633d741c510a8175474ecc5b51981b31e9069e"
+sha256 = "df7604f0d598342954f3fa88cea3a9adede9982aa66a795683f1d15736b8e5dc"
 licence = "MIT"
 
 [[file]]
