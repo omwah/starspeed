@@ -710,18 +710,35 @@ TEST(long_ebb_talk, give_and_gift_move_goods_between_the_tug_and_the_talk) {
     ASSERT_TRUE(game.begin());
     game.leave_talk();
     auto& vars = game.view().vars();
-    EXPECT_TRUE(act(game, 2, "ebb", "gift:tide_chart:2").handled);
-    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(2));
-    EXPECT_EQ(vars["have.tide_chart"], 2);
-    EXPECT_TRUE(act(game, 2, "ebb", "give:tide_chart:1").handled);
-    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
-    EXPECT_EQ(vars["have.tide_chart"], 1);
-    act(game, 2, "ebb", "give:tide_chart:9");
-    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(0));
+    EXPECT_TRUE(act(game, 2, "ebb", "gift:ballast_ice:2").handled);
+    EXPECT_EQ(game.run.game->hold_count_of("ballast_ice"), std::optional<long long>(2));
+    EXPECT_EQ(vars["have.ballast_ice"], 2);
+    EXPECT_TRUE(act(game, 2, "ebb", "give:ballast_ice:1").handled);
+    EXPECT_EQ(game.run.game->hold_count_of("ballast_ice"), std::optional<long long>(1));
+    EXPECT_EQ(vars["have.ballast_ice"], 1);
+    act(game, 2, "ebb", "give:ballast_ice:9");
+    EXPECT_EQ(game.run.game->hold_count_of("ballast_ice"), std::optional<long long>(0));
     EXPECT_FALSE(act(game, 2, "ebb", "give:no_such_thing:1").handled);
-    EXPECT_FALSE(act(game, 2, "ebb", "give:tide_chart:many").handled);
-    EXPECT_FALSE(act(game, 2, "ebb", "give:tide_chart").handled);
+    EXPECT_FALSE(act(game, 2, "ebb", "give:ballast_ice:many").handled);
+    EXPECT_FALSE(act(game, 2, "ebb", "give:ballast_ice").handled);
     EXPECT_FALSE(act(game, 2, "ebb", "no_such_action").handled);
+}
+
+TEST(long_ebb_talk, a_loan_is_lent_once_and_a_second_gift_of_it_is_not_made) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_loan_once");
+    ASSERT_TRUE(game.begin());
+    game.leave_talk();
+    auto& vars = game.view().vars();
+    for (const char* loan : {"tide_chart", "keel_weld", "wake_line"}) {
+        const std::string gift = std::string("gift:") + loan + ":1";
+        EXPECT_TRUE(act(game, 2, "ebb", gift).handled) << loan;
+        EXPECT_EQ(vars[std::string("have.") + loan], 1) << loan;
+        // (Another route to the same loan: an oath, then a bounty.)
+        EXPECT_TRUE(act(game, 2, "ebb", gift).handled) << loan;
+        EXPECT_EQ(vars[std::string("have.") + loan], 1) << loan << ": still one";
+        EXPECT_EQ(game.run.game->hold_count_of(loan), std::optional<long long>(1)) << loan;
+    }
 }
 
 TEST(long_ebb_talk, a_fitted_part_given_leaves_its_socket_and_a_loose_one_goes_first) {

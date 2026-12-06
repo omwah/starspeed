@@ -258,10 +258,18 @@ private:
             const auto asked = stack_of(view, parts);
             if (!asked)
                 return false;
-            view.cargo().add(asked->item, asked->count);
-            keep_spares(view, asked->item);
-            if (asked->count > 0)
-                story::note_loan(view, view.data().items->at(asked->item).id);
+            // (A loan is lent once: a gift of one the tug already holds, in the hold or fitted, is
+            // not made again, so a second route to it, an oath and a bounty, does not double it.)
+            const auto& id = view.data().items->at(asked->item).id;
+            const bool held = view.cargo().count(asked->item) +
+                                  fitted_of(view.player_model().declared(), asked->item) >=
+                              1;
+            if (!(held && !story::loan_of(id).empty())) {
+                view.cargo().add(asked->item, asked->count);
+                keep_spares(view, asked->item);
+                if (asked->count > 0)
+                    story::note_loan(view, id);
+            }
             fill_have(view, vars);
         } else if (what == "treaty" && parts.size() == 3) {
             const auto who = number_of(parts[1]), made = number_of(parts[2]);
