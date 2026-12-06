@@ -205,6 +205,11 @@ struct fight_world {
     /// the muzzle, in per mille (1000: all of it, as momentum is kept; the shot's momentum is its
     /// mass times its muzzle speed along its nose). Needs `bolt_mass` or `missile_mass`. 0: none.
     int recoil_fraction = 0;
+    /// 1: the recoil of a launched craft's guns (a craft is category 3: the flown fighter) acts
+    /// through its centre of mass, so that it pushes the craft back and does not turn it (a craft
+    /// that is flown has no hold, and its guns are not on the line of its centre of mass); a ship's
+    /// and the player's recoil is taken where the shot is made. 0: all at the muzzle, as before.
+    int craft_recoil_centre = 0;
     /// A body that is destroyed (a ship, or a missile that bursts) pushes the ships, craft and the
     /// player's ship near it away: at its middle the impulse is its mass times this many
     /// thousandths of a speed unit, and it falls in proportion to the distance to nothing at

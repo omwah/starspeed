@@ -43,6 +43,10 @@ hit_box box_of(int x, int y, int z, int dx, int dy, int dz) {
 hit_boxes::lists lists_for_the_test() {
     hit_boxes::lists lists;
     lists.player.push_back({box_of(-20, -60, -20, 40, 120, 40)});
+    // (Model 5: a small craft whose boxes lie 60 units below its origin, so that its centre of
+    // mass is not where its guns are.)
+    lists.player.resize(5);
+    lists.player.push_back({box_of(-20, -60, -80, 40, 120, 40)});
     lists.species.assign(3, {});
     lists.species[2] = {
         {box_of(-150, -800, -150, 300, 1600, 300), box_of(-500, 500, -150, 1000, 300, 300)},
@@ -543,4 +547,40 @@ TEST(wide_impulse, a_pack_that_leaves_the_release_out_hashes_as_it_did) {
     for (int f = 0; f < 10; ++f)
         with.frame(), without.frame();
     EXPECT_EQ(with.w.hash(), without.w.hash());
+}
+
+TEST(wide_impulse,
+     a_flown_crafts_recoil_can_act_through_its_centre_of_mass_and_turn_it_not_at_all) {
+    // The craft's blasters sit on its origin's level and its boxes (so its centre of mass) lie
+    // below that: with the recoil taken at the muzzle each volley turns it about its sideways
+    // axis, and a craft that is flown has nothing to hold it.
+    auto n = base_numbers();
+    n.bolt_mass = 700;
+    n.recoil_fraction = 1000;
+    n.missile_mass = 12000;
+    const auto volley = [&](int through_centre, bool craft) {
+        auto m = n;
+        m.craft_recoil_centre = through_centre;
+        arena a(m);
+        const int c = a.w.allocate();
+        auto& o = a.at(c);
+        o.set_state(craft ? 0x103 : 0x205);
+        o.model = 5;
+        o.hull = 20000;
+        o.mass = 12;
+        o.at = o.previous = {0, 0, 0};
+        o.radius = static_cast<std::int32_t>(a.w.shape_of_body(c).bound >> 8);
+        a.w.fire_blasters(c, 2, 2000);
+        return o;
+    };
+    const auto muzzle = volley(0, true);
+    EXPECT_NE(muzzle.spin.x, 0) << "taken at the muzzle, a volley turns the craft";
+    const auto centre = volley(1, true);
+    EXPECT_EQ(centre.spin, (wide::vec{})) << "taken through the centre it does not";
+    EXPECT_EQ(centre.drift, muzzle.drift) << "and the push is the same";
+    EXPECT_LT(centre.drift.y, 0);
+    // Only a craft that is flown: a ship (as an enemy's) is turned as it was.
+    EXPECT_EQ(volley(1, false).spin, muzzle.spin);
+    const fight_world d;
+    EXPECT_EQ(d.craft_recoil_centre, 0);
 }

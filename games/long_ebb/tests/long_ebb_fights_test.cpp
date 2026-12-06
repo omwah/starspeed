@@ -504,3 +504,85 @@ TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_preview
     game.walk->run_ticks(1);
     preview(*game.walk, "EBB_GNAT_LAUNCH_PREVIEW");
 }
+
+TEST(long_ebb_fights, the_maul_leaves_and_flies_ahead_along_its_nose_whatever_the_tugs_attitude) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_maul_way");
+    ASSERT_TRUE(game.begin());
+    // (The tug level, climbing, upside down, turned and rolled: the craft takes the tug's axes as
+    // they are as it leaves, goes down out of the bay in them, and then flies along its own nose,
+    // which is the tug's, ahead of the tug.)
+    const int attitudes[][3] = {
+        {0, 0, 0},           {0, 0x3000, 0},      {0, 0x8000, 0},           {0, 0xB000, 0},
+        {0x6000, 0x5000, 0}, {0x6000, 0, 0x4000}, {0x6000, 0x3000, 0x8000}, {0, 0xD000, 0x4000}};
+    const double one = 1073741824.0; // (a facing is Q30)
+    for (const auto& a : attitudes) {
+        SCOPED_TRACE(testing::Message()
+                     << "heading " << a[0] << " pitch " << a[1] << " roll " << a[2]);
+        auto* const screen = game.fight(2, 1, false, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = wide_world_of(*screen);
+        turn_body(world, 0, a[0], a[1], a[2]);
+        game.walk->run_ticks(2);
+        const auto tug = world.bodies[0].facing;
+        const std::array<double, 3> nose{tug[1] / one, tug[4] / one, tug[7] / one};
+        ASSERT_TRUE(press(*game.walk, "key:m"));
+        const int made = world.viewpoint;
+        ASSERT_GE(made, 2);
+        const auto& craft = world.bodies[static_cast<std::size_t>(made)];
+        // (How fast the craft goes along the tug's nose, against the tug's own way.)
+        const auto relative = [&]() {
+            const auto v = world.velocity_of(craft);
+            const auto t = world.velocity_of(world.bodies[0]);
+            return (v.x - t.x) * nose[0] + (v.y - t.y) * nose[1] + (v.z - t.z) * nose[2];
+        };
+        double most_astern = 0;
+        for (int step = 0; step < 250; ++step) {
+            game.walk->run_ticks(1);
+            most_astern = std::min(most_astern, relative());
+        }
+        EXPECT_GT(most_astern, -64) << "the maul is not carried astern of the tug";
+        EXPECT_GT(relative(), 1000) << "it flies ahead of the tug, along its nose";
+        double same = 0, way = 0;
+        const auto v = world.velocity_of(craft);
+        for (int k = 0; k < 3; ++k) {
+            const double its = craft.facing[static_cast<std::size_t>(1 + 3 * k)] / one;
+            same += nose[static_cast<std::size_t>(k)] * its;
+            way += its * (k == 0 ? v.x : k == 1 ? v.y : v.z);
+        }
+        EXPECT_GT(same, 0.99) << "its nose is the tug's";
+        EXPECT_GT(way, 0) << "it goes the way its thrusters push";
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_fights, the_hornet_firing_for_seconds_does_not_spin) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_hornet_spin");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, false, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    ASSERT_TRUE(press(*game.walk, "key:h"));
+    const int made = world.viewpoint;
+    ASSERT_GE(made, 2);
+    game.walk->run_ticks(30);
+    const auto& craft = world.bodies[static_cast<std::size_t>(made)];
+    EXPECT_EQ(craft.spin, (games::combat::wide::vec{}));
+    // The fire key is held for eight seconds with no steering: every volley pushes the craft back
+    // along its nose and none turns it (the guns are not on the line of its centre of mass, and
+    // nothing holds a craft that is flown).
+    const int before = world.count;
+    int most_bodies = before;
+    game.walk->feed(key("key:return", true));
+    std::int32_t most = 0;
+    for (int tick = 0; tick < 8 * ticks_a_second; ++tick) {
+        game.walk->run_ticks(1);
+        most = std::max(
+            {most, std::abs(craft.spin.x), std::abs(craft.spin.y), std::abs(craft.spin.z)});
+        most_bodies = std::max(most_bodies, world.count);
+    }
+    game.walk->feed(key("key:return", false));
+    EXPECT_GT(most_bodies, before) << "it fired";
+    EXPECT_EQ(most, 0) << "firing does not spin the hornet";
+}

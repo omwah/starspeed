@@ -127,8 +127,21 @@ void wide_world::recoil_from(int index, int shot) {
         const i64 along = scaled(muzzle, nose, i64{1} << 30) + push;
         return -scaled(along, mass_s * numbers_.recoil_fraction, milli * milli);
     };
+    // (Where the pack says so, a launched craft's guns do not turn it: the recoil acts through its
+    // centre of mass.)
+    vec point = s.at;
+    if (numbers_.craft_recoil_centre != 0 && index >= 2) {
+        const auto& shooter = bodies[static_cast<std::size_t>(index)];
+        if (shooter.category == 3) {
+            const vec mass_at = shape_of_body(index).centre_of_mass;
+            const vec64 c = rotate(shooter.facing, vec64{mass_at.x, mass_at.y, mass_at.z});
+            point = {narrow(static_cast<i64>(shooter.at.x) + c.x),
+                     narrow(static_cast<i64>(shooter.at.y) + c.y),
+                     narrow(static_cast<i64>(shooter.at.z) + c.z)};
+        }
+    }
     push_body(
-        index, s.at,
+        index, point,
         {back(s.facing[1], pushed[0]), back(s.facing[4], pushed[1]), back(s.facing[7], pushed[2])});
 }
 

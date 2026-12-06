@@ -86,6 +86,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
 | `missile_mass` | the same for a missile a ship launches (its strike and its recoil), and the mass the launched body has from then on, in whole units (rounded, at least 1): its recoil, a bump and a blast of its own all use that one mass, so momentum is kept through them. A pod or a probe is put out, not fired: it gives no recoil, its strike gives nothing and it has its own mass as it was. 0: none | 0 to 1000000 | 0 |
 | `recoil_fraction` | per mille of the momentum of what a ship fires or launches that the ship takes back, the other way. Needs `bolt_mass` or `missile_mass`. 0: none | 0 to 1000 | 0 |
+| `craft_recoil_centre` | 1: the recoil of the guns of a launched craft that is flown (a fighter) acts through its centre of mass, so it pushes the craft back along its nose and does not turn it; a ship's and the player's recoil stays where the shot is made. 0: all at the muzzle | 0 or 1 | 0 |
 | `blast_impulse` | a destroyed body pushes the bodies near it away: at its middle its mass times this many thousandths of a speed unit. Needs `blast_radius`. 0: none | 0 to 100000 | 0 |
 | `blast_radius` | the reach of that push, in whole units | 0 to 32767 | 0 |
 | `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Shots, blasts and recoil"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
@@ -731,7 +732,11 @@ cap on a bump's spin holds). A shot hits only once, however many bodies its path
 With `recoil_fraction` above 0 a ship that fires a bolt, or launches a missile, takes
 `recoil_fraction / 1000` of the shot's momentum in its own frame (its mass times its muzzle speed along its nose)
 the other way, at the muzzle. A barrel off the ship's centre line turns the ship as well as pushing it. With
-`recoil_fraction` 1000 the momentum of ship and shot together is kept.
+`recoil_fraction` 1000 the momentum of ship and shot together is kept. A craft that is flown has no attitude hold, and
+the barrels of a model are not on the line of its centre of mass, so with the recoil taken at the muzzle each volley
+turns it about its sideways axis and holding the fire key spins it up to the spin cap; with `craft_recoil_centre` 1 the
+recoil of a launched craft (category 3) acts through its centre of mass instead: the push is the same and the turn is
+none.
 
 A kind of craft that is pushed out of its bay (`eject_speed` and `eject_frames` in `launch_types`) may also give
 `eject_release_frames`. When the push ends, the push's own drift (not the ship's velocity the craft carries) is taken back

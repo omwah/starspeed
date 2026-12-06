@@ -59,6 +59,7 @@
  "bolt_mass": 700,
  "missile_mass": 12000,
  "recoil_fraction": 1000,
+ "craft_recoil_centre": 1,
  "blast_impulse": 3000,
  "blast_radius": 3000,
  "gravity_constant": 2,
