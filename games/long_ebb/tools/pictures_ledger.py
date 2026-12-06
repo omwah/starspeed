@@ -12,6 +12,7 @@ ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "t
                "tools/quantise.py", "tools/palette.json"]
 SHEET_INPUTS = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
@@ -29,9 +30,13 @@ def entries():
                 ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
     for n in SYSTEMS:
         scene = "system_" + n
+        # (Harbour's world is built in the scene, with the ark; the others' worlds and suns are the cockpit's own,
+        # worked out large by system_bodies.py before the scene is rendered)
+        first = "" if n == "harbour" else "python3 tools/system_bodies.py . tools/build %s && " % n
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
-                    "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
-                    SYSTEM_INPUTS + (["tools/ark.py"] if n == "harbour" else []), sum(scene.encode())))
+                    "%s%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (
+                        first, BLENDER, scene, scene),
+                    SYSTEM_INPUTS + (["tools/ark.py"] if n == "harbour" else SYSTEM_BODY_INPUTS), sum(scene.encode())))
     # the worlds of the cockpit's window and the ark, Harbour's second body (the seeds are bodies.py's own), and
     # their suns (suns.py's)
     for at, n in enumerate(SYSTEMS + ("harbour_ark",)):

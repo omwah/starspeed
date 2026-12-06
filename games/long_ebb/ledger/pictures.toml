@@ -77,17 +77,17 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/margin.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_margin tools/build && python3 tools/pictures.py tools/build . system_margin"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build margin && blender --background --factory-startup --python tools/rooms.py -- system_margin tools/build && python3 tools/pictures.py tools/build . system_margin"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1410
-sha256 = "59e32a67857b90ea8b716201cde731eeedf95aa5bb4bef5db0776212c362b86f"
+sha256 = "80034d68a25c24903fae58b26c689805f36240b8535f0fa391b17fc36234cf30"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/lectern.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_lectern tools/build && python3 tools/pictures.py tools/build . system_lectern"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build lectern && blender --background --factory-startup --python tools/rooms.py -- system_lectern tools/build && python3 tools/pictures.py tools/build . system_lectern"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1521
 sha256 = "07af31b0983b017f3f621ede5a614419f1348930e958f38a915605bab1c7df35"
 licence = "CC0-1.0"
@@ -95,8 +95,8 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/anvil.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_anvil tools/build && python3 tools/pictures.py tools/build . system_anvil"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build anvil && blender --background --factory-startup --python tools/rooms.py -- system_anvil tools/build && python3 tools/pictures.py tools/build . system_anvil"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1310
 sha256 = "799ac7b9e2d2902844e34dfb4fbcdd69978b849ca727b5f4e766e0dfdf08da74"
 licence = "CC0-1.0"
@@ -104,8 +104,8 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/slag.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_slag tools/build && python3 tools/pictures.py tools/build . system_slag"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build slag && blender --background --factory-startup --python tools/rooms.py -- system_slag tools/build && python3 tools/pictures.py tools/build . system_slag"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1195
 sha256 = "2967b8f74d8952be6779e98216fa0d402b4bf4991d45022dca6b5b0f1186aef4"
 licence = "CC0-1.0"
@@ -113,8 +113,8 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/shepherd.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_shepherd tools/build && python3 tools/pictures.py tools/build . system_shepherd"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build shepherd && blender --background --factory-startup --python tools/rooms.py -- system_shepherd tools/build && python3 tools/pictures.py tools/build . system_shepherd"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1623
 sha256 = "a889da37d57a68442d10b2bf9528b037435f5c1ed213d11ee6d1d7d29c028f28"
 licence = "CC0-1.0"
@@ -122,8 +122,8 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/lowwater.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_lowwater tools/build && python3 tools/pictures.py tools/build . system_lowwater"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+command = "python3 tools/system_bodies.py . tools/build lowwater && blender --background --factory-startup --python tools/rooms.py -- system_lowwater tools/build && python3 tools/pictures.py tools/build . system_lowwater"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1657
 sha256 = "c51b27a1c407214c5b65211bb5c50e5d3854d53b26f32e69cf8ad8973e503432"
 licence = "CC0-1.0"

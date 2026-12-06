@@ -4,13 +4,22 @@ Blender, all in code. rooms.py runs these under the names `system_<place>`:
     blender --background --factory-startup --python tools/rooms.py -- system_harbour,system_slag tools/build --quick 2
 
 and pictures.py reduces each render to pictures/systems/<place>.png (864 x 552, on the shared palette).
+Every place but Harbour shows its world and its sun as the cockpit shows them: system_bodies.py works
+the two out large with the cockpit's own sums and writes them to the build folder, which has to be run
+first (python3 tools/system_bodies.py . tools/build), and the scene stands them square to the eye
+(`world_of`, `sun_of`), the sun to the left of the world as the cockpit has it. Harbour's world is
+built here, with the ark of ark.py before it. How large a world and a sun are drawn follows the game's
+numbers (SCALE), not to scale: a world's radius goes as its number to the power WORLD_POWER, so that
+the giant fills the frame and the comet is still seen, and a sun's face goes as its number.
 Every scene has one sun of the place's own colour in a sky of dust, the cold front of the Ebb somewhere
 in that sky, and the place itself large before it. The peoples are told apart by their shapes: the
 Vellid build soft lanterns, the Orrow angular smoking faces, the Sesh rings and long looping tails.
 The camera sits at the origin and looks along +y; a scene is rendered at twice its final size.
 """
 import math
+import os
 import random
+import sys
 
 import bpy
 from mathutils import Euler, Vector, noise as mnoise
@@ -22,6 +31,21 @@ R = math.radians
 SIZE = (864, 552)
 RENDER = (SIZE[0] * 2, SIZE[1] * 2)
 PLACES = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# Where system_bodies.py has written the worlds and the suns: the folder the renders go to.
+BUILD = (os.path.abspath(sys.argv[sys.argv.index("--") + 2]) if "--" in sys.argv
+         else os.path.join(os.path.dirname(os.path.abspath(__file__)), "build"))
+# How large each place's world and sun are in the game: the world's radius in Harbour's world's, and
+# the sun's number.
+SCALE = {"harbour": (1.0, 100), "margin": (0.3, 60), "lectern": (9.0, 90), "anvil": (1.0, 80), "slag": (0.7, 140),
+         "shepherd": (0.02, 85), "lowwater": (0.6, 50)}
+# Harbour's page sets the measure: its world's radius over its distance, and its sun's.
+HARBOUR_WORLD = 31.0 / 120.0
+HARBOUR_SUN = 0.011
+WORLD_POWER = 0.25
+FAR = 100.0               # how far off the eye a world's picture stands
+# The share of its picture's half side that a world's own ball takes (bodies.py), and a sun's face (suns.py).
+BALL = {"margin": 0.8, "lectern": 0.6, "anvil": 0.76, "slag": 0.8, "shepherd": 0.22, "lowwater": 0.5}
+SUN_FACE = {"margin": 0.3, "lectern": 0.42, "anvil": 0.5, "slag": 0.6, "shepherd": 0.38, "lowwater": 0.32}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -736,357 +760,158 @@ def harbour():
     return done()
 
 
+# ---------------------------------------------------------------------------------------------
+# The six places whose world is the cockpit's own
+
+
+def flat(name, at, half, strength=1.0):
+    """A picture of system_bodies.py (BUILD/<name>.png) standing square to the eye, its middle at `at`
+    and `half` its half side: it is seen in its own colours, clear where the picture is, and takes no
+    light and throws no shadow."""
+    img = bpy.data.images.load(os.path.join(BUILD, name + ".png"))
+    img.alpha_mode = "STRAIGHT"
+    m = bpy.data.materials.new(name)
+    nt = new_tree(m)
+    out = node(nt, "ShaderNodeOutputMaterial")
+    t = node(nt, "ShaderNodeTexImage", {"image": img, "interpolation": "Cubic", "extension": "CLIP"})
+    mix = node(nt, "ShaderNodeMixShader", None, {0: t.outputs["Alpha"]})
+    nt.links.new(node(nt, "ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+    nt.links.new(node(nt, "ShaderNodeEmission", None, {0: t.outputs["Color"], 1: strength}).outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    x, y, z = at
+    o = B.poly([(x - half, y, z - half), (x + half, y, z - half), (x + half, y, z + half), (x - half, y, z + half)], [(0, 1, 2, 3)],
+               m, name=name)
+    uv = o.data.uv_layers.new(name="picture")
+    for loop in o.data.loops:
+        uv.data[loop.index].uv = ((0, 0), (1, 0), (1, 1), (0, 1))[loop.vertex_index]
+    return ghost(o)
+
+
+def world_of(place, x, z):
+    """The place's world as the cockpit shows it, its picture's middle at (x, z) of the plane FAR off;
+    returns the radius of the world's own ball there."""
+    radius = HARBOUR_WORLD * FAR * SCALE[place][0] ** WORLD_POWER
+    flat("body_" + place, (x, FAR, z), radius / BALL[place])
+    return radius
+
+
+def sun_of(place, direction, strength=1.6):
+    """The place's sun as the cockpit shows it, far off the way `direction`: its face of the size its
+    number gives it, its corona round it."""
+    far = 6.0 * FAR
+    at = Vector((direction[0] / direction[1], 1.0, direction[2] / direction[1])) * far
+    flat("sun_" + place, tuple(at), far * HARBOUR_SUN * SCALE[place][1] / 100.0 / SUN_FACE[place], strength)
+
+
 def margin():
-    """Margin: a Vellid copy house on a small pale moon, its lanterns lit, and the Ebb already tall
-    in its sky."""
-    sun_dir = (-0.36, 1.0, 0.035)
-    sky(sun_dir, ("vellid", (3, 6, 9, 12, 15)), c("dust", 2), c("dust", 6), c("vellid", 9), 6.0, scale=1.4, glow=0.85,
-        ebb=((0.9, 1.0, 0.42), 0.82, 0.13))
-    sun_disc(sun_dir, pal("vellid", 15), 0.03, 6.0)
-    centre, radius = Vector((1.5, 31.0, -36.6)), 33.0
-    m, _, _, _ = body_mat("margin_moon", [(0.3, c("vellid", 5)), (0.5, c("vellid", 8)), (0.72, c("vellid", 11))], 0.3,
-                               2.0, bump=1.0, craters=1.0, cscale=0.3, relief=2.5)
-    B.ball(tuple(centre), radius, m, segs=160)
-    rnd = random.Random(7)
-
-    def stand(x, y, sink=0.03):
-        """The place on the moon over (x, y), and the way up there."""
-        dz = math.sqrt(radius * radius - (x - centre.x) ** 2 - (y - centre.y) ** 2)
-        p = Vector((x, y, centre.z + dz))
-        n = (p - centre).normalized()
-        return p - n * sink, n
-
-    towers = ((5.5, 22.0, 9.0, 4), (-3.5, 24.0, 5.6, 3), (0.8, 27.5, 4.6, 3), (10.5, 27.0, 5.2, 3), (-8.5, 28.0, 3.6, 3),
-              (-13.0, 31.0, 3.0, 2), (3.5, 33.0, 3.4, 3), (15.0, 33.0, 3.2, 2), (-5.0, 34.0, 2.6, 2), (9.0, 37.0, 2.4, 2),
-              (-18.0, 34.0, 2.2, 2), (20.0, 30.0, 2.6, 2))
-    for k, (x, y, tall, tiers) in enumerate(towers):
-        p, n = stand(x, y)
-        # (a tower stands a little straighter than the ground under it, as a thing built does)
-        lantern(tuple(p), tall, tuple(upright_on(n + Vector((0, 0, 1.2)))), tiers, 1.0, k + 1)
-    # covered walks between the towers, and the copy house's low domes
-    paper = B.mat("walk", pal("vellid", 11), 0.7, grain=0.3)
-    for a, b_ in ((0, 2), (1, 2), (0, 3), (1, 4), (4, 5), (2, 6), (3, 7), (6, 9), (4, 8)):
-        pa, na = stand(towers[a][0], towers[a][1])
-        pb, nb = stand(towers[b_][0], towers[b_][1])
-        mid, nm = stand((pa.x + pb.x) / 2, (pa.y + pb.y) / 2)
-        B.tube([tuple(pa + na * 0.12), tuple(mid + nm * 0.2), tuple(pb + nb * 0.12)], 0.07, paper)
-    for k in range(14):
-        x, y = rnd.uniform(-14, 16), rnd.uniform(20, 36)
-        p, n = stand(x, y, 0.0)
-        r = rnd.uniform(0.18, 0.42)
-        B.ball(tuple(p), r, lantern_mat("dome%d" % k, 0.8, 5.0, k), scale=(1, 1, 0.7), segs=24).rotation_euler = upright_on(n)
-    for at_, size, turn in (((-5.5, 15, 1.6), 0.5, 30), ((-2.5, 21, 4.4), 0.42, 60), ((-9, 28, 5.2), 0.5, 10), ((12.5, 30, 6.5), 0.5, 140)):
-        moth_craft(at_, size, rot=(R(12), R(-8), R(turn)), dihedral=0.55)
-    light_from((-0.8, 0.25, 0.22), 3.6, pal("vellid", 15), 0.03)
-    light_from((0.5, -0.8, 0.5), 0.5, pal("dust", 9), 0.4)
+    """Margin: the small pale moon the Vellid copy houses stand on, their lanterns strung along its
+    night side, couriers coming and going, its small white sun to the left, and the Ebb already tall
+    in the sky behind it."""
+    sun_dir = (-0.33, 1.0, 0.07)
+    sky(sun_dir, ("vellid", (3, 6, 9, 12, 15)), c("dust", 0), c("dust", 3), c("dust", 6), 6.0, scale=1.3, glow=1.0, wide=260.0,
+        stars=2.4, ebb=((0.9, 1.0, 0.3), 0.72, 0.12))
+    sun_of("margin", sun_dir)
+    world_of("margin", 9.0, -1.5)
+    # couriers: kites on their way to the copy houses and away, small before the moon
+    for at_, size, turn, tip in (((-7.4, 21.0, -2.6), 1.5, 24, 10), ((-1.6, 26.0, 3.4), 0.8, 40, 16), ((4.4, 30.0, -5.0), 0.7, 150, -8),
+                                 ((0.5, 34.0, 0.2), 0.45, 60, 12), ((9.5, 38.0, 6.2), 0.5, 20, 6)):
+        moth_craft(at_, size, rot=(R(tip), R(-8), R(turn)), dihedral=0.55)
+    light_from((-0.9, -0.25, 0.1), 3.6, pal("vellid", 15), 0.03)
+    light_from((0.5, -0.8, 0.5), 0.4, pal("dust", 9), 0.4)
     return done()
 
 
 def lectern():
-    """Lectern: the library-world, its night side ruled with the lamps of the stacks, a necklace of
-    archive lanterns round it and one of them close by."""
-    sun_dir = (-0.47, 1.0, 0.25)
-    light_dir = (-0.8, -0.25, 0.4)
-    sky(sun_dir, ("vellid", (3, 6, 9, 12, 15)), c("dust", 1), c("dust", 5), c("vellid", 7), 9.0, scale=1.2, glow=0.9,
-        ebb=((1.0, 0.8, -0.5), 0.93, 0.07))
-    sun_disc(sun_dir, pal("vellid", 15), 0.03, 6.0)
-    centre, radius = (5.6, 36.0, -2.2), 11.2
-    m, nt, bsdf, at = body_mat("lectern_world", [(0.28, c("vellid", 6)), (0.45, c("vellid", 10)), (0.6, c("vellid", 13)),
-                                                 (0.78, c("dust", 9))], 0.16, 4.0, stretch=(0.4, 0.4, 3.4), distort=1.1, bump=0.15)
-    # the stacks: shelf on shelf of lamps over the night side, in the provinces the council has built on
-    uv = node(nt, "ShaderNodeTexCoord").outputs["UV"]
-    shelves = node(nt, "ShaderNodeTexBrick", {"offset": 0.5}, {"Vector": uv, "Color1": (1, 1, 1, 1), "Color2": (0.1, 0.1, 0.1, 1),
-                                                                "Mortar": (0, 0, 0, 1), "Scale": 1.0, "Mortar Size": 0.0011,
-                                                                "Bias": -0.45, "Brick Width": 0.006, "Row Height": 0.0065}).outputs[0]
-    built = step(nt, tex(nt, at, 0.25, 5.0, 0.6, 0.5), 0.4, 0.58)
-    night = night_side(nt, light_dir, 0.2, -0.2)
-    lamps = times(nt, shelves, calc(nt, "MULTIPLY", built, night))
-    nt.links.new(ramp(nt, lamps, [(0.0, (0, 0, 0, 1)), (0.4, c("glow", 17)), (1.0, c("glow", 26))]), bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 3.0
-    B.ball(centre, radius, m, rot=(R(16), R(-20), R(8)), segs=160)
-    air(centre, radius * 1.022, pal("vellid", 14), light_dir, 1.6, 3.0)
-    # the necklace: lanterns in one orbit, tipped towards the eye
-    tilt = (R(72), R(-14), 0)
-    turn = Euler(tilt).to_matrix()
-    for k in range(44):
-        a = 2 * math.pi * k / 44
-        p = Vector(centre) + turn @ Vector((math.cos(a), math.sin(a), 0)) * radius * 1.62
-        size = 1.1 if k % 4 else 1.9
-        no_shadow(lantern(tuple(p - Vector((0, 0, size * 0.5))), size, (0, 0, k * 0.7), 2 if k % 4 else 3, 1.6, k + 20, True))
-    ring = B.torus(centre, radius * 1.62, 0.03, B.mat("thread", pal("vellid", 9), 0.5, emit=0.6, ecol=pal("vellid", 12)), rot=tilt)
-    ring.visible_shadow = False
-    # the near archive, and two more standing off
-    no_shadow(lantern((-6.3, 14.5, -5.2), 9.6, (R(-4), R(5), R(20)), 4, 1.0, 3))
-    B.lamp((-5.0, 12.0, -1.0), 500, pal("glow", 22), radius=1.0)
-    no_shadow(lantern((-1.9, 24.0, 2.3), 3.4, (R(3), R(-6), R(50)), 3, 1.2, 5))
-    no_shadow(lantern((-9.8, 30.0, -1.0), 3.6, (R(-3), R(8), R(80)), 3, 1.2, 8))
-    for at_, size, t in (((-3.2, 11.0, 1.9), 0.3, 20), ((-1.6, 13.0, -2.6), 0.26, 70), ((1.5, 18.0, 4.5), 0.34, 35), ((-0.4, 16, 0.6), 0.2, 110)):
+    """Lectern: the library-world, a giant banded in lilac cloud that fills the frame, its night side
+    ruled with the lamps of the stacks, the necklace of archive lanterns round it and the great
+    lantern standing off it; its lilac sun small to the left, couriers near the eye."""
+    sun_dir = (-0.47, 1.0, -0.24)
+    sky(sun_dir, ("dust", (2, 5, 8, 11, 14)), c("dust", 0), c("dust", 3), c("vellid", 5), 9.0, scale=1.2, glow=1.0, wide=300.0,
+        stars=2.4, ebb=((-0.2, 1.0, -0.9), 0.95, 0.06))
+    sun_of("lectern", sun_dir)
+    world_of("lectern", 20.0, -12.0)
+    # couriers, small before the world
+    for at_, size, t in (((-6.6, 19.0, -1.2), 1.2, 20), ((-3.0, 26.0, -1.0), 0.6, 70), ((-9.5, 34.0, 3.5), 0.5, 35)):
         moth_craft(at_, size, rot=(R(14), R(-10), R(t)), dihedral=0.55)
-    light_from(light_dir, 3.8, pal("vellid", 15), 0.02)
+    light_from((-0.9, -0.3, 0.2), 3.6, pal("dust", 14), 0.02)
     light_from((0.6, -0.7, -0.3), 0.35, pal("dust", 9), 0.4)
     return done()
 
 
 def anvil():
-    """Anvil: the Orrow's moon, hollowed, the forge fires showing in the hollow and through the
-    cracks of its crust, a forge-face standing off it."""
-    sun_dir = (0.5, 1.0, 0.27)
-    light_dir = (0.8, -0.2, 0.45)
-    sky(sun_dir, ("orrow", (2, 5, 8, 11, 14)), c("orrow", 0), c("dust", 4), c("orrow", 6), 12.0, scale=1.3, glow=0.9,
-        ebb=((-1.0, 0.6, 1.0), 0.93, 0.07))
-    sun_disc(sun_dir, pal("orrow", 15), 0.036, 7.0)
-    centre, radius = Vector((2.6, 30.0, -0.6)), 9.4
-    m, nt, bsdf, at = body_mat("anvil_crust", [(0.3, c("orrow", 2)), (0.5, c("orrow", 5)), (0.68, c("paint", 5)), (0.8, c("grey", 5))],
-                               0.5, 3.0, bump=1.0, craters=0.9, cscale=0.7, rough=0.8, metal=0.3)
-    # fire in the cracks of the crust
-    edges = node(nt, "ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"}, {"Vector": warp(nt, at, 0.35, 2.4),
-                                                                              "Scale": 0.5}).outputs["Distance"]
-    seam = calc(nt, "SUBTRACT", 1.0, step(nt, edges, 0.0, 0.024))
-    live = step(nt, tex(nt, at, 0.16, 3.0), 0.42, 0.6)
-    nt.links.new(ramp(nt, calc(nt, "MULTIPLY", seam, live), [(0.0, (0, 0, 0, 1)), (0.5, c("glow", 14)), (1.0, c("glow", 23))]),
-                 bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 5.0
-    moon = B.ball(tuple(centre), radius, m, rot=(R(10), R(30), 0), segs=128)
-    # the hollow: a great bite out of the side that faces the eye, its walls terraced and hot
-    wall = bpy.data.materials.new("anvil_hollow")
-    wt = new_tree(wall)
-    wout = node(wt, "ShaderNodeOutputMaterial")
-    wat = node(wt, "ShaderNodeTexCoord").outputs["Object"]
-    terraces = node(wt, "ShaderNodeTexWave", {"bands_direction": "Y"}, {"Vector": wat, "Scale": 0.42, "Distortion": 5.0,
-                                                                       "Detail": 5.0}).outputs[0]
-    hot = ramp(wt, terraces, [(0.0, c("orrow", 0)), (0.7, c("orrow", 2)), (0.88, c("glow", 9)), (0.97, c("glow", 17))])
-    wb = node(wt, "ShaderNodeBsdfPrincipled", None, {"Base Color": c("orrow", 4), "Roughness": 0.85, "Emission Color": hot,
-                                                      "Emission Strength": 1.5})
-    wt.links.new(wb.outputs[0], wout.inputs[0])
-    bite = centre + Vector((-3.4, -6.6, 1.4))
-    cutter = B.ball(tuple(bite), 5.9, wall, segs=64)
-    cutter.hide_render = True
-    cutter.display_type = "WIRE"
-    bo = moon.modifiers.new("hollow", "BOOLEAN")
-    bo.operation, bo.object, bo.solver = "DIFFERENCE", cutter, "EXACT"
-    if hasattr(bo, "material_mode"):
-        bo.material_mode = "TRANSFER"
-    # the fire at the bottom of it, the gantries across it, and the forge-faces round its floor
-    heart = centre + Vector((-1.7, -2.6, 0.7))
-    B.ball(tuple(heart), 2.1, B.glow("anvil_heart", pal("glow", 22), 5.0), segs=32)
-    halo(tuple(heart), 4.6, pal("glow", 17), 1.6, 1.6)
-    B.lamp(tuple(heart + Vector((-1.0, -2.5, 0.5))), 5000, pal("glow", 16), radius=1.5)
-    iron = B.mat("anvil_iron", pal("grey", 3), 0.5, 0.8, bump=0.3, bscale=6)
-    axis = (bite - centre).normalized()
-    turn = axis.to_track_quat("Z", "Y").to_euler()
-    for k, (r_, off) in enumerate(((5.3, 0.86), (4.3, 0.6), (3.2, 0.36))):
-        o = B.cyl(tuple(centre + axis * (radius * off)), r_, 0.12, iron, rot=tuple(turn), verts=8, smooth=False)
-        B.cut(o, tuple(centre + axis * (radius * off)), (0, 0, 2.0), round_radius=r_ - 0.22).rotation_euler = turn
-    side = turn.to_matrix()
-    for k, (a, r_, off, size) in enumerate(((0.5, 4.3, 0.6, 0.8), (2.5, 4.3, 0.6, 0.7), (4.4, 4.3, 0.6, 0.75), (1.5, 3.2, 0.36, 0.6),
-                                            (3.6, 3.2, 0.36, 0.62), (5.6, 3.2, 0.36, 0.6))):
-        p = centre + axis * (radius * off) + side @ Vector((math.cos(a) * r_, math.sin(a) * r_, 0.0))
-        forge(tuple(p), size, tuple((-p).to_track_quat("-Y", "Z").to_euler()), 1.0, None, k, 0.9)
-    # stacks along the hollow's lip, their smoke drawn off by the sun's wind
-    drift = Vector((-2.4, 0.3, 1.1))
-    rnd = random.Random(3)
-    for k in range(9):
-        a = k * 0.7 + 0.2
-        rim = side @ Vector((math.cos(a), math.sin(a), 0))
-        p = bite + (rim * 5.9 * 0.93 + axis * -1.6)
-        n = (p - centre).normalized()
-        p = centre + n * (radius + 0.05)
-        B.cyl(tuple(p + n * 0.35), 0.16, 0.9, iron, rot=tuple(upright_on(n)), verts=4, r2=0.1, smooth=False)
-        smoke(tuple(p + n * 0.8), tuple(n * 2.2), tuple(drift * rnd.uniform(0.8, 1.4)), 0.12, pal("glow", 17), rnd.uniform(1.0, 1.7), k, 1.3)
-    # the near forge-face, turned a little to the eye, with the long smoke of its horns
-    forge((-4.7, 14.5, -3.9), 1.5, (R(2), R(-3), R(22)), 1.0, ((0.2, 0.4, 2.6), (-1.6, 1.2, 1.4), 1.5), 4, 1.6)
-    B.lamp((-5.2, 9.5, -1.5), 500, pal("orrow", 13), radius=1.0)
-    light_from(light_dir, 4.2, pal("orrow", 14), 0.02)
-    light_from((-0.6, -0.7, -0.2), 0.3, pal("dust", 8), 0.4)
+    """Anvil: the Orrow's grey moon with the great hollow bitten out of its night limb, the forge
+    fire at the hollow's bottom and fire in the seams of its crust; its forge-orange sun to the left,
+    and a forge-face standing off the moon, smoking."""
+    sun_dir = (-0.4, 1.0, 0.13)
+    sky(sun_dir, ("orrow", (2, 5, 8, 11, 14)), c("dust", 0), c("dust", 3), c("orrow", 3), 12.0, scale=1.3, glow=1.0, wide=300.0,
+        stars=2.4, ebb=((1.0, 0.7, 0.8), 0.94, 0.07))
+    sun_of("anvil", sun_dir)
+    world_of("anvil", 12.0, 0.5)
+    forge((-8.4, 24.0, -7.4), 1.6, (R(2), R(-3), R(-28)), 1.0, ((0.2, 0.4, 2.6), (1.9, 1.2, 1.2), 1.5), 4, 1.6)
+    B.lamp((-9.5, 19.0, -4.0), 400, pal("orrow", 13), radius=1.0)
+    light_from((-0.9, -0.3, 0.15), 4.0, pal("orrow", 14), 0.02)
+    light_from((0.6, -0.7, -0.2), 0.3, pal("dust", 8), 0.4)
     return done()
 
 
-def slag_height(x, y, heaps):
-    """The ground of Slag at (x, y): the heaps' cones over a rough flat, cut off below by the ice."""
-    h = -1.0
-    for hx, hy, tall, wide in heaps:
-        d = math.hypot(x - hx, y - hy)
-        h = max(h, tall * (1.0 - d / wide) if d < wide else -1.0)
-    v = Vector((x * 0.22, y * 0.22, 0.0))
-    rough = mnoise.noise(v) * 0.5 + mnoise.noise(v * 3.1) * 0.16 + mnoise.noise(v * 9.0) * 0.05
-    return h + rough * (0.8 if h > -0.6 else 0.5) + 0.25
-
-
 def slag():
-    """Slag: the Orrow's ore ground under its dull red sun: heaps of slag still running, forge-faces
-    smoking among them, and between the heaps the old ice nobody may take."""
-    sun_dir = (-0.03, 1.0, 0.085)
-    light_dir = (0.3, 0.8, 0.22)
-    sky(sun_dir, ("orrow", (1, 4, 7, 10, 13)), c("orrow", 0), c("orrow", 3), c("dust", 5), 15.0, scale=1.2, glow=1.25, stars=0.7,
-        ebb=((-1.0, 0.6, 0.55), 0.9, 0.1), wide=3.2)
-    sun_disc(sun_dir, pal("orrow", 13), 0.04, 6.0)
-    heaps = [(-7.5, 22.0, 6.4, 9.5), (6.5, 30.0, 8.6, 12.5), (-17.0, 42.0, 9.0, 14.0), (21.0, 46.0, 10.5, 15.0), (2.0, 60.0, 9.0, 15.0),
-             (-30.0, 70.0, 13.0, 20.0), (34.0, 80.0, 14.0, 22.0), (-6.0, 92.0, 11.0, 19.0), (13.5, 17.5, 2.6, 4.2), (-14.0, 15.0, 2.2, 4.0)]
-    level = 0.0
-    nx, ny, x0, y0, sx, sy = 190, 240, -47.5, 1.5, 0.5, 0.5
-    pts, faces = [], []
-    for j in range(ny):
-        for i in range(nx):
-            x, y = x0 + i * sx, y0 + j * sy
-            z = max(slag_height(x, y, heaps), level)
-            pts.append((x, y, z - (x * x + y * y) / 900.0))
-            if i and j:
-                a = j * nx + i
-                faces.append((a - nx - 1, a - nx, a, a - 1))
-    # the ground's stuff by its height: glassy ice at the bottom, slag above it, fire near the tops
-    m = bpy.data.materials.new("slag_ground")
-    nt = new_tree(m)
-    out = node(nt, "ShaderNodeOutputMaterial")
-    pos = node(nt, "ShaderNodeNewGeometry").outputs["Position"]
-    flat = moved(nt, pos, (0, 0, 0), (1, 1, 0))
-    fall = node(nt, "ShaderNodeVectorMath", {"operation": "DOT_PRODUCT"}, {0: flat, 1: flat}).outputs["Value"]
-    height = calc(nt, "ADD", node(nt, "ShaderNodeSeparateXYZ", None, {0: pos}).outputs[2], calc(nt, "DIVIDE", fall, 900.0))
-    is_ice = calc(nt, "SUBTRACT", 1.0, step(nt, height, level + 0.02, level + 0.1))
-    crack = node(nt, "ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"}, {"Vector": warp(nt, pos, 0.35, 2.2),
-                                                                              "Scale": 0.4}).outputs["Distance"]
-    ice = ramp(nt, tex(nt, pos, 0.5, 6.0, 0.7, 1.0), [(0.3, c("ice", 7)), (0.5, c("ice", 11)), (0.7, c("ice", 14))])
-    ice = blend(nt, calc(nt, "SUBTRACT", 1.0, step(nt, crack, 0.0, 0.03)), ice, c("ice", 5))
-    cinder = ramp(nt, tex(nt, pos, 1.3, 8.0, 0.7, 0.6), [(0.3, c("grey", 1)), (0.5, c("orrow", 2)), (0.66, c("grey", 4)), (0.8, c("paint", 4))])
-    runs = node(nt, "ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"},
-                {"Vector": warp(nt, moved(nt, pos, (3, 1, 0), (1, 1, 0.25)), 0.3, 2.6),
-                                                                             "Scale": 0.45}).outputs["Distance"]
-    molten = calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", 1.0, step(nt, runs, 0.0, 0.06)),
-                  calc(nt, "MULTIPLY", step(nt, height, 1.6, 5.0), step(nt, tex(nt, pos, 0.2, 2.0), 0.35, 0.6)))
-    bsdf = node(nt, "ShaderNodeBsdfPrincipled", None, {
-        "Base Color": blend(nt, is_ice, cinder, ice), "Roughness": blend(nt, is_ice, (0.9, 0.9, 0.9, 1), (0.42, 0.42, 0.42, 1)),
-        "Metallic": calc(nt, "MULTIPLY", is_ice, 0.1),
-        "Emission Color": ramp(nt, molten, [(0.0, (0, 0, 0, 1)), (0.5, c("glow", 14)), (1.0, c("glow", 23))]),
-        "Emission Strength": 6.0})
-    bp = node(nt, "ShaderNodeBump", None, {"Strength": 0.7, "Height": calc(nt, "MULTIPLY", tex(nt, pos, 3.0, 8.0, 0.75),
-                                                                           calc(nt, "SUBTRACT", 1.0, is_ice))})
-    nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
-    nt.links.new(bsdf.outputs[0], out.inputs[0])
-    B.poly(pts, faces, m, name="slag_ground", smooth=True)
-
-    def ground(x, y):
-        """The height of the ground as it is built, the world's curve taken off."""
-        return max(slag_height(x, y, heaps), level) - (x * x + y * y) / 900.0
-
-    # ice standing out of the sheet, near and far
-    icem = ice_mat("slag_ice", 12, 7, 0.22)
-    rnd = random.Random(19)
-    for cx, cy, n, big in ((-3.4, 6.2, 9, 1.5), (4.6, 8.5, 8, 1.2), (0.6, 13.0, 6, 0.9), (-9.0, 11.5, 7, 1.3), (9.5, 14.0, 5, 1.0),
-                           (-1.0, 36.0, 8, 2.0), (13.0, 40.0, 7, 2.2), (-22.0, 26.0, 6, 1.8)):
-        for k in range(n):
-            x, y = cx + rnd.uniform(-1, 1) * big * 1.1, cy + rnd.uniform(-1, 1) * big * 1.1
-            size = big * rnd.uniform(0.35, 1.0) * (1.2 if k == 0 else 0.7)
-            crystal((x, y, ground(x, y) + size * 0.12), size, icem, (rnd.uniform(-0.45, 0.45), rnd.uniform(-0.45, 0.45), rnd.uniform(0, 6)),
-                    rnd.choice((4, 5, 6)), rnd.randrange(999), 0.9)
-    # the forges on the heaps' shoulders, their smoke leaning one way
-    drift = (-2.6, 0.6, 0.5)
-    for k, (x, y, size, turn, heat) in enumerate(((-6.6, 17.2, 1.5, -14, 1.0), (7.4, 22.4, 1.75, 16, 1.0), (-15.5, 34.0, 1.9, -20, 1.0),
-                                                  (19.0, 37.0, 2.2, 24, 1.0), (-5.5, 50.5, 2.3, 4, 1.0), (-27.0, 56.0, 3.0, -18, 1.0),
-                                                  (30.0, 64.0, 3.2, 20, 1.0))):
-        forge((x, y, ground(x, y) + 0.3 * size), size, (0, 0, R(turn)), heat, ((0.0, 0.2, 2.6), drift, 1.9), 30 + k, 2.0)
-    # the tops of the heaps: fresh pours, lighting the smoke that hangs over them
-    for hx, hy, tall, wide in heaps[:8]:
-        z = ground(hx, hy)
-        B.lamp((hx, hy - 1.0, z + 1.2), 900 * tall, pal("glow", 15), radius=1.0)
-        smoke((hx, hy, z - 0.2), (0.0, 0.0, tall * 0.7), tuple(Vector(drift) * tall * 0.5), tall * 0.07, pal("glow", 16), 1.0,
-              int(hx * 7 + hy), 1.2)
-    light_from(light_dir, 3.4, pal("orrow", 12), 0.03)
-    light_from((-0.5, -0.6, 0.6), 1.1, pal("ice", 10), 0.5)
-    bpy.context.scene.cycles.transparent_max_bounces = 32
-    B.camera((0, 0, 2.5), look=(0.4, 10, 2.05), lens=30.0)
-    return dict(width=RENDER[0], height=RENDER[1], samples=72)
+    """Slag: the Orrow's ore ground, a scorched world of iron-red and grey plates with slag running in
+    its seams and old ice at its pole; its dull red sun, the largest of the seven, to the left; and
+    behind its far shadow, where the Orrow never look, the comets of the Sesh herd."""
+    sun_dir = (-0.4, 1.0, 0.06)
+    sky(sun_dir, ("glow", (0, 2, 4, 6, 9)), c("dust", 0), c("dust", 3), c("orrow", 3), 15.0, scale=1.2, glow=1.0, wide=200.0,
+        stars=2.2, ebb=((1.0, 0.8, -0.7), 0.95, 0.06))
+    sun_of("slag", sun_dir, 2.2)
+    radius = world_of("slag", 6.0, -1.0)
+    # the herd, grazing in the world's shadow: small, far, their tails away from the sun
+    for k, (x, z, r) in enumerate(((6.0 + radius * 1.45, 5.0, 0.42), (6.0 + radius * 1.62, -3.5, 0.34), (6.0 + radius * 1.3, -9.0, 0.3))):
+        at = (x, FAR - 4.0, z)
+        comet(at, r, [(x + 2.0, FAR - 4.0, z + 0.15), (x + 5.0, FAR - 4.0, z + 0.5), (x + 9.0, FAR - 4.0, z + 1.2)], 3.0, k + 2, 0.5)
+        riding_ring(at, r * 3.0, (R(60 + k * 23), R(20 * k), R(k * 50)), 7, k + 5)
+    light_from((-0.9, -0.3, 0.1), 3.4, pal("glow", 12), 0.03)
+    return done()
 
 
 def shepherd():
-    """Shepherd: the Sesh home, which is no world: a herded comet held in a riding-ring, more rings
-    behind, and the herd's long tails looped round the green sun."""
-    sun_dir = (-0.2, 1.0, 0.1)
-    light_dir = (-0.55, 0.35, 0.3)
-    sky(sun_dir, ("sesh", (2, 5, 8, 11, 14)), c("dust", 0), c("sesh", 2), c("sesh", 5), 21.0, scale=1.25, glow=0.55,
-        ebb=((1.0, 0.75, 0.6), 0.93, 0.08), wide=8.0)
-    sun_disc(sun_dir, pal("sesh", 15), 0.032, 6.0)
-    # the near comet in its ring, and its tail going away in one long loop about the sun
-    at = (4.3, 12.5, -1.3)
-    comet(at, 0.95, [(2.2, 15.0, 0.9), (-2.0, 20.0, 2.9), (-7.5, 28.0, 3.2), (-13.0, 42.0, 0.2), (-13.5, 60.0, -5.5), (-2.0, 78.0, -9.5),
-                     (16.0, 92.0, -6.0), (26.0, 110.0, 6.0), (14.0, 128.0, 16.0), (-12.0, 140.0, 17.0)], 6.5, 1,
-          ion=[(3.2, 16.0, -0.2), (1.0, 26.0, 1.2), (-3.0, 44.0, 3.4)])
-    riding_ring(at, 3.5, (R(64), R(16), R(-24)), 11, 2)
-    B.lamp((2.4, 9.5, 0.6), 300, pal("sesh", 13), radius=1.0)
-    # kelp lines streaming from the ring, as the speakers of the Sesh are drawn
-    g, g2 = B.lin(pal("sesh", 12)), B.lin(pal("sesh", 7))
-    for k, (dx, dz, length) in enumerate(((2.6, 2.1, 5.0), (3.3, 0.4, 6.0), (2.9, -1.5, 4.4), (1.2, -3.0, 5.2))):
-        pts = [(at[0] + dx, at[1], at[2] + dz)]
-        for i in range(1, 6):
-            pts.append((at[0] + dx + i * length * 0.16, at[1] + i * 0.5, at[2] + dz + 0.5 * math.sin(i * 1.7 + k) - i * 0.12))
-        soft_tube(pts, [0.07, 0.11, 0.1, 0.09, 0.07, 0.02], [(0.0, (g[0], g[1], g[2], 0.9)), (1.0, (g2[0], g2[1], g2[2], 0.25))], 1.1, 0.5,
-                  count=40, sides=8, name="kelp")
-    # the herd: comets on their rounds, each tail a loop, and the riders' rings with them
-    herd = (((-9.0, 40.0, 7.5), 0.8,
-             [(-4.0, 44.0, 9.5), (4.0, 50.0, 9.0), (11.0, 58.0, 5.0), (12.0, 68.0, -1.0), (5.0, 76.0, -5.0), (-6.0, 80.0, -4.0)], 5.0),
-            ((12.5, 46.0, -7.0), 0.9,
-             [(7.0, 50.0, -9.5), (-2.0, 56.0, -10.0), (-10.0, 64.0, -7.0), (-13.0, 74.0, -1.0), (-8.0, 84.0, 4.0), (2.0, 90.0, 5.0)], 5.0),
-            ((-3.2, 30.0, -6.2), 0.5, [(-7.0, 33.0, -5.6), (-11.5, 38.0, -3.0), (-12.5, 45.0, 0.5), (-9.0, 52.0, 3.0)], 4.0),
-            ((14.5, 70.0, 12.0), 1.1, [(8.0, 74.0, 15.0), (-2.0, 80.0, 15.5), (-12.0, 88.0, 12.0), (-17.0, 98.0, 5.0)], 5.0),
-            ((-17.0, 55.0, -9.5), 0.8, [(-21.0, 58.0, -6.0), (-22.0, 64.0, -1.0), (-19.0, 72.0, 3.0), (-13.0, 80.0, 5.0)], 4.5))
-    for k, (p, r, tail, wide) in enumerate(herd):
-        comet(p, r, tail, wide, k + 2, 0.9)
+    """Shepherd: no world. A comet, a lump of ice held in a Sesh riding-ring (three hoops, lamps
+    round the outer one), its coma and its two tails going off away from the green sun, which is to
+    the left; and beyond it the herd's other comets in their rings, their tails the same way."""
+    sun_dir = (-0.42, 1.0, 0.03)
+    sky(sun_dir, ("sesh", (2, 5, 8, 11, 14)), c("dust", 0), c("sesh", 1), c("sesh", 3), 21.0, scale=1.25, glow=1.0, wide=300.0,
+        stars=2.2, ebb=((1.0, 0.75, 0.7), 0.94, 0.07))
+    sun_of("shepherd", sun_dir)
+    world_of("shepherd", 9.0, -1.0)
+    # the herd: comets on their rounds beyond the near one, and the riders' rings with them
+    herd = (((-24.0, 150.0, 21.0), 1.5, 5.0), ((30.0, 170.0, -34.0), 1.7, 5.0), ((-40.0, 190.0, -30.0), 1.5, 4.5),
+            ((40.0, 220.0, 44.0), 1.8, 5.0), ((-2.0, 240.0, -52.0), 1.4, 4.0))
+    for k, (p, r, wide) in enumerate(herd):
+        x, y, z = p
+        comet(p, r, [(x + r * 5, y, z + r * 0.4), (x + r * 12, y, z + r * 1.5), (x + r * 22, y, z + r * 3.6)], wide, k + 2, 0.7)
         riding_ring(p, r * 3.0, (R(60 + k * 23), R(20 * k), R(k * 50)), 7, k + 5)
-    # riders: small bright skiffs strung along the near tail
-    skiff = B.glow("skiff", pal("sesh", 15), 9.0)
-    w = B.lin(pal("signal", 13))
-    for k, (p, way) in enumerate((((1.6, 14.5, 3.0), (1, 0, 0.3)), ((-0.6, 17.0, 4.3), (1, 0.2, 0.15)), ((-3.8, 20.0, 4.9), (1, 0, -0.1)),
-                                  ((-6.6, 25.0, 4.8), (0.9, 0, -0.4)), ((1.2, 10.5, -2.9), (-1, 0.2, 0.2)), ((-1.8, 12.0, -3.4), (-1, 0, 0.35)),
-                                  ((6.0, 11.0, 2.6), (0.6, 0, 0.8)))):
-        p, way = Vector(p), unit(way)
-        B.ball(tuple(p), 0.05, skiff, segs=8)
-        soft_tube([tuple(p), tuple(p - way * 0.5), tuple(p - way * 1.3)], [0.045, 0.03, 0.008],
-                  [(0.0, (w[0], w[1], w[2], 0.9)), (1.0, (w[0], w[1], w[2], 0.0))], 2.0, 0.6, count=12, sides=8, name="skiff_wake")
-    light_from(light_dir, 3.6, pal("sesh", 14), 0.03)
+    light_from((-0.9, -0.3, 0.1), 3.6, pal("sesh", 14), 0.03)
     light_from((0.6, -0.7, 0.3), 0.6, pal("ice", 10), 0.4)
     return done()
 
 
 def lowwater():
-    """Lowwater: nobody's. A world of cracked ice with its broken ring, the free ice drifting close,
-    and the Ebb over half the sky, the sun already going into it."""
-    sun_dir = (0.33, 1.0, 0.2)
-    light_dir = (0.85, 0.12, 0.42)
-    sky(sun_dir, ("ice", (2, 5, 8, 11, 14)), c("warden", 0), c("dust", 3), c("warden", 5), 27.0, scale=1.3, glow=0.75, stars=1.1,
-        ebb=((0.55, 0.8, 0.75), 0.74, 0.14))
-    sun_disc(sun_dir, pal("ice", 14), 0.026, 4.0)
-    centre, radius = (-6.4, 34.0, -5.6), 12.5
-    m, nt, bsdf, at = body_mat("lowwater_world", [(0.3, c("ice", 6)), (0.48, c("ice", 10)), (0.62, c("ice", 13)), (0.8, c("ice", 15))],
-                               0.2, 6.0, distort=0.4, bump=0.4, rough=0.45)
-    bent = warp(nt, at, 0.5, 3.0)
-    edges = node(nt, "ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"}, {"Vector": bent, "Scale": 0.3}).outputs["Distance"]
-    fine = node(nt, "ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"}, {"Vector": warp(nt, at, 1.4, 1.2), "Scale": 1.0}).outputs["Distance"]
-    rift = calc(nt, "MAXIMUM", calc(nt, "SUBTRACT", 1.0, step(nt, edges, 0.0, 0.045)),
-                calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", 1.0, step(nt, fine, 0.0, 0.03)),
-                     calc(nt, "MULTIPLY", step(nt, tex(nt, at, 0.3, 2.0), 0.4, 0.6), 0.6)))
-    base = bsdf.inputs["Base Color"].links[0].from_socket
-    nt.links.new(blend(nt, rift, base, c("warden", 4)), bsdf.inputs["Base Color"])
-    B.ball(centre, radius, m, rot=(R(20), R(10), 0), segs=160)
-    air(centre, radius * 1.018, pal("ice", 12), light_dir, 1.1, 3.5)
-    # the ring: ice in a thin band, tipped, broken into arcs
-    turn = Euler((R(76), R(18), 0)).to_matrix()
+    """Lowwater: nobody's. A world of cracked ice with its broken ring and five bergs of free ice,
+    nothing built; its small cold sun to the left, going into the Ebb, which is over half the sky;
+    shards of free ice near the eye."""
+    sun_dir = (-0.4, 1.0, 0.12)
+    sky(sun_dir, ("ice", (2, 5, 8, 11, 14)), c("warden", 1), c("ice", 2), c("ice", 4), 27.0, scale=1.3, glow=1.0, wide=320.0,
+        stars=2.4, ebb=((-0.75, 0.8, 0.3), 0.73, 0.1), murk=(c("steel", 0, 0.4), c("warden", 0), c("steel", 1)))
+    sun_of("lowwater", sun_dir)
+    world_of("lowwater", 6.0, -1.0)
     icem = ice_mat("lowwater_ice", 12, 6, 0.3)
     rnd = random.Random(23)
-    for k in range(800):
-        a = rnd.uniform(0, 2 * math.pi)
-        if math.sin(a * 3.0 + 0.6) < -0.55:
-            continue
-        r = radius * rnd.choice((1.5, 1.58, 1.66, 1.8, 1.86)) + rnd.uniform(-0.25, 0.25)
-        p = Vector(centre) + turn @ Vector((r * math.cos(a), r * math.sin(a), rnd.uniform(-0.08, 0.08)))
-        crystal(tuple(p), rnd.uniform(0.1, 0.4), icem, (rnd.uniform(0, 6), rnd.uniform(0, 6), 0), rnd.choice((4, 5)), k, 1.2)
-    # the free ice: five bergs near the eye, and their crumbs
-    for k, (p, size, rot) in enumerate((((4.2, 9.0, -1.3), 2.5, (0.5, -0.5, 0.3)), ((0.3, 14.0, 2.4), 1.5, (-0.4, 0.5, 1.0)),
-                                        ((8.3, 16.0, 2.6), 1.9, (0.2, 0.9, 2.0)), ((-3.6, 11.0, -3.0), 1.3, (1.9, 0.3, 0.4)),
-                                        ((2.2, 21.0, -3.6), 1.6, (-0.7, -0.4, 3.0)))):
+    for k, (p, size, rot) in enumerate((((-9.0, 20.0, -6.4), 2.2, (0.5, -0.5, 0.3)), ((11.4, 24.0, 6.6), 1.5, (-0.4, 0.5, 1.0)),
+                                        ((-12.5, 30.0, 7.6), 1.2, (0.2, 0.9, 2.0)))):
         crystal(p, size, icem, rot, 6 if k % 2 else 5, 50 + k, 1.25)
-        for j in range(9):
+        for j in range(7):
             q = Vector(p) + Vector((rnd.uniform(-1, 1), rnd.uniform(-0.6, 0.6), rnd.uniform(-1, 1))) * size * 1.5
             crystal(tuple(q), size * rnd.uniform(0.06, 0.2), icem, (rnd.uniform(0, 6), rnd.uniform(0, 6), 0), 4, 300 + k * 10 + j)
-    light_from(light_dir, 3.0, pal("ice", 13), 0.02)
-    light_from((-0.6, -0.6, -0.3), 0.3, pal("warden", 8), 0.5)
+    light_from((-0.9, -0.3, 0.2), 3.0, pal("ice", 13), 0.02)
+    light_from((0.6, -0.6, -0.3), 0.3, pal("warden", 8), 0.5)
     return done()
 
 

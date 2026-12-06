@@ -27,7 +27,8 @@ provenance check, which list every file in the game's directory.
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, `views.py`
 and `systems.py`) takes one name, several with commas, or `all`, and `--quick 2` for a fast look at half size; `icons.py`
 takes `--only name,name` (`stars`, `planets`). `pictures.py` takes the same names after its two directories, so one place
-of the system page is remade with `rooms.py -- system_slag tools/build` and `pictures.py tools/build . system_slag`.
+of the system page is remade with `system_bodies.py . tools/build slag` (its world and its sun, worked out large; every
+place but Harbour needs it first), `rooms.py -- system_slag tools/build` and `pictures.py tools/build . system_slag`.
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine room, and `chart_table.py`, the star chart's table) takes one name, several with commas, or
 Blender wants absolute paths for its script and its output. `rooms.py` (with `machines.py`, which builds the engine
 room, and `cockpit_art.py`, which builds the cockpit, the hornet's panel and the frame) takes one name, several with commas, or
@@ -138,17 +139,42 @@ sun's own ramp, and `pictures.py` keeps each picture to a few ramps (`SYSTEM_RAM
 The Ebb is in every sky as a cold, starless front, small where it is far off and tall where the place drowns soon.
 Harbour has a world and the ark, which lies at it: its picture has the world large behind her (why there is one,
 and what was chosen for it, is in `tools/bodies_pair.md`).
+
+Every picture shows the place from space as the tug comes to it: its world as the cockpit's window and the models
+have it now, its sun to the left of the world and far off, and what is built or flies there. Harbour's world is
+built in the scene, to the cockpit's picture of it, with the ark of `tools/ark.py` before it. The other six worlds
+and their suns are the cockpit's own: `tools/system_bodies.py` works each out with the sums of `bodies.py` and
+`suns.py` at a larger size (1200 and 384 pixels square, kept as colour with a cover, not put on the palette) and
+writes `tools/build/body_<place>.png` and `sun_<place>.png`, and the scene stands the two square to the eye
+(`world_of`, `sun_of` in `systems.py`). So a page's world has the ground, the lamps, the ring or the tails that the
+window's disc and the model have, lit from the left as they are.
+
+How large a world and a sun are drawn follows the game's numbers (`SCALE` in `systems.py`: a world's radius in
+Harbour's world's, and its sun's number), and Harbour's page sets the measure. It is not to scale. A world's radius
+on the page goes as its number to the power 0.25 (`WORLD_POWER`), so that the giant fills the frame and the comet
+is still seen; a sun's face goes as its number, and is small on every page, as Harbour's is.
+
+| Place | World, sun (numbers) | World's radius, sun's face on the page (pixels) |
+|---|---|---|
+| `harbour` | 1.0, 100 | 217, 9 |
+| `margin` | 0.3, 60 | 161, 6 |
+| `lectern` | 9.0, 90 | 376, 8 |
+| `anvil` | 1.0, 80 | 217, 7 |
+| `slag` | 0.7, 140 | 198, 13 |
+| `shepherd` | 0.02, 85 | 82 (the lump of the comet), 8 |
+| `lowwater` | 0.6, 50 | 191, 5 |
+
 The three peoples are told apart by what they build:
 
 | Place | What is seen |
 |---|---|
 | `harbour` | the world the ark lies at, large behind her bow and her ring: small, dry and bare, straw-pale plains and darker uplands under a thin gold rim of air, a long dry rift with two arms across its day side, its night to the right, nothing built on it; before it the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark.py` (the cockpit's world and the model `ark`): the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring with five of its twelve rim lamps, the sail furled on its mast under lashings, the four cold bells of her drive, the tug dock under her with its four lamps, a few windows lit; the *Marrow* coming in below, burning, her lamp on the hull |
-| `margin` | a Vellid copy house on the limb of a small pale moon: lantern towers (lit paper bulbs one on another, ribbed and capped) joined by covered walks, couriers overhead, and the Ebb tall in the sky behind |
-| `lectern` | the library-world, its night side ruled with the lamps of the stacks; a necklace of archive lanterns in orbit and one great lantern close by |
-| `anvil` | the Orrow's moon with a great hollow bitten out of it, the forge fire at the bottom, forge-faces round the gantries, fire in the cracks of the crust; a forge-face (a wedge of iron with slit eyes, a grated mouth and stacks for horns) smoking in front |
-| `slag` | the ore ground from low over it: heaps of slag still running, forge-faces on their shoulders with smoke leaning one way, the dull red sun between them, and the old ice in a sheet and in shards in front |
-| `shepherd` | no world: a comet held in a Sesh riding-ring (three hoops, tents and lamps round the outer), its tail going off in one long loop round the green sun, and the herd's other comets, rings and looped tails behind |
-| `lowwater` | a world of cracked ice with a broken ring, five bergs of free ice near the eye, nothing built, and the Ebb over half the sky with the sun going into it |
+| `margin` | the small pale moon, pocked with craters and dark seas, the lanterns of the Vellid copy houses strung along its night side (towers joined by lit walks); its small white sun with a four-pointed star of corona to the left; Vellid couriers coming and going before it, and the Ebb tall in the sky behind |
+| `lectern` | the library-world, a giant banded in lilac cloud that fills the frame, its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) standing off it at the upper left; its lilac sun with six petals of corona small at the lower left; couriers near the eye |
+| `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust; its forge-orange sun with ragged tongues of corona to the left; a forge-face (a wedge of iron with slit eyes, a grated mouth and stacks for horns) standing off the moon in front, smoking |
+| `slag` | the ore ground itself: a scorched world of iron-red and grey plates worked into pits, slag running in its seams (brightest on its night side), old ice at its upper left pole; its dull red sun, the largest of the seven, spotted, to the left; behind the world's far shadow three comets of the Sesh herd in their rings |
+| `shepherd` | no world: a comet, a lump of ice held in a Sesh riding-ring (three hoops, lamps round the outer one), its coma, a wide bending tail of dust and a thin straight one going off to the right, away from the green sun at the left; the herd's other comets in their rings beyond, their tails the same way |
+| `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice, nothing built; its small cold blue-white sun with a thin ring standing off it, to the left, going into the Ebb, which is over half the sky; shards of free ice near the eye |
 | `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 ## The worlds (`tools/bodies.py`, `pictures/bodies/<place>.png`)
