@@ -78,5 +78,7 @@
  "meeting_still_speed": 2,
  "meeting_approach_gain": 10,
  "meeting_approach_frames": 30,
- "meeting_max_frames": 900
+ "meeting_max_frames": 900,
+ "meeting_warn_frames": 150,
+ "meeting_engage_frames": 45
 }

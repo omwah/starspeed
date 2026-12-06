@@ -129,6 +129,13 @@ standing still (a ship creeping along between `meeting_still_speed` and the rise
 rule is rolled as if the ship had stood. A game that
 leaves `meeting_still_frames` at 0 has the fixed hold as above, and a `warrior` does nothing in it.
 
+A game whose meeting may be flown may also warn first: with the rule `meetings_warn_first` in `game.json` (see the
+[modding guide](../README.md)) the ship stays in the drive while the fleet is near, warned by the `warning` line of the
+species' `hails` entry (`passing` if it has none) and the klaxon, for `meeting_warn_frames`; it drops out into the
+meeting above only when the fleet engages (its attack rule, rolled as the warning begins, says it attacks: it engages
+`meeting_engage_frames` in, and in the meeting that follows standing still brings the attack with no second roll) or
+into the hail when the probe key is pressed. Otherwise the fleet is passed and the journey goes on.
+
 A game's species rules may also answer `after_fight(view, vars, species, level)`, run when a fight won against a species
 has been counted and before the species take stock; the originals' answer does nothing.
 

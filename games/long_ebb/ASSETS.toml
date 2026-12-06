@@ -1333,7 +1333,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "6ca1133bf52332b98adf0e08b897682db7b434fcb3120927be58d013f8dcc3ae"
+sha256 = "5098ab8d27d9c0fc22376198814fdb0cdefff353cb8695702c05dd30ab5a5de1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1708,7 +1708,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "a9669a437b850034fba6b8d96e56293646897d2bf0c99573d36b61d21cc4ac3a"
+sha256 = "ebe6ff49fdfa1f8eac958b30bcf2f29866f81b6f3fdf53f5e890b44690159e2b"
 licence = "MIT"
 
 [[file]]

@@ -123,6 +123,10 @@ struct fight_numbers {
     int meeting_approach_frames = 30; ///< ... within this many frames
     int meeting_max_frames = 0; ///< above 0: a meeting held this many frames with no approach and no
                                 ///< standing still has the fleet's attack rolled as if it had stood
+    /// In a game whose rules warn of a fleet first (`meetings_warn_first`): how long the warning
+    /// in the drive lasts, and the frame of it at which a fleet that attacks engages the ship.
+    int meeting_warn_frames = 150;
+    int meeting_engage_frames = 45;
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 

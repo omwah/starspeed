@@ -101,8 +101,13 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   hailed, the pack's `meeting_still_frames` above 0) is saved too, and the `resume` holds the journey (where it set out
   from, the leg it is at, the system it is bound for) and the meeting's state: the frames stood still, the frames left
   to an approach in progress (-1: none), whether the hold has been stood out, the speed and the throttle, and the
-  least speed an approach is measured from (the window of speeds starts over from it and the speed). A ship in the
-  drive is not saved at all, nor is the short moment a fleet that is not hailed passes the ship in.
+  least speed an approach is measured from (the window of speeds starts over from it and the speed), and `engaged` (1)
+  when the fleet dropped the ship out of a warning by engaging it. In a game with the rule `meetings_warn_first` the
+  warning of a fleet near, given while the ship stays in the drive, is saved too: the `resume` has `warning`, the
+  journey as a meeting's has it, `species` and `level`, `engage_at` (the frame of the warning the fleet engages at,
+  -1: never) and `run` (the frames of it already run), and a load is in the drive with the warning as far run. A save
+  with neither key (an older one) loads as before. A ship in the drive is not saved at all otherwise, nor is the short
+  moment a fleet that is not hailed passes the ship in.
 * `system_view` (the page of a system by itself: the one a probe brings up) is a checkpoint a game may name; it resumes
   as the page of the same system. `system_page` is the chart's page of a system, which a chart that shows the systems
   on a picture of its own does not have: a game with such a chart names `system_view` and not `system_page`. A page

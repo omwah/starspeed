@@ -63,6 +63,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         // also say the fleet that was near, or the meeting on a journey it was made in.)
         if (args.numbers.contains("meeting"))
             return resume_meeting(args);
+        if (args.numbers.contains("warning"))
+            return resume_warning(args);
         if (args.numbers.contains("approach") && args.numbers.contains("species") &&
             args.system != entt::null) {
             const int near_species = args.number("species", hooks::no_species);

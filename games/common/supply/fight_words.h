@@ -30,6 +30,9 @@ struct demand_lines {
 /// nothing is said).
 struct hail_lines {
     std::string closing, passing, approach;
+    /// What the cockpit says while the ship stays in the drive with the fleet near (a game with
+    /// `meetings_warn_first`); empty: `passing`.
+    std::string warning;
 };
 
 /// Content a game does not have is empty.

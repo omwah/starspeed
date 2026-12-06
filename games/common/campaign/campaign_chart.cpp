@@ -1174,7 +1174,7 @@ std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level) {
 // The ship is held in its cockpit by a fleet that may be hailed and the pilot may fly: a key hails
 // it (its conversation decides between a fight and flying on), the ship standing still has the
 // attack rolled by the fleet's rule, and a rise in speed approaches it.
-std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level) {
+std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool engaged) {
     const auto* const traits = data().traits(species);
     if (!traits)
         return nullptr;
@@ -1193,10 +1193,12 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level) {
         return hail_fleet(species, level, announce);
     };
     // The ship has stood still: the fleet's rule is rolled; a fleet that attacks opens its fight,
-    // any other lets the ship go on.
-    plan.on_still = [this, species, announce]() -> std::unique_ptr<ui::screen> {
-        return attack_rolled(species) ? announce() : fly_on();
+    // any other lets the ship go on. (A fleet that has engaged the ship already attacks: its rule
+    // was rolled as it engaged.)
+    plan.on_still = [this, species, announce, engaged]() -> std::unique_ptr<ui::screen> {
+        return engaged || attack_rolled(species) ? announce() : fly_on();
     };
+    plan.engaged = engaged;
     // The ship has approached: a fleet of warriors warns it off and fights; any other hails it and
     // asks what it is doing.
     plan.approach_line = lines.approach;
@@ -1209,15 +1211,13 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level) {
     return near;
 }
 
-// A meeting a saved game was made in: the journey is the one the ship was on (set out from where it
-// set out, as far as the leg it was met at), and the cockpit holds the ship as it held it.
-std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& args) {
-    const int species = args.number("species", no_meeting), level = args.number("level", 3);
+// The journey a saved game was made on (in a meeting or a warning): set out from where it set out,
+// as far as the leg the fleet was met at.
+bool campaign::resume_journey(const hooks::screen_args& args) {
     const int next = args.number("next", 0);
     const auto to = args.system;
-    if (!is_alien(species) || next < 1 || to == entt::null || !world_.valid(to) ||
-        !world_.all_of<star_system_info>(to))
-        return nullptr;
+    if (next < 1 || to == entt::null || !world_.valid(to) || !world_.all_of<star_system_info>(to))
+        return false;
     const auto& target = world_.get<star_system_info>(to);
     auto& journey = travelling().journey();
     journey = {};
@@ -1228,7 +1228,7 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
     journey.legs = travel_service().legs(system_distance(
         target.x - journey.start[0], target.y - journey.start[1], target.z - journey.start[2]));
     if (static_cast<std::size_t>(next) > journey.legs.size())
-        return nullptr;
+        return false;
     const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
     const int stages = static_cast<int>(journey.legs.size()) - 1;
     for (std::size_t i = 0; i < 3; ++i)
@@ -1243,7 +1243,18 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
     for (const auto p : world_.view<player_tag, location>())
         world_.get<location>(p).system = entt::null;
     end_the_visit();
-    auto held = flown_meeting(species, level);
+    return true;
+}
+
+// A meeting a saved game was made in: the journey is the one the ship was on, and the cockpit holds
+// the ship as it held it.
+std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& args) {
+    const int species = args.number("species", no_meeting), level = args.number("level", 3);
+    if (!is_alien(species) || !resume_journey(args))
+        return nullptr;
+    auto& journey = travelling().journey();
+    // (A save from before a meeting could follow a warning has no `engaged`: the meeting rolls.)
+    auto held = flown_meeting(species, level, args.number("engaged", 0) != 0);
     if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get())) {
         screens::combat_screen::meeting_state state;
         state.still = args.number("still", 0);
@@ -1257,6 +1268,61 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
         journey.active = false;
     }
     return held;
+}
+
+// The ship stays in the drive with the fleet near: the cockpit of the rush, warned. A fleet that
+// engages drops the ship out into the meeting with it (engaged: standing still is no escape), the
+// probe drops it out into the hail, and a warning that runs out leaves the fleet behind (it is not
+// beaten: a later leg may meet it again by the encounters' rule) and the journey goes on.
+std::unique_ptr<ui::screen> campaign::warning_in_drive(int species, int level, int engage_at,
+                                                       int run) {
+    const auto* const traits = data().traits(species);
+    if (!traits)
+        return nullptr;
+    const auto words = content_->fight().hails.find(traits->name);
+    const auto none = supply::hail_lines{};
+    const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+    travelling().drive_frames() = std::max(1, data().fight_numbers.meeting_warn_frames);
+    travelling().drive_next() = std::make_shared<std::unique_ptr<ui::screen>>();
+    auto warned = make_cockpit(entt::null);
+    travelling().drive_frames() = 0;
+    travelling().drive_next().reset();
+    auto* const cockpit = dynamic_cast<screens::combat_screen*>(warned.get());
+    if (!cockpit || !cockpit->driving())
+        return nullptr;
+    const auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
+        return attack_screen(species, level);
+    };
+    screens::combat_screen::warning_plan plan;
+    plan.on_probe = [this, species, level, announce] {
+        return hail_fleet(species, level, announce);
+    };
+    plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {
+        if (auto held = flown_meeting(species, level, true))
+            return held;
+        return attack_screen(species, level);
+    };
+    plan.on_passed = [this] { return fly_on(); };
+    plan.engage_at = engage_at;
+    plan.species = species;
+    plan.level = level;
+    cockpit->warn(lines.warning.empty() ? lines.passing : lines.warning, std::move(plan));
+    if (run > 0)
+        cockpit->restore_warning({run, engage_at, species, level});
+    return warned;
+}
+
+// A warning a saved game was made in: the journey is the one the ship was on, and the ship is in
+// the drive with the fleet near, the warning as far run as it was.
+std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& args) {
+    const int species = args.number("species", no_meeting), level = args.number("level", 3);
+    if (!is_alien(species) || !resume_journey(args))
+        return nullptr;
+    auto warned =
+        warning_in_drive(species, level, args.number("engage_at", -1), args.number("run", 0));
+    if (!warned)
+        travelling().journey().active = false;
+    return warned;
 }
 
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
@@ -1392,6 +1458,19 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto* const traits = data().traits(species);
             return traits && traits->hailable && data().fight_numbers.meeting_still_frames > 0;
         }();
+        // In a game whose rules warn first the ship stays in the drive while the fleet is near:
+        // the fleet's rule is rolled now, and a fleet that attacks engages the ship partway
+        // through the warning (see `warning_in_drive`).
+        if (flown_meeting_wanted && data().rules.meetings_warn_first) {
+            const int engage_at = roll_attack() ? data().fight_numbers.meeting_engage_frames : -1;
+            if (auto warned = warning_in_drive(species, level, engage_at))
+                return warned;
+            if (engage_at < 0)
+                continue; // (no cockpit to warn in: a fleet that does not engage is passed)
+            if (auto held = flown_meeting(species, level, true))
+                return held;
+            return attack_screen(species, level);
+        }
         const bool attacks = flown_meeting_wanted ? false : roll_attack();
         auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
             return attack_screen(species, level);

@@ -46,6 +46,11 @@ struct rule_options {
         false; ///< a fleet beaten at a system stays gone until the ship's next arrival
     bool journeys_must_be_paid = false; ///< the chart shows, and the drive asks, the fuel of every
                                         ///< leg together: a journey the tank cannot pay is refused
+    /// A fleet met on a journey (of a species that may be hailed, in a game whose meeting may be
+    /// flown) does not take the ship out of the drive: a warning is given while the ship flies on
+    /// (`fight_numbers::meeting_warn_frames`), and the ship drops out only when the fleet engages
+    /// or the probe is fired.
+    bool meetings_warn_first = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

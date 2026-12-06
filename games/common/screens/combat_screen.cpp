@@ -613,6 +613,7 @@ std::optional<combat_screen::meeting_state> combat_screen::meeting_now() const {
     now.least = meeting_speeds_.empty()
                     ? now.speed
                     : *std::min_element(meeting_speeds_.begin(), meeting_speeds_.end());
+    now.engaged = meeting_plan_.engaged;
     return now;
 }
 

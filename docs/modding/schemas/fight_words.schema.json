@@ -125,6 +125,10 @@
           },
           "approach": {
             "type": "string"
+          },
+          "warning": {
+            "description": "What the cockpit says while the ship stays in the drive with the fleet near, in a game with the rule meetings_warn_first. `passing` if absent.",
+            "type": "string"
           }
         },
         "additionalProperties": false

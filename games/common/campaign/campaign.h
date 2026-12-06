@@ -629,10 +629,25 @@ private:
     std::unique_ptr<ui::screen> attack_screen(int species, int level);
     /// The cockpit that holds the ship while a fleet that may be hailed is met on a journey in a
     /// game whose meeting may be flown (see `combat_screen::meet`); null if there is none.
-    std::unique_ptr<ui::screen> flown_meeting(int species, int level);
+    /// With `engaged` the fleet has engaged the ship already (a warning in the drive ended in it):
+    /// a ship that stands still is attacked, with no roll.
+    std::unique_ptr<ui::screen> flown_meeting(int species, int level, bool engaged = false);
+    /// In a game with `meetings_warn_first`: the cockpit that keeps the ship in the drive while a
+    /// fleet of `species` is near (see `combat_screen::warn`), the warning `run` frames in. A fleet
+    /// that engages (`engage_at` above -1) drops the ship out at that frame into the meeting, the
+    /// probe key drops it out into the hail, and otherwise the journey goes on. Null if there is
+    /// no cockpit to warn in.
+    std::unique_ptr<ui::screen> warning_in_drive(int species, int level, int engage_at,
+                                                 int run = 0);
+    /// Puts the journey a save made on one was on, as `args` say (where it set out, how many legs
+    /// were flown, where it was bound); false if they do not name one of this world.
+    bool resume_journey(const hooks::screen_args& args);
     /// The meeting a saved game was made in, as `args` (see `save_site_for`) say: the journey is
     /// put as it was, and the cockpit holds the ship as it did.
     std::unique_ptr<ui::screen> resume_meeting(const hooks::screen_args& args);
+    /// The warning in the drive a saved game was made in, as `args` say: the journey as it was,
+    /// and the warning as far run.
+    std::unique_ptr<ui::screen> resume_warning(const hooks::screen_args& args);
     /// What a save made in a cockpit resumes with, if it is made in a meeting or near a fleet that
     /// has not turned on the ship: the fleet, and the meeting's state (empty for neither).
     hooks::screen_args cockpit_resume(const screens::combat_screen& cockpit, int species, int level,

@@ -166,7 +166,9 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"meeting_still_speed", 0},
                                                                  {"meeting_approach_gain", 0},
                                                                  {"meeting_approach_frames", 30},
-                                                                 {"meeting_max_frames", 0}};
+                                                                 {"meeting_max_frames", 0},
+                                                                 {"meeting_warn_frames", 150},
+                                                                 {"meeting_engage_frames", 45}};
     const fight_numbers numbers;
     const auto fields = combat::fight_number_fields();
     ASSERT_EQ(fields.size(), original.size());
@@ -184,6 +186,8 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
         const auto data = common::shipped_game_data(module);
         ASSERT_TRUE(data) << data.error().message;
         EXPECT_EQ(data->fight_numbers, numbers) << module;
+        // (Nor do they warn of a fleet first: a fleet met on a journey is met at once.)
+        EXPECT_FALSE(data->rules.meetings_warn_first) << module;
     }
     // Every member is a field: nothing is left out of the table, and none is listed twice.
     for (std::size_t i = 0; i < fields.size(); ++i)

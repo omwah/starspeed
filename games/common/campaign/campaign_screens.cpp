@@ -779,7 +779,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             return std::unique_ptr<ui::screen>();
         // (A save made in a meeting, or near a fleet that has not turned on the ship, has it again
         // as it was.)
-        if (saving && data().saving.declared && !empty) {
+        // (So does one made in a warning in the drive, though its cockpit has nothing near.)
+        if (saving && data().saving.declared && (!empty || self.warning())) {
             auto at = cockpit_resume(self, species, level, approach, system);
             if (!at.numbers.empty()) {
                 resume_point site{"cockpit", std::move(at)};
@@ -1427,6 +1428,26 @@ hooks::screen_args campaign::cockpit_resume(const screens::combat_screen& cockpi
                       {"speed", meeting->speed},
                       {"throttle", meeting->throttle},
                       {"least", meeting->least}};
+        if (meeting->engaged)
+            at.numbers["engaged"] = 1;
+        return at;
+    }
+    if (const auto warned = cockpit.warning_now()) {
+        // (A warning in the drive: the cockpit is the empty one of the rush, and the warning says
+        // who is near.)
+        const auto& journey = travelling().journey();
+        if (!journey.active || journey.to == entt::null || !is_alien(warned->species))
+            return {};
+        at.system = journey.to;
+        at.numbers = {{"warning", 1},
+                      {"species", warned->species},
+                      {"level", warned->level},
+                      {"next", static_cast<int>(journey.next)},
+                      {"start_x", journey.start[0]},
+                      {"start_y", journey.start[1]},
+                      {"start_z", journey.start[2]},
+                      {"engage_at", warned->engage_at},
+                      {"run", warned->frames}};
         return at;
     }
     if (approach && system != entt::null && world_.valid(system) && is_alien(species)) {

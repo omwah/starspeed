@@ -485,6 +485,18 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 100000
+    },
+    "meeting_warn_frames": {
+      "description": "In a game with the rule meetings_warn_first: how long the warning of a fleet near lasts while the ship stays in the drive, in frames (15 to the second); a fleet that does not engage in it is passed and the journey goes on (original games: 150, unused).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "meeting_engage_frames": {
+      "description": "In a game with the rule meetings_warn_first: the frame of the warning at which a fleet whose attack rule says it attacks engages the ship and drops it out of the drive into the meeting (original games: 45, unused). At or past meeting_warn_frames such a fleet engages as the warning ends.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
     }
   },
   "additionalProperties": false
