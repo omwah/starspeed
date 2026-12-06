@@ -384,7 +384,9 @@ bool combat_screen::save_refused() const {
 }
 
 bool combat_screen::underway() const {
-    return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 || drive_left_ > 0;
+    // (A warning in the drive is not: it may be saved at, as a meeting may.)
+    return !drive_hits_.empty() || passing_ != 0 || coming_in_ != 0 ||
+           (drive_left_ > 0 && !warning_);
 }
 
 /// A craft is flown or a probe is out (the sim's own count, which only some games keep, and the
@@ -553,7 +555,9 @@ void combat_screen::hum_the_drive(screen_context& ctx) {
         return;
     // At the start of the rush the whole of the spin-up is heard; a hum begun later (a game loaded
     // in the rush, the sound switched on in it, a voice lost) is the steady note.
-    const bool from_start = !drive_hum_begun_ && drive_left_ == assets_.drive_frames;
+    // (A warning goes on from a rush that spun the drive up: its note is the steady one.)
+    const bool from_start =
+        !drive_hum_begun_ && !drive_goes_on_ && drive_left_ == assets_.drive_frames;
     if (!from_start && !ctx.has_cue(cues::drive_loop))
         return;
     drive_voice_ = ctx.start_voice(from_start ? cues::drive_run : cues::drive_loop);
@@ -732,6 +736,131 @@ screen_action combat_screen::meeting_step(screen_context& ctx) {
     if (*next)
         if (auto screen = (*next)())
             return screen_action::replace(std::move(screen));
+    return screen_action::pop();
+}
+
+void combat_screen::warn(std::string line, warning_plan plan) {
+    if (drive_left_ <= 0)
+        return; // (a warning is given in the drive only)
+    warning_ = true;
+    warning_plan_ = std::move(plan);
+    warning_line_ = std::move(line);
+    warning_frames_ = 0;
+    drive_goes_on_ = true; // (the rush before spun the drive up: its steady note goes on)
+    banner_ = warning_line_;
+    banner_clock_ = banner_seconds * 15;
+    // (At the drive's full speed from the first frame: the ship is still on its way.)
+    sim_->set_speed(0, coming_in_speed);
+    throttle_.target = coming_in_speed;
+}
+
+std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
+    if (!warning_)
+        return std::nullopt;
+    return warning_state{warning_frames_, warning_plan_.engage_at, warning_plan_.species,
+                         warning_plan_.level};
+}
+
+void combat_screen::restore_warning(const warning_state& state) {
+    if (!warning_)
+        return;
+    warning_frames_ = std::clamp(state.frames, 0, std::max(0, assets_.drive_frames - 1));
+    drive_left_ = assets_.drive_frames - warning_frames_;
+}
+
+void combat_screen::stop_klaxon(screen_context& ctx) {
+    // (A short fade, as the drive's hum has.)
+    constexpr double fade_seconds = 0.03;
+    if (klaxon_voice_ != 0)
+        ctx.stop_voice(klaxon_voice_, fade_seconds);
+    klaxon_voice_ = 0;
+}
+
+// A step of a warning in the drive: the save, load and pause keys answer as in a meeting, the
+// klaxon sounds on its beat, the stars rush on at the drive's speed, and the probe key, the fleet
+// engaging or the warning's end leads on.
+screen_action combat_screen::warning_step(screen_context& ctx) {
+    const auto asked = controls_->orders(ctx.input, situation());
+    const auto chosen = std::exchange(chosen_, assets::pause_request::choice::none);
+    if (chosen == assets::pause_request::choice::leave) {
+        stop_klaxon(ctx);
+        palette_.restore(ctx.renderer);
+        return screen_action::pop();
+    }
+    if (*loaded_) {
+        // A game was loaded from the dialog over this cockpit: it takes this one's place.
+        stop_klaxon(ctx);
+        palette_.restore(ctx.renderer);
+        return screen_action::replace(std::move(*loaded_));
+    }
+    // (A warning is a place to save: the ship is held in the drive where it is.)
+    const bool saving = asked.save_game || chosen == assets::pause_request::choice::save;
+    if (assets_.on_file_dialog &&
+        (saving || asked.load_game || chosen == assets::pause_request::choice::load)) {
+        if (auto dialog = assets_.on_file_dialog(saving, loaded_, *this)) {
+            stop_klaxon(ctx);
+            return open_over(std::move(dialog));
+        }
+        if (saving && !assets_.not_saved_here.empty()) {
+            banner_ = assets_.not_saved_here;
+            banner_clock_ = banner_seconds * 15;
+        }
+    }
+    if (asked.pause && assets_.on_pause) {
+        paused_ = std::make_shared<assets::pause_request>();
+        if (auto menu = assets_.on_pause(paused_, practice_, false)) {
+            stop_klaxon(ctx);
+            palette_.restore(ctx.renderer);
+            ctx.play(cues::stop);
+            return open_over(std::move(menu));
+        }
+        paused_.reset();
+    }
+    // (A turn or a change of the throttle asked for is not made in the drive, and is forgotten.)
+    (void)controls_->fly(ctx.input, situation());
+    (void)controls_->take_turn(situation());
+    const int before = frames_;
+    if (warning_frames_ % klaxon_frames == 0 && ctx.has_cue(cues::klaxon)) {
+        stop_klaxon(ctx);
+        klaxon_voice_ = ctx.start_voice(cues::klaxon);
+    }
+    throttle_.target = coming_in_speed;
+    if (sim_->wide() && sim_->wide()->world_ref().numbers().thrust_accel > 0)
+        sim_->set_top_speed(0, std::max<std::int32_t>(sim_->at(0).top_speed, throttle_.target));
+    sim_->set_speed(0, throttle_.target);
+    run_clock(ctx);
+    const int ran = frames_ - before;
+    drive_left_ -= ran;
+    warning_frames_ += ran;
+    // (The line stays up while the warning lasts, unless another has been put over it.)
+    if (banner_ == warning_line_ || banner_clock_ == 0) {
+        banner_ = warning_line_;
+        banner_clock_ = banner_seconds * 15;
+    }
+    next_fn* next = nullptr;
+    if (asked.probe)
+        next = &warning_plan_.on_probe;
+    else if (warning_plan_.engage_at >= 0 && warning_frames_ >= warning_plan_.engage_at)
+        next = &warning_plan_.on_engage;
+    else if (drive_left_ <= 0)
+        next = &warning_plan_.on_passed;
+    if (!next)
+        return screen_action::none();
+    warning_ = false;
+    stop_klaxon(ctx);
+    palette_.restore(ctx.renderer);
+    if (*next)
+        if (auto screen = (*next)()) {
+            // (Passed: the journey goes on from the rush, its stars still streaming into what
+            // follows, which plays the fall, or into another warning.)
+            if (next == &warning_plan_.on_passed)
+                if (auto* there = dynamic_cast<combat_screen*>(screen.get());
+                    there && (there->coming_in() || there->warning())) {
+                    there->stars_ = stars_;
+                    drive_hands_on_ = true;
+                }
+            return screen_action::replace(std::move(screen));
+        }
     return screen_action::pop();
 }
 
@@ -1528,6 +1657,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         refuse_save_underway(ctx);
     if (!drive_hits_.empty())
         return drive_hit_step(ctx);
+    if (warning_)
+        return warning_step(ctx);
     if (meeting_)
         return meeting_step(ctx);
     if (passing_ > 0) {
@@ -1567,9 +1698,10 @@ screen_action combat_screen::step(screen_context& ctx) {
             palette_.restore(ctx.renderer);
             if (assets_.after_drive)
                 if (auto next = assets_.after_drive()) {
-                    // The way in goes on from the rush: the same stars, still streaming.
+                    // The way in goes on from the rush: the same stars, still streaming. (So
+                    // does a warning of a fleet near, given as the ship stays in the drive.)
                     if (auto* there = dynamic_cast<combat_screen*>(next.get());
-                        there && there->coming_in()) {
+                        there && (there->coming_in() || there->warning())) {
                         there->stars_ = stars_;
                         drive_hands_on_ = true; // (the way in plays the fall)
                     }

@@ -36,6 +36,9 @@ inline constexpr name drive_loop = "effect.drive.loop"; ///< the steady note alo
 inline constexpr name drive_spin_down =
     "effect.drive.spin_down"; ///< the fall, once, as the drive ends
 inline constexpr name pass_by = "effect.cockpit.pass_by";
+/// The alarm of a fleet near while the ship stays in the drive: sounded again and again while the
+/// warning lasts, and stopped as it ends (a game may have no such cue).
+inline constexpr name klaxon = "effect.cockpit.klaxon";
 inline constexpr name passage_gone_by = "control.passage.gone_by";
 inline constexpr name gun_ready = "effect.cockpit.gun_ready";
 inline constexpr name pod_rush = "effect.pod.rush";

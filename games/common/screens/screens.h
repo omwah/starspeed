@@ -1061,6 +1061,9 @@ public:
         /// Put up when the ship approaches; the screen it leads to follows after `approach_frames`.
         /// With none the approach leads there at once.
         std::string approach_line;
+        /// The fleet engaged the ship before the meeting (a warning in the drive that ended in
+        /// it): kept with the meeting's state, for a save. The game decides what it changes.
+        bool engaged = false;
     };
     /// Makes this cockpit a meeting with a fleet on a journey in which the ship may be flown (only
     /// its throttle: the stars show the speed). The ship stands still; `line` is up while it waits.
@@ -1079,11 +1082,43 @@ public:
         int still = 0, approach_left = -1;
         bool stood = false;
         int speed = 0, throttle = 0, least = 0;
+        bool engaged = false; ///< the plan's `engaged`
     };
     /// The meeting's state, or none where no meeting is on.
     std::optional<meeting_state> meeting_now() const;
     /// Puts a meeting (`meet` has been called) where a saved game had it.
     void restore_meeting(const meeting_state& state);
+    /// What a warning of a fleet near, given in the drive, leads to (see `warn`).
+    struct warning_plan {
+        next_fn on_probe;  ///< the probe key: the ship drops out of the drive and hails the fleet
+        next_fn on_engage; ///< the fleet engages: the ship drops out of the drive into the meeting
+        next_fn on_passed; ///< the warning has run its time: the journey goes on
+        /// The frame of the warning the fleet engages at (-1: it does not, and is passed).
+        int engage_at = -1;
+        /// Who is near (the species and the level of its fleet), kept for a save.
+        int species = 0, level = 0;
+    };
+    /// Makes this cockpit, which must be in the drive (`assets::drive_frames` above 0), a warning
+    /// that a fleet is near: the ship stays in the drive and the stars rush on for the drive's
+    /// frames, `line` stays up and the klaxon (`cues::klaxon`, if the game has it) sounds every
+    /// `klaxon_frames` while the warning lasts. The probe key leads to `on_probe`, the frame
+    /// `engage_at` to `on_engage`, and the end of the drive's frames to `on_passed`; the klaxon
+    /// stops with any of them. The drive's hum goes on as the steady note (the rush before it
+    /// spun it up). The warning may be saved at, and paused.
+    void warn(std::string line, warning_plan plan);
+    /// A warning is on (`warn`).
+    bool warning() const { return warning_; }
+    /// How far a warning has run, which a saved game keeps, with who is near and when they engage.
+    struct warning_state {
+        int frames = 0; ///< frames of the warning run
+        int engage_at = -1, species = 0, level = 0;
+    };
+    /// The warning's state, or none where no warning is on.
+    std::optional<warning_state> warning_now() const;
+    /// Puts a warning (`warn` has been called) where a saved game had it: as far run.
+    void restore_warning(const warning_state& state);
+    /// How often the klaxon of a warning sounds: once a second.
+    static constexpr int klaxon_frames = 15;
     /// How long a line of an approach is up before what it leads to follows: two seconds.
     static constexpr int approach_frames = 30;
     static constexpr int hail_frames = 150; ///< ten seconds
@@ -1334,6 +1369,17 @@ private:
     bool meeting_stood_ = false;      ///< the ship has stood still for the hold
     void watch_meeting(int speed);
     screen_action meeting_step(screen_context& ctx);
+    /// A warning in the drive (see `warn`): its plan and line, the frames it has run, the
+    /// klaxon's voice (0: none), and whether the drive's hum goes on from a rush before it.
+    bool warning_ = false;
+    warning_plan warning_plan_;
+    std::string warning_line_;
+    int warning_frames_ = 0;
+    audio::voice_id klaxon_voice_ = 0;
+    bool drive_goes_on_ = false;
+    screen_action warning_step(screen_context& ctx);
+    /// The klaxon falls silent (a short fade).
+    void stop_klaxon(screen_context& ctx);
     next_fn passed_key_, passed_by_;
     /// Puts what is flown at the middle of space, level and standing.
     void go_to_origin();
