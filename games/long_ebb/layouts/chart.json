@@ -91,6 +91,19 @@
   "dim": {
    "picture": "chart_table_dim",
    "reach": 96
+  },
+  "dial": {
+   "x": 1556,
+   "y": 744,
+   "sheet": "chart_dial",
+   "frame": [
+    160,
+    160
+   ],
+   "frames": 41,
+   "columns": 8,
+   "source": "ebb_days",
+   "full": 40
   }
  }
 }

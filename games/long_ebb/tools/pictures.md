@@ -19,6 +19,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
+    python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -87,6 +88,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
+| `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
@@ -146,6 +148,33 @@ chart writes in (200 the lines, 203, 205 and 224 the names and marks, 220 the re
 
 A painted picture of the same name and size may replace it (indexed, the game's palette, colour 0 clear), if it keeps
 an edge at the rows the cuts fall on: row 836 - (836 x percent / 100) for each percent.
+
+## The chart's dial (`tools/chart_dial.py`)
+
+The navigator's dial under the fuel on the star chart shows the day of the run: the layout's `map.dial`
+(`layouts/chart.json`, written by `layouts.py` from the numbers in `chart_dial.py`) lays the needle frame of the day
+over the chart's picture, at `[1556, 744]`, in a box of 160 x 160 about the dial's hub at `[1636, 824]`. Two parts:
+
+- `pictures/chart_dial.png` (1280 x 960, eight frames across and six down): the needle of day 0 to 40 in its frames,
+  frame n for day n, each the box's size, the needle alone on clear (colour 0). Day 0 is straight up and day 40 is
+  354 degrees round, where the cockpit's Ebb clock puts its last frame, so the first and the last day are told apart.
+  The needle is pale gold with a black line, a hub and one flank in the cabin lamp's light, as the cockpit clock's.
+- the dial's face, painted into `pictures/chart_table.png` over the Blender render, which has a plain brass-ringed dial
+  with its needle fixed at one place: a pale face in a dark rim, a tick for every day with a longer one every fifth and
+  the longest every tenth, the numbers 0, 10, 20, 30 and 40, a red zone behind the ticks of the last ten days, and no
+  hub (the needle frames have it). `chart_table.picture` calls `chart_dial.paint_face` when it makes the picture, and
+  `python3 tools/chart_dial.py .` does the same to the picture that is there (so the table need not be rendered
+  again); painting every pixel of the glass makes it the same whenever it is run.
+
+The needle sheet and the face use no entry of the engine's animated runs and none the chart writes in (200, 203, 205,
+224, 171, 220, 89, 28): a drawing that came out in one of them is put on the nearest other.
+
+**Hook for the dial's look (Fable's later face and needle):** this is a stand-in. A painted face replaces the
+function `face` of `chart_dial.py` (a 160 x 160 array of entries, 0 outside the glass; it is set over the radius
+`RIM_R` about the hub) and a painted needle replaces `needle(degrees)`; nothing else need change as long as the
+sheet keeps its 41 frames of 160 x 160 eight to a row, frame n the needle on day n, and the face keeps its ticks at
+`angle_of(day)` (day x 354 / 40 degrees clockwise from straight up) so that the needle points at what it reads. A
+dial of another size or place is `ORIGIN`, `CENTRE` and `FRAME` in the script (`layouts.py` follows).
 
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 

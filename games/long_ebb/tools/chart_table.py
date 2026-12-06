@@ -11,7 +11,9 @@ The map is drawn from the game's own files: the seven systems where the chart's 
 home twice, a colony once, an empty place with a broken ring); dust across the cluster, a grid of ten
 units with every fifth line marked, range rings about the home system, the lines of the constellation
 inked by hand, a compass and a scale. The game writes the systems' names, its marks, the heading, the
-bar, the fuel and the help over it, so the wells for those are left plain. Everything is made from
+bar, the fuel and the help over it, so the wells for those are left plain. The navigator's dial under the fuel
+is rendered with a needle fixed at one place; `picture` paints a clean face over it (chart_dial.py), and the
+game lays the needle of the day over that. Everything is made from
 numbers here; the same run gives the same picture.
 """
 import json
@@ -477,6 +479,7 @@ def picture(src, game):
     from PIL import Image, ImageDraw
     from scipy.ndimage import gaussian_filter
 
+    import chart_dial
     import font
     import quantise as Q
 
@@ -494,6 +497,7 @@ def picture(src, game):
     for wx, wy, ww, wh in C["fuel"]:
         idx[wy:wy + wh, wx:wx + ww] = black
     _legend(idx, P, game, np, font, Image, ImageDraw)
+    chart_dial.paint_face(idx)   # (the navigator's dial's face, clean: the day's needle is chart_dial.png's)
     Q.write_indexed(os.path.join(game, "pictures", "chart_table.png"), idx, P, clear=False)
     dim_picture(idx, P, game)
 

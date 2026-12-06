@@ -48,7 +48,7 @@ def entries():
                     503 + 29 * at))
     out.append(("pictures/suns/suns.cuts.json", "tools/suns.py", "python3 tools/suns.py .", SUN_INPUTS, None))
     out.append(("pictures/chart_table.png", "tools/pictures.py", ROOMS,
-                ROOM_INPUTS + ["tools/chart_table.py", "tools/font.py", "tools/strokes/base.json",
+                ROOM_INPUTS + ["tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
                                "clusters/1.json", "content/screen_words.json"], sum(b"chart_table")))
     # the same map with every star dim, drawn again by the same code (the chart draws a square of it over a drowned system)
@@ -76,6 +76,9 @@ def entries():
     # the Ebb over the star chart: drawn, not rendered, so no seed
     out.append(("pictures/chart_tide.png", "tools/tide_art.py", "python3 tools/tide_art.py .",
                 ["tools/places.py", "tools/quantise.py", "tools/palette.json"], None))
+    # the day's needle for the chart's dial (the face is painted into chart_table.png by the same script)
+    out.append(("pictures/chart_dial.png", "tools/chart_dial.py", "python3 tools/chart_dial.py .",
+                ["tools/compass.py", "tools/quantise.py", "tools/palette.json"], None))
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         for n in (terrain, speaker):
             for ext in ("png", "json"):

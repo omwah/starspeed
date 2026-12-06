@@ -134,14 +134,16 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// the cabin's windows: only those four lamps differ; and again when the letters' edges were
 /// shaded: only the words differ; and again when the clock's and the thrusters' faces were
 /// drawn: only those two dials differ; and again when the four window lamps were made round,
-/// of dark amber glass: only those four lamps differ).
+/// of dark amber glass: only those four lamps differ; the chart's hash was taken again when the
+/// navigator's dial under its fuel was given a clean face and the needle of the day: only that
+/// dial differs).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
     ASSERT_TRUE(game.begin());
     ASSERT_EQ(game.walk->screen_name(), "chart");
     game.walk->run_ticks(30);
-    EXPECT_EQ(game.walk->picture_hash(), 8459888340137262380ULL) << "the chart";
+    EXPECT_EQ(game.walk->picture_hash(), 6721260713429788358ULL) << "the chart";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
@@ -461,6 +463,84 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     set_day(game, 0);
     game.walk->run_ticks(3);
     EXPECT_EQ(game.walk->picture_hash(), before) << "day zero is as it was";
+}
+
+TEST(long_ebb_tide,
+     the_charts_dial_shows_the_day_as_its_needle_frame_and_changes_nothing_round_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = json_of("layouts/chart.json");
+    const auto& dial = layout.at("map").at("dial");
+    const int left = dial.at("x").get<int>(), top = dial.at("y").get<int>();
+    const int width = dial.at("frame").at(0).get<int>(), height = dial.at("frame").at(1).get<int>();
+    const int columns = dial.at("columns").get<int>();
+    ASSERT_EQ(dial.at("source"), "ebb_days");
+    ASSERT_EQ(dial.at("full").get<int>(), 40);
+    ASSERT_EQ(dial.at("frames").get<int>(), 41);
+    const auto& view = layout.at("view");
+    const int view_left = view.at("x").get<int>(), view_top = view.at("y").get<int>();
+    const int view_right = view_left + view.at("width").get<int>();
+    const int view_bottom = view_top + view.at("height").get<int>();
+    const auto bytes = text_of("pictures/" + dial.at("sheet").get<std::string>() + ".png");
+    const auto sheet =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(sheet);
+    ASSERT_EQ(sheet->format, content::pixel_format::indexed8);
+    ASSERT_TRUE(sheet->pal);
+    play game("starspeed_long_ebb_tide_dial");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    std::map<int, content::image> shots;
+    for (const int day : {0, 20, 40}) {
+        set_day(game, day);
+        game.walk->run_ticks(3);
+        shots[day] = game.walk->picture();
+        keep(shots[day], "tide_chart_dial_day_" + std::to_string(day));
+    }
+    for (const int day : {10, 30}) { // (only for looking at)
+        set_day(game, day);
+        game.walk->run_ticks(3);
+        keep(game.walk->picture(), "tide_chart_dial_day_" + std::to_string(day));
+    }
+    const auto inside = [&](int x, int y) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    };
+    const auto in_view = [&](int x, int y) {
+        return x >= view_left && x < view_right && y >= view_top && y < view_bottom;
+    };
+    const auto differing = [&](int a, int b, bool within) {
+        int count = 0;
+        for (int y = 0; y < shots[a].height; ++y)
+            for (int x = 0; x < shots[a].width; ++x)
+                if (inside(x, y) == within && (within || !in_view(x, y)) &&
+                    colour_at(shots[a], x, y) != colour_at(shots[b], x, y))
+                    ++count;
+        return count;
+    };
+    // The needle moves with the day: every pair of days differs in the dial's box, and nothing
+    // differs outside it (but in the view, where the tide and the marks are).
+    for (const auto [a, b] : {std::pair{0, 20}, std::pair{20, 40}, std::pair{0, 40}}) {
+        EXPECT_GT(differing(a, b, true), 150) << "days " << a << " and " << b;
+        EXPECT_EQ(differing(a, b, false), 0) << "days " << a << " and " << b;
+    }
+    // Each shot has the sheet's frame for its day wherever that frame is not clear.
+    for (const auto& [day, shot] : shots) {
+        const int column = day % columns, row = day / columns;
+        int needle = 0, wrong = 0;
+        for (int j = 0; j < height; ++j)
+            for (int i = 0; i < width; ++i) {
+                const auto entry = sheet->pixels[static_cast<std::size_t>(row * height + j) *
+                                                     static_cast<std::size_t>(sheet->width) +
+                                                 static_cast<std::size_t>(column * width + i)];
+                if (entry == 0)
+                    continue;
+                ++needle;
+                const auto& e = sheet->pal->colors[entry];
+                wrong += colour_at(shot, left + i, top + j) !=
+                         ((std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b);
+            }
+        EXPECT_GT(needle, 300) << "the needle of day " << day;
+        EXPECT_EQ(wrong, 0) << "day " << day;
+    }
 }
 
 TEST(long_ebb_tide, the_tide_over_the_chart_is_its_picture_from_the_lower_edge_and_no_higher) {

@@ -283,9 +283,9 @@ licence = "CC0-1.0"
 path = "pictures/chart_table.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json"]
 seed = 1145
-sha256 = "9e71981e2a3ca97163c332cd19a7bf364cf143dc6f052ee7eb90d2b957864e57"
+sha256 = "46722e3631a892ebb67e5b3276abb0e681cba4a72ade039c691a2e57493f9bda"
 licence = "CC0-1.0"
 
 [[file]]
@@ -293,7 +293,7 @@ path = "pictures/chart_table_dim.png"
 generator = "tools/chart_table.py"
 command = "python3 tools/chart_table.py ."
 inputs = ["pictures/chart_table.png", "tools/chart_table.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json"]
-sha256 = "3fec0873edf776e69aa8d61cd9a594a97d16923b9b03c7b17162202a7b5c4a0c"
+sha256 = "be2ebb39bf81bb5c6f1ecee94344f422125a5414433a6b4fd69661ea2c3fdb89"
 licence = "CC0-1.0"
 
 [[file]]
@@ -496,6 +496,14 @@ generator = "tools/tide_art.py"
 command = "python3 tools/tide_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
 sha256 = "33ba960dc70b777fcdbd9cdbb457a739ed941fe1506d76edbf99a372c924ba5b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/chart_dial.png"
+generator = "tools/chart_dial.py"
+command = "python3 tools/chart_dial.py ."
+inputs = ["tools/compass.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "b8f55c78b2e16b788d19afd905a1a3ce47de7fdbe560566d42052fc9bf846e51"
 licence = "CC0-1.0"
 
 [[file]]

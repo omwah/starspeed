@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import chart_dial  # noqa: E402
 import ending_places as E  # noqa: E402
 import places  # noqa: E402
 
@@ -367,7 +368,11 @@ def chart():
                 "title_colour": 89, "help_colour": 28,
                 "pointer": {"colour": MARK, "reach": 80, "size": 14},
                 "tide": {"colour": 200, "spacing": 8, "picture": "chart_tide"},
-                "dim": {"picture": "chart_table_dim", "reach": 96}},
+                "dim": {"picture": "chart_table_dim", "reach": 96},
+                # the navigator's dial under the fuel reads the day of the run (tools/chart_dial.py)
+                "dial": {"x": chart_dial.ORIGIN[0], "y": chart_dial.ORIGIN[1], "sheet": "chart_dial",
+                         "frame": [chart_dial.FRAME, chart_dial.FRAME], "frames": chart_dial.DAYS + 1,
+                         "columns": chart_dial.COLUMNS, "source": "ebb_days", "full": chart_dial.DAYS}},
     }
 
 

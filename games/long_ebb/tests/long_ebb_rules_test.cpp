@@ -1149,8 +1149,9 @@ TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_o
         EXPECT_LE(width(names[i].first) + 16, places.bar_width) << names[i].first;
     }
 
-    // The wells: whatever is drawn outside the view is drawn on the picture's plain black (entry
-    // 1), with every system chosen in turn, so no word lies on the table's brass or its legend.
+    // The wells: whatever is drawn outside the view (and the dial's box) is drawn on the picture's
+    // plain black (entry 1), with every system chosen in turn, so no word lies on the table's brass
+    // or its legend.
     const auto entry_at = [&](int x, int y) {
         return picture->pixels[static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)];
     };
@@ -1174,6 +1175,11 @@ TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_o
                     ++inside;
                     continue;
                 }
+                // (The dial's needle is laid over the face of the dial, inside its own box.)
+                if (const auto& dial = places.map->dial;
+                    dial && x >= dial->at.x && x < dial->at.x + dial->frame_w && y >= dial->at.y &&
+                    y < dial->at.y + dial->frame_h)
+                    continue;
                 ++outside;
                 if (entry_at(x, y) != 1) {
                     ADD_FAILURE() << "something is drawn over the table at " << x << ", " << y
