@@ -320,7 +320,15 @@ void on_loaded(hooks::campaign_view& view) {
         if (const auto* const at = view.world().try_get<location>(player);
             at && at->system != entt::null && view.world().valid(at->system))
             here = at->system;
+    // A save that never noted the stage and stands in the clear is left as it was, so a save
+    // read and written again is the same save.
+    const bool noted = view.vars().find(stage_here_variable) != view.vars().end();
     note_stage_here(view, here);
+    if (!noted && value_of(view.vars(), stage_here_variable) == 0 &&
+        value_of(view.vars(), days_here_variable) == 0) {
+        view.vars().erase(stage_here_variable);
+        view.vars().erase(days_here_variable);
+    }
     for (const auto& l : loans) {
         const std::string told = "mod.long-ebb.loan_told_" + std::string(l.people);
         if (view.vars().find(told) == view.vars().end() &&
