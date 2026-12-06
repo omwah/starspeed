@@ -81,6 +81,11 @@ public:
     /// the part of its length that the reading is of its full one.
     void draw_bars(std::span<const int> readings);
 
+    /// The layout's indicator lamps drawn on the picture (one for each of
+    /// `layout().indicator_count`): each its `on` colour where its reading is not 0, its `off`
+    /// colour where it is (or is missing).
+    void draw_indicators(std::span<const int> readings);
+
     /// What a dial shows (see `cockpit_dial`): for a compass, whether its part works and a place
     /// is chosen, where the place lies and whether the nose is on it; for a gauge, its reading.
     struct dial_state {

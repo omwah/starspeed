@@ -64,6 +64,7 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
         {"flight.jettison", {{"key:j"}, {"key:j"}}},       // (with Ctrl in The Long Ebb)
         {"flight.guided_missile", {{"key:g"}, {"key:g"}}},
         {"flight.view_next", {{"key:space"}, {"key:space"}}},
+        {"flight.window_next", {{}, {"key:v"}}}, // (no windows in the originals)
         // (The throttle keeps its keys: R and F are the surge thrusters', not a second pair.)
         {"flight.throttle_up", {{"key:=", "key:keypad_+"}, {"key:=", "key:keypad_+"}}},
         {"flight.throttle_down", {{"key:_", "key:keypad__"}, {"key:_", "key:keypad__"}}},
@@ -94,6 +95,35 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
     EXPECT_FALSE(actions.set_defaults("g", "flight.nothing", {"key:x"}));
     EXPECT_FALSE(actions.set_defaults("g", "flight.spindrive", {"x"}));
     EXPECT_TRUE(actions.set_defaults("g", "flight.spindrive", {"key:x"}));
+}
+
+TEST(long_ebb_controls, v_asks_for_the_next_window_and_alt_v_is_the_sound_switchs_alone) {
+    const auto actions = long_ebb_actions();
+    {
+        bench b(actions);
+        EXPECT_FALSE(b.orders().next_window);
+        b.key("key:v");
+        EXPECT_TRUE(b.orders().next_window);
+        EXPECT_FALSE(b.orders().next_view) << "Space is still the next view";
+    }
+    {
+        bench b(actions);
+        b.key("key:left_alt");
+        b.key("key:v");
+        EXPECT_FALSE(b.orders().next_window) << "Alt-V is the sound's";
+    }
+    {
+        // The original games have no key for it, so V does nothing there.
+        input::bindings original = ui::default_bindings();
+        input::input_state in(original);
+        in.handle({input::input_event::kind::button, "key:v", true, 0, 0, false});
+        EXPECT_FALSE(controls::original_orders(in).next_window);
+    }
+    // The Quick layer takes the same orders.
+    bench b(actions);
+    controls::quick_flight_controls quick;
+    b.key("key:v");
+    EXPECT_TRUE(quick.orders(b.in, {}).next_window);
 }
 
 TEST(long_ebb_controls, the_thrusters_are_held_keys_that_count_for_a_frame_and_cancel_in_pairs) {

@@ -1194,6 +1194,12 @@ private:
     /// Notes where the turret aims, as the view goes from it.
     void leave_turret();
     void next_view();
+    /// The view goes to the next window of the ship (the first, after the last), where the layout
+    /// has windows and the ship is flown.
+    void next_window();
+    /// Gives the fight the window the view looks out of (only what is drawn follows it), and
+    /// starts the dust anew where the eye has jumped.
+    void sync_window();
     void fire_turret();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
@@ -1501,6 +1507,9 @@ private:
     int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
+    int window_now_ = -1;    ///< the window the view looks out of (-1: from the layout's eye)
+    int window_synced_ = -1; ///< the window the dust has followed
+    std::vector<int> indicator_values_; ///< what the panel's lamps read this frame
     std::vector<flight::turn_rates> pending_;
 };
 

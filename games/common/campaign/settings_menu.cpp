@@ -132,8 +132,11 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     const auto& world = data().fight_world;
     const bool has_thrusters = has_thrust && (world.thruster_sway > 0 || world.thruster_heave > 0 ||
                                               world.thruster_roll > 0 || world.thruster_surge > 0);
+    // (The window key, only where the cockpit has windows to look out of.)
+    const bool has_windows = cockpit_layout_in_use().window_count > 0;
     for (const auto& e : actions_->table())
-        if (e.action.starts_with(group) && (has_hold || e.action != "flight.attitude_hold") &&
+        if (e.action.starts_with(group) && (has_windows || e.action != "flight.window_next") &&
+            (has_hold || e.action != "flight.attitude_hold") &&
             (has_thrust || e.action != "flight.flight_assist") &&
             (has_thrusters ||
              !(e.action.starts_with("flight.sway_") || e.action.starts_with("flight.heave_") ||

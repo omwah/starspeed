@@ -198,6 +198,16 @@ void cockpit_compositor::draw_bars(std::span<const int> readings) {
     }
 }
 
+void cockpit_compositor::draw_indicators(std::span<const int> readings) {
+    for (int i = 0; i < layout_.indicator_count && i < static_cast<int>(cockpit_indicator::most);
+         ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        const auto& lamp = layout_.indicators[k];
+        const bool lit = k < readings.size() && readings[k] != 0;
+        fill(lamp.area.x, lamp.area.y, lamp.area.w, lamp.area.h, lit ? lamp.on : lamp.off);
+    }
+}
+
 namespace {
 /// `a` divided by `b` (more than 0), rounded down also below zero.
 int floor_divide(int a, int b) {

@@ -30,7 +30,8 @@ const std::vector<std::pair<std::string, std::vector<std::string>>>& action_defa
     // was on those keys is moved: the spindrive to J (Alt-J the emergency drive; with the engine
     // room to Tab, the fighter to H (Alt-H is still the attitude hold), the kamikaze to M, and with
     // Ctrl held: J the jettison, R the recall, D the detail and M the match speed. The airplane
-    // steering has no key (it is in the Settings, under Controls).
+    // steering has no key (it is in the Settings, under Controls). V looks out of the cabin's next
+    // window (Alt-V stays the program's sound switch).
     static const std::vector<std::pair<std::string, std::vector<std::string>>> table{
         {"flight.heave_up", {"key:w", "pad:dpad_up"}},
         {"flight.heave_down", {"key:s", "pad:dpad_down"}},
@@ -50,6 +51,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>>& action_defa
         {"flight.detail", {"key:d"}},
         {"flight.match_speed", {"key:m"}},
         {"flight.airplane", {}},
+        {"flight.window_next", {"key:v"}},
     };
     return table;
 }

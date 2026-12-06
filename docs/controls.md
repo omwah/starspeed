@@ -125,6 +125,11 @@ equal and opposite keys cancel. R and F are surge thrusters, a short burst forwa
 drive cannot go astern); they do not move the throttle, which keeps `=` and `-`. Roll is a spin about the nose, which the attitude hold takes
 off again; Shift with the turn keys still rolls as it did.
 
+The tug's cabin has four windows, and V looks out of each in turn (see [the cockpit's layout](modding/experimental/layouts-cockpit.md#the-windows-of-the-ship)): the first press
+looks out of the window ahead, then the one to the left, the one to the right and the one astern, and the press after that goes back to the first.
+Only the picture changes: the ship, its sights and guns, the radar, the compass and the thrusters keep the tug's own nose. A lamp on the console under the
+view shows which window is in use. The view from a craft that is flown, and from the blaster turret, is as it was.
+
 The tug's console shows the use of the thrusters on a round dial: its needle rises with the held keys (all four axes
 at their whole force is full), eases back after them, and rests while a craft is flown.
 
@@ -144,6 +149,7 @@ at their whole force is full), eases back after them, and rests while a craft is
 | `flight.match_speed` | Ctrl-M | M |
 | `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
 | `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
+| `flight.window_next` | V (Alt-V is still the program's sound switch) | none (the original games' ships have no windows) |
 | `flight.guided_missile`, `flight.view_next` and the rest | unchanged (G, Alt-G the save dialog, Space) | |
 | the Log (`mod.long-ebb.log`, an action of the game's script, listed under Mods in the Settings) | L over the cockpit and the chart; L or Escape closes it (Alt-L is still the load dialog) | none |
 
@@ -190,6 +196,7 @@ settings still override them as ever.
 | `flight.alt` | `key:left_alt`, `key:right_alt` | Fight: hold with the spindrive key for the emergency spindrive |
 | `flight.fire` | `key:return`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
+| `flight.window_next` |  | Fight: the view looks out of the next window of the ship, in a game whose ship has windows (none by default, The Long Ebb has V) |
 | `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) (The Long Ebb: M) |
 | `flight.guided_missile` | `key:g` | Fight: launch a guided missile (it follows the chosen target); with Alt held, the save dialog (not in battle) |
 | `flight.fighter` | `key:f` | Fight: launch a fighter (a small ship you fly, with blasters) (The Long Ebb: H) |

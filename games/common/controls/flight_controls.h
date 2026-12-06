@@ -21,6 +21,8 @@ struct flight_orders {
     bool status_page = false, engine_room = false, probe = false, navigate = false;
     bool spindrive = false, emergency_spindrive = false;
     bool next_view = false, match_speed = false, return_chassis = false;
+    bool next_window =
+        false; ///< the view goes to the next window of the ship (a game that has them)
     bool go_to_origin = false;
     bool lower_detail = false, toggle_airplane = false, toggle_hold = false, toggle_assist = false;
     bool fire = false;

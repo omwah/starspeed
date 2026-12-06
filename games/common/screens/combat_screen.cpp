@@ -1187,7 +1187,8 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
     // for both bodies.)
     const auto camera = [&]() {
         if (sim_->wide())
-            return sim_->wide()->projection(&look == &missile_attitude_ ? sim_->viewpoint() : 0);
+            return sim_->wide()->view_projection(&look == &missile_attitude_ ? sim_->viewpoint()
+                                                                             : 0);
         const auto neg = [](std::uint16_t n) { return static_cast<std::uint16_t>(0 - n); };
         return flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch),
                                           neg(look.roll));
@@ -1460,6 +1461,7 @@ void combat_screen::launch(int type) {
 screen_action combat_screen::update(screen_context& ctx) {
     tell_of_hostilities();
     take_stars();
+    sync_window();
     if (back_from_room_) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
@@ -1779,6 +1781,8 @@ screen_action combat_screen::step(screen_context& ctx) {
             throttle.slower();
         if (asked.next_view)
             next_view();
+        if (asked.next_window)
+            next_window();
         if (flown >= 2 && asked.match_speed) {
             // As fast as what is in the sights, but no faster than the craft can go.
             if (const auto s = sim_->in_sight(flown); s.index != 0)
@@ -2316,6 +2320,35 @@ void combat_screen::leave_missile(bool heard) {
         view_sound();
 }
 
+void combat_screen::next_window() {
+    const int count = assets_.layout.window_count;
+    if (!sim_->wide() || count <= 0 || sim_->viewpoint() != 0)
+        return;
+    window_now_ = (window_now_ + 1) % count;
+    sync_window();
+}
+
+void combat_screen::sync_window() {
+    if (!sim_->wide())
+        return;
+    const auto& l = assets_.layout;
+    if (window_now_ < 0 || window_now_ >= l.window_count) {
+        sim_->wide()->clear_view_window();
+    } else {
+        const auto& w = l.windows[static_cast<std::size_t>(window_now_)];
+        combat::wide::view_window window;
+        window.offset = {w.x, w.y, w.z};
+        window.yaw = static_cast<std::uint16_t>(w.yaw);
+        window.pitch = static_cast<std::uint16_t>(w.pitch);
+        sim_->wide()->set_view_window(window);
+    }
+    // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew.)
+    if (std::exchange(window_synced_, window_now_) != window_now_) {
+        dust_eye_ = -1;
+        view_stale_ = true;
+    }
+}
+
 void combat_screen::leave_turret() {
     if (sim_->viewpoint() != 1)
         return;
@@ -2784,6 +2817,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
             bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
                          clock_now().day, thrust_needle_);
             compositor_.draw_bars(bar_values_);
+        }
+        if (assets_.layout.indicator_count > 0) {
+            indicator_values_.assign(static_cast<std::size_t>(assets_.layout.indicator_count), 0);
+            for (int i = 0; i < assets_.layout.indicator_count; ++i)
+                indicator_values_[static_cast<std::size_t>(i)] =
+                    assets_.layout.indicators[static_cast<std::size_t>(i)].index == window_now_;
+            compositor_.draw_indicators(indicator_values_);
         }
         if (assets_.layout.dial_count > 0)
             compositor_.draw_dials(assets_.dial_sheets,

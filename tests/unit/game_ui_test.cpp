@@ -182,9 +182,10 @@ TEST(screen_stack, applies_push_pop_replace_and_quit) {
 TEST(controls, the_default_actions_do_not_clash_and_all_have_a_name_and_a_meaning) {
     EXPECT_TRUE(binding_conflicts(default_bindings()).empty());
     for (const auto& e : binding_table()) {
-        // (The thrusters have a key only in a game that gives one.)
-        if (!e.action.starts_with("flight.sway_") && !e.action.starts_with("flight.heave_") &&
-            !e.action.starts_with("flight.roll_") && !e.action.starts_with("flight.surge_"))
+        // (The thrusters and the window key have a key only in a game that gives one.)
+        if (e.action != "flight.window_next" && !e.action.starts_with("flight.sway_") &&
+            !e.action.starts_with("flight.heave_") && !e.action.starts_with("flight.roll_") &&
+            !e.action.starts_with("flight.surge_"))
             EXPECT_FALSE(e.codes.empty()) << e.action;
         EXPECT_FALSE(e.what.empty()) << e.action;
         EXPECT_EQ(default_bindings().codes(e.action), e.codes) << e.action;
