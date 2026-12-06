@@ -25,6 +25,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/fight_sim_reads_test.cpp) # wha
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_feel_test.cpp) # how its fights feel: launches clear the tug, bumps rebound, ships are far
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hold_test.cpp) # how its ships come out of a ram: the attitude hold ends the tumble in a time the torque gives, and the tug's goes with its power and its switch

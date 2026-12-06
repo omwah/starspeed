@@ -22,3 +22,8 @@ conversations = "conversations"
 width = 1920
 height = 1080
 truecolour = true
+# The letters' edges are shaded (the fonts are soft: fonts/*.json, "soft": 1) and the window filters
+# the picture where it shows it smaller or larger than it is, so the letters have no stepped edges.
+# soft_text = false draws the letters whole again.
+soft_text = true
+smooth = true

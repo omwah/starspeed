@@ -4,7 +4,10 @@
     font.py --specimen <fonts dir> <out dir>   writes a specimen picture of each face, at 2x
 
 A font is an atlas of 95 cells (16 across, from the space) and its measures in the form the game
-reads: widths in the font's own pixels, the baseline `height` rows down a cell. As a module it also
+reads: widths in the font's own pixels, the baseline `height` rows down a cell. An atlas pixel is
+how much of it is ink, 0 to 16 (the share of the 16 samples of the 4 x 4 grid that fall on a
+stroke), which the game blends at the edges of a letter ("soft": 1 in the measures); the pixels of
+8 and more are the letter as it was drawn before, whole or nothing. As a module it also
 measures and draws words in a made font, and draws lettering of any size straight from the strokes
 (needs Pillow and numpy).
 """
@@ -20,6 +23,7 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUPER = 4
+LEVELS = SUPER * SUPER  # the shades of a pixel's ink, 0 to this
 COLUMNS = 16
 TOP, BOTTOM = 6.9, -2.1  # the skeleton's reach above and below the baseline, in units
 
@@ -127,7 +131,7 @@ def measures(face):
 
 
 def make_face(face):
-    """Returns the atlas (H x W of 0 and 1) and the font's record."""
+    """Returns the atlas (H x W of 0 to 16, how much of a pixel is ink) and the font's record."""
     gl = strokes()
     s = face["scale"]
     height, descender, left = measures(face)
@@ -150,17 +154,20 @@ def make_face(face):
         if chr(32 + g) not in blank:
             draw_strokes(d, gl[chr(32 + g)], face, (x0 + left) * SUPER, (y0 + height) * SUPER, SUPER, seed=g)
     a = np.asarray(big, dtype=np.float32).reshape(cell_h * rows, SUPER, cell_w * COLUMNS, SUPER).mean(axis=(1, 3))
-    ink = (a >= 127.5).astype(np.uint8)
+    ink = np.rint(a / 255.0 * LEVELS).astype(np.uint8)
     # nothing of a glyph may fall outside its cell: the next cell's ink would be read as its own
     for g in range(95):
         x0, y0 = (g % COLUMNS) * cell_w, (g // COLUMNS) * cell_h
         cell = ink[y0:y0 + cell_h, x0:x0 + cell_w]
-        assert not cell[:, -1].any() and not cell[0].any() and not cell[-1].any(), "glyph %r touches its cell's edge" % chr(32 + g)
+        # (a shade of less than half a pixel may reach the edge: the cell cuts it off, unseen)
+        half = LEVELS // 2
+        assert not (cell[:, -1] >= half).any() and not (cell[0] >= half).any() and not (cell[-1] >= half).any(), \
+            "glyph %r touches its cell's edge" % chr(32 + g)
     # The screens draw a font's `height` rows and add its `descender` rows only when asked, which they
     # do not, so the tails of g, p and y would be lost: the record gives every row as `height`.
     record = {"atlas": face["atlas"], "first_char": 32, "glyphs": 95, "cell_width": cell_w, "cell_height": cell_h,
               "height": height + descender, "descender": 0, "spacing": 0, "fixed_width": 0, "detail": face["detail"],
-              "widths": widths}
+              "soft": 1, "widths": widths}
     return ink, record
 
 
@@ -171,7 +178,7 @@ def write_fonts(out):
         records = []
         for face in group:
             ink, record = make_face(face)
-            quantise.write_indexed(os.path.join(out, face["atlas"]), ink * 16)
+            quantise.write_indexed(os.path.join(out, face["atlas"]), ink)
             records.append(record)
             made.append(face["atlas"])
         with open(os.path.join(out, name + ".json"), "w") as f:
@@ -186,7 +193,8 @@ class Font:
     def __init__(self, directory, name, index):
         with open(os.path.join(directory, name + ".json")) as f:
             self.r = json.load(f)[index]
-        self.atlas = np.array(Image.open(os.path.join(directory, self.r["atlas"]))) != 0
+        # (a pixel is ink where half of it is: the letter as it was before it was soft)
+        self.atlas = np.array(Image.open(os.path.join(directory, self.r["atlas"]))) * 2 >= LEVELS
         self.line = self.r["height"] + self.r["descender"]
         self.detail = self.r.get("detail", 1)
 
