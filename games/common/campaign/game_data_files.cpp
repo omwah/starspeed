@@ -700,6 +700,11 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"gravity_between", &fight_world::gravity_between, 0, 1},
         {"gravity_through_thrust", &fight_world::gravity_through_thrust, 0, 1},
         {"leash_banner", &fight_world::leash_banner, 0, 1},
+        {"recall_frames", &fight_world::recall_frames, 0, 30000},
+        {"recall_speed", &fight_world::recall_speed, 1, 255},
+        {"recall_close_speed", &fight_world::recall_close_speed, 1, 255},
+        {"recall_tolerance", &fight_world::recall_tolerance, 1, 2000},
+        {"recall_standoff", &fight_world::recall_standoff, 0, 4000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -717,6 +722,8 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
     }
     if (made.given != 0 && made.world == fight_world::kind::narrow)
         throw std::runtime_error("the numbers of the wide world need \"world\": \"wide\"");
+    if (made.recall_close_speed > made.recall_speed)
+        throw std::runtime_error("\"recall_close_speed\" must not be above \"recall_speed\"");
     if (made.shake_least > made.shake_most)
         throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
     if (made.blast_impulse > 0 && made.blast_radius <= 0)

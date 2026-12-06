@@ -205,6 +205,15 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "gravity_through_thrust": 2})", "gravity_through_thrust"},
         {R"({"world": "wide", "leash_banner": 2})", "leash_banner"},
         {R"({"world": "narrow", "leash_banner": 1})", "wide"},
+        {R"({"world": "wide", "recall_frames": 30001})", "recall_frames"},
+        {R"({"world": "wide", "recall_speed": 0})", "recall_speed"},
+        {R"({"world": "wide", "recall_speed": 256})", "recall_speed"},
+        {R"({"world": "wide", "recall_close_speed": 0})", "recall_close_speed"},
+        {R"({"world": "wide", "recall_speed": 5, "recall_close_speed": 6})", "recall_close_speed"},
+        {R"({"world": "wide", "recall_tolerance": 0})", "recall_tolerance"},
+        {R"({"world": "wide", "recall_tolerance": 2001})", "recall_tolerance"},
+        {R"({"world": "wide", "recall_standoff": 4001})", "recall_standoff"},
+        {R"({"world": "narrow", "recall_frames": 100})", "wide"},
         {R"({"world": "narrow", "gravity_constant": 4})", "wide"},
         {R"({"world": "narrow", "bolt_mass": 4})", "wide"},
         {R"({"spin_about_centre": 1})", "world"},
@@ -248,14 +257,16 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "scenery_bodies": 0, "gyro_terms": 0, "contact_points": 0, "part_mass": 0, "bolt_mass": 0,
             "missile_mass": 0, "recoil_fraction": 0, "blast_impulse": 0, "blast_radius": 0, "damage_by_energy": 0,
             "gravity_constant": 0, "gravity_feel": 3, "gravity_reach": 0, "gravity_between": 0,
-            "gravity_through_thrust": 0, "leash_banner": 0})";
+            "gravity_through_thrust": 0, "leash_banner": 0, "recall_frames": 0,
+            "recall_speed": 200, "recall_close_speed": 8, "recall_tolerance": 40,
+            "recall_standoff": 600})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1ull << 57) - 1); // (57 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, (1ull << 62) - 1); // (62 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

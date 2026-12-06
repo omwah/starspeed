@@ -803,9 +803,22 @@ void combat_screen::frame() {
         case combat::event::kind::view_lost:
             leave_missile();
             break;
+        case combat::event::kind::craft_docked:
+            // A craft recalled is in its bay: back in the store.
+            take_aboard(e.value, 1);
+            break;
+        case combat::event::kind::recall_timeout:
+            // The recall ran out of time: the craft is the pilot's again, at the speed it has.
+            banner_ = !assets_.recall_failed.empty() ? assets_.recall_failed
+                                                     : "Recall failed: the craft is yours again.";
+            banner_clock_ = 3 * 15;
+            if (sim_->viewpoint() == e.value)
+                missile_throttle_.target = static_cast<std::int16_t>(sim_->at(e.value).speed);
+            break;
         case combat::event::kind::leash:
             // The craft flown has strayed out of range and is being turned back to the ship.
-            banner_ = !assets_.leash.empty() ? assets_.leash : "Craft out of range: recalling to the tug.";
+            banner_ = !assets_.leash.empty() ? assets_.leash
+                                             : "Craft out of range: recalling to the tug.";
             banner_clock_ = 3 * 15;
             break;
         case combat::event::kind::missile_struck:
@@ -1707,8 +1720,19 @@ screen_action combat_screen::step(screen_context& ctx) {
         // Giving the missile up: it is gone, and goes back in the store.
         if (flown >= 2 && asked.return_chassis) {
             const int type = sim_->at(flown).launch_type;
-            if (sim_->give_up(flown))
+            if (const int recalled = sim_->recall(flown); recalled != 0) {
+                // (A fight with a recall flies the craft into its bay instead, which takes it
+                // aboard there; the key again gives it back.)
+                const bool on = recalled == 1;
+                banner_ = on ? (!assets_.recall_on.empty() ? assets_.recall_on : "Craft recalled")
+                          : !assets_.recall_off.empty() ? assets_.recall_off
+                                                        : "Recall cancelled";
+                banner_clock_ = 3 * 15;
+                if (!on)
+                    missile_throttle_.target = static_cast<std::int16_t>(sim_->at(flown).speed);
+            } else if (sim_->give_up(flown)) {
                 take_aboard(type, 1);
+            }
         }
         if (asked.go_to_origin)
             go_to_origin();

@@ -303,11 +303,22 @@ public:
     int viewpoint = 0;
     bool held = false;
     bool give_up(int craft);
+    /// The recall key for the craft `craft`: 0 when this world has none for it (the pack gives no
+    /// `recall_frames`, the craft is not one the player launched, or a beam holds the view; the
+    /// caller gives it up as always), 1 when it has begun to fly itself into its bay, 2 when the
+    /// recall it was making has been cancelled and the craft is the pilot's again.
+    int recall(int craft);
     int take_back_unguided(std::array<int, weapon_stats::types>* by_type = nullptr);
     int matching_speed(int craft, int target) const;
     int last_struck = 0;
     void shot_heard(int target);
     void come_home(int index);
+    /// Where a craft of `type` leaves the ship from and returns to (whole units, the ship's own
+    /// axes: x across, y ahead, z up).
+    std::array<std::int32_t, 3> bay_offset(int type) const;
+    /// The recalled craft's frame, after the move: its steering, its speed, its velocity and the
+    /// end (taken aboard in the bay, or out of time). True when the craft was removed.
+    bool recall_step(int index);
 
     int launch_missile(int type, int target);
     int launch_pod();

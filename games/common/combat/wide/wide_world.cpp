@@ -576,7 +576,8 @@ bool wide_world::may_touch(int a, int b) const {
         if (a != 0 && b != 0)
             return false;
         const auto& craft = a == 0 ? q : p;
-        return !(craft.category == 3 && craft.grace > 0);
+        // (A craft in the last stage of its recall passes through the ship's hull to its bay.)
+        return !(craft.category == 3 && (craft.grace > 0 || craft.recall_stage == 1));
     }
     if (p_ours || q_ours)
         return true;
@@ -1216,6 +1217,8 @@ void wide_world::move_all() {
         o.want_yaw -= yaw16;
         o.want_pitch -= pitch16;
         auto& asked = asked_[static_cast<std::size_t>(i)];
+        if (o.recall != 0)
+            asked = {}; // (the pilot's stick is not heard by a craft that flies itself home)
         if (pushed) {
             o.speed = 0;
             asked = {};
@@ -1935,6 +1938,182 @@ int wide_world::launch_probe() {
     return n;
 }
 
+// ---- the recall -------------------------------------------------------------------------------
+
+std::array<std::int32_t, 3> wide_world::bay_offset(int type) const {
+    if (env_.weapons && type >= 0 && type < env_.weapons->count)
+        if (const auto& at = env_.weapons->launch_at[static_cast<std::size_t>(type)]; at)
+            return *at;
+    return {0, 0,
+            type == 1 ? -env_.numbers.homing_drop
+                      : -(env_.move_ticks * env_.numbers.launch_drop_per_tick +
+                          env_.numbers.launch_drop)};
+}
+
+int wide_world::recall(int craft) {
+    if (numbers_.recall_frames <= 0 || held || craft < 2 || craft >= count)
+        return 0;
+    auto& o = bodies[static_cast<std::size_t>(craft)];
+    if (o.state() == 0 || (o.owner & 0x80) || o.owner != 1 || o.launch_type < 0 ||
+        (o.category != 2 && o.category != 3))
+        return 0;
+    asked_[static_cast<std::size_t>(craft)] = {};
+    if (o.recall != 0) {
+        o.recall = 0;
+        o.recall_stage = 0;
+        return 2;
+    }
+    // (A craft still being pushed out of its bay is not pushed any more: the recall flies it.)
+    o.recall = numbers_.recall_frames;
+    o.recall_stage = 0;
+    o.eject = 0;
+    o.release_left = 0;
+    o.release_push = {};
+    o.leash_told = 0;
+    return 1;
+}
+
+namespace {
+
+i64 dot(const vec64& a, const vec64& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+/// Where a craft at `from` is to steer to reach `goal` without crossing the ship's hull: `goal`
+/// itself when the line between them clears a sphere of `radius` fine units about the ship, else a
+/// point on a sphere a fifth wider, in the direction of the line's nearest point to the ship's
+/// middle (so the craft slides round the hull). Worked out in sixteenths of a unit so that the
+/// products stay within 64 bits.
+vec round_the_hull(const vec& from, const vec& goal, const body& ship, i64 radius) {
+    constexpr int shift = 12;
+    const auto shrunk = [](vec64 v) { return vec64{v.x >> shift, v.y >> shift, v.z >> shift}; };
+    const vec64 c = shrunk(minus(from, ship.at));
+    const vec64 g = shrunk(minus(goal, ship.at));
+    const i64 r = radius >> shift;
+    if (dot(c, c) <= r * r || dot(g, g) <= r * r)
+        return goal;
+    const vec64 d{g.x - c.x, g.y - c.y, g.z - c.z};
+    const i64 den = dot(d, d);
+    if (den == 0)
+        return goal;
+    const i64 num = -dot(c, d);
+    vec64 p = c;
+    if (num >= den)
+        p = g;
+    else if (num > 0)
+        p = {c.x + d.x * num / den, c.y + d.y * num / den, c.z + d.z * num / den};
+    if (dot(p, p) >= r * r)
+        return goal;
+    vec u = unit30(p);
+    if (u.x == 0 && u.y == 0 && u.z == 0)
+        u = {ship.facing[0], ship.facing[3],
+             ship.facing[6]}; // (dead ahead of the middle: to the right)
+    const i64 reach = radius + radius / 5;
+    return held_in_world(
+        plus(widen(ship.at), {mul30(reach, u.x), mul30(reach, u.y), mul30(reach, u.z)}));
+}
+
+/// The angle `now` moved toward `goal` by no more than `step`, the short way round.
+angle turned_toward(angle now, angle goal, i64 step) {
+    const i64 diff = static_cast<std::int32_t>(goal - now);
+    if (abs64(diff) <= step)
+        return goal;
+    return now + static_cast<angle>(static_cast<std::uint32_t>(diff > 0 ? step : -step));
+}
+} // namespace
+
+bool wide_world::recall_step(int index) {
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    const auto& tug = bodies[0];
+    if (--o.recall <= 0) {
+        o.recall = 0;
+        o.recall_stage = 0;
+        emit(event::kind::recall_timeout, index);
+        return false;
+    }
+    const auto off = bay_offset(o.launch_type);
+    const i64 tolerance = numbers_.recall_tolerance;
+    const i64 standoff = numbers_.recall_standoff;
+    const vec bay = placed(tug, off[0], off[1], off[2]);
+    const vec64 from_bay = minus(o.at, bay);
+    const i64 to_bay = length(from_bay) >> fine_shift;
+    if (o.recall_stage == 0) {
+        // The funnel under the bay: below it, no farther across than it is deep, near enough.
+        const vec64 local = unrotate(tug.facing, from_bay);
+        const i64 below = -(local.z >> fine_shift);
+        const i64 across = length({local.x, local.y, 0}) >> fine_shift;
+        if (standoff == 0 ||
+            (below > 0 && across <= std::max(below, 2 * tolerance) && to_bay <= 2 * standoff))
+            o.recall_stage = 1;
+    }
+    // (The craft goes with the ship: its steering and speed are the approach against the ship's
+    // own velocity. Whatever it was pushed or bumped into is not kept.)
+    const vec ship_velocity = velocity_of(tug);
+    // (The bay's own velocity is the ship's with the turn of the ship's attitude in it: a bay
+    // far from the middle swings with every turn of the ship, and a craft that only went with the
+    // ship's middle could not keep up with it.)
+    vec bay_velocity = ship_velocity;
+    if (!plans_.empty() && plans_[0].moves) {
+        const vec64 then = rotate(plans_[0].start, {std::int64_t{off[0]} << fine_shift,
+                                                    std::int64_t{off[1]} << fine_shift,
+                                                    std::int64_t{off[2]} << fine_shift});
+        const vec64 moved = minus(bay, held_in_world(plus(widen(tug.previous), then)));
+        bay_velocity = {narrow(moved.x), narrow(moved.y), narrow(moved.z)};
+    }
+    o.spin = {};
+    o.spin_frac = {};
+    o.drift_frac = {};
+    o.fall = {};
+    o.want_speed = 0;
+    o.accel = 0;
+    const i64 top = o.top_speed > 0 ? o.top_speed : 255;
+    const i64 fast = std::min<i64>(numbers_.recall_speed, top);
+    const i64 close = std::min<i64>(numbers_.recall_close_speed, fast);
+    if (o.recall_stage == 0) {
+        const vec stage = placed(tug, off[0], off[1], static_cast<i64>(off[2]) - standoff);
+        const i64 to_stage = length(minus(stage, o.at)) >> fine_shift;
+        body goal;
+        goal.at = round_the_hull(o.at, stage, tug,
+                                 (static_cast<i64>(std::max(tug.radius, 1)) * 5 / 4) << fine_shift);
+        const auto a = aim_between(o.at, o.facing, 0, goal);
+        o.want_yaw = a.yaw_error;
+        o.want_pitch = a.pitch_error;
+        // (Not far off its line it goes at its pace; turning round it slows to the closing speed.)
+        i64 v = std::min(fast, 2 * close + to_stage / 4);
+        if (abs64(a.yaw_error) + abs64(a.pitch_error) > 0x2000)
+            v = std::min(v, close);
+        o.speed = static_cast<std::int32_t>(v);
+        o.drift = ship_velocity;
+        return false;
+    }
+    // The funnel: the craft lines up with the ship, the velocity of the ship is its own and it
+    // rises into the bay at a speed that falls with the distance.
+    const i64 step =
+        std::max<i64>(abs64(o.turn_rate), 2048) * to_angle / std::max(1, env_.frame_ticks);
+    const angle heading = turned_toward(o.heading, tug.heading, step);
+    const angle pitch = turned_toward(o.pitch, tug.pitch, step);
+    const angle roll = turned_toward(o.roll, tug.roll, step);
+    constexpr i64 lined = i64{1} << 28; // (a sixteenth of a turn)
+    const bool lined_up = abs64(static_cast<std::int32_t>(tug.heading - o.heading)) < lined &&
+                          abs64(static_cast<std::int32_t>(tug.pitch - o.pitch)) < lined &&
+                          abs64(static_cast<std::int32_t>(tug.roll - o.roll)) < lined;
+    o.set_angles(heading, pitch, roll);
+    o.want_yaw = o.want_pitch = 0;
+    o.speed = 0;
+    if (to_bay <= tolerance && lined_up) {
+        emit(event::kind::craft_docked, o.launch_type);
+        remove(index);
+        return true;
+    }
+    const i64 v = to_bay <= tolerance ? 0 : std::min(fast, close + to_bay / 4);
+    const vec unit = unit30(minus(bay, o.at));
+    const i64 push = v * to_fine_speed(1);
+    o.drift = {narrow(static_cast<i64>(bay_velocity.x) + mul30(push, unit.x)),
+               narrow(static_cast<i64>(bay_velocity.y) + mul30(push, unit.y)),
+               narrow(static_cast<i64>(bay_velocity.z) + mul30(push, unit.z))};
+    return false;
+}
+
 int wide_world::fire_main_gun(int damage) {
     const int n = allocate();
     if (n < 0)
@@ -2035,7 +2214,7 @@ int wide_world::take_back_unguided(std::array<int, weapon_stats::types>* by_type
 /// A shot's frame: homing, whatever its path of the frame meets, and the end of its life.
 void wide_world::shot_step(int index) {
     auto& self = bodies[static_cast<std::size_t>(index)];
-    if (self.kind != 0) {
+    if (self.kind != 0 && self.recall == 0) {
         const auto a = aim_at(index, std::max<int>(self.target, 0));
         self.want_pitch = a.pitch_error;
         self.want_yaw = a.yaw_error;
@@ -2137,9 +2316,12 @@ void wide_world::think_all() {
     std::erase_if(rests_, [](const rest& r) { return r.left <= 0; });
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
-        if (beat != 0xFFFF && (beat & 7) == 0 && o.owner == 1 && o.category > 1 && i > 1)
+        if (beat != 0xFFFF && (beat & 7) == 0 && o.owner == 1 && o.category > 1 && i > 1 &&
+            o.recall == 0)
             come_home(i);
         if (o.state() == 0)
+            continue;
+        if (o.recall != 0 && !(o.owner & 0x80) && recall_step(i))
             continue;
         if (!(o.owner & 0x80)) {
             if (o.category < 3 && o.category != 0) {
@@ -2277,7 +2459,10 @@ std::uint64_t wide_world::hash() const {
         add(h, o.last_bump.strength), add(h, o.last_bump.other), add(h, o.last_bump.frames);
         add(h, o.category), add(h, o.owner), add(h, o.flag_36), add(h, o.mode), add(h, o.light);
         add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
-        if (o.leash_told != 0) // (only a craft the player was told of, so other fights hash as they did)
+        if (o.recall != 0) // (only a craft being recalled, so other fights hash as they did)
+            add(h, o.recall), add(h, o.recall_stage);
+        if (o.leash_told !=
+            0) // (only a craft the player was told of, so other fights hash as they did)
             add(h, o.leash_told);
         if (o.eject !=
             0) // (only a craft being pushed out is told apart, so other fights hash as they did)

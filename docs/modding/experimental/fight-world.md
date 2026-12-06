@@ -95,6 +95,11 @@ Rigid bumps (see "Rigid bumps" below):
 | `gravity_between` | with `gravity_constant`: 1: the bodies that feel the pull pull each other too, by their mass. 0: only the scenery pulls | 0 to 1 | 0 |
 | `gravity_through_thrust` | with `gravity_constant`: 1: what the pulls add to a body's velocity is kept apart (`fall`) from the drift that `thrust_cancel`, `drift_decay`, `unpowered_drift_decay` and the player's flight assist act on, so engines do not cancel gravity for nothing (see "Gravity"). 0: they act on the whole drift | 0 to 1 | 0 |
 | `leash_banner` | 1: the console says so when the craft the player flies first strays farther than `come_home_distance` (`fight.json`) from the ship on any axis and the ship's leash turns it back, and again only after it has come back inside (the words are `leash` in `fight_words.json`). 0: silent | 0 to 1 | 0 |
+| `recall_frames` | above 0: the recall key (`flight.missile_return`) flies the craft into its bay instead of removing it (see "Recalling a craft"): the most frames the recall may take. 0: no recall, the key removes the craft at once | 0 to 30000 | 0 |
+| `recall_speed` | with `recall_frames`: the speed of the approach from afar, against the ship's velocity (speed units, no more than the craft's top speed) | 1 to 255 | 200 |
+| `recall_close_speed` | with `recall_frames`: the speed against the bay at its mark (speed units; the approach slows toward it, a unit of speed less for each four units of distance). Not above `recall_speed` | 1 to 255 | 8 |
+| `recall_tolerance` | with `recall_frames`: how near its bay's mark (whole units) the craft must be, and lined up with the ship, to be taken aboard | 1 to 2000 | 40 |
+| `recall_standoff` | with `recall_frames`: how far below the bay (whole units, ship's axes) the craft first flies to before it rises into the bay. 0: straight to the bay | 0 to 4000 | 600 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 | `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
@@ -386,6 +391,29 @@ it. With `thrust_accel` 0 (the default) nothing is added to a fight or its hash,
 flown as they were; with thrust, a fight with the assist off adds one word to its hash. The words of the key's banner
 are `assist_on` and `assist_off` in `fight_words.json` (English if absent), and the key is listed on the Keys page only
 in a game whose fight numbers have thrust.
+
+## Recalling a craft
+
+With `recall_frames` above 0 the recall key does not remove the craft the pilot flies (as the original games' key does,
+from any distance); the craft flies itself into its own bay and is taken aboard there, back in the store, only when it
+is inside the bay. The bay is the `launch_at` mark of the craft's kind in `fight_shape.json` (the place under the ship the
+kind leaves from where none is given). The pilot keeps the view but not the steering, and the console says `recall_on`;
+the key again cancels the recall (`recall_off`) and gives the craft back at the speed it has. A recall that takes more
+than `recall_frames` gives up (`recall_failed`) and gives the craft back: nothing is ever removed at a distance.
+
+The craft goes in two stages, with the ship's velocity as its own (its speed is its approach against the ship, so a ship
+that moves or turns does not leave it behind; in the last stage it takes the velocity of the bay's own place, which swings
+with the ship's turns). First it flies at `recall_speed` (slowing as it nears and when it is turned far from its line) to the
+place `recall_standoff` units below the bay in the ship's own axes, going round the ship's hull (a sphere a quarter wider
+than the ship's radius) if its line to that place would cross it. Then, once it is in the funnel under the bay (below it,
+no farther across than it is deep, within twice the standoff), it lines up with the ship's attitude at its turn rate and
+rises into the bay at a speed that falls to `recall_close_speed`; in the funnel the ship's hull does not bump it (a craft
+that is a ship's own is solid to the ship everywhere else, and to every other body at all times). It is taken aboard when
+it is within `recall_tolerance` units of the mark and within a sixteenth of a turn of the ship's attitude on each axis.
+A craft that is shot down on the way is lost, and a craft that is a missile is still armed (it bursts on an enemy it
+meets, never on its own ship). A recalled craft is not thrust-cancelled or steered by the leash, and it hashes with its
+frames left and its stage only while it is recalled. The craft's events are `craft_docked` (its kind of craft) and
+`recall_timeout`.
 
 ## How fast it is
 

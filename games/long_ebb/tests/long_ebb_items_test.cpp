@@ -124,9 +124,12 @@ TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
     EXPECT_EQ(aboard(*fight, game, "gnat"), 4);
     EXPECT_EQ(fight->instruments().missiles, 5);
-    // Given up, it comes back aboard.
+    // Recalled, it flies itself into its bay and comes back aboard there (not at once).
     ASSERT_TRUE(press(*game.walk, "key:r"));
-    game.walk->run_ticks(8);
+    EXPECT_EQ(fight->banner(), "Craft recalled.");
+    EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
+    for (int ticks = 0; ticks < 2000 && fight->sim().viewpoint() != 0; ticks += 4)
+        game.walk->run_ticks(4);
     EXPECT_EQ(fight->sim().viewpoint(), 0);
     EXPECT_EQ(aboard(*fight, game, "hornet"), 1);
     EXPECT_EQ(fight->instruments().missiles, 6);

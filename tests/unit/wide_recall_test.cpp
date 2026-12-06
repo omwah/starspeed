@@ -1,6 +1,6 @@
-// The wide fight's craft: the leash that turns a craft that strays too far back toward the ship (and
-// says so, once), and the recall that flies a launched craft back into its own bay and takes it
-// aboard there, never from a distance.
+// The wide fight's craft: the leash that turns a craft that strays too far back toward the ship
+// (and says so, once), and the recall that flies a launched craft back into its own bay and takes
+// it aboard there, never from a distance.
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_world.h"
 
@@ -18,6 +18,13 @@ using namespace starspeed::games::combat;
 namespace wide = starspeed::games::combat::wide;
 
 namespace {
+
+/// The bays of the test (as the pack's).
+std::array<int, 3> bay_of(int type) {
+    return type == 0   ? std::array<int, 3>{0, 0, -102}
+           : type == 1 ? std::array<int, 3>{156, 399, -102}
+                       : std::array<int, 3>{0, 0, -100};
+}
 
 /// The weapon table of the test: type 0 a maul (unguided, 400 damage, speed 250), type 1 a gnat
 /// (homing, 100 damage), type 2 a hornet (a small ship with two blasters, speed 150).
@@ -40,10 +47,9 @@ hit_box box_of(int x, int y, int z, int dx, int dy, int dz) {
 hit_boxes::lists lists_for_the_test() {
     hit_boxes::lists lists;
     lists.player.push_back({box_of(-16, -33, -16, 32, 66, 32)});
-    lists.player.push_back({box_of(-215, -439, -68, 430, 973, 219),
-                            box_of(104, -391, -159, 102, 739, 114),
-                            box_of(-206, -391, -159, 102, 768, 114),
-                            box_of(-188, -506, -149, 383, 296, 241)});
+    lists.player.push_back(
+        {box_of(-215, -439, -68, 430, 973, 219), box_of(104, -391, -159, 102, 739, 114),
+         box_of(-206, -391, -159, 102, 768, 114), box_of(-188, -506, -149, 383, 296, 241)});
     lists.player.push_back({box_of(-10, -29, -10, 20, 58, 20)});
     lists.species.assign(3, {});
     lists.species[2] = {{box_of(-150, -800, -150, 300, 1600, 300)}};
@@ -80,13 +86,28 @@ fight_world base_numbers() {
 
 constexpr std::int32_t unit = 256;
 
+fight_world recall_numbers() {
+    auto n = base_numbers();
+    n.recall_frames = 1200;
+    n.recall_speed = 200;
+    n.recall_close_speed = 8;
+    n.recall_tolerance = 40;
+    n.recall_standoff = 600;
+    return n;
+}
+
 struct arena {
     rig r;
     wide::wide_world w;
-    int docked = 0;      ///< craft taken aboard, from the events
+    int docked = 0; ///< craft taken aboard, from the events
     int docked_type = -1;
-    int failed = 0, started = 0, cancelled = 0, leashes = 0, lost = 0;
+    int failed = 0, leashes = 0, lost = 0, destroyed = 0;
     explicit arena(const fight_world& n) : w(r.env, n) {
+        // (Where each craft leaves from, as the pack's bays: the maul and the hornet under the
+        // middle, the gnat under a side.)
+        r.weapons.launch_at[0] = std::array<int, 3>{0, 0, -102};
+        r.weapons.launch_at[1] = std::array<int, 3>{156, 399, -102};
+        r.weapons.launch_at[2] = std::array<int, 3>{0, 0, -100};
         wide::spawn_player(w);
         auto& p = at(0);
         p.at = p.previous = {};
@@ -109,6 +130,16 @@ struct arena {
             case event::kind::view_lost:
                 ++lost;
                 break;
+            case event::kind::craft_docked:
+                ++docked;
+                docked_type = e.value;
+                break;
+            case event::kind::recall_timeout:
+                ++failed;
+                break;
+            case event::kind::ship_destroyed:
+                ++destroyed;
+                break;
             default:
                 break;
             }
@@ -119,6 +150,18 @@ struct arena {
         frame_input in;
         w.step(in, nullptr);
         tell();
+    }
+    /// How far (whole units) the body is from the bay of `type` now.
+    std::int64_t from_bay(int i, int type) const {
+        const auto& tug = w.bodies[0];
+        const auto bay = bay_of(type);
+        const auto off =
+            wide::rotate(tug.facing, {std::int64_t{bay[0]} * unit, std::int64_t{bay[1]} * unit,
+                                      std::int64_t{bay[2]} * unit});
+        const auto& o = w.bodies[static_cast<std::size_t>(i)];
+        return wide::length({o.at.x - tug.at.x - off.x, o.at.y - tug.at.y - off.y,
+                             o.at.z - tug.at.z - off.z}) /
+               unit;
     }
     /// A craft of `type` launched and flown, put at `where` (whole units from the tug's centre) at
     /// rest.
@@ -208,4 +251,249 @@ TEST(wide_leash, the_telling_is_hashed_only_when_it_has_been_made) {
     for (int f = 0; f < 40; ++f)
         quiet.frame(), told.frame();
     EXPECT_NE(quiet.w.hash(), told.w.hash());
+}
+
+// ---- the recall -------------------------------------------------------------------------------
+
+namespace {
+
+struct outcome {
+    int frames = -1;             ///< the frame the craft was taken aboard in (-1: never)
+    std::int64_t at_the_bay = 0; ///< its distance from its bay then (whole units)
+    int type = -1;               ///< the kind the event named
+};
+
+/// A craft of `type` flown at `start` (whole units from the tug) and recalled; the tug flies on
+/// and turns when `moving`; the pilot works the stick against the recall when `fighting`. The
+/// craft must be there, whole, in every frame up to the one it is taken aboard in.
+outcome recall_run(arena& a, int type, std::array<int, 3> start, bool moving, bool fighting,
+                   int most = 2500) {
+    const int n = a.fly(type, start);
+    EXPECT_EQ(a.w.recall(n), 1);
+    if (moving)
+        a.at(0).speed = 30;
+    outcome out;
+    for (int f = 0; f < most && out.frames < 0; ++f) {
+        if (moving)
+            a.w.set_turning(0, {300, 40, 0});
+        if (fighting)
+            a.w.set_turning(n, {3000, -2000, 500});
+        a.frame();
+        if (a.docked > 0) {
+            out.frames = f;
+            out.at_the_bay = a.from_bay(n, type);
+            out.type = a.docked_type;
+        } else {
+            EXPECT_NE(a.at(n).state(), 0) << "the craft is gone before the bay, frame " << f;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST(wide_recall, a_pack_without_the_numbers_has_the_old_instant_give_up_and_no_recall) {
+    arena a(base_numbers());
+    const int n = a.fly(2, {3000, 0, 0});
+    EXPECT_EQ(a.w.recall(n), 0) << "the world has no recall to start";
+    EXPECT_TRUE(a.w.give_up(n));
+    EXPECT_EQ(a.at(n).state(), 0) << "and give_up is as immediate as it was";
+}
+
+TEST(wide_recall, each_craft_flies_into_its_bay_and_is_taken_aboard_only_there) {
+    for (int type = 0; type < 3; ++type) {
+        for (const bool moving : {false, true}) {
+            SCOPED_TRACE("type " + std::to_string(type) + (moving ? " tug moving" : " tug still"));
+            arena a(recall_numbers());
+            const auto done = recall_run(a, type, {2500, 1500, 1000}, moving, false);
+            ASSERT_GE(done.frames, 0) << "never taken aboard";
+            EXPECT_EQ(done.type, type);
+            EXPECT_LE(done.at_the_bay, recall_numbers().recall_tolerance)
+                << "it is taken aboard in the bay";
+            EXPECT_EQ(a.docked, 1);
+            EXPECT_EQ(a.destroyed, 0);
+            EXPECT_EQ(a.at(0).damage_taken, 0) << "and does not smash the tug on the way";
+            EXPECT_EQ(a.w.viewpoint, 0) << "the view goes back to the tug";
+        }
+    }
+}
+
+TEST(wide_recall, the_pilot_cannot_steer_a_craft_that_is_being_recalled) {
+    for (int type = 0; type < 3; ++type) {
+        SCOPED_TRACE("type " + std::to_string(type));
+        arena a(recall_numbers());
+        const auto done = recall_run(a, type, {-2000, -2500, 800}, true, true);
+        ASSERT_GE(done.frames, 0);
+        EXPECT_LE(done.at_the_bay, recall_numbers().recall_tolerance);
+    }
+}
+
+TEST(wide_recall, a_craft_above_or_ahead_of_the_tug_goes_round_it_to_its_bay_below) {
+    for (const auto start : {std::array<int, 3>{0, 0, 3000}, std::array<int, 3>{0, 3000, 0},
+                             std::array<int, 3>{0, -3000, 200}}) {
+        SCOPED_TRACE(std::to_string(start[0]) + " " + std::to_string(start[1]) + " " +
+                     std::to_string(start[2]));
+        arena a(recall_numbers());
+        const int n = a.fly(2, start);
+        ASSERT_EQ(a.w.recall(n), 1);
+        int docked_at = -1;
+        for (int f = 0; f < 2500 && docked_at < 0; ++f) {
+            a.frame();
+            if (a.docked > 0)
+                docked_at = f;
+            else
+                EXPECT_LT(a.at(n).last_bump.frames, 0) << "bumped the tug, frame " << f;
+        }
+        ASSERT_GE(docked_at, 0);
+        EXPECT_EQ(a.at(0).damage_taken, 0);
+        EXPECT_LE(a.from_bay(n, 2), recall_numbers().recall_tolerance);
+    }
+}
+
+TEST(wide_recall,
+     a_craft_recalled_from_three_thousand_units_slows_to_the_closing_speed_at_the_bay) {
+    arena a(recall_numbers());
+    const int n = a.fly(2, {0, 0, -3000});
+    ASSERT_EQ(a.w.recall(n), 1);
+    std::int64_t closest_speed = 1 << 30;
+    for (int f = 0; f < 2500 && a.docked == 0; ++f) {
+        a.frame();
+        if (a.docked == 0 && a.from_bay(n, 2) < 120) {
+            const auto v = a.w.velocity_of(a.at(n));
+            const auto t = a.w.velocity_of(a.at(0));
+            const std::int64_t rel = wide::length({v.x - t.x, v.y - t.y, v.z - t.z});
+            closest_speed = std::min(closest_speed, rel);
+        }
+    }
+    ASSERT_EQ(a.docked, 1);
+    // (A speed unit is 32 fine units a frame here; the closing speed is 8 of them, and the
+    // approach is no faster than a few times that within 120 units of the bay.)
+    EXPECT_LE(closest_speed, std::int64_t{8 + 120 / 4} * 32);
+}
+
+TEST(wide_recall, a_maul_recalled_keeps_its_warhead_and_does_not_burst_on_the_tug) {
+    arena a(recall_numbers());
+    const auto done = recall_run(a, 0, {1200, 600, -300}, true, false);
+    ASSERT_GE(done.frames, 0);
+    EXPECT_EQ(a.destroyed, 0);
+    EXPECT_EQ(a.at(0).damage_taken, 0) << "nothing struck the tug";
+    EXPECT_EQ(a.docked_type, 0);
+    // The body was the maul all the way: still armed when it was taken aboard.
+    EXPECT_EQ(a.at(2).damage_dealt, a.r.weapons.damage[0]);
+}
+
+TEST(wide_recall, a_craft_still_being_pushed_out_of_its_bay_can_be_recalled_at_once) {
+    arena a(recall_numbers());
+    a.r.weapons.eject_frames[0] = 20, a.r.weapons.eject_speed[0] = 80;
+    a.r.weapons.eject_release_frames[0] = 15;
+    const int n = a.w.launch_missile(0, -1);
+    ASSERT_GE(n, 2);
+    a.w.viewpoint = n;
+    for (int f = 0; f < 5; ++f)
+        a.frame();
+    ASSERT_GT(a.at(n).eject, 0);
+    ASSERT_EQ(a.w.recall(n), 1);
+    for (int f = 0; f < 1500 && a.docked == 0; ++f)
+        a.frame();
+    EXPECT_EQ(a.docked, 1);
+    EXPECT_LE(a.from_bay(n, 0), recall_numbers().recall_tolerance);
+    EXPECT_EQ(a.at(n).eject, 0);
+}
+
+TEST(wide_recall, pressing_it_again_gives_the_craft_back_to_the_pilot) {
+    arena a(recall_numbers());
+    const int n = a.fly(2, {2500, 1500, 1000});
+    ASSERT_EQ(a.w.recall(n), 1);
+    for (int f = 0; f < 30; ++f)
+        a.frame();
+    EXPECT_NE(a.at(n).recall, 0);
+    ASSERT_EQ(a.w.recall(n), 2) << "the second press cancels";
+    EXPECT_EQ(a.at(n).recall, 0);
+    EXPECT_EQ(a.at(n).recall_stage, 0);
+    EXPECT_EQ(a.w.viewpoint, n) << "the view never left it";
+    // The pilot's steering is heard again.
+    const auto before = a.at(n).heading16();
+    for (int f = 0; f < 5; ++f) {
+        a.w.set_turning(n, {2000, 0, 0});
+        a.frame();
+    }
+    EXPECT_NE(a.at(n).heading16(), before);
+    for (int f = 0; f < 600; ++f)
+        a.frame();
+    EXPECT_EQ(a.docked, 0) << "and it is not taken aboard";
+    EXPECT_NE(a.at(n).state(), 0);
+    EXPECT_EQ(a.w.recall(n), 1) << "it can be recalled again";
+}
+
+TEST(wide_recall, a_recall_that_runs_out_of_time_gives_the_craft_back_and_never_removes_it) {
+    auto numbers = recall_numbers();
+    numbers.recall_frames = 40;
+    arena a(numbers);
+    const int n = a.fly(2, {0, 0, -9000});
+    ASSERT_EQ(a.w.recall(n), 1);
+    for (int f = 0; f < 200; ++f)
+        a.frame();
+    EXPECT_EQ(a.failed, 1) << "it says so once";
+    EXPECT_EQ(a.docked, 0);
+    EXPECT_NE(a.at(n).state(), 0) << "the craft is still there, far from the bay";
+    EXPECT_GT(a.from_bay(n, 2), 1000);
+    EXPECT_EQ(a.at(n).recall, 0);
+    EXPECT_EQ(a.w.viewpoint, n);
+}
+
+TEST(wide_recall, a_craft_shot_down_on_the_way_is_lost_as_any_craft_is) {
+    arena a(recall_numbers());
+    const int n = a.fly(2, {1500, 0, 0});
+    ASSERT_EQ(a.w.recall(n), 1);
+    for (int f = 0; f < 5; ++f)
+        a.frame();
+    // An enemy bolt that is heavy enough, on the craft.
+    const int b = a.w.allocate();
+    ASSERT_GE(b, 0);
+    auto& bolt = a.at(b);
+    bolt.set_state(0x201);
+    bolt.model = 3;
+    bolt.at = bolt.previous = a.at(n).at;
+    bolt.speed = 0;
+    bolt.radius = 30;
+    bolt.timer = 100;
+    bolt.damage_dealt = 30000;
+    for (int f = 0; f < 60 && a.at(n).state() != 0; ++f)
+        a.frame();
+    for (int f = 0; f < 600; ++f)
+        a.frame();
+    EXPECT_EQ(a.docked, 0);
+    EXPECT_EQ(a.at(n).state(), 0);
+    EXPECT_GE(a.lost, 1);
+}
+
+TEST(wide_recall, the_tugs_hull_is_solid_to_a_craft_until_it_is_in_the_bays_funnel) {
+    // A hornet inside the tug's main hull bumps it; the same hornet in the last stage of its
+    // recall, in the funnel under the bay, does not.
+    arena solid(recall_numbers()), exempt(recall_numbers());
+    const int s = solid.fly(2, {0, 0, -45});
+    const int e = exempt.fly(2, {0, 0, -45});
+    ASSERT_EQ(exempt.w.recall(e), 1);
+    exempt.at(e).recall_stage = 1;
+    for (int f = 0; f < 6; ++f)
+        solid.frame(), exempt.frame();
+    // (The hull throws the one out of itself; the other only goes on its way to the bay, a few
+    // units in the frames.)
+    EXPECT_LT(solid.from_tug(s)[2], -45 - 25)
+        << "the hull is solid to a craft that is not recalled";
+    EXPECT_GT(exempt.from_tug(e)[2], -45 - 20) << "and not to the craft in the funnel";
+    EXPECT_EQ(exempt.at(0).drift, (wide::vec{}));
+}
+
+TEST(wide_recall, a_pack_with_the_numbers_hashes_as_one_without_them_until_a_craft_is_recalled) {
+    arena without(base_numbers()), with(recall_numbers());
+    without.fly(2, {1000, 0, 0});
+    const int n = with.fly(2, {1000, 0, 0});
+    for (int f = 0; f < 30; ++f)
+        without.frame(), with.frame();
+    EXPECT_EQ(without.w.hash(), with.w.hash());
+    ASSERT_EQ(with.w.recall(n), 1);
+    for (int f = 0; f < 3; ++f)
+        without.frame(), with.frame();
+    EXPECT_NE(without.w.hash(), with.w.hash());
 }

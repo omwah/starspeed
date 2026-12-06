@@ -80,6 +80,11 @@ struct body {
     std::int32_t grace = 0;       ///< frames in which a craft just launched passes through its ship
     /// 1 once the player has been told that the craft strayed out of range (until it comes back).
     std::uint8_t leash_told = 0;
+    /// Frames left of a recall (a craft that steers itself into its bay); 0 for everything else.
+    std::int32_t recall = 0;
+    /// 0: on the way to the place below the bay; 1: in the funnel under the bay, rising into it
+    /// (the ship's hull does not bump it).
+    std::int8_t recall_stage = 0;
     /// Frames still to go in which a craft pushed out of its bay has its drive off and its
     /// steering locked (it is held at speed 0 and its drift is left alone); 0 for everything else.
     std::int32_t eject = 0;

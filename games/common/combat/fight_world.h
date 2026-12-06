@@ -249,6 +249,31 @@ struct fight_world {
     /// steering, and again only after the craft has come back inside. 0: the leash is silent.
     int leash_banner = 0;
 
+    // The recall of a launched craft (off by default: the recall key takes a craft out of the
+    // fight at once, from wherever it is, as in the original games).
+    /// Above 0: the recall key does not remove the craft flown but starts a recall: for at most
+    /// this many frames the craft steers itself to its own bay (the kind's `launch_at` mark, or
+    /// the place under the ship it leaves from where none is given) and is taken aboard only
+    /// when it is in the bay, lined up with the ship. The pilot's steering is not heard while it
+    /// does; the key pressed again cancels the recall, and one that runs out of time gives the
+    /// craft back to the pilot. 0: no recall.
+    int recall_frames = 0;
+    /// With `recall_frames`: the speed (speed units, no more than the craft's top speed) of the
+    /// approach from afar. The craft takes the ship's velocity, so this is its speed against the
+    /// ship.
+    int recall_speed = 200;
+    /// With `recall_frames`: the speed against the ship (speed units) it comes in to the bay at;
+    /// the approach slows toward it as the bay nears (the speed falls by a unit for each four
+    /// units of distance above it).
+    int recall_close_speed = 8;
+    /// With `recall_frames`: how near the bay's mark (whole units) the craft must be, and lined up
+    /// with the ship (within a sixteenth of a turn on each axis), to be taken aboard.
+    int recall_tolerance = 40;
+    /// With `recall_frames`: how far below the bay (whole units, in the ship's own axes) the
+    /// craft first flies to, going round the ship's hull to get there, before it rises into the
+    /// bay (the last stage, in which the ship's hull does not bump it). 0: straight to the bay.
+    int recall_standoff = 600;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

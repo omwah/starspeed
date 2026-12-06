@@ -146,6 +146,13 @@ public:
     virtual int launch_pod() = 0;
     virtual int launch_probe() = 0;
     virtual bool give_up(int craft) = 0;
+    /// The recall key for a craft flown: 0 when this fight has no recall (the craft is given up at
+    /// once, as always), 1 when the craft has begun to fly itself into its bay, 2 when the recall
+    /// was cancelled.
+    virtual int recall(int craft) {
+        (void)craft;
+        return 0;
+    }
     virtual int surrender() = 0;
     virtual int take_back_unguided(std::array<int, weapon_stats::types>* by_type) = 0;
     virtual void absorb(int amount) = 0;

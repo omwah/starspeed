@@ -1503,3 +1503,74 @@ TEST(long_ebb_feel, a_ram_through_the_tugs_middle_does_not_turn_it_and_one_off_i
     EXPECT_GT(off[2], 0) << "a ram off the middle turns the tug";
     game.run.session->screens().pop();
 }
+
+TEST(long_ebb_feel, a_craft_recalled_with_the_key_flies_into_its_bay_and_is_taken_aboard_there) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_recall");
+    ASSERT_TRUE(game.begin());
+    for (const char* const key : {"key:k", "key:f"}) {
+        auto* const screen = game.fight(2, 0, 4);
+        ASSERT_NE(screen, nullptr) << key;
+        game.idle_engines();
+        auto& world = wide_world_of(*screen);
+        const int before = screen->instruments().missiles;
+        ASSERT_TRUE(press(*game.walk, key));
+        const int craft = screen->sim().viewpoint();
+        ASSERT_GE(craft, 2) << key << ": the craft is flown as it leaves";
+        EXPECT_EQ(screen->instruments().missiles, before - 1) << key;
+        // Far off, in a fight with the fleet far away (it is not removed: that would end the
+        // fight).
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5)
+                put_body(world, i, -60000, -60000, 0);
+        put_body(world, craft, 4000, 2500, 1500);
+        ASSERT_TRUE(press(*game.walk, "key:r"));
+        EXPECT_EQ(screen->banner(), "Craft recalled.") << key;
+        EXPECT_GE(screen->sim().viewpoint(), 2) << key << ": the view stays with it";
+        EXPECT_EQ(screen->instruments().missiles, before - 1)
+            << key << ": it is not aboard at once, from a distance";
+        int ticks = 0;
+        while (screen->sim().viewpoint() >= 2 && ticks < 6000) {
+            game.walk->run_ticks(4);
+            ticks += 4;
+            if (screen->sim().viewpoint() >= 2)
+                ASSERT_NE(world.bodies[static_cast<std::size_t>(craft)].state(), 0)
+                    << key << ": gone at tick " << ticks << ", far from its bay";
+        }
+        EXPECT_EQ(screen->sim().viewpoint(), 0) << key << ": the view is the tug's again";
+        EXPECT_EQ(screen->instruments().missiles, before) << key << ": taken aboard";
+        EXPECT_LT(world.distance(craft, 0), 560) << key << ": and it was in the bay under the tug";
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_feel, a_craft_flown_out_of_range_is_told_so_on_the_console_once) {
+    SKIP_WITHOUT_LARGE_FILES();
+    feel_game game("starspeed_long_ebb_feel_leash");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 0, 4);
+    ASSERT_NE(screen, nullptr);
+    game.idle_engines();
+    auto& world = wide_world_of(*screen);
+    ASSERT_TRUE(press(*game.walk, "key:f"));
+    const int craft = screen->sim().viewpoint();
+    ASSERT_GE(craft, 2);
+    put_body(world, craft, 20000, 0, 0);
+    const std::string words = "Craft out of range: recalling to the tug.";
+    int shown_from = -1, shown_again = -1;
+    bool cleared = false;
+    for (int frame = 0; frame < 400; ++frame) {
+        game.walk->run_ticks(4);
+        const bool shown = screen->banner() == words;
+        if (shown && shown_from < 0)
+            shown_from = frame;
+        else if (!shown && shown_from >= 0)
+            cleared = true;
+        else if (shown && cleared && shown_again < 0)
+            shown_again = frame;
+    }
+    EXPECT_GE(shown_from, 0) << "the console says so";
+    EXPECT_LT(shown_from, 40) << "at the first look the leash takes";
+    EXPECT_LT(shown_again, 0) << "and does not say it again while the craft is out there";
+    game.run.session->screens().pop();
+}

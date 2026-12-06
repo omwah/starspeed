@@ -45,8 +45,12 @@ struct event {
         impact, ///< a blow on what is being flown, in the wide world: the value is the strength in
                 ///< bits 0-7 (0 to 255), bit 8 when the two slid along each other and bit 9 when it
                 ///< cost something
-        leash   ///< the craft being flown has strayed out of range and is being turned toward the ship
-                ///< (wide world, with `leash_banner`; the value is its object)
+        leash,  ///< the craft being flown has strayed out of range and is being turned toward the
+                ///< ship (wide world, with `leash_banner`; the value is its object)
+        craft_docked, ///< a recalled craft is in its bay and is taken aboard (the value is its kind
+                      ///< of craft; the craft is removed in the same frame)
+        recall_timeout ///< a recall ran out of time: the craft is the pilot's again (the value is
+                       ///< its object)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };

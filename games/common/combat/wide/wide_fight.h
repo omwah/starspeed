@@ -77,6 +77,7 @@ public:
     int launch_pod() override { return w_.launch_pod(); }
     int launch_probe() override { return w_.launch_probe(); }
     bool give_up(int craft) override { return w_.give_up(craft); }
+    int recall(int craft) override { return w_.recall(craft); }
     int surrender() override { return w_.surrender(); }
     int take_back_unguided(std::array<int, weapon_stats::types>* by_type) override {
         return w_.take_back_unguided(by_type);
