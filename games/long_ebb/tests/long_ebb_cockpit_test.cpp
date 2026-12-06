@@ -4882,11 +4882,19 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
     EXPECT_EQ(wide_world_of(*fight).window, std::nullopt);
     std::vector<content::image> frames;
     const char* const names[] = {"ahead", "left", "right", "astern"};
+    // The words the cockpit says as the view goes to each window are the pack's, and it says
+    // nothing before the first press.
+    const auto said = json_of("content/fight_words.json").at("window_views");
+    ASSERT_EQ(said.size(), 4u);
+    EXPECT_EQ(json_of("words/screens.json").at("fight").at("windows"), said);
+    EXPECT_TRUE(fight->message_line().empty());
     for (int press_number = 0; press_number < 6; ++press_number) {
         const int window = press_number % 4;
         SCOPED_TRACE(press_number);
         ASSERT_TRUE(press(*game.walk, "key:v"));
         game.walk->run_ticks(4);
+        EXPECT_EQ(fight->message_line(),
+                  said.at(static_cast<std::size_t>(window)).get<std::string>());
         ASSERT_TRUE(wide_world_of(*fight).window.has_value());
         const auto& turned = p.layout.at("windows").at(static_cast<std::size_t>(window));
         EXPECT_EQ(wide_world_of(*fight).window->offset[1], turned.at("y").get<int>());

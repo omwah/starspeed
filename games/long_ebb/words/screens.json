@@ -95,6 +95,7 @@
     "pod_needs_home": "The pod has nowhere to go.",
     "probe_launched": "Hail buoy away.",
     "probe_no_reply": "No reply to the hail buoy.",
+    "windows": ["Looking ahead.", "Looking left.", "Looking right.", "Looking astern."],
     "warnings": {
       "vellid": "Vellid kites are near. Press P to hail them.",
       "orrow": "An Orrow patrol is near. Press P to hail it.",

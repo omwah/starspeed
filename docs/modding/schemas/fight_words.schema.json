@@ -112,6 +112,13 @@
       "description": "The console line when the ship docks at a docking place of the system's scenery (`scenery.second` place with `dock`; wide fights). Nothing is said if absent.",
       "type": "string"
     },
+    "window_views": {
+      "description": "The console line for each window of the cockpit layout's `windows` (in their order) when the view goes to it; it is up for a second and a half, over the line that was up but not over a warning. The window past the list says nothing; nothing is said if absent.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

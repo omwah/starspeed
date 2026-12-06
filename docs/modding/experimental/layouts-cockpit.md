@@ -273,7 +273,9 @@ without `windows` has no window key.
   and `pitch` above the level (-16384 to 16384).
 - A game gives a key to the action `flight.window_next` (The Long Ebb: V). The first press looks out of the first window, each
   press after it of the next, and the press after the last goes back to the first. Until the first press the view is from `eye`.
-  The choice is the screen's: it is no part of the fight and is not saved.
+  The choice is the screen's: it is no part of the fight and is not saved. The console says which window the view has
+  gone to, in the line `window_views` of `fight_words.json` gives for it (nothing if the game has none), for a second and
+  a half; the name is not put over a warning, and the line that was up is there again when it has gone.
 - Only what is drawn follows the window, in the view of the ship (not in the blaster turret's or a craft's): the ships, the
   sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window).
   The fight's sights, the guns, what is in the sight, the radar, the compass, the cues and the controls keep the ship's own eye and

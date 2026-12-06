@@ -33,7 +33,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
                                    frame_rate, probe_launched, probe_no_reply, hold_on, hold_off,
                                    assist_on, assist_off, leash, recall_on, recall_off,
-                                   recall_failed, docked, hails, former_name, new_name, salvage)
+                                   recall_failed, docked, window_views, hails, former_name,
+                                   new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
                                    reclaimed_colony, given_in_talks, second_cluster, third_cluster,

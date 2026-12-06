@@ -118,7 +118,8 @@ struct flown {
 
     explicit flown(std::vector<place> places, int sky_stars = 300, int dust = 64,
                    int drive_frames = 0, bool is_wide = true, bool models = true,
-                   const fight_world& numbers = {}, bool windows = false) {
+                   const fight_world& numbers = {}, bool windows = false,
+                   std::vector<std::string> window_names = {}) {
         layout = screens::original_cockpit_layout();
         if (windows) {
             // (The windows of the tug's cabin: ahead, left, right, astern.)
@@ -143,6 +144,7 @@ struct flown {
         a.species = std::make_shared<sentries>(std::move(places));
         a.approach = true;
         a.world_numbers = numbers;
+        a.window_views = std::move(window_names);
         if (is_wide)
             a.world_numbers.world = fight_world::kind::wide;
         a.drive_frames = drive_frames;
@@ -776,6 +778,14 @@ void look_out_of_next(flown& f, int n) {
     }
 }
 
+/// Runs `n` frames of the fight (each is several updates).
+void fight_frames(flown& f, int n) {
+    for (int k = 0; k < n; ++k)
+        one_frame(f);
+}
+
+const std::vector<std::string> window_names{"Looking ahead.", "Looking left.", "Looking right.",
+                                            "Looking astern."};
 } // namespace
 
 TEST(fight_world_picture, a_blow_shakes_the_view_by_the_side_of_the_view_it_comes_from) {
@@ -807,4 +817,54 @@ TEST(fight_world_picture, a_blow_shakes_the_view_by_the_side_of_the_view_it_come
         one_frame(f);
         EXPECT_EQ(f.screen->impact_shake_offset().first < 0, thrown_left) << ahead;
     }
+}
+
+TEST(fight_world_picture, the_view_says_which_window_it_is_at_for_a_second_and_a_half) {
+    flown f({}, 60, 0, 0, true, true, {}, true, window_names);
+    f.frames(2);
+    EXPECT_TRUE(f.screen->message_line().empty()) << "nothing is said before the key is pressed";
+    for (int n = 0; n < 5; ++n) {
+        look_out_of_next(f, 1);
+        EXPECT_EQ(f.screen->message_line(), window_names[static_cast<std::size_t>(n % 4)]) << n;
+        fight_frames(f, 14);
+        EXPECT_EQ(f.screen->message_line(), window_names[static_cast<std::size_t>(n % 4)])
+            << "still up after a second";
+        fight_frames(f, 10);
+        EXPECT_TRUE(f.screen->message_line().empty()) << "gone after a second and a half";
+    }
+}
+
+TEST(fight_world_picture, the_window_name_goes_back_to_the_line_that_was_up) {
+    flown f({}, 60, 0, 0, true, true, {}, true, window_names);
+    f.frames(2);
+    f.screen->say("Detail high.");
+    look_out_of_next(f, 1);
+    EXPECT_EQ(f.screen->message_line(), "Looking ahead.");
+    fight_frames(f, 30);
+    EXPECT_EQ(f.screen->message_line(), "Detail high.") << "the line that was up is back";
+}
+
+TEST(fight_world_picture, a_warning_of_a_fleet_near_is_not_covered_by_a_window_name) {
+    // (The warning is given in the drive, where the view's window is not changed: the line goes
+    // on saying it whichever key is pressed, and no name is put over it.)
+    flown f({}, 60, 0, 900, true, true, {}, true, window_names);
+    f.frames(2);
+    screens::combat_screen::warning_plan plan;
+    plan.engage_at = -1;
+    plan.species = 3;
+    plan.level = 1;
+    f.screen->warn("Ships near.", std::move(plan));
+    ASSERT_TRUE(f.screen->warning());
+    EXPECT_EQ(f.screen->message_line(), "Ships near.");
+    look_out_of_next(f, 2);
+    EXPECT_TRUE(f.screen->warning());
+    for (const auto& name : window_names)
+        EXPECT_NE(f.screen->message_line(), name) << "no window's name is put over the warning";
+}
+
+TEST(fight_world_picture, a_cockpit_without_words_for_its_windows_says_nothing_of_them) {
+    flown f({}, 60, 0, 0, true, true, {}, true);
+    f.frames(2);
+    look_out_of_next(f, 2);
+    EXPECT_TRUE(f.screen->message_line().empty());
 }

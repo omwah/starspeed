@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a3632a2da78ad02a8bb07cc941916dc2cb21502e91c90b10d183457f74f573a2"
+sha256 = "44cbd2220e0b7aef73f4a9f678a8c9786b3ff7784ea9e425bf2e1c9ea9558f22"
 licence = "CC0-1.0"
 
 [[file]]
@@ -147,7 +147,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "39508bab57e88cefe0b9b14f3be368d6e29107eab4fd98c6ed369a13f0372508"
+sha256 = "c56389bda8de13317d0d48fc2e6547282d5b821ab0a8cfe7c47408edeba7bc72"
 licence = "CC0-1.0"
 
 [[file]]
@@ -377,7 +377,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "a0d18e10fc9e3ab96d91ee11a3c40706bc5b6762a5042491041f40ea1ab7f425"
+sha256 = "5ec3e33d34d9dcea8a28f6a78982dcde4902d017804579b55f886cb287d21206"
 licence = "CC0-1.0"
 
 [[file]]
@@ -430,7 +430,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "b96598baae8f2da7e652200c26b0659e435bfff8435b19c48b587a33ec40145c"
+sha256 = "1c7ff87af78e1b60caa7a5953897ccfc5bdcb8d82a2d309b0110728dcae7b737"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1672,7 +1672,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "92b5eb9535425ecc3106e92053f68fc1b6175d3773d39f2d9caf66ecda71cb3d"
+sha256 = "6ed672a96cae8e77ef0bfb8b47b3a19b0829e7eed70d89e1298793361dfe0cf1"
 licence = "MIT"
 
 [[file]]
@@ -1732,7 +1732,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_keepsakes_test.cpp"
 generator = "hand-written"
-sha256 = "2f7cf2b01761304edd6bc4d8da4d6676eb7d1e84070ad545b2e53c815799866f"
+sha256 = "19d72906839cc75319c3176dfcdf3d2a84b12e139d98aac838e487daa8217636"
 licence = "MIT"
 
 [[file]]
@@ -2098,7 +2098,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "5538ff1a5c16987d576755a3521e201d4c53c94ee4e0bdbbad9bd63b6fb64d7d"
+sha256 = "99a404de8d1a6a29b365ed8777d71162e9e8fcf8952355129d0173c534cfbbde"
 licence = "MIT"
 
 [[file]]
@@ -2366,7 +2366,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "11eeb6b1e68c09424091db06b640a396d4fdbde8f55baa690c5c29526ed22c01"
+sha256 = "e828851ae9d0e42ccee39d5baac5081de949861070ae1d8cc55c21701bf91055"
 licence = "CC0-1.0"
 
 [[file]]

@@ -976,6 +976,9 @@ public:
         std::string leash, recall_on, recall_off, recall_failed;
         /// What the console says when the ship docks (empty: nothing is said).
         std::string docked;
+        /// What the console says for a few frames when the view goes to each window of the
+        /// layout (in its order; none: nothing is said).
+        std::vector<std::string> window_views;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {
@@ -1188,6 +1191,8 @@ public:
     bool won() const { return won_; }
     /// The line the fight shows under the view (the end of it says what became of the enemy).
     const std::string& banner() const { return banner_; }
+    /// The line the cockpit's message bar shows now (empty: none).
+    std::string message_line() const;
 
 private:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
@@ -1405,6 +1410,11 @@ private:
     combat::ship_holder ship_;
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
+    /// The name of the window the view has gone to, over the line for 1.5 seconds and not over a
+    /// warning's; the line under it goes on running and is there again when the name has gone.
+    std::string view_line_;
+    int view_clock_ = 0;
+    static constexpr int view_line_frames = 22; ///< a second and a half
     int reminder_clock_ = 0; ///< frames since the reminder was last said
     int target_ = -1;      ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's

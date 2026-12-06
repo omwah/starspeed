@@ -54,6 +54,10 @@ struct fight_words {
     /// What the console says when the ship docks at a docking place of the system's scenery (empty:
     /// nothing is said).
     std::string docked;
+    /// The line for each window of the ship's cockpit (`windows` of the cockpit layout, in its
+    /// order) when the view goes to it; the window numbered past the list says nothing, and a game
+    /// with none says nothing.
+    std::vector<std::string> window_views;
     /// What each hailable species' cockpit says as it is met on a journey, by the species' name in
     /// `species.json`.
     std::map<std::string, hail_lines> hails;

@@ -1133,6 +1133,8 @@ void combat_screen::frame() {
     }
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
+    if (view_clock_ > 0)
+        --view_clock_;
     // A line the game wants said again and again while the ship stays: it comes up when the
     // console is quiet and its time has come.
     if (!assets_.reminder.empty() && ++reminder_clock_ >= reminder_seconds * 15 &&
@@ -2488,6 +2490,12 @@ void combat_screen::next_window() {
         return;
     window_now_ = (window_now_ + 1) % count;
     sync_window();
+    // The view says which window it is at (unless the game has no words for it).
+    if (const auto at = static_cast<std::size_t>(window_now_);
+        at < assets_.window_views.size() && !assets_.window_views[at].empty()) {
+        view_line_ = assets_.window_views[at];
+        view_clock_ = view_line_frames;
+    }
 }
 
 void combat_screen::sync_window() {
@@ -2939,6 +2947,14 @@ void combat_screen::take_impact(int bits, const combat::impact* blow) {
                 blow && from[0] > 0 ? -1 : 1, blow && from[2] > 0 ? 1 : -1);
 }
 
+// What the cockpit's message line shows: the line that is up, and over it for a moment the name of
+// the window the view has gone to, but not over a warning's, nor the line a fight ends with.
+std::string combat_screen::message_line() const {
+    if (view_clock_ > 0 && !warning_ && !ends_with_banner_)
+        return view_line_;
+    return banner_clock_ > 0 ? banner_ : std::string();
+}
+
 std::array<std::int32_t, 3>
 combat_screen::felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
     if (sim_->wide() && sim_->viewpoint() == 0)
@@ -3126,7 +3142,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             }
         }
         // The cockpit shows its state in its instruments; a line goes in the bar under the view.
-        std::string line = banner_clock_ > 0 ? banner_ : std::string();
+        const std::string line = message_line();
         if (!line.empty()) {
             // (Set in the small font, centred in the bar's width, as the original puts it up.)
             const auto& font =
