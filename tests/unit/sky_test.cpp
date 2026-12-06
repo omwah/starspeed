@@ -194,6 +194,33 @@ TEST(sky, no_sky_has_no_stars_and_a_sky_draws_points_until_the_drive_streaks_it)
     EXPECT_EQ(drawn(0), points);
 }
 
+TEST(sky, a_streak_runs_away_from_the_point_the_ship_goes_toward_not_the_middle) {
+    // One star, 100 pixels right of the middle of the view, drawn out by half the way to a point.
+    const std::array<std::uint8_t, 5> colours{200, 201, 202, 203, 204};
+    screens::cockpit_layout layout;
+    layout.space = {960, 540, core::layout_space::pixel_shape::square};
+    const std::vector<flight::sky::mark> marks{{100, 0, 2, false}};
+    const auto lit = [&](int from_x, int from_y) {
+        screens::cockpit_compositor c(layout);
+        c.clear();
+        c.sky_stars(marks, colours, 0, 0, 801, 401, 5000, from_x, from_y);
+        std::vector<std::pair<int, int>> at;
+        for (int y = 0; y < 401; ++y)
+            for (int x = 0; x < 801; ++x)
+                if (c.picture()[static_cast<std::size_t>(y * layout.space.width + x)] >= 200)
+                    at.emplace_back(x - 400, y - 200);
+        return at;
+    };
+    const auto middle = lit(0, 0);
+    ASSERT_GT(middle.size(), 10u);
+    EXPECT_TRUE(std::ranges::all_of(middle, [](const auto& p) { return p.second == 0; }))
+        << "from the middle the streak is along the star's own line";
+    const auto sideways = lit(100, -80);
+    ASSERT_GT(sideways.size(), 10u);
+    EXPECT_TRUE(std::ranges::any_of(sideways, [](const auto& p) { return p.second < -20; }))
+        << "from a point above, the streak leans up toward it";
+}
+
 TEST(dust, specks_stand_still_with_the_ship_and_stream_past_when_it_flies) {
     flight::dust dust;
     dust.scatter({.count = 192, .seed = 3, .box = 512, .near = 40, .trail = 100, .levels = 3});

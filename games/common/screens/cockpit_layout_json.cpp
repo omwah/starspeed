@@ -454,17 +454,31 @@ bool read_layer_colours(reader& in, const json& at, layer_colours& out, const st
     return true;
 }
 
+/// A yes-or-no key that may be left out (then it stays as it was).
+bool read_flag(reader& in, const json& at, const char* key, bool& out, const std::string& where) {
+    const auto found = at.find(key);
+    if (found == at.end())
+        return true;
+    if (!found->is_boolean())
+        return in.fail(where, std::string("'") + key + "' must be true or false");
+    out = found->get<bool>();
+    return true;
+}
+
 /// The sky and the dust, where the record has them.
 bool read_sky_and_dust(reader& in, const json& at, cockpit_layout& l) {
     if (const auto sky = at.find("sky"); sky != at.end()) {
         auto& s = l.sky;
-        if (!in.keys(*sky, {"stars", "seed", "bright", "band", "stretch", "colours", "rgb"},
+        if (!in.keys(*sky,
+                     {"stars", "seed", "bright", "band", "stretch", "streak_from_motion", "colours",
+                      "rgb"},
                      "sky") ||
             !in.number(*sky, "stars", 0, most_sky_stars, s.stars, "sky") ||
             !in.number(*sky, "seed", 0, 65535, s.seed, "sky") ||
             !in.number(*sky, "bright", 0, 20, s.bright, "sky") ||
             !in.number(*sky, "band", 0, 100, s.band, "sky") ||
             !in.number(*sky, "stretch", 0, 100, s.stretch, "sky") ||
+            !read_flag(in, *sky, "streak_from_motion", s.streak_from_motion, "sky") ||
             !read_layer_colours(in, *sky, s.colours, "sky"))
             return false;
     }
@@ -884,6 +898,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                       {"bright", l.sky.bright},
                       {"band", l.sky.band},
                       {"stretch", l.sky.stretch}};
+        if (l.sky.streak_from_motion)
+            out["sky"]["streak_from_motion"] = true;
         layer_json(out["sky"], l.sky.colours);
     }
     if (!(l.dust == dust_layout{})) {

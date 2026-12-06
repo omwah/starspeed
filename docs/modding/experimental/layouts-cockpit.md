@@ -183,6 +183,10 @@ draws the field as the original games do.
   circle, which tells the pilot which way is which. `stretch` (0 to 100 per cent, default 40): in the spindrive each
   star is drawn as a line from that share, times `streak`'s, of the way to the view's middle out to where it is, so the
   sky is still and streaks only as `streak` rises with the drive. Give `streak.sublight` as 0 with a sky.
+  `streak_from_motion` (true or false, default false; wide fights only): the streaks run away from the point the body
+  really heads for, which is its nose, its drift, gravity and recoil together, instead of from the view's middle, so a
+  body that drifts sideways in the drive streaks sideways. Still, or going backward, the middle is used. The dust
+  already goes by the body's real movement in all three axes.
 - `dust`: `count` (0 to 512) specks lie in a cube of half-side `box` (a power of two from 64 to 4096, world units)
   round the eye, still in the world: as the ship goes they stream out of the point it flies toward, the nearer faster,
   and they stand still when it does. They go by too in a fleet's pass-by and on the way in from the drive, where the ship's speed is shown

@@ -323,7 +323,7 @@ template <class Plot> void walk_line(int x0, int y0, int x1, int y1, Plot&& plot
 
 void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
                                    std::span<const std::uint8_t> colours, int left, int top,
-                                   int width, int height, int drawn_out) {
+                                   int width, int height, int drawn_out, int from_x, int from_y) {
     if (colours.empty())
         return;
     const int mx = (width - 1) / 2, my = (height - 1) / 2;
@@ -342,8 +342,8 @@ void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
             continue;
         const auto colour = entry(m.level);
         if (drawn_out > 0) {
-            const int x0 = mx + m.x - m.x * drawn_out / 10000,
-                      y0 = my + m.y - m.y * drawn_out / 10000;
+            const int x0 = mx + m.x - (m.x - from_x) * drawn_out / 10000,
+                      y0 = my + m.y - (m.y - from_y) * drawn_out / 10000;
             walk_line(x0, y0, x1, y1, [&](int x, int y) { plot(x, y, colour); });
         }
         plot(x1, y1, colour);

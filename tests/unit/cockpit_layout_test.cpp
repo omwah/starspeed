@@ -213,7 +213,8 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.square_models = true;                    // (and the square pixels of the models)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
-    moved.sky.stars = 300, moved.sky.colours.count = 2, moved.sky.colours.has_rgb = true;
+    moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
+    moved.sky.colours.has_rgb = true;
     moved.sky.colours.entries = {{200, 201}};
     moved.dust.count = 20, moved.dust.colours.count = 1,
     moved.dust.colours.has_rgb = true;         // (and so are the sky and the dust)
@@ -1649,6 +1650,23 @@ TEST(cockpit_layout, a_sky_and_dust_read_and_write_back_as_they_were) {
         games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*read), "c.json");
     ASSERT_TRUE(back) << back.error().message;
     EXPECT_EQ(*back, *read);
+}
+
+TEST(cockpit_layout, a_sky_streaks_from_the_middle_unless_it_is_told_to_follow_the_motion) {
+    const auto plain = games::screens::read_cockpit_layout(
+        R"({"sky": {"stars": 10, "colours": [234]}})", "c.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->sky.streak_from_motion) << "off unless a layout asks";
+    const auto read = games::screens::read_cockpit_layout(
+        R"({"sky": {"stars": 10, "streak_from_motion": true, "colours": [234]}})", "c.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->sky.streak_from_motion);
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*read), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, *read);
+    EXPECT_FALSE(
+        games::screens::read_cockpit_layout(R"({"sky": {"streak_from_motion": 1}})", "c.json"));
 }
 
 TEST(cockpit_layout, the_reader_refuses_a_sky_and_dust_out_of_range_naming_the_place) {

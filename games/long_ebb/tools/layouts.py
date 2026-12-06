@@ -570,7 +570,7 @@ def cockpit(which=None):
         # (The sky is still at the tug's own speed and its stars streak only at light speed; the dust shows the
         # speed. Their colours are entries 234 to 238, which nothing is drawn in and the engine does not animate.)
         "streak": {"sublight": 0, "light": 100},
-        "sky": {"stars": 1536, "seed": 7, "bright": 4, "band": 10, "stretch": 45,
+        "sky": {"stars": 1536, "seed": 7, "bright": 4, "band": 10, "stretch": 45, "streak_from_motion": True,
                 "colours": [234, 235, 236, 237, 238],
                 "rgb": [[62, 68, 92], [104, 112, 140], [150, 158, 184], [204, 210, 228], [252, 250, 244]]},
         "dust": {"count": 192, "box": 512, "near": 40, "trail": 50, "drive_speed": 400,

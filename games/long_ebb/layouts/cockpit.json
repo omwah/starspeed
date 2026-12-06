@@ -26,6 +26,7 @@
   "bright": 4,
   "band": 10,
   "stretch": 45,
+  "streak_from_motion": true,
   "colours": [
    234,
    235,

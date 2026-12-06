@@ -39,6 +39,9 @@ struct sky_layout {
     int bright = 4;   ///< per cent of the stars that are drawn as a plus
     int band = 0;     ///< per cent of the stars that lie along a band across the sky
     int stretch = 40; ///< per cent of the way to the middle a star is drawn out at `streak` 100
+    /// In a wide fight a star is drawn out from the point the ship's real velocity heads for (its
+    /// nose, its drift, gravity and recoil together), not from the view's middle.
+    bool streak_from_motion = false;
     layer_colours colours;
     friend constexpr bool operator==(const sky_layout&, const sky_layout&) = default;
 };

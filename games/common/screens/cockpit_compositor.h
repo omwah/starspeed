@@ -106,9 +106,11 @@ public:
     /// The stars of a sky in the view `left`, `top`, `width`, `height` (`marks` are from its
     /// middle), each in the entry of `colours` for its brightness; a plus is a cross with arms of
     /// the next dimmer entry. With `drawn_out` above 0 (in hundredths of a per cent) each is a line
-    /// from that much of the way to the middle out to where it is.
+    /// from that much of the way to the middle out to where it is. (`from_x`, `from_y` move that
+    /// middle, from the view's own, to the point the streaks run away from.)
     void sky_stars(std::span<const flight::sky::mark> marks, std::span<const std::uint8_t> colours,
-                   int left, int top, int width, int height, int drawn_out = 0);
+                   int left, int top, int width, int height, int drawn_out = 0, int from_x = 0,
+                   int from_y = 0);
     /// The specks of dust in the same view, each a point or the line of its trail, in the entry of
     /// `colours` for its distance.
     void dust_specks(std::span<const flight::dust::speck> specks,

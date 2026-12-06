@@ -4,6 +4,7 @@
 // screen turns its own attitude and gives it to the turret's body, which no steering reaches.
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
+#include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/screens/screens.h"
@@ -147,8 +148,24 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     if (sky_on()) {
         sky_marks_.clear();
         sky_.project(camera, focal, sky_marks_);
+        // (The streaks run away from the point the body really goes toward, whatever pushes it: its
+        // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
+        int from_x = 0, from_y = 0;
+        if (l.sky.streak_from_motion) {
+            const auto& world = sim_->wide()->world_ref();
+            const auto v = world.velocity_of(world.bodies[static_cast<std::size_t>(eye)]);
+            const auto far = [](std::int32_t n) {
+                return static_cast<std::int32_t>(
+                    std::clamp<std::int64_t>(n * 256ll, -1 << 30, 1 << 30));
+            };
+            const auto heads =
+                flight::project_point_wide(camera, far(v.x), far(v.y), far(v.z), 0, 0, focal);
+            if (heads.in_front)
+                from_x = std::clamp<int>(heads.x, -w, w), from_y = std::clamp<int>(heads.y, -h, h);
+        }
         compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
-                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch);
+                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch, from_x,
+                              from_y);
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
