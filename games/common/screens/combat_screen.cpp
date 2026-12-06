@@ -480,6 +480,7 @@ void combat_screen::place_scenery_bodies() {
         spec.solid = item.solid;
         spec.mass = item.mass;
         spec.hull = item.hull;
+        spec.hull_unit = item.hull_unit;
         if (item.dock) {
             combat::wide::dock_spec dock;
             for (std::size_t k = 0; k < 3; ++k) {
@@ -841,13 +842,21 @@ void combat_screen::frame() {
             // A craft recalled is in its bay: back in the store.
             take_aboard(e.value, 1);
             break;
-        case combat::event::kind::docked:
-            // The ship is at a docking place of the system's scenery: said where the pack words it.
-            if (!assets_.docked.empty()) {
-                banner_ = assets_.docked;
+        case combat::event::kind::docked: {
+            // The ship is at a docking place of the system's scenery: said where the pack words it
+            // (the body's own words, if it has them, before the pack's).
+            std::string said = assets_.docked;
+            for (std::size_t k = 0;
+                 k < scenery_index_.size() && k < assets_.scenery_bodies.items.size(); ++k)
+                if (scenery_index_[k] == e.value && assets_.scenery_bodies.items[k].dock &&
+                    !assets_.scenery_bodies.items[k].dock->docked.empty())
+                    said = assets_.scenery_bodies.items[k].dock->docked;
+            if (!said.empty()) {
+                banner_ = said;
                 banner_clock_ = 3 * 15;
             }
             break;
+        }
         case combat::event::kind::recall_timeout:
             // The recall ran out of time: the craft is the pilot's again, at the speed it has.
             banner_ = !assets_.recall_failed.empty() ? assets_.recall_failed

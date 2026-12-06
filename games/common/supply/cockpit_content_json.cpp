@@ -361,7 +361,7 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return false;
         if (!r.keys(body,
                     {"picture", "model", "body_radius", "place", "axis", "light", "turn_seconds",
-                     "turned", "body_mass", "radar_colour", "hull", "dock"},
+                     "turned", "body_mass", "radar_colour", "hull", "hull_unit", "dock"},
                     where))
             return false;
         cockpit_content::scenery_look::second_look::place place;
@@ -431,15 +431,31 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
                 return false;
             place.body_mass = static_cast<std::int32_t>(n);
         }
+        if (const auto* a = list_at(body, "hull_unit")) {
+            if (!r.whole(*a, 1, 64, n, where + " 'hull_unit'"))
+                return false;
+            place.hull_unit = static_cast<int>(n);
+        }
         if (const auto* a = list_at(body, "hull")) {
             auto boxes = read_hit_box_list(*a, where, "'hull'");
             if (!boxes)
                 return r.fail(where + " 'hull'", boxes.error().message);
             place.hull = std::move(*boxes);
+            // (What the contact maths holds: no box beyond 262,144 units from the middle.)
+            for (const auto& b : place.hull)
+                for (const long long v :
+                     {static_cast<long long>(b.x), static_cast<long long>(b.y),
+                      static_cast<long long>(b.z), static_cast<long long>(b.x + b.dx),
+                      static_cast<long long>(b.y + b.dy), static_cast<long long>(b.z + b.dz)})
+                    if (std::llabs(v) * place.hull_unit > 262144)
+                        return r.fail(where + " 'hull'",
+                                      "has a box beyond 262,144 units from the body's middle "
+                                      "('hull_unit' times a corner or far side)");
         }
         if (const auto* a = list_at(body, "dock")) {
             const auto here = where + " 'dock'";
-            if (!r.keys(*a, {"at", "turn", "tolerance", "approach", "speed", "lined", "hold"},
+            if (!r.keys(*a,
+                        {"at", "turn", "tolerance", "approach", "speed", "lined", "hold", "docked"},
                         here))
                 return false;
             cockpit_content::scenery_look::second_look::place::dock_look d;
@@ -465,6 +481,11 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
                 !whole("approach", 1, 65536, d.approach) || !whole("speed", 0, 255, d.speed) ||
                 !whole("lined", 0, 32767, d.lined) || !whole("hold", 1, 65535, d.hold))
                 return false;
+            if (const auto* t = list_at(*a, "docked")) {
+                if (!t->is_string() || t->get<std::string>().size() > 80)
+                    return r.fail(here + " 'docked'", "must be a text of at most 80 characters");
+                d.docked = t->get<std::string>();
+            }
             if (d.approach < d.tolerance)
                 return r.fail(here + " 'approach'", "must not be under 'tolerance'");
             place.dock = d;

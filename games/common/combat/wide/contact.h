@@ -62,6 +62,11 @@ struct shape {
 struct shape_parts {
     bool weighed = false;
     std::uint64_t lost = 0;
+    /// Each number of every box (corner and size) is this many units: a body larger than 16-bit
+    /// boxes reach holds them in 16, 32 or more units. 1 (a unit): as the flat world's. The
+    /// boxes' middle and reach then stay within 2^26 fine units while no corner or far side is
+    /// beyond 262,144 units; the caller keeps to that (`scenery_spec::hull_unit` does).
+    std::int32_t unit = 1;
     bool special() const { return weighed || lost != 0; }
 };
 

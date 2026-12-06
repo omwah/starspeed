@@ -322,8 +322,16 @@ int wide_world::add_scenery(const scenery_spec& spec) {
             !within(d.at[2], -(1 << 20), 1 << 20))
             return -1;
     }
-    if (spec.hull.size() > 64)
+    if (spec.hull.size() > 64 || spec.hull_unit < 1 || spec.hull_unit > 64)
         return -1;
+    for (const auto& b : spec.hull) {
+        // (What the contact maths holds: within 2^26 fine units, 262,144 units, of the middle.)
+        for (const std::int64_t v :
+             {std::int64_t{b.x}, std::int64_t{b.y}, std::int64_t{b.z}, std::int64_t{b.x} + b.dx,
+              std::int64_t{b.y} + b.dy, std::int64_t{b.z} + b.dz})
+            if (abs64(v) * spec.hull_unit > 262144)
+                return -1;
+    }
     const int n = allocate();
     if (n < 0)
         return -1;
@@ -343,7 +351,7 @@ int wide_world::add_scenery(const scenery_spec& spec) {
             extra.hull =
                 shape_of(std::span<const hit_box>(spec.hull.data(),
                                                   std::min<std::size_t>(spec.hull.size(), 64)),
-                         spec.radius);
+                         spec.radius, shape_parts{.unit = spec.hull_unit});
         extra.dock = spec.dock;
         extras_[n] = std::move(extra);
     }

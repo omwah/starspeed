@@ -275,12 +275,14 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             body.radar_colour = ark->radar_colour;
             body.eye_lit = ark->lit_from_eye;
             body.hull = ark->hull;
+            body.hull_unit = ark->hull_unit;
             if (ark->dock) {
                 item::dock_item dock;
                 dock.at = ark->dock->at, dock.turn = ark->dock->turn;
                 dock.tolerance = ark->dock->tolerance, dock.approach = ark->dock->approach;
                 dock.speed = ark->dock->speed, dock.lined = ark->dock->lined;
                 dock.hold = ark->dock->hold;
+                dock.docked = ark->dock->docked;
                 body.dock = dock;
             }
             if (!ark->lit_from_eye)

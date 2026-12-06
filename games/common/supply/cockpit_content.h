@@ -103,11 +103,16 @@ struct cockpit_content {
                 /// turned): ships are kept out of them and not out of the sphere. Empty: the
                 /// sphere.
                 std::vector<combat::hit_box> hull;
+                /// Each number of `hull` is this many fight units (1 to 64; a body larger than
+                /// 16-bit boxes reach, a station, holds its boxes in units of 16).
+                int hull_unit = 1;
                 /// Where the ship can dock on it (the model's frame), as `dock_spec` has it.
                 struct dock_look {
                     std::array<int, 3> at{};
                     std::array<int, 3> turn{};
                     int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                    /// What the console says on docking here (empty: the pack's `docked` word).
+                    std::string docked;
                 };
                 std::optional<dock_look> dock;
             };

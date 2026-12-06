@@ -59,8 +59,9 @@ struct sortie {
     /// A body whose sphere is `radius` units, `ahead` units ahead, with hit boxes and a dock if
     /// given.
     int body(int radius, int ahead, std::vector<hit_box> hull = {},
-             std::optional<wide::dock_spec> dock = {}) {
+             std::optional<wide::dock_spec> dock = {}, int unit = 1) {
         wide::scenery_spec spec;
+        spec.hull_unit = unit;
         spec.at = {0, ahead * 256, 0};
         spec.radius = radius;
         spec.model = 4;
@@ -130,6 +131,51 @@ TEST(wide_hull, the_tug_is_stopped_by_a_box_of_the_hull_and_not_by_the_sphere_ro
     EXPECT_LT(nearest, (100 + 20) * 256 + 4 * 256) << "it came to the face";
     // (The sphere would have kept it 1000 units off.)
     EXPECT_LT(nearest, 1000 * 256);
+}
+
+TEST(wide_hull, boxes_in_units_of_sixteen_are_a_body_sixteen_times_as_large) {
+    // A block of 200 by 200 by 200 in units of 16 is 3,200 units across: the tug stops at its face
+    // 1,600 units from its middle (and not at the 100 a block of units would have).
+    sortie s;
+    const int station = s.body(40000, 30000, block(), std::nullopt, 16);
+    ASSERT_GE(station, 2);
+    std::int64_t nearest = std::int64_t{1} << 40;
+    for (int f = 0; f < 4000; ++f) {
+        s.frame(72);
+        nearest = std::min(nearest, s.gap_to(station));
+        ASSERT_GE(s.gap_to(station), (1600 + 20) * 256 - 2) << "inside the hull at frame " << f;
+    }
+    EXPECT_LT(nearest, (1600 + 20) * 256 + 4 * 256) << "it came to the face";
+    // The same boxes with no unit are the small block: the tug flies on to 100 units of its middle.
+    sortie small;
+    const int block_one = small.body(40000, 30000, block());
+    for (int f = 0; f < 4000; ++f)
+        small.frame(72);
+    EXPECT_LT(small.gap_to(block_one), (100 + 40) * 256);
+}
+
+TEST(wide_hull, a_unit_of_one_is_the_hull_as_it_was_and_a_unit_out_of_range_is_refused) {
+    sortie plain, one;
+    ASSERT_GE(plain.body(1000, 6000, block()), 2);
+    ASSERT_GE(one.body(1000, 6000, block(), std::nullopt, 1), 2);
+    for (int f = 0; f < 400; ++f)
+        plain.frame(72), one.frame(72);
+    EXPECT_EQ(plain.w.hash(), one.w.hash());
+    sortie s;
+    wide::scenery_spec spec;
+    spec.radius = 100;
+    spec.hull = block();
+    spec.hull_unit = 0;
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
+    spec.hull_unit = 65;
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
+    spec.hull_unit = 64;
+    EXPECT_GE(s.w.add_scenery(spec), 0);
+    // Boxes a unit makes pass what the contact maths holds (2^18 units from the middle) are
+    // refused.
+    spec.hull = {box(-20000, 0, 0, 40000, 10, 10)};
+    spec.hull_unit = 16;
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
 }
 
 TEST(wide_hull, the_tug_goes_through_a_gap_the_sphere_would_have_shut) {
@@ -330,4 +376,38 @@ TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_m
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "speed": 256})"));
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "colour": 1})"));
     EXPECT_FALSE(with(R"(, "hull": [{"from": [0, 0, 0]}])"));
+}
+
+TEST(wide_hull, a_hull_unit_and_a_docked_word_are_read_and_checked) {
+    const auto with = [](const std::string& place_keys) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}},
+                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                           "body_radius": 1000, "place": [2600, -1600, 30000])" +
+                place_keys + "}}}}}",
+            "content/cockpit.json");
+    };
+    const auto bare = with("");
+    ASSERT_TRUE(bare) << bare.error().message;
+    EXPECT_EQ(bare->scenery.second.places.at("harbour").hull_unit, 1);
+    const auto given = with(R"(, "hull_unit": 16, "hull": [{"from": [-100, -20, -5],
+            "size": [200, 40, 10]}], "dock": {"at": [0, -300, 40], "docked": "Docked."})");
+    ASSERT_TRUE(given) << given.error().message;
+    const auto& place = given->scenery.second.places.at("harbour");
+    EXPECT_EQ(place.hull_unit, 16);
+    ASSERT_TRUE(place.dock);
+    EXPECT_EQ(place.dock->docked, "Docked.");
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").dock == std::nullopt);
+    EXPECT_FALSE(with(R"(, "hull_unit": 0)"));
+    EXPECT_FALSE(with(R"(, "hull_unit": 65)"));
+    EXPECT_FALSE(with(R"(, "hull_unit": 1.5)"));
+    // Boxes that pass the contact maths' reach once the unit is applied are refused.
+    EXPECT_FALSE(
+        with(R"(, "hull_unit": 16, "hull": [{"from": [-20000, 0, 0], "size": [40000, 1, 1]}])"));
+    EXPECT_TRUE(
+        with(R"(, "hull_unit": 16, "hull": [{"from": [-16000, 0, 0], "size": [32000, 1, 1]}])"));
+    EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "docked": 5})"));
 }

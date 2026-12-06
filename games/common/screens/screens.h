@@ -868,9 +868,12 @@ public:
                 /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the
                 /// place on it where the ship can dock (the terms are `dock_spec`'s).
                 std::vector<combat::hit_box> hull;
+                int hull_unit = 1; ///< each number of `hull` is this many units
                 struct dock_item {
                     std::array<int, 3> at{}, turn{};
                     int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                    std::string
+                        docked; ///< what the console says on docking here (empty: the usual)
                 };
                 std::optional<dock_item> dock;
             };

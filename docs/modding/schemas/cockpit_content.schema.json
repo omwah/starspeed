@@ -531,6 +531,13 @@
                                                 "maxItems": 64,
                                                 "items": {"type": "object"}
                                             },
+                                            "hull_unit": {
+                                                "description": "Each number of hull (a box's from and size) is this many fight units (1 to 64; left out: 1). A body larger than a 16-bit box reaches, a station of 100,000 units and more, holds its boxes in units of 16. No box may reach beyond 262,144 units from the body's middle once the unit is applied. dock and the other keys stay in fight units.",
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 64,
+                                                "default": 1
+                                            },
                                             "dock": {
                                                 "description": "A docking place on the body, in its model's frame: the ship has docked when for hold frames in a row its middle is within tolerance units of at, its nose and up within lined (16-bit angle units) of the mark's orientation turn (yaw, pitch, roll, 16-bit), and its speed is at most speed. The console says fight_words docked, once; leaving past twice the tolerance lets it dock again. Within approach units of the mark the player's ship is not kept out of the hull boxes. Nothing else happens.",
                                                 "type": "object",
@@ -543,7 +550,8 @@
                                                     "approach": {"type": "integer", "minimum": 1, "maximum": 65536, "default": 80},
                                                     "speed": {"type": "integer", "minimum": 0, "maximum": 255, "default": 2},
                                                     "lined": {"type": "integer", "minimum": 0, "maximum": 32767, "default": 2048},
-                                                    "hold": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 15}
+                                                    "hold": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 15},
+                                                    "docked": {"description": "What the console says on docking here, in place of the fight_words docked (up to 80 characters).", "type": "string", "maxLength": 80}
                                                 }
                                             }
                                         }

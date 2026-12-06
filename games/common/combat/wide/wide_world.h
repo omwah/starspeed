@@ -127,6 +127,10 @@ struct scenery_spec {
     /// player's ship out of these boxes (the hull's true shape, concave and with gaps) and not out
     /// of the sphere of its radius. Empty: the sphere, as before. At most 64 boxes.
     std::vector<hit_box> hull;
+    /// Each number of the boxes (corner and size) is this many units (1 to 64): a body larger than
+    /// 16-bit boxes reach, such as a station, holds its boxes in units of 16. 1: as before. No box
+    /// may reach beyond 262,144 units from the body's middle, or the body is refused.
+    std::int32_t hull_unit = 1;
     /// A place on the body where the player's ship can dock: see `dock_spec`. It does not need
     /// boxes.
     std::optional<dock_spec> dock;

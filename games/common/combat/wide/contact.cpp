@@ -354,8 +354,10 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_
     } else {
         for (const auto& b : boxes) {
             // The middle is the corner plus half the size: 128 fine units to each half unit.
-            box_local made{{(2 * b.x + b.dx) * 128, (2 * b.y + b.dy) * 128, (2 * b.z + b.dz) * 128},
-                           {b.dx * 128, b.dy * 128, b.dz * 128}};
+            // (Each number is `unit` units: 1 for every body but a large one's.)
+            const std::int32_t k = std::max<std::int32_t>(parts.unit, 1) * 128;
+            box_local made{{(2 * b.x + b.dx) * k, (2 * b.y + b.dy) * k, (2 * b.z + b.dz) * k},
+                           {b.dx * k, b.dy * k, b.dz * k}};
             if (b.yaw != 0 || b.pitch != 0 || b.roll != 0) {
                 // (A 16-bit angle is the top half of a wide one.)
                 const auto wide = [](std::int16_t a) {
