@@ -53,7 +53,11 @@ public:
     /// What the pod's trip does, asked before `ship_lost` is told. Draws nothing.
     virtual pod_trip pod(campaign_view& view) = 0;
 
-    // (The three below are optional: the original games' answer is none.)
+    // (The ones below are optional: the original games' answer is none.)
+
+    /// A saved game has been loaded and the world is as it was saved: a game may set what it keeps
+    /// beside the save (its own variables) that a save from before it was kept lacks.
+    virtual void loaded(campaign_view& view) { (void)view; }
 
     /// Why a journey cannot be set out on, in the words the chart or the cockpit gives as the drive
     /// is asked for (empty: it can). `from` is the system the ship is at (null in open space), `to`
@@ -124,6 +128,7 @@ public:
         return next_->cockpit_warning(view, system);
     }
     std::string cockpit_notice(campaign_view& view) override { return next_->cockpit_notice(view); }
+    void loaded(campaign_view& view) override { next_->loaded(view); }
     screens::chart_overlay chart_marks(campaign_view& view) override {
         return next_->chart_marks(view);
     }

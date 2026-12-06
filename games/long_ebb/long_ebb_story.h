@@ -120,4 +120,9 @@ void note_loan(hooks::campaign_view& view, std::string_view item_id);
 /// there is none to tell.
 std::string loan_notice(hooks::campaign_view& view);
 
+/// What a loaded game has that a save from before it was kept lacks: the Ebb's stage where the tug
+/// is (for the Log), and the loans already held marked as told (their lines were said when they
+/// came aboard; a save from before the mark would say each again).
+void on_loaded(hooks::campaign_view& view);
+
 } // namespace starspeed::games::long_ebb::story

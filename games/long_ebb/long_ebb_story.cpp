@@ -313,6 +313,22 @@ std::string loan_notice(hooks::campaign_view& view) {
     return {};
 }
 
+void on_loaded(hooks::campaign_view& view) {
+    // (Where the tug is, or at none on the way: what the arrival would have noted.)
+    entt::entity here = entt::null;
+    for (const auto player : view.world().view<player_tag>())
+        if (const auto* const at = view.world().try_get<location>(player);
+            at && at->system != entt::null && view.world().valid(at->system))
+            here = at->system;
+    note_stage_here(view, here);
+    for (const auto& l : loans) {
+        const std::string told = "mod.long-ebb.loan_told_" + std::string(l.people);
+        if (view.vars().find(told) == view.vars().end() &&
+            value_of(view.vars(), "mod.long-ebb.loan_" + std::string(l.people)) != 0)
+            view.vars()[told] = 1;
+    }
+}
+
 void note_loan(hooks::campaign_view& view, std::string_view item_id) {
     if (const auto people = loan_of(item_id); !people.empty())
         view.vars()["mod.long-ebb.loan_" + std::string(people)] = 1;

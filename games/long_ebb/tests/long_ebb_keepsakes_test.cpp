@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -289,6 +290,58 @@ TEST(long_ebb_keepsakes, a_saved_game_keeps_the_loan_and_that_it_was_told) {
     EXPECT_EQ(game.held("tide_chart"), 1);
     EXPECT_EQ(game.var("mod.long-ebb.loan_told_vellid"), 1);
     EXPECT_NE(first_words(game), rule_words()[10]) << "a loaded game does not tell it again";
+    std::filesystem::remove(file);
+}
+
+namespace {
+
+/// Takes the variables of the names out of a saved game's text, as a save from before they were
+/// kept has it.
+void strip_variables(nlohmann::json& j, const std::vector<std::string>& names) {
+    if (j.is_object()) {
+        for (const auto& name : names)
+            j.erase(name);
+        for (auto& [key, value] : j.items())
+            strip_variables(value, names);
+    } else if (j.is_array()) {
+        for (auto& value : j)
+            strip_variables(value, names);
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_keepsakes,
+     a_save_from_before_the_marks_were_kept_tells_no_loan_again_and_knows_the_ebb) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_old_save");
+    ASSERT_TRUE(game.begin());
+    lend(game, "tide_chart");
+    lend(game, "wake_line");
+    EXPECT_EQ(first_words(game), rule_words()[10]);
+    const auto file = game.run.game->save_file_named("old_loans");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    std::ifstream in(file);
+    auto doc = nlohmann::json::parse(in);
+    in.close();
+    strip_variables(doc, {"mod.long-ebb.loan_told_vellid", "mod.long-ebb.loan_told_orrow",
+                          "mod.long-ebb.loan_told_sesh", "ebb.stage_here", "ebb.days_here"});
+    std::ofstream(file) << doc.dump();
+    game.vars().erase("mod.long-ebb.loan_told_vellid");
+    game.vars().erase("mod.long-ebb.loan_told_sesh");
+    game.vars().erase("ebb.stage_here");
+    game.vars().erase("ebb.days_here");
+    ASSERT_TRUE(game.run.game->load_from(file));
+    // The loans held are marked as told: no line runs again for them.
+    EXPECT_EQ(game.var("mod.long-ebb.loan_told_vellid"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.loan_told_sesh"), 1);
+    EXPECT_EQ(game.vars().count("mod.long-ebb.loan_told_orrow"), 0u)
+        << "one not held is not marked";
+    for (const auto& word : rule_words())
+        EXPECT_NE(first_words(game), word);
+    // The Log knows how the Ebb stands where the tug is, before the next arrival.
+    EXPECT_EQ(game.vars().count("ebb.stage_here"), 1u);
+    EXPECT_EQ(game.vars().count("ebb.days_here"), 1u);
     std::filesystem::remove(file);
 }
 

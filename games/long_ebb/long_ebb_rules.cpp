@@ -327,6 +327,7 @@ public:
     std::string cockpit_notice(hooks::campaign_view& view) override {
         return story::loan_notice(view);
     }
+    void loaded(hooks::campaign_view& view) override { story::on_loaded(view); }
     screens::chart_overlay chart_marks(hooks::campaign_view& view) override {
         return story::chart_marks(view);
     }

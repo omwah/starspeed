@@ -520,6 +520,10 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                         info->trailer[1] = 1;
     }
     publish(hooks::game_loaded{});
+    {
+        auto seen = view();
+        world_event_service().loaded(seen);
+    }
     if (resume) { // (the checkpoint the game was saved at, or inside)
         if (const auto at = doc->at("resume").find("system"); at != doc->at("resume").end()) {
             const auto in_file_order = systems_in_file_order(world_);
