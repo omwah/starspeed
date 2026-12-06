@@ -28,6 +28,7 @@
   "recall_on": "Craft recalled.",
   "recall_off": "Recall cancelled. The craft is yours.",
   "recall_failed": "Recall failed. The craft is yours.",
+  "docked": "Docked with the ark.",
   "hails": {
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press P to hail them.",

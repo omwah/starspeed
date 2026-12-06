@@ -304,3 +304,74 @@ def reach(parts):
     """How far the farthest point is from the origin."""
     p = np.array(parts.tris).reshape(-1, 3)
     return float(np.sqrt((p * p).sum(-1)).max())
+
+
+# Where the tug docks, in the body's frame (see hull()): the mark its middle comes to, how it lies there (yaw, pitch
+# and roll in 16-bit units from the body's own attitude: a quarter turn to the left, so its nose is to her left
+# and its up is hers), and the terms of having docked (content/cockpit.json's `dock`). The tug is 1,040 units long
+# and 430 wide and her cradle is 169 by 130, so the tug cannot lie in it: it comes in from her right, where the
+# cradle opens and its lamps are, under the arms, and lies across her under the cradle with its back to the
+# cradle's floor and its bow out to her left. The mark is under the cradle (30 units aft of its middle) and low,
+# so that the tug's boxes lie under the great ring, which stands just forward of the cradle and reaches 333 below
+# her axis, and on the way in its wheelhouse passes under the arms and abaft the ring.
+DOCK = {"at": [0, 0, -500], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048,
+        "hold": 15}
+
+
+def hull():
+    """Her hit boxes as a body of the fight's space (content/cockpit.json's `hull`): boxes in the body's frame, x to
+    her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight, of which the model's unit
+    is BODY's `body_radius`. A box is `from` (its low corner) and `size`, and `turn` where it is turned about its
+    own middle (yaw, pitch, roll in 16-bit units; only rolls, about her length, are used). They follow build():
+    the drum and the stern band as two squares each, one turned an eighth; the drive block with its bells; the bow
+    in two steps; the great ring in twelve chords; its four spokes; the mast with the furled sail, and its tip; the
+    tug dock's cradle and its two arms. The bent plates of the wound and the spike's tip are left out."""
+    k = K * BODY["body_radius"]
+
+    def along(a):
+        return (a - MID) * k
+
+    def box(middle, half, roll=0.0):
+        half = [int(round(h)) for h in half]
+        made = {"from": [int(round(m - h)) for m, h in zip(middle, half)], "size": [2 * h for h in half]}
+        if roll:
+            units = int(round(roll / 360.0 * 65536)) % 65536
+            made["turn"] = [0, 0, units - 65536 if units >= 32768 else units]
+        return made
+
+    def tube(a0, a1, half, roll=0.0):
+        return box((0, (along(a0) + along(a1)) / 2, 0), (half, (along(a1) - along(a0)) / 2, half), roll)
+
+    out = [tube(-4.5, 4.5, 0.8 * k, roll) for roll in (0.0, 45.0)]                # the drum, 1 in radius
+    out += [tube(-5.8, -4.5, 128, roll) for roll in (0.0, 45.0)]                  # the stern band, 1.25
+    out.append(tube(-7.15, -5.8, 112))                                            # the drive block and the bells
+    out.append(tube(4.5, 5.4, 88))                                                # the bow's cone, in two steps
+    out.append(tube(5.4, 6.55, 50))
+    # The great ring (build(): ring_at 1.2, ring_r 2.4, tube 0.22 with four sides, so 0.22 * cos 45 in half side).
+    ring_y, ring_r, half = along(1.2), 2.4 * k, 0.22 * k * np.cos(np.pi / 4)
+    chords = 12
+    inner, outer = (ring_r - half) * np.cos(np.pi / chords) - 1, ring_r + half + 1
+    middle = (inner + outer) / 2
+    for n in range(chords):
+        phi = 2 * np.pi * n / chords
+        # (a rolled box's own up is (sin roll, cos roll) in (x, z): it is turned to point outward)
+        out.append(box((middle * np.cos(phi), ring_y, middle * np.sin(phi)),
+                       (outer * np.tan(np.pi / chords), half + 1, (outer - inner) / 2), 90.0 - np.degrees(phi)))
+    for n in range(4):
+        a = n * np.pi / 2 + 0.4
+        phi = np.arctan2(np.sin(a), -np.cos(a))                                   # (the model's x is her left)
+        r0, r1 = 0.75 * k, (2.4 - 0.22) * k + 6
+        out.append(box(((r0 + r1) / 2 * np.cos(phi), ring_y, (r0 + r1) / 2 * np.sin(phi)), (10, 10, (r1 - r0) / 2),
+                       90.0 - np.degrees(phi)))
+    # The mast with the sail on it (to 5.0 up) and its tip (to 5.4).
+    out.append(box((0, along(3.0), (0.7 + 5.0) / 2 * k), (40, 40, (5.0 - 0.7) / 2 * k)))
+    out.append(box((0, along(3.0), (5.0 + 5.4) / 2 * k), (10, 10, (5.4 - 5.0) / 2 * k)))
+    # The cradle under her (joined to the drum) and its two arms, which go out to her right and down.
+    out.append(box((0, (along(-0.55) + along(0.75)) / 2, -(1.62 + 0.8) / 2 * k),
+                   (0.5 * k, (along(0.75) - along(-0.55)) / 2, (1.62 - 0.8) / 2 * k)))
+    for a in (-0.55, 0.75):
+        p, q = np.array([0.45 * k, -1.53 * k]), np.array([1.5 * k, -1.9 * k])    # (x, z) of its ends
+        # (a rolled box's own right is (cos roll, -sin roll) in (x, z): it is laid along the arm)
+        out.append(box(((p[0] + q[0]) / 2, along(a), (p[1] + q[1]) / 2), (np.hypot(*(q - p)) / 2 + 4, 8, 8),
+                       float(np.degrees(np.arctan2(p[1] - q[1], q[0] - p[0])))))
+    return out

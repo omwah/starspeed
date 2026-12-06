@@ -473,19 +473,54 @@ and she looks as her disc does. Her radius (1,000) is not scaled, as the world's
 | Ark, from where the ship comes in | 20,232 at rest | 10,115, 8.7 degrees off the world's middle (to its right and low) |
 | Ark's radius | 1,000 | 1,000 |
 
-She is a solid keep-out sphere of 1,000 units, as the world is of 5,000: ships, craft and the tug are put on its
-surface and slide along it. Her hull is 1,826 long from spike to bells, so the sphere is her picture's circle (her
-ring is 680 across and her tips 913 from her middle): a ship rests on the sphere and not on her hull, up to some 870
-units off it amidships, where the drum is 260 across. She lies still (`turn_seconds` 0, `turned` 12124), is lit from the world's light as the world is, is drawn
-in the ships' pass with depth (a ship in front of her is in front, one behind her is hidden), and is not a target, a
-radar contact or struck by shots.
+She is solid: ships, craft and the tug are kept out of her own hit boxes (`hull`), not out of the sphere of 1,000
+units she was at first (the sphere is her picture's circle: it kept a ship up to some 870 units off her hull
+amidships, where the drum is 260 across). A body that comes into a box is put out of it and slides along it; nothing
+is bumped, damaged or spun. She lies still (`turn_seconds` 0, `turned` 12124), is lit from the world's light as the
+world is, is drawn in the ships' pass with depth (a ship in front of her is in front, one behind her is hidden), and
+is not a target or struck by shots.
 
-What she will need when she is made dockable (not done): collision boxes in `content/ships.json` and a body of her own
-kind in place of the sphere (the sphere keeps the tug up to some 870 units from her hull amidships), a dock point and
-a way to take the tug in, and her ring's turn as part of the body. The keep-out is a sphere only; a station would
-want its boxes. The probe `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` flies the tug at her
-from where it arrives: it reaches her surface in about 1,100 frames at the tug's top speed and rests there with no
-tunnelling (its pace is 2,303 fine units, 9 units, a frame).
+**Her boxes** (`hull()` in `tools/ark.py`, written into `second.places.harbour.hull` by `tools/bodies3d.py`) are in
+her own frame, x to her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight: a unit of
+the model is `body_radius`, 1,000, so she is 1,826 units long, her drum 260 across, her ring 664 and her mast's top
+702 above her axis. There are 28, and they follow the model's parts:
+
+| Part | Boxes | Where (units) |
+| --- | --- | --- |
+| Drum | 2 squares of 208, one turned an eighth about her length | y -569 to 601 |
+| Stern band | 2 squares of 256, one turned an eighth | y -737 to -569 |
+| Drive block and bells | 1 of 224 | y -914 to -738 |
+| Bow | 2 (176, then 100 across) | y 602 to 868 |
+| Great ring | 12 chords, 178 long, 42 fore and aft, 52 deep, each turned about her length | y 151 to 193, 281 to 333 from her axis |
+| Spokes | 4, 20 thick, turned | from 98 to 289 from her axis |
+| Mast and furled sail | 1 of 80 by 80, and the tip, 20 by 20 | y 366 to 446, z 90 to 702 |
+| Cradle of the tug dock | 1 | x -65 to 65, y -55 to 113, z -210 to -104 |
+| Its arms | 2, 16 thick, turned | from the cradle out to her right and down, to x 203, z -255 |
+
+Left out: the bent plates of the wound, the spike's tip beyond 868, the folded yards' feet and every lamp. The
+wound is not open: the drum's boxes run through it. 94 per cent of the mesh's surface lies within 15 units of a box.
+
+**Her docking place** (`DOCK` in `tools/ark.py`, `second.places.harbour.dock`). At the fight's scale the tug is
+larger than her dock: it is 1,040 units long, 430 wide and 373 high, and the cradle is 168 by 130 by 106 with its arms
+169 apart. So the tug cannot lie in the cradle. It lies under it: the mark is `[0, 0, -500]`, straight under her axis,
+30 units aft of the cradle's middle and 500 below her axis, and the tug lies there across her, its nose to her left
+and its up hers (`turn` `[-16384, 0, 0]`), its back 139 units under the cradle's floor. It comes in from her right,
+where the cradle opens and its lamps are, flying straight to her left: on that line its boxes pass every box of hers
+by 16 units or more (the wheelhouse goes under the arms and abaft the ring, which stands 38 units forward of the
+cradle and reaches 333 below her axis), and at the mark they are 16 clear. It has docked when its middle has been
+within 40 units of the mark, its nose and up within 2,048 (11 degrees) of the mark's, and its speed at most 2, for
+15 frames; the console then says `docked` of `content/fight_words.json` ("Docked with the ark."). Within 120 units
+of the mark her boxes do not keep the tug out. Nothing else happens yet: the tug is not held or taken in.
+
+The tests: `the_arks_boxes_hold_her_hull_and_leave_her_gaps_open` (places of her model are in a box, the gaps the
+sphere shut are open, the tug at the mark touches no box), `flown_in_from_her_right_the_tug_docks_under_the_arks_cradle`
+(the tug, put 2,500 units to her right of the mark and flown by the throttle alone, docks in the pack as it ships;
+with the boxes taken out the sphere turns it away and it does not), `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her`
+(flown at her middle from where it arrives it rests against her hull, inside where the sphere held it, with no
+tunnelling: its pace is 2,303 fine units, 9 units, a frame) and `fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck`.
+
+Still to do when she takes the tug in: a way to hold the tug at the mark, and her ring's turn as part of the body.
+Nobody has flown the docking by hand.
 
 Not verified for this stage: the GPU painter on a body (the far clip is handled by drawing a body that is too far
 nearer and smaller to the same picture), the same integer results on other compilers (the body's facing is worked

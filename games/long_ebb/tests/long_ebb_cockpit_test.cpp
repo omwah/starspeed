@@ -9,6 +9,7 @@
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
+#include "games/common/combat/wide/contact.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/replay.h"
 #include "games/common/screens/cockpit_compositor.h"
@@ -18,6 +19,7 @@
 #include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#include "games/common/supply/hit_boxes_json.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
@@ -37,6 +39,7 @@
 #include <memory>
 #include <numbers>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -2349,14 +2352,29 @@ namespace {
 /// What a fight with a body of scenery moved next to the tug showed.
 struct arena_outcome {
     int closest = 1 << 30, moving = 0;
+    int inside = 0;           ///< frames of a ship with its middle inside the body's sphere
+    int touching = 0;         ///< frames of a ship whose boxes were left in the body's boxes
+    std::int64_t deepest = 0; ///< and the deepest it was left in them (fine units)
 };
+
+/// The ark's own hit boxes, as the pack's cockpit record gives them (her sphere if it gives none).
+games::combat::wide::shape hull_of_the_ark() {
+    const auto record = json_of("content/cockpit.json");
+    const auto boxes = games::supply::read_hit_box_list(
+        record.at("scenery").at("second").at("places").at("harbour").at("hull"), "cockpit.json",
+        "'hull'");
+    if (!boxes)
+        return games::combat::wide::shape_of({}, 1000);
+    return games::combat::wide::shape_of(std::span<const games::combat::hit_box>(*boxes), 1000);
+}
 
 /// One fight at the system `system` against `species` with the body of scenery number `which`
 /// (in the table's order) of `radius` units moved to `world_x` units to the side of the tug (800
 /// ahead): how near a ship of the fleet came to the tug, and how many were under way at the end.
-/// No ship of the fleet is ever inside the sphere.
+/// No ship of the fleet is ever inside the sphere; or, for a body with hit boxes of its own
+/// (`hull`), how often and how deep a ship's boxes were left in them is counted.
 arena_outcome arena_fight(const char* system, std::size_t which, int radius, int species, int level,
-                          int world_x) {
+                          int world_x, const games::combat::wide::shape* hull = nullptr) {
     arena_outcome out;
     cockpit_game game("starspeed_long_ebb_probe_arena", bodies::space);
     if (!game.begin())
@@ -2387,7 +2405,16 @@ arena_outcome arena_fight(const char* system, std::size_t which, int radius, int
             const auto from_world = games::combat::wide::length(
                 {std::int64_t{b.at.x} - sphere.at.x, std::int64_t{b.at.y} - sphere.at.y,
                  std::int64_t{b.at.z} - sphere.at.z});
-            EXPECT_GE(from_world, reach) << "a ship inside the body at frame " << frame;
+            if (hull) {
+                const auto hit = games::combat::wide::touch(
+                    world.shape_of_body(i), world.pose_of(i), *hull, {sphere.at, sphere.facing});
+                if (hit.hit) {
+                    ++out.touching;
+                    out.deepest = std::max(out.deepest, hit.depth);
+                }
+            } else
+                EXPECT_GE(from_world, reach) << "a ship inside the body at frame " << frame;
+            out.inside += from_world < reach;
             const auto to_tug =
                 games::combat::wide::length({std::int64_t{b.at.x} - world.bodies[0].at.x,
                                              std::int64_t{b.at.y} - world.bodies[0].at.y,
@@ -2418,18 +2445,27 @@ TEST(long_ebb_cockpit, fights_with_a_world_in_the_arena_leave_no_ship_inside_it_
 
 TEST(long_ebb_cockpit, fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck) {
     SKIP_WITHOUT_LARGE_FILES();
-    // (The ark is the second of Harbour's bodies, after its world: a sphere of 1,000 units.)
+    // (The ark is the second of Harbour's bodies, after its world. She was a sphere of 1,000 units
+    // and is her own hit boxes now: a ship may be inside the sphere, and none is left in a box.)
+    const auto hull = hull_of_the_ark();
+    int inside = 0;
     for (const int species : {2, 3, 4}) {
         for (const int level : {1, 2}) {
             SCOPED_TRACE("species " + std::to_string(species) + " level " + std::to_string(level));
-            const auto near_ark = arena_fight("Harbour", 1, 1000, species, level, 1800);
-            const auto no_ark = arena_fight("Harbour", 1, 1000, species, level, 300000);
+            const auto near_ark = arena_fight("Harbour", 1, 1000, species, level, 1800, &hull);
+            const auto no_ark = arena_fight("Harbour", 1, 1000, species, level, 300000, &hull);
             // (They come for the tug as they do without her there: as near, and as lively.)
             EXPECT_LE(near_ark.closest, no_ark.closest + 1500);
             EXPECT_GT(near_ark.moving * 2 + 2, no_ark.moving)
                 << "no ship is standing against the ark";
+            inside += near_ark.inside;
+            // (A frame may leave a ship a fine unit into a box, by the rounding of its turn after
+            // it was put out: never as much as a whole unit.)
+            EXPECT_LT(near_ark.deepest, 256) << "a ship was left in her boxes";
+            EXPECT_LE(near_ark.touching, 2);
         }
     }
+    EXPECT_GT(inside, 0) << "some ship flew where the sphere was";
 }
 
 namespace {
@@ -2603,7 +2639,11 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     tug.at = tug.previous = {};
     aim_tug_at(world, ark_at);
     ASSERT_TRUE(press(*game.walk, "key:+")); // (full throttle; the assist is on)
+    // (She was a sphere of 1,000 units, which the tug rested on with its middle `least` from hers.
+    // She is her own hit boxes now: the tug comes on inside the sphere and rests against her hull.)
     const std::int64_t least = std::int64_t{1000} * 256 + world.shape_of_body(0).bound;
+    const auto hull = hull_of_the_ark();
+    const games::combat::wide::pose ark_pose{ark_at, bodies[1]->facing};
     const auto gap_now = [&] {
         return games::combat::wide::length({std::int64_t{tug.at.x} - ark_at.x,
                                             std::int64_t{tug.at.y} - ark_at.y,
@@ -2616,19 +2656,26 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     for (; frames < 4000; ++frames) {
         game.walk->run_ticks(4);
         const auto gap = gap_now();
-        ASSERT_GE(gap, least) << "inside the ark at frame " << frames;
+        ASSERT_FALSE(
+            games::combat::wide::touch(world.shape_of_body(0), world.pose_of(0), hull, ark_pose)
+                .hit)
+            << "in the ark's boxes at frame " << frames;
         const auto v = world.velocity_of(tug);
         fastest = std::max(fastest, games::combat::wide::length({v.x, v.y, v.z}));
         nearest = std::min(nearest, gap);
-        // (Resting on her surface: the gap no longer shrinks.)
-        if (stopped_at < 0 && gap < least + 64 * 256 && last - gap < 8)
+        // (Resting on her hull: the gap no longer shrinks.)
+        if (stopped_at < 0 && gap < least && last - gap < 8)
             stopped_at = frames;
         last = gap;
         if (stopped_at >= 0 && frames > stopped_at + 20)
             break;
     }
-    EXPECT_GE(stopped_at, 0) << "it came to her surface";
-    EXPECT_LT(nearest - least, 64 * 256);
+    EXPECT_GE(stopped_at, 0) << "it came to her hull";
+    // (Flown at her middle from the arrival, which is off her bow, it meets her hull with its own
+    // bow, which is 534 units ahead of its middle: well inside where the sphere held it, and not
+    // at her middle.)
+    EXPECT_LT(nearest, least - std::int64_t{100} * 256) << "the sphere is not what stopped it";
+    EXPECT_GT(nearest, std::int64_t{600} * 256);
     // No tunnelling: the tug's pace is a small part of her radius a frame (its bound and her radius
     // are some 1,500 units, a frame at the top speed some 50).
     EXPECT_LT(fastest, std::int64_t{1000} * 256 / 10);
@@ -2636,9 +2683,236 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     EXPECT_GT(units_away(bodies[0]->at) - 5000.0, 10000.0);
     if (std::getenv("EBB_PROBE_REPORT"))
         std::fprintf(stderr,
-                     "PROBE ark: at her surface after %d frames, top pace %lld fine a frame\n",
-                     stopped_at, static_cast<long long>(fastest));
+                     "PROBE ark: at her hull after %d frames, %lld fine from her middle, top pace "
+                     "%lld fine a frame\n",
+                     stopped_at, static_cast<long long>(nearest), static_cast<long long>(fastest));
     game.run.session->screens().pop();
+}
+
+namespace {
+
+/// The ark among a fight's bodies of scenery (the one of her radius), or null.
+const games::combat::wide::body* ark_of(const games::screens::combat_screen& cockpit) {
+    for (const auto* body : scenery_of(cockpit))
+        if (body->radius == 1000)
+            return body;
+    return nullptr;
+}
+
+/// A place given in the ark's own frame (x to her right, y to her bow, z up; whole units) in the
+/// fight's space (fine units).
+games::combat::wide::vec from_the_arks_frame(const games::combat::wide::body& ark, std::int64_t x,
+                                             std::int64_t y, std::int64_t z) {
+    const auto off = games::combat::wide::rotate(ark.facing, {x * 256, y * 256, z * 256});
+    return {static_cast<std::int32_t>(ark.at.x + off.x),
+            static_cast<std::int32_t>(ark.at.y + off.y),
+            static_cast<std::int32_t>(ark.at.z + off.z)};
+}
+
+std::int64_t fine_between(const games::combat::wide::vec& a, const games::combat::wide::vec& b) {
+    return games::combat::wide::length(
+        {std::int64_t{a.x} - b.x, std::int64_t{a.y} - b.y, std::int64_t{a.z} - b.z});
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    const auto record = json_of("content/cockpit.json");
+    const auto& ark = record.at("scenery").at("second").at("places").at("harbour");
+    const auto boxes = games::supply::read_hit_box_list(ark.at("hull"), "cockpit.json", "'hull'");
+    ASSERT_TRUE(boxes.has_value());
+    EXPECT_EQ(boxes->size(), 28u);
+    const auto hull = wide::shape_of(std::span<const games::combat::hit_box>(*boxes), 1000);
+    // Every box is within her picture's circle, or little beyond it (her tips are 913 off; the
+    // bound is counted from each box's middle and half diagonal, so it is a little over).
+    EXPECT_LT(hull.bound, std::int64_t{1100} * 256);
+    // A probe of two units' half side, square to her, at places of her model (tools/ark.py: one
+    // unit of hers is 130 here, her middle is the middle of her length, x is to her right, y to her
+    // bow and z up).
+    const auto probe = wide::shape_of({}, 2);
+    const auto touched = [&](int x, int y, int z) {
+        wide::pose at;
+        at.at = {x * 256, y * 256, z * 256};
+        return wide::touch(probe, at, hull, wide::pose{}).hit;
+    };
+    struct place {
+        const char* what;
+        int x, y, z;
+    };
+    const place solid[] = {
+        {"the drum's top amidships", 0, 300, 95},
+        {"the stern band", 0, -650, 120},
+        {"the drive's bells", 0, -900, 60},
+        {"the bow's cone", 0, 800, 0},
+        {"the ring, an eighth up from her right", 221, 172, 221},
+        {"the ring, near its top", 81, 172, 301},
+        {"the ring, low on her right", 293, 172, -107},
+        {"the ring, low on her left", -293, 172, -107},
+        {"the spoke up and to her right", 78, 172, 184},
+        {"the spoke to her left and up", -184, 172, 78},
+        {"the spoke to her right and down", 184, 172, -78},
+        {"the spoke down and to her left", -78, 172, -184},
+        {"the mast and its sail", 0, 406, 400},
+        {"the mast's tip", 0, 406, 690},
+        {"the cradle", 0, 30, -180},
+        {"the cradle's after arm", 130, -55, -224},
+        {"the cradle's forward arm", 130, 114, -224},
+    };
+    for (const auto& p : solid)
+        EXPECT_TRUE(touched(p.x, p.y, p.z)) << p.what;
+    // What the sphere of 1,000 units shut and her boxes leave open.
+    const place open[] = {
+        {"between the drum and the ring", 152, 172, 152},
+        {"where a spoke would be were she mirrored", -78, 172, 184},
+        {"where a spoke would be were she mirrored", 184, 172, 78},
+        {"where an arm would be on her left", -130, -55, -224},
+        {"abaft the ring", 221, 120, 221},
+        {"before the ring", 221, 224, 221},
+        {"under her at the mast's place", 0, 406, -400},
+        {"over the drum amidships", 0, 0, 500},
+        {"off her right side", 600, 0, 0},
+        {"ahead of the spike", 0, 940, 0},
+        {"the docking place", 0, 0, -500},
+    };
+    for (const auto& p : open) {
+        EXPECT_FALSE(touched(p.x, p.y, p.z)) << p.what;
+        EXPECT_LT(p.x * p.x + p.y * p.y + p.z * p.z, 1000 * 1000) << p.what << " is in the sphere";
+    }
+    // The tug as it lies at the docking place touches none of her boxes: the approach's leave
+    // to pass her hull is not what lets it lie there.
+    const auto& dock = ark.at("dock");
+    const auto turn = [&](std::size_t k) {
+        return static_cast<wide::angle>(
+                   static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
+               << 16;
+    };
+    const auto tug_boxes = games::supply::read_hit_box_list(
+        json_of("content/hit_boxes.json").at("player").at(1), "hit_boxes.json", "the tug");
+    ASSERT_TRUE(tug_boxes.has_value());
+    const auto tug = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
+    wide::pose docked;
+    docked.at = {dock.at("at").at(0).get<int>() * 256, dock.at("at").at(1).get<int>() * 256,
+                 dock.at("at").at(2).get<int>() * 256};
+    docked.facing = wide::from_angles(turn(0), turn(1), turn(2));
+    EXPECT_FALSE(wide::touch(tug, docked, hull, wide::pose{}).hit);
+    // (Its nose is to her left and its up is hers.)
+    EXPECT_LT(docked.facing[1], -wide::one + 1024);
+    EXPECT_GT(docked.facing[8], wide::one - 1024);
+    // A hundred units higher it is in her ring and her cradle's arms.
+    auto higher = docked;
+    higher.at.z += 100 * 256;
+    EXPECT_TRUE(wide::touch(tug, higher, hull, wide::pose{}).hit);
+}
+
+TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_under_the_arks_cradle) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    struct flight {
+        bool flown = false, docked = false;
+        std::int64_t from_mark = 0;   ///< the tug's middle from the mark at the end (fine units)
+        std::int64_t from_middle = 0; ///< and from her middle
+        std::int64_t sphere = 0;      ///< how near her middle the sphere would have let it come
+        std::string banner;
+        int frames = 0, said = 0;
+    };
+    // The pack as it ships, or changed, with the tug put 2,500 units to her right of the docking
+    // place, lying as the place asks, still; then flown by the throttle alone: opened, and shut
+    // when what is left is what the engines need to stop in.
+    const auto fly = [](const char* saves, const std::function<void(json&)>& change) {
+        flight out;
+        cockpit_game game(saves, bodies::live, change);
+        if (!game.begin())
+            return out;
+        auto* const cockpit = open_cockpit(game, "harbour");
+        if (!cockpit)
+            return out;
+        game.walk->run_ticks(700); // (the way in)
+        auto& world = wide_world_of(*cockpit);
+        const auto* const ark = ark_of(*cockpit);
+        if (!ark)
+            return out;
+        const auto dock = json_of("content/cockpit.json")
+                              .at("scenery")
+                              .at("second")
+                              .at("places")
+                              .at("harbour")
+                              .at("dock");
+        const auto turn = [&](std::size_t k) {
+            return static_cast<wide::angle>(
+                       static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
+                   << 16;
+        };
+        const auto mark =
+            from_the_arks_frame(*ark, dock.at("at").at(0).get<int>(),
+                                dock.at("at").at(1).get<int>(), dock.at("at").at(2).get<int>());
+        const auto aim = wide::multiply(ark->facing, wide::from_angles(turn(0), turn(1), turn(2)));
+        auto& tug = world.bodies[0];
+        const auto back = wide::rotate(aim, {0, -std::int64_t{2500} * 256, 0});
+        tug.at = tug.previous = {static_cast<std::int32_t>(mark.x + back.x),
+                                 static_cast<std::int32_t>(mark.y + back.y),
+                                 static_cast<std::int32_t>(mark.z + back.z)};
+        tug.set_facing(aim);
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+        out.sphere = std::int64_t{1000} * 256 + world.shape_of_body(0).bound;
+        if (fine_between(tug.at, ark->at) <= out.sphere)
+            return out;                  // (it must start outside the sphere she was)
+        if (!press(*game.walk, "key:+")) // (full throttle; the assist is on)
+            return out;
+        out.flown = true;
+        bool shut = false;
+        for (; out.frames < 1200; ++out.frames) {
+            game.walk->run_ticks(4);
+            if (cockpit->banner() == "Docked with the ark.") {
+                out.docked = true;
+                ++out.said;
+            }
+            const auto v = world.velocity_of(tug);
+            const std::int64_t pace = wide::length({v.x, v.y, v.z});
+            const std::int64_t left = fine_between(tug.at, mark);
+            const std::int64_t stop = pace * pace / (2 * std::max(1, world.thrust_of_player()));
+            if (!shut && left <= stop + 2 * pace) {
+                // (Shift with the down key shuts the throttle.)
+                game.walk->feed(key("key:left_shift", true));
+                shut = press(*game.walk, "key:_");
+                game.walk->feed(key("key:left_shift", false));
+            }
+            if (shut && pace == 0 && out.frames > 400)
+                break;
+        }
+        for (int rest = 0; rest < 60; ++rest) {
+            game.walk->run_ticks(4);
+            out.docked = out.docked || cockpit->banner() == "Docked with the ark.";
+        }
+        out.banner = cockpit->banner();
+        out.from_mark = fine_between(tug.at, mark);
+        out.from_middle = fine_between(tug.at, ark->at);
+        game.run.session->screens().pop();
+        return out;
+    };
+    const auto real = fly("starspeed_long_ebb_dock_real", {});
+    ASSERT_TRUE(real.flown);
+    EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
+    EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
+    // The sphere is not what stops it: it lies far inside where the sphere kept it.
+    EXPECT_LT(real.from_middle, real.sphere - std::int64_t{500} * 256);
+    // The same flight at the sphere she was (no boxes, the docking place kept): it is turned away
+    // at the sphere's surface, never comes to the place and is told nothing.
+    const auto sphere = fly("starspeed_long_ebb_dock_sphere", [](json& record) {
+        record.at("scenery").at("second").at("places").at("harbour").erase("hull");
+    });
+    ASSERT_TRUE(sphere.flown);
+    EXPECT_FALSE(sphere.docked);
+    EXPECT_GE(sphere.from_middle, sphere.sphere);
+    EXPECT_GT(sphere.from_mark, std::int64_t{500} * 256);
+    if (std::getenv("EBB_PROBE_REPORT"))
+        std::fprintf(stderr,
+                     "PROBE dock: %d frames, %lld fine from the mark, %lld from her middle (the "
+                     "sphere: %lld); at the sphere %lld from the mark\n",
+                     real.frames, static_cast<long long>(real.from_mark),
+                     static_cast<long long>(real.from_middle), static_cast<long long>(real.sphere),
+                     static_cast<long long>(sphere.from_mark));
 }
 
 TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her_is_hidden) {

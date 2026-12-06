@@ -85,7 +85,9 @@ for _place, _look in LOOKS.items():
 SECONDS = {
     "harbour": {"model": "ark", "picture": A.BODY["picture"], "body_radius": A.BODY["body_radius"],
                 "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
-                "turn_seconds": 0, "turned": B.ARK_VIEW["turned"]},
+                "turn_seconds": 0, "turned": B.ARK_VIEW["turned"],
+                # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark.py)
+                "body_mass": 400000, "hull": A.hull(), "dock": A.DOCK},
 }
 # How long a sun's one turn takes. A sun is lit from the ship ("eye"): bright in its middle, darker
 # to its limb.
@@ -748,8 +750,8 @@ def thousandths(v):
 
 def looks():
     """tools/scenery_next.json: the keys the cockpit's `scenery` takes for a world and a sun in
-    every system, and `second`, the staged keys of a place's second body, which the game does not
-    read yet (tools/bodies_pair.md says what each means)."""
+    every system, and `second`, the keys of a place's second body (tools/bodies_pair.md says what
+    each means)."""
     rows = []
     for place in PLACES:
         look = LOOKS[place]
@@ -771,6 +773,12 @@ def looks():
                  "\"light\": %s" % json.dumps(thousandths(look["light"])), "\"turn_seconds\": %d" % look["turn_seconds"]]
         if look.get("turned"):
             parts.append("\"turned\": %d" % whole(look["turned"] * 65536))
+        if "body_mass" in look:
+            parts.append("\"body_mass\": %d" % look["body_mass"])
+        if look.get("hull"):
+            parts.append("\"hull\": [\n%s\n    ]" % ",\n".join("     " + json.dumps(box) for box in look["hull"]))
+        if look.get("dock"):
+            parts.append("\"dock\": %s" % json.dumps(look["dock"]))
         seconds.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
     return ("{\n \"scenery\": {\n"
             "  \"world\": {\"folder\": \"bodies\", \"body_radius\": %d, \"light\": %s},\n"
