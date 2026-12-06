@@ -19,7 +19,8 @@ What each shows is what its ship's model shows (ships.py, models.md), from insid
   grated fire with slit eyes and a stack, chains, pipes, pigs of iron;
 - the skiff: an open canoe looking aft, its gold strake, the two battened sails raked back in a
   V, the lump of comet ice lashed down aft under its strap of kelp, a float on arched struts each
-  side, nets of ice, crates of toll.
+  side, nets of ice, crates of toll; no cabin and no wall, but the field that holds the riders'
+  air, a faint dome over their place across the keel with its ribs of light.
 """
 import math
 import random
@@ -721,6 +722,27 @@ def skiff_load(M, rnd):
         kelp(M, hull_at(side, 1.0, y, 0.16), length, 0.1, rnd)
 
 
+def skiff_field(M):
+    """The field that holds the riders' air: the canoe has no cabin and no wall, only a dome of the
+    field over the riders' place, from gunwale to gunwale across the keel and no further, like the
+    canopy of a one-seat craft. The eye is inside it, so it is seen as a faint sheen over the well,
+    its after end coming down across the keel before the masts and the ice, which lie outside it;
+    its ribs of light are a hoop there, a hoop by the rider and a ridge along the top between them."""
+    centre, semi = Vector((0, -5.4, 1.1)), (BEAM + 0.25, 6.0, 3.5)
+    sesh.of_field(B.ball(centre, 1.0, sesh.field_mat(1.3), scale=semi, segs=64, name="field"))
+
+    def over(x, y, lift):
+        """A place on the dome over (x, y) of the well, `lift` inside it."""
+        k = max(0.0, 1 - (x / semi[0]) ** 2 - ((y - centre.y) / semi[1]) ** 2)
+        return Vector((x, y, centre.z + semi[2] * math.sqrt(k) - lift))
+
+    for y in (-0.5, -3.3):
+        half = semi[0] * math.sqrt(1 - ((y - centre.y) / semi[1]) ** 2)
+        sesh.of_field(B.tube([over(half * math.cos(R(a)), y, 0.03) for a in range(0, 181, 5)], 0.009, M["field_rib"]), True)
+    sesh.of_field(B.tube([over(0.0, centre.y + semi[1] * math.sin(R(a)), 0.03) for a in range(-80, 56, 5)], 0.009,
+                         M["field_rib"]), True)
+
+
 def skiff_well():
     rnd = random.Random(41)
     M = skiff_mats()
@@ -730,6 +752,7 @@ def skiff_well():
     skiff_ice(M, rnd)
     skiff_load(M, rnd)
     sesh.drum(M, rnd)
+    skiff_field(M)
     B.world(pal("dust", 1), 0.55, dust=pal("dust", 5), dust2=pal("dust", 8), scale=1.6, stars=5.0, seed=17.0)
     # as in the tent: a lantern's warm light from before at the viewer's right, a cold light from
     # behind at the left, a glow from over the head, low fills from before

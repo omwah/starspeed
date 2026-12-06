@@ -1108,6 +1108,77 @@ def sky(M, rnd):
     B.lamp((-1.5, 17.0, 4.5), 4200, pal("ice", 12), kind="AREA", size=7.0, rot=(R(-98), 0, R(-6)))
 
 
+def field_mat(scale=1.0, rings=False, veil=0.025):
+    """The field that holds the Sesh's air where they have no wall: next to nothing where it is
+    looked through (`veil`: how much of what is behind it it takes), a faint cold sheen in lines
+    across it (`scale` of them to a unit of the thing's own measure; round its y axis if `rings`),
+    and a little more where it turns from the eye."""
+    m = bpy.data.materials.new("field")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+
+    def calc(op, a, b):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for at, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[at].default_value = v
+            else:
+                nt.links.new(v, n.inputs[at])
+        return n.outputs[0]
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "RINGS" if rings else "BANDS"
+    wave.rings_direction = wave.bands_direction = "Y"
+    wave.inputs["Scale"].default_value = scale
+    wave.inputs["Distortion"].default_value = 1.2
+    wave.inputs["Detail"].default_value = 2.0
+    nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["Object"], wave.inputs["Vector"])
+    facing = nt.nodes.new("ShaderNodeLayerWeight")
+    facing.inputs["Blend"].default_value = 0.5
+    lines = calc("MULTIPLY", calc("POWER", wave.outputs["Fac"], 14.0), 0.07)
+    turned = calc("MULTIPLY", calc("POWER", facing.outputs["Facing"], 3.0), 0.25)
+    alpha = calc("ADD", calc("ADD", lines, turned), veil)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(alpha, mix.inputs[0])
+    light = nt.nodes.new("ShaderNodeEmission")
+    light.inputs[0].default_value = B.lin(pal("ice", 12))
+    light.inputs[1].default_value = 1.0
+    nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+    nt.links.new(light.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    return m
+
+
+def of_field(o, rib=False):
+    """Marks a thing as part of the field: it throws no shadow and cuts nothing out of the speaker's
+    frames; its film is left out of the shimmer picture (what is behind it keeps its own colours),
+    and a `rib` of it, a line of its light, is written in the cool cycled colours."""
+    o.visible_shadow = False
+    o["field"] = True
+    return B.shimmer(o, "cool", 0, 0.6, 0.6) if rib else B.shimmer(o, "clear")
+
+
+def tent_field(M):
+    """The tent is open to the dust, not to the void: the field lies over its hoops, seen only where
+    the cloth is rolled back, and across the open door, where a line of its light runs round the last
+    hoop."""
+    y0, y1 = RIBS[0] - 0.3, RIBS[-1] + 0.3
+    points, faces = [], []
+    for i, a in enumerate(range(0, 181, 6)):
+        points += [tuple(on_rib(a, y0, -0.16)), tuple(on_rib(a, y1, -0.16))]
+        if i:
+            faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
+    of_field(B.poly(points, faces, field_mat(0.16, False, 0.006), name="field", smooth=True))
+    # (the door's part of it lies just inside the last hoop, before the flaps tied back there)
+    door = RIBS[-1] - 0.3
+    cap = [(0.0, door, 0.0)] + [tuple(on_rib(a, door, -0.16)) for a in range(0, 181, 6)]
+    of_field(B.poly(cap, [(0, i, i + 1) for i in range(1, len(cap) - 1)], field_mat(0.2, True, 0.006), name="field_door"))
+    of_field(B.tube([tuple(on_rib(a, door, 0.3)) for a in range(0, 181, 4)], 0.03, M["field_rib"]), True)
+
+
 def terrain_mats():
     """What the tent and its furniture are made of."""
     return {
@@ -1172,6 +1243,7 @@ def terrain_mats():
         "coma": B.glow("coma", pal("ice", 9), 0.5),
         "tail": B.glow("tail", pal("shimmer_cool", 3), 1.1),
         "tail2": B.glow("tail2", pal("shimmer_cool", 1), 0.8),
+        "field_rib": B.glow("field_rib", pal("shimmer_cool", 3), 1.2),
     }
 
 
@@ -1185,6 +1257,7 @@ def tent():
     dressing(M, rnd)
     drum(M, rnd)
     sky(M, rnd)
+    tent_field(M)
     B.world(pal("dust", 1), 0.55, dust=pal("dust", 5), dust2=pal("dust", 8), scale=1.6, stars=5.0, seed=4.0)
     # a lantern's warm light on the rider from before it at the viewer's right, the comet's cold
     # light from behind at the left, a glow from over the head, and low fills from the front so
@@ -1212,6 +1285,8 @@ def shepherd(frame=None, samples=72):
             o.visible_camera = False
         return dict(width=TERRAIN[0], height=TERRAIN[1], samples=samples, shimmer=True)
     for o in terrain:
-        if o.type in ("MESH", "CURVE"):
+        if o.get("field"):  # (the field is all round the rider and hides none of it)
+            o.hide_render = True
+        elif o.type in ("MESH", "CURVE"):
             o.is_holdout = True
     return dict(width=TERRAIN[0], height=TERRAIN[1], samples=samples, clear=True, border=FIGURE)

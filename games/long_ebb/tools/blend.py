@@ -360,7 +360,8 @@ def render(path, width, height, samples=48, clear=False, quick=1, border=None):
 def render_shimmer(path, width, height, quick=1):
     """A second picture of the scene that says where its cycled colours go. Objects with the
     property "shimmer" ("warm" or "cool") and "shimmer_axis"/"shimmer_scale" give red = the place
-    in the run of colours, green = which run (1 warm, 0 cool), blue = 1; all else is black."""
+    in the run of colours, green = which run (1 warm, 0 cool), blue = 1; all else is black. An
+    object whose "shimmer" is "clear" is left out: a see-through film, with the things behind it."""
     s = bpy.context.scene
     black = glow("shimmer_black", (0, 0, 0), 0.0)
     made = {}
@@ -368,6 +369,9 @@ def render_shimmer(path, width, height, quick=1):
         if o.type not in ("MESH", "CURVE"):
             continue
         kind = o.get("shimmer")
+        if kind == "clear":
+            o.hide_render = True
+            continue
         if kind:
             key = (kind, o.get("shimmer_axis", 2), round(o.get("shimmer_scale", 1.0), 4), round(o.get("shimmer_noise", 0.0), 4))
             if key not in made:

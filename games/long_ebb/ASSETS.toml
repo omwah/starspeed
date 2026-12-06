@@ -415,7 +415,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "90f64bb18db31487c84d71cc308c924af5bd2f58a548a74e92e6d910de2083b3"
+sha256 = "74cbde69d71f59bbee676ac4b3614cc4a96e2a8b886dd6be173bf23ddcae521d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1450,7 +1450,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- sesh_ship tools/build && python3 tools/pictures.py tools/build . sesh_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/sesh.py", "tools/orrow.py"]
 seed = 966
-sha256 = "a199574b6d8da5304f5142ba7ea850295292e8a33da12ff7bd79032414384c32"
+sha256 = "7168a87e2af1bad9e1534a331d073ccfd72be861449c1368cb88a9f070ee3e58"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1468,7 +1468,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
 seed = 851
-sha256 = "a4fa7e4d439bb8436f42683d4cbac077b9b77ba4473b610dd04379373e3449ca"
+sha256 = "bb0987c8db5d34c97cf734ba64ee339f957d67874cabf9519c9bbad808a6ccdc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1732,7 +1732,7 @@ licence = "MIT"
 [[file]]
 path = "tools/blend.py"
 generator = "hand-written"
-sha256 = "95de2319d2ac8cbb7f6b5bf7cec9f657cd3c20bdf9898cbbf6ee359b4af5ead7"
+sha256 = "6707467598177035c7cc19359adf91030cce3c41affc5eca7eaca9f9155ef651"
 licence = "MIT"
 
 [[file]]
@@ -1768,7 +1768,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cabins.py"
 generator = "hand-written"
-sha256 = "eaa652d2c483f971b49f1320955f171ff92c5eccebcbc2e13c9db1cda7d794a7"
+sha256 = "f90cae04f21253ce093e26889223b79b5fbd915430a699e892ab6e0d8eb23ab8"
 licence = "MIT"
 
 [[file]]
@@ -1979,7 +1979,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "3a8bde8bdf65be4113b60d1693ebdf58d5d2180ad4afd77337e3c027820752db"
+sha256 = "0da7fc1e1c6a3fc77f861594bccc3ed70e69c82f0849cf171c24337773bcee0b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2046,7 +2046,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/sesh.py"
 generator = "hand-written"
-sha256 = "0d39b08bd2fee2ce97356d1105bde98c411491d9f61eb7bc90ff57ecf879c936"
+sha256 = "ce638bfd802fa7b5f743be2d47f7996eb7460567c0c7b73a59c1a39f1b94bf83"
 licence = "MIT"
 
 [[file]]

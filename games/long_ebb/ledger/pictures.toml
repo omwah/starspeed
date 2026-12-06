@@ -528,7 +528,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
 seed = 851
-sha256 = "a4fa7e4d439bb8436f42683d4cbac077b9b77ba4473b610dd04379373e3449ca"
+sha256 = "bb0987c8db5d34c97cf734ba64ee339f957d67874cabf9519c9bbad808a6ccdc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -636,7 +636,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- sesh_ship tools/build && python3 tools/pictures.py tools/build . sesh_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/sesh.py", "tools/orrow.py"]
 seed = 966
-sha256 = "a199574b6d8da5304f5142ba7ea850295292e8a33da12ff7bd79032414384c32"
+sha256 = "7168a87e2af1bad9e1534a331d073ccfd72be861449c1368cb88a9f070ee3e58"
 licence = "CC0-1.0"
 
 [[file]]
