@@ -5368,3 +5368,68 @@ TEST(long_ebb_cockpit, the_fighter_thrusters_are_the_packs_own_numbers_and_quick
     EXPECT_GT(n.at("craft_thruster_roll").get<int>(), n.at("thruster_roll").get<int>());
     EXPECT_GT(n.at("craft_thruster_top").get<int>(), n.at("thruster_top").get<int>());
 }
+
+TEST(long_ebb_cockpit, the_lance_and_a_launched_craft_are_drawn_over_the_view_at_harbour) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto window = cockpit_window();
+    for (const char* const where : {"Harbour", "Margin"}) {
+        for (const char* const how : {"fire", "key:m", "key:h"}) {
+            cockpit_game game("starspeed_long_ebb_lance_and_craft_drawn", bodies::live);
+            ASSERT_TRUE(game.begin());
+            entt::entity system = entt::null;
+            for (const auto entity : game.run.game->world().view<games::star_system_info>())
+                if (game.run.game->world().get<games::star_system_info>(entity).name == where)
+                    system = entity;
+            ASSERT_TRUE(system != entt::null) << where;
+            auto screen = game.run.game->make_cockpit(system);
+            auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+            ASSERT_NE(cockpit, nullptr) << where;
+            cockpit->come_out_of_drive();
+            game.run.session->screens().push(std::move(screen));
+            game.walk->run_ticks(500);
+            const auto before = game.walk->picture();
+            if (std::string(how) == "fire") {
+                game.walk->feed(key("key:return", true));
+                game.walk->run_ticks(6);
+                game.walk->feed(key("key:return", false));
+            } else {
+                ASSERT_TRUE(press(*game.walk, how)) << where;
+                game.walk->run_ticks(6);
+                EXPECT_GE(cockpit->sim().viewpoint(), 2) << where << " " << how;
+            }
+            EXPECT_GT(differing_pixels(before, game.walk->picture(), window), 200)
+                << where << " " << how << ": drawn over the view";
+        }
+    }
+}
+
+TEST(long_ebb_cockpit, the_fighter_launches_at_every_system_in_the_cockpit_and_in_a_fight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* const where : {"Harbour", "Margin", "Anvil"}) {
+        for (const bool in_a_fight : {false, true}) {
+            cockpit_game game("starspeed_long_ebb_launch_everywhere", bodies::live);
+            ASSERT_TRUE(game.begin());
+            entt::entity system = entt::null;
+            for (const auto entity : game.run.game->world().view<games::star_system_info>())
+                if (game.run.game->world().get<games::star_system_info>(entity).name == where)
+                    system = entity;
+            ASSERT_TRUE(system != entt::null) << where;
+            auto screen = in_a_fight ? game.run.game->make_combat(3, 1, false, system)
+                                     : game.run.game->make_cockpit(system);
+            auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+            ASSERT_NE(cockpit, nullptr) << where;
+            cockpit->come_out_of_drive();
+            game.run.session->screens().push(std::move(screen));
+            game.walk->run_ticks(600);
+            const auto hornet = static_cast<std::size_t>(game.item("hornet"));
+            ASSERT_EQ(cockpit_game::tug(*cockpit).declared()->spares[hornet], 1)
+                << where << ": one hornet aboard";
+            ASSERT_TRUE(press(*game.walk, "key:h")) << where;
+            game.walk->run_ticks(8);
+            EXPECT_GE(cockpit->sim().viewpoint(), 2)
+                << where << (in_a_fight ? " in a fight" : " in the cockpit")
+                << ": the hornet is flown";
+            EXPECT_EQ(cockpit_game::tug(*cockpit).declared()->spares[hornet], 0) << where;
+        }
+    }
+}
