@@ -137,6 +137,10 @@ struct long_ebb_run {
         const ext::service_ref<games::present::presentation> drawing(host->services());
         session = std::make_unique<games::session>(front.font(*host), host->actions()->defaults(),
                                                    front.cockpit_font(*host), &*drawing);
+        // (The keys that open a page, as the launcher gives them.)
+        session->set_page_keys([campaign = game](const input::input_state& in) {
+            return campaign->page_for_keys(in);
+        });
         auto screens = front.start(*host, {});
         if (!screens)
             return ::testing::AssertionFailure() << screens.error().message;

@@ -57,10 +57,14 @@ struct page_source {
     std::function<std::optional<page_content>()> show;
     /// Line `index` of a list has been chosen.
     std::function<page_answer(std::size_t index)> choose;
+    /// The action whose key opened the page, if one did: pressing it again (with no Alt held, as it
+    /// opens the page) closes the page, as Escape does.
+    std::string close_action;
 };
 
 /// A page a mod has made: words, a list of choices, a table, or words placed on a grid of cells.
-/// Words wrap, and the page scrolls up and down. Escape leaves it.
+/// Words wrap, and the page scrolls up and down. Escape leaves it, and so does the key that opened
+/// it.
 class mod_page_screen final : public screen {
 public:
     // (The grid's cells and rows, and the view's room, are the layout's: `page_layout`.)

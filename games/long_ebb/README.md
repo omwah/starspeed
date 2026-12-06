@@ -56,7 +56,7 @@ lance part breaks a sworn oath; the loans are noted as they come aboard; the War
 (or a people asked to take the ark in, or the pod) ends the run, with flags that say how (`ebb.ended`,
 `ebb.ended_by`, `ebb.handed_over`, `ebb.wronged`). The run then shows its ending: the outcome's scene of the ark, a page under the outcome's title written from the flags (who was wronged, who took the
 ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in `content/screen_words.json` by
-`tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands).
+`tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
@@ -93,7 +93,7 @@ raised, the thrust spools up over 6 frames (`throttle_spool`); lowered, even to 
 the retro thrusters catch up at one unit of speed a frame (`throttle_catch_up` 32), so a stop from full takes a few seconds. To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics
-detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). The table is in
+detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). `L` opens the Log (a page of the game's own, listed with its key under Mods in the Settings, Controls). The table is in
 [docs/controls.md](../../docs/controls.md#the-long-ebb).
 
 **Meeting a fleet.** A fleet met on a journey does not open fire at once. The tug stands in the cockpit with the fleet

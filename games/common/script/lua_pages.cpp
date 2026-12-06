@@ -413,9 +413,12 @@ public:
         // (A key with Alt held is the program's.)
         const bool alt = in.code_down("key:left_alt") || in.code_down("key:right_alt");
         if (!alt && !pages_->there.expired() && pages_->mod->active() && in.pressed(action_))
-            if (auto maker = view.page_maker())
-                if (auto screen = maker(source_of(pages_, page_, LUA_REFNIL, maker)))
+            if (auto maker = view.page_maker()) {
+                auto source = source_of(pages_, page_, LUA_REFNIL, maker);
+                source.close_action = action_; // (the key that opened the page closes it too)
+                if (auto screen = maker(std::move(source)))
                     return screen;
+            }
         return base().pressed(view, in);
     }
 

@@ -150,6 +150,9 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (in.pressed("ui.back"))
         return screen_action::pop();
+    if (!source_.close_action.empty() && in.pressed(source_.close_action) &&
+        !in.code_down("key:left_alt") && !in.code_down("key:right_alt"))
+        return screen_action::pop();
     const int shown_rows = static_cast<int>(rows_shown());
     const auto bottom = laid_.size() > static_cast<std::size_t>(shown_rows)
                             ? laid_.size() - static_cast<std::size_t>(shown_rows)

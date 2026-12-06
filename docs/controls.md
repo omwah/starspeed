@@ -142,6 +142,7 @@ off again; Shift with the turn keys still rolls as it did.
 | `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
 | `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
 | `flight.guided_missile`, `flight.view_next` and the rest | unchanged (G, Alt-G the save dialog, Space) | |
+| the Log (`mod.long-ebb.log`, an action of the game's script, listed under Mods in the Settings) | L over the cockpit and the chart; L or Escape closes it (Alt-L is still the load dialog) | none |
 
 Where a key is shared (R, D, M, J, H) the Ctrl (`flight.ctrl`) or Alt held tells the two actions apart, and the plain one does not
 act while the other's modifier is held. A game's own keys are given by its module (`action_defaults` of The Long Ebb); the player's

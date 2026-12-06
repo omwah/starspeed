@@ -71,10 +71,12 @@ ss.on("fight_ended", function(e)
   in_gauntlet = false
 end)
 
--- The Log, under the pause menu.
+-- The Log, under the pause menu and on the L key.
 local log = require("log")
 ss.page("log", log.page)
 ss.menu_line("pause_menu", { label = "Log", opens = "log" })
+-- L opens the Log over the cockpit and the chart, and L or Escape closes it (Alt-L is still the load dialog).
+ss.register_action("mod.long-ebb.log", { "key:l" }, "both", "log")
 
 -- A journey is one leg for each started `leg_length` units, each as long as the others.
 ss.override("travel.legs", function(_, a)

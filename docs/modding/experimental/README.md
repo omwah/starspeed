@@ -59,7 +59,7 @@ page.
 
 Only the player opens a page: from a line under the `"main_menu"` or the `"pause_menu"`, or with the key of an action,
 which works over the cockpit and the chart. The game waits while a page is up, in a battle too. A key that opens a
-page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L).
+page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L). The same key, pressed again with no Alt held, closes the page it opened, as Escape does.
 Before a game is being played (a main menu), a page cannot read the game's variables.
 
 A page that fails, or returns something that is not one, switches its mod off like any other error.
