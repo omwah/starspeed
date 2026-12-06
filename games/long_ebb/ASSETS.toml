@@ -339,7 +339,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "b90cbf62da1bec12422e3d46855b8f15708319d24fa08f9f2e56fa15f2968af3"
+sha256 = "c2b8eb2f5f98d7744346e1c6b7826292f404171bfda94ff300c86eb9f954b9c9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1624,7 +1624,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
-sha256 = "8819172d525287fe462c6686215e68fb0a032457920b260b79f5b12da7efb6b4"
+sha256 = "4c0ec0659b35650b6d31e0d09740c4dcc4b6ee83011e8d3a9821efaf6c7f6b64"
 licence = "MIT"
 
 [[file]]

@@ -105,7 +105,9 @@ Lightspeed; `contact_makes_colony` and `refusal_halts_throttle` (a refused shot 
 Lightspeed alone; `taken_worlds_keep_their_mark` (a world that was taken is shown as no species', visited or not) is
 on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `status_words_rotated`,
 `resource_goals_by_cluster` and `signed_ending_colours` are on in Hyperspeed alone (these four say how a game's own
-files are read and shown, and changing them is rarely of use). What else the file may give is
+files are read and shown, and changing them is rarely of use). `fleets_stay_gone` (off in the original games) keeps a
+fleet that the ship beat at a system gone through the rest of the visit, whatever the ship does there (a talk, the
+page of the system); the next arrival, anywhere, meets the fleet again. A save made mid-visit keeps it. What else the file may give is
 [experimental](experimental/README.md#game-data).
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to

@@ -1262,6 +1262,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             travelling().journey().active = false;
             travelling().space_position() = destination;
             world_.get<location>(player).system = travelling().journey().to;
+            if (data().rules.fleets_stay_gone)
+                set_fleet_beaten_at(entt::null); // (a new arrival meets its fleet afresh)
             {
                 auto seen = view();
                 world_event_service().arrived(seen, travelling().journey().to);

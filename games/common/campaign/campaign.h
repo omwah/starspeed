@@ -257,6 +257,11 @@ public:
     void take_system(entt::entity system, int species);
     /// What a fight won at `system` (or in open space) against `species` at `level` leaves behind.
     void win_fight(entt::entity system, int species, int level, bool opening = false);
+    /// Whether, in a game with `fleets_stay_gone`, the fleet at `system` was beaten in this visit
+    /// (kept in the player's variables, so a save keeps it): set by a won fight, cleared by the
+    /// next arrival.
+    bool fleet_beaten_at(entt::entity system) const;
+    void set_fleet_beaten_at(entt::entity system);
     /// What a fight won against `species` at `level` does to the species: it is counted, and the cluster's species take
     /// stock of it.
     void take_stock_after_fight(int species, int level);

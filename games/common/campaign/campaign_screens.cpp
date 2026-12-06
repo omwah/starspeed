@@ -452,6 +452,9 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
 std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
                                                   entt::entity system, bool empty, bool opening,
                                                   bool scratch) {
+    // (A fleet beaten in this visit is not there again: the cockpit has no ships near.)
+    if (approach && !empty && fleet_beaten_at(system))
+        return make_cockpit(system);
     if (species == hooks::no_species) {
         species = data().species_of(data().fights.cockpit);
         cockpit_system_ = system;
@@ -934,6 +937,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
 // and, except for a species that takes no system, takes the system; then the species take stock,
 // and in a game with arrival events the system sees them again.
 void campaign::win_fight(entt::entity system, int species, int level, bool opening) {
+    if (data().rules.fleets_stay_gone && !opening)
+        set_fleet_beaten_at(system);
     const bool base = level < 2;
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
@@ -949,6 +954,28 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
         auto seen = view();
         world_event_service().base_beaten(seen, system);
     }
+}
+
+static constexpr const char* beaten_variable = "visit.fleet_beaten";
+
+bool campaign::fleet_beaten_at(entt::entity system) const {
+    if (!data().rules.fleets_stay_gone || system == entt::null || !world_.valid(system) ||
+        !world_.all_of<star_system_info>(system))
+        return false;
+    const auto index = static_cast<std::int64_t>(world_.get<star_system_info>(system).index) + 1;
+    for (const auto e : world_.view<const variables>())
+        if (world_.get<variables>(e).get(beaten_variable) == index)
+            return true;
+    return false;
+}
+
+void campaign::set_fleet_beaten_at(entt::entity system) {
+    // (One visit is one system's: a fight in open space, or a new arrival, clears it.)
+    std::int64_t index = 0;
+    if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system))
+        index = static_cast<std::int64_t>(world_.get<star_system_info>(system).index) + 1;
+    for (const auto e : world_.view<variables>())
+        world_.get<variables>(e).values[beaten_variable] = index;
 }
 
 bool campaign::takes_no_system(int species) const {

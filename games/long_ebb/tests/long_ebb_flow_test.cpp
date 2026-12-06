@@ -10,6 +10,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <algorithm>
@@ -468,4 +469,72 @@ TEST(long_ebb_flow, leaving_a_talk_goes_back_to_the_cockpit_and_nothing_is_trade
         ASSERT_TRUE(game.walk->run_ticks(5));
     EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the end of the talk is the cockpit";
     keep(game.walk->picture(), "cockpit_after_the_talk");
+}
+
+namespace {
+
+/// The ships of a people's fleet the cockpit on top holds (-1: no cockpit is on top).
+int fleet_ships(play& game) {
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    if (!cockpit)
+        return -1;
+    int found = 0;
+    for (int i = 2; i < cockpit->sim().count(); ++i)
+        found += is_enemy_ship(cockpit->sim().at(i)) && cockpit->sim().at(i).state() != 0;
+    return found;
+}
+
+/// Waits for the cockpit to be on top and at rest after a talk or a drive.
+void wait_for_rest(play& game) {
+    for (int tick = 0; tick < 600 && !(game.walk->screen_name() == "cockpit" && game.at_rest());
+         tick += 5)
+        ASSERT_TRUE(game.walk->run_ticks(5));
+}
+
+/// Destroys the ships of the fleet the cockpit on top holds, and lets the win be seen.
+void destroy_the_fleet(play& game) {
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    auto& world = wide_world_of(*cockpit);
+    for (int i = 2; i < world.count; ++i) {
+        const auto& o = world.bodies[static_cast<std::size_t>(i)];
+        if (o.category == 5 && o.owner >= 2 && o.owner < 0x80 && o.state() != 0)
+            world.remove(i);
+    }
+    game.walk->run_ticks(240);
+    ASSERT_TRUE(cockpit->won());
+}
+
+/// Probes the page of the system, talks with its people and leaves the talk for the cockpit.
+void talk_planet_side(play& game) {
+    ASSERT_TRUE(game.probe());
+    ASSERT_TRUE(press(*game.walk, "key:return")) << "the talk line";
+    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
+    wait_for_rest(game);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+}
+
+} // namespace
+
+TEST(long_ebb_flow, a_fleet_beaten_stays_gone_through_a_talk_planet_side_until_the_tug_jumps_away) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_flow_cleared");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    wait_for_rest(game);
+    ASSERT_GT(fleet_ships(game), 0) << "the people's ships meet the tug";
+    destroy_the_fleet(game);
+    EXPECT_EQ(fleet_ships(game), 0);
+    // (Talking with the people and leaving the planet: the ships are not back.)
+    talk_planet_side(game);
+    EXPECT_EQ(fleet_ships(game), 0) << "the beaten fleet stays gone for the visit";
+    // (A jump away and back is a new arrival: the fleet may return.)
+    ASSERT_TRUE(game.fly_to(2));
+    wait_for_rest(game);
+    ASSERT_TRUE(game.fly_to(1));
+    wait_for_rest(game);
+    EXPECT_GT(fleet_ships(game), 0) << "a new arrival meets the fleet again";
 }

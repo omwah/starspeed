@@ -1,3 +1,4 @@
 {
+  "rules": {"fleets_stay_gone": true},
   "fights": {"cockpit": "vellid"}
 }

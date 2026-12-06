@@ -41,6 +41,8 @@ struct rule_options {
         false; ///< what a cluster asks of each resource is the program's table
     bool signed_ending_colours =
         false; ///< the ending's gradients round a falling step toward nothing
+    bool fleets_stay_gone =
+        false; ///< a fleet beaten at a system stays gone until the ship's next arrival
 };
 
 /// How a game's screens differ in what they show. Not settled.
