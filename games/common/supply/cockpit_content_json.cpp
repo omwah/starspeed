@@ -1,5 +1,7 @@
 #include "games/common/supply/cockpit_content_json.h"
 
+#include "games/common/supply/hit_boxes_json.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -358,7 +360,7 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return false;
         if (!r.keys(body,
                     {"picture", "model", "body_radius", "place", "axis", "light", "turn_seconds",
-                     "turned", "body_mass", "radar_colour"},
+                     "turned", "body_mass", "radar_colour", "hull", "dock"},
                     where))
             return false;
         cockpit_content::scenery_look::second_look::place place;
@@ -428,6 +430,44 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             if (!r.whole(*a, 0, 2147483647, n, where + " 'body_mass'"))
                 return false;
             place.body_mass = static_cast<std::int32_t>(n);
+        }
+        if (const auto* a = list_at(body, "hull")) {
+            auto boxes = read_hit_box_list(*a, where, "'hull'");
+            if (!boxes)
+                return r.fail(where + " 'hull'", boxes.error().message);
+            place.hull = std::move(*boxes);
+        }
+        if (const auto* a = list_at(body, "dock")) {
+            const auto here = where + " 'dock'";
+            if (!r.keys(*a, {"at", "turn", "tolerance", "approach", "speed", "lined", "hold"},
+                        here))
+                return false;
+            cockpit_content::scenery_look::second_look::place::dock_look d;
+            const auto* mark = list_at(*a, "at");
+            if (!mark)
+                return r.fail(here, "'at' is needed");
+            if (!r.numbers(*mark, 3, -(1 << 20), 1 << 20, d.at.data(), here + " 'at'"))
+                return false;
+            if (const auto* t = list_at(*a, "turn");
+                t && !r.numbers(*t, 3, -32768, 32767, d.turn.data(), here + " 'turn'"))
+                return false;
+            const auto whole = [&](const char* key, long long low, long long high, int& to) {
+                const auto* v = list_at(*a, key);
+                if (!v)
+                    return true;
+                long long m = 0;
+                if (!r.whole(*v, low, high, m, here + " '" + key + "'"))
+                    return false;
+                to = static_cast<int>(m);
+                return true;
+            };
+            if (!whole("tolerance", 1, 65536, d.tolerance) ||
+                !whole("approach", 1, 65536, d.approach) || !whole("speed", 0, 255, d.speed) ||
+                !whole("lined", 0, 32767, d.lined) || !whole("hold", 1, 65535, d.hold))
+                return false;
+            if (d.approach < d.tolerance)
+                return r.fail(here + " 'approach'", "must not be under 'tolerance'");
+            place.dock = d;
         }
         if (!s.second.places.emplace(lower_case(name), std::move(place)).second)
             return r.fail(where, "names a system twice (the case of a name does not count)");

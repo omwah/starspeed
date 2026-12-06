@@ -530,6 +530,19 @@ it slides along the surface and is never stopped dead or caught. The nose speed 
 scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
 hash of a fight gains words only while bodies exist.
 
+A body may also be given hit boxes of its own (`hull`, up to 64 boxes in the body's frame, whole units, each box
+optionally turned) and a docking place (`dock`). With a hull the body keeps ships, craft and the player's ship out of
+its boxes and not out of the sphere: a body that overlaps a box is put out along the deepest overlap and loses the
+drift it had into the hull (it slides along it), so it passes through a gap between boxes and is stopped at a face
+where the sphere would have kept it far off; a frame is cut into enough parts that no body goes through a box. The
+keep-out gives no bump, damage or spin, as the sphere gives none. A docking place is a mark and an orientation in the
+body's frame (it turns with the body): the player's ship has docked when for `hold` frames in a row its middle is
+within `tolerance` units of the mark, its nose and up within `lined` (16-bit units) of the mark's, and its speed
+(nose and drift together) at most `speed` (speed units); the event `docked` (value: the body's index) comes once, and
+again only after the ship has been farther than twice the tolerance. Within `approach` units of the mark the player's
+ship is not kept out of the hull. Nothing else happens: the ship is not held, moved or removed. A body with neither is
+the sphere it was, and a fight without them hashes as it did.
+
 ## Sky
 
 The fight's space reaches about six million units, and a world as large as a world (a hundred and fifty million units

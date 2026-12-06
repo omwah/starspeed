@@ -274,6 +274,15 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             body.radar = 2; // (a blip like a ship's)
             body.radar_colour = ark->radar_colour;
             body.eye_lit = ark->lit_from_eye;
+            body.hull = ark->hull;
+            if (ark->dock) {
+                item::dock_item dock;
+                dock.at = ark->dock->at, dock.turn = ark->dock->turn;
+                dock.tolerance = ark->dock->tolerance, dock.approach = ark->dock->approach;
+                dock.speed = ark->dock->speed, dock.lined = ark->dock->lined;
+                dock.hold = ark->dock->hold;
+                body.dock = dock;
+            }
             if (!ark->lit_from_eye)
                 body.light = screens::world_direction(direction, ark->light);
             out.items.push_back(body);
@@ -734,6 +743,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.recall_on = recall_on_text_;
     a.recall_off = recall_off_text_;
     a.recall_failed = recall_failed_text_;
+    a.docked = docked_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
     // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).

@@ -4,6 +4,7 @@
 #include "core/error.h"
 #include "games/common/combat/combat.h"
 
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
 
@@ -28,5 +29,10 @@ constexpr std::size_t hit_boxes_most_species = 64;
 /// refused, naming `where` and the place.
 core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text,
                                                            const std::string& where);
+
+/// Reads one list of boxes (as a model's list in the file above, `from`, `size` and the optional
+/// `mass` and `turn`) from `list`; `place` names it for an error.
+core::result<std::vector<combat::hit_box>>
+read_hit_box_list(const nlohmann::json& list, const std::string& where, const std::string& place);
 
 } // namespace starspeed::games::supply

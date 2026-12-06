@@ -95,6 +95,11 @@ read_models(const json& models, const std::string& where, const std::string& pla
 
 } // namespace
 
+core::result<std::vector<combat::hit_box>>
+read_hit_box_list(const nlohmann::json& list, const std::string& where, const std::string& place) {
+    return read_boxes(list, where, place);
+}
+
 core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text,
                                                            const std::string& where) {
     const auto in = json::parse(text, nullptr, false);

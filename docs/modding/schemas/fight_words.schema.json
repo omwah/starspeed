@@ -108,6 +108,10 @@
       "description": "The console line when a recall runs out of time and the craft is given back to the pilot. English if absent.",
       "type": "string"
     },
+    "docked": {
+      "description": "The console line when the ship docks at a docking place of the system's scenery (`scenery.second` place with `dock`; wide fights). Nothing is said if absent.",
+      "type": "string"
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

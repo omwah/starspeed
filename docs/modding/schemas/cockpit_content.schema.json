@@ -524,6 +524,27 @@
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 255
+                                            },
+                                            "hull": {
+                                                "description": "The body's own hit boxes in its model's frame (x right, y ahead, z up), whole fight units, as the boxes of content/hit_boxes.json (from, size, optional turn about the box's own middle; up to 64). Given, ships, craft and the player's ship are kept out of these boxes (the hull's true shape, gaps and all) and not out of the sphere of body_radius. Left out: the sphere.",
+                                                "type": "array",
+                                                "maxItems": 64,
+                                                "items": {"type": "object"}
+                                            },
+                                            "dock": {
+                                                "description": "A docking place on the body, in its model's frame: the ship has docked when for hold frames in a row its middle is within tolerance units of at, its nose and up within lined (16-bit angle units) of the mark's orientation turn (yaw, pitch, roll, 16-bit), and its speed is at most speed. The console says fight_words docked, once; leaving past twice the tolerance lets it dock again. Within approach units of the mark the player's ship is not kept out of the hull boxes. Nothing else happens.",
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": ["at"],
+                                                "properties": {
+                                                    "at": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -1048576, "maximum": 1048576}},
+                                                    "turn": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -32768, "maximum": 32767}},
+                                                    "tolerance": {"type": "integer", "minimum": 1, "maximum": 65536, "default": 20},
+                                                    "approach": {"type": "integer", "minimum": 1, "maximum": 65536, "default": 80},
+                                                    "speed": {"type": "integer", "minimum": 0, "maximum": 255, "default": 2},
+                                                    "lined": {"type": "integer", "minimum": 0, "maximum": 32767, "default": 2048},
+                                                    "hold": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 15}
+                                                }
                                             }
                                         }
                                     }

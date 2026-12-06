@@ -49,8 +49,10 @@ struct event {
                 ///< ship (wide world, with `leash_banner`; the value is its object)
         craft_docked, ///< a recalled craft is in its bay and is taken aboard (the value is its kind
                       ///< of craft; the craft is removed in the same frame)
-        recall_timeout ///< a recall ran out of time: the craft is the pilot's again (the value is
-                       ///< its object)
+        recall_timeout, ///< a recall ran out of time: the craft is the pilot's again (the value is
+                        ///< its object)
+        docked ///< the player's ship has docked at a body of scenery's docking place (wide world;
+               ///< the value is the body's index)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };

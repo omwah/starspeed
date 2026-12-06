@@ -652,6 +652,7 @@ private:
     std::string assist_on_text_, assist_off_text_;          ///< the flight assist key's lines
     std::string leash_text_, recall_on_text_, recall_off_text_,
         recall_failed_text_;               ///< the craft leash's and recall's lines
+    std::string docked_text_;              ///< what the console says on docking
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or

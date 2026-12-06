@@ -1,0 +1,333 @@
+// A body of scenery with hit boxes of its own (the ark's hull) and a docking place. A solid body
+// without boxes keeps ships out of its sphere as before; with them it keeps them out of the boxes
+// (bumped at a box, passed through a gap the sphere would have shut) and a docking place on it
+// says when the ship has docked.
+#include "games/common/combat/wide/wide_math.h"
+#include "games/common/combat/wide/wide_world.h"
+#include "games/common/supply/cockpit_content_json.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <gtest/gtest.h>
+#include <optional>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+namespace wide = starspeed::games::combat::wide;
+
+namespace {
+
+struct rig {
+    weapon_stats weapons{std::vector<std::uint8_t>{0x90, 0x01, 100, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0,
+                                                   100, 100, 200, 0}};
+    hit_boxes boxes{hit_boxes::lists{}};
+    core::msc_lcg rng{1};
+    environment env;
+    rig() : env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons} { env.shape.objects = 64; }
+    rig(const rig&) = delete;
+    rig& operator=(const rig&) = delete;
+};
+
+/// A fight with thrust, room for scenery and a tug whose shape is a cube of 20 units' half side.
+fight_world numbers() {
+    fight_world n;
+    n.drift_decay = 0, n.unpowered_drift_decay = 0, n.spin_decay_frames = 0;
+    n.thrust_accel = 96;
+    n.scenery_bodies = 2;
+    return n;
+}
+
+hit_box box(int x, int y, int z, int dx, int dy, int dz) {
+    return hit_box{static_cast<std::int16_t>(x),  static_cast<std::int16_t>(y),
+                   static_cast<std::int16_t>(z),  static_cast<std::int16_t>(dx),
+                   static_cast<std::int16_t>(dy), static_cast<std::int16_t>(dz)};
+}
+
+struct sortie {
+    rig r;
+    wide::wide_world w;
+    explicit sortie(int top = 72) : w(r.env, numbers()) {
+        wide::spawn_player(w);
+        w.bodies[0].at = {0, 0, 0};
+        w.bodies[0].top_speed = top;
+        w.bodies[0].radius = 20;
+    }
+    /// A body whose sphere is `radius` units, `ahead` units ahead, with hit boxes and a dock if
+    /// given.
+    int body(int radius, int ahead, std::vector<hit_box> hull = {},
+             std::optional<wide::dock_spec> dock = {}) {
+        wide::scenery_spec spec;
+        spec.at = {0, ahead * 256, 0};
+        spec.radius = radius;
+        spec.model = 4;
+        spec.hull = std::move(hull);
+        spec.dock = dock;
+        return w.add_scenery(spec);
+    }
+    void frame(int throttle) {
+        w.events.clear();
+        w.player_throttle = throttle;
+        frame_input in;
+        w.step(in, nullptr);
+    }
+    int count_of(event::kind what) const {
+        return static_cast<int>(
+            std::ranges::count_if(w.events, [&](const event& e) { return e.what == what; }));
+    }
+    std::int64_t gap_to(int index) const {
+        const auto& a = w.bodies[0].at;
+        const auto& b = w.bodies[static_cast<std::size_t>(index)].at;
+        return wide::length(
+            {std::int64_t{a.x} - b.x, std::int64_t{a.y} - b.y, std::int64_t{a.z} - b.z});
+    }
+};
+
+/// The block of the tests: 200 units each way about the body's middle.
+std::vector<hit_box> block() {
+    return {box(-100, -100, -100, 200, 200, 200)};
+}
+
+/// Two blocks with a gap of 120 units between them, along the way the tug flies.
+std::vector<hit_box> gate() {
+    return {box(-400, -100, -100, 340, 200, 200), box(60, -100, -100, 340, 200, 200)};
+}
+
+wide::dock_spec dock_before_the_block() {
+    wide::dock_spec dock;
+    dock.at = {0, -300, 0}; // in front of the block's face, in the body's frame
+    dock.tolerance = 20, dock.approach = 60, dock.speed = 2, dock.lined = 2048, dock.hold = 3;
+    return dock;
+}
+
+} // namespace
+
+TEST(wide_hull, a_body_with_no_boxes_and_no_dock_is_the_sphere_it_was) {
+    sortie plain, given;
+    ASSERT_GE(plain.body(1000, 5000), 2);
+    ASSERT_GE(given.body(1000, 5000, {}, std::nullopt), 2);
+    for (int f = 0; f < 400; ++f)
+        plain.frame(72), given.frame(72);
+    EXPECT_EQ(plain.w.hash(), given.w.hash());
+    // (It stopped at the sphere, not near a hull's face.)
+    EXPECT_GE(plain.gap_to(2), 1000 * 256);
+}
+
+TEST(wide_hull, the_tug_is_stopped_by_a_box_of_the_hull_and_not_by_the_sphere_round_it) {
+    sortie s;
+    const int ark = s.body(1000, 6000, block());
+    ASSERT_GE(ark, 2);
+    std::int64_t nearest = std::int64_t{1} << 40;
+    for (int f = 0; f < 1500; ++f) {
+        s.frame(72);
+        nearest = std::min(nearest, s.gap_to(ark));
+        // Never inside the block: its face is 100 units from the middle and the tug's cube 20.
+        ASSERT_GE(s.gap_to(ark), (100 + 20) * 256 - 2) << "inside the hull at frame " << f;
+    }
+    EXPECT_LT(nearest, (100 + 20) * 256 + 4 * 256) << "it came to the face";
+    // (The sphere would have kept it 1000 units off.)
+    EXPECT_LT(nearest, 1000 * 256);
+}
+
+TEST(wide_hull, the_tug_goes_through_a_gap_the_sphere_would_have_shut) {
+    sortie s;
+    ASSERT_GE(s.body(1000, 6000, gate()), 2);
+    bool passed = false;
+    for (int f = 0; f < 2500 && !passed; ++f) {
+        s.frame(72);
+        passed = s.w.bodies[0].at.y > (6000 + 150) * 256;
+    }
+    EXPECT_TRUE(passed) << "the tug did not come through the gap";
+    // The sphere alone keeps it out.
+    sortie sphere;
+    ASSERT_GE(sphere.body(1000, 6000), 2);
+    for (int f = 0; f < 2500; ++f)
+        sphere.frame(72);
+    EXPECT_LT(sphere.w.bodies[0].at.y, (6000 - 1000) * 256 + 1);
+    // A tug that is off the gap's line meets a block.
+    sortie off;
+    ASSERT_GE(off.body(1000, 6000, gate()), 2);
+    off.w.bodies[0].at = {-200 * 256, 0, 0};
+    for (int f = 0; f < 2500; ++f)
+        off.frame(72);
+    EXPECT_LT(off.w.bodies[0].at.y, (6000 - 100) * 256);
+}
+
+TEST(wide_hull, a_turned_body_carries_its_boxes_with_it) {
+    // A beam 600 along the body's own x and 30 along y: with the body as it is, it lies across the
+    // tug's way and stops it at its face, 15 + 20 units from its middle.
+    sortie s;
+    const int ark = s.body(1000, 6000, {box(-300, -15, -20, 600, 30, 40)});
+    ASSERT_GE(ark, 2);
+    for (int f = 0; f < 1500; ++f)
+        s.frame(72);
+    EXPECT_LT(s.w.bodies[0].at.y, (6000 - 15) * 256);
+    EXPECT_GE(s.w.bodies[0].at.y, (6000 - 15 - 20 - 2) * 256);
+    // Turned a quarter about its up, the beam lies along the tug's way and the tug meets its end,
+    // 300 + 20 units off.
+    sortie t;
+    const int turned = t.body(1000, 6000, {box(-300, -15, -20, 600, 30, 40)});
+    t.w.bodies[static_cast<std::size_t>(turned)].set_angles(wide::angle{1} << 30, 0, 0);
+    for (int f = 0; f < 3000; ++f)
+        t.frame(72);
+    // (The beam's width is along x now, 15 each side of the tug's line; the tug is stopped by the
+    // beam's narrow end: 300 units from the middle.)
+    EXPECT_LT(t.w.bodies[0].at.y, (6000 - 300) * 256 + 1);
+    EXPECT_GE(t.w.bodies[0].at.y, (6000 - 300 - 20 - 2) * 256);
+}
+
+TEST(wide_hull, a_ship_at_the_dock_that_is_slow_lined_up_and_held_docks_once_until_it_leaves) {
+    sortie s;
+    const int ark = s.body(1000, 6000, block(), dock_before_the_block());
+    ASSERT_GE(ark, 2);
+    s.w.bodies[0].at = {0, (6000 - 300) * 256, 0};
+    EXPECT_FALSE(s.w.is_docked(ark));
+    int said = 0;
+    for (int f = 0; f < 2; ++f) {
+        s.frame(0);
+        said += s.count_of(event::kind::docked);
+    }
+    EXPECT_FALSE(s.w.is_docked(ark)) << "not yet held for three frames";
+    EXPECT_EQ(said, 0);
+    for (int f = 0; f < 30; ++f) {
+        s.frame(0);
+        for (const auto& e : s.w.events)
+            if (e.what == event::kind::docked) {
+                ++said;
+                EXPECT_EQ(e.value, ark);
+            }
+    }
+    EXPECT_TRUE(s.w.is_docked(ark));
+    EXPECT_EQ(said, 1) << "said once, not every frame";
+    // Leaving past twice the tolerance undocks; coming back docks again.
+    s.w.bodies[0].at = {0, (6000 - 300 - 100) * 256, 0};
+    s.frame(0);
+    EXPECT_FALSE(s.w.is_docked(ark));
+    s.w.bodies[0].at = {0, (6000 - 300) * 256, 0};
+    for (int f = 0; f < 10; ++f) {
+        s.frame(0);
+        said += s.count_of(event::kind::docked);
+    }
+    EXPECT_EQ(said, 2);
+}
+
+TEST(wide_hull, a_ship_that_is_fast_off_the_mark_or_turned_away_has_not_docked) {
+    const auto tried = [](auto&& arrange) {
+        sortie s;
+        const int ark = s.body(1000, 6000, block(), dock_before_the_block());
+        s.w.bodies[0].at = {0, (6000 - 300) * 256, 0};
+        arrange(s);
+        bool docked = false;
+        for (int f = 0; f < 12; ++f) {
+            s.frame(0);
+            docked = docked || s.w.is_docked(ark);
+        }
+        return docked;
+    };
+    EXPECT_TRUE(tried([](sortie&) {}));
+    EXPECT_FALSE(tried([](sortie& s) { s.w.bodies[0].at.x += 30 * 256; }));      // off the mark
+    EXPECT_FALSE(tried([](sortie& s) { s.w.bodies[0].drift = {0, 20000, 0}; })); // fast
+    EXPECT_FALSE(
+        tried([](sortie& s) { s.w.bodies[0].set_angles(wide::angle{1} << 30, 0, 0); })); // turned
+    EXPECT_FALSE(
+        tried([](sortie& s) { s.w.bodies[0].set_angles(0, 0, wide::angle{1} << 29); })); // rolled
+}
+
+TEST(wide_hull, the_final_approach_goes_through_the_hull_to_a_mark_inside_it) {
+    wide::dock_spec dock;
+    dock.at = {0, -80, 0}; // inside the block, whose face is at -100
+    dock.tolerance = 10, dock.approach = 100, dock.speed = 2, dock.lined = 2048, dock.hold = 3;
+    sortie open;
+    const int ark = open.body(1000, 6000, block(), dock);
+    open.w.bodies[0].at = {0, (6000 - 80) * 256, 0};
+    for (int f = 0; f < 12; ++f)
+        open.frame(0);
+    EXPECT_TRUE(open.w.is_docked(ark));
+    EXPECT_LT(open.gap_to(ark), 100 * 256) << "inside the block, not pushed out";
+    // The same block with no room round the mark (an approach as small as the tolerance): a ship
+    // 50 units off the mark, inside the block, is put out of it; with room it stays where it is.
+    dock.approach = 10;
+    sortie shut, kept;
+    const int shut_ark = shut.body(1000, 6000, block(), dock);
+    dock.approach = 100;
+    const int kept_ark = kept.body(1000, 6000, block(), dock);
+    shut.w.bodies[0].at = kept.w.bodies[0].at = {0, (6000 - 30) * 256, 0};
+    for (int f = 0; f < 4; ++f)
+        shut.frame(0), kept.frame(0);
+    EXPECT_GE(shut.gap_to(shut_ark), (100 + 20) * 256 - 2);
+    EXPECT_LT(kept.gap_to(kept_ark), 100 * 256);
+}
+
+TEST(wide_hull, a_dock_or_hull_the_pack_made_wrong_is_refused_and_a_dock_is_hashed_only_if_given) {
+    sortie s;
+    wide::scenery_spec spec;
+    spec.radius = 100;
+    wide::dock_spec bad;
+    bad.tolerance = 0;
+    spec.dock = bad;
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
+    bad = {};
+    bad.approach = 1; // under the default tolerance of 20
+    spec.dock = bad;
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
+    spec.dock = std::nullopt;
+    spec.hull.assign(65, box(0, 0, 0, 1, 1, 1));
+    EXPECT_EQ(s.w.add_scenery(spec), -1);
+    // A dock changes the hash only through its own words: it is the same fight otherwise.
+    sortie with, without;
+    ASSERT_GE(with.body(1000, 6000, {}, wide::dock_spec{}), 2);
+    ASSERT_GE(without.body(1000, 6000), 2);
+    for (int f = 0; f < 5; ++f)
+        with.frame(30), without.frame(30);
+    EXPECT_EQ(with.w.bodies[0].at, without.w.bodies[0].at);
+    EXPECT_NE(with.w.hash(), without.w.hash());
+}
+
+TEST(wide_hull, the_same_flight_twice_comes_out_alike) {
+    const auto flown = [] {
+        sortie s;
+        s.body(1000, 6000,
+               {box(-100, -100, -100, 200, 200, 200), box(-300, -20, -20, 600, 40, 40)});
+        for (int f = 0; f < 600; ++f)
+            s.frame(72);
+        return s.w.hash();
+    };
+    EXPECT_EQ(flown(), flown());
+}
+
+TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_means_the_sphere) {
+    const auto with = [](const std::string& place_keys) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}},
+                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                           "body_radius": 1000, "place": [2600, -1600, 30000])" +
+                place_keys + "}}}}}",
+            "content/cockpit.json");
+    };
+    const auto bare = with("");
+    ASSERT_TRUE(bare) << bare.error().message;
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").hull.empty());
+    EXPECT_FALSE(bare->scenery.second.places.at("harbour").dock);
+    const auto given = with(R"(, "hull": [{"from": [-10, -20, -5], "size": [20, 40, 10],
+            "turn": [0, 0, 8192]}], "dock": {"at": [0, -300, 40], "tolerance": 25, "hold": 9})");
+    ASSERT_TRUE(given) << given.error().message;
+    const auto& ark = given->scenery.second.places.at("harbour");
+    ASSERT_EQ(ark.hull.size(), 1u);
+    EXPECT_EQ(ark.hull[0].roll, 8192);
+    ASSERT_TRUE(ark.dock);
+    EXPECT_EQ(ark.dock->at, (std::array<int, 3>{0, -300, 40}));
+    EXPECT_EQ(ark.dock->tolerance, 25);
+    EXPECT_EQ(ark.dock->hold, 9);
+    EXPECT_EQ(ark.dock->approach, 80); // (the default)
+    EXPECT_FALSE(with(R"(, "dock": {"tolerance": 25})")) << "'at' is needed";
+    EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "tolerance": 50, "approach": 10})"));
+    EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "speed": 256})"));
+    EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "colour": 1})"));
+    EXPECT_FALSE(with(R"(, "hull": [{"from": [0, 0, 0]}])"));
+}

@@ -313,6 +313,17 @@ int wide_world::add_scenery(const scenery_spec& spec) {
         spec.turn > 0x7FFFFFFFu || abs64(spec.at.x) > reach || abs64(spec.at.y) > reach ||
         abs64(spec.at.z) > reach)
         return -1;
+    if (spec.dock) {
+        const auto& d = *spec.dock;
+        const auto within = [](i64 v, i64 low, i64 high) { return v >= low && v <= high; };
+        if (!within(d.tolerance, 1, 65536) || !within(d.approach, d.tolerance, 65536) ||
+            !within(d.speed, 0, 255) || !within(d.lined, 0, 32767) || !within(d.hold, 1, 65535) ||
+            !within(d.at[0], -(1 << 20), 1 << 20) || !within(d.at[1], -(1 << 20), 1 << 20) ||
+            !within(d.at[2], -(1 << 20), 1 << 20))
+            return -1;
+    }
+    if (spec.hull.size() > 64)
+        return -1;
     const int n = allocate();
     if (n < 0)
         return -1;
@@ -326,6 +337,16 @@ int wide_world::add_scenery(const scenery_spec& spec) {
     o.spin = {0, 0, static_cast<i32>(spec.turn)};
     o.mass = std::max(spec.mass, 0);
     ++scenery_;
+    if (!spec.hull.empty() || spec.dock) {
+        scenery_extra extra;
+        if (!spec.hull.empty())
+            extra.hull =
+                shape_of(std::span<const hit_box>(spec.hull.data(),
+                                                  std::min<std::size_t>(spec.hull.size(), 64)),
+                         spec.radius);
+        extra.dock = spec.dock;
+        extras_[n] = std::move(extra);
+    }
     return n;
 }
 
@@ -338,6 +359,7 @@ void wide_world::clear_scenery() {
     while (count > 0 && bodies[static_cast<std::size_t>(count - 1)].state() == 0)
         --count;
     scenery_ = 0;
+    extras_.clear();
 }
 
 int wide_world::add_sky(const sky_spec& spec) {
@@ -378,6 +400,129 @@ void wide_world::turn_scenery() {
     }
 }
 
+/// What drift a body has toward the surface it was put out of (`n`, the surface's unit normal in
+/// Q30) is taken off it, so that it slides along the surface and is not caught in it.
+void wide_world::slide_off(body& o, const vec& n) {
+    if (o.fall.x != 0 || o.fall.y != 0 || o.fall.z != 0) {
+        const i64 into = -(mul30(o.fall.x, n.x) + mul30(o.fall.y, n.y) + mul30(o.fall.z, n.z));
+        if (into > 0)
+            o.fall = {narrow(o.fall.x + mul30(n.x, into)), narrow(o.fall.y + mul30(n.y, into)),
+                      narrow(o.fall.z + mul30(n.z, into))};
+    }
+    if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0) {
+        // (The velocity with the part gravity keeps below a fine unit, in 2^-16 of one: the
+        // inward part is taken off that too, and what is left is kept as it was.)
+        const i64 whole[3] = {(static_cast<i64>(o.drift.x) << 16) + o.drift_frac.x,
+                              (static_cast<i64>(o.drift.y) << 16) + o.drift_frac.y,
+                              (static_cast<i64>(o.drift.z) << 16) + o.drift_frac.z};
+        const i64 into = -(mul30(whole[0], n.x) + mul30(whole[1], n.y) + mul30(whole[2], n.z));
+        if (into > 0) {
+            const i64 moved[3] = {whole[0] + mul30(n.x, into), whole[1] + mul30(n.y, into),
+                                  whole[2] + mul30(n.z, into)};
+            o.drift = {narrow(moved[0] >> 16), narrow(moved[1] >> 16), narrow(moved[2] >> 16)};
+            o.drift_frac = {static_cast<i32>(moved[0] & 0xFFFF),
+                            static_cast<i32>(moved[1] & 0xFFFF),
+                            static_cast<i32>(moved[2] & 0xFFFF)};
+        }
+        return;
+    }
+    const i64 inward = -(mul30(o.drift.x, n.x) + mul30(o.drift.y, n.y) + mul30(o.drift.z, n.z));
+    if (inward > 0)
+        o.drift = {narrow(o.drift.x + mul30(n.x, inward)), narrow(o.drift.y + mul30(n.y, inward)),
+                   narrow(o.drift.z + mul30(n.z, inward))};
+}
+
+/// A body inside the hull boxes of the body of scenery `s` is pushed out along the way the deepest
+/// overlap says, by its depth and a unit more, and what drift it had toward the hull is taken off
+/// (it slides along the hull), up to four times for a hull that is not convex. The player's ship is
+/// left alone within `approach` of the body's docking place (the final approach).
+void wide_world::keep_out_of_hull(int i, int s, const shape& hull) {
+    auto& o = bodies[static_cast<std::size_t>(i)];
+    const auto& ark = bodies[static_cast<std::size_t>(s)];
+    const auto& mine = shape_of_body(i);
+    if (i == 0)
+        if (const auto& dock = extras_.at(s).dock) {
+            const vec64 mark = dock_mark(ark, *dock);
+            const vec64 d{mark.x - o.at.x, mark.y - o.at.y, mark.z - o.at.z};
+            if (length(d) < (i64{dock->approach} << fine_shift))
+                return;
+        }
+    for (int pass = 0; pass < 4; ++pass) {
+        if (length(minus(o.at, ark.at)) >= hull.bound + mine.bound)
+            return;
+        const auto hit = touch(mine, pose_of(i), hull, pose_of(s));
+        if (!hit.hit)
+            return;
+        const i64 to = hit.depth + 1;
+        o.at = held_in_world({static_cast<i64>(o.at.x) + mul30(hit.normal.x, to),
+                              static_cast<i64>(o.at.y) + mul30(hit.normal.y, to),
+                              static_cast<i64>(o.at.z) + mul30(hit.normal.z, to)});
+        slide_off(o, hit.normal);
+    }
+}
+
+/// Where a body's docking place is in the world (fine units).
+vec64 wide_world::dock_mark(const body& ark, const dock_spec& dock) const {
+    const vec64 off =
+        rotate(ark.facing, {static_cast<i64>(dock.at[0]) * 256, static_cast<i64>(dock.at[1]) * 256,
+                            static_cast<i64>(dock.at[2]) * 256});
+    return {static_cast<i64>(ark.at.x) + off.x, static_cast<i64>(ark.at.y) + off.y,
+            static_cast<i64>(ark.at.z) + off.z};
+}
+
+bool wide_world::is_docked(int index) const {
+    const auto found = extras_.find(index);
+    return found != extras_.end() && found->second.docked;
+}
+
+/// The player's ship against each docking place: the terms of `dock_spec` met for `hold` frames in
+/// a row emit `docked` once; the ship's leaving to twice the tolerance lets it dock again.
+void wide_world::check_docks() {
+    if (count == 0 || bodies[0].state() == 0)
+        return;
+    const auto& ship = bodies[0];
+    for (auto& [index, extra] : extras_) {
+        if (!extra.dock)
+            continue;
+        const auto& ark = bodies[static_cast<std::size_t>(index)];
+        const auto& dock = *extra.dock;
+        const vec64 mark = dock_mark(ark, dock);
+        const i64 distance = length({mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z});
+        const i64 tolerance = i64{dock.tolerance} << fine_shift;
+        if (distance > 2 * tolerance) {
+            extra.docked = false;
+            extra.held = 0;
+            continue;
+        }
+        // The ship lined up with the mark's orientation (the body's frame turned by the mark's own
+        // turn): its nose and its up within `lined` of the mark's.
+        const auto wide_angle = [](std::int16_t a) {
+            return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
+        };
+        const mat aim =
+            multiply(ark.facing, from_angles(wide_angle(dock.turn[0]), wide_angle(dock.turn[1]),
+                                             wide_angle(dock.turn[2])));
+        const i64 cosine = cos30(static_cast<angle>(dock.lined) << 16);
+        const auto along = [&](std::size_t column) {
+            return mul30(ship.facing[column], aim[column]) +
+                   mul30(ship.facing[column + 3], aim[column + 3]) +
+                   mul30(ship.facing[column + 6], aim[column + 6]);
+        };
+        // The ship's speed with the drift: the nose's and the drift's together.
+        const i64 along_nose = static_cast<i64>(ship.speed) * to_fine_speed(1);
+        const vec64 velocity{mul30(along_nose, ship.facing[1]) + ship.drift.x,
+                             mul30(along_nose, ship.facing[4]) + ship.drift.y,
+                             mul30(along_nose, ship.facing[7]) + ship.drift.z};
+        const bool met = distance <= tolerance && along(1) >= cosine && along(2) >= cosine &&
+                         length(velocity) <= static_cast<i64>(to_fine_speed(dock.speed));
+        extra.held = met ? std::min(extra.held + 1, 65535) : 0;
+        if (extra.held >= dock.hold && !extra.docked) {
+            extra.docked = true;
+            emit(event::kind::docked, index);
+        }
+    }
+}
+
 /// A ship, craft, pod or the player's ship that is inside a solid body of scenery (its middle
 /// nearer than the sphere's radius and the body's own bound) is put on the sphere's surface along
 /// the line from the sphere's middle, and what drift it has toward the middle is taken off: it
@@ -388,11 +533,18 @@ void wide_world::keep_out_of_scenery() {
         if (sphere.state() == 0 || sphere.category != 8 || sphere.kind == 0)
             continue;
         const i64 radius = static_cast<i64>(sphere.radius) << fine_shift;
+        const auto extra = extras_.find(s);
+        const shape* hull =
+            extra != extras_.end() && extra->second.hull ? &*extra->second.hull : nullptr;
         for (int i = 0; i < count; ++i) {
             auto& o = bodies[static_cast<std::size_t>(i)];
             if (o.state() == 0 || (o.owner & 0x80) ||
                 !(o.category == 3 || o.category == 4 || o.category == 5 || o.category == 6))
                 continue;
+            if (hull) {
+                keep_out_of_hull(i, s, *hull);
+                continue;
+            }
             const vec64 d = minus(o.at, sphere.at);
             const i64 distance = length(d);
             const i64 least = radius + shape_of_body(i).bound;
@@ -403,39 +555,7 @@ void wide_world::keep_out_of_scenery() {
             o.at = held_in_world({static_cast<i64>(sphere.at.x) + mul30(n.x, to),
                                   static_cast<i64>(sphere.at.y) + mul30(n.y, to),
                                   static_cast<i64>(sphere.at.z) + mul30(n.z, to)});
-            if (o.fall.x != 0 || o.fall.y != 0 || o.fall.z != 0) {
-                const i64 into =
-                    -(mul30(o.fall.x, n.x) + mul30(o.fall.y, n.y) + mul30(o.fall.z, n.z));
-                if (into > 0)
-                    o.fall = {narrow(o.fall.x + mul30(n.x, into)),
-                              narrow(o.fall.y + mul30(n.y, into)),
-                              narrow(o.fall.z + mul30(n.z, into))};
-            }
-            if (o.drift_frac.x != 0 || o.drift_frac.y != 0 || o.drift_frac.z != 0) {
-                // (The velocity with the part gravity keeps below a fine unit, in 2^-16 of one: the
-                // inward part is taken off that too, and what is left is kept as it was.)
-                const i64 whole[3] = {(static_cast<i64>(o.drift.x) << 16) + o.drift_frac.x,
-                                      (static_cast<i64>(o.drift.y) << 16) + o.drift_frac.y,
-                                      (static_cast<i64>(o.drift.z) << 16) + o.drift_frac.z};
-                const i64 into =
-                    -(mul30(whole[0], n.x) + mul30(whole[1], n.y) + mul30(whole[2], n.z));
-                if (into > 0) {
-                    const i64 moved[3] = {whole[0] + mul30(n.x, into), whole[1] + mul30(n.y, into),
-                                          whole[2] + mul30(n.z, into)};
-                    o.drift = {narrow(moved[0] >> 16), narrow(moved[1] >> 16),
-                               narrow(moved[2] >> 16)};
-                    o.drift_frac = {static_cast<i32>(moved[0] & 0xFFFF),
-                                    static_cast<i32>(moved[1] & 0xFFFF),
-                                    static_cast<i32>(moved[2] & 0xFFFF)};
-                }
-                continue;
-            }
-            const i64 inward =
-                -(mul30(o.drift.x, n.x) + mul30(o.drift.y, n.y) + mul30(o.drift.z, n.z));
-            if (inward > 0)
-                o.drift = {narrow(o.drift.x + mul30(n.x, inward)),
-                           narrow(o.drift.y + mul30(n.y, inward)),
-                           narrow(o.drift.z + mul30(n.z, inward))};
+            slide_off(o, n);
         }
     }
 }
@@ -1334,6 +1454,22 @@ void wide_world::move_all() {
             if (need > cap)
                 deep_.push_back({a, b, need});
         }
+    // A body against a hull of scenery: enough parts that it does not pass through a box of it.
+    for (const auto& [index, extra] : extras_) {
+        if (!extra.hull)
+            continue;
+        const auto& ark = bodies[static_cast<std::size_t>(index)];
+        const pose where{ark.at, ark.facing};
+        for (const int i : solid) {
+            const auto& p = plans[static_cast<std::size_t>(i)];
+            const auto& si = *shape_ptr_[static_cast<std::size_t>(i)];
+            const i64 travel = p.linear + p.tip;
+            if (travel <= (i64{1} << 28) && !is_near(si, pose_of(i), *extra.hull, where, travel))
+                continue;
+            parts = std::max(parts, substeps(travel, std::min(si.thin, extra.hull->thin),
+                                             std::max(1, numbers_.substeps_most)));
+        }
+    }
     parts_last = parts;
     // The pairs that need more than the parts give: how many places to test in each part.
     in_deep_.assign(static_cast<std::size_t>(count), 0);
@@ -1379,6 +1515,8 @@ void wide_world::move_all() {
         if (scenery_ > 0)
             keep_out_of_scenery();
     }
+    if (!extras_.empty())
+        check_docks();
 
     // 4. Damage the parts of the frame did to ships and craft.
     for (int i = 1; i < count; ++i) {
@@ -2411,6 +2549,7 @@ void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
     if (setup.answer)
         approach_answer = *setup.answer;
     scenery_ = 0;
+    extras_.clear();
     spawn_player(*this);
     system_number = setup.system_number;
     level = setup.level;
@@ -2460,12 +2599,16 @@ std::uint64_t wide_world::hash() const {
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),
             add(h, b.mass_shift);
+    // (The same for a docking place's count of frames and whether the ship has docked.)
+    for (const auto& [index, extra] : extras_)
+        if (extra.dock)
+            add(h, index), add(h, extra.held), add(h, extra.docked ? 1 : 0);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);
         // (A body of scenery is only drawn as it faces: it is set from the pack's data, which a
         // machine may round as it will, and nothing in the fight reads it, so it is left out.)
-        if (o.category != 8)
+        if (o.category != 8 || extras_.count(i) != 0)
             for (const auto m : o.facing)
                 add(h, m);
         // (Only an aim that is not nothing is told apart, so that a fight with no hold hashes as it

@@ -433,6 +433,7 @@ void campaign::load_ship_assets() {
     recall_on_text_ = fight.recall_on;
     recall_off_text_ = fight.recall_off;
     recall_failed_text_ = fight.recall_failed;
+    docked_text_ = fight.docked;
     const auto& screen_words = content_->screens();
     menu_words_ = screen_words.menus.cockpit;
     word_pages_ = screen_words.menus.pages;

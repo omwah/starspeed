@@ -836,6 +836,14 @@ public:
                 int radar = 0, radar_colour = -1;
                 bool solid = true, eye_lit = true;
                 std::array<double, 3> light{0, 0, 1};
+                /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the
+                /// place on it where the ship can dock (the terms are `dock_spec`'s).
+                std::vector<combat::hit_box> hull;
+                struct dock_item {
+                    std::array<int, 3> at{}, turn{};
+                    int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                };
+                std::optional<dock_item> dock;
             };
             std::string set;
             std::vector<item> items;
@@ -903,6 +911,8 @@ public:
         std::string assist_on, assist_off;
         /// What the craft leash and the recall key say (empty: English).
         std::string leash, recall_on, recall_off, recall_failed;
+        /// What the console says when the ship docks (empty: nothing is said).
+        std::string docked;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {

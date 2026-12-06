@@ -91,6 +91,25 @@ struct wide_aim {
     std::int64_t distance = 0; ///< fine units between the two centres
 };
 
+/// A docking place on a body of scenery. The ship has docked when, for `hold` frames in a row, its
+/// middle is within `tolerance` units of the mark, its nose and up are within `lined` (16-bit
+/// angle units) of the mark's, and its speed (the nose's and the drift together) is at most
+/// `speed` (the fight's speed units). Then `event::kind::docked` is emitted once (its value the
+/// body's index); it is emitted again only after the ship has been farther than twice `tolerance`
+/// from the mark. Nothing else happens: the ship is not held, moved or removed. Within `approach`
+/// units of the mark the player's ship is not kept out of the body's hull boxes (the final
+/// approach goes through the cradle). The mark and its orientation are in the body's own frame,
+/// so they turn with the body.
+struct dock_spec {
+    std::array<std::int32_t, 3> at{};   ///< the mark, whole units, within +-2^20
+    std::array<std::int16_t, 3> turn{}; ///< yaw, pitch, roll of the ship at the mark (16-bit)
+    std::int32_t tolerance = 20;        ///< units, 1 to 2^16
+    std::int32_t approach = 80;         ///< units, `tolerance` to 2^16
+    std::int32_t speed = 2;             ///< speed units, 0 to 255
+    std::int32_t lined = 2048;          ///< 16-bit angle units, 0 to 32767 (a half turn)
+    std::int32_t hold = 15;             ///< frames, 1 to 65535
+};
+
 /// A body of scenery as `add_scenery` takes it: a world, a sun, a ring, placed in the fight's
 /// space.
 struct scenery_spec {
@@ -103,6 +122,14 @@ struct scenery_spec {
     /// What it weighs for the pull of gravity (`gravity_constant`), mass units; 0: it pulls
     /// nothing. Scenery is never pulled.
     std::int32_t mass = 0;
+    /// The body's own hit boxes, in its own frame (the model's right, nose and up; whole units, as
+    /// `hit_box` has them, each box may be turned). Given: a solid body keeps ships, craft and the
+    /// player's ship out of these boxes (the hull's true shape, concave and with gaps) and not out
+    /// of the sphere of its radius. Empty: the sphere, as before. At most 64 boxes.
+    std::vector<hit_box> hull;
+    /// A place on the body where the player's ship can dock: see `dock_spec`. It does not need
+    /// boxes.
+    std::optional<dock_spec> dock;
 };
 
 /// A body of the sky as `add_sky` takes it: a world or a sun at its true size and distance, outside
@@ -191,6 +218,9 @@ public:
     void clear_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
+    /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
+    /// `dock_spec` and has not left since).
+    bool is_docked(int index) const;
 
     // ---- sky -------------------------------------------------------------------------------
 
@@ -471,11 +501,24 @@ private:
     void thrust_player();
     void turn_scenery();
     void keep_out_of_scenery();
+    void slide_off(body& o, const vec& n);
+    void keep_out_of_hull(int i, int s, const shape& hull);
+    vec64 dock_mark(const body& ark, const dock_spec& dock) const;
+    void check_docks();
     void pull_by_gravity(); // (`wide_gravity.cpp`)
     vec64 pull_by_sky(const body& o) const;
     bool feels_gravity(const body& o) const;
 
     int scenery_ = 0;
+    /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's
+    /// index (empty for a fight whose scenery has neither).
+    struct scenery_extra {
+        std::optional<shape> hull;
+        std::optional<dock_spec> dock;
+        int held = 0;        ///< frames the ship has met the dock's terms in a row
+        bool docked = false; ///< the ship has docked and has not yet left
+    };
+    std::map<int, scenery_extra> extras_;
     std::vector<sky_spec> sky_;
     environment env_;
     fight_world numbers_;

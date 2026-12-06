@@ -2,6 +2,7 @@
 // What the cockpit is drawn from: its pictures' names, and the tables of its stars, radar, lights,
 // gauges and blinking colours.
 
+#include "games/common/combat/combat.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
@@ -97,6 +98,17 @@ struct cockpit_content {
                 std::int32_t body_mass = 0;
                 /// The colour of its blip on the radar (0 to 255; -1: a ship's).
                 int radar_colour = -1;
+                /// Its hit boxes in the model's own frame (whole fight units; a box may be
+                /// turned): ships are kept out of them and not out of the sphere. Empty: the
+                /// sphere.
+                std::vector<combat::hit_box> hull;
+                /// Where the ship can dock on it (the model's frame), as `dock_spec` has it.
+                struct dock_look {
+                    std::array<int, 3> at{};
+                    std::array<int, 3> turn{};
+                    int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                };
+                std::optional<dock_look> dock;
             };
             bool present = false;
             std::string folder;
