@@ -158,6 +158,16 @@ struct sky_sight {
     std::int64_t length = 0;
 };
 
+/// A window the player looks out of, instead of the eye: the eye's place from the ship's centre
+/// along the ship's own axes (whole units, as `eye_offset`), and the way it looks relative to the
+/// ship's nose, a yaw to the right and a pitch up (65536 to a turn). It changes what is drawn and
+/// nothing of the fight: the sights, the guns and the readings keep the ship's own eye.
+struct view_window {
+    std::array<std::int32_t, 3> offset{};
+    std::uint16_t yaw = 0, pitch = 0;
+    friend bool operator==(const view_window&, const view_window&) = default;
+};
+
 /// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
 /// positive, pitch up positive, roll down to the right positive).
 struct turn_asked {
@@ -241,6 +251,11 @@ public:
     const sky_spec& sky_body(int index) const { return sky_[static_cast<std::size_t>(index)]; }
     /// How the eye of `eye` (see `eye_at`) sees body `index` of the sky.
     sky_sight sky_from_eye(int eye, int index) const;
+    /// As `sky_from_eye`, from where the view is (the window's place for the ship's, if it has a
+    /// window).
+    sky_sight sky_from_view(int eye, int index) const;
+    /// How a body of the sky is seen from the place `at`.
+    sky_sight sky_seen_from(const vec& at, int index) const;
 
     // ---- looking ---------------------------------------------------------------------------
 
@@ -253,6 +268,15 @@ public:
     /// Where the eye of `index` is (fine units): the ship's place moved by `eye_offset` along its
     /// own axes for the player's ship, the body's place for anything else.
     vec eye_at(int index) const;
+    /// Where the view of `index` is from (fine units): `eye_at`, but the player's ship has the
+    /// window's place while it looks out of one.
+    vec view_eye_at(int index) const;
+    /// The attitude the view of `index` has: the body's, but the player's ship turned by the
+    /// window it looks out of.
+    mat view_facing(int index) const;
+    /// The window the ship's view looks out of, if any. A presentation's choice, no part of the
+    /// fight: the hash does not read it.
+    std::optional<view_window> window;
     /// The offset from `from` to `to` in whole units (exact; each component floored).
     std::array<std::int32_t, 3> offset(int from, int to) const;
     /// The units a body moved in the last frame, per axis (the dust uses it): the whole units of

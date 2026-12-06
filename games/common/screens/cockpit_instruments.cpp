@@ -74,6 +74,14 @@ void draw_bracket_wide(render::renderer& r, const render::view& window,
     r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 
+void draw_bracket_wide(render::renderer& r, const render::view& window,
+                       const content::image& bracket, const flight::matrix& camera, std::int32_t dx,
+                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal) {
+    const auto at = flight::project_point_wide(camera, dx, dy, dz, cx, cy, focal);
+    if (at.in_front)
+        r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
+}
+
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
                                 const combat::ship_model& ship) {
     std::vector<dark_bar> out;

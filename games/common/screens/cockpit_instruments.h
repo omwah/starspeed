@@ -45,6 +45,12 @@ void draw_bracket_wide(render::renderer& r, const render::view& window,
                        std::int32_t dx, std::int32_t dy, std::int32_t dz, int cx, int cy,
                        int focal = 256);
 
+/// `draw_bracket_wide` through a camera that is given (a view out of a window): a target behind
+/// the camera has no bracket.
+void draw_bracket_wide(render::renderer& r, const render::view& window,
+                       const content::image& bracket, const flight::matrix& camera, std::int32_t dx,
+                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal = 256);
+
 /// The part of one of the five bars that goes dark.
 struct dark_bar {
     int x = 0, y = 0, w = 0, h = 0;

@@ -619,3 +619,98 @@ TEST(wide_fight, a_body_of_the_sky_is_seen_behind_everything_by_its_direction_an
     ASSERT_GE(f.world_ref().add_sky(sun), 0);
     EXPECT_EQ(screens::look_from_wide(f, 0).size(), 1u);
 }
+
+// ---- a window to look out of -----------------------------------------------------------------
+
+namespace {
+/// Looks 90 degrees right from a place 10 units to the right of the ship's centre, 20 ahead and 5
+/// above it.
+wide::view_window right_window() {
+    wide::view_window w;
+    w.offset = {10, 20, 5};
+    w.yaw = 0x4000;
+    return w;
+}
+} // namespace
+
+TEST(wide_fight, a_window_turns_the_view_and_moves_the_eye_and_nothing_else) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 1000, 0, 0); // dead to the ship's right
+    place(f, 3, 0, 1000, 0); // dead ahead
+    const auto before = f.hash();
+    f.set_view_window(right_window());
+    EXPECT_EQ(f.hash(), before) << "a view is no part of the fight";
+    // The view: the camera looks right, from the window's place.
+    const auto camera = f.view_projection(0);
+    const auto d = f.view_from_eye(0, 2);
+    EXPECT_EQ(d[0], 1000 - 10);
+    EXPECT_EQ(d[1], -20);
+    EXPECT_EQ(d[2], -5);
+    const auto right = flight::project_point_wide(camera, d[0], d[1], d[2], 160, 100);
+    EXPECT_TRUE(right.in_front);
+    EXPECT_NEAR(right.x, 160, 2);
+    EXPECT_NEAR(right.y, 100, 2);
+    // What is ahead of the ship is to the left of that view, and out of the picture.
+    const auto ahead = f.view_from_eye(0, 3);
+    const auto seen = flight::project_point_wide(camera, ahead[0], ahead[1], ahead[2], 160, 100);
+    EXPECT_FALSE(seen.in_front);
+    // The readings stay the ship's: the radar, the compass and the bracket go from the ship's own
+    // eye and camera.
+    const auto from = f.from_eye(0, 2);
+    EXPECT_EQ(from[0], 1000);
+    EXPECT_EQ(from[1], 0);
+    const auto straight = f.from_eye(0, 3);
+    const auto own = flight::project_point_wide(f.projection(0), straight[0], straight[1],
+                                                straight[2], 160, 100);
+    EXPECT_TRUE(own.in_front);
+    EXPECT_NEAR(own.x, 160, 2) << "what is ahead is in the middle of the ship's own view";
+    rig other;
+    wide_fight plain(other.env(), {});
+    EXPECT_EQ(f.camera(0), plain.camera(0));
+}
+
+TEST(wide_fight, without_a_window_the_view_is_the_ships_own_and_a_clone_keeps_the_window) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 700, 300, -40);
+    f.world_ref().bodies[0].set_angles(0x12340000u, 0x01000000u, 0x00500000u);
+    for (const int eye : {0, 2}) {
+        EXPECT_EQ(f.view_from_eye(eye, 2 - eye), f.from_eye(eye, 2 - eye));
+        EXPECT_EQ(f.view_projection(eye), f.projection(eye));
+        EXPECT_EQ(f.view_camera(eye), f.camera(eye));
+    }
+    f.set_view_window(right_window());
+    const auto copy = f.clone();
+    EXPECT_EQ(copy->wide()->view_projection(0), f.view_projection(0));
+    EXPECT_NE(f.view_projection(0), f.projection(0));
+    // Another body's view is not changed by the ship's window.
+    EXPECT_EQ(f.view_projection(2), f.projection(2));
+    f.clear_view_window();
+    EXPECT_EQ(f.view_projection(0), f.projection(0));
+}
+
+TEST(wide_fight, a_window_turns_with_the_ship_and_one_looking_up_has_up_above_it) {
+    rig r;
+    wide_fight f(r.env(), {});
+    place(f, 2, 0, 5000, 0);
+    // The ship faces east: its right window looks south, and the target to the north is behind it.
+    f.world_ref().bodies[0].set_angles(0x40000000u, 0, 0);
+    f.set_view_window(right_window());
+    const auto north = f.view_from_eye(0, 2);
+    EXPECT_FALSE(
+        flight::project_point_wide(f.view_projection(0), north[0], north[1], north[2], 160, 100)
+            .in_front);
+    // A window that looks up has what is above the ship in the middle of the view.
+    wide::view_window up;
+    up.pitch = 0x4000;
+    f.set_view_window(up);
+    f.world_ref().bodies[0].set_angles(0, 0, 0);
+    place(f, 3, 0, 0, 5000);
+    const auto above = f.view_from_eye(0, 3);
+    const auto seen =
+        flight::project_point_wide(f.view_projection(0), above[0], above[1], above[2], 160, 100);
+    EXPECT_TRUE(seen.in_front);
+    EXPECT_NEAR(seen.x, 160, 2);
+    EXPECT_NEAR(seen.y, 100, 2);
+}

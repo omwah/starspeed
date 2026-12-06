@@ -115,7 +115,7 @@ void combat_screen::move_dust_wide(bool glide) {
     if (l.dust.count <= 0)
         return;
     const int viewpoint = sim_->viewpoint();
-    const auto at = sim_->wide()->world_ref().eye_at(viewpoint);
+    const auto at = sim_->wide()->world_ref().view_eye_at(viewpoint);
     const std::array<int, 3> now{at.x >> 8, at.y >> 8, at.z >> 8};
     if (dust_eye_ == viewpoint) {
         int pace = 100;
@@ -151,7 +151,7 @@ void combat_screen::move_dust_wide(bool glide) {
 void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left,
                                   int top, int w, int h, int focal) {
     const int eye = &look == &missile_attitude_ ? sim_->viewpoint() : 0;
-    const auto camera = sim_->wide()->projection(eye);
+    const auto camera = sim_->wide()->view_projection(eye);
     const auto& l = assets_.layout;
     if (sky_on()) {
         sky_marks_.clear();
@@ -191,7 +191,7 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     view.eye = from.eye;
     view.wide_seen = look_from_wide(fight, from.eye, false,
                                     {species_number_of(assets_), assets_.traits.view_tipped});
-    const auto camera = fight.projection(from.eye);
+    const auto camera = fight.view_projection(from.eye);
     const int max_x = from.window.right - from.window.left,
               max_y = from.window.bottom - from.window.top;
     view.beams = beams_wide(fight, camera, from.eye, max_x, max_y);
@@ -209,7 +209,7 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
 void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
                                            const flight::attitude& look,
                                            const space3d::view_window& window) {
-    scene_view_.camera = sim_->wide()->camera(eye);
+    scene_view_.camera = sim_->wide()->view_camera(eye);
     const bool plain = detail() < 2;
 
     // (A screen drawn before its frame has been settled is shown from a copy of the fight, without
@@ -226,7 +226,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
-    const auto camera = sim_->wide()->projection(eye);
+    const auto camera = sim_->wide()->view_projection(eye);
     for (auto item : view.wide_seen) {
         if (item.sky) {
             draw_sky_body(item, camera);
@@ -409,6 +409,14 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
     if (target_ < 0 || !assets_.bracket || !assets_.math)
         return;
     const auto& fight = *sim_->wide();
+    // (Out of a window the bracket is where the target is in that view, and none for a target
+    // behind it.)
+    if (fight.view_window()) {
+        const auto d = fight.view_from_eye(0, target_);
+        draw_bracket_wide(r, window, *assets_.bracket, fight.view_projection(0), d[0], d[1], d[2],
+                          cx, cy, view_focal());
+        return;
+    }
     const auto me = fight.look(0);
     const auto d = fight.from_eye(0, target_);
     draw_bracket_wide(r, window, *assets_.bracket, *assets_.math, me.heading, me.pitch, me.roll,

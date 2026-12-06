@@ -106,6 +106,20 @@ public:
     flight::matrix projection(int eye) const;
     /// Where the body `to` is from the eye of `eye` (whole units, floored; exact, no wrap).
     std::array<std::int32_t, 3> from_eye(int eye, int to) const;
+
+    /// Looks out of a window of the ship, or no longer: what `view_camera`, `view_projection` and
+    /// `view_from_eye` give for the ship (eye 0) is then from the window's place and way, turned
+    /// with the ship. Only what is drawn follows it: the fight, its hash and the readings (the
+    /// radar, the compass, the sights) keep the ship's own eye and camera, and so does any other
+    /// body's view.
+    void set_view_window(const wide::view_window& window) { w_.window = window; }
+    void clear_view_window() { w_.window.reset(); }
+    const std::optional<wide::view_window>& view_window() const { return w_.window; }
+    /// `camera`, `projection` and `from_eye` for the view that is drawn (the same as they are
+    /// when there is no window).
+    space3d::mat3 view_camera(int eye) const;
+    flight::matrix view_projection(int eye) const;
+    std::array<std::int32_t, 3> view_from_eye(int eye, int to) const;
     /// The offset from `from` to `to` in whole units (exact; no wrap).
     std::array<std::int32_t, 3> offset(int from, int to) const { return w_.offset(from, to); }
     /// The units the body moved in the last frame, per axis (what the dust follows).
@@ -116,6 +130,7 @@ public:
     bool ray_struck() const { return w_.ray == wide::wide_world::ray_struck; }
 
 private:
+    std::array<std::int32_t, 3> from_place(const wide::vec& from, int to) const;
     wide::wide_world w_;
 };
 

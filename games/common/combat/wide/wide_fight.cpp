@@ -178,9 +178,38 @@ flight::matrix wide_fight::projection(int eye) const {
     return projection_of(body_at(w_, eye).facing);
 }
 
+/// The camera of the view that is drawn: the attitude with the window's turn in it, looked out of
+/// the right way up as `camera` does it.
+space3d::mat3 wide_fight::view_camera(int eye) const {
+    if (eye != 0 || !w_.window)
+        return camera(eye);
+    const auto facing = w_.view_facing(0);
+    wide::angle heading = 0, pitch = 0, roll = 0;
+    wide::angles_of(facing, heading, pitch, roll);
+    if (const int tilt = static_cast<std::int16_t>(wide::body::angle16(pitch));
+        tilt > 0x4000 || tilt < -0x4000)
+        return camera_of(
+            wide::from_angles(heading + 0x80000000u, 0x80000000u - pitch, 0x80000000u - roll));
+    return camera_of(facing);
+}
+
+flight::matrix wide_fight::view_projection(int eye) const {
+    if (eye != 0 || !w_.window)
+        return projection(eye);
+    return projection_of(w_.view_facing(0));
+}
+
+std::array<std::int32_t, 3> wide_fight::view_from_eye(int eye, int to) const {
+    return from_place(w_.view_eye_at(eye), to);
+}
+
 /// From the eye's own place (a ship's eye is not its centre) to the body `to`, in whole units.
 std::array<std::int32_t, 3> wide_fight::from_eye(int eye, int to) const {
-    const auto from = w_.eye_at(eye);
+    return from_place(w_.eye_at(eye), to);
+}
+
+/// From the place `from` to the body `to`, in whole units.
+std::array<std::int32_t, 3> wide_fight::from_place(const wide::vec& from, int to) const {
     const auto& at = body_at(w_, to).at;
     // (The difference of two places is worked out in 64 bits: two places at opposite ends of the
     // world are further apart than 32 bits of fine units.)

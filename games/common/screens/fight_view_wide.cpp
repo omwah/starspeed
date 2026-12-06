@@ -17,7 +17,7 @@ i16 w16(int v) {
 /// Where the body `at` (raised by `up` units) shows to the one looking from `eye`.
 std::array<i16, 2> shows_at(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
                             int at, int up, int max_x, int max_y) {
-    const auto d = fight.from_eye(eye, at);
+    const auto d = fight.view_from_eye(eye, at);
     const auto p =
         flight::project_point_wide(camera, d[0], d[1], d[2] + up, max_x >> 1, max_y >> 1);
     return {p.x, p.y};
@@ -47,7 +47,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         const auto& b = world.bodies[static_cast<std::size_t>(i)];
         if (i == eye || b.state() == 0 || (b.category != 8 && (b.model & 0x80)))
             continue;
-        order.push_back({i, square_of(fight.from_eye(eye, i))});
+        order.push_back({i, square_of(fight.view_from_eye(eye, i))});
     }
     // Farthest first; the ones as far keep the table's order.
     std::stable_sort(order.begin(), order.end(),
@@ -58,7 +58,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         auto& b = world.bodies[static_cast<std::size_t>(p.index)];
         seen_wide s;
         s.index = p.index;
-        const auto d = fight.from_eye(eye, p.index);
+        const auto d = fight.view_from_eye(eye, p.index);
         s.x = d[0], s.y = d[1], s.z = d[2];
         auto facing = b.facing;
         if (b.category == 8) {
@@ -105,7 +105,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
     };
     std::vector<far_off> sky;
     for (int i = 0; i < world.sky_count(); ++i)
-        sky.push_back({i, world.sky_from_eye(eye, i)});
+        sky.push_back({i, world.sky_from_view(eye, i)});
     std::stable_sort(sky.begin(), sky.end(), [](const far_off& a, const far_off& b) {
         return a.sight.length > b.sight.length;
     });

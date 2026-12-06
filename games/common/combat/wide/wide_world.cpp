@@ -386,8 +386,15 @@ void wide_world::clear_sky() {
 }
 
 sky_sight wide_world::sky_from_eye(int eye, int index) const {
+    return sky_seen_from(eye_at(eye), index);
+}
+
+sky_sight wide_world::sky_from_view(int eye, int index) const {
+    return sky_seen_from(view_eye_at(eye), index);
+}
+
+sky_sight wide_world::sky_seen_from(const vec& at, int index) const {
     const auto& b = sky_[static_cast<std::size_t>(index)];
-    const vec at = eye_at(eye);
     sky_sight out;
     out.offset = {(i64{b.at[0]} << fine_shift) - at.x, (i64{b.at[1]} << fine_shift) - at.y,
                   (i64{b.at[2]} << fine_shift) - at.z};
@@ -579,6 +586,26 @@ vec wide_world::eye_at(int index) const {
                                        static_cast<i64>(eye_offset[1]) * 256,
                                        static_cast<i64>(eye_offset[2]) * 256});
     return held_in_world(plus(widen(o.at), off));
+}
+
+/// Where the view of `index` is from: the window's place, for the ship, while it has a window.
+vec wide_world::view_eye_at(int index) const {
+    if (index != 0 || !window)
+        return eye_at(index);
+    const auto& o = bodies[0];
+    const auto off = rotate(o.facing, {static_cast<i64>(window->offset[0]) * 256,
+                                       static_cast<i64>(window->offset[1]) * 256,
+                                       static_cast<i64>(window->offset[2]) * 256});
+    return held_in_world(plus(widen(o.at), off));
+}
+
+/// The attitude of the view of `index`: the ship's, turned by the window's yaw and then its pitch.
+mat wide_world::view_facing(int index) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    if (index != 0 || !window)
+        return o.facing;
+    return multiply(o.facing, from_angles(static_cast<angle>(window->yaw) << 16,
+                                          static_cast<angle>(window->pitch) << 16, 0));
 }
 
 namespace {
