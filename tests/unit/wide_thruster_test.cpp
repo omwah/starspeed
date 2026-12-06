@@ -482,3 +482,37 @@ TEST(wide_thruster, momentum_changes_nothing_while_off_and_only_what_is_in_use_i
     g.frame(1);
     EXPECT_NE(e.w.hash(), g.w.hash()) << "a push that is easing in or fading is part of the state";
 }
+
+TEST(wide_thruster, the_use_is_the_size_of_the_push_the_cockpit_reads_for_its_dial) {
+    // (Thousandths of the whole force on all four axes at once: one axis alone is half of that.)
+    auto n = numbers();
+    n.thruster_ramp = 4;
+    sortie f(n);
+    EXPECT_EQ(f.w.thruster_use(), 0);
+    f.frame(1);
+    EXPECT_EQ(f.w.thruster_use(), 125) << "a quarter of the force on one axis";
+    f.frame(1);
+    f.frame(1);
+    f.frame(1);
+    EXPECT_EQ(f.w.thruster_use(), 500) << "the whole force on one axis";
+    f.frame(1, 1, 1, 0, 1);
+    EXPECT_EQ(f.w.thruster_use(), 544) << "the others begin at a quarter";
+    for (int i = 0; i < 4; ++i)
+        f.frame(1, 1, 1, 0, 1);
+    EXPECT_EQ(f.w.thruster_use(), 1000);
+    f.frame(0);
+    EXPECT_EQ(f.w.thruster_use(), 0) << "a release ends the push; the cockpit eases its needle";
+    // A craft that is flown works none.
+    f.w.player_throttle = -1;
+    f.w.player_thrusters = {1, 1, 1, 1};
+    frame_input in;
+    f.w.step(in, nullptr);
+    EXPECT_EQ(f.w.thruster_use(), 0);
+    // Without a ramp the orders are the whole force; without thrusters in the pack, none.
+    sortie g(numbers());
+    g.frame(1, 0, 0, 0, 1);
+    EXPECT_EQ(g.w.thruster_use(), 707);
+    sortie none(numbers(false));
+    none.frame(1, 1, 1, 0, 1);
+    EXPECT_EQ(none.w.thruster_use(), 0);
+}

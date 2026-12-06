@@ -323,6 +323,11 @@ public:
     /// What a thruster of `force` changes the player's velocity by in a frame (fine units): the
     /// force over the player's mass, made to fit the working power cells as the thrust is.
     std::int32_t thruster_accel_of(std::int32_t force) const;
+    /// How much the maneuvering thrusters are used this frame: the size of the shares the four
+    /// axes have of their whole force (as the ramp has eased them in), in thousandths of the use of
+    /// all four at their whole force, so one axis alone reads 500. 0 while another craft is flown
+    /// or the pack gives no thrusters. For the cockpit's dial.
+    std::int32_t thruster_use() const;
     /// The most the engines change the player's velocity in a frame (fine units): the pack's
     /// `thrust_accel` made to fit the working power cells (0 with no thrust in the pack, or no
     /// power).

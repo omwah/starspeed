@@ -919,6 +919,27 @@ bool wide_world::thrust_flown() const {
            (bodies[0].category == 5 || bodies[0].category == 6) && bodies[0].state() != 0;
 }
 
+/// How much the maneuvering thrusters are used: the size of the four axes' shares of their whole
+/// force taken together, in thousandths of the whole on all four (one axis alone is 500).
+std::int32_t wide_world::thruster_use() const {
+    if (player_throttle < 0 || !thrust_flown())
+        return 0;
+    const std::int32_t forces[4] = {numbers_.thruster_sway, numbers_.thruster_heave,
+                                    numbers_.thruster_surge, numbers_.thruster_roll};
+    const std::int32_t orders[4] = {player_thrusters.sway, player_thrusters.heave,
+                                    player_thrusters.surge, player_thrusters.roll};
+    const i64 scale = std::max(1, numbers_.thruster_ramp);
+    std::uint64_t squares = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (forces[i] <= 0)
+            continue;
+        const i64 share = std::abs(static_cast<i64>(thruster_share(i, orders[i])));
+        const auto part = static_cast<std::uint64_t>(std::min<i64>(share, scale) * 1000 / scale);
+        squares += part * part;
+    }
+    return static_cast<std::int32_t>(isqrt64(squares) / 2);
+}
+
 /// The engines' work on the player's velocity, held whole in its drift, at the end of a frame (the
 /// nose is where the ship now points). With the assist on the velocity moves toward the throttle's
 /// speed along the nose by at most the thrust, whatever the direction. With it off the throttle's
