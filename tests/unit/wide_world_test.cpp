@@ -1140,6 +1140,39 @@ TEST(wide_world,
     EXPECT_EQ(second->events[1].what, event::kind::halted);
 }
 
+TEST(wide_world, a_game_may_let_the_fighter_craft_go_from_a_ship_that_is_hailed) {
+    // (Off, the originals': every weapon is refused at a treaty and where the species forbids.)
+    {
+        rig r(toy_lists());
+        auto w = make_world(r);
+        w->phase = 0;
+        w->approach.treaty = true;
+        EXPECT_FALSE(w->weapon_chosen(2));
+    }
+    rig r(toy_lists());
+    r.env.numbers.fighter_launch_in_hail = 1;
+    auto treaty = make_world(r);
+    treaty->phase = 0;
+    treaty->approach.treaty = true;
+    EXPECT_TRUE(treaty->weapon_chosen(2)) << "the hornet goes";
+    EXPECT_EQ(treaty->phase, 0) << "and that is no hostility";
+    EXPECT_TRUE(treaty->events.empty());
+    EXPECT_FALSE(treaty->weapon_chosen(3)) << "the lance is cold";
+    EXPECT_FALSE(treaty->weapon_chosen(1));
+    EXPECT_FALSE(treaty->weapon_chosen(0));
+    auto forbidden = make_world(r);
+    forbidden->approach_answer.refuses = refusal::forbids;
+    forbidden->phase = 0;
+    EXPECT_TRUE(forbidden->weapon_chosen(2));
+    EXPECT_EQ(forbidden->phase, 0);
+    EXPECT_FALSE(forbidden->weapon_chosen(3));
+    // A species that does not refuse still takes the fighter as the first shot.
+    auto hostile = make_world(r);
+    hostile->phase = 0;
+    EXPECT_TRUE(hostile->weapon_chosen(2));
+    EXPECT_EQ(hostile->phase, 2);
+}
+
 TEST(wide_world, the_fight_is_unchanged_once_it_has_begun) {
     rig r(toy_lists());
     auto w = make_world(r);

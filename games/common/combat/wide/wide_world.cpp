@@ -2158,6 +2158,10 @@ bool wide_world::weapon_chosen(int weapon) {
     const auto rules = approach_answer;
     const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
     if (is_alien(env_.species) && at_them && phase < 2 && weapon < 4 && !over) {
+        // (A game may let the fighter craft go from a ship that is hailed, not at war.)
+        const bool hailed = approach.treaty || rules.refuses != refusal::no;
+        if (weapon == 2 && hailed && env_.numbers.fighter_launch_in_hail != 0)
+            return true;
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(world::message::treaty));
             return false;

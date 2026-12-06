@@ -497,6 +497,12 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 10000
+    },
+    "fighter_launch_in_hail": {
+      "description": "1: a fighter craft (launch weapon 2) may be launched from a ship that a fleet hails or has a treaty with, where the treaty or the species' refusal stops the lance and the missiles (and a flown craft's blasters, which are the lance); 0: every weapon is refused there (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
     }
   },
   "additionalProperties": false

@@ -80,5 +80,6 @@
  "meeting_approach_frames": 30,
  "meeting_max_frames": 900,
  "meeting_warn_frames": 150,
- "meeting_engage_frames": 45
+ "meeting_engage_frames": 45,
+ "fighter_launch_in_hail": 1
 }

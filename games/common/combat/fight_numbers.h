@@ -127,6 +127,10 @@ struct fight_numbers {
     /// in the drive lasts, and the frame of it at which a fleet that attacks engages the ship.
     int meeting_warn_frames = 150;
     int meeting_engage_frames = 45;
+    /// 1: a fighter craft (weapon 2) may be launched while the fleet is not yet at war with the
+    /// ship, where the treaty or the species' refusal stops the other weapons (the lance, the
+    /// missiles); 0, the originals': every weapon is refused.
+    int fighter_launch_in_hail = 0;
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 

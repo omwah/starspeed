@@ -827,6 +827,22 @@ TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_spec
     EXPECT_EQ(w.phase, 1);
 }
 
+TEST(combat, the_original_games_refuse_the_fighter_craft_at_a_treaty_unless_the_game_lets_it_go) {
+    fixture treaty;
+    treaty.w.phase = 0;
+    treaty.w.approach.treaty = true;
+    EXPECT_FALSE(treaty.w.weapon_chosen(2));
+    fixture let;
+    let.env.numbers.fighter_launch_in_hail = 1;
+    let.w = world{let.env};
+    spawn_player(let.w);
+    let.w.phase = 0;
+    let.w.approach.treaty = true;
+    EXPECT_TRUE(let.w.weapon_chosen(2));
+    EXPECT_FALSE(let.w.weapon_chosen(3));
+    EXPECT_EQ(let.w.phase, 0);
+}
+
 TEST(combat, a_second_peaceful_species_is_refused_with_its_own_line) {
     fixture f;
     auto env = f.env;

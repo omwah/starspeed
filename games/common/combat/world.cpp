@@ -518,6 +518,10 @@ bool world::weapon_chosen(int weapon) {
     // (A species may take a shot as the start of it whether or not one of its ships is picked out.)
     const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
     if (is_alien(env_.species) && at_them && phase < 2 && weapon < 4 && !over) {
+        // (A game may let the fighter craft go from a ship that is hailed, not at war.)
+        const bool hailed = approach.treaty || rules.refuses != refusal::no;
+        if (weapon == 2 && hailed && env_.numbers.fighter_launch_in_hail != 0)
+            return true;
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
             return false;

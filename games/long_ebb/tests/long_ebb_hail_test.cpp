@@ -414,6 +414,34 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     EXPECT_TRUE(game.arrives(3));
 }
 
+TEST(long_ebb_hail, the_hornet_launches_while_the_vellid_hail_and_the_lance_stays_cold) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_hornet");
+    ASSERT_TRUE(game.begin());
+    // (The Vellid at a hail: they do not fight, and a shot at them is refused.)
+    auto screen = game.run.game->make_combat(2, 1, true);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    ASSERT_NE(cockpit, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(cockpit->sim().status().phase, 0) << "the Vellid have not turned on the ship";
+    ASSERT_EQ(cockpit->sim().viewpoint(), 0);
+    ASSERT_TRUE(press(*game.walk, "key:h"));
+    game.walk->run_ticks(8);
+    EXPECT_GE(cockpit->sim().viewpoint(), 2) << "the hornet is launched and flown";
+    EXPECT_EQ(cockpit->sim().status().phase, 0) << "and that is no hostility";
+    // The lance and the missiles are still refused, and a flown hornet's blasters are the lance.
+    EXPECT_FALSE(wide_world_of(*cockpit).weapon_chosen(3));
+    EXPECT_FALSE(wide_world_of(*cockpit).weapon_chosen(0));
+    EXPECT_FALSE(wide_world_of(*cockpit).weapon_chosen(1));
+    EXPECT_EQ(cockpit->sim().status().phase, 0);
+    // The pack's number is what lets it.
+    std::ifstream in(game_dir + "/rules/fight.json");
+    std::ostringstream text;
+    text << in.rdbuf();
+    EXPECT_EQ(json::parse(text.str()).at("fighter_launch_in_hail"), 1);
+}
+
 TEST(long_ebb_hail,
      a_fleet_that_is_not_hailed_and_does_not_attack_is_passed_and_the_journey_goes_on) {
     SKIP_WITHOUT_LARGE_FILES();

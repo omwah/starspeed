@@ -92,6 +92,7 @@ constexpr std::array fields = std::to_array<fight_number_field>({
     {"meeting_max_frames", &fight_numbers::meeting_max_frames, 0, 100000},
     {"meeting_warn_frames", &fight_numbers::meeting_warn_frames, 1, 10000},
     {"meeting_engage_frames", &fight_numbers::meeting_engage_frames, 0, 10000},
+    {"fighter_launch_in_hail", &fight_numbers::fighter_launch_in_hail, 0, 1},
 });
 
 } // namespace

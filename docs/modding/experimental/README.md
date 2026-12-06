@@ -136,6 +136,10 @@ meeting above only when the fleet engages (its attack rule, rolled as the warnin
 `meeting_engage_frames` in, and in the meeting that follows standing still brings the attack with no second roll) or
 into the hail when the probe key is pressed. Otherwise the fleet is passed and the journey goes on.
 
+`fighter_launch_in_hail` in `rules/fight.json` (0 or 1, default 0) lets the fighter craft be launched and flown from a ship
+that a fleet hails or has a treaty with (`refuses_combat` above, or a treaty), where the lance and the missiles are still
+refused with their line; a flown craft's blasters are the lance and are refused too. The originals refuse every weapon there.
+
 A game's species rules may also answer `after_fight(view, vars, species, level)`, run when a fight won against a species
 has been counted and before the species take stock; the originals' answer does nothing.
 

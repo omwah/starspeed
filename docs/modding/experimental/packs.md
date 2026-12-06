@@ -179,7 +179,8 @@ counts and clocks, the score and salvage a fight gives, the length of the slow b
 (`meeting_still_frames`, `meeting_still_speed`, `meeting_approach_gain`, `meeting_approach_frames` and `meeting_max_frames`: the original games'
 are 0, 0, 0, 30 and 0, which leave the fixed hold; see [the species' `hailable` and `warrior`](README.md); and
 `meeting_warn_frames` and `meeting_engage_frames`, 150 and 45, read only by a game with the rule `meetings_warn_first`: how long the
-warning in the drive lasts and the frame of it a fleet that attacks engages at). A number the file leaves out is the
+warning in the drive lasts and the frame of it a fleet that attacks engages at), and `fighter_launch_in_hail` (0 or 1, original games 0: 1 lets the
+fighter craft be launched and flown while a fleet hails the ship or a treaty holds, where the lance and the missiles are still refused). A number the file leaves out is the
 original games'; the schema lists every key with its range and the original games' value. A number counted in ticks is
 multiplied by the ticks of a frame, as the program does.
 

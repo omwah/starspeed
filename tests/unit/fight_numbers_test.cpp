@@ -168,7 +168,8 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"meeting_approach_frames", 30},
                                                                  {"meeting_max_frames", 0},
                                                                  {"meeting_warn_frames", 150},
-                                                                 {"meeting_engage_frames", 45}};
+                                                                 {"meeting_engage_frames", 45},
+                                                                 {"fighter_launch_in_hail", 0}};
     const fight_numbers numbers;
     const auto fields = combat::fight_number_fields();
     ASSERT_EQ(fields.size(), original.size());
