@@ -83,7 +83,8 @@ struct cockpit_content {
         /// `distances`. Each place has its picture's name (for a disc; the fight's space does not
         /// use it), its mesh, its radius in world units, where its middle lies from the world's
         /// (`at`: to the right and above a level ship that faces the world from where it arrives,
-        /// and towards the ship, in the units the disc's distances are in) and the mesh's axis,
+        /// and towards the ship, under 0 where it lies beyond the world's place, in the units the
+        /// disc's distances are in) and the mesh's axis,
         /// light, turn time and start as `models_look::place` has them.
         struct second_look {
             struct place {

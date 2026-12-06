@@ -328,9 +328,10 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
 
 /// The second bodies: `folder` (a plain name) and `places`, by a system's name in lower case, each
 /// with its `model` and `body_radius` (needed), the `picture` of its disc, `place` (`[right,
-/// above, towards]` from the world's middle, whole numbers: towards over 0 and under the distances'
-/// `resting`, as it lies between the world and the ship), and the `axis`, `light`, `turn_seconds`
-/// and `turned` of a model. It needs the models and the distances that place it.
+/// above, towards]` from the world's middle, whole numbers: towards under the distances' `resting`,
+/// as it is not behind the resting ship, and under 0 where it lies beyond the world's place), and
+/// the `axis`, `light`, `turn_seconds` and `turned` of a model. It needs the models and the
+/// distances that place it.
 bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
     const auto* m = list_at(v, "second");
     if (!m)
@@ -384,10 +385,9 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return r.fail(where, "'place' is needed");
         if (!r.numbers(*at, 3, -(1 << 24), 1 << 24, place.at.data(), where + " 'place'"))
             return false;
-        if (place.at[2] <= 0 || place.at[2] >= s.view.distance)
-            return r.fail(
-                where + " 'place'",
-                "'towards' (the third) must be over 0 and under the distances' 'resting'");
+        if (place.at[2] >= s.view.distance)
+            return r.fail(where + " 'place'",
+                          "'towards' (the third) must be under the distances' 'resting'");
         const auto direction = [&](const char* key, std::array<int, 3>& to) {
             const auto* a = list_at(body, key);
             if (!a)

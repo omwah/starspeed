@@ -592,9 +592,17 @@ TEST(scenery_models, the_pack_file_reads_a_second_body_and_refuses_what_does_not
     fails(one(R"("model": "m", "body_radius": 5, "place": [1, 2])"),
           "'place': must be a list of 3");
     fails(one(R"("model": "m", "body_radius": 5, "place": [16777217, 0, 1])"), "'place'");
-    // (It lies between the world and the resting ship.)
-    fails(one(R"("model": "m", "body_radius": 5, "place": [0, 0, 0])"), "'towards'");
+    // (It is not behind the resting ship; it may lie beyond the world's place.)
     fails(one(R"("model": "m", "body_radius": 5, "place": [0, 0, 50000])"), "'towards'");
+    for (const char* beyond : {"[0, 0, 0]", "[-40000, 3000, -30000]"}) {
+        const auto read =
+            with(one(std::string(R"("model": "m", "body_radius": 5, "place": )") + beyond));
+        ASSERT_TRUE(read) << beyond << ": " << read.error().message;
+    }
+    EXPECT_EQ(with(one(R"("model": "m", "body_radius": 5, "place": [-40000, 3000, -30000])"))
+                  ->scenery.second.places.at("a")
+                  .at,
+              (std::array<int, 3>{-40000, 3000, -30000}));
     fails(one(at + R"(, "axis": [0, 0, 0])"), "'axis': must not be all zero");
     fails(one(at + R"(, "light": "sun")"), "'light': must be \"eye\" or a list of 3");
     fails(one(at + R"(, "turn_seconds": 86401)"), "'turn_seconds'");
