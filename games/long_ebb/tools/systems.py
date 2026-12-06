@@ -754,7 +754,9 @@ def harbour():
         ahead = (math.cos(where) * runs - math.sin(where) * middle).normalized()
         trench(start, (math.cos(turn) * ahead + math.sin(turn) * start.cross(ahead)).normalized(), reach, 0.45, False, phase)
     ark((0.8, 19.0, -0.9), 1.08, rot=(R(10), R(-5), R(22)))
-    tug((-2.9, 7.4, -1.55), 0.56, rot=(0, R(-8), R(70)), beam=20.0)
+    # (The ark is thirty of the tug's lengths long, 15.2 here: the tug is 0.51, and stands near the eye, where it
+    # is seen as large as a tug of 1.9 was from 7.4 off: 0.272 of that tug's size and of its place.)
+    tug((-0.789, 2.013, -0.422), 0.1523, rot=(0, R(-8), R(70)), beam=20.0)
     light_from(key, 5.0, pal("glow", 26), 0.02)
     light_from((0.6, -0.8, -0.2), 0.6, pal("dust", 10), 0.3)
     return done()
