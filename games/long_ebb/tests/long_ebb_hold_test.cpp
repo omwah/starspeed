@@ -79,8 +79,7 @@ struct ram_game {
             return false;
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk) || !press(*walk, "key:return") ||
-            walk->screen_name() != "talk" || !leave_the_talk(*walk, *run.session) ||
-            walk->screen_name() != "chart")
+            walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
             return false;
         auto screen = run.game->make_combat(species, level, false);
         cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());

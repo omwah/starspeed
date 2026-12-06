@@ -254,7 +254,7 @@ hooks::flow_step cockpit_at(entt::entity system) {
 }
 
 /// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
-/// the tug lies) and, when that talk is over, the chart; an arrival shows the cockpit at the
+/// the tug lies) and, when that talk is over, the cockpit; an arrival shows the cockpit at the
 /// system, from which a probe brings up the system's page. Everything else goes where the campaign
 /// takes it.
 class ebb_game_flow final : public hooks::game_flow {
@@ -278,9 +278,11 @@ public:
         const bool over = ended != view.vars().end() && ended->second != 0;
         if (event.what == kind::ship_lost && over)
             return hooks::flow_step{"ending", {}};
-        // (The first talk is over: the chart, not the menu the new game was started from.)
+        // (The first talk is over: the cockpit, with the chart a key from it (N), not the menu the
+        // new game was started from.)
         if (event.what == kind::talk_ended && (std::exchange(opening_, false) || over))
-            return hooks::flow_step{over ? "ending" : "chart", {}};
+            return over ? hooks::flow_step{"ending", {}}
+                        : cockpit_at(tug_system(view, event.system));
         if (event.what == kind::arrived && event.system != entt::null)
             return over ? hooks::flow_step{"ending", {}} : cockpit_at(event.system);
         // (The probe brings up the page of the system it reached.)

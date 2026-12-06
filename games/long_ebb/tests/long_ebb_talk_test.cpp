@@ -632,8 +632,13 @@ TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_ta
         write_picture(file, picture);
     EXPECT_GT(option_count(game.talk()->runner()), 0u);
     game.leave_talk();
-    EXPECT_EQ(game.walk->screen_name(), "chart") << "not the menu the new game was started from";
+    EXPECT_EQ(game.walk->screen_name(), "cockpit")
+        << "the cockpit, not the chart nor the menu the new game was started from";
     EXPECT_EQ(game.view().vars()["species.5.met"], 1);
+    // The chart is one key (N) from that cockpit.
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.walk->screen_name(), "chart");
 }
 
 TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_different) {
@@ -641,7 +646,7 @@ TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_differen
     talk_game game("starspeed_long_ebb_talk_scenes");
     ASSERT_TRUE(game.begin());
     game.leave_talk();
-    ASSERT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
     std::set<std::uint64_t> pictures;
     for (const auto& who : speakers) {
         ASSERT_NE(open_talk(game, who.number), nullptr) << who.name << ": the talk does not open";

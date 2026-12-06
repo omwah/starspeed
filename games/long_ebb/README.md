@@ -13,7 +13,8 @@ It is a [pack](../../docs/modding/experimental/packs.md) (`game.toml`) that runs
 
 The game is being built a screen at a time. Today it starts to its title, with the tune playing, then its menu
 (New game, Load game, Settings, Quit) and the Settings, load and quit pages laid out in the game's own frame. A new
-game opens the Warden's talk on the bridge of the Patient Hand, and the four peoples' talks are shown over their own
+game opens the Warden's talk on the bridge of the Patient Hand, which ends in the tug's cockpit at Harbour (the
+chart is one key, N, from it), and the four peoples' talks are shown over their own
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
 true colour; the window shows it whole at any size.
 

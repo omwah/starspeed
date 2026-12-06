@@ -75,8 +75,9 @@ struct play {
             walk->run_ticks(6);
             spent.talk_chars += node_chars();
         }
-        if (!leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
-            return ::testing::AssertionFailure() << "the first talk does not end at the chart";
+        if (!leave_the_first_talk(*walk, *run.session, *run.game))
+            return ::testing::AssertionFailure()
+                   << "the first talk does not end at the cockpit, with the chart a key from it";
         return ::testing::AssertionSuccess();
     }
 

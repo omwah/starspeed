@@ -186,6 +186,21 @@ inline bool leave_the_talk(games::headless_run& walk, games::session& session) {
     return false;
 }
 
+/// Leaves the Warden's first talk, which ends in the cockpit, and puts the chart on the screens in
+/// its place, as the tests that go from the chart expect to find it (the way from the cockpit to
+/// the chart, its key N, has a test of its own).
+inline bool leave_the_first_talk(games::headless_run& walk, games::session& session,
+                                 games::common::campaign& game) {
+    if (!leave_the_talk(walk, session) || walk.screen_name() != "cockpit")
+        return false;
+    session.screens().pop();
+    auto chart = game.make_named("chart", {});
+    if (!chart)
+        return false;
+    session.screens().push(std::move(chart));
+    return walk.run_ticks(10) && walk.screen_name() == "chart";
+}
+
 /// A fresh folder for a test's saved games.
 inline std::filesystem::path fresh_dir(const char* name) {
     const auto dir = test_files::temp_root() / name;

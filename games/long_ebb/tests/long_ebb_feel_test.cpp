@@ -49,7 +49,7 @@ struct feel_game {
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
         if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
-            !leave_the_talk(*walk, *run.session) || walk->screen_name() != "chart")
+            !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         return ::testing::AssertionSuccess();
     }
@@ -1037,7 +1037,7 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         int tug_bumps = 0, worst_after_bump = -(1 << 30);
         std::int64_t bumps = 0;
         const auto watch = screen->watch();
-        const auto flown = fly_cockpit(*game.walk, screen, f.species, f.level, 3, [&](int) {
+        const auto flown = fly_cockpit(*game.walk, screen, f.species, f.level, 4, [&](int) {
             if (watch.expired())
                 return;
             const auto& world = wide_world_of(*screen);
@@ -1385,6 +1385,41 @@ TEST(long_ebb_feel,
             << key << ": the sky and the dust go past the craft";
         game.run.session->screens().pop();
     }
+}
+
+TEST(long_ebb_feel, dust_follows_a_sideways_and_an_upward_drift_of_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The tug at rest on its nose but drifting sideways (and then upward): the dust round it is
+    // the near things it goes by, so it moves with the drift of each frame.
+    feel_game game("starspeed_long_ebb_feel_drift");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = wide_world_of(*screen);
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5)
+            world.remove(i);
+    put_body(world, 0, 0, 0, 0);
+    turn_body(world, 0, 0, 0, 0);
+    game.idle_engines();
+    const auto drift_for = [&](games::combat::wide::vec drift, int axis, const char* what) {
+        world.bodies[0].speed = 0;
+        world.bodies[0].drift = drift;
+        game.walk->run_ticks(12);
+        const auto before = screen->ship_dust().specks();
+        game.walk->run_ticks(12);
+        const auto& after = screen->ship_dust().specks();
+        ASSERT_EQ(before.size(), after.size());
+        int moved = 0;
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            const int d[3] = {after[i].x - before[i].x, after[i].y - before[i].y,
+                              after[i].z - before[i].z};
+            moved += d[axis] != 0;
+        }
+        EXPECT_GT(moved, 100) << what << ": the dust moves against the drift";
+    };
+    drift_for({fine_of_speed(40), 0, 0}, 0, "sideways");
+    drift_for({0, 0, fine_of_speed(40)}, 2, "upward");
 }
 
 namespace {

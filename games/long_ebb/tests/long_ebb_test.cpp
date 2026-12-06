@@ -83,7 +83,7 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
     // Shoal at the same size, its seven systems each a star where the chart's view puts it.
     ASSERT_TRUE(press(walk, "key:return"));
     EXPECT_EQ(walk.screen_name(), "talk");
-    ASSERT_TRUE(leave_the_talk(walk, *run.session));
+    ASSERT_TRUE(leave_the_first_talk(walk, *run.session, *run.game));
     EXPECT_EQ(walk.screen_name(), "chart");
     EXPECT_NE(walk.picture_hash(), menu_hash);
     const auto& world = run.game->world();
