@@ -659,6 +659,47 @@ TEST_F(lua_wide, say_so_when_a_wide_only_function_kept_from_a_wide_call_is_used_
     EXPECT_NE(log_[1].find("only in a wide fight"), std::string::npos) << log_[1];
 }
 
+TEST_F(lua_wide, a_script_runs_a_turret_in_a_wide_fight_and_a_pack_without_the_number_refuses) {
+    // The turret is part 3 of the enemy side; the missile (the player's, category 2) 4.
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {think = function(base, i)
+        local s = fight.object(i)
+        if s.category == 7 then print("turret", fight.turret(i), s.target) end
+    end}))"));
+    const auto made = species(2);
+    ASSERT_TRUE(made);
+    auto build = [&](int damage, wide::wide_world& w) {
+        wide::spawn_player(w);
+        const int t = w.allocate();
+        auto& part = w.bodies[static_cast<std::size_t>(t)];
+        part.set_state(0x207);
+        part.at = part.previous = {0, 0, 0};
+        part.hull = 1, part.radius = 24, part.top_speed = 125, part.turn_rate = 0, part.target = -1;
+        const int m = w.allocate();
+        auto& missile = w.bodies[static_cast<std::size_t>(m)];
+        missile.set_state(0x102);
+        missile.at = missile.previous = {0, 600 * 256, 0};
+        missile.hull = 100000, missile.radius = 10;
+        (void)damage;
+        return t;
+    };
+    combat::fight_world on;
+    on.turret_damage = 25;
+    wide::wide_world w(rig_.env, on);
+    const int t = build(25, w);
+    w.beat = 0;
+    made->think_wide(w, t, {});
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_EQ(log_[0], "turret\ttrue\t3") << log_[0];
+
+    log_.clear();
+    wide::wide_world off(rig_.env, combat::fight_world{});
+    const int u = build(0, off);
+    off.beat = 0;
+    made->think_wide(off, u, {});
+    EXPECT_TRUE(switched_off()) << (log_.empty() ? "" : log_.back());
+    EXPECT_NE(log_.back().find("no turret_damage"), std::string::npos) << log_.back();
+}
+
 namespace {
 /// The mod of the two bodies written past vertical: ship 2 only has its attitude written and is
 /// never asked to turn; ship 3 is written the same and turns toward a heading it is asked for.

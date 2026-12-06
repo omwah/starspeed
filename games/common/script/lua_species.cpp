@@ -388,6 +388,15 @@ const fight_function wide_only_functions[] = {
          lua_pushinteger(s, w.distance(a, b));
          return 1;
      }},
+    {"turret", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         auto& w = wide_of(s, weak);
+         const int i = index_at(s, w, 1);
+         if (w.numbers().turret_damage <= 0)
+             return luaL_error(s, "the pack gives no turret_damage, so no turret thinks");
+         lua_pushboolean(s, w.turret_think(i));
+         return 1;
+     }},
     {"closing", nullptr,
      [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
          const auto& w = wide_of(s, weak);

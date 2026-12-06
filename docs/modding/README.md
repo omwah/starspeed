@@ -352,6 +352,7 @@ and `fight` also has:
 | `fight.impact(i)` | nil, or what the last bump did to `i`: `strength` (0 to 255), `frames` since, `scrape`, `damaging`, `other` (what struck it, -1: nothing), `nx`, `ny`, `nz` (the way it was pushed, 65536 to a whole length) |
 | `fight.wide` | true (the flat world's `fight` has no such name) |
 | `fight.distance(i, j)` | the distance between their centres in whole units, exact |
+| `fight.turret(i)` | one frame of the turret at `i`: a part that wears down the player's missiles and craft in its reach (its `top_speed` times 16 units) and cone (its `turn_rate`, a cosine in Q15); true if it worked on a target. An error unless the pack gives `turret_damage` (see "Turrets" in the fight-world page) |
 | `fight.closing(i, j)` | how fast they are coming together, in speed units; negative while they draw apart |
 
 ### Events
