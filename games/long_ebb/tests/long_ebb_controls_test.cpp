@@ -7,6 +7,7 @@
 #include "games/long_ebb/long_ebb_module.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <string>
 #include <utility>
@@ -348,4 +349,56 @@ TEST(long_ebb_controls, the_original_games_orders_are_as_they_were_whatever_is_h
     EXPECT_EQ(layer.take_thrusters().sway, 0);
     controls::quick_flight_controls quick;
     EXPECT_EQ(quick.take_thrusters().heave, 0);
+}
+
+TEST(long_ebb_controls,
+     the_pads_dpad_and_west_and_north_buttons_are_the_thrusters_and_no_other_order) {
+    const auto actions = long_ebb_actions();
+    struct button {
+        const char* code;
+        const char* key; // the keyboard's key of the same thruster
+        int controls::thruster_orders::* axis;
+        int sign;
+    };
+    // D-pad up and down heave, left and right sway, West rolls left and North rolls right (the
+    // same signs as W, S, A, D, Q and E).
+    const button buttons[] = {{"pad:dpad_up", "key:w", &controls::thruster_orders::heave, 1},
+                              {"pad:dpad_down", "key:s", &controls::thruster_orders::heave, -1},
+                              {"pad:dpad_left", "key:a", &controls::thruster_orders::sway, -1},
+                              {"pad:dpad_right", "key:d", &controls::thruster_orders::sway, 1},
+                              {"pad:west", "key:q", &controls::thruster_orders::roll, 1},
+                              {"pad:north", "key:e", &controls::thruster_orders::roll, -1}};
+    for (const auto& b : buttons) {
+        bench pad(actions);
+        controls::thruster_latch latch;
+        pad.key(b.code);
+        latch.note(pad.in);
+        const auto taken = latch.take();
+        EXPECT_EQ(taken.*b.axis, b.sign) << b.code;
+        EXPECT_EQ(std::abs(taken.heave) + std::abs(taken.sway) + std::abs(taken.roll) +
+                      std::abs(taken.surge),
+                  1)
+            << b.code << " moves one axis only";
+        // The button is no other order of the cockpit.
+        const auto orders = pad.orders();
+        EXPECT_FALSE(orders.fighter) << b.code;
+        EXPECT_FALSE(orders.navigate) << b.code;
+        EXPECT_FALSE(orders.pause) << b.code;
+        // The key of the same thruster agrees with it.
+        bench by_key(actions);
+        controls::thruster_latch keyed;
+        by_key.key(b.key);
+        keyed.note(by_key.in);
+        EXPECT_EQ(keyed.take().*b.axis, b.sign) << b.key;
+    }
+    // No other action of the fight has any of the six buttons: the menus and the trade page, which
+    // do, are screens of their own.
+    for (const auto& entry : actions.table())
+        for (const auto& code : actions.defaults().codes(entry.action))
+            for (const auto& b : buttons)
+                if (code == b.code && (entry.where & 1) != 0)
+                    EXPECT_TRUE(entry.action.starts_with("flight.heave_") ||
+                                entry.action.starts_with("flight.sway_") ||
+                                entry.action.starts_with("flight.roll_"))
+                        << entry.action << " has " << code;
 }
