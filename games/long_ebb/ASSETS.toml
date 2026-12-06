@@ -1638,7 +1638,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_controls_test.cpp"
 generator = "hand-written"
-sha256 = "fe0b0a5c374f7759c3671a063e8eabdff4cb08e25e9b555167b3925434d934a7"
+sha256 = "d81de93a9dfe18dc945fa172ff47e78469c6b45a5a9f2c83a2cfc9de4cec4d37"
 licence = "MIT"
 
 [[file]]
