@@ -683,3 +683,29 @@ TEST(long_ebb_journeys,
     EXPECT_EQ(game.walk->screen_name(), "ending");
     EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::lost));
 }
+
+TEST(long_ebb_journeys, go_at_the_system_the_tug_is_in_does_nothing_until_another_is_chosen) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_same_system");
+    ASSERT_TRUE(game.begin());
+    const int before = game.fuel();
+    const auto day = game.var("mod.long-ebb.day");
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    ASSERT_NE(map, nullptr);
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    ASSERT_TRUE(map->select(game.system(harbour)));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "no drive spins up and no page opens";
+    EXPECT_EQ(map->status(), "The tug is already there.");
+    EXPECT_EQ(game.fuel(), before);
+    EXPECT_EQ(game.var("mod.long-ebb.day"), day);
+    EXPECT_EQ(tug_at(game), harbour);
+    // Another system is chosen, and the jump goes as before.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.fly_to(margin));
+    EXPECT_EQ(tug_at(game), margin);
+}
