@@ -105,7 +105,12 @@
     "wake": {
       "node": 6,
       "list": [
-        {"text": 6, "target": "tent", "actions": ["trade_special:sesh_wake"]},
+        {
+          "text": 6,
+          "when": [{"var": "have.wake_line", "op": "==", "value": 0}],
+          "target": "tent",
+          "actions": ["trade_special:sesh_wake"]
+        },
         {
           "text": 7,
           "when": [
