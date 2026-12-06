@@ -4813,7 +4813,19 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
     ASSERT_NE(fight, nullptr);
     const places p;
     const auto& lamps = p.layout.at("indicators");
-    ASSERT_EQ(lamps.size(), 4u) << "one for each window";
+    // A lamp is round, with a shade and a glint, so it is several rectangles of the layout: as
+    // many for each of the four windows.
+    ASSERT_FALSE(lamps.empty());
+    ASSERT_EQ(lamps.size() % 4, 0u) << "as many pieces for each window";
+    int pieces[4] = {};
+    for (const auto& lamp : lamps) {
+        const int window = lamp.at("index").get<int>();
+        ASSERT_GE(window, 0);
+        ASSERT_LT(window, 4);
+        ++pieces[window];
+    }
+    for (const int count : pieces)
+        EXPECT_EQ(static_cast<std::size_t>(count), lamps.size() / 4) << "one lamp for each window";
     // The lamps are the first four of the five round ones of the centre panel: not one of the
     // part lights' places.
     for (const auto& lamp : lamps) {
@@ -4828,8 +4840,8 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
         }
     }
     const auto lit = [&](const content::image& picture, int window) {
-        for (int i = 0; i < 4; ++i) {
-            const auto& lamp = lamps.at(static_cast<std::size_t>(i));
+        for (const auto& lamp : lamps) {
+            const int i = lamp.at("index").get<int>();
             const auto want = p.entry(lamp.at(i == window ? "on" : "off").get<int>());
             EXPECT_EQ(lamp_colour(picture, lamp), want) << "lamp " << i << " in window " << window;
         }

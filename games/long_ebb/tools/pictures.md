@@ -531,7 +531,9 @@ these rectangles from `places`. Choices made where the design left room:
   the strip for the lines `[150, 354, 660, 20]` and under it the hull bar's well `[300, 380, 360, 7]`; the two
   screens `[200, 398, 200, 120]` (the target) and `[560, 398, 200, 120]` (the radar) in cast housings with cut
   corners, a lit line round each well and a shield over it; between them a cluster that narrows to its foot, with
-  five lamps, the twenty keys the ship's lights are painted on, six switches and the craft's well; left of the
+  five lamps (the first four are the window lamps: `pictures.py` paints their glass dark over the render, round,
+  where `places.INDICATOR_LAMPS` and `LAMP_PIECES` say, and the layout lights one; `pictures.py --lamps .` paints
+  them on the picture as it stands), the twenty keys the ship's lights are painted on, six switches and the craft's well; left of the
   target's screen a painted panel with round seats for the star compass (64 across) and the two gauges (36), and
   the plate's well between them; right of the radar a painted panel with a well for the four bars and one for the
   three craft, four lamps, three switches and a vent; and at the ends two reinforced housings, strapped at head and

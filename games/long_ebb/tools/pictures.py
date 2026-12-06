@@ -1,6 +1,7 @@
 """Turns the rooms Blender rendered (tools/rooms.py) into the game's indexed pictures and scenes.
 
     pictures.py <renders dir> <game dir> [name ...]
+    pictures.py --lamps <game dir>        # paints the window lamps on pictures/cockpit.png as it stands
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
 chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
@@ -95,6 +96,34 @@ def column_piece(w, h, name, lo, hi, cap):
     return out
 
 
+def window_lamps(idx):
+    """Paints the four window lamps of the cockpit's picture as they are with none lit: the mount at the
+    four corners of each lamp's box and round it, and inside them the dark glass, its shade and its glint, which the
+    layout's indicators paint again in the game (dark or lit). Painting it twice changes nothing."""
+    grey = range(P["ramps"]["grey"][0], P["ramps"]["grey"][0] + P["ramps"]["grey"][1])
+    for x, y, w, h in places.INDICATOR_LAMPS:
+        for (cx, cy), entry in zip(((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)), places.LAMP_CORNERS):
+            idx[y + cy, x + cx] = entry
+        # (the rendered lamp's lit edge, where it reaches a pixel past the box, is made the mount's grey)
+        for j in range(y - 1, y + h + 1):
+            for i in range(x - 1, x + w + 1):
+                inside = x <= i < x + w and y <= j < y + h
+                if not inside and idx[j, i] not in grey:
+                    idx[j, i] = places.LAMP_CORNERS[0 if j < y + h // 2 else 2]
+        idx[y + h, x + 1:x + w - 1] = places.LAMP_UNDER
+        for (dx, dy, pw, ph), part in places.LAMP_PIECES:
+            idx[y + dy:y + dy + ph, x + dx:x + dx + pw] = places.LAMP_OFF[part]
+
+
+def cockpit_lamps(game):
+    """Paints the window lamps on the cockpit's picture as it stands (`pictures.py --lamps <game dir>`), for
+    a change of the lamps alone, which needs no new render."""
+    path = os.path.join(game, "pictures", "cockpit.png")
+    idx = Q.read_indexed(path)
+    window_lamps(idx)
+    Q.write_indexed(path, idx, P)
+
+
 def cockpit(src, game):
     L, vent, craft = places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS
     rgba = load(src, "cockpit", (960, 540))
@@ -120,6 +149,7 @@ def cockpit(src, game):
     idx[y:y + h, x:x + w] = column_piece(w, h, "glow", 12, 24, ramp("glow", 30))
     x, y, w, h = L["fuel_piece"]
     idx[y:y + h, x:x + w] = bar_piece(w, h, "signal", 6, 12, cap=ramp("signal", 15))
+    window_lamps(idx)
     Q.write_indexed(os.path.join(game, "pictures", "cockpit.png"), idx, P)
 
 
@@ -383,6 +413,10 @@ for _s in SYSTEMS:
 
 
 def main():
+    if sys.argv[1] == "--lamps":
+        cockpit_lamps(sys.argv[2])
+        print("the cockpit's window lamps")
+        return
     src, game = sys.argv[1], sys.argv[2]
     for name in sys.argv[3:] or list(MAKERS):
         MAKERS[name](src, game)

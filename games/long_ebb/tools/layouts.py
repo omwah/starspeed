@@ -618,13 +618,16 @@ def cabin_windows():
 
 
 # The lamps of the picture painted to show which window is in use: the first four of the five round lamps of the
-# centre panel (places.INDICATOR_LAMPS), dark while the view is not out of that window and bright amber while it is.
-LAMP_OFF, LAMP_ON = 4, 87
-
-
+# centre panel (places.INDICATOR_LAMPS), dark amber glass while the view is not out of that window and a bright
+# amber glow while it is. A lamp is round, with a shade and a glint, so it is several rectangles of the layout
+# (places.LAMP_PIECES), all of the same window: the lamps' bodies come first, lamp by lamp.
 def window_indicators():
-    return [{"area": dict(zip("xywh", lamp)), "off": LAMP_OFF, "on": LAMP_ON, "source": "view_window", "index": i}
-            for i, lamp in enumerate(places.INDICATOR_LAMPS)]
+    out = []
+    for i, (x, y, _, _) in enumerate(places.INDICATOR_LAMPS):
+        for (dx, dy, w, h), part in places.LAMP_PIECES:
+            out.append({"area": {"x": x + dx, "y": y + dy, "w": w, "h": h}, "off": places.LAMP_OFF[part],
+                        "on": places.LAMP_ON[part], "source": "view_window", "index": i})
+    return out
 
 
 def cockpit_lights():

@@ -61,10 +61,23 @@ COCKPIT_NEXT = {
 PANEL_LIGHTS = tuple((424 + 23 * bay + 10 * (socket % 2), 419 + 10 * (socket // 2), 9, 9)
                      for bay, count in enumerate((8, 6, 6, 4, 4)) for socket in range(count))
 # The cockpit's picture has five round lamps in a row at the top of the centre panel, over the keys the part
-# lights are painted on (amber, white, green, green and red, each about 6 pixels across at y 404 to 409, x
-# 429, 453, 477, 501 and 525). Nothing reads them: the first four are painted over by the layout's
-# `indicators` to show which window of the tug's cabin the view looks out of (the fifth is left as drawn).
+# lights are painted on (each 6 pixels across at y 404 to 409, x 429, 453, 477, 501 and 525). Nothing reads
+# them: the first four show which window of the tug's cabin the view looks out of (the fifth, red, is left as
+# rendered). Each of the four is a box of 6 x 6 whose corner pixels are the lamp's mount (pictures.py paints
+# them, and the glass dark, on the picture), and the layout's `indicators` paint the round glass in the box
+# from the pieces of LAMP_PIECES.
 INDICATOR_LAMPS = tuple((cx - 3, 404, 6, 6) for cx in (432, 456, 480, 504))
+# A lamp's glass, as rectangles in its box (x, y, width, height from the box's corner) in the order they are
+# painted, each with the part of the lamp it is: the body (an upright and a level rectangle make the disc), the
+# shade along its lower edge, and the glint at its upper left.
+LAMP_PIECES = (((1, 0, 4, 6), "body"), ((0, 1, 6, 4), "body"), ((1, 5, 4, 1), "shade"), ((1, 1, 2, 1), "glint"))
+# The palette entries of each part, dark and lit: dark amber glass, and a warm amber glow.
+LAMP_OFF = {"body": 35, "shade": 33, "glint": 38}
+LAMP_ON = {"body": 87, "shade": 83, "glint": 94}
+# The mount's entries at the box's four corners (left top, right top, left bottom, right bottom), as the
+# rendered mount is round the fifth lamp.
+LAMP_CORNERS = (8, 8, 7, 7)
+LAMP_UNDER = 6  # the lamp's shadow on the mount, in the row under the box
 VENT_BARS_NOW = tuple((686, 384 + 9 * k, 50, 7) for k in range(5))
 CRAFT_BARS_NOW = tuple((690, 431 + 7 * k, 36, 6) for k in range(3))
 # (the live console: power is an upright bar of its own, so the four others are the drive, the fore and aft
