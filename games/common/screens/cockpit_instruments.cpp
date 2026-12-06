@@ -103,7 +103,7 @@ namespace {
 /// What `source` reads of `ship`, the tank and the speed (`index` is the gauge's, `item` the id of
 /// the item a bar of that source counts).
 int reading_of(bar_source source, int index, std::string_view item, const combat::ship_model& ship,
-               int fuel, int speed) {
+               int fuel, int speed, int days, int thrust_use) {
     const auto* const declared = ship.declared();
     switch (source) {
     case bar_source::gauge:
@@ -122,6 +122,10 @@ int reading_of(bar_source source, int index, std::string_view item, const combat
         return fuel;
     case bar_source::speed:
         return speed;
+    case bar_source::ebb_days:
+        return days;
+    case bar_source::thrusters:
+        return thrust_use;
     case bar_source::integrity: {
         int working = 0;
         if (declared)
@@ -145,18 +149,19 @@ int reading_of(bar_source source, int index, std::string_view item, const combat
 } // namespace
 
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
-                              int fuel, int speed) {
+                              int fuel, int speed, int days, int thrust_use) {
     std::vector<int> out;
-    bar_readings(layout, ship, fuel, out, speed);
+    bar_readings(layout, ship, fuel, out, speed, days, thrust_use);
     return out;
 }
 
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
-                  std::vector<int>& out, int speed) {
+                  std::vector<int>& out, int speed, int days, int thrust_use) {
     out.clear();
     for (int i = 0; i < layout.bar_count; ++i) {
         const auto& bar = layout.bars[static_cast<std::size_t>(i)];
-        out.push_back(reading_of(bar.from, bar.index, bar.item_id(), ship, fuel, speed));
+        out.push_back(
+            reading_of(bar.from, bar.index, bar.item_id(), ship, fuel, speed, days, thrust_use));
     }
 }
 
@@ -175,17 +180,20 @@ int working_parts_of(const combat::ship_model& ship, std::string_view item) {
     return found;
 }
 
-std::vector<cockpit_compositor::dial_state> dial_states(const cockpit_layout& layout,
-                                                        const combat::ship_model* ship, int fuel,
-                                                        int speed, const compass_reading& compass) {
+std::vector<cockpit_compositor::dial_state>
+dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fuel, int speed,
+            const compass_reading& compass, const clock_reading& clock, int thrust_use) {
     std::vector<cockpit_compositor::dial_state> out;
     for (int i = 0; i < layout.dial_count; ++i) {
         const auto& d = layout.dials[static_cast<std::size_t>(i)];
         cockpit_compositor::dial_state s;
+        s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
         if (d.what == cockpit_dial::kind::gauge) {
-            s.reading = ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed) : 0;
+            s.reading =
+                ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day, thrust_use)
+                     : 0;
+            s.in_sight = clock.warning && d.source == bar_source::ebb_days;
         } else {
-            s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
             s.chosen = compass.chosen;
             s.bearing = compass.bearing, s.elevation = compass.elevation;
             s.in_sight = compass.in_sight;
@@ -193,6 +201,17 @@ std::vector<cockpit_compositor::dial_state> dial_states(const cockpit_layout& la
         out.push_back(s);
     }
     return out;
+}
+
+std::string gauge_plate_words(const cockpit_dial& dial, int reading) {
+    std::string words(dial.plate_format());
+    const auto put = [&](std::string_view mark, int number) {
+        for (auto at = words.find(mark); at != std::string::npos; at = words.find(mark, at))
+            words.replace(at, mark.size(), std::to_string(number));
+    };
+    put("{full}", dial.full);
+    put("{}", std::clamp(reading, 0, dial.full));
+    return words;
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,

@@ -327,6 +327,9 @@ public:
     screens::chart_overlay chart_marks(hooks::campaign_view& view) override {
         return story::chart_marks(view);
     }
+    screens::clock_reading cockpit_clock(hooks::campaign_view& view) override {
+        return story::cockpit_clock(view);
+    }
     bool fight_won(hooks::campaign_view&, hooks::species_number, int) override { return false; }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
         return false;

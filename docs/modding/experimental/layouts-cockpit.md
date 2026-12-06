@@ -56,6 +56,9 @@ optional `frame` of one unit:
 | `plating` | the ship's own plating |
 | `fuel` | the tank (`full` is 500 when left out) |
 | `item` | how many of the spares are of the item named by `item` (its id): a kind of craft, plating |
+| `speed`, `integrity` | the ship's speed now; how many of the ship's fitted parts work |
+| `ebb_days` | the day of the run, as the game's rules give it (a game with a clock; 0 where there is none) |
+| `thrusters` | how much the maneuvering thrusters are used, in thousandths: 1000 is the whole force on all four axes at once (surge, sway, heave and roll), so one axis alone is 500; it rises with the thrusters' ease-in and is 0 while a craft is flown |
 
 A bar that reads anything shows at least one unit; one that reads its full count or more is whole. The lights and the
 bars are drawn on the cockpit's picture, so they show on the pages drawn over it too (the bars' fuel reading is the
@@ -105,7 +108,13 @@ over another, so the pictures use colour 0 for what lets the one below show.
   (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, and also `speed`, the ship's speed
   now, and `integrity`, how many of the ship's fitted parts work; not item) and `full` the reading at which the needle
   is at its last frame. The frame is `(reading * (count - 1) * 2 + full) / (2 * full)` with the reading kept from 0 to
-  `full`.
+  `full`. A gauge may also have an `item` (the id of an item that must be fitted and working: while it is not, the gauge
+  lays its `socket`, the empty seat, and its plate dark with no words, as a compass does), a `pip` (a lamp lit over
+  the needle: a gauge of source `ebb_days` has it lit while the game warns of the Ebb) and a `plate` (as the compass's,
+  below) whose words are its `format`: this text with `{}` put for the reading (kept from 0 to `full`) and `{full}` for
+  `full`, such as `"DAY {}/{full}"` (up to 31 characters). The plate of a gauge is lit while it works. A gauge reading
+  `thrusters` shows what the ship's thrusters are asked for; its needle rises at once and eases back after the key is
+  let go. A gauge with none of these keys is drawn as before.
 - A `compass` (`"kind": "compass"`) points at the system chosen on the chart, in a game that has bodies of its own
   to show (a far-off body in a direction of the world, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
   it lays depends on three states:

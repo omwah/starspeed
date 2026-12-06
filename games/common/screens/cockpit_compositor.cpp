@@ -223,18 +223,27 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
             frame(d.needle_cut, (n % d.needle_columns) * d.frame_w,
                   (n / d.needle_columns) * d.frame_h);
         };
-        if (d.what == cockpit_dial::kind::gauge) {
-            frame(d.face);
-            const int reading = std::clamp(s.reading, 0, d.full);
-            needle((reading * (d.needles - 1) * 2 + d.full) / (2 * d.full));
-            continue;
-        }
         const auto plate = [&](bool lit) {
             if (d.plate.has)
                 put(sheet, lit ? d.plate.cut.x : d.plate.cut_dim.x,
                     lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at.x,
                     d.plate.at.y, height_ - 1);
         };
+        if (d.what == cockpit_dial::kind::gauge) {
+            // (A gauge of a part that is not fitted and working shows its seat and a dark plate.)
+            if (!s.fitted) {
+                frame(d.socket.value_or(d.face));
+                plate(false);
+                continue;
+            }
+            frame(d.face);
+            const int reading = std::clamp(s.reading, 0, d.full);
+            needle((reading * (d.needles - 1) * 2 + d.full) / (2 * d.full));
+            if (s.in_sight && d.pip)
+                frame(*d.pip);
+            plate(true);
+            continue;
+        }
         if (!s.fitted) {
             frame(d.socket.value_or(d.face_dim.value_or(d.face)));
             plate(false);

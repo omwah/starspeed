@@ -693,6 +693,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             return std::nullopt;
         return screens::combat_screen::assets::destination_place{*direction, name};
     };
+    a.clock = [this] {
+        auto seen = view();
+        return world_event_service().cockpit_clock(seen);
+    };
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };

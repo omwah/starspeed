@@ -80,7 +80,9 @@ enum class bar_source : std::uint8_t {
     fuel,         ///< what is in the tank (500 is a full one)
     item,         ///< how many of the ship's spares are of the item named
     speed,        ///< the ship's speed (a bar has no reading of it where nothing says it)
-    integrity     ///< how many of the ship's fitted parts work
+    integrity,    ///< how many of the ship's fitted parts work
+    ebb_days,     ///< the day of a run that has a last day (the game's clock; 0 where it has none)
+    thrusters     ///< how much the maneuvering thrusters are used, in thousandths (0 to 1000)
 };
 
 /// One bar on the cockpit's panel: a place that fills from one end in step with a reading of the
@@ -131,14 +133,16 @@ struct cockpit_dial {
     cockpit_point face;                    ///< the dial lit
     std::optional<cockpit_point> face_dim; ///< the dial with no reading (compass: no place chosen)
     std::optional<cockpit_point> stowed;   ///< the needle at rest (compass: no place chosen)
-    std::optional<cockpit_point> pip;      ///< the lamp lit (compass: the place is in the sight)
-    std::optional<cockpit_point> socket;   ///< an empty seat (compass: the part is not fitted)
+    std::optional<cockpit_point> pip; ///< the lamp lit (compass: the place is in the sight; gauge:
+                                      ///< the game says so, see `instrument_readings::clock`)
+    std::optional<cockpit_point> socket; ///< an empty seat (the part is not fitted)
     /// The bead, for how far above or below the nose the place lies (compass): `elevations`
     /// frames from `elevation_cut` along the sheet, one for each `elevation_step` angle units
     /// (65536 to a turn), the middle one level.
     int elevations = 0, elevation_step = 1024;
     cockpit_point elevation_cut;
-    /// The item that must be fitted, and working, for the dial to work (compass): empty is any.
+    /// The item that must be fitted, and working, for the dial to work (a gauge too, which then
+    /// has a `socket` and a plate as a compass has): empty is any.
     std::array<char, cockpit_bar::most_item + 1> item{};
     /// What a gauge reads: a source as the bars have, and the reading at which the needle is at its
     /// last frame (a reading of 0 is the first).
@@ -152,6 +156,9 @@ struct cockpit_dial {
         int w = 88, h = 22;
         std::uint8_t colour = 14, dim_colour = 8;
         std::array<char, 32> idle{}; ///< the words of a compass that works with no place chosen
+        /// A gauge's words: this, with "{}" put for its reading and "{full}" for its `full`
+        /// (empty: the plate has `idle`, or none).
+        std::array<char, 32> format{};
         friend constexpr bool operator==(const plate_place&, const plate_place&) = default;
     } plate;
 
@@ -159,6 +166,8 @@ struct cockpit_dial {
     std::string_view sheet_name() const { return std::string_view(sheet.data()); }
     /// The item's id.
     std::string_view item_id() const { return std::string_view(item.data()); }
+    /// The plate's words of a gauge.
+    std::string_view plate_format() const { return std::string_view(plate.format.data()); }
     /// The plate's idle words.
     std::string_view idle_words() const { return std::string_view(plate.idle.data()); }
     friend constexpr bool operator==(const cockpit_dial&, const cockpit_dial&) = default;

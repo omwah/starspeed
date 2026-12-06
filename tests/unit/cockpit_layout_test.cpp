@@ -30,6 +30,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1490,7 +1491,7 @@ TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) 
               "layouts/cockpit.json: lights: there is nothing called 'glow'");
     EXPECT_EQ(refused(bar(R"("source": "mana", "full": 3)")),
               "layouts/cockpit.json: bars[0]: 'source' must be one of gauge, power, shield_front, "
-              "shield_back, drive, plating, fuel, item, speed and integrity");
+              "shield_back, drive, plating, fuel, item, speed, integrity, ebb_days and thrusters");
     EXPECT_EQ(refused(bar(R"("source": "power")")),
               "layouts/cockpit.json: bars[0]: 'full' is needed: the reading at which the bar is "
               "full");
@@ -1960,8 +1961,8 @@ TEST(cockpit_layout, the_dials_are_read_written_and_refused_naming_the_dial) {
           "dials[0].needles: 'count'");
     names(refused(edit(compass_json, "\"picture\": \"sheet\"", "\"picture\": \"a b\"")),
           "dials[0]: 'picture'");
-    names(refused(edit(gauge_json, "\"source\"", "\"item\": \"x\", \"source\"")),
-          "'item' is for a compass");
+    names(refused(edit(gauge_json, "\"source\"", "\"face_dim\": [0, 0], \"source\"")),
+          "'face_dim' is for a compass");
     names(refused(edit(compass_json, "\"item\"", "\"full\": 3, \"item\"")), "is for a gauge");
     names(refused(edit(compass_json, "\"at\": [10, 10], ", "")), "'at' is needed");
     names(refused(edit(compass_json, "\"kind\": \"compass\"", "\"kind\": \"dial\"")),
@@ -1971,6 +1972,147 @@ TEST(cockpit_layout, the_dials_are_read_written_and_refused_naming_the_dial) {
     for (int i = 0; i < 4; ++i)
         five += std::string(",") + gauge_json;
     names(refused(five), "at most 4 dials");
+}
+
+namespace {
+
+/// A gauge that is a clock: it reads the day of 40, has a seat for the part that fits it, a lamp
+/// and a plate whose words are made from the reading. The frames are those of `frames()`.
+const char* const clock_json = R"({"kind": "gauge", "at": [30, 10], "picture": "sheet",
+  "frame": [4, 4], "needles": {"count": 24, "columns": 8, "cut": [0, 0]}, "face": [0, 12],
+  "pip": [12, 16], "socket": [16, 16], "item": "star_compass", "source": "ebb_days", "full": 40,
+  "plate": {"at": [40, 10], "cut": [0, 20], "cut_dim": [4, 20], "size": [4, 4], "text": [1, 1],
+            "colour": 14, "dim_colour": 8, "format": "DAY {}/{full}"}})";
+
+cockpit_layout clock_layout() {
+    const auto l = games::screens::read_cockpit_layout(
+        std::string(R"({"space": [320, 200], "dials": [)") + clock_json + "]}", "c.json");
+    EXPECT_TRUE(l) << (l ? "" : l.error().message);
+    return l ? *l : cockpit_layout{};
+}
+
+/// The colours at the clock's corner and at its plate's corner after it is drawn with `state`.
+std::pair<int, int> clock_colours(const cockpit_layout& l,
+                                  const cockpit_compositor::dial_state& state) {
+    cockpit_compositor compositor(l);
+    compositor.picture().assign(compositor.picture().size(), 0);
+    std::vector<std::shared_ptr<const content::image>> sheets{frames()};
+    compositor.draw_dials(sheets, std::vector{state});
+    const auto at = [&](const games::screens::cockpit_point& p) {
+        return static_cast<int>(
+            compositor.picture()[static_cast<std::size_t>(p.y * l.space.width + p.x)]);
+    };
+    return {at(l.dials[0].at), at(l.dials[0].plate.at)};
+}
+
+} // namespace
+
+TEST(cockpit_layout,
+     a_gauge_may_name_an_item_and_have_a_seat_a_lamp_and_a_plate_of_words_made_by_its_reading) {
+    const auto l = clock_layout();
+    ASSERT_EQ(l.dial_count, 1);
+    const auto& d = l.dials[0];
+    EXPECT_EQ(d.source, games::screens::bar_source::ebb_days);
+    EXPECT_EQ(d.item_id(), "star_compass");
+    EXPECT_EQ(d.plate_format(), "DAY {}/{full}");
+    ASSERT_TRUE(d.socket);
+    ASSERT_TRUE(d.pip);
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(l), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, l);
+    // The words: the reading and the full one put in, the reading kept in the dial's range.
+    EXPECT_EQ(games::screens::gauge_plate_words(d, 0), "DAY 0/40");
+    EXPECT_EQ(games::screens::gauge_plate_words(d, 23), "DAY 23/40");
+    EXPECT_EQ(games::screens::gauge_plate_words(d, 99), "DAY 40/40");
+    EXPECT_EQ(games::screens::gauge_plate_words(d, -3), "DAY 0/40");
+    EXPECT_EQ(games::screens::gauge_plate_words(dial_layout().dials[1], 5), "")
+        << "a plate with no format has no words";
+    // A compass has no format, and a plate over thirty-one characters is refused.
+    const auto refused = [&](const std::string& from, const std::string& to) {
+        std::string text = clock_json;
+        text.replace(text.find(from), from.size(), to);
+        const auto r =
+            games::screens::read_cockpit_layout(R"({"dials": [)" + text + "]}", "c.json");
+        return r ? std::string() : r.error().message;
+    };
+    EXPECT_NE(
+        refused("\"format\": \"DAY {}/{full}\"", "\"format\": \"" + std::string(32, 'x') + "\"")
+            .find("dials[0].plate: 'format'"),
+        std::string::npos);
+    std::string compass = compass_json;
+    compass.replace(compass.find("\"item\""), 6,
+                    "\"plate\": {\"at\": [0, 0], \"cut\": [0, 0], "
+                    "\"cut_dim\": [0, 0], \"size\": [4, 4], "
+                    "\"format\": \"x\"}, \"item\"");
+    const auto bad =
+        games::screens::read_cockpit_layout(R"({"dials": [)" + compass + "]}", "c.json");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("'format' is for the plate of a gauge"), std::string::npos);
+    // The new sources are named by bars and dials alike.
+    for (const char* source : {"ebb_days", "thrusters"}) {
+        const auto bar = games::screens::read_cockpit_layout(
+            std::string(R"({"bars": [{"area": {"x": 0, "y": 0, "w": 4, "h": 4}, "source": ")") +
+                source + R"(", "full": 40, "colour": 1, "back": 2}]})",
+            "c.json");
+        EXPECT_TRUE(bar) << source;
+    }
+}
+
+TEST(cockpit_layout, a_gauge_with_an_item_lays_its_seat_and_a_dark_plate_until_the_part_works) {
+    const auto l = clock_layout();
+    cockpit_compositor::dial_state state;
+    state.reading = 20;
+    // Working, no warning: the face and the needle at the half (frame 12 of 24 is two thirds of
+    // the way across the sheet's rows, as any gauge's is), and the lit plate.
+    auto [needle, plate] = clock_colours(l, state);
+    EXPECT_EQ(needle, cell(12 % 8, 12 / 8));
+    EXPECT_EQ(plate, cell(0, 5));
+    state.reading = 0;
+    EXPECT_EQ(clock_colours(l, state).first, cell(0, 0));
+    state.reading = 40;
+    EXPECT_EQ(clock_colours(l, state).first, cell(23 % 8, 23 / 8));
+    // The warning lights the lamp over the needle.
+    state.in_sight = true;
+    EXPECT_EQ(clock_colours(l, state).first, cell(3, 4));
+    // Not fitted: the seat, and the plate dark, whatever the reading and the warning.
+    state.fitted = false;
+    std::tie(needle, plate) = clock_colours(l, state);
+    EXPECT_EQ(needle, cell(4, 4)) << "the seat is the frame at [16, 16]";
+    EXPECT_EQ(plate, cell(1, 5));
+}
+
+TEST(cockpit_layout,
+     the_clock_and_thruster_sources_read_what_the_cockpit_is_told_and_the_lamp_is_the_clocks) {
+    auto l = clock_layout();
+    const games::screens::compass_reading none;
+    const games::combat::original_ship_model ship;
+    // The part that fits the clock is not in a ship of the original's shape: the seat.
+    auto states =
+        games::screens::dial_states(l, &ship, 0, 0, none, {.day = 12, .warning = true}, 400);
+    EXPECT_FALSE(states[0].fitted);
+    // With no item named the dial is always fitted and reads the day, the lamp being the warning.
+    l.dials[0].item[0] = '\0';
+    states = games::screens::dial_states(l, &ship, 0, 0, none, {.day = 12, .warning = true}, 400);
+    EXPECT_TRUE(states[0].fitted);
+    EXPECT_EQ(states[0].reading, 12);
+    EXPECT_TRUE(states[0].in_sight);
+    states = games::screens::dial_states(l, &ship, 0, 0, none, {.day = 12, .warning = false}, 400);
+    EXPECT_FALSE(states[0].in_sight);
+    // The thrusters' source reads the use (and its lamp is never lit by the clock's warning).
+    l.dials[0].source = games::screens::bar_source::thrusters;
+    states = games::screens::dial_states(l, &ship, 0, 0, none, {.day = 12, .warning = true}, 400);
+    EXPECT_EQ(states[0].reading, 400);
+    EXPECT_FALSE(states[0].in_sight);
+    // Bars read the same two.
+    auto bars = games::screens::read_cockpit_layout(
+        R"({"bars": [{"area": {"x": 0, "y": 0, "w": 4, "h": 4}, "source": "ebb_days", "full": 40,
+            "colour": 1, "back": 2}, {"area": {"x": 0, "y": 0, "w": 4, "h": 4},
+            "source": "thrusters", "full": 1000, "colour": 1, "back": 2}]})",
+        "c.json");
+    ASSERT_TRUE(bars) << bars.error().message;
+    EXPECT_EQ(games::screens::bar_readings(*bars, ship, 0, 0, 17, 650),
+              (std::vector<int>{17, 650}));
 }
 
 TEST(cockpit_layout, the_schema_names_the_keys_of_the_dials_the_writer_has) {

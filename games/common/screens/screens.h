@@ -798,6 +798,9 @@ public:
             std::string name;
         };
         std::function<std::optional<destination_place>()> destination;
+        /// What a dial of the source `ebb_days` reads (the game's clock): asked every frame. Null:
+        /// the day 0 and no warning.
+        std::function<clock_reading()> clock;
         /// How the body is placed and seen when a pack asks for more than the fixed disc. Each part
         /// is off by default (and the disc is then as it always was).
         struct scenery_placing {
@@ -1479,6 +1482,8 @@ private:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
+    int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
+    clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
     std::vector<flight::turn_rates> pending_;
 };

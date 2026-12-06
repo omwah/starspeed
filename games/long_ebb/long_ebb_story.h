@@ -6,6 +6,7 @@
 // writes what only the program may (the species' fields, the systems' fields and names).
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/screens/chart_overlay.h"
+#include "games/common/screens/instruments.h"
 
 #include <cstdint>
 #include <entt/entt.hpp>
@@ -70,6 +71,10 @@ std::string warning_at(hooks::campaign_view& view, entt::entity system);
 /// the day it drowned on, or the day it will once the Vellid have said) and the tide, which rises
 /// with the days.
 screens::chart_overlay chart_marks(hooks::campaign_view& view);
+
+/// What the cockpit's clock dial reads: the day, and a lamp that is lit while any system is in the
+/// days before it drowns (approaching, or the tug there stranded by it).
+screens::clock_reading cockpit_clock(hooks::campaign_view& view);
 
 /// The day, as the game's script keeps it, up to the Ebb's (0 in a world with none).
 std::int64_t day_in(const entt::registry& world);

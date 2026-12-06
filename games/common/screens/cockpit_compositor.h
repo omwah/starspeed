@@ -94,7 +94,9 @@ public:
     /// needle at rest when no place is chosen; otherwise the lit face, the bead, the needle that
     /// is `((bearing + half a frame) / a frame) % needles` frames round and the lamp if the nose
     /// is on the place. Its plate, where it has one, is lit when a place is chosen. A gauge lays
-    /// its face and the needle frame that its reading is of its full one, from 0 to the last.
+    /// its face and the needle frame that its reading is of its full one, from 0 to the last,
+    /// then its lamp (`in_sight`) and its lit plate; one that names an item lays its seat and a
+    /// dark plate instead while the part is not fitted and working.
     void draw_dials(std::span<const std::shared_ptr<const content::image>> sheets,
                     std::span<const dial_state> states);
 

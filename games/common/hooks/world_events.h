@@ -4,6 +4,7 @@
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/screens/chart_overlay.h"
+#include "games/common/screens/instruments.h"
 
 #include <entt/entt.hpp>
 #include <memory>
@@ -75,6 +76,12 @@ public:
         (void)view;
         return {};
     }
+    /// What the cockpit's clock dial (a dial of the source `ebb_days`) reads: the day of the run,
+    /// and whether to light its lamp. Asked every frame. Draws nothing, changes nothing.
+    virtual screens::clock_reading cockpit_clock(campaign_view& view) {
+        (void)view;
+        return {};
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -110,6 +117,9 @@ public:
     }
     screens::chart_overlay chart_marks(campaign_view& view) override {
         return next_->chart_marks(view);
+    }
+    screens::clock_reading cockpit_clock(campaign_view& view) override {
+        return next_->cockpit_clock(view);
     }
 
 protected:

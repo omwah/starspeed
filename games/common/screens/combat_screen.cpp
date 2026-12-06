@@ -34,6 +34,8 @@ constexpr int flash_ticks = 15;
 // tick in seven, as the original's does on a 70 Hz display).
 constexpr int ticks_per_frame = combat_ticks_per_frame;
 constexpr int ticks_per_skip = 7;
+/// How much of the thrusters' dial (thousandths) its needle falls in a frame once the use is less.
+constexpr int thrust_needle_fall = 50;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
@@ -1823,6 +1825,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)
             assets_.on_toggle();
     }
+    // The thrusters' dial: its needle rises with their use at once and eases back after a release.
+    {
+        const auto* const wide = sim_->wide();
+        const int use = wide ? wide->world_ref().thruster_use() : 0;
+        thrust_needle_ = std::max(use, thrust_needle_ - thrust_needle_fall);
+    }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
     // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
@@ -2553,6 +2561,8 @@ compass_reading combat_screen::compass_reading_now() const {
 instrument_readings combat_screen::instruments() const {
     instrument_readings now;
     now.compass = compass_reading_now();
+    now.clock = clock_now();
+    now.thrust_use = thrust_needle_;
     now.ship = ship_.systems();
     now.model = &*ship_;
     now.missiles = carried_craft();
@@ -2706,13 +2716,15 @@ void combat_screen::draw_scene(screen_context& ctx) {
         compositor_.compose_panel(panel_, *assets_.cockpit, readings, assets_.light_colours);
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
         if (assets_.layout.bar_count > 0) {
-            bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed);
+            bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
+                         clock_now().day, thrust_needle_);
             compositor_.draw_bars(bar_values_);
         }
         if (assets_.layout.dial_count > 0)
             compositor_.draw_dials(assets_.dial_sheets,
                                    dial_states(assets_.layout, &*ship_, readings.fuel,
-                                               readings.speed, compass_reading_now()));
+                                               readings.speed, compass_reading_now(), clock_now(),
+                                               thrust_needle_));
         // The stars, before the ships.
         if (sky_on())
             draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());
@@ -2766,23 +2778,28 @@ void combat_screen::draw_scene(screen_context& ctx) {
     }
 
     if (assets_.cockpit) {
-        // A compass's plate: the chosen place's name, or its idle words while the part works.
+        // A compass's plate: the chosen place's name, or its idle words while the part works (a
+        // gauge's: its words for the reading).
         if (assets_.layout.dial_count > 0) {
             const auto compass = compass_reading_now();
-            const auto states = dial_states(assets_.layout, &*ship_, 0, 0, compass);
+            const auto clock = clock_now();
+            const auto states =
+                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle_);
             const auto& font =
                 assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
             for (int i = 0; i < assets_.layout.dial_count; ++i) {
                 const auto& d = assets_.layout.dials[static_cast<std::size_t>(i)];
-                if (d.what != cockpit_dial::kind::compass || !d.plate.has ||
-                    !states[static_cast<std::size_t>(i)].fitted)
+                const auto& state = states[static_cast<std::size_t>(i)];
+                if (!d.plate.has || !state.fitted)
                     continue;
-                const std::string words =
-                    compass.chosen ? compass.name : std::string(d.idle_words());
+                const bool gauge = d.what == cockpit_dial::kind::gauge;
+                const std::string words = gauge            ? gauge_plate_words(d, state.reading)
+                                          : compass.chosen ? compass.name
+                                                           : std::string(d.idle_words());
                 if (words.empty())
                     continue;
                 render::text_style st;
-                st.fg = compass.chosen ? d.plate.colour : d.plate.dim_colour;
+                st.fg = gauge || compass.chosen ? d.plate.colour : d.plate.dim_colour;
                 ctx.renderer.draw_text({}, font, st, d.plate.at.x + d.plate.text.x,
                                        d.plate.at.y + d.plate.text.y, words);
             }

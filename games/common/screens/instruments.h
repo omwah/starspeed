@@ -17,6 +17,14 @@ struct compass_reading {
     std::string name;      ///< its name, for the compass's plate
 };
 
+/// What a game's clock dial reads: the day of its run (see `bar_source::ebb_days`), and whether the
+/// game has a warning to give with it (a gauge's lamp, its `pip`, is lit while it has).
+struct clock_reading {
+    int day = 0;
+    bool warning = false;
+    friend constexpr bool operator==(const clock_reading&, const clock_reading&) = default;
+};
+
 /// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
 /// the menus) read what the cockpit under them does.
 struct instrument_readings {
@@ -30,6 +38,8 @@ struct instrument_readings {
     int gun_wait = 0;                           ///< what the gun has still to wait (its meter)
     int gun_delay = 0; ///< the delay of the shot it is the rest of (0: not told)
     compass_reading compass; ///< what the compass dial shows
+    clock_reading clock;     ///< what a dial of the source `ebb_days` shows
+    int thrust_use = 0;      ///< what a dial of the source `thrusters` shows (0 to 1000)
 };
 
 } // namespace starspeed::games::screens

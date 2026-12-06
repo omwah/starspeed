@@ -181,6 +181,19 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view) {
     return out;
 }
 
+screens::clock_reading cockpit_clock(hooks::campaign_view& view) {
+    screens::clock_reading out;
+    const auto day = day_in(view.world());
+    out.day = static_cast<int>(day);
+    for (const auto system : view.systems())
+        if (const auto stage = tide_of(day, drowns_on_of(view.world(), system)).stage;
+            stage == tide_stage::approaching || stage == tide_stage::stranded) {
+            out.warning = true;
+            break;
+        }
+    return out;
+}
+
 std::int64_t day_in(const entt::registry& world) {
     const auto* const vars = player_variables(world);
     return vars ? std::clamp<std::int64_t>(vars->get(day_variable), 0, last_day) : 0;
