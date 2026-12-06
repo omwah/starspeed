@@ -147,6 +147,22 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
             missile_panel_ = assets_.missile_panel->pixels;
         else
             assets_.missile_panel.reset();
+        // (A craft's own panel or frame of another size is not used.)
+        assets_.craft_art.resize(assets_.layout.crafts.size());
+        craft_panels_.assign(assets_.layout.crafts.size(), {});
+        for (std::size_t i = 0; i < assets_.craft_art.size(); ++i) {
+            auto& art = assets_.craft_art[i];
+            const auto fits = [&](const std::shared_ptr<const content::image>& one) {
+                return one && one->width == assets_.layout.space.width &&
+                       one->height == assets_.layout.space.height;
+            };
+            if (!fits(art.panel))
+                art.panel.reset();
+            else
+                craft_panels_[i] = art.panel->pixels;
+            if (!fits(art.frame))
+                art.frame.reset();
+        }
         auto at = [&](int entry) {
             const auto& c = palette_colours_.colors[static_cast<std::size_t>(entry)];
             return flight::palette_cycle::colour{c.r, c.g, c.b};
@@ -2012,7 +2028,8 @@ void combat_screen::draw_target_hull(render::renderer& r) {
     draw_hull_bar(r, o.hull, o.damage_taken, assets_.layout.hull_bar);
 }
 
-void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit) {
+void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit,
+                               int across, int down) {
     // The marks go on the field under the view: a pixel or a line at a time. Where the cockpit's
     // field is larger than the drawing (`radar_field`), a mark is a block of the pixels it covers
     // (the blocks tile the field) and a line runs between the middles of the blocks of its ends.
@@ -2062,8 +2079,8 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, boo
         render::view view_;
         int drawn_w_, drawn_h_, w_, h_;
     } canvas(r, x0, y0, radar_.field_width(), radar_.field_height(),
-             in_cockpit ? assets_.layout.radar.w : radar_.field_width(),
-             in_cockpit ? assets_.layout.radar.h : radar_.field_height());
+             in_cockpit ? assets_.layout.radar.w : (across > 0 ? across : radar_.field_width()),
+             in_cockpit ? assets_.layout.radar.h : (down > 0 ? down : radar_.field_height()));
     radar_.draw_rings(canvas);
     if (sim_->wide())
         return draw_radar_contacts_wide(canvas, eye);
@@ -2475,7 +2492,15 @@ void combat_screen::fire_turret() {
     }
 }
 
-void combat_screen::draw_missile_gauges() {
+int combat_screen::craft_slot() const {
+    const int shown = flash_clock_ > 0 ? flash_object_ : sim_->viewpoint();
+    if (shown < 2 || assets_.layout.crafts.empty())
+        return -1;
+    const auto* place = assets_.layout.craft_of(sim_->at(shown).launch_type);
+    return place ? static_cast<int>(place - assets_.layout.crafts.data()) : -1;
+}
+
+void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& place, int slot) {
     std::vector<cockpit_compositor::dark_place> dark;
     for (const auto& bar : dark_bars(assets_.gauge_bars, *ship_))
         dark.push_back({bar.x, bar.y, bar.w, bar.h});
@@ -2488,7 +2513,9 @@ void combat_screen::draw_missile_gauges() {
     craft.speed_rise = m.speed * 32 / 200;
     // The blasters' charge, for a craft that has blasters.
     craft.charge_rise = m.weapons != 0 ? blaster_charge_ >> 6 : 0;
-    compositor_.missile_gauges(*assets_.missile_panel, dark, craft);
+    // (A craft's own panel is where its pieces are cut from, where it has one.)
+    const auto& art = slot >= 0 ? assets_.craft_art[static_cast<std::size_t>(slot)].panel : nullptr;
+    compositor_.missile_gauges(art ? *art : *assets_.missile_panel, dark, craft, &place);
 }
 
 void combat_screen::draw_missile_scene(screen_context& ctx) {
@@ -2499,9 +2526,15 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     r.clear(0, 0);
     // (The turret's view is the whole screen, with no panel.)
     const bool turret = sim_->viewpoint() == 1;
-    const int view_h = turret ? l.space.height : l.missile.view_h;
+    const int slot = craft_slot();
+    const auto& place = slot >= 0 ? l.crafts[static_cast<std::size_t>(slot)].place : l.missile;
+    const int view_h = turret ? l.space.height : place.view_h;
     const int across = l.space.width;
-    compositor_.start_missile_panel(missile_panel_, turret);
+    compositor_.start_missile_panel(
+        slot >= 0 && !craft_panels_[static_cast<std::size_t>(slot)].empty()
+            ? std::span<const std::uint8_t>(craft_panels_[static_cast<std::size_t>(slot)])
+            : std::span<const std::uint8_t>(missile_panel_),
+        turret, &place);
     const bool flying = sim_->viewpoint() != 0;
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
@@ -2528,28 +2561,34 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         scene_view_.window = cockpit_window;
     }
     if (!turret)
-        draw_missile_gauges();
+        draw_missile_gauges(place, slot);
     compositor_.show(r);
     // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
     // craft that looks back at its ship sees the ship's own mesh among them.
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+    // The frame of a craft that has one (a canopy's struts, a shell's plates) is over the view.
+    if (slot >= 0)
+        if (const auto& frame = assets_.craft_art[static_cast<std::size_t>(slot)].frame; frame)
+            r.draw_sprite({}, 0, 0, *frame);
     // What the blows did, over the ships (and over their meshes).
     if (flying && !leaving)
         draw_hit_effects(r, sim_->viewpoint(),
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal});
-    if (!turret && !leaving && system_name_clock_ > 0 && ship_->last_hit() >= 0 &&
-        ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
-        draw_system_name(
-            r, {}, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
-            assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], l.missile);
+    if (!turret && !leaving && place.show_name && system_name_clock_ > 0 &&
+        ship_->last_hit() >= 0 && ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
+        draw_system_name(r, {},
+                         assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
+                         assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], place);
     if (flying) {
         if (!leaving)
             draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, sim_->viewpoint(),
                                assets_.numbers.bolt_range);
         // (The target's brackets are drawn from the ship's own view only.)
-        draw_radar(r, sim_->viewpoint(), l.missile.radar_x, l.missile.radar_y, false);
+        if (place.show_radar)
+            draw_radar(r, sim_->viewpoint(), place.radar_x, place.radar_y, false, place.radar_w,
+                       place.radar_h);
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},

@@ -140,7 +140,9 @@ public:
 
     /// The missile's panel (`panel`; the turret's view has none and is all black) with the
     /// view's rows and the radar's field cleared.
-    void start_missile_panel(std::span<const std::uint8_t> panel, bool turret);
+    /// `place` is where the craft's own places are (null: the layout's `missile`).
+    void start_missile_panel(std::span<const std::uint8_t> panel, bool turret,
+                             const cockpit_layout::missile_place* place = nullptr);
     /// What the craft flown reads on the missile's panel: the systems' bars gone dark, and its
     /// hull, speed and charge as pieces of `picture` risen by each.
     struct craft_readings {
@@ -150,7 +152,8 @@ public:
         int x = 0, y = 0, w = 0, h = 0;
     };
     void missile_gauges(const content::image& picture, std::span<const dark_place> dark,
-                        const craft_readings& craft);
+                        const craft_readings& craft,
+                        const cockpit_layout::missile_place* place = nullptr);
 
     /// The bay's doors `tick` ticks after they appear.
     void doors(const content::image& doors, int tick);

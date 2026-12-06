@@ -138,7 +138,33 @@
         "charge": {"description": "The blasters' charge's piece (default cut [116, 161], x 250).", "$ref": "#/$defs/cut"},
         "dark_bar": {"description": "The colours of the systems' bars that go dark, each [from, to] (default [[10, 12], [73, 26]]).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2}},
         "system_name": {"description": "The name of the system last hit, centred over the width (default x 31, y 174, w 44, h 7).", "$ref": "#/$defs/rect"},
-        "name_colours": {"description": "The name and its shadow a unit apart (default [26, 12]).", "type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2}
+        "name_colours": {"description": "The name and its shadow a unit apart (default [26, 12]).", "type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2},
+        "radar_size": {"description": "The size the radar's drawing is put on the panel at, as the cockpit's radar is by radar.field (default [0, 0]: the drawing's own size; both sides or none).", "type": "array", "prefixItems": [{"$ref": "#/$defs/place"}, {"$ref": "#/$defs/place"}], "minItems": 2, "maxItems": 2},
+        "show": {
+          "description": "What the panel shows (all true by default): the radar, the craft's hull, speed and blasters' charge pieces, the ship's systems' bars gone dark as its systems are, and the name of the system last hit.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "radar": {"type": "boolean"}, "hull": {"type": "boolean"}, "speed": {"type": "boolean"},
+            "charge": {"type": "boolean"}, "bars": {"type": "boolean"}, "name": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "crafts": {
+      "description": "The places a craft of a kind is flown from, where it is not the plain missile's panel (at most 8, each kind once). Each is the layout's own `missile` with the keys it gives changed, its own panel picture and a frame laid over its view.",
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["craft"],
+        "properties": {
+          "craft": {"description": "The kind of craft: the number of its entry of the fight's launch_types, from 0.", "type": "integer", "minimum": 0, "maximum": 255},
+          "missile": {"description": "The places and what the panel shows, as the layout's `missile` (the keys left out are the layout's).", "$ref": "#/properties/missile"},
+          "panel": {"description": "The plain name of a picture of the game, the size of the space, that the craft is flown from, and the pieces of its instruments are cut from (default: the missile's panel).", "type": "string", "pattern": "^[A-Za-z0-9_-]{1,31}$"},
+          "frame": {"description": "The plain name of a picture of the game, the size of the space, laid over the view (colour 0 lets the view show): a canopy's struts, an armoured shell's plates (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-]{1,31}$"}
+        }
       }
     },
     "plain": {

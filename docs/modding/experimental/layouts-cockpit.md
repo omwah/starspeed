@@ -139,6 +139,38 @@ over another, so the pictures use colour 0 for what lets the one below show.
 A dial's `item` must be an item of the game (a pack with a ship is checked against its items). A cockpit with no
 `dials` is drawn as before.
 
+## What a craft is flown from
+
+The craft the ship sends out, and the turret, are flown from the `missile` record's view and panel: a wide view across the
+top (`view_h` rows) and the panel's instruments under it, the same for every kind of craft. A game whose craft are
+different kinds of thing (a fighter with a canopy and a radar, a kamikaze craft with nothing but two readings) can give
+each kind its own, with `crafts` (at most 8):
+
+```json
+"crafts": [
+  {"craft": 2, "panel": "fighter_panel", "frame": "fighter_frame",
+   "missile": {"radar": [352, 338], "radar_size": [256, 192], "piece": [48, 150]}},
+  {"craft": 0, "panel": "shell_panel", "frame": "shell_frame",
+   "missile": {"show": {"radar": false, "charge": false, "bars": false, "name": false}}}
+]
+```
+
+- `craft` is the kind of craft: the number of its entry in the fight's `launch_types` (from 0), each kind once. A kind
+  the layout leaves out, and the turret, are flown from the plain `missile` as before.
+- `missile` has the keys of the layout's own `missile` (the keys it leaves out are the layout's, not the original
+  games'), and two more: `radar_size` is the size the radar's drawing is put on the panel at, as `radar.field` does for
+  the cockpit's (the marks are blocks of pixels; both sides or none), and `show` says what the panel shows, each of
+  `radar`, `hull`, `speed`, `charge` (the three pieces of the instruments at the right), `bars` (the ship's systems'
+  bars gone dark) and `name` (the name of the system last hit) true or false (true when left out). A piece that is
+  not shown is not laid, so the room cleared for the instruments stays clear (put what the panel shows there in the
+  picture). The blasters' charge is shown only for a craft that has blasters.
+- `panel` is the plain name of a picture of the game, the size of the space, that the craft is flown from and its pieces
+  are cut from (left out: the missile's panel). `frame` is the plain name of one laid over the view, over the ships and
+  their meshes and under the sight and the radar: colour 0 lets the view show, so it can hold a canopy's struts or an
+  armoured shell's plates. A picture of another size is not used; a name the game has no picture of is none.
+- Everything else of the flown craft's view (the sky, the dust, the sight, the beams, the white-out of a hit) is the
+  layout's.
+
 ## What is checked
 
 A key the record does not know, a value of the wrong kind, and a number out of its range are refused, naming the file

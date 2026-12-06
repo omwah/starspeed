@@ -11,7 +11,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -377,8 +379,40 @@ struct cockpit_layout {
         /// pixel apart.
         cockpit_rect system_name{31, 174, 44, 7};
         std::uint8_t name_colour = 0x1A, name_shadow = 0x0C;
+        /// The size the radar's drawing is put on the panel at (0: the drawing's own size, as the
+        /// cockpit's radar does with `radar_field`): each mark is the block of pixels it covers.
+        int radar_w = 0, radar_h = 0;
+        /// What the panel shows: the radar, and the three instruments (a piece that is not shown
+        /// is not laid, and the blasters' charge is only ever shown for a craft that has blasters),
+        /// the ship's systems' bars (gone dark as the ship's systems are) and the name of the
+        /// system last hit. All shown in the original games.
+        bool show_radar = true, show_hull = true, show_speed = true, show_charge = true,
+             show_bars = true, show_name = true;
         friend constexpr bool operator==(const missile_place&, const missile_place&) = default;
     } missile;
+
+    /// What a craft of one kind is flown from, where it is not the plain missile's panel: its own
+    /// places and what it shows (the keys of `missile` it leaves out are the layout's), its own
+    /// panel picture and a `frame` laid over its view (a canopy's struts, an armoured shell's
+    /// plates; colour 0 lets the view show). Pictures are plain names of the game's pictures, the
+    /// size of the space; an empty one is the missile's panel, or none.
+    struct craft_place {
+        /// The kind of craft (the number of its `launch_types`, from 0).
+        int craft = 0;
+        missile_place place;
+        std::string panel, frame;
+        friend bool operator==(const craft_place&, const craft_place&) = default;
+    };
+    /// The most kinds of craft a layout may give a place of their own.
+    static constexpr std::size_t most_crafts = 8;
+    std::vector<craft_place> crafts;
+    /// The place the craft of kind `craft` is flown from (-1: the turret and the plain missile).
+    const craft_place* craft_of(int craft) const {
+        for (const auto& c : crafts)
+            if (c.craft == craft)
+                return &c;
+        return nullptr;
+    }
 
     /// A fight drawn without a cockpit picture: the view, and lines of text under it.
     struct plain_place {

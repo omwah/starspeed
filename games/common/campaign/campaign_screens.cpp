@@ -556,6 +556,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!fights_part().missile_panel && !fights_part().bracket_picture_name.empty())
         fights_part().missile_panel = content_->picture(fights_part().bracket_picture_name);
     a.missile_panel = fights_part().missile_panel;
+    // (The craft the layout gives places of their own bring their pictures: a name the game has
+    // no picture of is the missile's panel, or no frame.)
+    for (const auto& craft : a.layout.crafts) {
+        screens::combat_screen::assets::craft_pictures art;
+        if (!craft.panel.empty())
+            art.panel = content_->picture(craft.panel);
+        if (!craft.frame.empty())
+            art.frame = content_->picture(craft.frame);
+        a.craft_art.push_back(std::move(art));
+    }
     a.gauge_bars = ship_part().gauge_bars;
     a.system_names = ship_part().system_names;
     for (const auto entity : world_.view<trade::ship_cargo>()) {

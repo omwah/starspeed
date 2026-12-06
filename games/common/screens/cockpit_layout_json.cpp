@@ -144,7 +144,7 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
     if (!in.keys(at,
                  {"view_h", "radar", "flash_colour", "gauges", "gauges_max_y", "piece_base",
                   "piece", "filler", "filler_colour", "hull", "speed", "charge", "dark_bar",
-                  "system_name", "name_colours"},
+                  "system_name", "name_colours", "radar_size", "show"},
                  w))
         return false;
     if (!in.number(at, "view_h", 1, most_units, m.view_h, w) ||
@@ -175,6 +175,66 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
         return false;
     m.name_colour = static_cast<std::uint8_t>(name),
     m.name_shadow = static_cast<std::uint8_t>(shadow);
+    if (!in.pair(at, "radar_size", 0, most_units, m.radar_w, m.radar_h, w))
+        return false;
+    if ((m.radar_w == 0) != (m.radar_h == 0))
+        return in.fail(w, "'radar_size' must give both sides or none (0 and 0: the drawing's own)");
+    if (const auto shown = at.find("show"); shown != at.end()) {
+        const std::string here = w + ".show";
+        if (!in.keys(*shown, {"radar", "hull", "speed", "charge", "bars", "name"}, here))
+            return false;
+        const std::pair<const char*, bool*> flags[] = {
+            {"radar", &m.show_radar},   {"hull", &m.show_hull}, {"speed", &m.show_speed},
+            {"charge", &m.show_charge}, {"bars", &m.show_bars}, {"name", &m.show_name}};
+        for (const auto& [key, flag] : flags)
+            if (const auto one = shown->find(key); one != shown->end()) {
+                if (!one->is_boolean())
+                    return in.fail(here, std::string("'") + key + "' must be true or false");
+                *flag = one->get<bool>();
+            }
+    }
+    return true;
+}
+
+/// Whether `name` is a plain name of a picture: letters, digits, '_' and '-', 1 to 31 of them.
+bool plain_picture_name(const std::string& name) {
+    return !name.empty() && name.size() <= 31 && std::ranges::all_of(name, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '_' || c == '-';
+    });
+}
+
+/// Reads `crafts`: the places a craft of a kind is flown from, each over the layout's `missile`.
+bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
+    const std::string w = "crafts";
+    if (!at.is_array() || at.size() > cockpit_layout::most_crafts)
+        return in.fail(w, "must be a list of at most " +
+                              std::to_string(cockpit_layout::most_crafts) + " craft");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const std::string here = w + "[" + std::to_string(i) + "]";
+        const auto& one = at[i];
+        if (!in.keys(one, {"craft", "missile", "panel", "frame"}, here))
+            return false;
+        cockpit_layout::craft_place made;
+        made.place = l.missile;
+        if (!one.contains("craft") || !in.number(one, "craft", 0, 255, made.craft, here))
+            return in.fail(here, "needs 'craft', the number of the kind of craft");
+        for (const auto& before : l.crafts)
+            if (before.craft == made.craft)
+                return in.fail(here, "names a kind of craft an earlier one has");
+        if (const auto m = one.find("missile"); m != one.end() && !read_missile(in, *m, made.place))
+            return false;
+        for (const char* key : {"panel", "frame"}) {
+            const auto name = one.find(key);
+            if (name == one.end())
+                continue;
+            if (!name->is_string() || !plain_picture_name(name->get<std::string>()))
+                return in.fail(here,
+                               std::string("'") + key + "' must be the plain name of a picture");
+            (std::string_view(key) == "panel" ? made.panel : made.frame) = name->get<std::string>();
+        }
+        l.crafts.push_back(std::move(made));
+    }
     return true;
 }
 
@@ -585,6 +645,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "glare_colour",
                   "doors",
                   "missile",
+                  "crafts",
                   "plain",
                   "stars",
                   "radar_ranges",
@@ -739,6 +800,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto m = at.find("missile"); m != at.end() && !read_missile(in, *m, l.missile))
         return false;
+    if (const auto c = at.find("crafts"); c != at.end() && !read_crafts(in, *c, l))
+        return false;
     if (const auto v = at.find("lights"); v != at.end() && !read_lights(in, *v, l.lights))
         return false;
     if (const auto v = at.find("bars"); v != at.end() && !read_bars(in, *v, l))
@@ -774,8 +837,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
 
 std::string cockpit_layout_problem(const cockpit_layout& l) {
     const int w = l.space.width, h = l.space.height;
-    const auto outside = [](const char* what) {
-        return std::string(what) + " does not lie inside the space";
+    const auto outside = [](const std::string& what) {
+        return what + " does not lie inside the space";
     };
     if (w < 16 || h < 16 || w > most_units || h > most_units)
         return "the space must be from 16 to " + std::to_string(most_units) + " units each way";
@@ -827,17 +890,29 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     if (!inside({f.x, s.top, f.w, f.h}, w, h) || !inside({f.x, s.top, f.cut_w, 1}, w, h) ||
         !inside({f.cut_x, s.cut_y, f.cut_w, f.h}, w, h) || f.line_x >= w || f.max_y >= h)
         return outside("'fuel'");
-    const auto& m = l.missile;
-    if (m.view_h > h)
-        return outside("'missile.view_h'");
-    if (!inside({m.radar_x, m.radar_y, radar_drawing_w(l), radar_drawing_h(l)}, w, h))
-        return outside("'missile.radar'");
-    if (!inside(m.gauges, w, h) || !inside(m.filler, w, h) || m.gauges_max_y >= h)
-        return outside("'missile.gauges'");
-    for (const auto* c : {&m.hull, &m.speed, &m.charge})
-        if (!inside({c->cut_x, c->cut_y, m.piece_w, m.piece_h}, w, h) ||
-            !inside({c->x, 0, m.piece_w, 1}, w, h))
-            return outside("a piece of 'missile'");
+    const auto place_problem = [&](const cockpit_layout::missile_place& m,
+                                   const std::string& label) -> std::string {
+        if (m.view_h > h)
+            return outside("'" + label + ".view_h'");
+        if (!inside({m.radar_x, m.radar_y, m.radar_w > 0 ? m.radar_w : radar_drawing_w(l),
+                     m.radar_h > 0 ? m.radar_h : radar_drawing_h(l)},
+                    w, h))
+            return outside("'" + label + ".radar'");
+        if (!inside(m.gauges, w, h) || !inside(m.filler, w, h) || m.gauges_max_y >= h)
+            return outside("'" + label + ".gauges'");
+        for (const auto* c : {&m.hull, &m.speed, &m.charge})
+            if (!inside({c->cut_x, c->cut_y, m.piece_w, m.piece_h}, w, h) ||
+                !inside({c->x, 0, m.piece_w, 1}, w, h))
+                return outside("a piece of '" + label + "'");
+        return {};
+    };
+    if (auto bad = place_problem(l.missile, "missile"); !bad.empty())
+        return bad;
+    for (std::size_t i = 0; i < l.crafts.size(); ++i)
+        if (auto bad =
+                place_problem(l.crafts[i].place, "crafts[" + std::to_string(i) + "].missile");
+            !bad.empty())
+            return bad;
     if (l.plain.view_w > w || l.plain.view_h > h)
         return outside("'plain.view'");
     if (l.bar_count < 0 || l.bar_count > static_cast<int>(cockpit_bar::most))
@@ -898,11 +973,9 @@ json cut_json(const cockpit_cut& c) {
     return {{"cut", {c.cut_x, c.cut_y}}, {"x", c.x}};
 }
 
-} // namespace
-
-std::string write_cockpit_layout(const cockpit_layout& l) {
-    const auto& m = l.missile;
-    const json missile = {
+/// A `missile` record of `m` (what the original's leaves out is not written).
+json missile_json(const cockpit_layout::missile_place& m) {
+    json missile = {
         {"view_h", m.view_h},
         {"radar", {m.radar_x, m.radar_y}},
         {"flash_colour", m.flash_colour},
@@ -919,6 +992,30 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
          {{m.dark_bar[0].from, m.dark_bar[0].to}, {m.dark_bar[1].from, m.dark_bar[1].to}}},
         {"system_name", rect_json(m.system_name)},
         {"name_colours", {m.name_colour, m.name_shadow}}};
+    if (m.radar_w > 0)
+        missile["radar_size"] = {m.radar_w, m.radar_h};
+    json shown;
+    if (!m.show_radar)
+        shown["radar"] = false;
+    if (!m.show_hull)
+        shown["hull"] = false;
+    if (!m.show_speed)
+        shown["speed"] = false;
+    if (!m.show_charge)
+        shown["charge"] = false;
+    if (!m.show_bars)
+        shown["bars"] = false;
+    if (!m.show_name)
+        shown["name"] = false;
+    if (!shown.empty())
+        missile["show"] = shown;
+    return missile;
+}
+
+} // namespace
+
+std::string write_cockpit_layout(const cockpit_layout& l) {
+    const json missile = missile_json(l.missile);
     json out;
     out["space"] = {l.space.width, l.space.height};
     out["shape"] = l.space.shape == core::layout_space::pixel_shape::square ? "square" : "tall";
@@ -1106,6 +1203,18 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["glare_colour"] = l.glare_colour;
     out["doors"] = {l.doors_x, l.doors_y};
     out["missile"] = missile;
+    if (!l.crafts.empty()) {
+        json crafts = json::array();
+        for (const auto& c : l.crafts) {
+            json one = {{"craft", c.craft}, {"missile", missile_json(c.place)}};
+            if (!c.panel.empty())
+                one["panel"] = c.panel;
+            if (!c.frame.empty())
+                one["frame"] = c.frame;
+            crafts.push_back(one);
+        }
+        out["crafts"] = crafts;
+    }
     out["plain"] = {{"view", {l.plain.view_w, l.plain.view_h}},
                     {"text_x", l.plain.text_x},
                     {"banner_y", l.plain.banner_y},

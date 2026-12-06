@@ -436,24 +436,28 @@ void cockpit_compositor::points(const flight::starfield& stars, int view_h) {
     }
 }
 
-void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel, bool turret) {
-    const auto& m = layout_.missile;
+void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel, bool turret,
+                                             const cockpit_layout::missile_place* place) {
+    const auto& m = place ? *place : layout_.missile;
     const int view_h = turret ? height() : m.view_h;
     if (turret)
         clear();
     else
         std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     fill(0, 0, width(), view_h, 0);
-    // The radar's field is clear for the marks.
-    fill(m.radar_x, m.radar_y, radar_drawing_w(layout_), radar_drawing_h(layout_), 0);
+    // The radar's field is clear for the marks (a panel that shows none keeps its picture).
+    if (m.show_radar)
+        fill(m.radar_x, m.radar_y, m.radar_w > 0 ? m.radar_w : radar_drawing_w(layout_),
+             m.radar_h > 0 ? m.radar_h : radar_drawing_h(layout_), 0);
 }
 
 void cockpit_compositor::missile_gauges(const content::image& picture,
                                         std::span<const dark_place> dark,
-                                        const craft_readings& craft) {
-    const auto& m = layout_.missile;
+                                        const craft_readings& craft,
+                                        const cockpit_layout::missile_place* place) {
+    const auto& m = place ? *place : layout_.missile;
     const int down = height();
-    for (const auto& bar : dark)
+    for (const auto& bar : m.show_bars ? dark : std::span<const dark_place>{})
         for (const auto& colours : m.dark_bar)
             for (int j = std::max(0, -bar.y); j < bar.h && bar.y + j < down; ++j)
                 for (int i = std::max(0, -bar.x); i < bar.w && bar.x + i < width(); ++i) {
@@ -464,12 +468,15 @@ void cockpit_compositor::missile_gauges(const content::image& picture,
     // The three instruments at the right: the craft's hull, speed and charge.
     fill(m.gauges.x, m.gauges.y, m.gauges.w, m.gauges.h, 0);
     fill(m.filler.x, m.filler.y, m.filler.w, m.filler.h, m.filler_colour);
-    put(picture, m.hull.cut_x, m.hull.cut_y, m.piece_w, m.piece_h, m.hull.x,
-        m.piece_base - craft.hull_rise, m.gauges_max_y);
-    put(picture, m.speed.cut_x, m.speed.cut_y, m.piece_w, m.piece_h, m.speed.x,
-        m.piece_base - craft.speed_rise, m.gauges_max_y);
-    put(picture, m.charge.cut_x, m.charge.cut_y, m.piece_w, m.piece_h, m.charge.x,
-        m.piece_base - craft.charge_rise, m.gauges_max_y);
+    if (m.show_hull)
+        put(picture, m.hull.cut_x, m.hull.cut_y, m.piece_w, m.piece_h, m.hull.x,
+            m.piece_base - craft.hull_rise, m.gauges_max_y);
+    if (m.show_speed)
+        put(picture, m.speed.cut_x, m.speed.cut_y, m.piece_w, m.piece_h, m.speed.x,
+            m.piece_base - craft.speed_rise, m.gauges_max_y);
+    if (m.show_charge)
+        put(picture, m.charge.cut_x, m.charge.cut_y, m.piece_w, m.piece_h, m.charge.x,
+            m.piece_base - craft.charge_rise, m.gauges_max_y);
 }
 
 void cockpit_compositor::doors(const content::image& doors, int tick) {

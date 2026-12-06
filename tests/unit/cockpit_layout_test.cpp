@@ -225,6 +225,11 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.bar_count = 1;
     moved.windows[0] = {1, 2, 3, 4, 5}, moved.window_count = 1; // (and the windows and lamps)
     moved.indicators[0].area = {1, 2, 3, 4}, moved.indicator_count = 1;
+    moved.missile.radar_w = 30, moved.missile.radar_h = 20, moved.missile.show_radar = false,
+    moved.missile.show_hull = false, moved.missile.show_speed = false,
+    moved.missile.show_charge = false, moved.missile.show_bars = false,
+    moved.missile.show_name = false; // (and what a craft's panel shows)
+    moved.crafts.push_back({2, moved.missile, "panel", "frame"});
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
     // Every object the record writes has the keys its schema's object names, and no other.
     const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>
@@ -474,6 +479,119 @@ TEST(cockpit_layout, the_missile_panel_is_composed_where_a_moved_layout_puts_it)
     EXPECT_EQ(at(m.charge.x, m.piece_base - 9), 0x63);
     EXPECT_EQ(at(m.charge.x, m.gauges_max_y), 0x63);
     EXPECT_EQ(at(m.charge.x, m.gauges_max_y + 1), 0x55);
+}
+
+TEST(cockpit_layout, a_record_gives_a_craft_its_own_places_over_the_missiles_and_writes_them_back) {
+    const auto read = games::screens::read_cockpit_layout(R"({
+        "missile": {"view_h": 100},
+        "crafts": [
+          {"craft": 2, "panel": "fighter", "frame": "fighter_frame",
+           "missile": {"radar": [20, 130], "radar_size": [64, 48], "show": {"name": false}}},
+          {"craft": 0, "missile": {"show": {"radar": false, "charge": false, "bars": false}}}
+        ]})",
+                                                          "layouts/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& l = *read;
+    ASSERT_EQ(l.crafts.size(), 2u);
+    const auto* fighter = l.craft_of(2);
+    const auto* kamikaze = l.craft_of(0);
+    ASSERT_NE(fighter, nullptr);
+    ASSERT_NE(kamikaze, nullptr);
+    EXPECT_EQ(l.craft_of(1), nullptr) << "a kind the layout leaves out has the missile's panel";
+    EXPECT_EQ(fighter->panel, "fighter");
+    EXPECT_EQ(fighter->frame, "fighter_frame");
+    EXPECT_EQ(fighter->place.view_h, 100) << "keys left out are the layout's missile's";
+    EXPECT_EQ(fighter->place.radar_x, 20);
+    EXPECT_EQ(fighter->place.radar_w, 64);
+    EXPECT_EQ(fighter->place.radar_h, 48);
+    EXPECT_FALSE(fighter->place.show_name);
+    EXPECT_TRUE(fighter->place.show_radar);
+    EXPECT_EQ(kamikaze->panel, "");
+    EXPECT_FALSE(kamikaze->place.show_radar);
+    EXPECT_FALSE(kamikaze->place.show_charge);
+    EXPECT_FALSE(kamikaze->place.show_bars);
+    EXPECT_TRUE(kamikaze->place.show_hull);
+    EXPECT_TRUE(kamikaze->place.show_speed);
+    EXPECT_EQ(l.missile.radar_w, 0) << "the missile's own is as it was";
+    EXPECT_TRUE(l.missile.show_radar);
+    const auto again = games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(l),
+                                                           "layouts/cockpit.json");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(*again, l);
+    // A layout without them writes none, as the original's does.
+    EXPECT_EQ(games::screens::write_cockpit_layout(games::screens::original_cockpit_layout())
+                  .find("crafts"),
+              std::string::npos);
+}
+
+TEST(cockpit_layout, a_craft_that_is_given_wrongly_is_refused_naming_the_place) {
+    const auto refused = [](const std::string& text) {
+        const auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+        return read ? std::string() : read.error().message;
+    };
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 2}, {"craft": 2}]})"),
+              "layouts/cockpit.json: crafts[1]: names a kind of craft an earlier one has");
+    EXPECT_EQ(refused(R"({"crafts": [{"panel": "x"}]})"),
+              "layouts/cockpit.json: crafts[0]: needs 'craft', the number of the kind of craft");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "panel": "../x"}]})"),
+              "layouts/cockpit.json: crafts[0]: 'panel' must be the plain name of a picture");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "frame": 4}]})"),
+              "layouts/cockpit.json: crafts[0]: 'frame' must be the plain name of a picture");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "colour": 4}]})"),
+              "layouts/cockpit.json: crafts[0]: there is nothing called 'colour'");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "missile": {"radar_size": [10, 0]}}]})"),
+              "layouts/cockpit.json: missile: 'radar_size' must give both sides or none (0 and 0: "
+              "the drawing's own)");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "missile": {"show": {"radar": 0}}}]})"),
+              "layouts/cockpit.json: missile.show: 'radar' must be true or false");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "missile": {"show": {"sound": true}}}]})"),
+              "layouts/cockpit.json: missile.show: there is nothing called 'sound'");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "missile": {"radar": [300, 100]}}]})"),
+              "layouts/cockpit.json: 'crafts[0].missile.radar' does not lie inside the space");
+    EXPECT_EQ(refused(R"({"crafts": [{"craft": 1, "missile": {"radar": [201, 100],
+                                                                "radar_size": [200, 80]}}]})"),
+              "layouts/cockpit.json: 'crafts[0].missile.radar' does not lie inside the space");
+    std::string nine = R"({"crafts": [)";
+    for (int i = 0; i < 9; ++i)
+        nine += (i ? ", " : "") + std::string(R"({"craft": )") + std::to_string(i) + "}";
+    EXPECT_EQ(refused(nine + "]}"),
+              "layouts/cockpit.json: crafts: must be a list of at most 8 craft");
+}
+
+TEST(cockpit_layout, a_craft_panel_shows_only_what_its_place_says_and_a_larger_radar_clears_more) {
+    auto l = moved_layout();
+    auto place = l.missile;
+    place.show_radar = false, place.show_hull = false, place.show_speed = true,
+    place.show_charge = false, place.show_bars = false;
+    cockpit_compositor c(l);
+    content::image panel;
+    panel.width = l.space.width, panel.height = l.space.height;
+    panel.pixels.assign(static_cast<std::size_t>(panel.width * panel.height), 0x55);
+    const auto put = [&](const games::screens::cockpit_cut& cut, std::uint8_t colour) {
+        for (int j = 0; j < place.piece_h; ++j)
+            for (int i = 0; i < place.piece_w; ++i)
+                panel.pixels[static_cast<std::size_t>((cut.cut_y + j) * panel.width + cut.cut_x +
+                                                      i)] = colour;
+    };
+    put(place.hull, 0x61), put(place.speed, 0x62), put(place.charge, 0x63);
+    for (int i = 0; i < 4; ++i)
+        panel.pixels[static_cast<std::size_t>(230 * panel.width + 300 + i)] =
+            place.dark_bar[0].from;
+    c.start_missile_panel(panel.pixels, false, &place);
+    c.missile_gauges(panel, std::vector<cockpit_compositor::dark_place>{{300, 230, 2, 1}},
+                     {.hull_rise = 5, .speed_rise = 7, .charge_rise = 9}, &place);
+    EXPECT_EQ(c.at(place.radar_x, place.radar_y), 0x55) << "no radar: its field is not cleared";
+    EXPECT_EQ(c.at(300, 230), place.dark_bar[0].from) << "no bars: nothing goes dark";
+    EXPECT_EQ(c.at(place.speed.x + place.piece_w - 1, place.piece_base - 7), 0x62);
+    EXPECT_EQ(c.at(place.hull.x + place.piece_w - 1, place.piece_base - 5), 0)
+        << "(the room of the instruments is cleared, and a piece not shown is not laid)";
+    EXPECT_EQ(c.at(place.charge.x, place.piece_base - 9), 0);
+    // A radar of its own size clears a field that large.
+    place.show_radar = true, place.radar_w = 150, place.radar_h = 90;
+    c.start_missile_panel(panel.pixels, false, &place);
+    EXPECT_EQ(c.at(place.radar_x + 149, place.radar_y + 89), 0);
+    EXPECT_EQ(c.at(place.radar_x + 150, place.radar_y), 0x55);
+    EXPECT_EQ(c.at(place.radar_x, place.radar_y + 90), 0x55);
 }
 
 TEST(cockpit_layout, the_system_name_and_the_hull_bar_follow_the_record) {

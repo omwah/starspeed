@@ -713,6 +713,13 @@ public:
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
         /// across the top and the missile's own instruments below.
         std::shared_ptr<const content::image> missile_panel;
+        /// The pictures of the kinds of craft the layout gives a place of their own
+        /// (`cockpit_layout::crafts`, one entry for each, in order): the panel the craft is flown
+        /// from and the frame laid over its view. An empty one is the missile's panel, or none.
+        struct craft_pictures {
+            std::shared_ptr<const content::image> panel, frame;
+        };
+        std::vector<craft_pictures> craft_art;
         /// The bars on the missile panel that show how the ship's systems are doing: the position
         /// and size of each, and what it counts up to (the original's tables).
         std::array<std::uint8_t, 29> gauge_bars{};
@@ -1188,7 +1195,10 @@ private:
     view_of_frame look_out(combat::world& world, const scene_eye& eye, bool rays);
     /// Takes the frame's view and the target's picture once the frame has run, so that drawing changes nothing.
     void settle_view();
-    void draw_missile_gauges();
+    void draw_missile_gauges(const cockpit_layout::missile_place& place, int slot);
+    /// The slot in `layout.crafts` (and `assets.craft_art`) of the craft the view comes from, or
+    /// -1 where the plain missile's panel is the place.
+    int craft_slot() const;
     void fly_missile(int index);
     void leave_missile(bool heard = true);
     /// Notes where the turret aims, as the view goes from it.
@@ -1254,7 +1264,8 @@ private:
     /// Takes the frame's blows from the fight: ages and shows them, marks the window, shakes.
     void show_strikes();
     void draw_hit_effects(render::renderer& r, int eye, const space3d::view_window& window);
-    void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit);
+    void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit, int w = 0,
+                    int h = 0);
     void refresh_lights();
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the
     /// presentation draws meshes; `fresh` empties it, otherwise what was drawn on it is kept.
@@ -1341,6 +1352,7 @@ private:
     flight::throttle missile_throttle_;
     flight::starfield missile_stars_;   ///< the stars across the missile's wide view
     std::vector<std::uint8_t> missile_panel_;
+    std::vector<std::vector<std::uint8_t>> craft_panels_; ///< the crafts' own, where they have one
     int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
     int flash_clock_ = 0;
     int system_name_clock_ = 0; ///< frames the name of the system last hit stays on the missile's panel
