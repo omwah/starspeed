@@ -307,6 +307,17 @@ struct fight_world {
     /// a speed already past it is neither raised nor lowered by pushing the same way. 0: the
     /// player's top speed.
     int thruster_top = 0;
+    /// The frames a thruster takes to go from no force to its whole force while its key is held
+    /// (the force rises by an equal share each frame; letting go ends the push at once, and the
+    /// speed it gave fades as `thruster_settle` says). The roll thrusters ease in the same way.
+    /// 0: the whole force from the first frame.
+    int thruster_ramp = 0;
+    /// With the flight assist on: how much of the speed the thrusters have given (a burst) the
+    /// assist takes off each frame once the thruster is let go, in thousandths of what is left of
+    /// it (at least one fine unit a frame, so it comes to rest). The burst's speed is the assist's
+    /// goal along with the throttle's, so the ship keeps its momentum and the assist does not match
+    /// it away at once. 0: the assist takes it off by its whole thrust, as it always did.
+    int thruster_settle = 0;
 
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
     /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is

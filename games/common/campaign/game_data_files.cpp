@@ -709,9 +709,11 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"turret_damage", &fight_world::turret_damage, 0, 10000},
         {"thruster_sway", &fight_world::thruster_sway, 0, 10000000},
         {"thruster_heave", &fight_world::thruster_heave, 0, 10000000},
+        {"thruster_surge", &fight_world::thruster_surge, 0, 10000000},
         {"thruster_roll", &fight_world::thruster_roll, 0, 100000},
         {"thruster_top", &fight_world::thruster_top, 0, 32767},
-        {"thruster_surge", &fight_world::thruster_surge, 0, 10000000},
+        {"thruster_ramp", &fight_world::thruster_ramp, 0, 1000},
+        {"thruster_settle", &fight_world::thruster_settle, 0, 1000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

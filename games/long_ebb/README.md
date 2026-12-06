@@ -83,8 +83,9 @@ stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
 `rules/fight_world.json`): `W` and `S` push it up and down along its own up axis, `A` and `D` left and right, `Q` and `E`
 roll it about its nose (on a gamepad the d-pad and the West and North buttons), and `R` and `F` give a burst forward
 and astern along the nose (the throttle is not moved by them). They are small forces on the tug's mass,
-scaled by its power cells and stopped at a modest speed; with the flight assist on it leaves the axis you push alone and
-takes the speed off when you let go, with it off the tug coasts. The main drive only pushes ahead; the `F` burst is the
+scaled by its power cells and stopped at a modest speed; they ease in over a few frames (`thruster_ramp`), and when you
+let go the speed they gave fades gently, about 8% of what is left each frame (`thruster_settle`), as the roll does under the
+attitude hold. With the flight assist on it leaves the axis you push alone and lets the speed fade when you let go; with it off the tug coasts. The main drive only pushes ahead; the `F` burst is the
 only way to push astern (Alt-B and a turn against the velocity also brake). To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics

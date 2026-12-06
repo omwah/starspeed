@@ -106,6 +106,8 @@ Rigid bumps (see "Rigid bumps" below):
 | `thruster_roll` | the angular acceleration of the roll thrusters about the nose, in the units of `hold_torque` (sixteenths of a 16-bit angle unit a frame, each frame). 0: none | 0 to 100000 | 0 |
 | `thruster_surge` | the same along the player's own nose: a burst forward or astern (the main drive cannot go astern; the burst can). It does not touch the throttle. 0: none | 0 to 10000000 | 0 |
 | `thruster_top` | the most speed (speed units) sway, heave and surge raise the velocity to along their axis. 0: the player's top speed | 0 to 32767 | 0 |
+| `thruster_ramp` | the frames a thruster takes to go from no force to its whole force while its key is held (the roll thrusters too); letting go ends the push at once. 0: the whole force from the first frame | 0 to 1000 | 0 |
+| `thruster_settle` | with the flight assist on: how much of the speed the thrusters gave the assist takes off each frame once they are let go, in thousandths of what is left of it (at least one fine unit a frame). 0: the assist takes it off by its whole thrust | 0 to 1000 | 0 |
 | `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
@@ -412,12 +414,20 @@ engines are worked, `player_throttle` 0 or more, so a flown craft has none). Wit
   push never takes the velocity along its axis past `thruster_top` speed units (or the player's top speed when that is
   0), and a speed already past it is not changed by pushing the same way; pushing the other way is not held.
 - With the flight assist on, the assist leaves alone the axes being pushed (the rest of the velocity is held as ever);
-  when the order is let go it takes the sideways speed off by the main thrust. With it off the velocity stays.
+  when the order is let go it takes the speed off by the main thrust, or with `thruster_settle` gently: the speed the
+  thrusters have given (their "burst", kept as a velocity of its own) is added to the throttle's speed as the assist's
+  goal and loses that share of itself each frame on every axis not being pushed (rounded up, so it ends at rest), so the
+  ship keeps its momentum. With the flight assist off the velocity stays.
+- With `thruster_ramp` the force of a held order grows by an equal share each frame over that many frames (a push the
+  other way starts again from its first share); the roll eases in the same way. Letting go ends the push at once. The
+  roll's spin is taken off by the attitude hold at the hold's own torque, so a hold gentler than the roll thrusters
+  (The Long Ebb has 40 against 160) lets the ship come to rest gently, not at once.
 - Roll adds `thruster_roll` (times the power share) in the units of `hold_torque` to the spin about the nose each frame
   the order is given, up to the spin cap (the cap a bump's spin is held to). The attitude hold, where there is one, takes
   spin off at its own torque, so the pack should give a roll above it.
 - Equal and opposite orders cancel; nothing is drawn or counted, and all of it is whole numbers. With the numbers
-  at 0 (the default) a fight is as it was and its hash is the same.
+  at 0 (the default) a fight is as it was and its hash is the same; the easing levels and the fading burst are added to
+  the hash only while they are not 0.
 
 ## Turrets
 

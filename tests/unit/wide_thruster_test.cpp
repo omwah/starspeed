@@ -262,3 +262,127 @@ TEST(wide_thruster, surge_is_a_burst_along_the_nose_forward_or_astern_and_leaves
     m.frame(0, 0, 0, 0, 1);
     EXPECT_EQ(m.velocity().y, 0);
 }
+
+TEST(wide_thruster, the_push_eases_in_over_the_ramps_frames_and_starts_again_after_a_release) {
+    auto n = numbers();
+    n.thruster_ramp = 4;
+    sortie f(n);
+    f.w.assist_player = false;
+    const int want[] = {6, 18, 36, 60, 84}; // 24 a frame, a quarter, a half, three quarters, whole
+    for (int speed : want) {
+        f.frame(1);
+        EXPECT_EQ(f.velocity().x, speed);
+    }
+    f.frame(0);
+    EXPECT_EQ(f.velocity().x, 84) << "letting go ends the push (the speed stays: no assist)";
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 90) << "and a new push begins at a quarter of the force";
+    // The surge and the heave ease in the same way, and the other way is as slow.
+    sortie g(n);
+    g.w.assist_player = false;
+    g.frame(0, 0, 0, 0, -1);
+    g.frame(0, 1, 0, 0, -1);
+    EXPECT_EQ(g.velocity().y, -5 - 10);
+    EXPECT_EQ(g.velocity().z, 4);
+    // A push the other way after a held one goes back through nothing.
+    sortie h(n);
+    h.w.assist_player = false;
+    h.frame(1);
+    h.frame(1);
+    h.frame(-1);
+    EXPECT_EQ(h.velocity().x, 6 + 12 - 6) << "the new order starts again from a quarter";
+}
+
+TEST(wide_thruster, roll_eases_in_and_the_hold_brings_it_gently_to_rest_after_the_release) {
+    auto n = numbers();
+    n.thruster_ramp = 4;
+    n.hold_torque = 40;
+    sortie f(n);
+    f.frame(0, 0, 1);
+    EXPECT_EQ(f.ship().spin.y, 0) << "a quarter of the torque is less than the hold's";
+    f.frame(0, 0, 1);
+    const std::int32_t first = f.ship().spin.y;
+    EXPECT_GT(first, 0);
+    EXPECT_LT(first, 100 << 12) << "half the torque less what the hold takes";
+    for (int i = 0; i < 6; ++i)
+        f.frame(0, 0, 1);
+    EXPECT_GT(f.ship().spin.y, first);
+    f.frame(0, 0, 0);
+    EXPECT_GT(f.ship().spin.y, 0) << "it does not stop at once";
+    int frames = 1;
+    while (f.ship().spin.y != 0 && frames < 400) {
+        f.frame(0, 0, 0);
+        ++frames;
+    }
+    EXPECT_EQ(f.ship().spin.y, 0);
+    EXPECT_GT(frames, 3);
+    EXPECT_LT(frames, 400);
+}
+
+TEST(wide_thruster, with_the_assist_on_the_speed_a_burst_gave_fades_by_its_share_each_frame) {
+    auto n = numbers();
+    n.thruster_settle = 100; // a tenth of what is left, a frame
+    sortie f(n);
+    for (int i = 0; i < 5; ++i)
+        f.frame(1);
+    EXPECT_EQ(f.velocity().x, 120);
+    f.frame(0);
+    EXPECT_EQ(f.velocity().x, 108) << "a tenth of 120 (the assist alone would take 96)";
+    f.frame(0);
+    EXPECT_EQ(f.velocity().x, 108 - 11) << "a tenth of 108, rounded up";
+    std::int64_t last = f.velocity().x;
+    int frames = 2;
+    while (f.velocity().x != 0 && frames < 400) {
+        f.frame(0);
+        EXPECT_LT(f.velocity().x, last) << "it only ever slows";
+        EXPECT_GE(f.velocity().x, 0);
+        last = f.velocity().x;
+        ++frames;
+    }
+    EXPECT_EQ(f.velocity().x, 0) << "and comes to rest";
+    EXPECT_GT(frames, 20) << "gently, over many frames";
+    // The same without the number: the assist takes it off by its thrust.
+    sortie g(numbers());
+    for (int i = 0; i < 5; ++i)
+        g.frame(1);
+    g.frame(0);
+    EXPECT_EQ(g.velocity().x, 24);
+    // A burst along the nose is a speed the throttle does not ask for, and fades the same.
+    sortie h(n);
+    for (int i = 0; i < 5; ++i)
+        h.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(h.velocity().y, 100);
+    h.frame(0);
+    EXPECT_EQ(h.velocity().y, 90);
+    // The throttle's own speed is not faded: a ship held at 10 keeps it.
+    sortie k(n);
+    k.ship().speed = 10;
+    for (int i = 0; i < 20; ++i)
+        k.frame(0, 0, 0, 10);
+    EXPECT_EQ(k.velocity().y, 10 * k.fps());
+}
+
+TEST(wide_thruster, momentum_changes_nothing_while_off_and_only_what_is_in_use_is_hashed) {
+    sortie a(numbers());
+    auto n = numbers();
+    n.thruster_ramp = 4, n.thruster_settle = 80;
+    sortie b(n);
+    for (int i = 0; i < 40; ++i) {
+        a.frame(0);
+        b.frame(0);
+    }
+    EXPECT_EQ(a.w.hash(), b.w.hash()) << "no orders, nothing to tell apart";
+    sortie c(n), d(n);
+    for (int i = 0; i < 30; ++i) {
+        c.frame(i % 4 == 0 ? 1 : 0, i % 3 == 0 ? 1 : 0, i % 5 == 0 ? -1 : 0, 20,
+                i % 7 == 0 ? 1 : 0);
+        d.frame(i % 4 == 0 ? 1 : 0, i % 3 == 0 ? 1 : 0, i % 5 == 0 ? -1 : 0, 20,
+                i % 7 == 0 ? 1 : 0);
+    }
+    EXPECT_EQ(c.w.hash(), d.w.hash()) << "deterministic";
+    sortie e(n);
+    e.frame(1);
+    sortie g(numbers());
+    g.frame(1);
+    EXPECT_NE(e.w.hash(), g.w.hash()) << "a push that is easing in or fading is part of the state";
+}

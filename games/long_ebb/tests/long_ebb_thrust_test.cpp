@@ -494,8 +494,11 @@ TEST(long_ebb_thrust,
     EXPECT_LE(v[2], up * 8);
     EXPECT_NEAR(v[0], 0, 2);
     EXPECT_NEAR(v[1], 0, 2);
-    // Let go: the flight assist takes the speed off.
-    for (int f = 0; f < 12; ++f)
+    // Let go: the speed the thrusters gave fades (gently: not gone a frame later), and the flight
+    // assist brings the tug to rest.
+    game.frame();
+    EXPECT_GT(game.pace(), 1);
+    for (int f = 0; f < 150 && std::abs(game.pace()) > 0.5; ++f)
         game.frame();
     EXPECT_NEAR(game.pace(), 0, 1);
     // D held: to the tug's right. A and D together: nothing.
@@ -504,7 +507,7 @@ TEST(long_ebb_thrust,
         game.frame();
     EXPECT_GT(game.velocity()[0], 0);
     game.walk->feed(key("key:d", false));
-    for (int f = 0; f < 12; ++f)
+    for (int f = 0; f < 150 && std::abs(game.velocity()[0]) > 0.5; ++f)
         game.frame();
     game.walk->feed(key("key:d", true));
     game.walk->feed(key("key:a", true));

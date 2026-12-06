@@ -875,6 +875,34 @@ std::int32_t wide_world::thruster_accel_of(std::int32_t force) const {
     return narrow(f / mass_of(0));
 }
 
+/// The share of a thruster's whole force it has this frame, over the `thruster_ramp` frames (the
+/// order itself, -1, 0 or 1, with no ramp).
+std::int32_t wide_world::thruster_share(int axis, std::int32_t order) const {
+    if (numbers_.thruster_ramp <= 0)
+        return std::clamp(order, -1, 1);
+    return thruster_level_[axis];
+}
+
+/// Each thruster eases toward its order a frame at a time: one frame's share of the ramp more while
+/// the key is held, and nothing when it is let go (the push ends at once; the speed it gave fades
+/// as `thruster_settle` says).
+void wide_world::advance_thruster_levels(bool flown) {
+    const i32 ramp = numbers_.thruster_ramp;
+    const std::int32_t orders[4] = {player_thrusters.sway, player_thrusters.heave,
+                                    player_thrusters.surge, player_thrusters.roll};
+    for (int i = 0; i < 4; ++i) {
+        const i32 order = std::clamp(orders[i], -1, 1);
+        if (ramp <= 0 || !flown || player_throttle < 0 || order == 0)
+            thruster_level_[i] = 0;
+        else {
+            // (An order the other way starts again from its own first step.)
+            if (thruster_level_[i] * order < 0)
+                thruster_level_[i] = 0;
+            thruster_level_[i] = std::clamp(thruster_level_[i] + order, -ramp, ramp);
+        }
+    }
+}
+
 /// Whether the player's ship flies by thrust: the pack gives it, and the ship is a ship that is
 /// there. Its velocity is then held whole in its drift for the frame (`move_all`), so that
 /// turning does not turn it, and is put back as a speed along the nose and a drift at the end.
@@ -911,18 +939,39 @@ void wide_world::thrust_player() {
     thruster_axis thrusters[3] = {{side, 0}, {up, 0}, {nose, 0}}; // (the surge: ahead or astern)
     bool thrusting = false;
     if (player_throttle >= 0) {
-        thrusters[0].push = static_cast<i64>(std::clamp(player_thrusters.sway, -1, 1)) *
-                            thruster_accel_of(numbers_.thruster_sway);
-        thrusters[1].push = static_cast<i64>(std::clamp(player_thrusters.heave, -1, 1)) *
-                            thruster_accel_of(numbers_.thruster_heave);
-        thrusters[2].push = static_cast<i64>(std::clamp(player_thrusters.surge, -1, 1)) *
-                            thruster_accel_of(numbers_.thruster_surge);
+        const i64 ramp = std::max(1, numbers_.thruster_ramp);
+        thrusters[0].push = static_cast<i64>(thruster_share(0, player_thrusters.sway)) *
+                            thruster_accel_of(numbers_.thruster_sway) / ramp;
+        thrusters[1].push = static_cast<i64>(thruster_share(1, player_thrusters.heave)) *
+                            thruster_accel_of(numbers_.thruster_heave) / ramp;
+        thrusters[2].push = static_cast<i64>(thruster_share(2, player_thrusters.surge)) *
+                            thruster_accel_of(numbers_.thruster_surge) / ramp;
         thrusting = thrusters[0].push != 0 || thrusters[1].push != 0 || thrusters[2].push != 0;
     }
+    // The speed the thrusters gave that is fading (`thruster_settle`) is part of the assist's goal,
+    // and fades by its share each frame on the axes that are not being pushed.
+    const bool fading =
+        numbers_.thruster_settle > 0 && limit > 0 && player_throttle >= 0 && assist_player;
+    if (!fading)
+        burst_ = {};
+    else
+        for (const auto& t : thrusters)
+            if (t.push == 0) {
+                const i64 along = mul30(burst_.x, t.axis.x) + mul30(burst_.y, t.axis.y) +
+                                  mul30(burst_.z, t.axis.z);
+                const i64 less =
+                    std::min(abs64(along), (abs64(along) * numbers_.thruster_settle + 999) / 1000);
+                const i64 off = along > 0 ? less : -less;
+                burst_ = {burst_.x - mul30(off, t.axis.x), burst_.y - mul30(off, t.axis.y),
+                          burst_.z - mul30(off, t.axis.z)};
+            }
+    if (fading && length(burst_) <= 2)
+        burst_ = {}; // (what the rounding of the axes leaves)
     if (limit > 0 && player_throttle >= 0) {
         if (assist_player) {
             const i64 want = std::min(asked, top) * fps; // (the engines give no more than the top)
-            vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
+            vec64 goal{mul30(want, nose.x) + burst_.x, mul30(want, nose.y) + burst_.y,
+                       mul30(want, nose.z) + burst_.z};
             vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
             // (The assist leaves alone the axes the thrusters are worked on.)
             for (const auto& t : thrusters)
@@ -968,6 +1017,9 @@ void wide_world::thrust_player() {
             const i64 change = next - along;
             v = {v.x + mul30(change, t.axis.x), v.y + mul30(change, t.axis.y),
                  v.z + mul30(change, t.axis.z)};
+            if (fading)
+                burst_ = {burst_.x + mul30(change, t.axis.x), burst_.y + mul30(change, t.axis.y),
+                          burst_.z + mul30(change, t.axis.z)};
         }
     if (!engaged && !thrusting) {
         // (No engines at work: the velocity decays as a drift does, by the larger of the two
@@ -1389,6 +1441,7 @@ void wide_world::move_all() {
     // 0. A ship that flies by thrust has its velocity held whole in its drift for the frame (its
     // turns then leave it alone); the end of the frame puts it back as a speed and a drift.
     const bool thrust_ship = thrust_flown();
+    advance_thruster_levels(thrust_ship);
     if (thrust_ship) {
         auto& o = bodies[0];
         o.drift = velocity_of(o);
@@ -1440,14 +1493,15 @@ void wide_world::move_all() {
         }
         // The roll thrusters add to the player's spin about its nose, up to the spin cap.
         if (i == 0 && numbers_.thruster_roll > 0 && player_throttle >= 0 && thrust_ship &&
-            player_thrusters.roll != 0) {
+            thruster_share(3, player_thrusters.roll) != 0) {
             i64 torque = static_cast<i64>(numbers_.thruster_roll) << 12;
             if (numbers_.thrust_power_ref > 0)
                 torque = torque * std::clamp(o.top_speed, 0, numbers_.thrust_power_ref) /
                          numbers_.thrust_power_ref;
             const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
             const i64 now = o.spin.y;
-            const i64 push = std::clamp(player_thrusters.roll, -1, 1) * torque;
+            const i64 push = thruster_share(3, player_thrusters.roll) * torque /
+                             std::max(1, numbers_.thruster_ramp);
             o.spin.y = narrow(push > 0 ? std::min(now + push, std::max(cap, now))
                                        : std::max(now + push, std::min(-cap, now)));
         }
@@ -2756,6 +2810,13 @@ std::uint64_t wide_world::hash() const {
         add(h, 0x484F4C44); // (the player's hold is off)
     if (!assist_player && numbers_.thrust_accel > 0)
         add(h, 0x41535354); // (the player's flight assist is off)
+    // (The thrusters' momentum, only where there is some, so that a fight without hashes as it
+    // did.)
+    for (const auto level : thruster_level_)
+        if (level != 0)
+            add(h, 0x54484C56), add(h, level);
+    if (burst_.x != 0 || burst_.y != 0 || burst_.z != 0)
+        add(h, 0x42525354), add(h, burst_.x), add(h, burst_.y), add(h, burst_.z);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),

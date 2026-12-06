@@ -522,6 +522,15 @@ private:
     std::int32_t to_fine_speed(std::int32_t speed) const;
     bool thrust_flown() const;
     void thrust_player();
+    /// Moves each thruster's ease-in level (`thruster_ramp`) a step toward its order, or to 0.
+    void advance_thruster_levels(bool flown);
+    /// The share of a thruster's whole force it has this frame, signed, in the ramp's frames (the
+    /// order itself, -1, 0 or 1, with no ramp: the whole force is then 1).
+    std::int32_t thruster_share(int axis, std::int32_t order) const;
+    /// What the thrusters have given the velocity that the assist has not yet taken off (with
+    /// `thruster_settle`), and how far each thruster has eased in (sway, heave, surge, roll).
+    vec64 burst_;
+    std::int32_t thruster_level_[4] = {};
     void turn_scenery();
     void keep_out_of_scenery();
     void slide_off(body& o, const vec& n);
