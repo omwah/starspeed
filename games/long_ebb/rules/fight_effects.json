@@ -1,0 +1,252 @@
+{
+ "dealt": {
+  "bolt": {
+   "hull": {
+    "colours": [
+     95,
+     90,
+     82,
+     74
+    ],
+    "size": 60,
+    "life": 7,
+    "sparks": 5,
+    "reach": 220
+   },
+   "shield": {
+    "colours": [
+     207,
+     200,
+     196
+    ],
+    "size": 70,
+    "life": 8,
+    "sparks": 4,
+    "reach": 200
+   },
+   "turned": {
+    "colours": [
+     16,
+     12,
+     8
+    ],
+    "size": 40,
+    "life": 6,
+    "sparks": 6,
+    "reach": 260
+   }
+  },
+  "missile": {
+   "hull": {
+    "colours": [
+     95,
+     90,
+     82,
+     74
+    ],
+    "size": 220,
+    "life": 12,
+    "sparks": 9,
+    "reach": 500
+   },
+   "shield": {
+    "colours": [
+     207,
+     200,
+     196
+    ],
+    "size": 200,
+    "life": 10,
+    "sparks": 6,
+    "reach": 400
+   },
+   "turned": {
+    "colours": [
+     16,
+     12,
+     8
+    ],
+    "size": 120,
+    "life": 8,
+    "sparks": 8,
+    "reach": 500
+   }
+  },
+  "ram": {
+   "hull": {
+    "colours": [
+     95,
+     88,
+     80,
+     70
+    ],
+    "size": 180,
+    "life": 10,
+    "sparks": 10,
+    "reach": 420
+   },
+   "shield": {
+    "colours": [
+     207,
+     200,
+     196
+    ],
+    "size": 150,
+    "life": 8,
+    "sparks": 5,
+    "reach": 300
+   }
+  },
+  "ray": {
+   "hull": {
+    "colours": [
+     95,
+     88,
+     76
+    ],
+    "size": 50,
+    "life": 6,
+    "sparks": 4,
+    "reach": 200
+   }
+  }
+ },
+ "taken": {
+  "bolt": {
+   "hull": {
+    "colours": [
+     223,
+     221,
+     219,
+     217
+    ],
+    "size": 70,
+    "life": 9,
+    "sparks": 6,
+    "reach": 160
+   },
+   "shield": {
+    "colours": [
+     175,
+     171,
+     165
+    ],
+    "size": 110,
+    "life": 10,
+    "sparks": 4,
+    "reach": 180
+   }
+  },
+  "missile": {
+   "hull": {
+    "colours": [
+     223,
+     221,
+     219,
+     217
+    ],
+    "size": 240,
+    "life": 14,
+    "sparks": 10,
+    "reach": 380
+   },
+   "shield": {
+    "colours": [
+     175,
+     171,
+     165
+    ],
+    "size": 220,
+    "life": 12,
+    "sparks": 6,
+    "reach": 320
+   }
+  },
+  "ram": {
+   "hull": {
+    "colours": [
+     223,
+     221,
+     219,
+     217
+    ],
+    "size": 200,
+    "life": 12,
+    "sparks": 10,
+    "reach": 300
+   },
+   "shield": {
+    "colours": [
+     175,
+     171,
+     165
+    ],
+    "size": 180,
+    "life": 10,
+    "sparks": 5,
+    "reach": 240
+   }
+  },
+  "beam": {
+   "hull": {
+    "colours": [
+     223,
+     220,
+     216
+    ],
+    "size": 90,
+    "life": 8,
+    "sparks": 5,
+    "reach": 200
+   },
+   "shield": {
+    "colours": [
+     175,
+     171,
+     165
+    ],
+    "size": 120,
+    "life": 10,
+    "sparks": 4,
+    "reach": 200
+   }
+  },
+  "ray": {
+   "hull": {
+    "colours": [
+     223,
+     221,
+     219,
+     217
+    ],
+    "size": 60,
+    "life": 7,
+    "sparks": 4,
+    "reach": 160
+   },
+   "shield": {
+    "colours": [
+     175,
+     171,
+     165
+    ],
+    "size": 80,
+    "life": 8,
+    "sparks": 3,
+    "reach": 160
+   }
+  }
+ },
+ "viewport": {
+  "cabin_box": 4,
+  "other_per_mille": 250,
+  "damage_per_mark": 40,
+  "most_marks": 8,
+  "life_frames": 1500,
+  "fade_frames": 600,
+  "flash_colour": 223,
+  "flash_frames": 5,
+  "scorch_colour": 66,
+  "crack_colour": 14
+ }
+}

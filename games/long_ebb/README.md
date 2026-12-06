@@ -112,6 +112,17 @@ the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, th
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). `L` opens the Log (a page of the game's own, listed with its key under Mods in the Settings, Controls). The table is in
 [docs/controls.md](../../docs/controls.md#the-long-ebb).
 
+**Where a blow struck.** A hit that does harm shows where it struck: a flash and sparks at the place (warm for what
+your lance, missiles and craft do to a ship, cool where its shields took it, grey where its armour turned the bolt aside,
+red for what is done to the tug and its craft, pale blue where the tug's shields took it), seen from the cockpit and from
+a craft that looks back at the tug. When a hit harms the tug's hull the cockpit's window takes soot and cracks (the
+cabin's box in full, the rest of the hull a quarter as much) that stay about a minute and a half and then fade, with a
+flash across the glass. Bolts, missiles, rays and beams also shake the picture by their damage (up to a 120-point blow) and
+push the tug a little. The flashes and marks can be turned off in the Settings, Display, Hit effects. The pack's numbers
+are `hit_effects`, `hit_shake` and `hit_nudge` in `rules/fight_world.json` and the looks are in `rules/fight_effects.json`
+(see [docs/modding/experimental/fight-world.md](../../docs/modding/experimental/fight-world.md#what-a-blow-shows)); the
+looks are drawn shapes in palette entries until sprites are made: each look and the window may name a `picture` for them.
+
 **Meeting a fleet.** A fleet met on a journey does not open fire at once. The tug stands in the cockpit with the fleet
 near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the
 Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the Orrow are warriors and do not talk first:

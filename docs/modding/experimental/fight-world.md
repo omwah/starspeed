@@ -641,6 +641,48 @@ world a hundred times as far off of ten thousand times the mass pulls as before)
 limits the others' pull. The hash of a fight gains words only while bodies of the sky exist (their place, size and
 mass; not their attitude).
 
+## What a blow shows
+
+With `hit_effects` 1 the fight keeps a record of each blow that struck a body (`fight_sim::strikes`; not part of the
+fight's hash, and the screen clears it every frame): what struck (a bolt, a missile, a ram, a beam of an enemy ship,
+a ray of an enemy part), what it did (the hull took it and was harmed, the shields took it or the body cannot be
+hurt, or the armour turned it aside), the damage, the box of the victim's model that was struck, and where, in the
+world's axes and in the victim's. A bolt or missile gives the place its path met the boxes; a ram the contact's
+point; a ray the craft's middle; a beam or a ram on the ship that tells no place of its own (an enemy species'
+beam) is struck at the ship's bow when it came from the front and at its stern when it came from behind.
+
+The screen shows what a pack's `rules/fight_effects.json` says
+([schema](../schemas/fight_effects.schema.json)), from the cockpit and from a flown craft, over the ships' meshes:
+
+- `dealt` (what the player's side does to others) and `taken` (what is done to the ship and its craft: a look of its
+  own) give, for each weapon (`bolt`, `missile`, `ram`, `beam`, `ray`) and what the blow did (`hull`, `shield`,
+  `turned`), a look: `colours` (palette entries, the brightest first), the flash's `size` (units, at its start, shrinking
+  over its `life` in frames), the number of `sparks` and how far they fly (`reach`, units). The flash is discs of the
+  colours, the brightest in the middle; a spark is a short line from the place, in the colours as they dim. The look
+  follows the body that was struck while it lasts. A look may name a `picture` (a place held for the sprites a pack will
+  make; nothing draws it yet: `hit_effects::draw_flash` is where it would be drawn).
+- `viewport` marks the cockpit's window when the ship's own hull is harmed and the view is from the ship: a blow on
+  the box `cabin_box` of the ship's model counts in full, a blow on any other box by `other_per_mille`; every
+  `damage_per_mark` of what counts makes a mark (one at least; the window holds at most `most_marks`, the oldest goes
+  first): soot of `scorch_colour` and cracks of `crack_colour`, bigger for a heavier blow, on the side of the window the
+  blow came to. The window also flashes in `flash_colour` for up to `flash_frames` (a blow of twice `damage_per_mark` or
+  more flashes for all of it). A mark stays `life_frames` and then fades over `fade_frames`. The marks are kept for the
+  fight only; a new fight starts with a clean window. A shield that took the blow marks nothing.
+
+The player can turn all of it off (Settings, Display, Hit effects; `hit_effects = false` under `[video]` in the settings
+file); the shake and the nudge below are part of the fight's feel and stay. A pack that gives the file without
+`hit_effects` 1 is refused.
+
+`hit_shake` makes a blow that harms what is flown shake the picture, by the same machinery as a bump
+(`shake_least`, `shake_most`, `shake_frames`): from `shake_least` for a light blow up to `shake_most` at `hit_shake`
+damage and above, the first jolt going away from the side the blow came to. A ram has its own shake, a blow the
+shields turned shakes nothing, and the old shake of a hit on the ship (a whole-screen scroll when the damage crosses a
+part) is not added to it. `hit_nudge` pushes the ship a little as well: `hit_nudge` thousandths of a speed unit for each
+point of damage, at the place of the blow and along it (a bolt or missile along its nose; a beam that tells no place along
+the ship's nose, so one from the front pushes it back). A shot that carries a momentum of its own (`bolt_mass`,
+`missile_mass`) and a ram push as they always did, with no nudge on top. The nudge changes the ship's velocity and so
+is part of the fight's hash; the record is not.
+
 ## Shots, blasts and recoil
 
 With `bolt_mass` (or `missile_mass`) above 0 a shot that strikes a ship, a craft or the player's ship gives it

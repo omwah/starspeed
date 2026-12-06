@@ -1265,6 +1265,12 @@ sha256 = "6ca1133bf52332b98adf0e08b897682db7b434fcb3120927be58d013f8dcc3ae"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/fight_effects.json"
+generator = "hand-written"
+sha256 = "8480573fe9f6359915828c9f0954271d164fa3fc8195d8927eb8a83b7b751e0c"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
 sha256 = "3f3b68be1823f89522efb97c015acac378b1d59f8dce80f06a61128b5642cbc8"
@@ -1273,7 +1279,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "2a0eba9b20d06e16c7c9a3fc0654acb8949e70b61bab59ebddaf8cbd56b6a6b8"
+sha256 = "6f3350578004fc8eb403736ea77ab64296314f97237582e0a049003b85a64884"
 licence = "CC0-1.0"
 
 [[file]]

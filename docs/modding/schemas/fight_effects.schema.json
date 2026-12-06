@@ -18,7 +18,7 @@
         "life_frames": {"description": "How long a mark stays in full.", "type": "integer", "minimum": 1, "maximum": 100000},
         "fade_frames": {"description": "How long it then takes to go (0: it goes at once).", "type": "integer", "minimum": 0, "maximum": 100000, "default": 0},
         "flash_colour": {"description": "Palette entry of the flash the window gives when it is struck.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
-        "flash_frames": {"description": "How long the flash lasts for the heaviest blow, which is one of `damage_per_mark` times `most_marks` (0: no flash).", "type": "integer", "minimum": 0, "maximum": 600, "default": 0},
+        "flash_frames": {"description": "How long the flash lasts for a blow of twice `damage_per_mark` or more (a lighter one flashes for a share of it, one frame at least; 0: no flash).", "type": "integer", "minimum": 0, "maximum": 600, "default": 0},
         "scorch_colour": {"description": "Palette entry of the soot.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
         "crack_colour": {"description": "Palette entry of the cracks.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
         "picture": {"description": "Held for sprites a pack will make: a picture laid over the window by a mark in place of the drawn soot and cracks. Nothing draws it yet.", "type": "string"}

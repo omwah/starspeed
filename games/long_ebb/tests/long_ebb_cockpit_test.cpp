@@ -4464,3 +4464,198 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
     EXPECT_FALSE(sphere.docked);
     EXPECT_GT(sphere.from_mark, std::int64_t{500} * 256);
 }
+
+namespace {
+
+/// A fight against the hammer's fleet in which the nearest ship is put 2,500 units ahead of the
+/// tug, `tell` is run, and a few ticks later the picture is taken (a copy). The same fight with
+/// nothing told gives the picture to set it against.
+content::image picture_after(const std::function<void(games::combat::wide::wide_world&, int)>& tell,
+                             const char* saves) {
+    cockpit_game game(saves);
+    EXPECT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 30);
+    EXPECT_NE(screen, nullptr);
+    if (!screen)
+        return {};
+    auto& world = cockpit_game::world_of(*screen);
+    int ship = -1;
+    for (int i = 2; i < world.count && ship < 0; ++i)
+        if (is_enemy_ship(screen->sim().at(i)))
+            ship = i;
+    EXPECT_GE(ship, 2);
+    const auto& tug = world.bodies[0];
+    put_body(world, ship, tug.at.x / fine_units, tug.at.y / fine_units + 2500,
+             tug.at.z / fine_units);
+    if (tell)
+        tell(world, ship);
+    game.walk->run_ticks(8);
+    return game.walk->picture();
+}
+
+games::combat::strike blow(games::combat::strike::weapon how, games::combat::strike::result what,
+                           int victim, bool ours, int damage = 40, int box = -1) {
+    games::combat::strike s;
+    s.how = how, s.what = what, s.victim = victim, s.ours = ours, s.damage = damage, s.box = box;
+    return s;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_pack_has_the_tug_show_a_blow_where_it_struck_by_its_own_colours) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_hit_numbers");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    const auto& n = cockpit_game::world_of(*screen).numbers();
+    EXPECT_EQ(n.hit_effects, 1);
+    EXPECT_GT(n.hit_shake, 0);
+    EXPECT_GT(n.hit_nudge, 0);
+    // Every colour the effects name is an entry of the game's palette (entries 1 to 224).
+    const auto& effects = game.run.host->data().fight_effects;
+    ASSERT_TRUE(effects.given);
+    const auto in_palette = [](int c) { return c >= 1 && c <= 224; };
+    for (const auto* side : {&effects.dealt, &effects.taken})
+        for (const auto& weapon : *side)
+            for (const auto& look : weapon)
+                for (const int c : look.colours)
+                    EXPECT_TRUE(in_palette(c)) << c;
+    for (const int c : {effects.viewport.flash_colour, effects.viewport.scorch_colour,
+                        effects.viewport.crack_colour})
+        EXPECT_TRUE(in_palette(c)) << c;
+    // The tug's cabin is the last of its five boxes.
+    const auto boxes = json_of("content/hit_boxes.json");
+    EXPECT_EQ(static_cast<int>(boxes.at("player").at(1).size()), effects.viewport.cabin_box + 1);
+}
+
+TEST(long_ebb_cockpit, a_blow_is_seen_where_it_struck_in_a_look_for_each_weapon_and_for_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    using weapon = games::combat::strike::weapon;
+    using result = games::combat::strike::result;
+    const places p;
+    const auto before = picture_after({}, "starspeed_long_ebb_hit_base");
+    shoot(before, "blow_none.png");
+    struct kind {
+        const char* name;
+        weapon how;
+        result what;
+        bool ours;
+        int entry; ///< the first (brightest) colour of its look
+    };
+    const std::vector<kind> kinds = {
+        {"bolt_hull", weapon::bolt, result::hull, false, 95},
+        {"bolt_shield", weapon::bolt, result::shield, false, 207},
+        {"bolt_turned", weapon::bolt, result::turned, false, 16},
+        {"missile_hull", weapon::missile, result::hull, false, 95},
+        {"ram_hull", weapon::ram, result::hull, false, 95},
+        {"on_tug_bolt_hull", weapon::bolt, result::hull, true, 223},
+        {"on_tug_bolt_shield", weapon::bolt, result::shield, true, 175},
+        {"on_tug_beam_hull", weapon::beam, result::hull, true, 223},
+        {"on_tug_ray_hull", weapon::ray, result::hull, true, 223},
+    };
+    for (const auto& k : kinds) {
+        const auto picture = picture_after(
+            [&](games::combat::wide::wide_world& w, int ship) {
+                auto s = blow(k.how, k.what, k.ours ? 0 : ship, k.ours);
+                // (A blow on the tug is struck on its bow, in view of the ship ahead.)
+                if (k.ours)
+                    s.offset = {0, 700 * fine_units, 0};
+                w.strikes.push_back(s);
+            },
+            "starspeed_long_ebb_hit_look");
+        shoot(picture, std::string("blow_") + k.name + ".png");
+        const auto colour = p.entry(k.entry);
+        const int more =
+            count_of(picture, 0, 0, 960, 540, colour) - count_of(before, 0, 0, 960, 540, colour);
+        EXPECT_GT(more, 30) << k.name;
+    }
+}
+
+TEST(long_ebb_cockpit, a_blow_on_the_cabin_marks_the_window_with_soot_and_cracks_that_last) {
+    SKIP_WITHOUT_LARGE_FILES();
+    using weapon = games::combat::strike::weapon;
+    using result = games::combat::strike::result;
+    const places p;
+    const auto before = picture_after({}, "starspeed_long_ebb_hit_window_base");
+    const auto blown = [&](int box) {
+        cockpit_game game("starspeed_long_ebb_hit_window");
+        EXPECT_TRUE(game.begin());
+        auto* const screen = game.fight(3, 1, 30);
+        EXPECT_NE(screen, nullptr);
+        cockpit_game::world_of(*screen).strikes.push_back(
+            blow(weapon::bolt, result::hull, 0, true, 80, box));
+        game.walk->run_ticks(8);
+        shoot(game.walk->picture(), "window_first_" + std::to_string(box) + ".png");
+        game.walk->run_ticks(200);
+        shoot(game.walk->picture(), "window_later_" + std::to_string(box) + ".png");
+        return game.walk->picture();
+    };
+    const auto cabin = blown(4);
+    const auto elsewhere = blown(0);
+    const auto soot = p.entry(66), crack = p.entry(14);
+    const auto marks = [&](const content::image& picture) {
+        return count_of(picture, 0, 0, 960, 540, soot) + count_of(picture, 0, 0, 960, 540, crack);
+    };
+    const int base = marks(before);
+    EXPECT_GT(marks(cabin), base + 60) << "the cabin's blow marks the window and the marks last";
+    EXPECT_GT(marks(elsewhere), base) << "a blow on another box marks it by the pack's share";
+    EXPECT_GT(marks(cabin), marks(elsewhere)) << "the cabin's blow marks it more";
+}
+
+TEST(long_ebb_cockpit, a_blow_on_the_tug_is_seen_from_a_craft_that_looks_back_at_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    using weapon = games::combat::strike::weapon;
+    using result = games::combat::strike::result;
+    const places p;
+    const auto kinds = json_of("rules/fight_shape.json").at("launch_types");
+    int kind = -1;
+    for (std::size_t k = 0; k < kinds.size(); ++k)
+        if (kinds.at(k).value("item", "") == "gnat")
+            kind = static_cast<int>(k);
+    ASSERT_GE(kind, 0);
+    // The gnat flown, 1500 units ahead of the tug and turned about to look at it; with a blow told
+    // on the tug's bow (`what`), or none.
+    const auto picture = [&](int how, int what, const char* name) {
+        cockpit_game game("starspeed_long_ebb_hit_craft");
+        EXPECT_TRUE(game.begin());
+        auto* const screen = game.fight(2, 1, 4);
+        EXPECT_NE(screen, nullptr);
+        auto& world = cockpit_game::world_of(*screen);
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5) {
+                put_body(world, i, 0, -200000, 0);
+                world.bodies[static_cast<std::size_t>(i)].speed = 0;
+            }
+        const int n = world.launch_missile(kind, -1);
+        EXPECT_GE(n, 2);
+        auto& b = world.bodies[static_cast<std::size_t>(n)];
+        b.eject = 0, b.release_left = 0, b.speed = b.top_speed = 0;
+        put_body(world, 0, 0, 0, 0);
+        turn_body(world, 0, 0, 0, 0);
+        world.bodies[0].speed = 0;
+        put_body(world, n, 0, 1500, 0);
+        turn_body(world, n, 0x8000, 0, 0);
+        world.viewpoint = n;
+        game.walk->run_ticks(8);
+        if (how >= 0) {
+            auto s = blow(static_cast<weapon>(how), static_cast<result>(what), 0, true, 40, -1);
+            s.offset = {120 * fine_units, 350 * fine_units, 40 * fine_units};
+            world.strikes.push_back(s);
+            game.walk->run_ticks(8);
+        }
+        shoot(game.walk->picture(), name);
+        return game.walk->picture();
+    };
+    const auto none = picture(-1, 0, "craft_view_no_blow.png");
+    const auto hull = picture(static_cast<int>(weapon::bolt), static_cast<int>(result::hull),
+                              "craft_view_blow_on_tug_hull.png");
+    const auto shield = picture(static_cast<int>(weapon::bolt), static_cast<int>(result::shield),
+                                "craft_view_blow_on_tug_shield.png");
+    EXPECT_GT(count_of(hull, 0, 0, 960, 540, p.entry(223)) -
+                  count_of(none, 0, 0, 960, 540, p.entry(223)),
+              20);
+    EXPECT_GT(count_of(shield, 0, 0, 960, 540, p.entry(175)) -
+                  count_of(none, 0, 0, 960, 540, p.entry(175)),
+              20);
+}

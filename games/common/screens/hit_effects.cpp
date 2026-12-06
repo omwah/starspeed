@@ -125,7 +125,8 @@ int hit_effects::mark_window(const combat::strike& blow) {
                             : blow.damage * v.other_per_mille / 1000;
     if (counted <= 0)
         return 0;
-    const int heaviest = v.damage_per_mark * v.most_marks;
+    // (A blow of two marks' damage or more flashes the window for the whole of the pack's time.)
+    const int heaviest = v.damage_per_mark * 2;
     if (v.flash_frames > 0) {
         const int frames = std::max(1, v.flash_frames * std::min(counted, heaviest) / heaviest);
         if (frames > flash_left_)
@@ -146,7 +147,7 @@ int hit_effects::mark_window(const combat::strike& blow) {
         m.fy = std::clamp(500 - std::clamp(blow.direction[2] / 64, -300, 300) +
                               jitter(m.seed >> 12, 70),
                           60, 940);
-        m.size = std::min(14, 3 + 2 * counted / v.damage_per_mark);
+        m.size = std::min(22, 5 + 3 * counted / v.damage_per_mark);
         if (static_cast<int>(marks_.size()) >= v.most_marks)
             marks_.erase(marks_.begin());
         marks_.push_back(m);
@@ -181,7 +182,7 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             const int whole = pixels_of(look.size, window.focal, ahead) * left / look.life;
             const int radius = std::max(1, whole);
             for (int c = n - 1; c >= 0; --c)
-                draw.disc(p.x, p.y, std::max(1, radius * (n - c) / n),
+                draw.disc(p.x, p.y, std::max(1, radius * (c + 1) / n),
                           look.colours[static_cast<std::size_t>(c)]);
         }
         // The sparks: each goes its own way, farther every frame, in colours that dim.
@@ -208,11 +209,12 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
     const int w = window.right - window.left + 1, h = window.bottom - window.top + 1;
     // The flash: a pattern of dots over the whole window that thins as it goes.
     if (flash_left_ > 0 && v.flash_frames > 0) {
-        const int thick = std::min(4, 1 + 4 * flash_left_ / std::max(1, flash_total_));
+        // (Eight in every eight dots at first, and fewer each frame.)
+        const int thick = std::min(8, 2 * (1 + 3 * flash_left_ / std::max(1, flash_total_)));
         for (int y = window.top; y <= window.bottom; ++y)
             for (int x = window.left; x <= window.right; ++x)
-                if (((x + y) % 4) < thick - 1 + (flash_left_ == flash_total_ ? 1 : 0) &&
-                    ((x ^ y) & 1) == 0)
+                if (static_cast<int>(
+                        scatter(static_cast<unsigned>(x * 4099 + y), 7u + flash_left_) & 7) < thick)
                     draw.dot(x, y, v.flash_colour);
     }
     for (const auto& m : marks_) {

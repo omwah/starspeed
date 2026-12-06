@@ -62,5 +62,8 @@
  "recall_speed": 200,
  "recall_close_speed": 8,
  "recall_tolerance": 32,
- "recall_standoff": 600
+ "recall_standoff": 600,
+ "hit_effects": 1,
+ "hit_shake": 120,
+ "hit_nudge": 25
 }
