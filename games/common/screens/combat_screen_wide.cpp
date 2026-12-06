@@ -79,7 +79,8 @@ void combat_screen::move_flown_wide() {
         const auto thrusters = controls_->take_thrusters();
         world.player_thrusters =
             viewpoint == 0
-                ? decltype(world.player_thrusters){thrusters.sway, thrusters.heave, thrusters.roll}
+                ? decltype(world.player_thrusters){thrusters.sway, thrusters.heave, thrusters.roll,
+                                                   thrusters.surge}
                 : decltype(world.player_thrusters){};
         if (viewpoint == 0) {
             // (The engines' note follows the throttle: the speed along the nose is not theirs.)

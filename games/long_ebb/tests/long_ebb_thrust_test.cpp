@@ -552,3 +552,27 @@ TEST(long_ebb_thrust,
     EXPECT_NE(game.world().bodies[0].facing[2], 0) << "the up axis has turned about the nose";
     EXPECT_NEAR(game.world().bodies[0].facing[4], nose, 1 << 20);
 }
+
+TEST(long_ebb_thrust, r_and_f_push_the_tug_ahead_and_astern_without_moving_the_throttle) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    ASSERT_GT(game.world().numbers().thruster_surge, 0);
+    // R held: a burst ahead along the nose; the throttle stays where it was.
+    const int throttle = game.world().player_throttle;
+    game.walk->feed(key("key:r", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    game.walk->feed(key("key:r", false));
+    EXPECT_GT(game.velocity()[1], 1) << "R pushed the tug ahead";
+    EXPECT_EQ(game.world().player_throttle, throttle);
+    for (int f = 0; f < 200 && std::abs(game.pace()) > 0.5; ++f)
+        game.frame();
+    // F held: a burst astern, which the main drive cannot give.
+    game.walk->feed(key("key:f", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    game.walk->feed(key("key:f", false));
+    EXPECT_LT(game.velocity()[1], -1) << "F pushed the tug astern";
+    EXPECT_EQ(game.world().player_throttle, throttle);
+}
