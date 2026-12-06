@@ -70,7 +70,8 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
     }
     if (!original.empty())
         return original;
-    return save_dir_ / (lower(name) + ".json");
+    // (A new file keeps the case typed where the pack asks; an old one is found whatever the case.)
+    return save_dir_ / ((case_names() ? name : lower(name)) + ".json");
 }
 
 core::result<void> campaign::save_game() { return save_to(save_path()); }

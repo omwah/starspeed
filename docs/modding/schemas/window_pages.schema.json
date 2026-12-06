@@ -287,6 +287,13 @@
           "maximum": 255,
           "default": 44
         },
+        "case_names": {
+          "description": "1: file names keep the case typed (Shift for capitals; letters, digits, '-' and '_'; a space is '_'), a new save is named so, and names are matched ignoring case, so an old file is found and overwritten whatever the case and never two differ only in case. 0: capitals only, as the original's.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
         "fill": {
           "description": "The colour the window is cleared to.",
           "type": "integer",

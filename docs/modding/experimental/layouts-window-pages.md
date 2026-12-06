@@ -30,7 +30,7 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 | `backdrop` | `"cockpit"` (the default), the name of a picture (`pictures/<name>.png`, drawn at the space's top left corner with its colours), or `""` for nothing |
 | `clear` | the colour behind everything when there is no cockpit |
 | `menu` | the menus: the band the lines are centred in (`text_x`, `text_w`), the title, the line under it, the first choice and the step to the next, how many choices a page shows, how much higher everything stands with one line more, where the words asking for a key stand, how many letters a line of the Settings holds, and the colours |
-| `file_dialog` | the dialog: the title, the prompt, the name typed, the list of files (its first place, rows and columns, steps), what went wrong, the longest name, and the colours; places are from the window's corner |
+| `file_dialog` | the dialog: the title, the prompt, the name typed, the list of files (its first place, rows and columns, steps), what went wrong, the longest name, `case_names` and the colours; places are from the window's corner |
 | `status_page` | the status page: the planet and its colours, each resource's pile of icons and its words, the lists of species (and the two columns), the time, the cargo, the rating and the rows of the page that congratulates; the planet and the icons are from the window's corner |
 | `mod_page` | [mods' pages](README.md#pages): the rows' left, the title and its line, the first row, the grid's cells, the rows shown, the arrow heads and how far beside them a click takes them, and the colours of the words |
 | `quit_prompt` | the frame of the question: the room above and below the letters (`margin`) and beside them (`side`); it is drawn about the middle of the screen it is over |
@@ -55,3 +55,12 @@ dialog (laid out by the pack) rather than a list. The program's Pause can be mad
 still played on its chart, which has no way to pause yet. The first menus of the originals, the practice menus, the
 ship viewer and the status page still need the cockpit (see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens)).
+
+## File names that keep their case
+
+`file_dialog.case_names` (0 or 1, default 0) lets a pack's save dialog keep the case the player types. At 0 the entry takes capitals only and a new save is written in lower case, as the original's. At 1:
+
+- Shift gives capitals; the entry takes letters, digits, `-` and `_` only (Shift with the hyphen, or a space, gives `_`), so no path separator can be typed. `longest_name` still limits the length.
+- A new save's file keeps exactly the case typed (`MyGame` is `MyGame.json`), and the list shows the file names as stored.
+- Names are matched ignoring case (ASCII), on every file system. Typing `MYGAME` finds and overwrites `MyGame.json`, and the file keeps its stored name; loading `mygame` finds it. The saves folder never gets two files that differ only in case, so nothing differs between case-sensitive and case-insensitive file systems.
+- The dialog has no overwrite confirmation; a name that exists is written over, as before.

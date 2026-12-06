@@ -2,6 +2,7 @@
 // cockpit, the save and load keys on the chart and on a system's page, and Load game on the title.
 // Each test plays a few steps (a flight, a probe, a small trade), saves, goes back to the title,
 // loads the game by its name and holds what it finds against what was saved.
+#include "formats/modern/png.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/file_keys.h"
@@ -13,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -116,12 +118,33 @@ int line_of(play& game, const std::string& label) {
     return ::testing::AssertionSuccess();
 }
 
+/// Writes the picture as `name`.png into the folder EBB_SHOTS names, if it names one.
+void keep(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
 /// Types `name` into the dialog on top and takes it.
 ::testing::AssertionResult name_it(play& game, const std::string& name) {
     if (game.walk->screen_name() != "file_dialog")
         return ::testing::AssertionFailure() << "no dialog; on top: " << game.walk->screen_name();
-    for (const char c : name)
-        press(*game.walk, ("key:" + std::string(1, c)).c_str());
+    for (const char c : name) {
+        const bool capital = c >= 'A' && c <= 'Z';
+        const auto code = "key:" + std::string(1, capital ? static_cast<char>(c - 'A' + 'a') : c);
+        if (capital) {
+            game.walk->feed(key("key:left_shift", true));
+            game.walk->run_ticks(1);
+        }
+        press(*game.walk, code.c_str());
+        if (capital)
+            game.walk->feed(key("key:left_shift", false));
+    }
     press(*game.walk, "key:return");
     game.walk->run_ticks(8);
     return ::testing::AssertionSuccess();
@@ -537,4 +560,54 @@ TEST(long_ebb_saving, a_fleet_closing_refuses_both_and_the_pause_menu_says_why) 
         EXPECT_EQ(menu_of(game)->note(), "Not while a fleet is closing.") << label;
     }
     EXPECT_TRUE(game.run.game->saved_names().empty());
+}
+
+TEST(long_ebb_saving, a_name_keeps_the_case_typed_and_is_found_whatever_the_case) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_case");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(play_a_few_steps(game));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    auto save_as = [&](const std::string& name) {
+        press(*game.walk, "key:escape");
+        game.walk->run_ticks(6);
+        return choose(game, "Save game") && name_it(game, name);
+    };
+    ASSERT_TRUE(save_as("MyGame"));
+    const auto saved = take(game);
+    const auto dir = game.run.game->save_file_named("MyGame").parent_path();
+    EXPECT_TRUE(std::filesystem::exists(dir / "MyGame.json")) << "the case typed is kept";
+    ASSERT_EQ(game.run.game->saved_names().size(), 1u);
+    EXPECT_EQ(game.run.game->saved_names()[0], "MyGame") << "the list shows the file's name";
+    // The same name in other letters is the same save, not a second file.
+    ASSERT_TRUE(save_as("MYGAME"));
+    ASSERT_TRUE(save_as("mygame"));
+    EXPECT_EQ(game.run.game->saved_names(), std::vector<std::string>{"MyGame"});
+    EXPECT_FALSE(std::filesystem::exists(dir / "mygame.json") &&
+                 !std::filesystem::equivalent(dir / "mygame.json", dir / "MyGame.json"));
+    // The dialog with a mixed-case name half typed, over the list.
+    ASSERT_TRUE(save_as("Second_Try-2"));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Save game"));
+    for (const char c : std::string("OnTheWay")) {
+        const bool capital = c >= 'A' && c <= 'Z';
+        if (capital) {
+            game.walk->feed(key("key:left_shift", true));
+            game.walk->run_ticks(1);
+        }
+        press(*game.walk,
+              ("key:" + std::string(1, capital ? static_cast<char>(c - 'A' + 'a') : c)).c_str());
+        if (capital)
+            game.walk->feed(key("key:left_shift", false));
+    }
+    game.walk->run_ticks(3);
+    keep(game.walk->picture(), "save_page_mixed_case");
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    // Loaded by any case.
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "mYgAmE"));
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_EQ(take(game), saved);
 }

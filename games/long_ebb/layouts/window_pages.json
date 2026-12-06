@@ -13,7 +13,7 @@
   "file_dialog": {
     "title_y": 20, "title_w": 600, "prompt": [20, 70], "typed_x": 170, "list": [20, 120],
     "rows": 8, "columns": 2, "column_step": 280, "row_step": 30, "error": [20, 340],
-    "longest_name": 30, "fill": 1, "green": 250, "white": 252, "red": 251
+    "longest_name": 30, "case_names": 1, "fill": 1, "green": 250, "white": 252, "red": 251
   },
   "mod_page": {
     "view_x": 200, "title_y": 100, "rule_y": 138, "first_y": 160, "rule_extra": 6,

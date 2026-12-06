@@ -484,6 +484,47 @@ TEST(window_pages, every_part_of_the_file_dialog_is_drawn_and_answers_where_its_
     EXPECT_TRUE(r.has_text(wx + d.error.x, wy + d.error.y, "Bad", d.red));
 }
 
+TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_asks) {
+    for (const int cased : {0, 1}) {
+        auto l = moved();
+        l.dialog.case_names = cased;
+        l.dialog.longest_name = 20;
+        const auto font = small_font();
+        const auto m = moved_assets(l);
+        screens::file_dialog_screen::assets a;
+        a.cockpit = m.cockpit;
+        a.palette = m.palette;
+        a.font = font;
+        a.instruments = m.instruments;
+        a.layout = l;
+        auto made = std::make_unique<screens::file_dialog_screen>(
+            a, "Save", "Name:", std::vector<std::string>{"mygame"},
+            [](const std::string&) -> screens::file_dialog_screen::outcome { return {}; });
+        auto* dialog = made.get();
+        session s(font, ui::default_bindings());
+        s.screens().push(std::make_unique<plain_screen>());
+        s.screens().push(std::move(made));
+        s.tick();
+        auto shifted = [&](const char* code) {
+            s.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+            s.tick();
+            s.tap(code);
+            s.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+            s.tick();
+        };
+        shifted("key:m");
+        s.tap("key:y");
+        shifted("key:g");
+        for (const char* c : {"key:a", "key:m", "key:e"})
+            s.tap(c);
+        s.tap("key:-");
+        shifted("key:-");
+        s.tap("key:space");
+        s.tap("key:1");
+        EXPECT_EQ(dialog->typed(), cased ? "MyGame-__1" : "MYGAME--1") << cased;
+    }
+}
+
 TEST(window_pages, every_part_of_the_status_page_is_drawn_where_its_layout_puts_it) {
     const auto l = moved();
     const auto& st = l.status;

@@ -403,7 +403,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/window_pages.json"
 generator = "hand-written"
-sha256 = "c4b91b919da4fede734bfa5873bb7ecdee7e2955c4cc5eed6847387d3279c1b2"
+sha256 = "9d4967f51b9a53584ae32b961381ce35718d14ad806256f57817ac64f9505b39"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1786,7 +1786,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "dcc6a973b46294a9dcdb5d68869c222cd3f03444c2011acbcac208e38ea731c5"
+sha256 = "e75dc9384a1d44e6ac747e5c11e2fe692e8db98aea73750aecde6ea139d22b71"
 licence = "MIT"
 
 [[file]]

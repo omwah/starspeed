@@ -56,16 +56,36 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         move_to(column + 1, row);
     // Typing makes a name.
     const auto longest = static_cast<std::size_t>(d.longest_name);
-    for (char c = 'a'; c <= 'z'; ++c)
-        if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
-            typed_ += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    for (char c = '0'; c <= '9'; ++c)
-        if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
-            typed_ += c;
-    // Punctuation is taken as well, so that a name's ending can be typed; a space is not.
-    for (const char c : std::string_view("-.,;'=/\\[]`"))
-        if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
-            typed_ += c;
+    if (d.case_names != 0) {
+        // The case typed is kept: Shift gives capitals (and '_' for the hyphen). Letters, digits,
+        // '-' and '_' only; a space is '_'.
+        const bool shift = in.code_down("key:left_shift") || in.code_down("key:right_shift");
+        auto add = [&](char c) {
+            if (typed_.size() < longest)
+                typed_ += c;
+        };
+        for (char c = 'a'; c <= 'z'; ++c)
+            if (in.code_pressed(std::string("key:") + c))
+                add(shift ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : c);
+        for (char c = '0'; c <= '9'; ++c)
+            if (in.code_pressed(std::string("key:") + c))
+                add(c);
+        if (in.code_pressed("key:-"))
+            add(shift ? '_' : '-');
+        if (in.code_pressed("key:space"))
+            add('_');
+    } else {
+        for (char c = 'a'; c <= 'z'; ++c)
+            if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
+                typed_ += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        for (char c = '0'; c <= '9'; ++c)
+            if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
+                typed_ += c;
+        // Punctuation is taken as well, so that a name's ending can be typed; a space is not.
+        for (const char c : std::string_view("-.,;'=/\\[]`"))
+            if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
+                typed_ += c;
+    }
     if (in.code_pressed("key:backspace") && !typed_.empty())
         typed_.pop_back();
     // The pointer: the file it is over, if any.

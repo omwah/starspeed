@@ -161,6 +161,7 @@ std::vector<field> dialog_fields(screens::dialog_layout& d) {
             {"row_step", &d.row_step, size},
             {"error", &d.error},
             {"longest_name", &d.longest_name, {1, 255}},
+            {"case_names", &d.case_names, {0, 1}},
             {"fill", &d.fill, colour},
             {"green", &d.green, colour},
             {"white", &d.white, colour},

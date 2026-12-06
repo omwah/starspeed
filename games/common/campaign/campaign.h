@@ -316,6 +316,7 @@ public:
     /// The saved games (names), newest first, as the file dialog lists them.
     std::vector<std::string> saved_names() const;
     /// Whether the game has saved games of an original to read and write.
+    bool case_names() const { return content_->window_pages().dialog.case_names != 0; }
     bool has_original_saves() const { return data().program.save_layout != 0; }
     std::filesystem::path save_file_named(const std::string& name) const;
     /// Has `menu` left as the game's first menu is for a game.

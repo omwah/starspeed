@@ -65,6 +65,9 @@ struct dialog_layout {
     int column_step = 0x40, row_step = 8;
     layout_point error{0x14, 0x10}; ///< what went wrong
     int longest_name = 0x2C;        ///< the letters a name typed may have
+    /// 1: the name keeps the case typed (Shift for capitals; letters, digits, '-' and '_' only; a
+    /// space is '_') and a new file is named so. 0: capitals only, as the original's.
+    int case_names = 0;
     int fill = 0;                   ///< the colour the window is cleared to
     int green = 2, white = 0x0F, red = 4;
     friend constexpr bool operator==(const dialog_layout&, const dialog_layout&) = default;
