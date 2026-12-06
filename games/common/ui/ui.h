@@ -43,6 +43,20 @@ struct binding_entry {
 };
 const std::vector<binding_entry>& binding_table();
 
+/// What of a game's fights the Keys page needs to know to offer only the keys that do something.
+struct keys_offer {
+    bool windows = false;   ///< the cockpit has windows to look out of
+    bool hold = false;      ///< the fights have an attitude hold
+    bool thrust = false;    ///< the fights have thrust to set
+    bool thrusters = false; ///< the ship or a craft has thrusters
+};
+/// The actions of `table` that start with `group` and that a game offers on its Keys page: not the
+/// window, hold, assist or thruster keys where it has none of them, and the Ctrl (`flight.ctrl`)
+/// only where two actions of `bound` share a code that it tells apart.
+std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& table,
+                                           const input::bindings& bound, const std::string& group,
+                                           const keys_offer& offer);
+
 /// The actions of a run: the program's own (`binding_table`) and, after them, those registered
 /// since.
 class action_registry {

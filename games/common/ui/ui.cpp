@@ -342,6 +342,38 @@ bool meant_to_share(const std::string& a, const std::string& b,
 
 } // namespace
 
+std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& table,
+                                           const input::bindings& bound, const std::string& group,
+                                           const keys_offer& offer) {
+    // (The Ctrl tells apart the pairs of actions that a game puts on one key.)
+    const auto shares = [&](const char* x, const char* y) {
+        const auto& a = bound.codes(x);
+        const auto& b = bound.codes(y);
+        return std::any_of(a.begin(), a.end(), [&](const auto& c) {
+            return std::find(b.begin(), b.end(), c) != b.end();
+        });
+    };
+    const bool ctrl_used = shares("flight.spindrive", "flight.jettison") ||
+                           shares("flight.missile_return", "flight.throttle_up") ||
+                           shares("flight.missile_return", "flight.surge_forward") ||
+                           shares("flight.detail", "flight.sway_right") ||
+                           shares("flight.match_speed", "flight.kamikaze");
+    std::vector<std::string> out;
+    for (const auto& e : table) {
+        const auto& a = e.action;
+        if (!a.starts_with(group))
+            continue;
+        if ((!offer.windows && a == "flight.window_next") ||
+            (!offer.hold && a == "flight.attitude_hold") ||
+            (!offer.thrust && a == "flight.flight_assist") || (!ctrl_used && a == "flight.ctrl") ||
+            (!offer.thrusters && (a.starts_with("flight.sway_") || a.starts_with("flight.heave_") ||
+                                  a.starts_with("flight.roll_") || a.starts_with("flight.surge_"))))
+            continue;
+        out.push_back(a);
+    }
+    return out;
+}
+
 std::vector<std::string> binding_conflicts(const input::bindings& b,
                                            const std::vector<binding_entry>& table) {
     std::map<std::string, int> where;

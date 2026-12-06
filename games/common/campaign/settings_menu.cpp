@@ -123,25 +123,19 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
         return nullptr;
     if (!cockpits().cockpit_shown().expired())
         a.instruments = instruments();
-    std::vector<std::string> actions;
-    // (The attitude hold's key is offered only where the game's fights have a hold to switch.)
-    // (The flight assist's, only where they have thrust to set.)
-    const bool has_hold = data().fight_world.hold_torque > 0;
-    const bool has_thrust = data().fight_world.thrust_accel > 0;
-    // (The thrusters' keys, only where the fights have thrusters.)
+    // (The window, hold, assist, thruster and Ctrl keys are offered only where the game has them.)
     const auto& world = data().fight_world;
-    const bool has_thrusters = has_thrust && (world.thruster_sway > 0 || world.thruster_heave > 0 ||
-                                              world.thruster_roll > 0 || world.thruster_surge > 0);
-    // (The window key, only where the cockpit has windows to look out of.)
-    const bool has_windows = cockpit_layout_in_use().window_count > 0;
-    for (const auto& e : actions_->table())
-        if (e.action.starts_with(group) && (has_windows || e.action != "flight.window_next") &&
-            (has_hold || e.action != "flight.attitude_hold") &&
-            (has_thrust || e.action != "flight.flight_assist") &&
-            (has_thrusters ||
-             !(e.action.starts_with("flight.sway_") || e.action.starts_with("flight.heave_") ||
-               e.action.starts_with("flight.roll_") || e.action.starts_with("flight.surge_"))))
-            actions.push_back(e.action);
+    ui::keys_offer offer;
+    offer.windows = cockpit_layout_in_use().window_count > 0;
+    offer.hold = world.hold_torque > 0;
+    offer.thrust = world.thrust_accel > 0;
+    offer.thrusters = (offer.thrust && (world.thruster_sway > 0 || world.thruster_heave > 0 ||
+                                        world.thruster_roll > 0 || world.thruster_surge > 0)) ||
+                      world.craft_thruster_sway > 0 || world.craft_thruster_heave > 0 ||
+                      world.craft_thruster_surge > 0 || world.craft_thruster_roll > 0;
+    auto bound = actions_->defaults();
+    bound.apply_overrides(preferences_->values().binding_overrides);
+    const auto actions = ui::keys_page_actions(actions_->table(), bound, group, offer);
     const auto kept = preferences_;
     const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));
     const auto items = [known = actions_, kept, actions, room] {

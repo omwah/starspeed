@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -217,6 +218,35 @@ TEST(controls, a_key_that_opens_a_page_may_be_one_the_program_takes_only_with_al
     // Only an action that opens a page may be said to be used in both.
     EXPECT_FALSE(actions.add("m", {"mod.m.other", {"key:o"}, "m: other", 5}));
     EXPECT_FALSE(actions.add("m", {"mod.m.third", {"key:o"}, "m: third", 1, true}));
+}
+
+TEST(controls, the_keys_page_offers_the_ctrl_only_where_a_key_is_shared) {
+    const auto has = [](const std::vector<std::string>& v, const char* a) {
+        return std::find(v.begin(), v.end(), a) != v.end();
+    };
+    const auto table = binding_table();
+    keys_offer all;
+    all.windows = all.hold = all.thrust = all.thrusters = true;
+    // The original games' keys share none: the Ctrl does nothing.
+    auto plain = default_bindings();
+    EXPECT_FALSE(has(keys_page_actions(table, plain, "flight.", all), "flight.ctrl"));
+    // A game that puts the jettison on the spindrive's key tells them apart with it.
+    auto shared = default_bindings();
+    shared.set("flight.jettison", shared.codes("flight.spindrive"));
+    EXPECT_TRUE(has(keys_page_actions(table, shared, "flight.", all), "flight.ctrl"));
+}
+
+TEST(controls, the_keys_page_offers_the_thruster_keys_where_a_craft_has_thrusters) {
+    const auto has = [](const std::vector<std::string>& v, const char* a) {
+        return std::find(v.begin(), v.end(), a) != v.end();
+    };
+    const auto table = binding_table();
+    const auto b = default_bindings();
+    keys_offer none;
+    EXPECT_FALSE(has(keys_page_actions(table, b, "flight.", none), "flight.sway_left"));
+    keys_offer craft;
+    craft.thrusters = true;
+    EXPECT_TRUE(has(keys_page_actions(table, b, "flight.", craft), "flight.sway_left"));
 }
 
 TEST(controls, the_controls_page_lists_what_the_program_does) {
