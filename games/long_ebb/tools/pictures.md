@@ -19,6 +19,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
+    python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
@@ -704,13 +705,18 @@ planets are in 960 x 540 units.
   gimbal's ring), so a fitted socket shows its mounting and an empty one only its well; a spare has no seat.
 - `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80).
-- Engine room keepsakes (the three loans, shown in boxes at the right of the tip's bar while they are aboard): the
-  room draws a small glyph of its own in each (`chart`, `weld`, `line`; `keepsakes` of `layouts/engine_room.json`, made
-  by `tools/layouts.py`). **Hook for the loans' icons:** add three cuts named `keepsake.tide_chart`,
-  `keepsake.keel_weld` and `keepsake.wake_line` to `room_parts`, 28 x 28 each, after the others in `order` (so no
-  number changes), and give each `KEEPSAKES` entry of `tools/layouts.py` the cut's number as `picture`; the picture
-  is drawn in the box's left square (the box is 280 x 36) in place of the glyph. The `trade_sheet` icons of the same
-  items (96 x 96) may be scaled down for it.
+- Engine room keepsakes (the three loans, shown in boxes at the right of the tip's bar while they are aboard): three
+  cuts of `room_parts`, 28 x 28 each, `keepsake.tide_chart`, `keepsake.keel_weld` and `keepsake.wake_line`, in the
+  lamps' row (at 64, 96 and 128 across, 304 down) and after every other cut in `order`, so no other number changed
+  (they are 36, 37 and 38). `tools/keepsake_art.py` draws them in code (flat shapes of the palette's entries at eight
+  times the size, each pixel the entry most of its 64 hold; `--check`), and lays them into the sheet as it stands, so
+  they can be drawn again without Blender; `sheets.py` asks the same script for them when it packs the sheet anew.
+  A chart half unrolled from a brass-capped roll with the Ebb's swells in violet and the way out in yellow; two plates
+  of the keel with the bead along their seam, cooling from the torch's white to a dull red; a coil of the Sesh's green
+  line with its pale, red-banded float. Each `KEEPSAKES` slot of `tools/layouts.py` names its cut's number as
+  `picture` (`keepsakes` of `layouts/engine_room.json`), and the room draws it in the box's left square (the box is
+  280 x 36, black inside, so the pictures have no outline) in place of the glyph it draws without one (`chart`, `weld`,
+  `line`, still named). A repaint keeps the three names, 28 x 28, steady entries only, and clear where nothing is drawn.
 - `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),
   `scroll_up`, `scroll_down` and their `_lit` (56 x 64); `colours` names the entries a lit place may flash.
 - `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60: a lens behind its

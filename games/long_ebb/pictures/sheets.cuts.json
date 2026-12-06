@@ -469,6 +469,24 @@
      304,
      32,
      32
+    ],
+    "keepsake.tide_chart": [
+     64,
+     304,
+     28,
+     28
+    ],
+    "keepsake.keel_weld": [
+     96,
+     304,
+     28,
+     28
+    ],
+    "keepsake.wake_line": [
+     128,
+     304,
+     28,
+     28
     ]
    },
    "order": [
@@ -507,7 +525,10 @@
     "spare.range_eye",
     "spare.plating",
     "light_off",
-    "light_on"
+    "light_on",
+    "keepsake.tide_chart",
+    "keepsake.keel_weld",
+    "keepsake.wake_line"
    ],
    "lists": {
     "spin_coil": {

@@ -255,7 +255,7 @@ def engine_room():
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
                 "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
-        "keepsakes": keepsakes(tip),
+        "keepsakes": keepsakes(tip, index_a),
         "key_step": 32,
         "pointer_start": [960, 540],
     }
@@ -275,13 +275,15 @@ KEEPSAKES = (
 )
 
 
-def keepsakes(tip):
+def keepsakes(tip, index_a):
     names = {i["id"]: i["name"] for i in ITEMS}
     box_x, box_w, box_h = 1500, 280, 36
     slots = []
     for k, (item, glyph, about) in enumerate(KEEPSAKES):
         y = tip["y"] + tip["step"] * k
-        slots.append({"item": item, "area": [box_x, y, box_x + box_w - 1, y + box_h - 1], "glyph": glyph,
+        # (the loan's own picture, a cut of the first sheet; the glyph is what the room draws without one)
+        slots.append({"item": item, "area": [box_x, y, box_x + box_w - 1, y + box_h - 1],
+                      "picture": index_a["keepsake." + item], "glyph": glyph,
                       "name": names[item], "about": about})
     return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 

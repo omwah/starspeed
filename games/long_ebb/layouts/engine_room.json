@@ -230,6 +230,24 @@
    304,
    32,
    32
+  ],
+  [
+   64,
+   304,
+   28,
+   28
+  ],
+  [
+   96,
+   304,
+   28,
+   28
+  ],
+  [
+   128,
+   304,
+   28,
+   28
   ]
  ],
  "cuts_b": [
@@ -1496,6 +1514,7 @@
      1779,
      971
     ],
+    "picture": 36,
     "glyph": "chart",
     "name": "Tide chart",
     "about": "On loan from the Vellid, the way out of the Shoal. The Warden needs it with the keel weld and the wake line."
@@ -1508,6 +1527,7 @@
      1779,
      1011
     ],
+    "picture": 37,
     "glyph": "weld",
     "name": "Keel weld",
     "about": "On loan from the Orrow, to hold the ark's spine. The Warden needs it with the tide chart and the wake line."
@@ -1520,6 +1540,7 @@
      1779,
      1051
     ],
+    "picture": 38,
     "glyph": "line",
     "name": "Wake line",
     "about": "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with the other two loans."

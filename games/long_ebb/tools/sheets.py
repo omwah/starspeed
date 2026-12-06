@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import binary_dilation, binary_erosion
 
+import keepsake_art
 import places
 import quantise as Q
 
@@ -289,6 +290,9 @@ def room_parts(src):
         s.put("spare." + name, i * 80, 240, icon(src, name, 80, 64))
     s.put("light_off", 0, 304, disc(32, "steel", 2, 8))
     s.put("light_on", 32, 304, disc(32, "go", 3, 7))
+    # the three loans as the room shows them while they are aboard: drawn by keepsake_art.py, last of all
+    for name, piece in keepsake_art.pieces().items():
+        s.put(name, keepsake_art.PLACES[name][0], keepsake_art.PLACES[name][1], piece)
     rec = s.record()
     rec["order"] = list(s.cuts)
     rec["lists"] = lists
