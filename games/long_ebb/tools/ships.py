@@ -263,9 +263,16 @@ class Model:
         self.parts = []  # (shape, colour, box name, bevel width)
         self.marks = {}  # places worth naming (where craft leave from), written beside the boxes
         self.slices = {}  # box name -> cells along x, y, z: a box that would hold too much air is cut into cells
+        self.weightless = set()  # the parts (by their place in `parts`) that are light and not stuff
 
     def add(self, shape, colour, box_name, bevel=0.0):
         self.parts.append((shape, colour, box_name, bevel))
+
+    def light(self, shape, colour, box_name):
+        """A part that is light and not stuff (a field's rib): it is drawn and lies in its box, and weighs nothing,
+        so the centre of mass, and with it every box, is where it was without it."""
+        self.weightless.add(len(self.parts))
+        self.add(shape, colour, box_name)
 
     def slice(self, box_name, nx=1, ny=1, nz=1, least=0.8):
         """Writes the box of that name as a grid of boxes, one for each cell of its bounds that holds some of its
@@ -437,6 +444,19 @@ def skiff():
     # A lump of comet ice lashed down aft.
     m.add(ball((0, 1.5, -3.4), 0.7, sides=6, bands=3, stretch=(1.0, 0.8, 1.3)), "sesh_sail", "hull")
     m.add(beam((-0.8, 1.55, -3.4), (0.8, 1.55, -3.4), 0.2, 1.3), "sesh_kelp", "hull")
+    # The field that holds the riders' air. There is no cabin and no wall: the canoe is open, and the field is a
+    # dome over the riders' place on the deck and no further, from gunwale to gunwale across the keel, between the
+    # harpoon and the ice. It is drawn as its ribs of light: three hoops across the keel and a ridge along it.
+    deck = 1.3
+    hoops = ((-1.9, 0.8, 2.1), (0.0, 0.9, 2.25), (1.9, 0.75, 2.05))
+    for z, half, top in hoops:
+        arc = [(half * math.cos(math.radians(30 * k)), deck + (top - deck) * math.sin(math.radians(30 * k)), z)
+               for k in range(7)]
+        for p, q in zip(arc, arc[1:]):
+            m.light(beam(p, q, 0.1), "sesh_sail", "hull")
+    ridge = [(0, deck, -2.7), (0, 1.85, -2.4)] + [(0, top, z) for z, _, top in hoops] + [(0, 1.8, 2.5), (0, deck, 2.85)]
+    for p, q in zip(ridge, ridge[1:]):
+        m.light(beam(p, q, 0.1), "sesh_sail", "hull")
     # The keel and a streamer of kelp from the stern.
     m.add(plate([(-2.0, -1.0), (3.0, -1.0), (1.0, -2.6), (-1.0, -3.6), (-2.6, -3.4)], 0.25, plane="zy"), "sesh_dark",
           "hull")
@@ -1112,7 +1132,9 @@ def mass_and_centre(model):
     """The volume of what a model holds so far and its centre: the centre of volume of its pieces, each counted
     whole, on the centre line."""
     mass, centre = 0.0, [0.0, 0.0, 0.0]
-    for shape, _, _, bevel in model.parts:
+    for at, (shape, _, _, bevel) in enumerate(model.parts):
+        if at in model.weightless:
+            continue
         volume, c = volume_and_centre(*solid(shape, bevel))
         mass += volume
         for i in range(3):
@@ -1284,13 +1306,15 @@ def build(model, colours, folder):
     parts = []
     mass = 0.0
     centre = [0.0, 0.0, 0.0]
-    for shape, colour, box_name, bevel in model.parts:
+    for at, (shape, colour, box_name, bevel) in enumerate(model.parts):
         points, faces = solid(shape, bevel)
+        parts.append((points, faces, colour, box_name))
+        if at in model.weightless:
+            continue
         volume, c = volume_and_centre(points, faces)
         mass += volume
         for i in range(3):
             centre[i] += volume * c[i]
-        parts.append((points, faces, colour, box_name))
     centre = [c / mass for c in centre]
     # Nothing is off the centre line by design; keep it exactly there.
     centre[0] = 0.0

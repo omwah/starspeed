@@ -412,7 +412,7 @@
     "skiff": {
       "model": "models/skiff.glb",
       "about": "Sesh raider: a slim canoe with an upswept prow under two raked sails spread in a V, a float on arched outriggers each side, and streamers of kelp astern",
-      "triangles": 794,
+      "triangles": 1082,
       "size": [
         12.2549,
         12.7096,
