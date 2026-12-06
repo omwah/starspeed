@@ -22,6 +22,7 @@
 #include "games/common/screens/picture_slice.h"
 #include "games/common/session.h"
 #include "games/common/supply/original_engine_room.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -1053,6 +1054,24 @@ TEST(engine_room_layout, a_pack_whose_record_is_wrong_or_names_what_it_lacks_sto
     no_font["font"]["name"] = "small";
     pack_files fontless(room_files(no_font.dump()));
     EXPECT_FALSE(games::pack::read_pack_content(fontless.files));
+}
+
+TEST(engine_room_layout, a_pack_whose_keepsake_is_not_an_item_of_the_game_stops) {
+    const auto original = games::trade::item_table::original();
+    auto known = plain_layout();
+    known.keepsakes.slots.push_back({original->at(0).id, {10, 10, 60, 30}, -1, "", "A", ""});
+    pack_files fine(room_files(to_json(known).dump()));
+    const auto accepted = games::pack::read_pack_content(fine.files);
+    EXPECT_TRUE(accepted) << (accepted ? "" : accepted.error().message);
+    auto unknown = plain_layout();
+    unknown.keepsakes.slots.push_back({"no_such_item", {10, 10, 60, 30}, -1, "", "A", ""});
+    pack_files wrong(room_files(to_json(unknown).dump()));
+    const auto refused = games::pack::read_pack_content(wrong.files);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find(
+                  "layouts/engine_room.json: keepsakes.slots[0]: \"no_such_item\" is not an item"),
+              std::string::npos)
+        << refused.error().message;
 }
 
 TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {

@@ -324,6 +324,21 @@ TEST(hit_effects, a_blow_on_the_cabin_marks_the_window_and_the_marks_fade_away) 
     EXPECT_EQ(find(f.picture(), win, soot, crack).count, 0) << "gone";
 }
 
+TEST(hit_effects, a_blow_of_any_size_makes_no_more_marks_than_the_window_holds) {
+    // (A pack may set the damage a mark stands for to 1: a huge blow is then a huge count of
+    // marks, of which the window keeps the last few; the count is held to what it keeps.)
+    auto effects = std::make_shared<fight_effects>(*test_effects());
+    effects->viewport.damage_per_mark = 1;
+    screens::hit_effects fx;
+    fx.set_effects(effects);
+    strike blow;
+    blow.what = strike::result::hull, blow.ours = true, blow.victim = 0;
+    blow.damage = 1 << 30;
+    blow.box = effects->viewport.cabin_box;
+    EXPECT_EQ(fx.mark_window(blow), 1 << 30);
+    EXPECT_EQ(static_cast<int>(fx.marks().size()), effects->viewport.most_marks);
+}
+
 TEST(hit_effects, a_blow_on_the_right_marks_the_right_of_the_window) {
     const auto where = [](int x) {
         flown f;

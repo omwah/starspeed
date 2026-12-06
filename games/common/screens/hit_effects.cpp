@@ -132,7 +132,7 @@ int hit_effects::mark_window(const combat::strike& blow) {
         if (frames > flash_left_)
             flash_left_ = flash_total_ = frames;
     }
-    const int pieces = std::max(1, counted / v.damage_per_mark);
+    const int pieces = std::clamp(counted / v.damage_per_mark, 1, std::max(1, v.most_marks));
     for (int k = 0; k < pieces; ++k) {
         mark m;
         m.seed = scatter(++made_, static_cast<unsigned>(counted));

@@ -748,6 +748,8 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
     if ((made.hit_shake > 0 || made.hit_nudge > 0) && made.hit_effects == 0)
         throw std::runtime_error("\"hit_shake\" and \"hit_nudge\" need \"hit_effects\" 1");
+    if (made.hit_shake > 0 && made.shake_frames == 0)
+        throw std::runtime_error("\"hit_shake\" needs \"shake_frames\" above 0");
     if (made.blast_impulse > 0 && made.blast_radius <= 0)
         throw std::runtime_error("\"blast_impulse\" needs a \"blast_radius\" above 0");
     if (made.recoil_fraction > 0 && made.bolt_mass <= 0 && made.missile_mass <= 0)

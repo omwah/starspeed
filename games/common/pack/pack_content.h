@@ -64,10 +64,12 @@ core::result<std::unique_ptr<supply::content_source>>
 read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
 /// The same for a game whose list of items is `items`: the files that name items (a ship's
 /// starting goods) are read by their ids. Given only how many items there are, the list is known
-/// only if it is the original games'.
+/// only if it is the original games'. `launch_kinds` is how many kinds of craft the game launches
+/// (0: not known, the most a game can have): the cockpit's `crafts` name no other.
 core::result<std::unique_ptr<supply::content_source>>
 read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items,
-                  std::shared_ptr<const combat::ship_layout> ship = nullptr);
+                  std::shared_ptr<const combat::ship_layout> ship = nullptr,
+                  std::size_t launch_kinds = 0);
 
 /// The content of the pack in `files` with none of the words or layout records read yet: what is
 /// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is

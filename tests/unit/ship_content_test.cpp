@@ -660,6 +660,22 @@ TEST(cockpit_bars, a_pack_refuses_a_bar_that_reads_an_item_the_game_does_not_hav
               "layouts/cockpit.json: bars[0]: \"gold\" is not an item of the game");
 }
 
+TEST(cockpit_crafts, a_pack_refuses_a_place_for_a_kind_of_craft_the_game_does_not_launch) {
+    const std::string layout = R"({"crafts": [{"craft": 2}]})";
+    const auto read = [&](std::size_t kinds) {
+        vfs::vfs files;
+        files.mount("pack", pack_source({{"layouts/cockpit.json", layout}}));
+        return games::pack::read_pack_content(files, small_items(), nullptr, kinds);
+    };
+    EXPECT_TRUE(read(3)) << "the third kind of three";
+    EXPECT_TRUE(read(0)) << "a game whose kinds are not known has at most the most there are";
+    const auto unknown = read(2);
+    ASSERT_FALSE(unknown);
+    EXPECT_EQ(unknown.error().message,
+              "layouts/cockpit.json: crafts[0]: \"craft\" 2 is not one of the game's 2 kinds of "
+              "craft");
+}
+
 TEST(viewer_list, gives_each_place_its_ships_with_their_words) {
     const auto read = supply::read_viewer_json(
         R"({"pitch": 2400, "ships": [

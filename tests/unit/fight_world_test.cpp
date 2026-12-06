@@ -223,6 +223,8 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "hit_effects": 2})", "hit_effects"},
         {R"({"world": "wide", "hit_shake": 80})", "hit_effects"},
         {R"({"world": "wide", "hit_nudge": 5})", "hit_effects"},
+        {R"({"world": "wide", "hit_effects": 1, "hit_shake": 80, "shake_frames": 0})",
+         "shake_frames"},
         {R"({"world": "wide", "hit_effects": 1, "hit_nudge": 100001})", "hit_nudge"},
         {R"({"world": "narrow", "hit_effects": 1})", "wide"},
         {R"({"world": "narrow", "recall_frames": 100})", "wide"},

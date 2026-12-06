@@ -4,6 +4,7 @@
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
+#include "games/common/combat/fight_shape.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/window_layout_json.h"
 #include "games/common/screens/cockpit_layout_json.h"
@@ -216,8 +217,10 @@ public:
     }
     /// A pack whose game has the list of items `table`.
     pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> table,
-                 std::shared_ptr<const combat::ship_layout> ship = nullptr)
-        : files_(files), items_(table->size()), table_(std::move(table)), ship_(std::move(ship)) {}
+                 std::shared_ptr<const combat::ship_layout> ship = nullptr,
+                 std::size_t launch_kinds = 0)
+        : files_(files), items_(table->size()), table_(std::move(table)), ship_(std::move(ship)),
+          launch_kinds_(launch_kinds) {}
 
     /// Reads the words of the game the pack changes.
     core::result<void> read_words() {
@@ -341,6 +344,17 @@ public:
                                                            "]: \"" + id +
                                                            "\" is not an item of the game");
         }
+        // (A craft's place is for a kind of craft the game launches.)
+        const std::size_t kinds =
+            launch_kinds_ != 0 ? launch_kinds_
+                               : static_cast<std::size_t>(combat::fight_shape::most_launch_types);
+        for (std::size_t i = 0; i < read->crafts.size(); ++i)
+            if (static_cast<std::size_t>(read->crafts[i].craft) >= kinds)
+                return core::fail(core::errc::invalid,
+                                  path + ": crafts[" + std::to_string(i) + "]: \"craft\" " +
+                                      std::to_string(read->crafts[i].craft) +
+                                      " is not one of the game's " + std::to_string(kinds) +
+                                      " kinds of craft");
         // (And so is a compass's item.)
         for (int i = 0; i < read->dial_count; ++i) {
             const std::string id(read->dials[static_cast<std::size_t>(i)].item_id());
@@ -379,6 +393,13 @@ public:
         if (!files_.exists("fonts/" + layout->text_font.name + ".json"))
             return std::unexpected(bad(path, "there is no font '" + layout->text_font.name +
                                                  "' (fonts/" + layout->text_font.name + ".json)"));
+        // (A keepsake is an item of the game's list, where that is known.)
+        if (table_)
+            for (std::size_t i = 0; i < layout->keepsakes.slots.size(); ++i)
+                if (table_->find(layout->keepsakes.slots[i].item) < 0)
+                    return std::unexpected(bad(path, "keepsakes.slots[" + std::to_string(i) +
+                                                         "]: \"" + layout->keepsakes.slots[i].item +
+                                                         "\" is not an item of the game"));
         room_ = supply::engine_room_content{std::move(*layout)};
         // (What the room is made from must load as well as be there: a picture that does not
         // decode, a backdrop without colours or a font index past the font's end stop the pack.)
@@ -740,6 +761,7 @@ private:
                         ///< and a name for each)
     std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known
     std::shared_ptr<const combat::ship_layout> ship_; ///< its ship, if it has one of its own shape
+    std::size_t launch_kinds_ = 0; ///< how many kinds of craft it launches (0: not known)
 };
 
 /// Reads what `content` is made of: the words, then each screen's layout record by its file's name.
@@ -775,8 +797,9 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
 
 core::result<std::unique_ptr<supply::content_source>>
 read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table> items,
-                  std::shared_ptr<const combat::ship_layout> ship) {
-    return read_all(std::make_unique<pack_content>(files, std::move(items), std::move(ship)));
+                  std::shared_ptr<const combat::ship_layout> ship, std::size_t launch_kinds) {
+    return read_all(
+        std::make_unique<pack_content>(files, std::move(items), std::move(ship), launch_kinds));
 }
 
 } // namespace starspeed::games::pack

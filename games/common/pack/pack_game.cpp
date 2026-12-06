@@ -496,7 +496,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(systems.error());
     if (auto descriptions = read_pack_descriptions(files, from.data); !descriptions)
         return std::unexpected(descriptions.error());
-    auto content = read_pack_content(files, from.data.items, from.data.ship_layout);
+    auto content = read_pack_content(files, from.data.items, from.data.ship_layout,
+                                     from.data.fight_shape.launch_types.size());
     if (!content)
         return std::unexpected(content.error());
     if (const auto& page = (*content)->trading().page)
