@@ -415,7 +415,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "4c00fe41b269998cadb46a764baec9262fe8b90e9855af170e95673fb954d731"
+sha256 = "90f64bb18db31487c84d71cc308c924af5bd2f58a548a74e92e6d910de2083b3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1150,7 +1150,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build lowwater && blender --background --factory-startup --python tools/rooms.py -- system_lowwater tools/build && python3 tools/pictures.py tools/build . system_lowwater"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1657
-sha256 = "c51b27a1c407214c5b65211bb5c50e5d3854d53b26f32e69cf8ad8973e503432"
+sha256 = "b482ccc3ee9413ddc47468654b00cf8e61bc332a4cff37735ad9f42e59b8bb07"
 licence = "CC0-1.0"
 
 [[file]]
