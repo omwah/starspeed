@@ -228,7 +228,7 @@ struct play {
     }
 
     /// Scans the system the tug is at as a player does: a probe brings the page, leaving it goes
-    /// back to the cockpit, and a second probe reads the deposits and brings the page again (left
+    /// back to the cockpit, and a second probe brings the page again (left
     /// on top).
     ::testing::AssertionResult scan_here() {
         // (As in a flight, no one is in a mood to refuse: the feud's refusal has a test of its

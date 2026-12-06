@@ -348,17 +348,16 @@ TEST(long_ebb_flow, an_arrival_is_the_cockpit_at_the_system_and_the_page_comes_o
     ASSERT_TRUE(game.probe());
     ASSERT_NE(page_of(game), nullptr);
     EXPECT_EQ(page_of(game)->chosen_line(), 0) << "the page opens on the talk line";
-    EXPECT_EQ(game.info(margin).trailer[2], 0)
-        << "a first probe reads the owner and the name, not the deposits";
-    keep(game.walk->picture(), "probe_page_before_scan");
+    EXPECT_NE(game.info(margin).trailer[2], 0)
+        << "one probe reads the deposits as well as who is there";
+    keep(game.walk->picture(), "probe_page_after_scan");
     // Leaving the page is back to the cockpit.
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     EXPECT_EQ(game.walk->screen_name(), "cockpit");
-    // A second probe scans: the deposits are read.
+    // A second probe brings the page again and changes nothing.
     ASSERT_TRUE(game.probe());
-    EXPECT_NE(game.info(margin).trailer[2], 0) << "a second probe scans the sector";
-    keep(game.walk->picture(), "probe_page_after_scan");
+    EXPECT_NE(game.info(margin).trailer[2], 0);
 }
 
 TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is_saved) {
@@ -371,6 +370,7 @@ TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is
     ASSERT_GE(game.var("species.3.standing"), 14);
     ASSERT_TRUE(game.fly_to(anvil));
     ASSERT_TRUE(game.probe());
+    EXPECT_EQ(game.info(anvil).trailer[2], 0) << "the first probe is refused the scan";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_TRUE(game.probe()) << "the page is brought up again";

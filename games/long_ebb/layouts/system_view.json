@@ -63,6 +63,7 @@
  },
  "hide_unvisited": true,
  "hide_unscanned": true,
+ "scan_probes": 1,
  "leave_by_flow": true,
  "menu_without": [
   "trade",

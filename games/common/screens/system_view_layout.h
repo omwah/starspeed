@@ -94,6 +94,9 @@ struct system_view_layout {
     /// Whether the page hides a system's deposits (and closes its mining) until the system has been
     /// scanned (its third trailer byte is set), saying so where the deposits would be.
     bool hide_unscanned = false;
+    /// How many probes a scan takes where the page hides what is not scanned: 2 (the default) has
+    /// the first read who is there and the second the deposits, 1 has the first read both.
+    int scan_probes = 2;
     /// Whether leaving the page, and the end of a conversation opened from it, take its place with
     /// the screen the game's flow names for flying (the page was brought up over nothing to go back
     /// to).

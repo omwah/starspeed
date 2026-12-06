@@ -713,7 +713,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 21u);
+    EXPECT_EQ(top.size(), 22u);
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())
@@ -734,7 +734,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     for (const auto& [key, value] : top.items()) {
         if (key == "space" || key == "shape" || key == "picture" || key == "description" ||
             key == "font" || key == "menu_without" || key == "hide_unvisited" ||
-            key == "hide_unscanned" || key == "leave_by_flow")
+            key == "hide_unscanned" || key == "scan_probes" || key == "leave_by_flow")
             continue; // (the last three have their own test: their keys are needed)
         const auto& props = value.contains("properties")
                                 ? value.at("properties")
@@ -1080,6 +1080,23 @@ TEST(system_view_layout, reads_hiding_a_place_not_visited_and_the_lines_left_out
     for (const char* bad : {R"({"hide_unvisited": 1})", R"({"menu_without": "ship"})",
                             R"({"menu_without": ["leave"]})",
                             R"({"menu_without": ["ship", "ship"]})", R"({"menu_without": [3]})"}) {
+        const auto r = read(bad);
+        ASSERT_FALSE(r) << bad;
+        EXPECT_NE(r.error().message.find("layouts/system_view.json"), std::string::npos)
+            << r.error().message;
+    }
+}
+
+TEST(system_view_layout, reads_how_many_probes_a_scan_takes) {
+    EXPECT_EQ(screens::original_system_view_layout().scan_probes, 2);
+    const auto one = read(R"({"hide_unscanned": true, "scan_probes": 1})");
+    ASSERT_TRUE(one) << one.error().message;
+    EXPECT_EQ(one->scan_probes, 1);
+    const auto two = read(R"({"scan_probes": 2})");
+    ASSERT_TRUE(two) << two.error().message;
+    EXPECT_EQ(two->scan_probes, 2);
+    for (const char* bad : {R"({"scan_probes": 0})", R"({"scan_probes": 3})",
+                            R"({"scan_probes": "1"})", R"({"scan_probes": 1.5})"}) {
         const auto r = read(bad);
         ASSERT_FALSE(r) << bad;
         EXPECT_NE(r.error().message.find("layouts/system_view.json"), std::string::npos)

@@ -184,15 +184,10 @@ TEST(long_ebb_playtest, a_place_not_yet_visited_shows_only_where_it_lies_and_has
     game.walk->run_ticks(2);
     const auto& known = game.walk->picture();
     EXPECT_GE(owner_of(known), 200) << "the owner and kind are shown once the tug has been";
-    EXPECT_EQ(game.info(1).trailer[2], 0) << "the deposits wait for a scan";
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    game.walk->run_ticks(10);
-    ASSERT_TRUE(game.probe());
-    EXPECT_NE(game.info(1).trailer[2], 0) << "a second probe scans";
-    game.walk->run_ticks(2);
+    EXPECT_NE(game.info(1).trailer[2], 0) << "one probe scans";
     const auto& scanned = game.walk->picture();
     keep(scanned, "system_after_travel");
-    EXPECT_GE(deposits_of(scanned), 200) << "and the deposits after a second probe";
+    EXPECT_GE(deposits_of(scanned), 200) << "and the deposits are shown after one probe";
     EXPECT_EQ(page_of(game)->chosen_line(), 0) << "the page opens on the talk line";
     ASSERT_TRUE(press(*game.walk, "key:return"));
     EXPECT_NE(game.talk(), nullptr) << "the talk opens from the page of a place that was visited";

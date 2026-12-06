@@ -600,8 +600,9 @@ private:
     std::unique_ptr<ui::screen> probe_page_of(entt::entity system);
     /// Whether the game's flow gives a page for the probe at this system.
     bool flow_answers_probe(entt::entity system);
-    /// Makes the scan a second probe makes at a system whose page hides what is not scanned: reads
-    /// its deposits unless its people refuse (`scan_refused_` says so for the page being made).
+    /// Makes the scan the probe makes (the second, where the layout's `scan_probes` is 2) at a
+    /// system whose page hides what is not scanned: reads its deposits unless its people refuse
+    /// (`scan_refused_` says so for the page being made).
     void scan_system(entt::entity system);
     /// The system's people will not have it scanned: their attack rule on a standing is met now.
     bool scan_refused_by(int species);

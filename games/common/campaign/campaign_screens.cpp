@@ -827,8 +827,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 (info.species != no_species && info.trailer[3] == 0))
                 return nullptr; // (nothing answers at the ship's own home)
             // (Where a game hides what is not scanned, a probe in a hostile phase, which the flow
-            // does not answer, follows the same two-probe rule as any other: the first reads who is
-            // there, the second the deposits.)
+            // does not answer, follows the same scan rule as any other: the layout's `scan_probes`
+            // say how many probes it takes.)
             if (content_ && content_->system_view().hide_unscanned)
                 scan_system(system);
             else

@@ -811,8 +811,9 @@ void campaign::scan_system(entt::entity system) {
     auto& info = world_.get<star_system_info>(system);
     auto& fields = world_.get_or_emplace<system_fields>(system).values;
     if (fields["probed"] == 0) {
-        fields["probed"] = 1; // (the first probe reads who is there and where, no more)
-        return;
+        fields["probed"] = 1; // (the first probe reads who is there and where)
+        if (content_->system_view().scan_probes > 1)
+            return; // (a game whose scan takes two probes reads no more)
     }
     if (info.trailer[2] != 0)
         return;
