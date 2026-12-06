@@ -262,6 +262,10 @@ public:
     /// next arrival.
     bool fleet_beaten_at(entt::entity system) const;
     void set_fleet_beaten_at(entt::entity system);
+    /// The ship moves on from the system it is at (a drive, a pod landing, a talk that carries it
+    /// off): in a game with `fleets_stay_gone` the visit is over and the fleet there may meet it
+    /// again.
+    void end_the_visit();
     /// What a fight won against `species` at `level` does to the species: it is counted, and the cluster's species take
     /// stock of it.
     void take_stock_after_fight(int species, int level);

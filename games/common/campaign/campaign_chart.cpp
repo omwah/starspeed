@@ -1208,6 +1208,7 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
     travelling().space_position() = journey.at.whole;
     for (const auto p : world_.view<player_tag, location>())
         world_.get<location>(p).system = entt::null;
+    end_the_visit();
     auto held = flown_meeting(species, level);
     if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get())) {
         screens::combat_screen::meeting_state state;
@@ -1250,6 +1251,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             cargo.fuel = 0;
             travelling().journey().active = false;
             world_.get<location>(player).system = entt::null;
+            end_the_visit();
             // (Adrift: the cockpit, in open space, where the escape pod is.)
             auto adrift = make_cockpit(entt::null);
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(adrift.get()))
@@ -1262,8 +1264,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             travelling().journey().active = false;
             travelling().space_position() = destination;
             world_.get<location>(player).system = travelling().journey().to;
-            if (data().rules.fleets_stay_gone)
-                set_fleet_beaten_at(entt::null); // (a new arrival meets its fleet afresh)
+            end_the_visit(); // (a new arrival meets its fleet afresh)
             {
                 auto seen = view();
                 world_event_service().arrived(seen, travelling().journey().to);
@@ -1316,6 +1317,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         travelling().journey().at = journey_step(travelling().journey().at, destination, stages, k);
         travelling().space_position() = travelling().journey().at.whole;
         world_.get<location>(player).system = entt::null;
+        end_the_visit();
 
         encounter_world w;
         w.cluster = current_cluster_;

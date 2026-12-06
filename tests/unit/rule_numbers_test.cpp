@@ -289,6 +289,39 @@ TEST(rule_numbers, a_base_beaten_fills_the_games_tank) {
     EXPECT_EQ(g.game->world().get<trade::ship_cargo>(player).fuel, 360);
 }
 
+TEST(rule_numbers, a_beaten_fleet_is_gone_for_the_visit_only_and_a_fight_in_open_space_keeps_it) {
+    numbered_game g(R"({"tank": 360})");
+    g.data.rules.fleets_stay_gone = true;
+    g.game->use_game_data(g.data);
+    ASSERT_TRUE(g.game->begin_new_game(1));
+    const auto player = g.game->world().view<games::player_tag>().front();
+    const auto home = g.game->world().get<games::location>(player).system;
+    ASSERT_TRUE(g.game->world().valid(home));
+    EXPECT_FALSE(g.game->fleet_beaten_at(home));
+    g.game->win_fight(home, 2, 2);
+    EXPECT_TRUE(g.game->fleet_beaten_at(home));
+    // A fight won in open space (no system) beats no fleet and does not give this one back.
+    g.game->win_fight(entt::null, 2, 2);
+    EXPECT_TRUE(g.game->fleet_beaten_at(home)) << "the visit goes on";
+    // A pod landing at the home is a new arrival: the fleet may meet the ship again.
+    ASSERT_TRUE(g.game->bring_pod_home());
+    EXPECT_FALSE(g.game->fleet_beaten_at(home));
+    // (Beaten again, and a visit ended by a move that carries the ship off clears it.)
+    g.game->win_fight(home, 2, 2);
+    ASSERT_TRUE(g.game->fleet_beaten_at(home));
+    g.game->end_the_visit();
+    EXPECT_FALSE(g.game->fleet_beaten_at(home));
+    // A game without the rule keeps no such mark at all.
+    numbered_game plain(R"({"tank": 360})");
+    ASSERT_TRUE(plain.game->begin_new_game(1));
+    const auto there =
+        plain.game->world()
+            .get<games::location>(plain.game->world().view<games::player_tag>().front())
+            .system;
+    plain.game->win_fight(there, 2, 2);
+    EXPECT_FALSE(plain.game->fleet_beaten_at(there));
+}
+
 TEST(rule_numbers, the_gauge_shows_the_games_tank_in_proportion) {
     numbered_game g(R"({"tank": 250})");
     ASSERT_TRUE(g.game->begin_new_game(1));

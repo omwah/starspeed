@@ -106,6 +106,7 @@ bool campaign::bring_pod_home() {
         goods.goods.components = trading().starting_goods().components;
     }
     world_.get<location>(player).system = home;
+    end_the_visit();
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] += trip.days - static_cast<std::int16_t>(vars["time.since_home"]);
     vars["time.since_home"] = 0;
@@ -180,6 +181,7 @@ void campaign::apply_event(const std::string& spec) {
             break;
         for (const auto p : world_.view<player_tag, location>())
             world_.get<location>(p).system = order[static_cast<std::size_t>(put.system)].second;
+        end_the_visit();
         travelling().ship_adrift() = true;
         travelling().space_position() = put.at;
         talks_part().teleported = true;

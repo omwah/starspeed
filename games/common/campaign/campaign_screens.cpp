@@ -961,7 +961,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
 // and, except for a species that takes no system, takes the system; then the species take stock,
 // and in a game with arrival events the system sees them again.
 void campaign::win_fight(entt::entity system, int species, int level, bool opening) {
-    if (data().rules.fleets_stay_gone && !opening)
+    // (A fight in open space, at the end of a leg, beats no system's fleet and leaves the mark of
+    // the visit as it is.)
+    if (data().rules.fleets_stay_gone && !opening && system != entt::null)
         set_fleet_beaten_at(system);
     const bool base = level < 2;
     if (base && system != entt::null)
@@ -991,6 +993,11 @@ bool campaign::fleet_beaten_at(entt::entity system) const {
         if (world_.get<variables>(e).get(beaten_variable) == index)
             return true;
     return false;
+}
+
+void campaign::end_the_visit() {
+    if (data().rules.fleets_stay_gone)
+        set_fleet_beaten_at(entt::null);
 }
 
 void campaign::set_fleet_beaten_at(entt::entity system) {
