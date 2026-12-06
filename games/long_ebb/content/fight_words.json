@@ -24,6 +24,7 @@
   "hold_off": "Spin hold off.",
   "assist_on": "Flight assist on.",
   "assist_off": "Flight assist off. Coasting.",
+  "leash": "Craft out of range: recalling to the tug.",
   "hails": {
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press P to hail them.",

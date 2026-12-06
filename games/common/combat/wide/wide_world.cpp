@@ -1763,8 +1763,14 @@ void wide_world::come_home(int index) {
     auto& self = bodies[static_cast<std::size_t>(index)];
     const int too_far = env_.numbers.come_home_distance;
     const auto d = offset(0, index);
-    if (std::abs(d[0]) < too_far && std::abs(d[1]) < too_far && std::abs(d[2]) < too_far)
+    if (std::abs(d[0]) < too_far && std::abs(d[1]) < too_far && std::abs(d[2]) < too_far) {
+        self.leash_told = 0;
         return;
+    }
+    if (numbers_.leash_banner != 0 && index == viewpoint && self.leash_told == 0) {
+        self.leash_told = 1;
+        emit(event::kind::leash, index);
+    }
     const auto a = aim_at(index, 0);
     self.want_yaw = a.yaw_error;
     self.want_pitch = a.pitch_error;
@@ -2271,6 +2277,8 @@ std::uint64_t wide_world::hash() const {
         add(h, o.last_bump.strength), add(h, o.last_bump.other), add(h, o.last_bump.frames);
         add(h, o.category), add(h, o.owner), add(h, o.flag_36), add(h, o.mode), add(h, o.light);
         add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
+        if (o.leash_told != 0) // (only a craft the player was told of, so other fights hash as they did)
+            add(h, o.leash_told);
         if (o.eject !=
             0) // (only a craft being pushed out is told apart, so other fights hash as they did)
             add(h, o.eject);

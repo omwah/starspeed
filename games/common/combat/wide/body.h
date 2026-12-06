@@ -78,6 +78,8 @@ struct body {
     std::uint8_t flag_36 = 0, mode = 0, light = 0, flash = 0, weapons = 0, kind = 0;
     std::int8_t launch_type = -1; ///< for a craft the player launched: which kind
     std::int32_t grace = 0;       ///< frames in which a craft just launched passes through its ship
+    /// 1 once the player has been told that the craft strayed out of range (until it comes back).
+    std::uint8_t leash_told = 0;
     /// Frames still to go in which a craft pushed out of its bay has its drive off and its
     /// steering locked (it is held at speed 0 and its drift is left alone); 0 for everything else.
     std::int32_t eject = 0;

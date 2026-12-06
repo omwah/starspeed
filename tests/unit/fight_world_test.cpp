@@ -203,6 +203,8 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "gravity_reach": 8388608})", "gravity_reach"},
         {R"({"world": "wide", "gravity_between": 2})", "gravity_between"},
         {R"({"world": "wide", "gravity_through_thrust": 2})", "gravity_through_thrust"},
+        {R"({"world": "wide", "leash_banner": 2})", "leash_banner"},
+        {R"({"world": "narrow", "leash_banner": 1})", "wide"},
         {R"({"world": "narrow", "gravity_constant": 4})", "wide"},
         {R"({"world": "narrow", "bolt_mass": 4})", "wide"},
         {R"({"spin_about_centre": 1})", "world"},
@@ -246,14 +248,14 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "scenery_bodies": 0, "gyro_terms": 0, "contact_points": 0, "part_mass": 0, "bolt_mass": 0,
             "missile_mass": 0, "recoil_fraction": 0, "blast_impulse": 0, "blast_radius": 0, "damage_by_energy": 0,
             "gravity_constant": 0, "gravity_feel": 3, "gravity_reach": 0, "gravity_between": 0,
-            "gravity_through_thrust": 0})";
+            "gravity_through_thrust": 0, "leash_banner": 0})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1ull << 56) - 1); // (56 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, (1ull << 57) - 1); // (57 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

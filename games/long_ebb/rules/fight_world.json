@@ -46,5 +46,6 @@
  "recoil_fraction": 1000,
  "blast_impulse": 3000,
  "blast_radius": 3000,
- "gravity_constant": 2
+ "gravity_constant": 2,
+ "leash_banner": 1
 }

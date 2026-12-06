@@ -803,6 +803,11 @@ void combat_screen::frame() {
         case combat::event::kind::view_lost:
             leave_missile();
             break;
+        case combat::event::kind::leash:
+            // The craft flown has strayed out of range and is being turned back to the ship.
+            banner_ = !assets_.leash.empty() ? assets_.leash : "Craft out of range: recalling to the tug.";
+            banner_clock_ = 3 * 15;
+            break;
         case combat::event::kind::missile_struck:
             // The missile hit something: a white-out over the view, a shake, and back to the ship.
             flash_object_ = sim_->status().last_struck;

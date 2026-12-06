@@ -243,6 +243,12 @@ struct fight_world {
     /// body whose engines cancel its drift feels almost no pull.
     int gravity_through_thrust = 0;
 
+    // The leash of a flown craft (off by default).
+    /// 1: the console says so (an event, `leash`) when the craft the player flies first strays
+    /// farther than `come_home_distance` from the ship on any axis and the leash takes its
+    /// steering, and again only after the craft has come back inside. 0: the leash is silent.
+    int leash_banner = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

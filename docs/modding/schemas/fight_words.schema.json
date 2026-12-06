@@ -92,6 +92,22 @@
     "assist_off": {
       "type": "string"
     },
+    "leash": {
+      "description": "The console line when the craft flown strays out of range and the ship's leash turns it back (wide fights with `leash_banner`). English if absent.",
+      "type": "string"
+    },
+    "recall_on": {
+      "description": "The console line when the recall key sends the craft flown back into its bay (wide fights with `recall_frames`). English if absent.",
+      "type": "string"
+    },
+    "recall_off": {
+      "description": "The console line when the recall key is pressed again and the craft is given back to the pilot. English if absent.",
+      "type": "string"
+    },
+    "recall_failed": {
+      "description": "The console line when a recall runs out of time and the craft is given back to the pilot. English if absent.",
+      "type": "string"
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

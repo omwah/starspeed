@@ -42,9 +42,11 @@ struct event {
         probe_ready,    ///< the probe has flown its time and is gone (value: its object)
         halted,         ///< the throttle is brought to nothing
         bumped,         ///< what is being flown ran into something (the screen shakes)
-        impact ///< a blow on what is being flown, in the wide world: the value is the strength in
-               ///< bits 0-7 (0 to 255), bit 8 when the two slid along each other and bit 9 when it
-               ///< cost something
+        impact, ///< a blow on what is being flown, in the wide world: the value is the strength in
+                ///< bits 0-7 (0 to 255), bit 8 when the two slid along each other and bit 9 when it
+                ///< cost something
+        leash   ///< the craft being flown has strayed out of range and is being turned toward the ship
+                ///< (wide world, with `leash_banner`; the value is its object)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };

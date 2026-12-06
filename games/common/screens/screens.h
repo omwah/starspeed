@@ -874,6 +874,8 @@ public:
         std::string hold_on, hold_off;
         /// What the flight assist key says (empty: "Flight assist on" and "Flight assist off").
         std::string assist_on, assist_off;
+        /// What the craft leash and the recall key say (empty: English).
+        std::string leash, recall_on, recall_off, recall_failed;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {

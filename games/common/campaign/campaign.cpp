@@ -429,6 +429,10 @@ void campaign::load_ship_assets() {
     hold_off_text_ = fight.hold_off;
     assist_on_text_ = fight.assist_on;
     assist_off_text_ = fight.assist_off;
+    leash_text_ = fight.leash;
+    recall_on_text_ = fight.recall_on;
+    recall_off_text_ = fight.recall_off;
+    recall_failed_text_ = fight.recall_failed;
     const auto& screen_words = content_->screens();
     menu_words_ = screen_words.menus.cockpit;
     word_pages_ = screen_words.menus.pages;
