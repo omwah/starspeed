@@ -28,7 +28,9 @@ flight_orders original_orders(const input::input_state& in) {
     o.save_game = alt && in.pressed("flight.guided_missile");
     o.load_game = alt && in.pressed("flight.load");
     o.status_page = in.pressed("flight.status");
-    o.engine_room = in.pressed("flight.engine_room");
+    // (With the Alt held the Tab belongs to the window system; the original's E is taken as it
+    // was.)
+    o.engine_room = in.pressed("flight.engine_room") && !(alt && in.code_pressed("key:tab"));
     o.probe = in.pressed("flight.probe");
     o.navigate = in.pressed("flight.navigate");
     const bool drive_key =

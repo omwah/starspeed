@@ -209,6 +209,9 @@ TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
         controls::thruster_latch a;
         tab.key("key:tab");
         EXPECT_TRUE(tab.orders().engine_room);
+        bench alt_tab(actions);
+        alt_tab.key("key:left_alt"), alt_tab.key("key:tab");
+        EXPECT_FALSE(alt_tab.orders().engine_room) << "Alt with Tab is the window system's";
         e.key("key:e");
         a.note(e.in);
         EXPECT_FALSE(e.orders().engine_room);
