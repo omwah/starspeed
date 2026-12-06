@@ -2747,8 +2747,9 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
     if (!hit_effects_shown() || !sim_->wide())
         return;
     const auto& wide = *sim_->wide();
-    const auto at = wide.world_ref().eye_at(eye);
-    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.projection(eye), window);
+    // (Looking out of a window, the ships are drawn from its place and way, and so is the flash.)
+    const auto at = wide.world_ref().view_eye_at(eye);
+    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window);
     // The window's own marks are on the ship's window only.
     if (eye == 0)
         blow_view_.draw_window(r, window);

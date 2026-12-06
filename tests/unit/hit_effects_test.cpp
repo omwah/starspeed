@@ -84,6 +84,7 @@ struct options {
     bool world_keeps = true;
     int other_per_mille = 0;
     int hit_shake = 0;
+    int window_yaw = -1; ///< a window turned by this (16-bit units), when 0 or more
 };
 
 struct flown {
@@ -101,6 +102,10 @@ struct flown {
         layout = screens::original_cockpit_layout();
         layout.sky.stars = 0;
         layout.dust.count = 0;
+        if (o.window_yaw >= 0) {
+            layout.window_count = 1;
+            layout.windows[0].yaw = o.window_yaw;
+        }
         auto a = test::cockpit_assets(layout);
         a.species = std::make_shared<sentry>();
         a.approach = true;
@@ -124,6 +129,12 @@ struct flown {
             screen->draw(*ctx);
             input->end_tick();
         }
+    }
+    void key(const char* code, bool down) {
+        input::input_event e;
+        e.code = code;
+        e.pressed = down;
+        input->handle(e);
     }
     /// Runs until one more frame of the fight has been run.
     void one_frame() {
@@ -203,6 +214,32 @@ TEST(hit_effects, each_weapon_makes_its_own_flash_at_the_ship_it_struck) {
                 EXPECT_EQ(find(pic, win, dealt_hull + other, dealt_hull + other).count, 0)
                     << w << " " << other;
     }
+}
+
+TEST(hit_effects, a_flash_is_drawn_from_the_window_the_view_looks_out_of) {
+    constexpr int turned = 0x0400; // about six degrees
+    const auto flash_x = [&](int yaw) {
+        options o;
+        o.window_yaw = yaw;
+        flown f(o);
+        if (yaw >= 0) {
+            f.bindings.set("flight.window_next", {"key:v"});
+            f.key("key:v", true);
+            f.frames(1);
+            f.key("key:v", false);
+        }
+        f.frames(3);
+        f.blow(strike::weapon::bolt, strike::result::hull, ship_body, false);
+        f.one_frame();
+        const auto& win = f.layout.window;
+        const auto m = find(f.picture(), win, dealt_hull, dealt_hull + fight_effects::weapons);
+        EXPECT_GT(m.count, 40);
+        return m.mean_x;
+    };
+    // The ship stands dead ahead of the eye; from a window turned aside it is off to one side, and
+    // the flash is where the ship is drawn.
+    const int ahead = flash_x(-1);
+    EXPECT_GT(std::abs(flash_x(turned) - ahead), 8);
 }
 
 TEST(hit_effects, a_blow_right_at_the_eye_does_not_fill_the_window) {
