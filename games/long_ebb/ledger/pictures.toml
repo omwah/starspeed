@@ -107,7 +107,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build slag && blender --background --factory-startup --python tools/rooms.py -- system_slag tools/build && python3 tools/pictures.py tools/build . system_slag"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1195
-sha256 = "2967b8f74d8952be6779e98216fa0d402b4bf4991d45022dca6b5b0f1186aef4"
+sha256 = "62e7b59d58c86f6bcfa6eab9b04ef61ecbbd978b0fc246a76940823b6ce58706"
 licence = "CC0-1.0"
 
 [[file]]
