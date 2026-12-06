@@ -31,6 +31,8 @@ A pack may say how it is shown, in a table of `game.toml`:
     width = 1920         # the reference picture, in pixels: 160 to 7680 (default 320)
     height = 1080        # 160 to 7680 (default 200)
     truecolour = true    # draw in true colour at that picture's size (default false)
+    soft_text = true     # blend the edges of the letters of a soft font (default true)
+    smooth = true        # the window filters the picture where it scales it (default false)
 
 Without `[display]` the window is the original games': a multiple of 320 by 200 (`--scale`, or Settings, Display,
 Window size), and the pack's screens are drawn a pixel to a unit as theirs are. With it:
@@ -52,6 +54,11 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   where the view and the target's display are (and under the sight, the radar and the displays). The models of a pack
   are coloured by the palette of its cockpit's picture, which the indexed models and the fleets without colours of their
   own use.
+- **`soft_text`** (default true) says whether a [soft font](drawing.md#fonts) is drawn with blended edges; false draws
+  its pixels whole, as a font that is not soft is.
+- **`smooth`** (default false) makes the window scale the picture with a linear filter instead of repeating its pixels.
+  Shown at half size (the default for a game that names its own picture size), each pixel of the window is then the
+  mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows.
 
@@ -252,7 +259,7 @@ two to a cell, with no cell for the plating.
 |---|---|---|
 | `content/fight_words.json`, `content/world_names.json`, `content/screen_words.json` | the game's words, in the forms [mods change them](README.md#changing-a-games-words) | [schemas](../schemas) |
 | `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`); a game with [its own systems](#systems-and-their-deposits) gives its deposits as a list and its `fields` | [cluster](../schemas/cluster.schema.json) |
-| `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
+| `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0; with `"soft": 1` it is instead how much ink, 0 to 16 (a colour picture's alpha scaled to that), which a truecolour game blends at the edges of the letters ([fonts](drawing.md#fonts)) (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |

@@ -16,7 +16,8 @@ The game is being built a screen at a time. Today it starts to its title, with t
 game opens the Warden's talk on the bridge of the Patient Hand, which ends in the tug's cockpit at Harbour (the
 chart is one key, N, from it), and the four peoples' talks are shown over their own
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
-true colour; the window shows it whole at any size.
+true colour; the window shows it whole at any size, filtered where it is scaled (`smooth` in `game.toml`), and the
+letters have shaded edges (the fonts are soft; `soft_text = false` in `game.toml` draws them whole again).
 
 The star chart (`layouts/chart.json`, `pictures/chart_table.png`) is a map of the Shoal on a navigator's table: the
 seven systems as stars in their holders' colours with their names, the course to the chosen one, and the fuel it
@@ -158,7 +159,8 @@ Everything in this directory that is not program code (words, numbers and tables
 music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
 `LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Nothing is downloaded,
 sampled or taken from elsewhere: every file is written by hand or made by a script of `tools/` from numbers in that
-script. `ASSETS.toml` lists each file with the script that made it (or `hand-written`), its SHA-256 and its licence.
+script (the letters are drawn from the game's own stroke lists, and their soft edges are computed from them: no
+typeface is used, so there is no font licence to record). `ASSETS.toml` lists each file with the script that made it (or `hand-written`), its SHA-256 and its licence.
 
 ## Rebuilding the files
 

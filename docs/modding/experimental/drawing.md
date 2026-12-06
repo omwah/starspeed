@@ -39,6 +39,14 @@ original games' fonts are. A finer font has every measure (`height`, `descender`
 in its own pixels; it is drawn that fine where the frame has as many pixels to a unit (coarser where it has fewer),
 and a text in it measures the units it reaches: a text 10 of its pixels wide in a font of `detail` 4 is 3 units.
 
+A font whose measures say `"soft": 1` is soft: each pixel of its atlas is how much of it is ink, 0 to 16 (a palette
+or grey picture's value; a colour picture's alpha, scaled), so a letter has a solid inside (16) and shaded edges. The
+truecolour renderer puts the whole pixels as it always has and lays each shaded pixel over what is shown there in the
+text's colour, to the share of ink; such a pixel then shows that colour and no longer follows the palette's changes
+(the whole pixels do). The font's bits are the pixels at least half ink, which every other routine draws; a text is
+measured and laid out the same either way, and a game's `soft_text = false` draws the bits in the truecolour renderer
+too. The indexed renderer, which cannot blend, draws the bits.
+
 ## Transitions
 
 A dissolve over the original's 320 x 200 picture keeps its order and pace exactly. Over any other number of pixels it

@@ -617,8 +617,18 @@ two records of cuts by `tools/layouts.py`.
 
 `tools/strokes/base.json` is the skeleton of the 95 printable letters, drawn for this game: each glyph an advance
 and strokes on a grid (baseline 0, small letters 4, capitals 6, tails -2). `tools/strokes/faces.json` says how each
-font draws it: size, pen, lean, rounding. `font.py` rasterises with no smoothing (a pixel is ink or not) into
-atlases of 16 cells across, with proportional `widths`.
+font draws it: size, pen, lean, rounding. `font.py` rasterises each pixel from a grid of 4 by 4 samples into
+atlases of 16 cells across, with proportional `widths`. An atlas pixel is how much of it is ink, 0 to 16 (the
+atlases are palette pictures that name entries 0 to 16 of the grey ramp, so they can be looked at), and the font
+records say `"soft": 1`: the game lays the shaded pixels over what is under them, so a letter has a solid inside
+and soft edges at any window size. The pixels of 8 and more are the letter as it was drawn before the edges were
+shaded, whole or nothing, and every width and measure is the same, so no label changes its fit (`check_fit.py` and
+`check_words.py` measure the bits; `font.Font` reads them that way, and the picture of the chart, which has its
+legend written into it, is made from them). `[display] soft_text = false` in `game.toml` draws the bits again,
+and `smooth = true` there makes the window filter the picture where it scales it (the default window is half the
+picture, and without a filter each pixel of the window would be one pixel of four, so thin strokes break). The
+letters come from the strokes of this game, not from any typeface, so there is no font licence to record: the
+atlases are CC0 as the rest of the directory is.
 
 | Font | Atlas | For | Detail | Line |
 |---|---|---|---|---|

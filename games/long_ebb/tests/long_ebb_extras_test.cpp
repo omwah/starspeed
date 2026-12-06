@@ -232,7 +232,7 @@ TEST(long_ebb_extras, a_viewer_left_alone_turns_by_itself_as_it_always_did) {
     front game("starspeed_long_ebb_extras_hand_none");
     ASSERT_TRUE(open_viewer(game));
     ASSERT_TRUE(game.walk->run_ticks(240));
-    EXPECT_EQ(fingerprint(game.walk->picture()), 11125037916649631410ull)
+    EXPECT_EQ(fingerprint(game.walk->picture()), 5710283062623219418ull)
         << "the picture of 240 ticks";
     EXPECT_EQ(viewer_of(game)->hand_yaw(), 0);
     EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
