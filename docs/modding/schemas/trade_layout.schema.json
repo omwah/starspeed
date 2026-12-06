@@ -92,7 +92,7 @@
         "button_face": {
           "description": "From a button's corner: its picture, its words, and their shadow from the words.",
           "type": "object", "additionalProperties": false, "required": ["picture", "words", "shadow"],
-          "properties": {"picture": {"$ref": "#/$defs/place"}, "words": {"$ref": "#/$defs/place"}, "shadow": {"$ref": "#/$defs/place"}}
+          "properties": {"picture": {"$ref": "#/$defs/place"}, "words": {"$ref": "#/$defs/place"}, "shadow": {"$ref": "#/$defs/place"}, "centre": {"description": "True to centre the words on the button's picture (then `words` is not used), as the Long Ebb does.", "type": "boolean"}}
         },
         "mark": {"description": "The box round the resting row: its corners from the row's corner.", "$ref": "#/$defs/corners"},
         "caption": {"description": "The name of the item the mark rests on.", "$ref": "#/$defs/centred"}
@@ -114,6 +114,7 @@
       "required": ["clear", "panel", "title", "species", "lines", "left_clear", "right_clear", "text", "rows", "hit", "left", "right", "offer", "request", "hits"],
       "properties": {
         "clear": {"$ref": "#/$defs/rect"},
+        "clear_also": {"description": "More of the page cleared with `clear`: the rest of what the resources page covers, so that the page need not blank the table between the lists.", "type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/rect"}},
         "panel": {"$ref": "#/$defs/rect"},
         "title": {"$ref": "#/$defs/place"},
         "species": {"$ref": "#/$defs/place"},

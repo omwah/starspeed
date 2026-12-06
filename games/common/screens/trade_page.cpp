@@ -214,18 +214,46 @@ void trade_page::draw_caption(render::renderer& r, const std::string& caption) c
                 l.caption.y, caption);
 }
 
+namespace {
+/// The first and last rows (in the font's pixels) that the capital H inks: where the capitals of a
+/// button's words stand in the line, for centring them.
+std::pair<int, int> capital_rows(const content::font& font) {
+    const int at = 'H' - font.first_char;
+    if (at < 0 || at >= static_cast<int>(font.glyphs.size()) || font.row_bytes < 1)
+        return {0, std::max(font.height - 1, 0)};
+    const auto& rows = font.glyphs[static_cast<std::size_t>(at)];
+    int first = -1, last = -1;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        if (rows[i] != 0) {
+            const int row = static_cast<int>(i) / font.row_bytes;
+            first = first < 0 ? row : first;
+            last = row;
+        }
+    return first < 0 ? std::pair{0, std::max(font.height - 1, 0)} : std::pair{first, last};
+}
+} // namespace
+
 void trade_page::draw_button(render::renderer& r, const button& b, const content::image& picture,
                              const std::string& words) const {
     const auto& l = assets_.layout;
     const auto v = whole_screen(l.space);
     const auto& f = l.face;
-    r.draw_sprite(v, b.area.x0 + f.picture.x, b.area.y0 + f.picture.y, picture);
+    const int left = b.area.x0 + f.picture.x, top = b.area.y0 + f.picture.y;
+    r.draw_sprite(v, left, top, picture);
+    // (The words are set by the layout, or centred on the picture by the width of the words and
+    // the height of the font's capitals.)
+    int x = b.area.x0 + f.words.x, y = b.area.y0 + f.words.y;
+    if (f.centre) {
+        x = left + (picture.width - r.text_width(assets_.button_font, words)) / 2;
+        const auto [first, last] = capital_rows(assets_.button_font);
+        const int detail = std::max(assets_.button_font.detail, 1);
+        y = top + (picture.height - (last - first + detail) / detail) / 2 - first / detail;
+    }
     render::text_style st;
     st.fg = static_cast<render::color_index>(l.colours.shadow);
-    r.draw_text(v, assets_.button_font, st, b.area.x0 + f.words.x + f.shadow.x,
-                b.area.y0 + f.words.y + f.shadow.y, words);
+    r.draw_text(v, assets_.button_font, st, x + f.shadow.x, y + f.shadow.y, words);
     st.fg = static_cast<render::color_index>(l.colours.button_text);
-    r.draw_text(v, assets_.button_font, st, b.area.x0 + f.words.x, b.area.y0 + f.words.y, words);
+    r.draw_text(v, assets_.button_font, st, x, y, words);
 }
 
 void trade_page::draw_resources(render::renderer& r, const state& s) const {
@@ -235,6 +263,8 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     const auto black = pen_of(l.colours.background);
     const auto line = pen_of(l.colours.text);
     r.fill_rect(v, black, page.clear);
+    for (const auto& more : page.clear_also)
+        r.fill_rect(v, black, more);
     r.fill_rect(v, pen_of(l.colours.panel), page.panel); // (the panel under the buttons, cleared)
     for (std::size_t i = 0; i < l.buttons.size() && i < assets_.resource_labels.size(); ++i)
         draw_button(r, l.buttons[i], static_cast<int>(i) == s.selected_button ? marked(s) : button_,

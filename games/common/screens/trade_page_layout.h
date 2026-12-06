@@ -77,6 +77,7 @@ struct trade_page_layout {
     /// A button's picture, words and their shadow, from the corner of its click area.
     struct button_face {
         trade_page_place picture, words, shadow;
+        bool centre = false; ///< the words are centred on the button's picture, not set at `words`
     };
 
     core::layout_space space;
@@ -132,6 +133,8 @@ struct trade_page_layout {
     // The resources page, over the components page.
     struct resources_layout {
         render::rect clear, panel;
+        std::vector<render::rect>
+            clear_also; ///< more of the page cleared with `clear` (may be none)
         trade_page_place title, species;
         std::vector<segment> lines;
         render::rect left_clear, right_clear;

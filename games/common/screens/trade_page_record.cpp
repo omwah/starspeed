@@ -349,7 +349,13 @@ void read_page(record_reader& r, const json& in, trade_page_layout& l) {
                                  return static_cast<std::uint8_t>(r.number(v, at, 0, 6));
                              });
     const auto& face = p.at("button_face");
-    if (r.object(face, "page.button_face", {"picture", "words", "shadow"})) {
+    if (r.object(face, "page.button_face", {"picture", "words", "shadow"}, {"centre"})) {
+        if (face.contains("centre")) {
+            if (face.at("centre").is_boolean())
+                l.face.centre = face.at("centre").get<bool>();
+            else
+                r.refuse("page.button_face.centre", "must be true or false");
+        }
         l.face.picture = r.place(face.at("picture"), "page.button_face.picture");
         l.face.words = r.place(face.at("words"), "page.button_face.words");
         l.face.shadow = r.place(face.at("shadow"), "page.button_face.shadow");
@@ -379,9 +385,14 @@ void read_resources(record_reader& r, const json& in, trade_page_layout& l) {
     auto& out = l.resources;
     if (!r.object(p, "resources",
                   {"clear", "panel", "title", "species", "lines", "left_clear", "right_clear",
-                   "text", "rows", "hit", "left", "right", "offer", "request", "hits"}))
+                   "text", "rows", "hit", "left", "right", "offer", "request", "hits"},
+                  {"clear_also"}))
         return;
     out.clear = r.rect(p.at("clear"), "resources.clear");
+    if (p.contains("clear_also"))
+        out.clear_also = r.list<render::rect>(
+            p.at("clear_also"), "resources.clear_also", 0, 16,
+            [&](const json& v, const std::string& at) { return r.rect(v, at); });
     out.panel = r.rect(p.at("panel"), "resources.panel");
     out.title = r.place(p.at("title"), "resources.title");
     out.species = r.place(p.at("species"), "resources.species");

@@ -133,7 +133,7 @@ def trade():
             "table_line": [mid, d(t["offer"][1]), mid, d(t["offer"][1] + t["offer"][3]) - 1],
             "buttons": buttons,
             "button_moves": moves,
-            "button_face": {"picture": [0, 0], "words": [40, 18], "shadow": [2, 2]},
+            "button_face": {"picture": [0, 0], "words": [40, 18], "shadow": [2, 2], "centre": True},
             "mark": [-4, -4, left_w + 3, step + 1],
             "caption": {"x": d(caption[0]), "y": d(caption[1]) + 2, "width": d(caption[2])},
         },
@@ -141,9 +141,15 @@ def trade():
                       "marker_y": d(t["marker_y"]),
                       "marker_places": [d(t["marker_first_x"]) + d(t["marker_step"]) * i
                                         for i in range(t["marker_places"])],
-                      "light": [6, 12, 12, 20]},
+                      "light": [6, d(t["marker_y"]) + 12, 12, 20]},
         "resources": {
-            "clear": [left_x, left_y, right_x + right_w - left_x, left_h],
+            # (the left list and its bar; the right list and its bar, the title's words and the insides of the
+            # table's two panes are cleared with it, and the page's frame and the table's are left as they are)
+            "clear": [left_x, left_y, left_w + 30, left_h],
+            "clear_also": [[right_x - 30, right_y, right_w + 30, right_h],
+                           [d(title[0]) + 36, d(title[1]) + 36, 300, 40],
+                           [offer_x, offer_y, 280, d(t["offer"][3])],
+                           [request_x, request_y, 280, d(t["request"][3])]],
             "panel": [d(t["button_shelf"][0]), d(t["button_shelf"][1]), d(t["button_shelf"][2]), d(t["button_shelf"][3])],
             "title": [d(title[0]) + 40, d(title[1]) + 38],
             "species": [d(title[0]) + 340, d(title[1]) + 38],

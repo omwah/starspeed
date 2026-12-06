@@ -1683,3 +1683,240 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
     EXPECT_EQ(pixels_of(quiet, name_colour, l.tip.x, l.tip.y, l.tip.width, 34), 0);
     EXPECT_EQ(pixels_of(quiet, words_colour, l.tip.x, l.tip.y, l.tip.width, 140), 0);
 }
+
+namespace {
+
+/// Writes the picture as `name`.png into the folder EBB_SHOTS names, if it names one.
+void keep_shot(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
+/// Whether a pixel of the (true colour) picture is as light as the page's words.
+bool is_light(const content::image& picture, int x, int y) {
+    const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                     static_cast<std::size_t>(x)) *
+                    4;
+    return picture.pixels[at] > 200 && picture.pixels[at + 1] > 200 && picture.pixels[at + 2] > 200;
+}
+
+/// Whether two pictures are the same over a box (x0, y0, x1, y1), the end not included.
+bool same_over(const content::image& a, const content::image& b, std::array<int, 4> box) {
+    for (int y = box[1]; y < box[3]; ++y)
+        for (int x = box[0]; x < box[2]; ++x) {
+            const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(a.width) +
+                             static_cast<std::size_t>(x)) *
+                            4;
+            for (std::size_t k = 0; k < 4; ++k)
+                if (a.pixels[at + k] != b.pixels[at + k])
+                    return false;
+        }
+    return true;
+}
+
+/// The pages of the three peoples and of the offers a talk makes.
+const std::vector<std::pair<int, std::string>> trade_pages{
+    {2, {}}, {3, {}}, {4, {}}, {2, "vellid_chart"}, {3, "orrow_weld"}, {4, "sesh_wake"}};
+
+} // namespace
+
+TEST(long_ebb_rules, choosing_other_keeps_the_table_between_the_lists) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_other");
+    ASSERT_TRUE(game.begin());
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    // The marker's light is drawn on the marker, not at the top of the screen.
+    const auto& bar = layout.at("value_bar");
+    EXPECT_GE(bar.at("light")[1].get<int>(), bar.at("marker_y").get<int>());
+    EXPECT_LE(bar.at("light")[1].get<int>() + bar.at("light")[3].get<int>(),
+              bar.at("marker_y").get<int>() + 40);
+    int number = 0;
+    for (const auto& [species, offer] : trade_pages) {
+        auto view = game.view();
+        view.cargo().add(game.run.host->data().items->find("ballast_ice"), 2);
+        auto* const page = open_trade(game, species, offer);
+        ASSERT_NE(page, nullptr) << species << " " << offer;
+        game.walk->run_ticks(3);
+        const auto rest = game.walk->picture();
+        const auto buttons = layout.at("page").at("buttons");
+        // (The other table is the third button, where the page has goods for it.)
+        click(*game.walk, middle_of(buttons[2].at("area")));
+        game.walk->run_ticks(3);
+        if (game.walk->picture().pixels == rest.pixels) {
+            game.run.session->screens().pop();
+            continue; // (no goods for the other table: no page to go to)
+        }
+        const auto& other = game.walk->picture();
+        const std::string name = "trade_" + std::to_string(species) + offer;
+        keep_shot(rest, name + "_a_components");
+        keep_shot(other, name + "_b_other");
+        // The table between the lists is drawn as it was: its frame, the line, the bar's frame.
+        EXPECT_TRUE(same_over(rest, other, {640, 150, 1280, 220}))
+            << name << " the top of the table";
+        EXPECT_TRUE(same_over(rest, other, {640, 220, 660, 800})) << name << " left of the table";
+        EXPECT_TRUE(same_over(rest, other, {940, 220, 980, 800})) << name << " the line";
+        EXPECT_TRUE(same_over(rest, other, {1260, 220, 1280, 800}))
+            << name << " right of the table";
+        EXPECT_TRUE(same_over(rest, other, {640, 760, 1280, 800})) << name << " under the table";
+        // The old title's words are gone from under the new.
+        EXPECT_FALSE(same_over(rest, other, {596, 64, 880, 104})) << name << " the title";
+        game.run.session->screens().pop();
+        ++number;
+    }
+    EXPECT_EQ(number, 6) << "every page here has goods for the other table";
+}
+
+TEST(long_ebb_rules, a_buttons_words_are_centred_in_the_button) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_centred");
+    ASSERT_TRUE(game.begin());
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    for (const auto& [species, offer] : trade_pages) {
+        auto* const page = open_trade(game, species, offer);
+        ASSERT_NE(page, nullptr);
+        game.walk->run_ticks(3);
+        const auto& picture = game.walk->picture();
+        int centred = 0, height_of_capitals = 0;
+        for (int b = 0; b < 5; ++b) {
+            const auto box = layout.at("page")
+                                 .at("buttons")[static_cast<std::size_t>(b)]
+                                 .at("area")
+                                 .get<std::array<int, 4>>();
+            int left = 99999, right = -1, top = 99999, bottom = -1;
+            for (int y = box[1]; y <= box[3]; ++y)
+                for (int x = box[0]; x <= box[2]; ++x)
+                    if (is_light(picture, x, y)) {
+                        left = std::min(left, x), right = std::max(right, x);
+                        top = std::min(top, y), bottom = std::max(bottom, y);
+                    }
+            if (right < 0)
+                continue; // (a button the page does not have)
+            ++centred;
+            // The picture is 192 wide and 72 high from the corner of the click area.
+            const int across = box[0] + 96, down = box[1] + 36;
+            EXPECT_LE(std::abs((left + right + 1) / 2 - across), 1)
+                << species << offer << " button " << b << " across";
+            // (A word with a tail below the line, as Engine's g, is measured by its top.)
+            if (height_of_capitals == 0)
+                height_of_capitals = bottom - top + 1;
+            EXPECT_LE(std::abs(top + height_of_capitals / 2 - down), 1)
+                << species << offer << " button " << b << " down";
+        }
+        EXPECT_GE(centred, 4);
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_rules,
+     a_part_taken_out_in_the_engine_room_is_offered_in_a_trade_and_put_back_it_is_not) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_loose_parts");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    const int coil = data.items->find("spin_coil");
+    const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    // The drive's first socket holds a spin coil; the open slots on the right are the ship's
+    // spares.
+    const auto socket = middle_of(layout.at("picks")[0][0].at("area"));
+    const auto offered = [&] {
+        auto* const page = open_trade(game, 4); // (the Sesh buy coils)
+        EXPECT_NE(page, nullptr);
+        const auto left = games::screens::trade_page::left_items(page->session());
+        const bool listed = std::ranges::find(left, coil) != left.end();
+        game.run.session->screens().pop();
+        return listed;
+    };
+    // A click on the socket: the pointer comes to it (the first place is not a movement), then
+    // presses.
+    const auto in_room = [&] {
+        auto room = game.run.game->make_named("engine_room", {});
+        ASSERT_NE(room, nullptr);
+        game.run.session->screens().push(std::move(room));
+        game.walk->run_ticks(3);
+        game.walk->feed(
+            {input::input_event::kind::pointer, {}, false, socket.first + 3, socket.second});
+        game.walk->run_ticks(2);
+        click(*game.walk, socket);
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(3);
+    };
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(0));
+    EXPECT_FALSE(offered()) << "none is loose at the start";
+    in_room();
+    EXPECT_NE(game.walk->screen_name(), "engine_room") << "the room is left";
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+    EXPECT_TRUE(offered()) << "the loose coil is in the offer list";
+    in_room();
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(0));
+    EXPECT_FALSE(offered()) << "put back in its socket, it is not offered";
+}
+
+TEST(long_ebb_rules,
+     a_part_taken_out_in_the_engine_room_from_a_trade_page_is_offered_on_that_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_loose_parts_page");
+    ASSERT_TRUE(game.begin());
+    const int coil = game.run.host->data().items->find("spin_coil");
+    const auto room = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    const auto page_layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    const auto socket = middle_of(room.at("picks")[0][0].at("area"));
+    auto* const page = open_trade(game, 4); // (the Sesh buy coils)
+    ASSERT_NE(page, nullptr);
+    game.walk->run_ticks(3);
+    const auto listed = [&] {
+        const auto left = games::screens::trade_page::left_items(page->session());
+        return std::ranges::find(left, coil) != left.end();
+    };
+    EXPECT_FALSE(listed());
+    // The Engine button is the fourth; in the room the coil is taken out, and Escape leaves.
+    click(*game.walk, middle_of(page_layout.at("page").at("buttons")[3].at("area")));
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    game.walk->run_ticks(3);
+    game.walk->feed(
+        {input::input_event::kind::pointer, {}, false, socket.first + 3, socket.second});
+    game.walk->run_ticks(2);
+    click(*game.walk, socket);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->screen_name(), "trade");
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+    EXPECT_TRUE(listed()) << "the loose coil is offered on the page it came back to";
+}
+
+TEST(long_ebb_rules, a_part_taken_out_in_the_engine_room_of_the_cockpit_is_offered_in_a_trade) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_loose_parts_cockpit");
+    ASSERT_TRUE(game.begin());
+    const int coil = game.run.host->data().items->find("spin_coil");
+    const auto room = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    const auto socket = middle_of(room.at("picks")[0][0].at("area"));
+    auto screen = game.run.game->make_combat(2, 0, false);
+    ASSERT_NE(screen, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    game.walk->feed(
+        {input::input_event::kind::pointer, {}, false, socket.first + 3, socket.second});
+    game.walk->run_ticks(2);
+    click(*game.walk, socket);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1))
+        << "what the room loosed is in the hold";
+    // The fight is left, and a trade opens.
+    game.run.session->screens().pop();
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+    auto* const page = open_trade(game, 4);
+    ASSERT_NE(page, nullptr);
+    const auto left = games::screens::trade_page::left_items(page->session());
+    EXPECT_NE(std::ranges::find(left, coil), left.end());
+}

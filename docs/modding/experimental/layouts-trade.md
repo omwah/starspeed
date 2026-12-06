@@ -21,7 +21,7 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each item has: one for each item of the game's [list of items](items.md) (23 in the original games) |
 | `page` | the components page (below) |
 | `value_bar` | the bar under the table: what it clears, its frame, the marker's `marker_places` across (13 in the original games, or an odd number down to 3) and its `marker_y`, and the marker's `light` |
-| `resources` | the resources page: what it clears, its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
+| `resources` | the resources page: what it clears (`clear`, and optionally more rectangles in `clear_also`), its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
 | `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place. Left out by a page without the values view |
 | `words` | the page's words: titles, the buttons' words, the values view's words (not for a page without it), the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names, one for each item |
 | `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`) |
@@ -41,6 +41,8 @@ shadow go from its corner (`button_face`), the box round the resting row from it
 (the name of what the mark rests on). The `words` may also hold `refusals`: six words (`nothing`, `nothing_asked`,
 `nothing_offered`, `not_enough`, `too_much`, `no_use`) said in the caption's place when the deal button is pressed and
 the deal is refused, until the pointer or the keys move. A page without them says nothing of a refusal.
+shadow go from its corner (`button_face`; with `"centre": true` the words are centred on the picture instead), the box round the resting row from its corner (`mark`), and the `caption`
+(the name of what the mark rests on).
 
 A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its
 buttons' areas (as many as the page has buttons: six, or five), then each row of its left list, then of its right: there
