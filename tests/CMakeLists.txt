@@ -16,6 +16,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
 target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
 target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
+target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 target_sources(starspeed_unit_tests PRIVATE unit/dos_fight_test.cpp) # the fight behind an interface: the original world driven through it

@@ -58,6 +58,12 @@ struct hit_box {
     /// and inertia when the pack asks for part masses (`part_mass`); the original games' boxes
     /// give none. 0: not given (a box weighs its volume).
     std::uint16_t mass = 0;
+    /// How the box is turned in the model's frame, about its own middle, as the flat world's three
+    /// angles in 16-bit units (65536 to the turn; yaw about the model's up, then pitch, then roll
+    /// about the box's own line of flight). Only the wide world reads them (the flat world's
+    /// boxes stay axis-aligned); 0, 0, 0 is a box square to the model, as before. `x y z` and
+    /// `dx dy dz` are the box before the turn.
+    std::int16_t yaw = 0, pitch = 0, roll = 0;
 };
 
 /// The collision shapes the game ships in its program file: for each model file, per object number,

@@ -96,6 +96,12 @@ polygon clipped(const polygon& in, const vec64& centre, const vec64& axis, i64 s
 /// body `b`), added to `into`.
 void add_pair(const box_local& ba, const pose& pa, const box_local& bb, const pose& pb,
               const overlap& o, std::array<vec64, candidates_most>& into, std::size_t& count) {
+    if (ba.turned || bb.turned) {
+        // (A turned box is an unturned one about its own middle.)
+        const placed_box x = placed(ba, pa), y = placed(bb, pb);
+        add_pair(x.box, x.at, y.box, y.at, o, into, count);
+        return;
+    }
     const auto take = [&](const vec64& v) {
         if (count < into.size())
             into[count++] = v;

@@ -354,9 +354,17 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_
     } else {
         for (const auto& b : boxes) {
             // The middle is the corner plus half the size: 128 fine units to each half unit.
-            s.boxes.push_back(
-                {{(2 * b.x + b.dx) * 128, (2 * b.y + b.dy) * 128, (2 * b.z + b.dz) * 128},
-                 {b.dx * 128, b.dy * 128, b.dz * 128}});
+            box_local made{{(2 * b.x + b.dx) * 128, (2 * b.y + b.dy) * 128, (2 * b.z + b.dz) * 128},
+                           {b.dx * 128, b.dy * 128, b.dz * 128}};
+            if (b.yaw != 0 || b.pitch != 0 || b.roll != 0) {
+                // (A 16-bit angle is the top half of a wide one.)
+                const auto wide = [](std::int16_t a) {
+                    return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
+                };
+                made.turn = from_angles(wide(b.yaw), wide(b.pitch), wide(b.roll));
+                made.turned = true;
+            }
+            s.boxes.push_back(made);
         }
     }
     i64 thin = std::numeric_limits<i64>::max();
@@ -453,7 +461,27 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_
             const std::uint64_t dx = sq(static_cast<i64>(b.centre.x) - com.x),
                                 dy = sq(static_cast<i64>(b.centre.y) - com.y),
                                 dz = sq(static_cast<i64>(b.centre.z) - com.z);
-            const std::uint64_t hx = sq(b.half.x), hy = sq(b.half.y), hz = sq(b.half.z);
+            std::uint64_t hx = sq(b.half.x), hy = sq(b.half.y), hz = sq(b.half.z);
+            if (b.turned) {
+                // A turned box: its second moment along each body axis is the sum over its own
+                // axes of (that axis's part along the body axis)^2 times half^2 (a part is a Q30
+                // entry of the turn, so the squares are exact for a quarter turn and within a
+                // part in 2^29 otherwise). The three products are below 2^84, worked out in 128
+                // bits; each sum is at most 3 * 2^54 and fits.
+                const std::array<std::uint64_t, 3> own{hx, hy, hz};
+                std::array<std::uint64_t, 3> along{};
+                for (std::size_t k = 0; k < 3; ++k) {
+                    u128 sum;
+                    for (std::size_t i = 0; i < 3; ++i) {
+                        const auto part =
+                            static_cast<std::uint64_t>(mul30(b.turn[k * 3 + i], b.turn[k * 3 + i]));
+                        sum = plus128(sum, mul_wide(own[i], part));
+                    }
+                    // (Divide by 2^30, rounding down; the share of the three is 1.0 within 3.)
+                    along[k] = (sum.lo >> 30) | (sum.hi << 34);
+                }
+                hx = along[0], hy = along[1], hz = along[2];
+            }
             // The box about its own middle: (side^2 + side^2) / 12 = (half^2 + half^2) / 3.
             const std::array<std::uint64_t, 3> about{
                 dy + dz + (hy + hz) / 3, dx + dz + (hx + hz) / 3, dx + dy + (hx + hy) / 3};
@@ -471,8 +499,28 @@ shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_
     return s;
 }
 
+placed_box placed(const box_local& box, const pose& p) {
+    if (!box.turned)
+        return {box, p};
+    placed_box out;
+    out.box.half = box.half;
+    const vec64 c = world_centre(box, p);
+    const auto cut = [](i64 v) {
+        return static_cast<std::int32_t>(clamp64(v, std::numeric_limits<std::int32_t>::min(),
+                                                 std::numeric_limits<std::int32_t>::max()));
+    };
+    out.at.at = {cut(c.x), cut(c.y), cut(c.z)};
+    out.at.facing = multiply(p.facing, box.turn);
+    return out;
+}
+
 /// The fifteen-axis test of two oriented boxes, in whole numbers.
 overlap sat(const box_local& a, const pose& pa, const box_local& b, const pose& pb) {
+    if (a.turned || b.turned) {
+        // (A turned box is the same test on an unturned one about its own middle.)
+        const placed_box x = placed(a, pa), y = placed(b, pb);
+        return sat(x.box, x.at, y.box, y.at);
+    }
     overlap out;
     const std::array<i64, 3> ha{a.half.x, a.half.y, a.half.z};
     const std::array<i64, 3> hb{b.half.x, b.half.y, b.half.z};
@@ -623,12 +671,28 @@ sweep_hit segment(const vec& from, const vec& to, std::int32_t radius, const sha
     const vec64 p1 =
         unrotate(p.facing, {static_cast<i64>(to.x) - p.at.x, static_cast<i64>(to.y) - p.at.y,
                             static_cast<i64>(to.z) - p.at.z});
-    const std::array<i64, 3> start{p0.x, p0.y, p0.z};
-    const std::array<i64, 3> step{p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
+    const std::array<i64, 3> body_start{p0.x, p0.y, p0.z};
+    const std::array<i64, 3> body_step{p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
     constexpr i64 whole = 65536;
     i64 best_t = std::numeric_limits<i64>::max();
     for (std::size_t k = 0; k < s.boxes.size(); ++k) {
-        const auto& box = s.boxes[k];
+        // A turned box is met in its own frame (its middle the origin, its axes the turned
+        // ones); the others in the body's.
+        const bool turned = s.boxes[k].turned;
+        const placed_box own = placed(s.boxes[k], p);
+        const box_local& box = own.box;
+        const mat& facing = own.at.facing;
+        std::array<i64, 3> start = body_start, step = body_step;
+        if (turned) {
+            const auto frame_of = [&](const vec& v) {
+                return unrotate(facing, {static_cast<i64>(v.x) - own.at.at.x,
+                                         static_cast<i64>(v.y) - own.at.at.y,
+                                         static_cast<i64>(v.z) - own.at.at.z});
+            };
+            const vec64 q0 = frame_of(from), q1 = frame_of(to);
+            start = {q0.x, q0.y, q0.z};
+            step = {q1.x - q0.x, q1.y - q0.y, q1.z - q0.z};
+        }
         const std::array<i64, 3> centre{box.centre.x, box.centre.y, box.centre.z};
         const std::array<i64, 3> half{box.half.x, box.half.y, box.half.z};
         i64 enter = std::numeric_limits<i64>::min(), leave = std::numeric_limits<i64>::max();
@@ -675,7 +739,7 @@ sweep_hit segment(const vec& from, const vec& to, std::int32_t radius, const sha
             (enter_axis == 0   ? axis_in_body.x
              : enter_axis == 1 ? axis_in_body.y
                                : axis_in_body.z) = static_cast<i64>(enter_side) * one;
-            best.normal = narrow(rotate(p.facing, axis_in_body));
+            best.normal = narrow(rotate(facing, axis_in_body));
         }
     }
     return best;

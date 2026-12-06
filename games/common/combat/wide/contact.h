@@ -21,6 +21,12 @@ namespace starspeed::games::combat::wide {
 /// right, y ahead, z up), in fine units. Meant for numbers within +-2^26.
 struct box_local {
     vec centre, half;
+    /// A box turned in the body's frame about its own middle (from the model's `yaw`, `pitch` and
+    /// `roll`): `turn` is the attitude of its axes in the body's. Left at the identity and
+    /// `turned` false for a box square to the body (all the original games' boxes), which takes
+    /// every path it took before.
+    mat turn = identity();
+    bool turned = false;
 };
 
 /// A body's collision shape: boxes, and the numbers worked out from them.
@@ -71,6 +77,23 @@ struct pose {
     vec at;
     mat facing = identity();
 };
+
+/// A box as the contact maths sees it at a pose: for a turned box, an unturned one about the
+/// origin (`centre` 0) at a pose whose position is the box's middle in the world and whose
+/// facing is the body's turned by the box's own turn; any other box and pose unchanged. The
+/// middle is cut to 32 bits (it is within 2^27 of the body's position, which stays inside
+/// +-2^30 in the games that use turned boxes). Exact: `world middle = at + facing * centre` is
+/// worked out as for any box, and the axes are the product of two Q30 matrices (each entry
+/// within 1 of the true product). A pair with a turned box is symmetrical in the two bodies only to
+/// the rounding of the turn (a unit of depth, about 2^-20 of the normal); a pair without one is
+/// as before.
+struct placed_box {
+    box_local box;
+    pose at;
+};
+
+/// `box` of a body at `p` as `placed_box` says.
+placed_box placed(const box_local& box, const pose& p);
 
 /// Two boxes seen to overlap, or not. `normal` is a unit vector (Q30) along the way to push `a` out
 /// of `b`, that is from `b` toward `a`; `depth` is how far in (fine units, 1 or more when `hit`);
