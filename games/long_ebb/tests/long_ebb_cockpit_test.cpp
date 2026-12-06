@@ -4659,3 +4659,247 @@ TEST(long_ebb_cockpit, a_blow_on_the_tug_is_seen_from_a_craft_that_looks_back_at
                   count_of(none, 0, 0, 960, 540, p.entry(175)),
               20);
 }
+
+// ---- the cabin's windows ---------------------------------------------------------------------
+
+namespace {
+
+/// A vertical face of the tug's glass, as the mesh has it: its outward normal (x right, y up, z
+/// ahead) and the middle of its corners, in the model's metres.
+struct glass_face {
+    std::array<double, 3> normal{}, middle{};
+};
+
+/// Every upright planar face of the glass of the tug's wheelhouse, from the glTF file itself.
+std::vector<glass_face> tug_glass() {
+    const auto bytes = text_of("models/tug.glb");
+    const auto model =
+        formats::decode_gltf({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    EXPECT_TRUE(model);
+    std::vector<glass_face> out;
+    if (!model)
+        return out;
+    const formats::gltf_mesh* glass = nullptr;
+    for (const auto& mesh : model->meshes)
+        if (std::abs(mesh.colour[0] - 0.149f) < 0.01f &&
+            std::abs(mesh.colour[1] - 0.616f) < 0.01f && std::abs(mesh.colour[2] - 0.667f) < 0.01f)
+            glass = &mesh;
+    EXPECT_NE(glass, nullptr) << "the glass is the mesh of the material tug_cabin (blue)";
+    if (!glass)
+        return out;
+    std::array<double, 3> centre{};
+    for (const auto& p : glass->positions)
+        for (std::size_t k = 0; k < 3; ++k)
+            centre[k] += double{p[k]} / static_cast<double>(glass->positions.size());
+    std::map<std::array<long, 3>, std::set<std::array<long, 3>>> corners;
+    std::map<std::array<long, 3>, std::array<double, 3>> normals;
+    for (std::size_t i = 0; i + 2 < glass->indices.size(); i += 3) {
+        std::array<std::array<double, 3>, 3> v{};
+        for (std::size_t c = 0; c < 3; ++c)
+            for (std::size_t k = 0; k < 3; ++k)
+                v[c][k] = double{glass->positions[glass->indices[i + c]][k]};
+        const std::array<double, 3> a{v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]},
+            b{v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]};
+        std::array<double, 3> n{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                                a[0] * b[1] - a[1] * b[0]};
+        const double length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        double outward = 0;
+        for (std::size_t k = 0; k < 3; ++k) {
+            n[k] /= length;
+            outward += n[k] * ((v[0][k] + v[1][k] + v[2][k]) / 3 - centre[k]);
+        }
+        if (outward < 0)
+            for (auto& x : n)
+                x = -x;
+        if (std::abs(n[1]) > 0.01)
+            continue; // (a roof or a floor)
+        const std::array<long, 3> key{std::lround(n[0] * 1000), std::lround(n[1] * 1000),
+                                      std::lround(n[2] * 1000)};
+        normals[key] = n;
+        for (const auto& p : v)
+            corners[key].insert(
+                {std::lround(p[0] * 1000), std::lround(p[1] * 1000), std::lround(p[2] * 1000)});
+    }
+    for (const auto& [key, set] : corners) {
+        glass_face face;
+        face.normal = normals[key];
+        for (const auto& p : set)
+            for (std::size_t k = 0; k < 3; ++k)
+                face.middle[k] += p[k] / 1000.0 / static_cast<double>(set.size());
+        out.push_back(face);
+    }
+    return out;
+}
+
+/// The colour of a lamp's middle in the picture shown: the colour it is painted.
+rgb lamp_colour(const content::image& picture, const json& lamp) {
+    const auto& a = lamp.at("area");
+    return at(picture, 2 * (a.at("x").get<int>() + a.at("w").get<int>() / 2),
+              2 * (a.at("y").get<int>() + a.at("h").get<int>() / 2));
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_cabins_four_windows_are_four_faces_of_the_glass_in_the_tugs_mesh) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto faces = tug_glass();
+    ASSERT_EQ(faces.size(), 6u) << "the glass has six upright faces: four walls and two at the bow";
+    const json windows = json_of("layouts/cockpit.json").at("windows");
+    ASSERT_EQ(windows.size(), 4u);
+    // Ahead, left, right and astern, in the order V takes them.
+    const std::array<std::array<double, 2>, 4> wanted{{{0, 1}, {-1, 0}, {1, 0}, {0, -1}}};
+    const double scale = json_of("models/ships.json").at("meshes").at(1).at("scale").get<double>();
+    EXPECT_EQ(json_of("models/ships.json").at("meshes").at(1).at("name"), "tug");
+    std::set<const glass_face*> used;
+    for (std::size_t i = 0; i < 4; ++i) {
+        SCOPED_TRACE(i);
+        const glass_face* face = &faces[0];
+        for (const auto& f : faces)
+            if (f.normal[0] * wanted[i][0] + f.normal[2] * wanted[i][1] >
+                face->normal[0] * wanted[i][0] + face->normal[2] * wanted[i][1])
+                face = &f;
+        EXPECT_TRUE(used.insert(face).second) << "each window is a face of its own";
+        const auto& w = windows.at(i);
+        // The eye is in the middle of the face, a few units inside it (a unit is a twenty-fourth
+        // of a metre: x right, y ahead, z up).
+        const double inside = 0.25 * scale;
+        EXPECT_NEAR(w.at("x").get<double>(), (face->middle[0] - 0.25 * face->normal[0]) * scale,
+                    0.51);
+        EXPECT_NEAR(w.at("y").get<double>(), (face->middle[2] - 0.25 * face->normal[2]) * scale,
+                    0.51);
+        EXPECT_NEAR(w.at("z").get<double>(), (face->middle[1] - 0.25 * face->normal[1]) * scale,
+                    0.51);
+        EXPECT_NEAR(inside, 6.0, 1e-9);
+        // It looks out along the face's normal.
+        const double yaw = std::atan2(face->normal[0], face->normal[2]) / (2 * std::numbers::pi);
+        double turned = w.at("yaw").get<double>() / 65536.0 - yaw;
+        turned -= std::round(turned);
+        EXPECT_NEAR(turned * 65536, 0, 1.01);
+        EXPECT_EQ(w.at("pitch").get<int>(), 0) << "an upright face looks level";
+    }
+    // The four look ahead, to the left, to the right and astern as their names say, and stand in
+    // the cabin (x within the glass, ahead of the cabin's back wall, below its roof).
+    const auto yaw = [&](std::size_t i) { return windows.at(i).at("yaw").get<int>(); };
+    EXPECT_EQ(yaw(0), 0);
+    EXPECT_NEAR(yaw(1), 49152, 800)
+        << "left is 270 degrees round, within the 4 degrees the glass is tilted";
+    EXPECT_NEAR(yaw(2), 16384, 800);
+    EXPECT_EQ(yaw(3), 32768);
+    for (std::size_t i = 0; i < 4; ++i) {
+        const auto& w = windows.at(i);
+        EXPECT_LT(std::abs(w.at("x").get<int>()), 108);
+        EXPECT_GT(w.at("y").get<int>(), 17 * 24);
+        EXPECT_LT(w.at("y").get<int>(), 22 * 24);
+        EXPECT_GT(w.at("z").get<int>(), 4 * 24);
+        EXPECT_LT(w.at("z").get<int>(), 7 * 24);
+    }
+}
+
+TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_says_which) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_windows");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = game.fight(2, 0, 4);
+    ASSERT_NE(fight, nullptr);
+    const places p;
+    const auto& lamps = p.layout.at("indicators");
+    ASSERT_EQ(lamps.size(), 4u) << "one for each window";
+    // The lamps are the first four of the five round ones of the centre panel: not one of the
+    // part lights' places.
+    for (const auto& lamp : lamps) {
+        const auto& a = lamp.at("area");
+        for (const auto& light : p.lights) {
+            const bool apart =
+                a.at("x").get<int>() + a.at("w").get<int>() <= light.at("x").get<int>() ||
+                light.at("x").get<int>() + light.at("width").get<int>() <= a.at("x").get<int>() ||
+                a.at("y").get<int>() + a.at("h").get<int>() <= light.at("y").get<int>() ||
+                light.at("y").get<int>() + light.at("height").get<int>() <= a.at("y").get<int>();
+            EXPECT_TRUE(apart) << "a lamp over a part's light";
+        }
+    }
+    const auto lit = [&](const content::image& picture, int window) {
+        for (int i = 0; i < 4; ++i) {
+            const auto& lamp = lamps.at(static_cast<std::size_t>(i));
+            const auto want = p.entry(lamp.at(i == window ? "on" : "off").get<int>());
+            EXPECT_EQ(lamp_colour(picture, lamp), want) << "lamp " << i << " in window " << window;
+        }
+    };
+    game.walk->run_ticks(6);
+    lit(game.walk->picture(), -1); // (before the first press the view is from the eye, all dark)
+    EXPECT_EQ(wide_world_of(*fight).window, std::nullopt);
+    std::vector<content::image> frames;
+    const char* const names[] = {"ahead", "left", "right", "astern"};
+    for (int press_number = 0; press_number < 6; ++press_number) {
+        const int window = press_number % 4;
+        SCOPED_TRACE(press_number);
+        ASSERT_TRUE(press(*game.walk, "key:v"));
+        game.walk->run_ticks(4);
+        ASSERT_TRUE(wide_world_of(*fight).window.has_value());
+        const auto& turned = p.layout.at("windows").at(static_cast<std::size_t>(window));
+        EXPECT_EQ(wide_world_of(*fight).window->offset[1], turned.at("y").get<int>());
+        EXPECT_EQ(wide_world_of(*fight).window->yaw, turned.at("yaw").get<int>());
+        lit(game.walk->picture(), window);
+        if (press_number < 4) {
+            frames.push_back(game.walk->picture());
+            shoot(frames.back(), std::string("window_") + names[window] + ".png");
+        }
+    }
+    // Each window shows another view.
+    const auto view = cockpit_window();
+    for (std::size_t a = 0; a < 4; ++a)
+        for (std::size_t b = a + 1; b < 4; ++b)
+            EXPECT_GT(differing_pixels(frames[a], frames[b], view), 500)
+                << names[a] << " and " << names[b] << " see different things";
+}
+
+TEST(long_ebb_cockpit, a_window_changes_only_what_is_drawn_not_the_fight_or_the_readings) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The same fight twice, steered the same, once with V pressed twice on the way and once not.
+    struct result {
+        std::uint64_t hash = 0;
+        int heading = 0, pitch = 0;
+        content::image picture;
+    };
+    const auto fly = [&](const char* saves, bool windows) {
+        result out;
+        cockpit_game game(saves);
+        if (!game.begin())
+            return out;
+        auto* const fight = game.fight(2, 0, 4);
+        if (!fight)
+            return out;
+        for (int step = 0; step < 6; ++step) {
+            game.walk->feed(key("key:left", true));
+            game.walk->run_ticks(3);
+            game.walk->feed(key("key:left", false));
+            if (step == 1 || step == 3)
+                press(*game.walk,
+                      windows ? "key:v" : "key:left_shift"); // (a key that does nothing here)
+            game.walk->run_ticks(3);
+        }
+        out.hash = wide_world_of(*fight).hash();
+        out.heading = wide_world_of(*fight).bodies[0].heading16();
+        out.pitch = wide_world_of(*fight).bodies[0].pitch16();
+        out.picture = game.walk->picture();
+        return out;
+    };
+    const auto plain = fly("starspeed_long_ebb_window_plain", false);
+    const auto windowed = fly("starspeed_long_ebb_window_looked", true);
+    ASSERT_NE(plain.hash, 0u);
+    EXPECT_EQ(windowed.hash, plain.hash) << "the fight does not know which way the pilot looks";
+    EXPECT_EQ(windowed.heading, plain.heading);
+    EXPECT_EQ(windowed.pitch, plain.pitch);
+    EXPECT_NE(plain.heading, 0) << "the steering turned the tug";
+    ASSERT_FALSE(windowed.picture.pixels.empty());
+    const auto view = cockpit_window();
+    EXPECT_GT(differing_pixels(plain.picture, windowed.picture, view), 2000)
+        << "the view does look out of another place";
+    // The radar and the target's display, which read the tug's own nose, are drawn as they were.
+    const auto layout = json_of("layouts/cockpit.json");
+    for (const char* name : {"radar", "display"}) {
+        const auto& r = layout.at(name);
+        const games::screens::cockpit_rect area{r.at("x").get<int>(), r.at("y").get<int>(),
+                                                r.at("w").get<int>(), r.at("h").get<int>()};
+        EXPECT_EQ(differing_pixels(plain.picture, windowed.picture, area), 0) << name;
+    }
+}
