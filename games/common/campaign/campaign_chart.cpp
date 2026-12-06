@@ -1162,11 +1162,13 @@ bool campaign::attack_rolled(int species) {
         [this] { return static_cast<int>(rng_.next15()); });
 }
 
-std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level) {
+std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level, bool from_the_drive) {
     // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
-    // who is attacking.
+    // who is attacking. (A ship that is out of it already, held by a meeting, falls no more.)
     travelling().journey().active = false;
-    auto fight = out_of_drive(stays_after_win(make_combat(species, level, false)));
+    auto fight = stays_after_win(make_combat(species, level, false));
+    if (from_the_drive)
+        fight = out_of_drive(std::move(fight));
     if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
         cockpit->say(attack_words(species));
     return fight;
@@ -1175,7 +1177,8 @@ std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level) {
 // The ship is held in its cockpit by a fleet that may be hailed and the pilot may fly: a key hails
 // it (its conversation decides between a fight and flying on), the ship standing still has the
 // attack rolled by the fleet's rule, and a rise in speed approaches it.
-std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool engaged) {
+std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool engaged,
+                                                    bool from_the_drive) {
     const auto* const traits = data().traits(species);
     if (!traits)
         return nullptr;
@@ -1186,8 +1189,10 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool
     auto* const cockpit = dynamic_cast<screens::combat_screen*>(near.get());
     if (!cockpit)
         return nullptr;
+    // (The ship was dropped out of the drive into this meeting: the fight that follows it has no
+    // second fall.)
     const auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
-        return attack_screen(species, level);
+        return attack_screen(species, level, false);
     };
     screens::combat_screen::meeting_plan plan;
     plan.on_hail = [this, species, level, announce] {
@@ -1208,6 +1213,10 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool
                            : screens::combat_screen::next_fn([this, species, level, announce] {
                                  return hail_fleet(species, level, announce);
                              });
+    // The ship drops out of the drive once, into this meeting and with the fleet in the cockpit's
+    // table (a meeting a saved game is held in has the ship out of it already).
+    if (from_the_drive)
+        cockpit->come_out_of_drive();
     cockpit->meet(lines.passing, std::move(plan));
     return near;
 }
@@ -1255,7 +1264,7 @@ std::unique_ptr<ui::screen> campaign::resume_meeting(const hooks::screen_args& a
         return nullptr;
     auto& journey = travelling().journey();
     // (A save from before a meeting could follow a warning has no `engaged`: the meeting rolls.)
-    auto held = flown_meeting(species, level, args.number("engaged", 0) != 0);
+    auto held = flown_meeting(species, level, args.number("engaged", 0) != 0, false);
     if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get())) {
         screens::combat_screen::meeting_state state;
         state.still = args.number("still", 0);

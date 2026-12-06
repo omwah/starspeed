@@ -105,7 +105,7 @@ struct hail_game {
     games::screens::combat_screen* holding() {
         auto* const cockpit =
             dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
-        return cockpit && cockpit->passing() ? cockpit : nullptr;
+        return cockpit && cockpit->passing() && !cockpit->coming_in() ? cockpit : nullptr;
     }
     /// The cockpit of a fight that has begun, if that is what is on top.
     games::screens::combat_screen* fighting() {
@@ -1178,4 +1178,76 @@ TEST(long_ebb_hail, a_warning_saved_before_the_fleet_engages_engages_after_a_loa
     game.walk->run_ticks(2);
     ASSERT_NE(game.holding(), nullptr);
     EXPECT_TRUE(game.holding()->meeting_now()->engaged);
+}
+
+// ---- One drop-out, with the fleet in view ----
+
+namespace {
+
+/// What the top screen is, as the story of a drop-out is told: the drive's rush, the warning of a
+/// fleet near, a meeting or a fall (told apart by whether the fleet is in its table), or anything
+/// else.
+std::string stage_of(hail_game& game, int owner) {
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    if (!cockpit)
+        return "other:" + game.walk->screen_name();
+    if (cockpit->warning())
+        return "warning";
+    if (cockpit->driving())
+        return "rush";
+    const std::string fleet = ships_of(*cockpit, owner) > 0 ? "-with-fleet" : "-empty";
+    if (cockpit->coming_in())
+        return "falling" + fleet;
+    return (cockpit->passing() ? "meeting" : "cockpit") + fleet + "-ph" +
+           std::to_string(cockpit->sim().status().phase);
+}
+
+} // namespace
+
+TEST(long_ebb_hail, a_fleet_that_engages_is_met_in_one_drop_out_with_the_fleet_in_view) {
+    SKIP_WITHOUT_LARGE_FILES();
+    struct fleet_case {
+        const char* name;
+        int species, owner, gauntlet;
+    };
+    for (const auto& c : {fleet_case{"sesh", 0, 4, 1}, fleet_case{"orrow", 3, 3, 0}}) {
+        SCOPED_TRACE(c.name);
+        hail_game game((std::string("starspeed_long_ebb_hail_one_drop_") + c.name).c_str());
+        ASSERT_TRUE(game.begin());
+        game.vars()["ebb.gauntlet"] = c.gauntlet;
+        ASSERT_TRUE(game.depart(3, c.species));
+        std::vector<std::string> story;
+        for (int t = 0; t < 2500; ++t) {
+            const auto now = stage_of(game, c.owner);
+            if (story.empty() || story.back() != now)
+                story.push_back(now);
+            if (!game.walk->run_ticks(1))
+                break;
+        }
+        std::string told;
+        for (const auto& s : story)
+            told += s + " > ";
+        int empties = 0, rushes_after_warning = 0, falls = 0, falls_after_the_meeting = 0;
+        bool warned_yet = false, met_yet = false;
+        for (const auto& s : story) {
+            warned_yet = warned_yet || s == "warning";
+            met_yet = met_yet || s.rfind("meeting", 0) == 0;
+            if (s.rfind("falling", 0) == 0) {
+                ++falls;
+                falls_after_the_meeting += met_yet;
+            }
+            if (s.find("-empty") != std::string::npos)
+                ++empties;
+            if (warned_yet && s == "rush")
+                ++rushes_after_warning;
+        }
+        EXPECT_TRUE(warned_yet) << told;
+        EXPECT_EQ(empties, 0) << "no drop-out into empty space: " << told;
+        EXPECT_EQ(rushes_after_warning, 0) << "the drive is not entered again: " << told;
+        EXPECT_EQ(falls, 1) << "the tug drops out of the drive once: " << told;
+        EXPECT_EQ(falls_after_the_meeting, 0)
+            << "and not again as the fight opens, after the meeting: " << told;
+        EXPECT_TRUE(met_yet) << told;
+    }
 }

@@ -65,7 +65,7 @@ int lit_pixels(const content::image& image, int left, int top, int right, int bo
 games::screens::combat_screen* holding(play& game) {
     auto* const cockpit =
         dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
-    return cockpit && cockpit->passing() ? cockpit : nullptr;
+    return cockpit && cockpit->passing() && !cockpit->coming_in() ? cockpit : nullptr;
 }
 
 /// Sets the tug off for the system at `index` from the chart.

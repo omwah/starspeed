@@ -627,12 +627,13 @@ private:
     bool attack_rolled(int species);
     /// The fight with a fleet that attacks on a journey: the ship is pulled out of the drive, the
     /// journey ends where it is, and the cockpit says who attacks.
-    std::unique_ptr<ui::screen> attack_screen(int species, int level);
+    std::unique_ptr<ui::screen> attack_screen(int species, int level, bool from_the_drive = true);
     /// The cockpit that holds the ship while a fleet that may be hailed is met on a journey in a
     /// game whose meeting may be flown (see `combat_screen::meet`); null if there is none.
     /// With `engaged` the fleet has engaged the ship already (a warning in the drive ended in it):
     /// a ship that stands still is attacked, with no roll.
-    std::unique_ptr<ui::screen> flown_meeting(int species, int level, bool engaged = false);
+    std::unique_ptr<ui::screen> flown_meeting(int species, int level, bool engaged = false,
+                                              bool from_the_drive = true);
     /// In a game with `meetings_warn_first`: the cockpit that keeps the ship in the drive while a
     /// fleet of `species` is near (see `combat_screen::warn`), the warning `run` frames in. A fleet
     /// that engages (`engage_at` above -1) drops the ship out at that frame into the meeting, the

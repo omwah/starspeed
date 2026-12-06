@@ -603,7 +603,10 @@ void combat_screen::meet(std::string line, meeting_plan plan) {
     passing_ = 1;
     banner_ = std::move(line);
     banner_clock_ = 4 * 15;
-    sim_->set_speed(0, 0);
+    // (A ship that has dropped out of the drive is still falling: its speed runs down in the fall,
+    // and the meeting is watched from the fall's end.)
+    if (coming_in_ <= 0)
+        sim_->set_speed(0, 0);
     throttle_.target = 0;
     apply_engines();              // (the throttle goes as far as the engines do)
     meeting_speeds_.assign(1, 0); // (the speed a rise is measured from: standing)
@@ -865,7 +868,9 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         if (auto screen = (*next)()) {
             // (Passed: the journey goes on from the rush, its stars still streaming into what
             // follows, which plays the fall, or into another warning.)
-            if (next == &warning_plan_.on_passed)
+            // (A fleet that engages drops the ship out of it, the stars still streaming as it
+            // falls.)
+            if (next != &warning_plan_.on_probe)
                 if (auto* there = dynamic_cast<combat_screen*>(screen.get());
                     there && (there->coming_in() || there->warning())) {
                     there->stars_ = stars_;
@@ -899,7 +904,7 @@ void combat_screen::passing_frame() {
 }
 
 void combat_screen::frame() {
-    if (passing_ > 0) {
+    if (passing_ > 0 && !(meeting_ && coming_in_ > 0)) {
         passing_frame();
         return;
     }
@@ -1673,6 +1678,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         return drive_hit_step(ctx);
     if (warning_)
         return warning_step(ctx);
+    if (meeting_ && coming_in_ > 0) {
+        // (The ship is dropping out of the drive into the meeting: it takes no orders until it is
+        // out.)
+        run_clock(ctx);
+        return screen_action::none();
+    }
     if (meeting_)
         return meeting_step(ctx);
     if (passing_ > 0) {
