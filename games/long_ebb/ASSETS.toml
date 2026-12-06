@@ -510,7 +510,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_story.cpp"
 generator = "hand-written"
-sha256 = "0ef277fc47268eb68d5e0fcb6882b896cdb9f7602027789a5544749471a8bf62"
+sha256 = "d7648f2396a5ca088b4ec37b6902e04533e1cfd4465be54ba12b76e224b12925"
 licence = "MIT"
 
 [[file]]
@@ -1686,7 +1686,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_keepsakes_test.cpp"
 generator = "hand-written"
-sha256 = "a58e9e48697b30737712ca52c747fc024526f91e486a6e21b1fc4f2f7cc7b95f"
+sha256 = "19d72906839cc75319c3176dfcdf3d2a84b12e139d98aac838e487daa8217636"
 licence = "MIT"
 
 [[file]]

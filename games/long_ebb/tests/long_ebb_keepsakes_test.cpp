@@ -339,9 +339,10 @@ TEST(long_ebb_keepsakes,
         << "one not held is not marked";
     for (const auto& word : rule_words())
         EXPECT_NE(first_words(game), word);
-    // The Log knows how the Ebb stands where the tug is, before the next arrival.
-    EXPECT_EQ(game.vars().count("ebb.stage_here"), 1u);
-    EXPECT_EQ(game.vars().count("ebb.days_here"), 1u);
+    // The tug stands in the clear, which a save keeps as nothing noted, so the save read and
+    // written again is the same save.
+    EXPECT_EQ(game.vars().count("ebb.stage_here"), 0u);
+    EXPECT_EQ(game.vars().count("ebb.days_here"), 0u);
     std::filesystem::remove(file);
 }
 
