@@ -340,8 +340,36 @@ void wide_world::clear_scenery() {
     scenery_ = 0;
 }
 
+int wide_world::add_sky(const sky_spec& spec) {
+    constexpr i64 most = i64{1} << 40;
+    if (static_cast<int>(sky_.size()) >= numbers_.sky_bodies || spec.radius < 1 ||
+        spec.radius > most || abs64(spec.at[0]) > most || abs64(spec.at[1]) > most ||
+        abs64(spec.at[2]) > most || spec.mass > (std::uint64_t{1} << 48) || spec.mass_shift < 0 ||
+        spec.mass_shift > 24 || spec.turn > 0x7FFFFFFFu)
+        return -1;
+    sky_.push_back(spec);
+    return static_cast<int>(sky_.size()) - 1;
+}
+
+void wide_world::clear_sky() {
+    sky_.clear();
+}
+
+sky_sight wide_world::sky_from_eye(int eye, int index) const {
+    const auto& b = sky_[static_cast<std::size_t>(index)];
+    const vec at = eye_at(eye);
+    sky_sight out;
+    out.offset = {(i64{b.at[0]} << fine_shift) - at.x, (i64{b.at[1]} << fine_shift) - at.y,
+                  (i64{b.at[2]} << fine_shift) - at.z};
+    out.length = length(out.offset);
+    return out;
+}
+
 /// Every body of scenery turns about its own up by its spin, and is made a rotation again.
 void wide_world::turn_scenery() {
+    for (auto& b : sky_)
+        if (b.turn != 0)
+            b.facing = orthonormal(turned(b.facing, static_cast<angle>(b.turn), 0, 0));
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
         if (o.state() == 0 || o.category != 8 || o.spin.z == 0)
@@ -1194,7 +1222,7 @@ void wide_world::move_all() {
         o.drift = velocity_of(o);
         o.speed = 0;
     }
-    if (scenery_ > 0)
+    if (scenery_ > 0 || !sky_.empty())
         turn_scenery();
     if (numbers_.gravity_constant > 0)
         pull_by_gravity();
@@ -2428,6 +2456,10 @@ std::uint64_t wide_world::hash() const {
         add(h, 0x484F4C44); // (the player's hold is off)
     if (!assist_player && numbers_.thrust_accel > 0)
         add(h, 0x41535354); // (the player's flight assist is off)
+    // (The sky is only told apart where there is some, so that a fight without hashes as it did.)
+    for (const auto& b : sky_)
+        add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),
+            add(h, b.mass_shift);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

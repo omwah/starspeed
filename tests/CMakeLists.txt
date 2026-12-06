@@ -52,6 +52,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/wide_recall_test.cpp) # the cra
 target_sources(starspeed_unit_tests PRIVATE unit/wide_energy_damage_test.cpp) # damage by the energy a ram takes out of the pair
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hold_test.cpp) # the attitude hold: a ship's steering stops its spin at a limited torque, tied to its mass, the player's power and switch
 target_sources(starspeed_unit_tests PRIVATE unit/wide_scenery_test.cpp) # scenery in the wide world: bodies with a place and a size, solid to ships as a sphere they slide along, never a target, struck or removed
+target_sources(starspeed_unit_tests PRIVATE unit/wide_sky_test.cpp) # the sky of the wide world: bodies at true size and distance outside the integer space, pulling by the same law, not solid
 target_sources(starspeed_unit_tests PRIVATE unit/wide_thrust_test.cpp) # the player's thrust and flight assist: a velocity of its own, pushed by engines scaled by the working power cells, the throttle a speed (assist on) or a thrust setting (off)
 target_sources(starspeed_unit_tests PRIVATE unit/wide_rigid_contact_test.cpp) # the rigid bump of the contacts: the contact point's velocity, the rotational effective mass, the inertia about the centre of mass; momentum, energy and mirror laws
 target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage

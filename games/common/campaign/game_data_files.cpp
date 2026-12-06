@@ -705,6 +705,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"recall_close_speed", &fight_world::recall_close_speed, 1, 255},
         {"recall_tolerance", &fight_world::recall_tolerance, 1, 2000},
         {"recall_standoff", &fight_world::recall_standoff, 0, 4000},
+        {"sky_bodies", &fight_world::sky_bodies, 0, 8},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

@@ -227,6 +227,19 @@ void place_scenery(wide_fight& sim, const fight_world& numbers) {
         spec.turn = static_cast<std::uint32_t>(k) << 22;
         (void)sim.world_ref().add_scenery(spec);
     }
+    // (And the sky's: worlds and suns as heavy as the sky allows, a few thousand units to a hundred
+    // thousand million off, one of them right at the fight's middle.)
+    for (int k = 0; k < numbers.sky_bodies; ++k) {
+        wide::sky_spec spec;
+        const std::int64_t far = k == 0 ? 0 : std::int64_t{3000} * 40 * std::int64_t{1 + k} * (k * k * 9000 + 1);
+        spec.at = {(k % 3 - 1) * far, far + 800, (k % 2) * far / 3};
+        spec.radius = k == 0 ? 400 : 30000 + std::int64_t{k} * 800000000;
+        spec.mass = std::uint64_t{1} << 48;
+        spec.mass_shift = 24;
+        spec.model = static_cast<std::uint16_t>(k);
+        spec.turn = static_cast<std::uint32_t>(k) << 22;
+        (void)sim.world_ref().add_sky(spec);
+    }
 }
 
 /// Flies `frames` frames of random orders in a wide fight of `species` with `numbers`.
@@ -297,7 +310,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 62u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 63u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -348,7 +361,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 126u);
+    ASSERT_EQ(files.size(), 128u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));

@@ -105,6 +105,28 @@ struct scenery_spec {
     std::int32_t mass = 0;
 };
 
+/// A body of the sky as `add_sky` takes it: a world or a sun at its true size and distance, outside
+/// the fight's integer space. Places and sizes are in whole units (up to 2^40), from the place the
+/// fight's own space starts at.
+struct sky_spec {
+    std::array<std::int64_t, 3> at{}; ///< where its middle is (units, each part at most 2^40)
+    std::int64_t radius = 0;          ///< its size (units, 1 to 2^40)
+    /// What it weighs for the pull of gravity: `mass` (0 to 2^48) times 2^`mass_shift` (0 to 24)
+    /// mass units. 0: it pulls nothing.
+    std::uint64_t mass = 0;
+    int mass_shift = 0;
+    std::uint16_t model = 0; ///< which mesh is drawn for it (the screen's own numbering)
+    mat facing = identity(); ///< its attitude, as a body of scenery has it
+    angle turn = 0;          ///< its turn about its own up in a frame (2^32 to the turn)
+};
+
+/// How an eye sees a body of the sky: the offset to its middle in fine units (256 to a unit) and
+/// its length (the distance, rounded down).
+struct sky_sight {
+    vec64 offset;
+    std::int64_t length = 0;
+};
+
 /// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
 /// positive, pitch up positive, roll down to the right positive).
 struct turn_asked {
@@ -169,6 +191,22 @@ public:
     void clear_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
+
+    // ---- sky -------------------------------------------------------------------------------
+
+    /// Puts a body of the sky in the sky (not in the table: it has no index there). It is not
+    /// solid, never a target, a radar contact or a thing the ships' thinking sees, and is seen by
+    /// the screen by its direction and angular size from the eye (`sky_from_eye`). With
+    /// `gravity_constant` it pulls ships, craft and shots as a body of scenery of the same mass
+    /// does, from where it truly is. Returns its number, or -1 when the pack allows no sky
+    /// (`sky_bodies`) or no more, a size or place is out of its range or the mass is.
+    int add_sky(const sky_spec& spec);
+    /// Takes every body of the sky out again.
+    void clear_sky();
+    int sky_count() const { return static_cast<int>(sky_.size()); }
+    const sky_spec& sky_body(int index) const { return sky_[static_cast<std::size_t>(index)]; }
+    /// How the eye of `eye` (see `eye_at`) sees body `index` of the sky.
+    sky_sight sky_from_eye(int eye, int index) const;
 
     // ---- looking ---------------------------------------------------------------------------
 
@@ -434,9 +472,11 @@ private:
     void turn_scenery();
     void keep_out_of_scenery();
     void pull_by_gravity(); // (`wide_gravity.cpp`)
+    vec64 pull_by_sky(const body& o) const;
     bool feels_gravity(const body& o) const;
 
     int scenery_ = 0;
+    std::vector<sky_spec> sky_;
     environment env_;
     fight_world numbers_;
     body beyond_{};

@@ -152,6 +152,14 @@ struct fight_world {
     /// radar contact, is not struck by shots, is not removed when a fight ends and is not seen by
     /// the ships' own thinking. 0 (the default): none, and a fight is as it was.
     int scenery_bodies = 0;
+    /// The most bodies of sky a fight may hold: worlds and suns at their true size and distance, kept
+    /// outside the fight's integer space (that is 2^30 fine units across, a few million units; a
+    /// world as large as a world is a hundred million and a sun ten thousand million off). A body of
+    /// sky has a place and a size in whole units, up to 2^40, and a mass; it is not solid, is no body
+    /// of the table, a target or a radar contact, and is drawn by its direction and its angular size
+    /// from where the eye is. It pulls by the law of gravity (`gravity_constant`) from where it
+    /// truly is. 0 (the default): none, and a fight is as it was.
+    int sky_bodies = 0;
 
     // Rigid bodies, further: the turning of a body whose inertia differs about its axes.
     /// 1: a body's spin precesses as a free rigid body's does: with the squared radii of gyration

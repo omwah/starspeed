@@ -52,6 +52,93 @@ u64 pull_of(u64 g_times_mass, u64 r, u64 radius) {
     return r >= radius ? outside : mul_div(outside, r, radius);
 }
 
+/// A 128-bit unsigned number, for the pull of a body of the sky: its mass times a power of two is
+/// beyond 64 bits.
+struct u128 {
+    u64 hi = 0, lo = 0;
+};
+
+u128 product_of(u64 a, u64 b) {
+    constexpr u64 low = 0xFFFFFFFFull;
+    const u64 a0 = a & low, a1 = a >> 32, b0 = b & low, b1 = b >> 32;
+    const u64 p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const u64 mid = (p00 >> 32) + (p01 & low) + (p10 & low);
+    return {p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32), (p00 & low) | (mid << 32)};
+}
+
+/// `v` times a small `k` (below 2^16), or false where it passes 128 bits.
+bool times_small(u128& v, u64 k) {
+    const u128 low = product_of(v.lo, k), high = product_of(v.hi, k);
+    const u64 top = low.hi + high.lo;
+    if (high.hi != 0 || top < low.hi)
+        return false;
+    v = {top, low.lo};
+    return true;
+}
+
+int bits_of(u128 v) {
+    int n = 0;
+    for (u64 part = v.hi != 0 ? v.hi : v.lo; part != 0; part >>= 1)
+        ++n;
+    return n + (v.hi != 0 ? 64 : 0);
+}
+
+u128 shifted_left(u128 v, int by) {
+    if (by == 0)
+        return v;
+    if (by >= 64)
+        return {v.lo << (by - 64), 0};
+    return {(v.hi << by) | (v.lo >> (64 - by)), v.lo << by};
+}
+
+bool at_least(const u128& a, const u128& b) {
+    return a.hi != b.hi ? a.hi > b.hi : a.lo >= b.lo;
+}
+
+u128 minus_of(const u128& a, const u128& b) {
+    return {a.hi - b.hi - (a.lo < b.lo ? 1 : 0), a.lo - b.lo};
+}
+
+/// `n / d` rounded down, held to `cap`; `d` is below 2^127.
+u64 quotient_of(const u128& n, const u128& d, u64 cap) {
+    u128 rest;
+    u64 q_hi = 0, q_lo = 0;
+    for (int i = 127; i >= 0; --i) {
+        const u64 bit = i >= 64 ? (n.hi >> (i - 64)) & 1 : (n.lo >> i) & 1;
+        rest = {(rest.hi << 1) | (rest.lo >> 63), (rest.lo << 1) | bit};
+        if (at_least(rest, d)) {
+            rest = minus_of(rest, d);
+            (i >= 64 ? q_hi : q_lo) |= u64{1} << (i & 63);
+        }
+    }
+    return q_hi != 0 ? cap : std::min(q_lo, cap);
+}
+
+/// The pull of a body of the sky of mass `mass * 2^shift`, in sub units: the same law as `pull_of`,
+/// `G * M * 2^40 / (1000 * at^2)` for the distance `at` (fine units, the larger of the distance and
+/// the radius) in one division in 128 bits, so that it rounds as `pull_of` does.
+///
+/// Bounds: `G` below 2^20 and `mass` at most 2^48 make `G * mass` at most 2^68; times 2^(40 +
+/// `shift`) with `shift` at most 24 it is below 2^132, which a sum of the bounds can pass: a number
+/// that passes 128 bits is held to the cap, as the true pull of it is (a mass so large that its
+/// pull at the least distance a body of the sky can have, its own radius, is far past the cap).
+/// `at` is at most 2^49 fine units (2^40 units a side, three sides, and the eye's offset): `at^2`
+/// is below 2^98 and `1000 * at^2` below 2^108.
+u64 sky_pull_of(u64 g, u64 mass, int shift, u64 distance, u64 radius) {
+    const u64 at = std::max(distance, radius);
+    u128 n = product_of(g, mass);
+    if (n.hi == 0 && n.lo == 0)
+        return 0;
+    if (bits_of(n) + 40 + shift > 128)
+        return distance >= radius ? pull_cap : mul_div(pull_cap, distance, radius);
+    n = shifted_left(n, 40 + shift);
+    u128 d = product_of(at, at);
+    if (!times_small(d, 1000))
+        return 0; // (cannot be: `at` is below 2^49)
+    const u64 outside = quotient_of(n, d, pull_cap);
+    return distance >= radius ? outside : mul_div(outside, distance, radius);
+}
+
 } // namespace
 
 /// Whether the body is pulled: a ship (the player's too), a craft or a shot, as the pack says, and
@@ -91,13 +178,13 @@ void wide_world::pull_by_gravity() {
         if (scenery || (numbers_.gravity_between != 0 && feels_gravity(o)))
             pulls_.push_back(i);
     }
-    if (pulls_.empty())
+    if (pulls_.empty() && sky_.empty())
         return;
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
         if (!feels_gravity(o))
             continue;
-        vec64 sum;
+        vec64 sum = pull_by_sky(o);
         for (const int s : pulls_) {
             if (s == i)
                 continue;
@@ -141,6 +228,36 @@ void wide_world::pull_by_gravity() {
         apply(o.drift.y, o.drift_frac.y, o.fall.y, sum.y);
         apply(o.drift.z, o.drift_frac.z, o.fall.z, sum.z);
     }
+}
+
+/// What the bodies of the sky that have a mass add to the pull on `o` in a frame (sub units), from
+/// where they truly are: each by the law of the scenery's pull, its direction from the sizes alone.
+/// Each part is below 2^32 and at most 8 bodies are added.
+vec64 wide_world::pull_by_sky(const body& o) const {
+    vec64 sum;
+    const u64 g = static_cast<u64>(numbers_.gravity_constant);
+    const i64 reach = static_cast<i64>(numbers_.gravity_reach) << fine_shift;
+    for (const auto& s : sky_) {
+        if (s.mass == 0)
+            continue;
+        const vec64 d{(i64{s.at[0]} << fine_shift) - o.at.x, (i64{s.at[1]} << fine_shift) - o.at.y,
+                      (i64{s.at[2]} << fine_shift) - o.at.z};
+        const u64 ax = static_cast<u64>(d.x < 0 ? -d.x : d.x);
+        const u64 ay = static_cast<u64>(d.y < 0 ? -d.y : d.y);
+        const u64 az = static_cast<u64>(d.z < 0 ? -d.z : d.z);
+        const i64 r = length({static_cast<i64>(ax), static_cast<i64>(ay), static_cast<i64>(az)});
+        if (r == 0 || (reach > 0 && r > reach))
+            continue;
+        const u64 pull = sky_pull_of(g, s.mass, s.mass_shift, static_cast<u64>(r),
+                                     static_cast<u64>(s.radius) << fine_shift);
+        if (pull == 0)
+            continue;
+        const vec n = unit30({static_cast<i64>(ax), static_cast<i64>(ay), static_cast<i64>(az)});
+        sum.x += (d.x < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.x), pull));
+        sum.y += (d.y < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.y), pull));
+        sum.z += (d.z < 0 ? -1 : 1) * static_cast<i64>(mul_shr30(static_cast<u64>(n.z), pull));
+    }
+    return sum;
 }
 
 } // namespace starspeed::games::combat::wide
