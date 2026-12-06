@@ -1570,7 +1570,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_extras_test.cpp"
 generator = "hand-written"
-sha256 = "b30d4148afbd981fd40cd94653f5e62245f7748e003d337dd8684936d414c28f"
+sha256 = "96f6c3b87976bd26a1834112dfb82bf34dc14528ca1966dffff7ae3dfcb4b72a"
 licence = "MIT"
 
 [[file]]

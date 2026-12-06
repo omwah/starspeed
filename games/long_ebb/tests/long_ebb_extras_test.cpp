@@ -310,7 +310,7 @@ TEST(long_ebb_extras,
     // The next ship starts at the usual framing.
     ASSERT_TRUE(press(*game.walk, "key:space"));
     EXPECT_EQ(viewer_of(game)->zoom(), 16);
-    EXPECT_EQ(viewer_of(game)->showing().name, "Hornet");
+    EXPECT_EQ(viewer_of(game)->showing().name, "The Patient Hand");
 }
 
 /// Where a point of the model, `z` units ahead of its centre, stands in the space the eye looks
