@@ -158,6 +158,15 @@ struct chart_layout {
             friend bool operator==(const tide_look&, const tide_look&) = default;
         };
         std::optional<tide_look> tide;
+        /// The map's picture with every star dimmed (pictures/<name>.png, the size of `picture`):
+        /// where a mark says `dim`, the square of the picture `reach` units either side of the
+        /// system's place is drawn from it over the map's own, before the tide.
+        struct dim_look {
+            std::string picture;
+            int reach = 64;
+            friend bool operator==(const dim_look&, const dim_look&) = default;
+        };
+        std::optional<dim_look> dim;
         friend bool operator==(const map_look&, const map_look&) = default;
     };
     std::optional<map_look> map;

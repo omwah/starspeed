@@ -30,13 +30,14 @@ constexpr const char* fallback_drowned_name = "Drowned";
 /// The places of the words of the Ebb's stages in the `rules` list of `content/screen_words.json`.
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
-                      too_late = 5, mark_days = 6, mark_day = 7, mark_drowned = 8, mark_drowns = 9,
-                      loan_told = 10;
+                      too_late = 5, loan_told = 10;
+// (Places 6 to 9 held the words the chart once wrote by a system; it writes none now, and the
+// places stay so that the loans' keep theirs.)
 } // namespace rule_word
 
-/// The chart's palette entries for the marks: red for the Ebb close, gold for the day told, and a
-/// dim blue for what is under the tide.
-constexpr int mark_close_colour = 220, mark_told_colour = 89, mark_drowned_colour = 28;
+/// The chart's palette entries for the marks: red for the Ebb close, and for what is under the tide
+/// a steady, dim blue for its name (a live system's is entry 205, the same hue at full strength).
+constexpr int mark_close_colour = 220, mark_drowned_colour = 26;
 /// Half the width, in the chart's units, of the box round a system the Ebb is close to.
 constexpr int mark_ring = 26;
 
@@ -150,7 +151,6 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view) {
     screens::chart_overlay out;
     const auto day = day_in(view.world());
     out.tide = static_cast<int>(day * 100 / last_day);
-    const bool told = value_of(view.vars(), "ebb.knows_days") != 0;
     for (const auto system : view.systems()) {
         const auto drowns = drowns_on_of(view.world(), system);
         const auto standing = tide_of(day, drowns);
@@ -158,24 +158,20 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view) {
         mark.system = system;
         switch (standing.stage) {
         case tide_stage::drowned:
-            mark.text = rule_text(view, rule_word::mark_drowned, static_cast<int>(drowns));
+            // (The whole system dim: its place from the dim picture, its name in the dim colour
+            // even when it is the chosen one.)
             mark.colour = mark_drowned_colour;
             mark.name_colour = mark_drowned_colour;
+            mark.dim = true;
             break;
         case tide_stage::approaching:
         case tide_stage::stranded:
-            mark.text = rule_text(
-                view, standing.days_left == 1 ? rule_word::mark_day : rule_word::mark_days,
-                standing.days_left);
+            // (A box and no words: the days left are in the Log, the console and the clock.)
             mark.colour = mark_close_colour;
             mark.ring = mark_ring;
             break;
         case tide_stage::clear:
-            if (!told || drowns <= 0)
-                continue;
-            mark.text = rule_text(view, rule_word::mark_drowns, static_cast<int>(drowns));
-            mark.colour = mark_told_colour;
-            break;
+            continue;
         }
         out.marks.push_back(std::move(mark));
     }

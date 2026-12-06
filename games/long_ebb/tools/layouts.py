@@ -366,7 +366,8 @@ def chart():
                 "names": {"dx": 0, "dy": -c["name_rise"], "colour": name, "chosen_colour": chosen},
                 "title_colour": 89, "help_colour": 28,
                 "pointer": {"colour": MARK, "reach": 80, "size": 14},
-                "tide": {"colour": 200, "spacing": 8, "picture": "chart_tide"}},
+                "tide": {"colour": 200, "spacing": 8, "picture": "chart_tide"},
+                "dim": {"picture": "chart_table_dim", "reach": 96}},
     }
 
 

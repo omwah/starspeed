@@ -68,6 +68,8 @@ public:
             "Distance: "; ///< what stands before the distance in the bar of a roaming pointer's map
         /// The picture of the tide, drawn where the layout's `map.tide` names one (null: lines).
         std::shared_ptr<const content::image> tide_picture;
+        /// The picture of the dimmed stars, where the layout's `map.dim` names one.
+        std::shared_ptr<const content::image> dim_picture;
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -166,6 +168,8 @@ private:
     void draw_view(screen_context& ctx, const flight::flight_math& math, bool points);
     void draw_map(screen_context& ctx);
     /// The tide, `percent` of the view's height from its lower edge, where the layout has one.
+    void draw_dim(screen_context& ctx, const flight::flight_math& math,
+                  const chart_overlay& overlay);
     void draw_tide(screen_context& ctx, int percent);
     /// The marks of the overlay: a ring round the system's place and words under its name.
     void draw_marks(screen_context& ctx, const flight::flight_math& math,

@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "57c937cdc154eae3e5e8b0c9f798a98aa3d1ee7a05a459b085c17ba3c3e6b010"
+sha256 = "efafc033c7df6c9fcce7de0ec7a5ae5f187153a1dd6a40d6cccbc58504f8fc70"
 licence = "CC0-1.0"
 
 [[file]]
@@ -176,7 +176,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/starting_goods.json"
 generator = "hand-written"
-sha256 = "d2a5978c1a0d02f784929eef63fac871153899db0da88252a967c38de3d33dd9"
+sha256 = "a32fd559ea74524f4d97bcbc4bee8a244c1c209746052252c8ab1dc961213552"
 licence = "CC0-1.0"
 
 [[file]]
@@ -357,7 +357,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "6974ddcc247c1277932f05be1baaf21cb86e2732f0cec77f047da75bcda0fcf8"
+sha256 = "607465694958ce4fac85fbbd50867e7898c18cad9ac4752e973d5ce07d847122"
 licence = "CC0-1.0"
 
 [[file]]
@@ -424,7 +424,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "4e68ad1044ec49521eea5d5c01a41de107be1d7b13253c2cac350e6d9d54fc02"
+sha256 = "e78be43a01b725a1776989d6cc1662ffed432f1cfb1a9530265cdde45be3d424"
 licence = "CC0-1.0"
 
 [[file]]
@@ -510,7 +510,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_story.cpp"
 generator = "hand-written"
-sha256 = "d7648f2396a5ca088b4ec37b6902e04533e1cfd4465be54ba12b76e224b12925"
+sha256 = "cb8287ec3513dc22916327aa495617a1caf443e2eacc4fc502b6511aae3ebb11"
 licence = "MIT"
 
 [[file]]
@@ -951,6 +951,14 @@ command = "blender --background --factory-startup --python tools/rooms.py -- all
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json"]
 seed = 1145
 sha256 = "9e71981e2a3ca97163c332cd19a7bf364cf143dc6f052ee7eb90d2b957864e57"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/chart_table_dim.png"
+generator = "tools/chart_table.py"
+command = "python3 tools/chart_table.py ."
+inputs = ["pictures/chart_table.png", "tools/chart_table.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json"]
+sha256 = "3fec0873edf776e69aa8d61cd9a594a97d16923b9b03c7b17162202a7b5c4a0c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1676,7 +1684,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "a9669a437b850034fba6b8d96e56293646897d2bf0c99573d36b61d21cc4ac3a"
+sha256 = "5fa0bb45bfa87542535263d5dd78ea842d43181a19212733e7549528712b82d3"
 licence = "MIT"
 
 [[file]]
@@ -1688,7 +1696,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "ccbf97b53bf13e8d20e0563e42b5fa77d95a7458aa27a94a076610776efcabf7"
+sha256 = "6957cea6d540f90d7f43d0895d6fcde48222c8a264c1d8a16d2341d6f93e0fdb"
 licence = "MIT"
 
 [[file]]
@@ -1742,7 +1750,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "e227b55e6c7b810d5b8a7ae3ca35702779c344821cef73de4e46613a9f839808"
+sha256 = "43fd057b3e18a30242f31b77d9ca3f58b679f40f7071b3701a9f620da269b9f7"
 licence = "MIT"
 
 [[file]]
@@ -1754,7 +1762,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "dcc6a973b46294a9dcdb5d68869c222cd3f03444c2011acbcac208e38ea731c5"
+sha256 = "4582e1cee320e8d852048c628280b2267a32f5011a1d70913e17674da0a54777"
 licence = "MIT"
 
 [[file]]
@@ -1784,7 +1792,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "6e9f8d57dce6f056b63e2023e30106cf6f05ff1810cd04da711b620f94756b7f"
+sha256 = "9a475136ab71fff75f55eac501790726413dd2e59cd9261a341c926e0bc9c8fc"
 licence = "MIT"
 
 [[file]]
@@ -1802,7 +1810,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "bdde83c590ae654eb5e288cca700d7c726ae02987c56a72c9e55450cb75972f9"
+sha256 = "e5dd94522137163eb67e60bf1e770e32fa1a30b1431b5d3772f9822f9d8324d1"
 licence = "MIT"
 
 [[file]]
@@ -1886,7 +1894,7 @@ licence = "MIT"
 [[file]]
 path = "tools/chart_table.py"
 generator = "hand-written"
-sha256 = "55f3a08f0e213c0199ff14a391cefb74f753eea106bd33d668ba9c1e9c4ecc93"
+sha256 = "c4eaf3c51bab12cdef31ed300f025e422d067faa8b39bd8d0d8689d42ff97d06"
 licence = "MIT"
 
 [[file]]
@@ -2042,13 +2050,13 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "2864ebaa42b1c9f55d3666468dc88a6f4311c239a9f90430ae0576e522ac85d7"
+sha256 = "ea7a39d2c6d62b7d370240b48b3d043f224d12b7d221105d4d041310ff44d47c"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "518ef5c7ad3f602f6f51e450b964c4e574e20ef33e4d914096a357c88e056d06"
+sha256 = "9669a9b84b1a4143c8d962debe05854a38481e36b19051fb049e5fb4bf540ecf"
 licence = "MIT"
 
 [[file]]
@@ -2109,7 +2117,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "60bdba75dcb3ccd16d64a5a9dbfd633026f31e43307ddf40378f66647fa74f34"
+sha256 = "9c712e2253927cac179326f05698e3ca9bc470243a6f813fd7edcf817b795ee3"
 licence = "MIT"
 
 [[file]]
@@ -2208,7 +2216,7 @@ licence = "MIT"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "609567d88c2db3f6b385481501a4d2fe2db665ee0e940dafb555fb510ff3a38e"
+sha256 = "1b8b8f3242f6ced330b131c4511110400fb861e2f9f9cadfcd676bb8e57b9d60"
 licence = "MIT"
 
 [[file]]

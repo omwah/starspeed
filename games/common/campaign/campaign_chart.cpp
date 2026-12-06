@@ -457,6 +457,12 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                     std::fprintf(stderr, "the chart has no tide picture pictures/%s.png\n",
                                  look->tide->picture.c_str());
             }
+            if (look->dim) {
+                map.dim_picture = content_->picture(look->dim->picture);
+                if (!map.dim_picture && missing_pictures_.insert(look->dim->picture).second)
+                    std::fprintf(stderr, "the chart has no dim picture pictures/%s.png\n",
+                                 look->dim->picture.c_str());
+            }
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;

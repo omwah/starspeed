@@ -41,8 +41,7 @@ const std::vector<std::string>& rule_words() {
     return words;
 }
 constexpr std::size_t close_at = 0, close_one_at = 1, stranded_warning_at = 2, stranded_at = 3,
-                      enveloped_at = 4, too_late_at = 5, mark_days_at = 6, mark_day_at = 7,
-                      mark_drowned_at = 8, mark_drowns_at = 9;
+                      enveloped_at = 4, too_late_at = 5;
 
 /// A word of the rules with its number put in.
 std::string said(std::size_t place, int number = 0) {
@@ -191,7 +190,6 @@ TEST(long_ebb_tide, the_words_of_the_stages_are_there_in_ascii_and_fit_a_console
         })) << word;
     }
     EXPECT_NE(rule_words().at(close_at).find("%d"), std::string::npos);
-    EXPECT_NE(rule_words().at(mark_days_at).find("%d"), std::string::npos);
 }
 
 // ------------------------------------------------------------------ the jump is refused
@@ -365,7 +363,8 @@ TEST(long_ebb_tide, the_stages_go_by_the_day_a_saved_game_holds) {
     for (const auto& mark : marks.marks)
         if (mark.system == game.system(lowwater)) {
             found = true;
-            EXPECT_EQ(mark.text, said(mark_days_at, 4));
+            EXPECT_EQ(mark.text, "") << "the chart does not write the days: the Log does";
+            EXPECT_GT(mark.ring, 0);
         }
     EXPECT_TRUE(found);
     std::filesystem::remove(file);
@@ -389,23 +388,31 @@ TEST(long_ebb_tide, the_chart_marks_the_systems_the_ebb_is_close_to_and_those_it
     // Day 6: Lowwater has ten days; Margin is far off.
     set_day(game, 6);
     auto marks = story::chart_marks(view);
-    EXPECT_EQ(mark_of(marks, lowwater).text, said(mark_days_at, 10));
+    EXPECT_EQ(mark_of(marks, lowwater).text, "");
     EXPECT_GT(mark_of(marks, lowwater).ring, 0);
     EXPECT_EQ(mark_of(marks, margin).text, "");
     EXPECT_EQ(marks.tide, 15) << "six days of forty";
-    // The Vellid have told the days: Margin's is shown beforehand, in the colour of what was said.
+    // The Vellid have told the days: the chart still writes none of them.
     game.vars()["ebb.knows_days"] = 1;
     marks = story::chart_marks(view);
-    EXPECT_EQ(mark_of(marks, margin).text, said(mark_drowns_at, 30));
-    EXPECT_EQ(mark_of(marks, margin).ring, 0);
+    EXPECT_EQ(mark_of(marks, margin).system, entt::entity{entt::null}) << "no mark at all";
+    for (const int day : {8, 16, 20, 30, 38}) {
+        set_day(game, day);
+        for (const auto& mark : story::chart_marks(view).marks)
+            EXPECT_EQ(mark.text, "") << "day " << day;
+    }
+    set_day(game, 6);
     // Day 15: one day left.
     set_day(game, 15);
-    EXPECT_EQ(mark_of(story::chart_marks(view), lowwater).text, said(mark_day_at));
-    // Day 16: Lowwater is under the tide, its name dim; the tide stands higher.
+    EXPECT_EQ(mark_of(story::chart_marks(view), lowwater).text, "");
+    EXPECT_FALSE(mark_of(story::chart_marks(view), lowwater).dim);
+    // Day 16: Lowwater is under the tide, the whole system dim (its name too, chosen or not).
     set_day(game, 16);
     marks = story::chart_marks(view);
-    EXPECT_EQ(mark_of(marks, lowwater).text, said(mark_drowned_at, 16));
+    EXPECT_EQ(mark_of(marks, lowwater).text, "");
     EXPECT_GE(mark_of(marks, lowwater).name_colour, 0);
+    EXPECT_TRUE(mark_of(marks, lowwater).dim);
+    EXPECT_FALSE(mark_of(marks, margin).dim);
     EXPECT_EQ(mark_of(marks, lowwater).ring, 0);
     EXPECT_EQ(marks.tide, 40);
     // The tide rises with the days and stops at the whole view.
@@ -537,6 +544,135 @@ TEST(long_ebb_tide, the_tide_over_the_chart_is_its_picture_from_the_lower_edge_a
         EXPECT_LT(changed_above * 100, static_cast<long long>(cut - top) * width + 100)
             << day << ": nothing of the tide stands above its height";
     }
+}
+
+// ------------------------------------------------------------------ a drowned system, dim
+
+/// A picture of the game (pictures/<name>.png).
+content::image picture_of(const std::string& name) {
+    const auto bytes = text_of("pictures/" + name + ".png");
+    auto image =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    EXPECT_TRUE(image) << name;
+    return image ? std::move(*image) : content::image{};
+}
+
+/// Where the chart's view shows the middle of each system, from the view's top left.
+const std::vector<std::pair<int, int>>& star_places() {
+    static const std::vector<std::pair<int, int>> at = {
+        {480, 474}, {319, 283}, {225, 92}, {1054, 235}, {1217, 450}, {798, 761}, {415, 786}};
+    return at;
+}
+
+/// The chart on day `day` with system `index` chosen.
+content::image chart_on(play& game, int day, int index) {
+    set_day(game, day);
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    EXPECT_TRUE(map);
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(3);
+    EXPECT_TRUE(map && map->select(game.system(index)));
+    game.walk->run_ticks(2);
+    auto shot = game.walk->picture();
+    keep(shot, "dim_day_" + std::to_string(day) + "_chosen_" + std::to_string(index));
+    game.run.session->screens().pop();
+    game.walk->run_ticks(2);
+    return shot;
+}
+
+TEST(long_ebb_tide, the_dim_picture_differs_from_the_chart_only_at_the_stars) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = json_of("layouts/chart.json");
+    const auto& look = layout.at("map");
+    const int reach = look.at("dim").at("reach").get<int>();
+    const auto bright = picture_of(look.at("picture").get<std::string>());
+    const auto dim = picture_of(look.at("dim").at("picture").get<std::string>());
+    ASSERT_EQ(bright.width, dim.width);
+    ASSERT_EQ(bright.height, dim.height);
+    const int left = layout.at("view").at("x").get<int>(),
+              top = layout.at("view").at("y").get<int>();
+    long long differ = 0, away = 0;
+    for (int y = 0; y < bright.height; ++y)
+        for (int x = 0; x < bright.width; ++x) {
+            if (colour_at(bright, x, y) == colour_at(dim, x, y))
+                continue;
+            ++differ;
+            bool near = false;
+            for (const auto& [sx, sy] : star_places())
+                near = near ||
+                       (std::abs(x - left - sx) <= reach && std::abs(y - top - sy) <= reach) ||
+                       std::abs(x - left - sx) <= 1 ||
+                       std::abs(y - top - sy) <= 1; // (the rays: thin lines far out)
+            away += !near;
+        }
+    EXPECT_GT(differ, 7 * 400) << "each star is dimmer";
+    EXPECT_LT(away, 1500)
+        << "nothing else changes but a scatter of pixels in the faint far tails of a star's glow";
+}
+
+TEST(long_ebb_tide, a_drowned_system_is_dim_in_star_and_name_chosen_or_not_and_a_live_one_is_not) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = json_of("layouts/chart.json");
+    const auto& view = layout.at("view");
+    const int left = view.at("x").get<int>(), top = view.at("y").get<int>();
+    const int height = view.at("height").get<int>();
+    const auto& look = layout.at("map");
+    const std::uint32_t dim_rgb = 0x566E88, live_rgb = 0xCADFEE, chosen_rgb = 0xFFEE3C;
+    const auto bright = picture_of(look.at("picture").get<std::string>());
+    const auto dim = picture_of(look.at("dim").at("picture").get<std::string>());
+    const auto tide = picture_of(look.at("tide").at("picture").get<std::string>());
+    play game("starspeed_long_ebb_tide_dim");
+    ASSERT_TRUE(game.begin());
+    game.walk->run_ticks(10);
+    long long judged = 0;
+    for (const int day : {16, 30, 38}) {
+        const int covered = height * (day * 100 / 40) / 100;
+        for (const int chosen : {lowwater, margin}) {
+            const auto shot = chart_on(game, day, chosen);
+            for (const int index : {lowwater, margin, 4}) {
+                const bool drowned = index == lowwater ? day >= 16
+                                     : index == margin ? day >= 30
+                                                       : false;
+                const auto [sx, sy] = star_places()[static_cast<std::size_t>(index)];
+                // The star's own disc, where the tide's picture is clear or has not risen.
+                long long same = 0, total = 0;
+                for (int y = -30; y <= 30; ++y)
+                    for (int x = -30; x <= 30; ++x) {
+                        const int vx = sx + x, vy = sy + y;
+                        if (x * x + y * y > 900 ||
+                            (vy >= height - covered &&
+                             tide.pixels[static_cast<std::size_t>(vy) *
+                                             static_cast<std::size_t>(tide.width) +
+                                         static_cast<std::size_t>(vx)] != 0))
+                            continue;
+                        ++total;
+                        same += colour_at(shot, left + vx, top + vy) ==
+                                colour_at(drowned ? dim : bright, left + vx, top + vy);
+                    }
+                judged += total;
+                EXPECT_GT(same * 100, total * 94) << "day " << day << " system " << index;
+                // The name: dim for a drowned system, chosen or not and never the chosen yellow;
+                // a live one in its own colours.
+                const int l = left + sx - 90, t = top + sy - 80, r = left + sx + 90,
+                          b = top + sy - 40;
+                const int dimmed = pixels_of(shot, dim_rgb, l, t, r, b);
+                const int yellow = pixels_of(shot, chosen_rgb, l, t, r, b);
+                const int live = pixels_of(shot, live_rgb, l, t, r, b);
+                if (drowned) {
+                    EXPECT_GT(dimmed, 40) << "day " << day << " system " << index << ": dim";
+                    EXPECT_LT(yellow + live, 40) << "day " << day << " system " << index
+                                                 << ": (the course crosses the name)";
+                } else if (index == chosen) {
+                    EXPECT_GT(yellow, 40) << "day " << day << " system " << index;
+                } else {
+                    EXPECT_GT(live, 40) << "day " << day << " system " << index;
+                    EXPECT_LT(dimmed, 12) << "day " << day << " system " << index;
+                }
+            }
+        }
+    }
+    EXPECT_GT(judged, 10000) << "the stars were seen, not the tide";
 }
 
 // ------------------------------------------------------------------ the Log's key

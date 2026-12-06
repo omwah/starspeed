@@ -19,6 +19,10 @@ struct chart_mark {
     int ring = 0;
     /// The palette entry the system's name is set in (-1: the layout's own).
     int name_colour = -1;
+    /// The whole system is dimmed: its place is drawn from the layout's `map.dim` picture (where
+    /// the layout has one) and its name keeps `name_colour` even when it is the chosen system (the
+    /// box round the chosen one stays). False: as the marks always were.
+    bool dim = false;
     friend bool operator==(const chart_mark&, const chart_mark&) = default;
 };
 

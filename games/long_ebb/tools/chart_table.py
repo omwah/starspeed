@@ -161,8 +161,9 @@ def systems(game):
              "kind": s["kind"], "position": s["position"]} for s in cluster]
 
 
-def _field(P, game, np, gaussian_filter, Image, ImageDraw, font):
-    """The map under the glass, as colours 0 to 1 (rows x columns x 3) of the view's size."""
+def _field(P, game, np, gaussian_filter, Image, ImageDraw, font, shade=1.0):
+    """The map under the glass, as colours 0 to 1 (rows x columns x 3) of the view's size. With `shade` below
+    one every star is drawn that much dimmer (its halo, rays, core and rings; the rest as it was)."""
     C = places.CHART
     _, _, W, H = C["view"]
     rng = np.random.RandomState(SEED)
@@ -354,16 +355,16 @@ def _field(P, game, np, gaussian_filter, Image, ImageDraw, font):
         dark = np.clip(1.0 - np.exp(-r2 / (2 * (halo * 1.9) ** 2)) * 0.55, 0, 1)
         rgb[:] = rgb * dark[..., None]  # (the dust and the grid fall back behind a star)
         glow = np.exp(-r2 / (2 * halo ** 2))
-        rgb += glow[..., None] * col(halo_ramp, tone(halo_ramp, 8)) * 0.85
-        rgb += np.exp(-r2 / (2 * (halo * 0.45) ** 2))[..., None] * col(halo_ramp, tone(halo_ramp, 12)) * 0.9
+        rgb += glow[..., None] * col(halo_ramp, tone(halo_ramp, 8)) * (0.85 * shade)
+        rgb += np.exp(-r2 / (2 * (halo * 0.45) ** 2))[..., None] * col(halo_ramp, tone(halo_ramp, 12)) * (0.9 * shade)
         reach = halo * (2.6 if s["kind"] == "home" else 1.9)
         ray = (np.exp(-np.abs(yy - sy) / 0.9) * np.exp(-np.abs(xx - sx) / reach) +
                np.exp(-np.abs(xx - sx) / 0.9) * np.exp(-np.abs(yy - sy) / reach))
-        rgb += ray[..., None] * col(halo_ramp, tone(halo_ramp, 13)) * 0.8
+        rgb += ray[..., None] * col(halo_ramp, tone(halo_ramp, 13)) * (0.8 * shade)
         disc = np.clip(core + 0.5 - r, 0, 1)
-        rgb[:] = rgb * (1 - disc[..., None]) + col(halo_ramp, tone(halo_ramp, 15)) * disc[..., None]
+        rgb[:] = rgb * (1 - disc[..., None]) + col(halo_ramp, tone(halo_ramp, 15)) * shade * disc[..., None]
         hot = np.clip(core * 0.55 + 0.5 - r, 0, 1)
-        rgb[:] = rgb * (1 - hot[..., None]) + np.array([1.0, 1.0, 0.97], dtype=np.float32) * hot[..., None]
+        rgb[:] = rgb * (1 - hot[..., None]) + np.array([1.0, 1.0, 0.97], dtype=np.float32) * shade * hot[..., None]
         if ring_ramp not in marks:
             marks[ring_ramp] = layer()
         d = marks[ring_ramp][1]
@@ -377,7 +378,7 @@ def _field(P, game, np, gaussian_filter, Image, ImageDraw, font):
                 d.ellipse([(sx - radius) * K, (sy - radius) * K, (sx + radius) * K, (sy + radius) * K], outline=255,
                           width=int(1.5 * K))
     for ring_ramp, (im, _) in marks.items():
-        ink(down(im), col(ring_ramp, tone(ring_ramp, 12)), 0.9)
+        ink(down(im), col(ring_ramp, tone(ring_ramp, 12)) * shade, 0.9)
 
     # the glass: darker towards its edges, and the rim's shadow along the top and the left
     edge = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
@@ -446,8 +447,32 @@ def _legend(idx, P, game, np, font, Image, ImageDraw):
     assert rule + 18 + len(kinds) * row <= h - 8, "the legend's rows end inside its card"
 
 
+# How much of its light a drowned system keeps on the chart (its name is the steady entry 26 beside the
+# live names' 205: the same hue at 0.42 of the strength).
+DIM = 0.42
+
+
+def dim_picture(idx, P, game):
+    """pictures/chart_table_dim.png: the picture `idx` with every star drawn dim by the same map code (the
+    view's field again, with `shade`), the rest of the picture as it is. The game draws a square of it over a
+    drowned system's place."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import gaussian_filter
+
+    import font
+    import quantise as Q
+
+    x, y, w, h = places.CHART["view"]
+    dim = idx.copy()
+    dim[y:y + h, x:x + w] = Q.quantise(_field(P, game, np, gaussian_filter, Image, ImageDraw, font, DIM),
+                                       dither=0.03, p=P)
+    Q.write_indexed(os.path.join(game, "pictures", "chart_table_dim.png"), dim, P, clear=False)
+
+
 def picture(src, game):
-    """pictures/chart_table.png from the render: the map under the glass, the legend, the plain wells."""
+    """pictures/chart_table.png from the render: the map under the glass, the legend, the plain wells; and
+    pictures/chart_table_dim.png beside it (dim_picture)."""
     import numpy as np
     from PIL import Image, ImageDraw
     from scipy.ndimage import gaussian_filter
@@ -470,3 +495,20 @@ def picture(src, game):
         idx[wy:wy + wh, wx:wx + ww] = black
     _legend(idx, P, game, np, font, Image, ImageDraw)
     Q.write_indexed(os.path.join(game, "pictures", "chart_table.png"), idx, P, clear=False)
+    dim_picture(idx, P, game)
+
+
+def main(game):
+    """Writes only pictures/chart_table_dim.png, from the pictures/chart_table.png that is there."""
+    import numpy as np
+    from PIL import Image
+
+    import quantise as Q
+
+    P = Q.pal()
+    idx = np.asarray(Image.open(os.path.join(game, "pictures", "chart_table.png")))
+    dim_picture(idx, P, game)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

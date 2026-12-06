@@ -289,6 +289,14 @@ sha256 = "9e71981e2a3ca97163c332cd19a7bf364cf143dc6f052ee7eb90d2b957864e57"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/chart_table_dim.png"
+generator = "tools/chart_table.py"
+command = "python3 tools/chart_table.py ."
+inputs = ["pictures/chart_table.png", "tools/chart_table.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json"]
+sha256 = "3fec0873edf776e69aa8d61cd9a594a97d16923b9b03c7b17162202a7b5c4a0c"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/ending.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair_sail,ending_cast_sail,ending_winter_sail tools/build && python3 tools/pictures.py tools/build . ending"

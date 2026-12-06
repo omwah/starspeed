@@ -85,6 +85,12 @@ lower edge by lines `spacing` units apart in `colour`, as high as the percent th
 `"picture": "<name>"` in `tide` (`pictures/<name>.png`, on the game's palette) the lower part of that picture is drawn in
 place of the lines, its bottom edge on the view's; this is where a game's own picture of the tide goes. The same rules
 may put marks by the systems: words under a system's name, a box round its place and another colour for its name.
+A mark's name colour is used for every system but the chosen one (which keeps `chosen_colour`) unless the mark is
+`dim`: a dim system is a whole dimmed place, so its name keeps its mark's colour even when it is the chosen one (the box
+round the chosen system stays), and, where the map has `"dim": {"picture": "<name>", "reach": 64}`, the square of
+`pictures/<name>.png` (the map's picture with its stars drawn dim, the same size and place as `picture`) from `reach`
+units left, right, above and below the system's place is drawn over the map's own, under the tide, the marks and the
+names. Without `dim` in the map the system's name alone is dimmed; without a mark that says `dim` nothing differs.
 The map has no information page. A game whose picture is not there is told so once on its error output and is shown
 the chart as it would be without `map`.
 

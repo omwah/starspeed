@@ -709,6 +709,33 @@ void starmap_screen::draw_information(screen_context& ctx) {
     say(page.deposit.value, found);
 }
 
+void starmap_screen::draw_dim(screen_context& ctx, const flight::flight_math& math,
+                              const chart_overlay& overlay) {
+    const auto& look = layout_.map->dim;
+    if (!look || !map_->dim_picture)
+        return;
+    const auto& l = layout_;
+    for (const auto& mark : overlay.marks) {
+        if (!mark.dim || !env_.world.valid(mark.system) ||
+            !env_.world.all_of<star_system_info>(mark.system))
+            continue;
+        const auto& s = env_.world.get<star_system_info>(mark.system);
+        const auto at = place_in_view(math, s.x, s.y, s.z);
+        if (!at.visible)
+            continue;
+        // (The square about the system's place, kept to the view.)
+        const int x0 = std::max(0, at.x - look->reach), y0 = std::max(0, at.y - look->reach);
+        render::view square;
+        square.origin_x = l.view.x + x0, square.origin_y = l.view.y + y0;
+        square.max_x = std::min(l.view.width - 1, at.x + look->reach) - x0;
+        square.max_y = std::min(l.view.height - 1, at.y + look->reach) - y0;
+        if (square.max_x < 0 || square.max_y < 0)
+            continue;
+        ctx.renderer.draw_sprite(square, l.map->at.x - square.origin_x,
+                                 l.map->at.y - square.origin_y, *map_->dim_picture);
+    }
+}
+
 void starmap_screen::draw_tide(screen_context& ctx, int percent) {
     const auto& look = layout_.map->tide;
     const auto& v = layout_.view;
@@ -775,6 +802,8 @@ void starmap_screen::draw_map(screen_context& ctx) {
     ui::install_image_palette(r, *m.picture);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
+    // What the game's rules put over the chart.
+    const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
     auto text = [&](int x, int y, std::string_view s, render::color_index colour) {
         render::text_style style;
         style.fg = colour;
@@ -785,8 +814,8 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!plain.title_words.empty())
         text(plain.title.x, plain.title.y, plain.title_words,
              look.title_colour ? entry(*look.title_colour) : ctx.colors.highlight);
-    // What the game's rules put over the chart: the tide first (under the marks and the names).
-    const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
+    draw_dim(ctx, *m.math, overlay);
+    // (The tide goes over them, under the marks and the names.)
     draw_tide(ctx, overlay.tide);
     // The marks, and each system's name by its place (the chosen one's in its own colour).
     draw_view(ctx, *m.math, false);
@@ -799,10 +828,10 @@ void starmap_screen::draw_map(screen_context& ctx) {
                 continue;
             const int w = r.text_width(ctx.font, s.name);
             int colour = i == selected_ ? look.names->chosen_colour : look.names->colour;
-            if (i != selected_)
-                for (const auto& mark : overlay.marks)
-                    if (mark.system == systems_[i] && mark.name_colour >= 0)
-                        colour = mark.name_colour;
+            for (const auto& mark : overlay.marks)
+                if (mark.system == systems_[i] && mark.name_colour >= 0 &&
+                    (i != selected_ || mark.dim))
+                    colour = mark.name_colour;
             text(l.view.x + at.x + look.names->offset.x - w / 2,
                  l.view.y + at.y + look.names->offset.y, s.name, entry(colour));
         }

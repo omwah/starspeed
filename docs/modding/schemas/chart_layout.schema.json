@@ -195,6 +195,16 @@
             "picture": {"description": "A picture's name: pictures/<name>.png, on the game's palette.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"}
           }
         },
+        "dim": {
+          "description": "The map's picture with its stars drawn dim: where a game's rules mark a system dim, the square of this picture reach units either side of the system's place is drawn over the map's own (under the tide, the marks and the names).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["picture"],
+          "properties": {
+            "picture": {"description": "A picture's name: pictures/<name>.png, on the game's palette and the size of the map's picture.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+            "reach": {"type": "integer", "minimum": 1, "maximum": 4096}
+          }
+        },
         "title_colour": {"$ref": "#/$defs/colour"},
         "help_colour": {"$ref": "#/$defs/colour"}
       }

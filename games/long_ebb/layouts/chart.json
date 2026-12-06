@@ -87,6 +87,10 @@
    "colour": 200,
    "spacing": 8,
    "picture": "chart_tide"
+  },
+  "dim": {
+   "picture": "chart_table_dim",
+   "reach": 96
   }
  }
 }

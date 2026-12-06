@@ -596,6 +596,28 @@ TEST(chart_layout, a_maps_pointer_is_read_with_its_defaults_and_refused_when_out
     }
 }
 
+TEST(chart_layout, a_maps_dim_picture_is_read_with_its_reach_and_refused_when_wrong) {
+    auto read = supply::read_chart_layout(
+        R"({"map": {"picture": "table", "dim": {"picture": "table_dim", "reach": 30}}})", "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->map && read->map->dim);
+    EXPECT_EQ(read->map->dim->picture, "table_dim");
+    EXPECT_EQ(read->map->dim->reach, 30);
+    read = supply::read_chart_layout(R"({"map": {"picture": "table", "dim": {"picture": "d"}}})",
+                                     "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->map->dim->reach, 64) << "a reach left out is the default";
+    read = supply::read_chart_layout(R"({"map": {"picture": "table"}})", "x.json");
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(read->map->dim) << "no dim key, no dim";
+    for (const char* bad : {R"({})", R"({"picture": "a/b"})", R"({"picture": "d", "reach": 0})",
+                            R"({"picture": "d", "reach": 5000})", R"({"picture": "d", "x": 1})"}) {
+        const auto refused = supply::read_chart_layout(
+            std::string(R"({"map": {"picture": "table", "dim": )") + bad + "}}", "x.json");
+        EXPECT_FALSE(refused) << bad;
+    }
+}
+
 TEST(chart_layout, a_maps_tide_is_read_with_its_defaults_and_refused_when_out_of_range) {
     auto read = supply::read_chart_layout(
         R"({"map": {"picture": "table", "tide": {"colour": 9, "spacing": 12, "picture": "water"}}})",
@@ -1015,6 +1037,45 @@ TEST(chart_map, a_maps_overlay_draws_the_tide_the_rings_and_the_words_of_its_mar
               0);
 }
 
+TEST(chart_map,
+     a_dim_mark_dims_the_chosen_systems_name_too_and_draws_the_dim_picture_at_its_place) {
+    auto l = map_layout();
+    l.map->dim = chart_layout::map_look::dim_look{"d", 20};
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    auto parts = map_parts(rig);
+    auto dim = std::make_shared<content::image>(*parts.picture);
+    parts.dim_picture = dim;
+    map->set_map(parts);
+    const auto font = test::chart_font();
+    ASSERT_TRUE(map->select(rig.systems[1]));
+    const auto& named = rig.world.get<star_system_info>(rig.systems[1]);
+    const auto colour_of_name = [&](const std::vector<call>& calls) {
+        const auto name = std::ranges::find_if(
+            calls, [&](const call& c) { return c.kind == "text" && c.text == named.name; });
+        return name == calls.end() ? -1 : static_cast<int>(name->colour);
+    };
+    const auto sprites = [](const std::vector<call>& calls) {
+        return std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; });
+    };
+    screens::chart_overlay put;
+    put.marks.push_back({rig.systems[1], "", 0x74, 0, 0x75});
+    map->set_overlay([&put] { return put; });
+    const auto before = record(*map, font);
+    EXPECT_EQ(colour_of_name(before), l.map->names->chosen_colour)
+        << "a mark without dim leaves the chosen name its own colour, as it always did";
+    put.marks[0].dim = true;
+    const auto after = record(*map, font);
+    EXPECT_EQ(colour_of_name(after), 0x75) << "a dim system's name is dim even when chosen";
+    EXPECT_EQ(sprites(after), sprites(before) + 1)
+        << "and its place is drawn again from the dim picture";
+    // (A map with no dim picture draws no more than it did.)
+    auto plain = rig.chart(map_layout(), true);
+    plain->set_map(map_parts(rig));
+    plain->set_overlay([&put] { return put; });
+    EXPECT_EQ(sprites(record(*plain, font)), sprites(before));
+}
+
 TEST(chart_map, the_original_layout_spins_looks_from_the_originals_eye_and_has_no_map) {
     const auto& o = screens::original_chart_layout();
     EXPECT_EQ(o.spin, 300);
@@ -1365,7 +1426,8 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
         R"({"picture": "m", "x": 1, "y": 2, "title_colour": 3, "help_colour": 4,
             "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4},
             "pointer": {"colour": 5, "reach": 6, "size": 7},
-            "tide": {"colour": 8, "spacing": 9, "picture": "t"}})");
+            "tide": {"colour": 8, "spacing": 9, "picture": "t"},
+            "dim": {"picture": "d", "reach": 10}})");
     // (Every key the reader takes: the file above is read.)
     ASSERT_TRUE(supply::read_chart_layout(nlohmann::json{{"map", example}}.dump(), "x.json"));
     for (const auto& [key, value] : example.items())
@@ -1381,4 +1443,9 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     for (const auto& [key, value] : example.at("tide").items())
         EXPECT_TRUE(tide.at("properties").contains(key)) << key;
     EXPECT_EQ(tide.at("properties").size(), example.at("tide").size());
+    const auto& dim = map.at("properties").at("dim");
+    EXPECT_EQ(dim.at("additionalProperties"), false);
+    for (const auto& [key, value] : example.at("dim").items())
+        EXPECT_TRUE(dim.at("properties").contains(key)) << key;
+    EXPECT_EQ(dim.at("properties").size(), example.at("dim").size());
 }

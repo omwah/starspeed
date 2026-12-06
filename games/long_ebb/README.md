@@ -62,12 +62,14 @@ ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in 
 
 **The Ebb's stages** (`long_ebb_story.cpp`, the words in the `rules` list of `content/screen_words.json`, the numbers in
 `numbers.lua`: `tide_warning_days` 10, `tide_grace_days` 1). A system that drowns (its `drowns_on`) is *approaching* in the
-ten days before its day: the chart marks it with the days left and a box, a tug that arrives there is warned on the console
-(and again every twenty seconds while it stays) and the Log says so. On the last full day before its day, or after, a tug
+ten days before its day: the chart puts a box round it (no words: the days are told by the console, the Log and the clock),
+a tug that arrives there is warned on the console (and again every twenty seconds while it stays) and the Log says so. On the last full day before its day, or after, a tug
 in the system is *stranded*: the drive is refused with a line, from the chart and from the cockpit, and the Log says so; the
 pod, which ends the run on the last day, is its way out. Once its day has come the system is *drowned*: no jump goes into it,
 nor into one the Ebb would drown before the journey ends (a journey's days are two for each leg), and the chart shows it
-under the tide, dim and marked with the day it drowned on. The tide itself rises over the chart with the day, from the lower
+dim, the whole system (its star from `pictures/chart_table_dim.png`, which `tools/chart_table.py` draws from the same map
+code as the chart's picture, and its name in a dim steady colour, the chosen system's too; the box round the chosen one
+stays), with no words. The tide itself rises over the chart with the day, from the lower
 edge of the view: the lower part of `pictures/chart_tide.png` (`map.tide.picture` of `layouts/chart.json`; `tools/tide_art.py`
 draws it), a cold dark sea of dust in forty swells, one for each day, whose leading crest is ragged and through whose
 seams a drowned system glimmers.
