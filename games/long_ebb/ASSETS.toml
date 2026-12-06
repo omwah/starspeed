@@ -498,7 +498,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "a02ab6bb19432ce845f2d36be49ef9b45e57757312688f97362ea522e4b752d9"
+sha256 = "2a38ec55178ca454e1d826519fe5ba4114aa25f741e8ac0b9eed584c927ec394"
 licence = "MIT"
 
 [[file]]
@@ -510,13 +510,13 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_story.cpp"
 generator = "hand-written"
-sha256 = "d2c0b46e6c0f1888853a6f9b06bbd770e1553066b3ea19634f06966df4428e98"
+sha256 = "0ef277fc47268eb68d5e0fcb6882b896cdb9f7602027789a5544749471a8bf62"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_story.h"
 generator = "hand-written"
-sha256 = "272a111d3800c023e72512a83cfcc62c496de3f85176dffdd751deab29157345"
+sha256 = "6164cd21126f20b6e425fb05947f90b4bd99da99e3d7bf00bdb1f9e508da2a14"
 licence = "MIT"
 
 [[file]]
@@ -1632,7 +1632,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "4f9a0845d6cafdaf12ba23181fe531bf3862cb382a6de87d90b87607e7961343"
+sha256 = "d176929c9e7fdbb3b89caf60b82b24fc09cecd6cac0e127fd3f3d5c5df054e74"
 licence = "MIT"
 
 [[file]]
@@ -1644,7 +1644,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_extras_test.cpp"
 generator = "hand-written"
-sha256 = "85b39d3e6eec6535156bc4014bc0b638b958626584ecdbbcc727709b61414133"
+sha256 = "dc0d32d2c93dcdc5a924bae61d2c9648427902d033c60820c1b44a907132bdf7"
 licence = "MIT"
 
 [[file]]
@@ -1686,7 +1686,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_keepsakes_test.cpp"
 generator = "hand-written"
-sha256 = "cc2effc517575e96998cb2e7740984e90eb9a1c53684b79895caa096ef1409a3"
+sha256 = "a58e9e48697b30737712ca52c747fc024526f91e486a6e21b1fc4f2f7cc7b95f"
 licence = "MIT"
 
 [[file]]
@@ -1788,7 +1788,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "a6a9023f54c8dae53eee6d0be3da97f4d4818b01c755de8c3d778efe77553449"
+sha256 = "a51b14ef80eac494e2989374728566f516ee5fc055df36a933de62122a6c61a5"
 licence = "MIT"
 
 [[file]]
@@ -1866,7 +1866,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cabins.py"
 generator = "hand-written"
-sha256 = "f90cae04f21253ce093e26889223b79b5fbd915430a699e892ab6e0d8eb23ab8"
+sha256 = "185a9b6cb13598dbf2c496503782d9afea5d0af248d3b420cd8c64e678c89245"
 licence = "MIT"
 
 [[file]]
@@ -2206,7 +2206,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/stations.py"
 generator = "hand-written"
-sha256 = "06c2af459fe2482c13fc4b55e690467561d13542cc9d05cd75df0e98ad0e6223"
+sha256 = "3495aba64384a4357f856524fe94fdef3998404ddbeef16126003539cf6e2198"
 licence = "MIT"
 
 [[file]]
