@@ -123,17 +123,86 @@ space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& cam
     return out;
 }
 
-std::array<std::int32_t, 9> body_facing(const model_axes& axes) {
-    const auto q30 = [](double v) {
-        return static_cast<std::int32_t>(std::lround(std::clamp(v, -1.0, 1.0) * 1073741824.0));
-    };
-    combat::wide::mat m{};
+namespace {
+
+namespace wide = combat::wide;
+using ivec = std::array<std::int64_t, 3>; // (Q30 parts)
+
+wide::vec64 wide_of(const ivec& v) {
+    return {v[0], v[1], v[2]};
+}
+
+/// `v` made of length 1 (Q30); `fallback` if it has next to no length.
+ivec unit_of(const ivec& v, const ivec& fallback) {
+    if (wide::length(wide_of(v)) < 2)
+        return fallback;
+    const auto u = wide::unit30(wide_of(v));
+    return {u.x, u.y, u.z};
+}
+
+ivec cross_of(const ivec& a, const ivec& b) {
+    return {wide::mul30(a[1], b[2]) - wide::mul30(a[2], b[1]),
+            wide::mul30(a[2], b[0]) - wide::mul30(a[0], b[2]),
+            wide::mul30(a[0], b[1]) - wide::mul30(a[1], b[0])};
+}
+
+std::int64_t dot_of(const ivec& a, const ivec& b) {
+    return wide::mul30(a[0], b[0]) + wide::mul30(a[1], b[1]) + wide::mul30(a[2], b[2]);
+}
+
+/// `v` with the part of it along the unit `along` taken off.
+ivec square_to(const ivec& v, const ivec& along) {
+    const std::int64_t d = dot_of(v, along);
+    return {v[0] - wide::mul30(d, along[0]), v[1] - wide::mul30(d, along[1]),
+            v[2] - wide::mul30(d, along[2])};
+}
+
+/// `n / d` for a positive `d`, rounded to the nearest, halves away from zero.
+std::int64_t divided(std::int64_t n, std::int64_t d) {
+    return n >= 0 ? (n + d / 2) / d : -((-n + d / 2) / d);
+}
+
+} // namespace
+
+std::array<std::int32_t, 9> scenery_facing(const std::array<int, 3>& towards,
+                                           const std::array<int, 3>& axis, int sine, int cosine) {
+    constexpr std::int64_t one = wide::one;
+    // The level ship's axes (as `level_ship_axes`): right, up and the way back.
+    // (`towards` is whole numbers of any size, so it is made of length 1 as it is: only the zero
+    // vector has none.)
+    const auto t = wide::unit30({towards[0], towards[1], towards[2]});
+    const ivec d = t == wide::vec{} ? ivec{0, one, 0} : ivec{t.x, t.y, t.z};
+    const ivec right = unit_of(cross_of(d, {0, 0, one}), {one, 0, 0});
+    const ivec up = unit_of(cross_of(right, d), {0, 0, one});
+    const ivec back{-d[0], -d[1], -d[2]};
+    // The model's +y: the axis as the ship sees it.
+    ivec y{};
+    for (std::size_t i = 0; i < 3; ++i)
+        y[i] = std::int64_t{axis[0]} * right[i] + std::int64_t{axis[1]} * up[i] +
+               std::int64_t{axis[2]} * back[i];
+    y = unit_of(y, back);
+    // +z: the way to the ship made square to the axis (the ship's up if the axis points at it).
+    ivec z = square_to(back, y);
+    if (wide::length(wide_of(z)) < 33940) // (about the 1e-9 of the squares in the real numbers)
+        z = square_to(up, y);
+    z = unit_of(z, up);
+    const ivec x = cross_of(y, z);
+    // Turned about y: what faces the ship goes to the ship's right (sine and cosine in Q15).
+    ivec turned_x{}, turned_z{};
     for (std::size_t i = 0; i < 3; ++i) {
-        m[3 * i] = q30(-axes[0][i]);
-        m[3 * i + 1] = q30(axes[2][i]);
-        m[3 * i + 2] = q30(axes[1][i]);
+        turned_x[i] = divided(std::int64_t{cosine} * x[i] - std::int64_t{sine} * z[i], 32767);
+        turned_z[i] = divided(std::int64_t{cosine} * z[i] + std::int64_t{sine} * x[i], 32767);
     }
-    return combat::wide::orthonormal(m);
+    const auto q30 = [&](std::int64_t v) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(v, -one, one));
+    };
+    wide::mat m{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        m[3 * i] = q30(-turned_x[i]);
+        m[3 * i + 1] = q30(turned_z[i]);
+        m[3 * i + 2] = q30(y[i]);
+    }
+    return wide::orthonormal(m);
 }
 
 std::int64_t scenery_mesh_distance(int radius_units, int radius, int focal) {

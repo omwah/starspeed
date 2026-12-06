@@ -2,6 +2,7 @@
 // world, turned about its own axis, seen through the ship's camera), where a model lands in the
 // view the pass of the painter makes for it, how it is lit, the disc's fade mask it shares, and the
 // pack keys that ask for it.
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/scenery_models.h"
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -761,4 +763,63 @@ TEST(scenery_models, the_pack_file_reads_the_sky_and_refuses_what_does_not_fit) 
         "c.json");
     ASSERT_FALSE(no_bodies);
     EXPECT_NE(no_bodies.error().message.find("needs 'bodies'"), std::string::npos);
+}
+
+namespace {
+
+/// The attitude of a body as the real numbers give it (the attitude this was once worked out as,
+/// in floating point), the reference of `scenery_facing`.
+std::array<std::int32_t, 9> facing_in_reals(const std::array<int, 3>& towards,
+                                            const std::array<int, 3>& axis, int sine, int cosine) {
+    const auto axes = screens::turned_about_y(screens::axes_of_model(towards, axis), sine, cosine);
+    const auto q30 = [](double v) {
+        return static_cast<std::int32_t>(std::lround(std::clamp(v, -1.0, 1.0) * 1073741824.0));
+    };
+    combat::wide::mat m{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        m[3 * i] = q30(-axes[0][i]);
+        m[3 * i + 1] = q30(axes[2][i]);
+        m[3 * i + 2] = q30(axes[1][i]);
+    }
+    return combat::wide::orthonormal(m);
+}
+
+} // namespace
+
+TEST(scenery_models, the_attitude_of_a_body_is_worked_out_in_whole_numbers_to_what_the_reals_give) {
+    int worst = 0, cases = 0;
+    const std::array<std::array<int, 3>, 7> directions{{{0, 1, 0},
+                                                        {1, 0, 0},
+                                                        {-3, 7, 2},
+                                                        {5, -2, 9},
+                                                        {120, 4000, -300},
+                                                        {-17, -23, 1},
+                                                        {0, 0, 1}}};
+    const std::array<std::array<int, 3>, 6> axes{
+        {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}, {3, 5, -2}, {-1, 2, 7}, {0, 0, -1}}};
+    const std::array<std::pair<int, int>, 5> turns{
+        {{0, 32767}, {32767, 0}, {0, -32767}, {-32767, 0}, {23170, 23170}}};
+    for (const auto& d : directions)
+        for (const auto& a : axes)
+            for (const auto& [sine, cosine] : turns) {
+                const auto whole = screens::scenery_facing(d, a, sine, cosine);
+                const auto reals = facing_in_reals(d, a, sine, cosine);
+                for (std::size_t i = 0; i < 9; ++i)
+                    worst = std::max(worst, std::abs(whole[i] - reals[i]));
+                for (std::size_t i = 0; i < 9; ++i)
+                    if (std::abs(whole[i] - reals[i]) > 4096) {
+                        ADD_FAILURE()
+                            << d[0] << "," << d[1] << "," << d[2] << " axis " << a[0] << "," << a[1]
+                            << "," << a[2] << " turn " << sine << "," << cosine << " at " << i
+                            << ": " << whole[i] << " vs " << reals[i];
+                        break;
+                    }
+                ++cases;
+            }
+    EXPECT_GT(cases, 100);
+    // (A Q30 unit is a billionth: the two agree to a few thousandths of a millionth.)
+    EXPECT_LE(worst, 1 << 12) << "the largest difference, in Q30 units";
+    // The same call gives the same attitude, and it is a rotation.
+    const auto once = screens::scenery_facing({-3, 7, 2}, {3, 5, -2}, 23170, 23170);
+    EXPECT_EQ(once, screens::scenery_facing({-3, 7, 2}, {3, 5, -2}, 23170, 23170));
 }

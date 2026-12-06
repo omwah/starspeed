@@ -195,7 +195,8 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     auto& out = a.scenery_bodies;
     out.set = look.models.set;
     const auto make = [&](int mesh, std::int64_t radius, const std::array<std::int32_t, 3>& at,
-                          const screens::model_axes& axes, int turned, int seconds) {
+                          const std::array<int, 3>& towards, const std::array<int, 3>& axis,
+                          int turned, int seconds) {
         item i;
         i.mesh = mesh;
         i.list_radius = list[static_cast<std::size_t>(mesh)].second;
@@ -205,13 +206,12 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         const auto turn = static_cast<combat::wide::angle>(turned & 0xFFFF) << 16;
         const int sine = static_cast<int>(combat::wide::sin30(turn) >> 15);
         const int cosine = static_cast<int>(combat::wide::cos30(turn) >> 15);
-        i.facing = screens::body_facing(screens::turned_about_y(axes, sine, cosine));
+        i.facing = screens::scenery_facing(towards, axis, sine, cosine);
         i.turn_seconds = seconds;
         return i;
     };
-    auto first =
-        make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
-             screens::axes_of_model(direction, place.axis), place.turned, place.turn_seconds);
+    auto first = make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
+                      direction, place.axis, place.turned, place.turn_seconds);
     first.mass = place.world_mass >= 0 ? place.world_mass : bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
@@ -249,7 +249,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     if (const int still = mesh_number(list, place.still); still >= 0) {
         auto second =
             make(still, look.view.body_radius, placed_along(direction, bodies.world_distance),
-                 screens::axes_of_model(direction, place.axis), 0, 0);
+                 direction, place.axis, 0, 0);
         second.solid = false;
         second.mass = 0; // (the world's mass is its first body's)
         second.eye_lit = first.eye_lit, second.light = first.light;
@@ -269,7 +269,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             auto body =
                 make(mesh, ark->body_radius,
                      second_body_at(direction, bodies.world_distance, look.view.distance, ark->at),
-                     screens::axes_of_model(direction, ark->axis), ark->turned, ark->turn_seconds);
+                     direction, ark->axis, ark->turned, ark->turn_seconds);
             body.mass = ark->body_mass;
             body.radar = 2; // (a blip like a ship's)
             body.radar_colour = ark->radar_colour;
@@ -292,10 +292,9 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     if (const int sun = mesh_number(list, place.sun);
         sun >= 0 && a.scenery_sun && a.scenery_sun_view.has_direction) {
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
-        auto body = make(sun, radius,
-                         placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
-                         screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
-                         look.sun.turn_seconds);
+        auto body =
+            make(sun, radius, placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
+                 a.scenery_sun_view.direction, {0, 1, 0}, 0, look.sun.turn_seconds);
         body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
         if (sky && sky->has_sun) {
             // (The sun looks as large at its distance as `body_radius` at the world's.)
