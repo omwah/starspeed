@@ -217,6 +217,33 @@ draws the field as the original games do.
   or the stars will flash.
 - The fight's random numbers are not touched: the stars' field is still stepped, only not drawn.
 
+## The windows of the ship
+
+`windows` (at most 8) are places the pilot's eye can be moved to, each with the way it looks, and `indicators` (at most 16)
+are lamps of the cockpit's picture that show which one is in use. Neither is in the original games' cockpit, and a layout
+without `windows` has no window key.
+
+```json
+"windows": [{"x": 0, "y": 515, "z": 123, "yaw": 0, "pitch": 0},
+            {"x": -100, "y": 456, "z": 132, "yaw": 49846, "pitch": 0}],
+"indicators": [{"area": {"x": 429, "y": 404, "w": 6, "h": 6}, "off": 4, "on": 87, "source": "view_window", "index": 0}]
+```
+
+- A window has the place of the eye (`x` to the ship's right, `y` ahead, `z` up from its centre, each -8192 to 8192, as `eye`) and
+  the way it looks from the ship's nose: `yaw` round to the right (0 to 65535, 65536 to the turn: 16384 looks right, 32768 astern)
+  and `pitch` above the level (-16384 to 16384).
+- A game gives a key to the action `flight.window_next` (The Long Ebb: V). The first press looks out of the first window, each
+  press after it of the next, and the press after the last goes back to the first. Until the first press the view is from `eye`.
+  The choice is the screen's: it is no part of the fight and is not saved.
+- Only what is drawn follows the window, in the view of the ship (not in the blaster turret's or a craft's): the ships, the
+  sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window).
+  The fight's sights, the guns, what is in the sight, the radar, the compass, the cues and the controls keep the ship's own eye and
+  nose, so a ship that is flown straight goes straight whichever window is looked out of, and the sight is at the middle of the
+  view whichever way it looks.
+- An indicator is a rectangle painted over the picture in the palette entry `on` while the window numbered `index` (counted from 0
+  and one of the layout's own) is in use and in `off` otherwise (`source` is `view_window`, the only one yet). It is drawn
+  with the bars and dials, over the picture's own lamp or whatever is there.
+
 ## What stays as it is
 
 - `stars` (30 in the original games, at most 64) is how many stars the view has; `star_spread` (1 in the original games, at most 8) is how many times as far from the middle each is drawn, which fills a window wider than the field; `streak` (`{"sublight": 100, "light": 100}` in the original games) is how much of each star's push, in per cent, is drawn as a line: `sublight` at the ship's own speed, `light` in the spindrive between systems. While the drive spins up the share rises from the first to the second with the ship's speed, and falls with it as the ship comes out, so that at `{"sublight": 0, "light": 100}` the stars are points in a system and streak only at light speed; `radar_ranges` (three whole numbers,

@@ -536,6 +536,71 @@ def panel_dials(c):
     return out
 
 
+# The windows of the tug's cabin the view can look out of, in the order V takes them. The glass of the wheelhouse
+# (the material tug_cabin of models/tug.glb) is a box with a sloped bow; its four vertical faces that look nearest
+# ahead, left, right and astern are the windows (the two bow faces between ahead and the sides are glass too, and are
+# not used). The eye stands in the middle of the face and a quarter of a metre inside it, looking along the face's
+# outward normal. Metres are 24 units, as in models/ships.json.
+WINDOW_FACES = (("ahead", (0.0, 1.0)), ("left", (-1.0, 0.0)), ("right", (1.0, 0.0)), ("astern", (0.0, -1.0)))
+WINDOW_INSET = 0.25
+UNITS_PER_METRE = 24
+
+
+def glass_faces():
+    """The planar faces of the cabin's glass that stand upright: a list of (outward normal (x, y, z), the face's
+    corners) in the model's metres (x right, y up, z ahead)."""
+    import math
+    import glb_read
+    parts = glb_read.read(os.path.join(ROOT, "models", "tug.glb"))
+    glass = [p for p in parts if p["name"] == "tug_cabin"][0]
+    pts = glass["points"]
+    centre = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+    groups = {}
+    for tri in glass["triangles"]:
+        a, b, c = (pts[i] for i in tri)
+        u = [b[k] - a[k] for k in range(3)]
+        v = [c[k] - a[k] for k in range(3)]
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        length = math.sqrt(sum(x * x for x in n))
+        n = [x / length for x in n]
+        mid = [(a[k] + b[k] + c[k]) / 3 for k in range(3)]
+        if sum(n[k] * (mid[k] - centre[k]) for k in range(3)) < 0:
+            n = [-x for x in n]
+        if abs(n[1]) > 0.01:
+            continue
+        key = tuple(round(x, 3) for x in n)
+        group = groups.setdefault(key, [n, set()])
+        group[1].update(tuple(round(x, 4) for x in p) for p in (a, b, c))
+    return [(g[0], sorted(g[1])) for g in groups.values()]
+
+
+def cabin_windows():
+    """The layout's `windows`: for each of WINDOW_FACES the face of the glass that looks most that way, as the eye's
+    place in the tug's units (x right, y ahead, z up, from its centre) and the way it looks (65536 to the turn)."""
+    import math
+    faces = glass_faces()
+    out = []
+    for _, (wx, wz) in WINDOW_FACES:
+        n, corners = max(faces, key=lambda f: f[0][0] * wx + f[0][2] * wz)
+        middle = [sum(p[k] for p in corners) / len(corners) for k in range(3)]
+        eye = [middle[k] - n[k] * WINDOW_INSET for k in range(3)]
+        out.append({"x": round(eye[0] * UNITS_PER_METRE), "y": round(eye[2] * UNITS_PER_METRE),
+                    "z": round(eye[1] * UNITS_PER_METRE),
+                    "yaw": round(math.atan2(n[0], n[2]) / (2 * math.pi) * 65536) % 65536,
+                    "pitch": round(math.asin(max(-1.0, min(1.0, n[1]))) / (2 * math.pi) * 65536)})
+    return out
+
+
+# The lamps of the picture painted to show which window is in use: the first four of the five round lamps of the
+# centre panel (places.INDICATOR_LAMPS), dark while the view is not out of that window and bright amber while it is.
+LAMP_OFF, LAMP_ON = 4, 87
+
+
+def window_indicators():
+    return [{"area": dict(zip("xywh", lamp)), "off": LAMP_OFF, "on": LAMP_ON, "source": "view_window", "index": i}
+            for i, lamp in enumerate(places.INDICATOR_LAMPS)]
+
+
 def cockpit_lights():
     """The rectangles of content/cockpit.json's `lights`: one for each socket of the ship, bay by bay."""
     return [{"x": x, "y": y, "width": w, "height": h} for x, y, w, h in places.PANEL_LIGHTS]
@@ -585,6 +650,8 @@ def cockpit(which=None):
         # 3.8 to 8.9 m of the model, and a unit is a twenty-fourth of a metre. The view, the sight, the gun's muzzle and
         # the radar go from there; what touches what is still tested on the tug's boxes.)
         "eye": {"x": 0, "y": 468, "z": 152},
+        # (V looks out of each of the four windows of the cabin in turn, and the lamps under the view show which.)
+        "windows": cabin_windows(),
         "focal": 832,
         "field_of_view_setting": True,
         # (The meshes are drawn for square pixels: a ball is round.)
@@ -606,6 +673,7 @@ def cockpit(which=None):
         "lights": {"fill": True, "colours": list(PANEL_LIGHT_COLOURS)},
         "bars": panel_bars(c["power_bar"] if which == "next" else None, vent, craft),
         **({"dials": panel_dials(c)} if which == "next" else {}),
+        **({"indicators": window_indicators()} if which == "next" else {}),
         # (The engine animates the five entries of the red glow and the four of the blinking lights. The cockpit's
         # picture and the ships are drawn in the palette's 224 colours, so these nine are entries nothing is drawn
         # in (225 to 239 are left black): nothing in the cockpit flashes. The palette's own glow ramp, from 64, is

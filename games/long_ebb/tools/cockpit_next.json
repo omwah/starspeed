@@ -79,6 +79,36 @@
   "y": 468,
   "z": 152
  },
+ "windows": [
+  {
+   "x": 0,
+   "y": 515,
+   "z": 123,
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "x": -100,
+   "y": 456,
+   "z": 132,
+   "yaw": 49846,
+   "pitch": 0
+  },
+  {
+   "x": 100,
+   "y": 456,
+   "z": 132,
+   "yaw": 15690,
+   "pitch": 0
+  },
+  {
+   "x": 0,
+   "y": 427,
+   "z": 132,
+   "yaw": 32768,
+   "pitch": 0
+  }
+ ],
  "focal": 832,
  "field_of_view_setting": true,
  "square_models": true,
@@ -396,6 +426,56 @@
    ],
    "source": "integrity",
    "full": 28
+  }
+ ],
+ "indicators": [
+  {
+   "area": {
+    "x": 429,
+    "y": 404,
+    "w": 6,
+    "h": 6
+   },
+   "off": 4,
+   "on": 87,
+   "source": "view_window",
+   "index": 0
+  },
+  {
+   "area": {
+    "x": 453,
+    "y": 404,
+    "w": 6,
+    "h": 6
+   },
+   "off": 4,
+   "on": 87,
+   "source": "view_window",
+   "index": 1
+  },
+  {
+   "area": {
+    "x": 477,
+    "y": 404,
+    "w": 6,
+    "h": 6
+   },
+   "off": 4,
+   "on": 87,
+   "source": "view_window",
+   "index": 2
+  },
+  {
+   "area": {
+    "x": 501,
+    "y": 404,
+    "w": 6,
+    "h": 6
+   },
+   "off": 4,
+   "on": 87,
+   "source": "view_window",
+   "index": 3
   }
  ],
  "blink_entries": {

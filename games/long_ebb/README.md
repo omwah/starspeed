@@ -106,7 +106,7 @@ the retro thrusters catch up at one unit of speed a frame (`throttle_catch_up` 3
 rises with the keys and eases back after them; all four axes at their whole force is full, and a craft you fly reads
 nothing), and the big dial on the left is the *Ebb clock*, a part in the eyes' bay: while one works its needle shows how far the
 forty days have run, its plate says `DAY n/40` and its lamp lights when a system is close to drowning; with none fitted the
-dial is an empty seat. (The part was the star compass; its id `star_compass` is kept for saves.) The speed is the slider's. To make room, some keys moved from the original games':
+dial is an empty seat. (The part was the star compass; its id `star_compass` is kept for saves.) The speed is the slider's. `V` looks out of the four windows of the tug's cabin in turn (ahead, left, right, astern, then ahead again; Alt-V is still the sound switch): only the picture changes, the tug, its sights and the radar do not, and one of four lamps over the console's keys lights to say which window you are at. To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). `L` opens the Log (a page of the game's own, listed with its key under Mods in the Settings, Controls). The table is in

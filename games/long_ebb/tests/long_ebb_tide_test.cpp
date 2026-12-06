@@ -128,7 +128,8 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// before the Ebb's stages: with no system near its day they must not change by a pixel (the
 /// cockpit's hash was taken again after the worlds were given their ground, and again when the
 /// console's two left dials became the Ebb clock and the thrusters' dial: only those two dials
-/// and the clock's plate differ).
+/// and the clock's plate differ; and again when four lamps of the console were painted dark for
+/// the cabin's windows: only those four lamps differ).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -139,7 +140,7 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.walk->picture_hash(), 648349009164834652ULL) << "the cockpit";
+    EXPECT_EQ(game.walk->picture_hash(), 735970347642276236ULL) << "the cockpit";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");
