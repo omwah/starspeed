@@ -63,7 +63,12 @@
     "terms": {
       "node": 8,
       "list": [
-        {"text": 6, "target": "hub", "actions": ["trade_special:vellid_chart"]},
+        {
+          "text": 6,
+          "when": [{"var": "have.tide_chart", "op": "==", "value": 0}],
+          "target": "hub",
+          "actions": ["trade_special:vellid_chart"]
+        },
         {
           "text": 7,
           "when": [
