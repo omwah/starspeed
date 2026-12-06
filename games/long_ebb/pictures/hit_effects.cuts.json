@@ -1,0 +1,816 @@
+{
+ "about": "The sprites of a blow (tools/damage_art.py). Cuts are [x, y, width, height] in the sheet's own pixels; a strip is its frames in order, the place of the blow at 'centre' of each; entry 0 is clear.",
+ "sheet": "hit_effects",
+ "size": [
+  1024,
+  672
+ ],
+ "cuts": {
+  "taken.spark.0": [
+   0,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.1": [
+   64,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.2": [
+   128,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.3": [
+   192,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.4": [
+   256,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.5": [
+   320,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.6": [
+   384,
+   0,
+   64,
+   64
+  ],
+  "taken.spark.7": [
+   448,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.0": [
+   512,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.1": [
+   576,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.2": [
+   640,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.3": [
+   704,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.4": [
+   768,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.5": [
+   832,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.6": [
+   896,
+   0,
+   64,
+   64
+  ],
+  "dealt.spark.7": [
+   960,
+   0,
+   64,
+   64
+  ],
+  "taken.vent.0": [
+   0,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.1": [
+   64,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.2": [
+   128,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.3": [
+   192,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.4": [
+   256,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.5": [
+   320,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.6": [
+   384,
+   64,
+   64,
+   64
+  ],
+  "taken.vent.7": [
+   448,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.0": [
+   512,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.1": [
+   576,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.2": [
+   640,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.3": [
+   704,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.4": [
+   768,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.5": [
+   832,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.6": [
+   896,
+   64,
+   64,
+   64
+  ],
+  "dealt.glance.7": [
+   960,
+   64,
+   64,
+   64
+  ],
+  "taken.shield.0": [
+   0,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.1": [
+   96,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.2": [
+   192,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.3": [
+   288,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.4": [
+   384,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.5": [
+   480,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.6": [
+   576,
+   128,
+   96,
+   96
+  ],
+  "taken.shield.7": [
+   672,
+   128,
+   96,
+   96
+  ],
+  "dealt.shield.0": [
+   0,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.1": [
+   96,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.2": [
+   192,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.3": [
+   288,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.4": [
+   384,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.5": [
+   480,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.6": [
+   576,
+   224,
+   96,
+   96
+  ],
+  "dealt.shield.7": [
+   672,
+   224,
+   96,
+   96
+  ],
+  "taken.breach.0": [
+   0,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.1": [
+   128,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.2": [
+   256,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.3": [
+   384,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.4": [
+   512,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.5": [
+   640,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.6": [
+   768,
+   320,
+   128,
+   128
+  ],
+  "taken.breach.7": [
+   896,
+   320,
+   128,
+   128
+  ],
+  "dealt.breach.0": [
+   0,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.1": [
+   128,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.2": [
+   256,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.3": [
+   384,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.4": [
+   512,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.5": [
+   640,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.6": [
+   768,
+   448,
+   128,
+   128
+  ],
+  "dealt.breach.7": [
+   896,
+   448,
+   128,
+   128
+  ],
+  "mark.scorch.0": [
+   768,
+   128,
+   96,
+   96
+  ],
+  "mark.scorch.1": [
+   864,
+   128,
+   96,
+   96
+  ],
+  "mark.scorch.2": [
+   768,
+   224,
+   96,
+   96
+  ],
+  "mark.scorch.3": [
+   864,
+   224,
+   96,
+   96
+  ],
+  "mark.crack.0": [
+   0,
+   576,
+   96,
+   96
+  ],
+  "mark.crack.1": [
+   96,
+   576,
+   96,
+   96
+  ],
+  "mark.crack.2": [
+   192,
+   576,
+   96,
+   96
+  ],
+  "mark.crack.3": [
+   288,
+   576,
+   96,
+   96
+  ]
+ },
+ "order": [
+  "taken.spark.0",
+  "taken.spark.1",
+  "taken.spark.2",
+  "taken.spark.3",
+  "taken.spark.4",
+  "taken.spark.5",
+  "taken.spark.6",
+  "taken.spark.7",
+  "dealt.spark.0",
+  "dealt.spark.1",
+  "dealt.spark.2",
+  "dealt.spark.3",
+  "dealt.spark.4",
+  "dealt.spark.5",
+  "dealt.spark.6",
+  "dealt.spark.7",
+  "taken.vent.0",
+  "taken.vent.1",
+  "taken.vent.2",
+  "taken.vent.3",
+  "taken.vent.4",
+  "taken.vent.5",
+  "taken.vent.6",
+  "taken.vent.7",
+  "dealt.glance.0",
+  "dealt.glance.1",
+  "dealt.glance.2",
+  "dealt.glance.3",
+  "dealt.glance.4",
+  "dealt.glance.5",
+  "dealt.glance.6",
+  "dealt.glance.7",
+  "taken.shield.0",
+  "taken.shield.1",
+  "taken.shield.2",
+  "taken.shield.3",
+  "taken.shield.4",
+  "taken.shield.5",
+  "taken.shield.6",
+  "taken.shield.7",
+  "dealt.shield.0",
+  "dealt.shield.1",
+  "dealt.shield.2",
+  "dealt.shield.3",
+  "dealt.shield.4",
+  "dealt.shield.5",
+  "dealt.shield.6",
+  "dealt.shield.7",
+  "taken.breach.0",
+  "taken.breach.1",
+  "taken.breach.2",
+  "taken.breach.3",
+  "taken.breach.4",
+  "taken.breach.5",
+  "taken.breach.6",
+  "taken.breach.7",
+  "dealt.breach.0",
+  "dealt.breach.1",
+  "dealt.breach.2",
+  "dealt.breach.3",
+  "dealt.breach.4",
+  "dealt.breach.5",
+  "dealt.breach.6",
+  "dealt.breach.7",
+  "mark.scorch.0",
+  "mark.scorch.1",
+  "mark.scorch.2",
+  "mark.scorch.3",
+  "mark.crack.0",
+  "mark.crack.1",
+  "mark.crack.2",
+  "mark.crack.3"
+ ],
+ "strips": {
+  "taken.spark": {
+   "frames": [
+    "taken.spark.0",
+    "taken.spark.1",
+    "taken.spark.2",
+    "taken.spark.3",
+    "taken.spark.4",
+    "taken.spark.5",
+    "taken.spark.6",
+    "taken.spark.7"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": false
+  },
+  "dealt.spark": {
+   "frames": [
+    "dealt.spark.0",
+    "dealt.spark.1",
+    "dealt.spark.2",
+    "dealt.spark.3",
+    "dealt.spark.4",
+    "dealt.spark.5",
+    "dealt.spark.6",
+    "dealt.spark.7"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": false
+  },
+  "taken.vent": {
+   "frames": [
+    "taken.vent.0",
+    "taken.vent.1",
+    "taken.vent.2",
+    "taken.vent.3",
+    "taken.vent.4",
+    "taken.vent.5",
+    "taken.vent.6",
+    "taken.vent.7"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": true
+  },
+  "dealt.glance": {
+   "frames": [
+    "dealt.glance.0",
+    "dealt.glance.1",
+    "dealt.glance.2",
+    "dealt.glance.3",
+    "dealt.glance.4",
+    "dealt.glance.5",
+    "dealt.glance.6",
+    "dealt.glance.7"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": false
+  },
+  "taken.shield": {
+   "frames": [
+    "taken.shield.0",
+    "taken.shield.1",
+    "taken.shield.2",
+    "taken.shield.3",
+    "taken.shield.4",
+    "taken.shield.5",
+    "taken.shield.6",
+    "taken.shield.7"
+   ],
+   "frame": [
+    96,
+    96
+   ],
+   "centre": [
+    48,
+    48
+   ],
+   "loops": false
+  },
+  "dealt.shield": {
+   "frames": [
+    "dealt.shield.0",
+    "dealt.shield.1",
+    "dealt.shield.2",
+    "dealt.shield.3",
+    "dealt.shield.4",
+    "dealt.shield.5",
+    "dealt.shield.6",
+    "dealt.shield.7"
+   ],
+   "frame": [
+    96,
+    96
+   ],
+   "centre": [
+    48,
+    48
+   ],
+   "loops": false
+  },
+  "taken.breach": {
+   "frames": [
+    "taken.breach.0",
+    "taken.breach.1",
+    "taken.breach.2",
+    "taken.breach.3",
+    "taken.breach.4",
+    "taken.breach.5",
+    "taken.breach.6",
+    "taken.breach.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": false
+  },
+  "dealt.breach": {
+   "frames": [
+    "dealt.breach.0",
+    "dealt.breach.1",
+    "dealt.breach.2",
+    "dealt.breach.3",
+    "dealt.breach.4",
+    "dealt.breach.5",
+    "dealt.breach.6",
+    "dealt.breach.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": false
+  }
+ },
+ "marks": {
+  "scorch": [
+   "mark.scorch.0",
+   "mark.scorch.1",
+   "mark.scorch.2",
+   "mark.scorch.3"
+  ],
+  "crack": [
+   "mark.crack.0",
+   "mark.crack.1",
+   "mark.crack.2",
+   "mark.crack.3"
+  ],
+  "centre": [
+   48,
+   48
+  ]
+ },
+ "looks": {
+  "taken": {
+   "bolt": {
+    "hull": "taken.spark",
+    "shield": "taken.shield"
+   },
+   "ray": {
+    "hull": "taken.spark",
+    "shield": "taken.shield"
+   },
+   "beam": {
+    "hull": "taken.spark",
+    "shield": "taken.shield"
+   },
+   "missile": {
+    "hull": "taken.breach",
+    "shield": "taken.shield"
+   },
+   "ram": {
+    "hull": "taken.breach",
+    "shield": "taken.shield"
+   }
+  },
+  "dealt": {
+   "bolt": {
+    "hull": "dealt.spark",
+    "shield": "dealt.shield",
+    "turned": "dealt.glance"
+   },
+   "ray": {
+    "hull": "dealt.spark"
+   },
+   "missile": {
+    "hull": "dealt.breach",
+    "shield": "dealt.shield",
+    "turned": "dealt.glance"
+   },
+   "ram": {
+    "hull": "dealt.breach",
+    "shield": "dealt.shield"
+   }
+  }
+ },
+ "entries": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  20,
+  24,
+  28,
+  31,
+  37,
+  40,
+  43,
+  46,
+  67,
+  69,
+  71,
+  73,
+  75,
+  77,
+  79,
+  82,
+  85,
+  86,
+  88,
+  89,
+  91,
+  92,
+  93,
+  95,
+  164,
+  166,
+  168,
+  169,
+  170,
+  171,
+  172,
+  173,
+  174,
+  175,
+  196,
+  198,
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  217,
+  218,
+  219,
+  220,
+  221,
+  222,
+  223
+ ]
+}
