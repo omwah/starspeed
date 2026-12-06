@@ -324,5 +324,5 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "d6a143867735eac2c9745aa6e5e2637a5bf2430631b50434cac091ab0c4c4c8d"
+sha256 = "a85ccc0bfbc4353559170776fbdf1fec8c6d2c9a01b20837abd0e4f24a2f536f"
 licence = "CC0-1.0"

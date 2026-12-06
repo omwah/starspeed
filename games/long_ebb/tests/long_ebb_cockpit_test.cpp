@@ -2347,7 +2347,7 @@ TEST(long_ebb_cockpit,
 TEST(long_ebb_cockpit,
      the_world_grows_in_the_window_as_the_tug_nears_it_and_the_close_views_are_shot) {
     SKIP_WITHOUT_LARGE_FILES();
-    cockpit_game space("starspeed_long_ebb_probe_grow", bodies::space);
+    cockpit_game space("starspeed_long_ebb_probe_grow", bodies::space, without_the_stations);
     cockpit_game bare("starspeed_long_ebb_probe_grow_none", bodies::none);
     for (auto* game : {&space, &bare})
         ASSERT_TRUE(game->begin());
