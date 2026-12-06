@@ -631,6 +631,13 @@ constexpr std::string_view detail_name(int detail) {
 /// original's never is).
 inline constexpr int combat_ticks_per_frame = 4;
 
+/// The rows of a craft panel's charge piece for a blaster `charge` (0 to 0x800, below 0 in the
+/// original games after a volley) and a full reading of `rise` rows: the shift rounds down, as the
+/// original's does.
+inline constexpr int charge_rows(int charge, int rise) {
+    return (charge * rise) >> 11;
+}
+
 class combat_screen final : public screen {
 public:
     std::string_view name() const override { return practice_ ? "practice_fight" : "cockpit"; }

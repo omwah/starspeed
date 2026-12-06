@@ -2515,7 +2515,7 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     craft.hull_rise = std::clamp(left * rise / hull, 0, 0x7FFF);
     craft.speed_rise = m.speed * rise / 200;
     // The blasters' charge, for a craft that has blasters.
-    craft.charge_rise = m.weapons != 0 ? blaster_charge_ * rise / 2048 : 0;
+    craft.charge_rise = m.weapons != 0 ? charge_rows(blaster_charge_, rise) : 0;
     // (A craft's own panel is where its pieces are cut from, where it has one.)
     const auto& art = slot >= 0 ? assets_.craft_art[static_cast<std::size_t>(slot)].panel : nullptr;
     compositor_.missile_gauges(art ? *art : *assets_.missile_panel, dark, craft, &place);
