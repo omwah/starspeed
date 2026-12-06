@@ -63,13 +63,19 @@ void thruster_latch::note(const input::input_state& in) {
     constexpr const char* actions[8] = {
         "flight.sway_right", "flight.sway_left",  "flight.heave_up",      "flight.heave_down",
         "flight.roll_left",  "flight.roll_right", "flight.surge_forward", "flight.surge_back"};
-    // (A thruster's key held with the Ctrl is the chorded action's: the detail's, the recall's.)
+    // (A thruster's key pressed with the Ctrl held is the chorded action's: the detail's, the
+    // recall's. A key held before the Ctrl went down goes on thrusting.)
     const bool ctrl = in.down("flight.ctrl");
     for (int i = 0; i < 8; ++i) {
-        const bool chorded =
-            ctrl && ((i == 0 && in.shares_code(actions[i], "flight.detail")) ||
-                     (i == 6 && in.shares_code(actions[i], "flight.missile_return")));
-        if (!chorded && (in.pressed(actions[i]) || in.down(actions[i])))
+        const bool down = in.pressed(actions[i]) || in.down(actions[i]);
+        if (!down) {
+            chorded_[i] = false;
+            continue;
+        }
+        if (in.pressed(actions[i]))
+            chorded_[i] = ctrl && ((i == 0 && in.shares_code(actions[i], "flight.detail")) ||
+                                   (i == 6 && in.shares_code(actions[i], "flight.missile_return")));
+        if (!chorded_[i])
             held_[i] = true;
     }
 }

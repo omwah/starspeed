@@ -165,6 +165,41 @@ TEST(long_ebb_controls, the_thrusters_are_held_keys_that_count_for_a_frame_and_c
     EXPECT_EQ(t.roll, 1);
 }
 
+TEST(long_ebb_controls, a_thruster_key_held_before_the_ctrl_goes_on_thrusting_in_both_layers) {
+    const auto actions = long_ebb_actions();
+    const controls::flight_situation ship{0, false, 0x800};
+    const auto run = [&](auto& layer, const char* key,
+                         int (*axis)(const controls::thruster_orders&)) {
+        bench b(actions);
+        b.key(key);
+        layer.fly(b.in, ship);
+        EXPECT_EQ(axis(layer.take_thrusters()), 1) << key;
+        b.in.end_tick();
+        // The Ctrl goes down with the key still held: the strafe goes on.
+        b.key("key:left_ctrl");
+        layer.fly(b.in, ship);
+        EXPECT_EQ(axis(layer.take_thrusters()), 1) << key << " with Ctrl after";
+        b.in.end_tick();
+        // Let go, and press it again with the Ctrl held: that is the chord, not the thruster.
+        b.key(key, false);
+        layer.fly(b.in, ship);
+        (void)layer.take_thrusters();
+        b.in.end_tick();
+        b.key(key);
+        layer.fly(b.in, ship);
+        EXPECT_EQ(axis(layer.take_thrusters()), 0) << key << " chorded";
+    };
+    for (const char* key : {"key:d", "key:r"}) {
+        const auto axis = key[4] == 'd'
+                              ? +[](const controls::thruster_orders& t) { return t.sway; }
+                              : +[](const controls::thruster_orders& t) { return t.surge; };
+        controls::original_flight_controls original;
+        run(original, key, axis);
+        controls::quick_flight_controls quick;
+        run(quick, key, axis);
+    }
+}
+
 TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
     const auto actions = long_ebb_actions();
     const auto ctrl = [](bench& b) { b.key("key:left_ctrl"); };

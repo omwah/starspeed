@@ -24,6 +24,7 @@ public:
 
 private:
     bool held_[8] = {};
+    bool chorded_[8] = {}; ///< the key was pressed with the Ctrl held, for the chorded action
 };
 
 /// The controls of the original games: its keys and their Shift and Alt combinations, the mouse's movement summed up
