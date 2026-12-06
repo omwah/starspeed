@@ -1538,7 +1538,7 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
             "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4},
             "pointer": {"colour": 5, "reach": 6, "size": 7},
             "tide": {"colour": 8, "spacing": 9, "picture": "t"},
-            "dim": {"picture": "d", "reach": 10}})");
+            "dim": {"picture": "d", "reach": 10},
             "dial": {"x": 1, "y": 2, "sheet": "d", "frame": [3, 4], "frames": 5, "columns": 2,
                      "source": "ebb_days", "full": 6}})");
     // (Every key the reader takes: the file above is read.)
