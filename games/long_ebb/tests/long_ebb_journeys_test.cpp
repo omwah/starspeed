@@ -10,6 +10,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/replay.h"
@@ -708,4 +709,100 @@ TEST(long_ebb_journeys, go_at_the_system_the_tug_is_in_does_nothing_until_anothe
     game.walk->run_ticks(10);
     ASSERT_TRUE(game.fly_to(margin));
     EXPECT_EQ(tug_at(game), margin);
+}
+
+namespace {
+
+/// The cockpit on top, with the chart's chosen system put to `index` (the drive key goes where the
+/// chart's cursor was left) and the drive key pressed.
+games::screens::combat_screen* press_the_drive(play& game, int index) {
+    game.vars()["chart.selected"] = index + 1;
+    if (!press(*game.walk, "key:j"))
+        return nullptr;
+    game.walk->run_ticks(10);
+    return cockpit_of(game);
+}
+
+} // namespace
+
+TEST(long_ebb_journeys,
+     the_drive_key_in_the_cockpit_refuses_what_the_chart_refuses_and_goes_when_paid) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_drive_key");
+    ASSERT_TRUE(game.begin());
+    if (!cockpit_of(game)) { // (the first talk leaves the chart a key from the cockpit)
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(10);
+    }
+    ASSERT_NE(cockpit_of(game), nullptr) << game.walk->screen_name();
+    const int cost = burn_a_leg * legs_between(game, harbour, shepherd);
+    const auto day = game.var("mod.long-ebb.day");
+    auto& cargo = game.run.game->world().get<games::trade::ship_cargo>(game.player());
+    // At Harbour with Harbour chosen: nothing starts, nothing is spent.
+    auto* cockpit = press_the_drive(game, harbour);
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(cockpit->banner(), "The tug is already there.");
+    EXPECT_FALSE(cockpit->driving());
+    EXPECT_EQ(game.fuel(), tank);
+    EXPECT_EQ(game.var("mod.long-ebb.day"), day);
+    EXPECT_EQ(tug_at(game), harbour);
+    // Too little fuel for the journey: the fuel line, the same way.
+    for (const int held : {0, 1, cost - 1}) {
+        cargo.fuel = held;
+        cockpit = press_the_drive(game, shepherd);
+        ASSERT_NE(cockpit, nullptr) << "fuel " << held << ", on top: " << game.walk->screen_name();
+        EXPECT_EQ(cockpit->banner(), "Not enough fuel to cross.") << "fuel " << held;
+        EXPECT_FALSE(cockpit->driving()) << "fuel " << held;
+        EXPECT_EQ(game.fuel(), held);
+        EXPECT_EQ(game.var("mod.long-ebb.day"), day);
+        EXPECT_EQ(tug_at(game), harbour);
+        game.walk->run_ticks(70 * 4); // (the line goes out)
+    }
+    // With the cost aboard it jumps.
+    cargo.fuel = cost;
+    game.vars()["species.3.standing"] = 0; // (nobody attacks on the way)
+    game.vars()["species.4.standing"] = 0;
+    game.vars()["chart.selected"] = shepherd + 1;
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    for (int tick = 0; tick < 60000 && tug_at(game) != shepherd; tick += 10)
+        game.walk->run_ticks(10);
+    EXPECT_EQ(tug_at(game), shepherd);
+    EXPECT_EQ(game.fuel(), 0);
+}
+
+TEST(long_ebb_journeys, the_drive_key_between_the_stars_may_choose_the_system_the_tug_left) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_drive_key_between");
+    ASSERT_TRUE(game.begin());
+    // The tug has no navigator to break in this game: the drive never says so.
+    EXPECT_EQ(game.view().player_model().navigator(), games::combat::navigator_state::ready);
+    // A tug half way to Shepherd, with the fuel of one leg left, at no system.
+    game.run.game->world().get<games::location>(game.player()).system = entt::null;
+    game.run.game->world().get<games::trade::ship_cargo>(game.player()).fuel = burn_a_leg;
+    const auto file = game.run.game->save_file_named("between");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    auto document = [&] {
+        std::ifstream in(file);
+        return nlohmann::json::parse(in);
+    }();
+    const auto& from = game.info(harbour);
+    const auto& to = game.info(shepherd);
+    document["ship"]["from"] = harbour;
+    document["ship"]["space"] = {(from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2};
+    std::ofstream(file) << document.dump();
+    auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded);
+    game.run.session->screens().push(std::move(*loaded));
+    game.walk->run_ticks(60);
+    ASSERT_NE(cockpit_of(game), nullptr) << game.walk->screen_name();
+    ASSERT_EQ(tug_at(game), -1);
+    game.vars()["species.3.standing"] = 0; // (nobody attacks on the way)
+    game.vars()["species.4.standing"] = 0;
+    // Harbour, the system it left, is a place to go: the drive starts and the fuel is spent.
+    game.vars()["chart.selected"] = harbour + 1;
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    for (int tick = 0; tick < 60000 && tug_at(game) != harbour; tick += 10)
+        game.walk->run_ticks(10);
+    EXPECT_EQ(tug_at(game), harbour);
+    EXPECT_EQ(game.fuel(), 0);
 }
