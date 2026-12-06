@@ -618,23 +618,27 @@ planets are in 960 x 540 units.
 
 `palette` in the same file suggests entries for text, the mark and its alternate, shadows and the glow range.
 
-## The star compass (`tools/compass.py`, `pictures/compass_sheet.png`, `pictures/compass.cuts.json`)
+## The dials (`tools/compass.py`, `pictures/compass_sheet.png`, `pictures/compass.cuts.json`)
 
-A dial for the tug's cockpit whose needle points at the system chosen on the chart. It is drawn, not rendered:
+The big dial of the tug's cockpit, the Ebb clock, whose needle goes once round in the forty days (the sheet was
+first made for a star compass, and keeps its name). It is drawn, not rendered:
 `compass.py` paints each frame from shapes at six samples to a pixel, lit from the cabin lamp (up and to the left),
 averages them and puts them on the palette, with a black line round whatever lies over the glass. Nothing in it is
 left to chance and Blender is not needed, so two runs give the same bytes. The sheet (1024 x 320, in units of the
 960 x 540 cockpit) is a grid of 64 x 64 frames that are laid over each other at one place: 64 needles a 64th of a
-turn apart (pale gold, and red from more than a quarter turn off), the dial lit and dark, the needle stowed, the lamp
-at the top lit, the elevation bead at nine places, a plate of 88 x 22 with a black well for words, lit and dark,
-and the dial's empty seat, shown when no compass is fitted. The same script draws the two gauges' sheet
+turn apart (pale gold, every one), the clock's face (a tick for each day, the numbers 0 to 40 by tens, a red zone
+over the last ten days), the lamp at the top lit, a plate of 88 x 22 with a black well for words, lit and dark,
+the dial's empty seat, shown when no clock is fitted, and what is kept of the compass (its dark face, its stowed
+needle, its elevation bead at nine places). The same script draws the two gauges' sheet
 (`pictures/gauge_sheet.png`, 288 x 144, with `pictures/gauge.cuts.json`): 24 needles of 36 x 36 that sweep three
-quarters of a turn, and a face for the speed and one for the working parts, in the compass's style.
-[compass.md](compass.md) gives the cuts, which frame is shown for which bearing and elevation, the order they are
+quarters of a turn, and a face for the thrusters (a rest tick, a band from green to amber, four arrowheads) and
+one for the working parts, in the same style. The clock's and the thrusters' faces are not stirred, and their
+numbers and marks are set pixel by pixel, so they are clean at the cockpit's size and at twice it.
+[compass.md](compass.md) gives the cuts, which frame is shown when, the order they are
 laid in and the entries they name. The cockpit draws all three dials (the Ebb clock, the thrusters' dial and the working parts; compass.md says what each reads): the layout's `dials` are written from the
 two records of cuts by `tools/layouts.py`.
 
-    python3 tools/compass.py . --check                         # are the two files what the script writes
+    python3 tools/compass.py . --check                         # are the four files what the script writes
     python3 tools/compass.py . --sheet <a png>                 # every frame and state, and the dial on the cockpit
     python3 tools/check_ledger_pictures.py --compass           # the sheet against its cuts
 

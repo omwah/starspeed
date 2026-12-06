@@ -519,10 +519,10 @@ def panel_bars(upright_power=None, vent=None, craft=None):
 
 
 # The dials of the console (see compass.md for their pictures, which tools/compass.py draws). The big dial on the
-# left is the Ebb clock: a gauge of the day, drawn (for now) from the star compass's frames in compass_sheet.png as
+# left is the Ebb clock: a gauge of the day, drawn from its frames in compass_sheet.png as
 # compass.cuts.json says, with its plate ("DAY n/40") and its empty seat (`socket`) for a tug with no Ebb clock fitted
 # (the item keeps its id, star_compass). The two round dials are gauges cut from gauge_sheet.png as gauge.cuts.json
-# says: one run of needles, and a face for each dial; the thrusters' dial (left) borrows the speed's face.
+# says: one run of needles, and a face for each dial (the thrusters on the left).
 SOCKET_ART_EXISTS = True
 # The days of the run: the Ebb comes on the last of them (numbers.lua and long_ebb_story.cpp say the same).
 EBB_DAYS = 40
@@ -553,7 +553,7 @@ def panel_dials(c):
         clock["socket"] = cut["socket"][:2]
     out = [clock]
     gauges = json.load(open(os.path.join(ROOT, "pictures", "gauge.cuts.json")))
-    for key, source, face, full in (("gauge_speed", "thrusters", "speed", THRUST_FULL),
+    for key, source, face, full in (("gauge_speed", "thrusters", "thrusters", THRUST_FULL),
                                     ("gauge_integrity", "integrity", "integrity", dial_sockets())):
         out.append({"kind": "gauge", "at": c[key][:2], "picture": gauges["sheet"], "frame": gauges["frame"],
                     "needles": {"count": gauges["needles"], "columns": gauges["columns"],

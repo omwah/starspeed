@@ -25,8 +25,9 @@ its cuts name, a whole disc in the middle as wide as the cuts say, darker to its
 that opens evenly under the cockpit's ordered fade (at a quarter, a half and three quarters of the
 fade that share of what the whole disc draws is drawn, to within a twelfth). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
 is read too, and alone with --compass: its size, palette and entries, that every frame is where the
-cuts say, that each needle frame points where its number says and keeps inside the glass, that the
-frames astern and no others are in the warning colour, that the bead climbs with its number and that
+cuts say, that each needle frame points where its number says and keeps inside the glass, that no
+needle is in the warning colour, that the clock's face is red at the days of its red zone and at no
+others, that the bead climbs with its number and that
 the plate's well is plain black. Fails, naming each fault; with --systems, --bodies, --suns or --compass, ends with
 status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
@@ -348,9 +349,18 @@ def check_compass():
         off = (math.degrees(math.atan2(mx, -my)) - k * 360.0 / count + 180) % 360 - 180
         if math.hypot(mx, my) < 3 or abs(off) > 360.0 / count / 2:
             faults.append("%s: %s points %.1f degrees from its place" % (path, name, off))
-        red = any(v in stop for _, _, v in got)
-        if red != (doc["astern"][0] <= k <= doc["astern"][1]):
-            faults.append("%s: %s is %sin the warning colour" % (path, name, "" if red else "not "))
+        # (the needle is one colour all the way round: the red of the last days is the face's)
+        if any(v in stop for _, _, v in got):
+            faults.append("%s: %s is in the warning colour" % (path, name))
+    # the clock's face: red inside the rim where the needle stands on the days of the red zone, and none before
+    fx, fy = cuts["face"][:2]
+    for day in range(doc["days"] + 1):
+        turn = math.radians((day * (count - 1) * 2 + doc["days"]) // (2 * doc["days"]) * 360.0 / count)
+        i, j = int(middle + 23.0 * math.sin(turn)), int(middle - 23.0 * math.cos(turn))
+        near = {rows[fy + j + dj][fx + i + di] for dj in (-1, 0, 1) for di in (-1, 0, 1)}
+        red = any(v in stop for v in near)
+        if red != (day >= doc["red_from"]):
+            faults.append("%s: the face is %sred at day %d" % (path, "" if red else "not ", day))
     for name in ("face", "face_dim"):
         x, y, _, _ = cuts[name]
         whole = all(bool(rows[y + j][x + i]) if away <= 31 else not rows[y + j][x + i]
@@ -428,8 +438,8 @@ def check_gauges(pal, steady):
     side, count, columns, cuts = doc["frame"][0], doc["needles"], doc["columns"], doc["cuts"]
     middle, black = side / 2.0, pal["ramps"]["grey"][0]
     faces = [name for name in cuts if name.startswith("face_")]
-    if len(faces) < 1 or cuts.get("face_speed") != [0, side * (count // columns), side, side]:
-        faults.append("%s: the speed's face is not the first cell under the needles" % path)
+    if len(faces) < 1 or cuts.get("face_thrusters") != [0, side * (count // columns), side, side]:
+        faults.append("%s: the thrusters' face is not the first cell under the needles" % path)
     for k in range(count):
         name = "needle_%d" % k
         if cuts.get(name) != [(k % columns) * side, (k // columns) * side, side, side]:

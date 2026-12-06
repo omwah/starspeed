@@ -10,29 +10,32 @@
 >   system is within the ten days before it drowns. It works while an item `star_compass` (named **Ebb clock** in the
 >   game's words; the id is kept so that saves and every reference stay valid) is fitted and working in the tug's
 >   eyes' bay, and is the empty seat (`socket`) with a dark plate when none is. The red zone over the last quarter of
->   the days and a tick for the next drowning day are not drawn yet (see below).
+>   the days is painted on its face (see below).
 > - **The thrusters' dial** (`gauge_speed` in `tools/places.py`, `[104, 482]`, 36 x 36): a gauge of source `thrusters`
 >   and `full` 1000. Its needle rises with the use of the maneuvering thrusters (surge, sway, heave and roll together:
 >   one axis at its whole force is 500, all four 1000), following their ease-in, and eases back to rest after the
 >   keys are let go; it reads 0 while a craft is flown. The speed is still shown by the slider.
 > - **The working parts' dial** (`gauge_integrity`), as it was.
 >
-> **The faces are placeholders.** The new faces and needles are to be drawn later. Until then the clock is drawn from
-> this page's compass frames (the compass's `face`, the 64 needle frames, `pip`, `socket` and the plate) and the
-> thrusters' dial from the speed's face in `gauge_sheet.png`; the cuts are the same, so a new picture needs only
-> to replace the art, with the same cuts. Where each will go:
+> **The faces.** `tools/compass.py` draws them, at the cuts the layout already names:
 >
-> - the clock's face: a 64 x 64 frame at the layout's `face` cut of `compass_sheet.png` (now `face`, `[0, 256]`),
->   with the red zone over the last quarter of the sweep (days 30 to 40, the needle frames 47 to 63) painted on the
->   face and the needle frames 47 to 63 in the warning red (`compass.py`'s `ASTERN` is now the compass's astern, frames
->   17 to 47, and should move to match); the lamp (`pip`, `[192, 256]`) is lit while the Ebb is near and sits where
->   a drowning day's tick could also be painted;
-> - the thrusters' face: a 36 x 36 frame at `face_speed` of `gauge_sheet.png` (`[0, 108]`) made for 0 to 1000
->   (the needle's 24 frames sweep 270 degrees), with its own cut in the layout if it needs one (`tools/layouts.py`
->   takes the face of the dial's name from `gauge.cuts.json`: add a `face_thrusters` cut and put it in `panel_dials`).
+> - the clock's face (`face`, `[0, 256]` of `compass_sheet.png`, 64 x 64): a tick for each of the forty days where
+>   the needle stands on that day (frame `(day * 126 + 40) / 80`, a 64th of a turn to a frame), longer every fifth
+>   day and longest every tenth, with the numbers 0, 10, 20, 30 and 40 (five pixels high, drawn pixel by pixel; 0
+>   and 40 stand either side of the top, where the first and the last day's ticks are a frame apart). The red zone is
+>   the face's: a red band inside the rim over days 30 to 40 and the glass darkened to red under it. The needle is
+>   pale gold in every one of its 64 frames, so it reads the same on the red as on the dark glass. The lamp (`pip`,
+>   `[192, 256]`) is lit while the Ebb is near. A tick for the next drowning day is not drawn: it moves, and a
+>   face is one picture. The cuts' record names `days` (40) and `red_from` (30);
+> - the thrusters' face (`face_thrusters`, `[0, 108]` of `gauge_sheet.png`, 36 x 36): a thick white tick low on the
+>   left where the needle rests, a band in four parts (green, bright green, amber, deep amber: a part to each
+>   quarter of the reading, so one axis at its whole force is the two green ones) with a tick between each two,
+>   and under the hub four arrowheads round a middle, one for each way the tug is pushed;
+> - neither face is stirred (`FACE_DITHER` 0): flat colours and clean edges at the cockpit's size and at twice it.
 >
 > The compass kind of dial (the sections below) is still in the engine for other games and is no longer in this
-> game's layout; its pictures stay in the sheet for the clock to borrow.
+> game's layout; of its pictures the sheet keeps the dark face, the stowed needle and the bead, which nothing in
+> this game shows.
 
 The tug's cockpit had a star compass: a dial whose needle points at the system chosen on the chart, so that
 the pilot can turn the ship to face it before the drive. This page is what the pictures are and what a program needs
@@ -57,16 +60,16 @@ seat and the gauges" below.)
 - `pictures/compass_sheet.png`: 1024 x 320, 8 bits to a pixel on the shared palette, entry 0 clear. Its pixels are
   units of the 960 x 540 cockpit.
 - `pictures/compass.cuts.json`: every frame by name as `[x, y, width, height]` (`cuts`), with `frame` (`[64, 64]`),
-  `needles` (64), `astern` (the first and last needle frame in the warning colour), `elevations` (9), `level` (4),
+  `needles` (64), `days` and `red_from` (the clock's days and the day its red zone begins), `elevations` (9), `level` (4),
   the plate's `size` and `well`, and `entries` (every palette entry the sheet names).
 
 The sheet is a grid of 64 x 64 cells, 16 to a row:
 
 | Cut | Cell (column, row) | What it is |
 |---|---|---|
-| `needle_0` to `needle_63` | `k % 16`, `k / 16` (rows 0 to 3) | the needle and its hub, `k` 64ths of a turn clockwise from straight up; clear round it |
-| `face` | 0, 4 | the dial lit: brass bezel, dark glass, ticks, the green gate at the top, the red arc of the half astern, the lamp's seat (dark), the bead's slot (empty); clear outside the disc |
-| `face_dim` | 1, 4 | the dial with no destination: everything dark, and a peg for the needle to lie against |
+| `needle_0` to `needle_63` | `k % 16`, `k / 16` (rows 0 to 3) | the needle (pale gold in every frame) and its hub, `k` 64ths of a turn clockwise from straight up; clear round it |
+| `face` | 0, 4 | the Ebb clock's face: brass bezel, dark glass, a tick for every day, the numbers, the red zone of the last ten days, the lamp's seat (dark); clear outside the disc |
+| `face_dim` | 1, 4 | the compass's dial with no destination: everything dark, the bead's slot, and a peg for the needle to lie against |
 | `needle_stowed` | 2, 4 | the needle grey, lying down and to the left against the peg |
 | `pip` | 3, 4 | the lamp at the top lit (bright green); clear but for the lamp |
 | `elevation_0` to `elevation_8` | `4 + e`, 4 | the bead in the slot down the right of the bezel: 0 lowest, 4 level, 8 highest; clear but for the bead |
@@ -125,6 +128,9 @@ the cockpit's message; entry 8 is the palette's dim text.
 
 ## Colours
 
+(What follows in this section and the next two is the compass as it was drawn, kept for the engine's compass
+dial; the sheet's `face` is now the clock's and its needles are one colour.)
+
 The sheet names only steady entries of the palette (listed in `entries`): none of the two cycled runs (176 to 191),
 none of 225 to 239 (which the cockpit's layout gives to the blinking lights, the glow and the sky) and none of the
 toolkit's. The needle is of the `glow` ramp ahead and the `stop` ramp astern, the lamp and the level bead of `go`,
@@ -175,7 +181,8 @@ there, with a place chosen and with no compass fitted.
 
 `tools/check_ledger_pictures.py --compass` (the test `long_ebb.compass_pictures`) reads the sheet and the cuts: the
 size, the palette, the entries, that each needle frame points where its number says and keeps inside the glass, that
-the frames astern and no others are red, that the bead climbs with its number and is level at place 4, that the
+no needle frame is red, that the clock's face is red inside its rim at the days of the red zone and at no others,
+that the bead climbs with its number and is level at place 4, that the
 plate's well is plain black, and that the empty seat is a whole disc with no lamp or gate in it.
 `tools/compass.py . --check` says whether the four files (the compass's two and the gauges' two) are what the script
 writes.
@@ -217,10 +224,10 @@ A compass in a flat original fight reads nothing: only the wide world has the wh
   - 24 needle frames of 36 x 36 at cell `(k % 8, k / 8)` for k = 0..23 (rows 0 to 2, from `[0, 0]`), the needle
     sweeping 270 degrees from the lowest left (k = 0, a reading of nothing) over the top to the lowest right (k = 23,
     the full reading); a needle keeps inside the glass (13.4 units from the middle);
-  - the faces in row 3: `face_speed` at `[0, 108]`, with a red zone over the last tenth of the sweep and two chevrons
-    under the hub, and `face_integrity` at `[36, 108]`, with a red zone over the first fifth (few parts left working),
+  - the faces in row 3: `face_thrusters` at `[0, 108]`, with the rest tick, the band from green to amber and the
+    four arrowheads under the hub, and `face_integrity` at `[36, 108]`, with a red zone over the first fifth (few parts left working),
     a green one over the last fifth and a bolted plate under the hub. Both dials turn the one run of needles;
-  - the speed dial reads the tug's speed against 96 (24 a working cell, four cells), the integrity dial the number of
+  - the thrusters' dial reads the use of the maneuvering thrusters against 1000, the integrity dial the number of
     working fitted parts against 28, the number of sockets of the tug; the needle frame is
     `(reading * 46 + full) / (2 * full)`.
   The two dials sit at `gauge_speed` and `gauge_integrity` in `tools/places.py` (36 x 36 each), in round seats of the
