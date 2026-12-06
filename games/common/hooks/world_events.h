@@ -70,6 +70,14 @@ public:
         (void)view, (void)system;
         return {};
     }
+    /// A line the cockpit says once as it is made, for something that has come to pass since the
+    /// last one (empty: none). Unlike the warning it is not said again, so the game marks what it
+    /// has told (in its variables, which a saved game keeps); the line takes the greeting's place
+    /// and is put up over the warning. It may change the game's own variables only.
+    virtual std::string cockpit_notice(campaign_view& view) {
+        (void)view;
+        return {};
+    }
     /// What is put over the star chart, asked each time round its loop. Draws nothing, changes
     /// nothing.
     virtual screens::chart_overlay chart_marks(campaign_view& view) {
@@ -115,6 +123,7 @@ public:
     std::string cockpit_warning(campaign_view& view, entt::entity system) override {
         return next_->cockpit_warning(view, system);
     }
+    std::string cockpit_notice(campaign_view& view) override { return next_->cockpit_notice(view); }
     screens::chart_overlay chart_marks(campaign_view& view) override {
         return next_->chart_marks(view);
     }

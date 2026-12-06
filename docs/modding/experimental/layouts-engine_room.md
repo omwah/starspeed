@@ -91,6 +91,18 @@ of them. A column of spares pointed at keeps its listing line (put it at the sam
 as well. An empty socket reads `empty` and then `empty_about`. A record without a `tip` names only the bay, as before. The
 parts a game's ship has are found by the column: a part with no column has no words.
 
+## Keepsakes
+
+A record may have `keepsakes`: things the ship holds that are no part of it, such as loans, each shown in its own box while the
+hold has one, so that the player sees it is aboard. `frame`, `fill`, `glyph` and `text` are palette entries, and `slots` a
+list of at most 16: the `item` (its id in the game's items; each once), the `area` box it is drawn and pointed at in, its
+`name` (written in the box), `about` (written under the name in the tip while the pointer is on the box) and the picture in
+the box's left square, which is either the room's own drawing named by `glyph` (`plain`, `chart`, `weld` or `line`) or, when
+`picture` names a cut of `cuts_a`, that picture (drawn 4 units in from the box's corner, as the sheet's offset places a picture). A box is drawn only while the hold has at least
+one of the item; a box that is not shown is not pointed at. Keepsakes are for show: a click on one does nothing, and the room
+never fits, sells or drops what it shows. While any is shown the tip's words are wrapped no wider than the leftmost shown box
+allows (so put the boxes where `tip.width` can spare the room). A record without `keepsakes` is drawn as it always was.
+
 ## A ship of the game's own shape
 
 A game whose [ship](packs.md#the-ship) is its own (`rules/ship.json`) lays the room out for that ship, and the record is

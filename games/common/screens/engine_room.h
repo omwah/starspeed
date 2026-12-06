@@ -42,6 +42,9 @@ public:
         std::vector<int> row = std::vector<int>(spare_columns); ///< for each column of spares
         std::array<int, engine_room_layout::flash_places>
             flash{}; ///< the places that can be lit up (0: plain)
+        /// Which keepsakes of the record are held (set by the screen before each drawing; a
+        /// keepsake past the end of the list is not).
+        std::vector<bool> kept;
         void advance(const assets& a);
     };
 
@@ -80,10 +83,11 @@ public:
     void draw(render::renderer& r, const combat::declared_ship& ship, animation& a,
               int pointer_x = -1, int pointer_y = -1) const;
 
-    /// What is under the pointer: a place a fitting goes (the group, the slot and the column of spares it takes
-    /// from) or a column of spares.
+    /// What is under the pointer: a place a fitting goes (the group, the slot and the column of
+    /// spares it takes from), a column of spares, or a keepsake (its place in the record's list is
+    /// `column`; a click does nothing to it, and the drawing leaves it out while it is not held).
     struct target {
-        enum class kind { none, slot, spares } what = kind::none;
+        enum class kind { none, slot, spares, keepsake } what = kind::none;
         int group = 0, slot = 0, column = 0;
     };
     target at(int x, int y) const;
@@ -107,7 +111,12 @@ private:
     void turn_view(const ship_view& ship, animation& a) const;
     /// Writes what the pointer is on as the record's tip: the name, then the part's words wrapped.
     void draw_tip(render::renderer& r, const ship_view& ship, const target& here, int pointer_x,
-                  int pointer_y) const;
+                  int pointer_y, int width) const;
+    /// The keepsakes that are held, each in its box.
+    void draw_keepsakes(render::renderer& r, const animation& a) const;
+    /// The room's own picture of a keepsake, drawn in a square of `side` units at `x`, `y`.
+    void draw_glyph(render::renderer& r, const std::string& glyph, int x, int y, int side,
+                    int colour) const;
     void draw_view(render::renderer& r, const ship_view& ship, animation& a, int pointer_x,
                    int pointer_y) const;
     assets assets_;
@@ -131,6 +140,9 @@ public:
     core::layout_space layout() const override { return room_->data().space; }
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
+    /// Tells the room which items the ship holds that are no part of it, asked of each keepsake
+    /// of the record by its item id, before each drawing (without it none is shown).
+    void set_keepsakes(std::function<bool(const std::string&)> held) { held_ = std::move(held); }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -142,6 +154,7 @@ private:
     combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or
     combat::declared_ship* declared_ = nullptr; ///< a ship of the game's own shape
     std::function<void()> on_leave_;
+    std::function<bool(const std::string&)> held_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
     int pointer_x_ = 0, pointer_y_ = 0;

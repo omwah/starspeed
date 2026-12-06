@@ -630,6 +630,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             a.reminder = std::move(warning);
         }
     }
+    // (What has come to pass since the last cockpit is said once, over the greeting or the
+    // warning.)
+    {
+        auto seen = view();
+        if (auto notice = world_event_service().cockpit_notice(seen); !notice.empty())
+            a.greeting = std::move(notice);
+    }
     a.on_status = [this] { return make_status_page(); };
     // (A game with scenery shows the system it has come to as a far-off disc.)
     if (const auto& look = fights_part().scenery; !look.folder.empty() && system != entt::null &&

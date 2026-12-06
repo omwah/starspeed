@@ -143,6 +143,27 @@ struct engine_room_layout {
         std::string joiner = " - ", empty, empty_about;
         friend bool operator==(const tip_text&, const tip_text&) = default;
     };
+    /// A keepsake: an item the ship holds that is no part of it (a loan, a token) shown in the room
+    /// while it is held, so that the player sees it is aboard. It is display only: the room never
+    /// fits, sells or drops it. `item` is its id in the game's items; `area` the box it is drawn in
+    /// (and pointed at); `picture`, when it is not -1, a picture of the first sheet drawn in the
+    /// box's left square in place of the room's own drawing of `glyph`; `name` and `about` are what
+    /// the tip says while it is pointed at.
+    struct keepsake {
+        std::string item;
+        box area;
+        int picture = -1;
+        std::string glyph; ///< "plain", "chart", "weld" or "line" (empty: plain)
+        std::string name, about;
+        friend bool operator==(const keepsake&, const keepsake&) = default;
+    };
+    /// The keepsakes and the colours they are drawn in (palette entries): the box's `frame` and
+    /// `fill`, the `glyph`'s and the `text` of the name.
+    struct keepsakes_layout {
+        std::vector<keepsake> slots;
+        int frame = 0, fill = 0, glyph = 0, text = 0;
+        friend bool operator==(const keepsakes_layout&, const keepsakes_layout&) = default;
+    };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
         std::string name;
@@ -175,6 +196,7 @@ struct engine_room_layout {
     centred_text zone_name;
     listing_text listing;
     tip_text tip;
+    keepsakes_layout keepsakes; ///< none in a record that has none
     int key_step = 8;    ///< how far a key moves the pointer
     point pointer_start; ///< where the pointer is when the room opens
 

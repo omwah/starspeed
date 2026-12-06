@@ -230,9 +230,22 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
         style.fg = static_cast<render::color_index>(colour);
         r.draw_text(v, assets_.font, style, x, y, text);
     };
-    const auto here = at(pointer_x, pointer_y);
+    draw_keepsakes(r, an);
+    auto here = at(pointer_x, pointer_y);
+    const auto is_kept = [&](int slot) {
+        return slot >= 0 && static_cast<std::size_t>(slot) < an.kept.size() &&
+               an.kept[static_cast<std::size_t>(slot)];
+    };
+    if (here.what == target::kind::keepsake && !is_kept(here.column))
+        here = {};
+    // (The tip's words keep to the left of the keepsakes that are shown.)
+    int tip_width = assets_.tip.width;
+    for (std::size_t i = 0; i < assets_.keepsakes.slots.size(); ++i)
+        if (is_kept(static_cast<int>(i)))
+            tip_width = std::min(tip_width, assets_.keepsakes.slots[i].area.x0 - assets_.tip.x -
+                                                assets_.font.units(8));
     if (assets_.tip.present)
-        draw_tip(r, ship, here, pointer_x, pointer_y);
+        draw_tip(r, ship, here, pointer_x, pointer_y, tip_width);
     if (here.what == target::kind::spares) {
         const auto& column = assets_.columns[static_cast<std::size_t>(here.column)];
         const auto& listing = assets_.listing;
@@ -249,7 +262,8 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                 std::to_string(count) + listing.separator + (count == 1 ? tier.one : tier.many),
                 shown ? listing.shown_colour : listing.colour);
         }
-    } else if (!(assets_.tip.present && here.what == target::kind::slot)) {
+    } else if (here.what != target::kind::keepsake &&
+               !(assets_.tip.present && here.what == target::kind::slot)) {
         for (const auto& z : assets_.zones) {
             if (inside(z.area, pointer_x, pointer_y)) {
                 const auto& place = assets_.zone_name;
@@ -297,8 +311,67 @@ std::vector<std::string> engine_room::wrap(render::renderer& r, const std::strin
     return lines;
 }
 
+void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const {
+    const auto& k = assets_.keepsakes;
+    const auto v = whole_screen();
+    const auto pen_of = [](int colour) {
+        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    };
+    for (std::size_t i = 0; i < k.slots.size() && i < an.kept.size(); ++i) {
+        if (!an.kept[i])
+            continue;
+        const auto& s = k.slots[i];
+        const int w = s.area.x1 - s.area.x0 + 1, h = s.area.y1 - s.area.y0 + 1;
+        r.fill_rect(v, pen_of(k.frame), {s.area.x0, s.area.y0, w, h});
+        r.fill_rect(v, pen_of(k.fill), {s.area.x0 + 2, s.area.y0 + 2, w - 4, h - 4});
+        // The picture: the record's own, or the room's drawing of the glyph, in the left square.
+        const int side = h - 8, gx = s.area.x0 + 4, gy = s.area.y0 + 4;
+        if (s.picture >= 0)
+            sprite_a(r, s.picture, gx, gy);
+        else
+            draw_glyph(r, s.glyph, gx, gy, side, k.glyph);
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(k.text);
+        const int text_h = assets_.font.units(assets_.font.rows());
+        r.draw_text(v, assets_.font, style, gx + side + 10, s.area.y0 + (h - text_h) / 2, s.name);
+    }
+}
+
+void engine_room::draw_glyph(render::renderer& r, const std::string& glyph, int x, int y, int side,
+                             int colour) const {
+    const auto v = whole_screen();
+    const render::pen pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    const auto box = [&](int bx, int by, int bw, int bh) {
+        r.fill_rect(v, pen,
+                    {x + bx * side / 32, y + by * side / 32, std::max(1, bw * side / 32),
+                     std::max(1, bh * side / 32)});
+    };
+    if (glyph == "chart") {
+        // A sheet with a grid of lines and a course across it.
+        for (int i = 0; i <= 4; ++i) {
+            box(2 + i * 7, 2, 1, 28);
+            box(2, 2 + i * 7, 28, 1);
+        }
+        for (int i = 0; i < 4; ++i)
+            box(4 + i * 6, 24 - i * 5, 5, 3);
+    } else if (glyph == "weld") {
+        // A bar with the beads of a seam down its middle.
+        box(2, 10, 28, 12);
+        for (int i = 0; i < 5; ++i)
+            r.fill_rect(v, {0, render::color_op::replace},
+                        {x + (4 + i * 5) * side / 32, y + 14 * side / 32,
+                         std::max(1, 3 * side / 32), std::max(1, 4 * side / 32)});
+    } else if (glyph == "line") {
+        // A line that runs out in steps, like a wake.
+        for (int i = 0; i < 7; ++i)
+            box(2 + i * 4, 4 + (i % 2 == 0 ? 0 : 3) + i * 3, 6, 3);
+    } else {
+        box(4, 4, 24, 24);
+    }
+}
+
 void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const target& here,
-                           int pointer_x, int pointer_y) const {
+                           int pointer_x, int pointer_y, int width) const {
     const auto& tip = assets_.tip;
     const auto write = [&](int line, const std::string& text, int colour) {
         render::text_style style;
@@ -329,10 +402,14 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const tar
         }
         write(0, bay.empty() ? what : (what.empty() ? bay : bay + tip.joiner + what),
               tip.name_colour);
+    } else if (here.what == target::kind::keepsake) {
+        const auto& s = assets_.keepsakes.slots[static_cast<std::size_t>(here.column)];
+        write(0, s.name, tip.name_colour);
+        about = s.about;
     } else {
         return;
     }
-    const auto lines = wrap(r, about, tip.width);
+    const auto lines = wrap(r, about, width);
     for (int i = 0; i < tip.lines && i < static_cast<int>(lines.size()); ++i)
         write(i + 1, lines[static_cast<std::size_t>(i)], tip.colour);
 }
@@ -358,6 +435,9 @@ engine_room::target engine_room::at(int x, int y) const {
         if (area && inside(*area, x, y))
             return {target::kind::spares, 0, 0, c};
     }
+    for (int k = 0; k < static_cast<int>(assets_.keepsakes.slots.size()); ++k)
+        if (inside(assets_.keepsakes.slots[static_cast<std::size_t>(k)].area, x, y))
+            return {target::kind::keepsake, 0, 0, k};
     return {};
 }
 
@@ -539,6 +619,11 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
 }
 
 void engine_room_screen::draw(ui::screen_context& ctx) {
+    const auto& slots = room_->data().keepsakes.slots;
+    animation_.kept.assign(slots.size(), false);
+    if (held_)
+        for (std::size_t i = 0; i < slots.size(); ++i)
+            animation_.kept[i] = held_(slots[i].item);
     ctx.renderer.set_palette(0, room_->palette().colors);
     if (ship_)
         room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);

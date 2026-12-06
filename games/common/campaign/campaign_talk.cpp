@@ -723,6 +723,15 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
     auto room =
         std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship, on_leave);
+    // (What the record shows as kept is what the hold holds of those items.)
+    if (!ship_part().engine_room->data().keepsakes.slots.empty())
+        room->set_keepsakes([this](const std::string& id) {
+            const int item = data().items ? data().items->find(id) : -1;
+            if (item < 0)
+                return false;
+            auto seen = view();
+            return seen.cargo().count(item) >= 1;
+        });
     // (A game saved in the room has the ship as the room has it now, as leaving it would leave it.)
     if (data().saving.declared)
         room->set_file_dialog(page_file_keys([on_leave = std::move(on_leave)] {

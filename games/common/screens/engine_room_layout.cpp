@@ -21,7 +21,7 @@ using layout = engine_room_layout;
 
 /// How far outside its space a place may be, and the most pictures a sheet may be cut into.
 constexpr int lowest = -4096, highest = 8191, most_pictures = 1024, most_frames = 256,
-              most_lists = 64, most_places = 256;
+              most_lists = 64, most_places = 256, most_keepsakes = 16;
 
 /// Reads the record's parts, remembering the first thing that is wrong.
 class reader {
@@ -119,7 +119,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      "backdrop_at", "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
                      "lists",       "board",         "flash_pictures", "lights",    "columns",
                      "picks",       "pick_order",    "zones",          "zone_name", "listing",
-                     "key_step",    "pointer_start", "rows",           "tip"},
+                     "key_step",    "pointer_start", "rows",           "tip",       "keepsakes"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -419,6 +419,42 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*tip, "colour", 0, 255, t.colour, "tip", true) ||
             !r.words(*tip, "joiner", t.joiner, "tip") || !r.words(*tip, "empty", t.empty, "tip") ||
             !r.words(*tip, "empty_about", t.empty_about, "tip"))
+            return failed();
+    }
+    // The keepsakes: what the ship holds that is no part, shown while it is held.
+    if (const auto kept = in.find("keepsakes"); kept != in.end()) {
+        auto& k = out.keepsakes;
+        if (!r.keys(*kept, {"frame", "fill", "glyph", "text", "slots"}, "keepsakes") ||
+            !r.number(*kept, "frame", 0, 255, k.frame, "keepsakes", true) ||
+            !r.number(*kept, "fill", 0, 255, k.fill, "keepsakes", true) ||
+            !r.number(*kept, "glyph", 0, 255, k.glyph, "keepsakes", true) ||
+            !r.number(*kept, "text", 0, 255, k.text, "keepsakes", true) ||
+            !rd.list(*kept, "slots", most_keepsakes, "keepsakes", true,
+                     [&](const json& s, const std::string& at) {
+                         layout::keepsake made;
+                         if (!r.keys(s, {"item", "area", "picture", "glyph", "name", "about"},
+                                     at) ||
+                             !r.words(s, "item", made.item, at, true, true) ||
+                             !rd.box(s, "area", made.area, at) ||
+                             !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
+                             !r.words(s, "glyph", made.glyph, at) ||
+                             !r.words(s, "name", made.name, at, true) ||
+                             !r.words(s, "about", made.about, at))
+                             return false;
+                         if (!s.contains("picture"))
+                             made.picture = -1;
+                         if (made.picture >= 0 && !picture_of(made.picture, a_count))
+                             return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
+                         if (!made.glyph.empty() && made.glyph != "plain" &&
+                             made.glyph != "chart" && made.glyph != "weld" && made.glyph != "line")
+                             return r.fail(
+                                 at, "'glyph' must be \"plain\", \"chart\", \"weld\" or \"line\"");
+                         for (const auto& other : k.slots)
+                             if (other.item == made.item)
+                                 return r.fail(at, "an item is shown once");
+                         k.slots.push_back(std::move(made));
+                         return true;
+                     }))
             return failed();
     }
     // The pointer.

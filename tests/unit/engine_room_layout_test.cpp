@@ -771,6 +771,24 @@ nlohmann::json to_json(const layout& l) {
                       {"lines", l.tip.lines},   {"name_colour", l.tip.name_colour},
                       {"colour", l.tip.colour}, {"joiner", l.tip.joiner},
                       {"empty", l.tip.empty},   {"empty_about", l.tip.empty_about}};
+    if (!l.keepsakes.slots.empty()) {
+        json slots = json::array();
+        for (const auto& k : l.keepsakes.slots) {
+            json slot{{"item", k.item},
+                      {"area", box_json(k.area)},
+                      {"glyph", k.glyph},
+                      {"name", k.name},
+                      {"about", k.about}};
+            if (k.picture >= 0)
+                slot["picture"] = k.picture;
+            slots.push_back(slot);
+        }
+        out["keepsakes"] = {{"frame", l.keepsakes.frame},
+                            {"fill", l.keepsakes.fill},
+                            {"glyph", l.keepsakes.glyph},
+                            {"text", l.keepsakes.text},
+                            {"slots", slots}};
+    }
     out["key_step"] = l.key_step;
     out["pointer_start"] = point_json(l.pointer_start);
     return out;
@@ -785,6 +803,92 @@ TEST(engine_room_layout, the_reader_reads_back_every_part_of_a_record) {
         ASSERT_TRUE(read) << read.error().message;
         EXPECT_TRUE(*read == l);
     }
+}
+
+TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) {
+    auto with = plain_layout();
+    with.keepsakes.frame = 3, with.keepsakes.fill = 4, with.keepsakes.glyph = 5,
+    with.keepsakes.text = 6;
+    with.keepsakes.slots.push_back({"token", {10, 10, 60, 30}, -1, "chart", "A token", "Words."});
+    with.keepsakes.slots.push_back({"seal", {10, 40, 60, 60}, 0, "", "A seal", ""});
+    const auto read = sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == with);
+    // A record with none has none (the originals' rooms are the records they were).
+    const auto none = sc::read_engine_room_layout(to_json(plain_layout()).dump(), "x.json");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->keepsakes.slots.empty());
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["glyph"] = "star"; },
+         "'glyph' must be"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][1]["item"] = "token"; },
+         "an item is shown once"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][1]["picture"] = 99; },
+         "'picture' must be one of the pictures of 'cuts_a'"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["area"] = {9, 9, 1, 1}; },
+         "'area' must not end before it starts"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["size"] = 1; },
+         "there is nothing called 'size'"},
+        {[](nlohmann::json& j) { j["keepsakes"].erase("frame"); }, "'frame'"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["item"] = "a b"; },
+         "'item' must be a plain name"},
+    };
+    for (const auto& c : cases) {
+        auto j = to_json(with);
+        c.change(j);
+        const auto bad = sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json");
+        ASSERT_FALSE(bad) << c.said;
+        EXPECT_NE(bad.error().message.find(c.said), std::string::npos) << bad.error().message;
+    }
+}
+
+TEST(engine_room_layout, a_keepsake_is_drawn_and_told_of_only_while_it_is_held_and_is_not_picked) {
+    auto l = plain_layout();
+    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing."};
+    l.keepsakes.frame = 3, l.keepsakes.fill = 4, l.keepsakes.glyph = 5, l.keepsakes.text = 6;
+    l.keepsakes.slots.push_back({"token", {250, 20, 300, 40}, -1, "chart", "A token", "Words."});
+    l.keepsakes.slots.push_back({"seal", {250, 50, 300, 70}, 0, "", "A seal", "Wax."});
+    const sc::engine_room room(loaded(l));
+    auto ship = ship_in(0);
+    const auto words_with = [&](std::vector<bool> kept, layout::point at) {
+        auto an = room.start();
+        an.kept = std::move(kept);
+        recording_renderer r;
+        room.draw(r, ship, an, at.x, at.y);
+        std::vector<std::string> words;
+        for (const auto& d : r.seen)
+            if (d.what == 't')
+                words.push_back(d.text);
+        return words;
+    };
+    const layout::point away{l.space.width - 1, l.space.height - 1};
+    // Nothing held: nothing of them is drawn, and pointing at where they would be tells of nothing.
+    EXPECT_TRUE(words_with({false, false}, away).empty());
+    EXPECT_TRUE(words_with({}, {260, 25}).empty());
+    EXPECT_TRUE(words_with({false, false}, {260, 25}).empty());
+    // One held: its name is drawn, and the other's is not.
+    EXPECT_EQ(words_with({true, false}, away), std::vector<std::string>{"A token"});
+    EXPECT_EQ(words_with({false, true}, away), std::vector<std::string>{"A seal"});
+    // Pointed at, a held one is named and told of in the tip.
+    const auto told = words_with({true, true}, {260, 25});
+    EXPECT_NE(std::ranges::find(told, "A token"), told.end());
+    EXPECT_NE(std::ranges::find(told, "Words."), told.end());
+    EXPECT_EQ(std::ranges::find(told, "Wax."), told.end());
+    // A click on one changes nothing and makes no sound.
+    auto an = room.start();
+    sc::engine_room::sources from{};
+    auto before = ship_in(0);
+    auto after = ship_in(0);
+    EXPECT_TRUE(room.click(after, an, from, 260, 25).empty());
+    EXPECT_EQ(room.at(260, 25).what, sc::engine_room::target::kind::keepsake);
+    EXPECT_EQ(before.spares, after.spares);
+    // A room with none draws what it always drew.
+    auto bare = plain_layout();
+    EXPECT_EQ(sc::engine_room(loaded(bare)).at(260, 25).what, sc::engine_room::target::kind::none);
 }
 
 TEST(engine_room_layout, the_reader_refuses_what_it_does_not_know_naming_the_file_and_the_place) {
@@ -960,6 +1064,7 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     auto with_tip = plain_layout();
     with_tip.tip = {true, 1, 2, 3, 4, 5, 6, 7, " - ", "a", "b"};
     with_tip.columns[0].about = "words";
+    with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
     for (const auto& [key, value] : record.items())
@@ -978,6 +1083,9 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("picks").at("items").at("items").at("properties"), record.at("picks")[1][0],
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
+    has_all(top.at("keepsakes").at("properties"), record.at("keepsakes"), "keepsakes");
+    has_all(top.at("keepsakes").at("properties").at("slots").at("items").at("properties"),
+            record.at("keepsakes").at("slots")[0], "keepsake");
     for (const char* key :
          {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing", "tip"})
         has_all(top.at(key).at("properties"), record.at(key), key);

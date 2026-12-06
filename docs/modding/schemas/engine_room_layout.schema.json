@@ -226,6 +226,35 @@
         "empty_about": {"type": "string", "maxLength": 1000}
       }
     },
+    "keepsakes": {
+      "description": "Items the ship holds that are no part of it (loans, tokens), each shown in its box while the hold has one, so that the player sees it is aboard. Display only: the room never fits, sells or drops one. Pointing at a shown one names it and tells its 'about' in the tip. A record without 'keepsakes' draws none. 'frame', 'fill', 'glyph' and 'text' are palette entries.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame", "fill", "glyph", "text", "slots"],
+      "properties": {
+        "frame": {"$ref": "#/$defs/colour"},
+        "fill": {"$ref": "#/$defs/colour"},
+        "glyph": {"$ref": "#/$defs/colour"},
+        "text": {"$ref": "#/$defs/colour"},
+        "slots": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item", "area", "name"],
+            "properties": {
+              "item": {"description": "The item's id in the game's items; each item once.", "$ref": "#/$defs/name"},
+              "area": {"description": "The box it is drawn in and pointed at.", "$ref": "#/$defs/box"},
+              "picture": {"description": "A picture of 'cuts_a' drawn in the box's left square in place of the room's own glyph (default none).", "type": "integer", "minimum": -1, "maximum": 1023},
+              "glyph": {"description": "The room's own small drawing, used while there is no 'picture' (default plain).", "enum": ["", "plain", "chart", "weld", "line"]},
+              "name": {"type": "string", "maxLength": 1000},
+              "about": {"description": "Written under its name in the tip while it is pointed at; the tip keeps to the left of the boxes shown.", "type": "string", "maxLength": 1000}
+            }
+          }
+        }
+      }
+    },
     "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},
     "pointer_start": {"description": "Where the pointer is when the room opens, inside the space (default its middle).", "$ref": "#/$defs/point"}
   },
