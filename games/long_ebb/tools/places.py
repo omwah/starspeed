@@ -168,6 +168,12 @@ CRAFTS = {
         "radar": (360, 352, 240, 180), "name": (360, 334, 240, 16),
         "gauges": (40, 352, 256, 160), "gauges_max_y": 512, "piece": (56, 140), "rise": 140, "base": 506,
         "columns": (48, 126, 204), "cuts": ((372, 360), (438, 360), (504, 360)),
+        # The canopy (craft_art.py): the bow's lower edge is at y = bow[0] + bow[1] * u * u and the glare
+        # shield's top at sill[0] - sill[1] * u * u (u from -1 at the left to 1 at the right), the rails' inner
+        # edge at x = rail[0] + rail[1] * y / view_h from each side, the opening's corners rounded by `round`;
+        # each strut a tube `strut[2]` wide from strut[0] up to strut[1] (and its mirror at the right), close
+        # beside the rail.
+        "bow": (9, 8), "sill": (324, 2), "rail": (4, 2), "round": 14, "strut": ((20, 324), (50, 6), 8),
         "panel": "craft_hornet", "frame": "craft_hornet_frame",
     },
     # The kamikaze craft: a shell with a slit to see through, and two readings, the speed and the hull's integrity;

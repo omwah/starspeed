@@ -350,70 +350,78 @@ HORNET_LINE = blend(rgb("mark", 0), rgb("paint", 11), 0.45)
 
 
 def hornet_frame():
-    """The canopy: an arched bow, side rails and two slanted struts in worn blue paint with a bright strip
-    and a seal round the glass, a short spine with a mirror and a small lamp, the release handles on the
-    rails, and along the bottom of the view a padded glare shield with the sight's box; the rest is clear."""
+    """The canopy: a thin arched bow, slim side rails and two slim tube struts close beside the rails, in worn
+    blue paint with a bright strip and a seal round the glass, a short spine with a mirror and a small lamp, the
+    release handles on the rails, and along the bottom of the view a low padded glare shield with the sight's box;
+    the rest, nearly all the view, is clear."""
     spec = places.CRAFTS["hornet"]
     view_h = spec["view_h"]
+    bow, sill_y, rail = spec["bow"], spec["sill"], spec["rail"]
     p = Paint(HORNET_METAL, 2101)
     view = YY < view_h
     u = (XX - 479.5) / 480.0
-    ytop = 20 + 24 * u * u
-    ysill = 303 - 10 * u * u
-    xside = 15 + 6 * YY / float(view_h)
+    ytop = bow[0] + bow[1] * u * u
+    ysill = sill_y[0] - sill_y[1] * u * u
+    xside = rail[0] + rail[1] * YY / float(view_h)
     opening = (YY > ytop) & (YY < ysill) & (XX > xside) & (XX < W - 1 - xside)
-    opening = about(inside(opening, 34), 34)  # (its corners rounded)
+    opening = about(inside(opening, spec["round"]), spec["round"])  # (its corners rounded)
     shell = ~opening & view
-    sill = shell & (YY >= 262)
-    p.raise_shape(shell & ~sill, 6.0, 7.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.25)
-    p.raise_shape(sill, 8.0, 10.0, col=rgb("grey", 3), spec=0.14, gloss=6.0)
-    # the struts, tubes from the shield up to the bow
+    sill = shell & (YY >= sill_y[0] - sill_y[1] - 4)
+    p.raise_shape(shell & ~sill, 6.0, 5.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.25)
+    p.raise_shape(sill, 7.0, 6.0, col=rgb("grey", 3), spec=0.14, gloss=6.0)
+    # round the glass: a bright strip that holds it
+    edge = ndimage.distance_transform_edt(p.solid)
+    p.colour(p.solid & ~sill & (edge > 1.2) & (edge <= 3.2), rgb("steel", 11), spec=0.7, gloss=26.0)
+    # the struts, slim painted tubes from the shield up to the bow, close beside the rails
+    (sx0, sy0), (sx1, sy1), sw = spec["strut"]
     for side in (1, -1):
         def mx(x):
             return x if side == 1 else W - 1 - x
-        strut = m_line([(mx(104), 318), (mx(236), 16)], 22) & view & ~sill
-        p.raise_shape(strut, 6.0, 11.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.3, shadow=0.45, reach=6.0)
-    # round the glass: a bright strip that holds it, and its seal
+        strut = m_line([(mx(sx0), sy0), (mx(sx1), sy1)], sw) & view & ~sill
+        p.raise_shape(strut & ~p.solid, 5.0, sw / 2.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.3,
+               shadow=0.45, reach=5.0)
+    # and the seal round the glass
     edge = ndimage.distance_transform_edt(p.solid)
-    p.colour(p.solid & ~sill & (edge > 1.5) & (edge <= 4.5), rgb("steel", 11), spec=0.7, gloss=26.0)
-    p.colour(p.solid & (edge <= 1.5), rgb("grey", 1), spec=0.05, soft=0.3)
+    p.colour(p.solid & (edge <= 1.2), rgb("grey", 1), spec=0.05, soft=0.3)
     # the shield's stitching
-    p.colour(sill & (edge > 5) & (edge <= 6.2) & (XX % 9 < 5) & (YY < 322), rgb("grey", 8), soft=0.3)
+    p.colour(sill & (YY == sill_y[0] + 3) & (XX % 9 < 5) & (edge > 2.5), rgb("grey", 8), soft=0.3)
     # the spine, its lamp, and the mirror under it
-    p.raise_shape(m_rect(471, 0, 18, 44), 3.0, 3.0, col=rgb("steel", 6), spec=0.4, shadow=0.4, reach=5.0)
-    housing = m_rect(436, 38, 88, 24, c=8)
+    p.raise_shape(m_rect(473, 0, 14, 28), 3.0, 3.0, col=rgb("steel", 6), spec=0.4, shadow=0.4, reach=5.0)
+    housing = m_rect(446, 24, 68, 18, c=6)
     p.raise_shape(housing, 5.0, 4.0, col=rgb("grey", 4), spec=0.5, gloss=20.0, shadow=0.5, reach=6.0)
-    glass = inside(housing, 3.5)
+    glass = inside(housing, 3.0)
     p.raise_shape(glass, -2.0, 2.0, col=rgb("grey", 0), spec=0.0)
-    seen = np.clip(0.55 - (YY - 42) / 30.0 + 0.25 * np.exp(-((XX + YY - 518) / 5.0) ** 2), 0, 1)
+    seen = np.clip(0.55 - (YY - 27) / 24.0 + 0.25 * np.exp(-((XX + YY - 518) / 5.0) ** 2), 0, 1)
     p.glow += (blend(rgb("steel", 3), rgb("ice", 9), seen[..., None])) * glass[..., None]
-    p.lamp(480, 13, 4, rgb("glow", 20), lit=1.0)
+    p.lamp(480, 6, 3, rgb("glow", 20), lit=1.0)
     # the sight's box on the shield: a lit lens on top, a knob each side, a lamp each side
-    box = m_poly([(446, view_h), (455, 289), (505, 289), (514, view_h)])
+    bt = sill_y[0] - 18
+    box = m_poly([(448, view_h), (456, bt), (504, bt), (512, view_h)])
     p.raise_shape(box, 5.0, 3.0, col=rgb("grey", 4), flat=True, spec=0.4, shadow=0.5, reach=6.0)
-    lens = m_rect(465, 283, 30, 9, c=2)
+    lens = m_rect(466, bt - 5, 28, 8, c=2)
     p.raise_shape(lens, 3.0, 2.5, col=rgb("signal", 3), spec=0.9, gloss=40.0)
     p.emit(inside(lens, 1.2), rgb("signal", 10), core=0.75, halo=0.3, reach=5.0)
-    p.rivets([(452, 314), (508, 314)], r=3.5, col=rgb("steel", 9), spec=0.7)
-    p.lamp(430, 318, 3, rgb("go", 4), lit=1.0)
-    p.lamp(530, 318, 3, rgb("stop", 4), lit=0.0)
+    p.rivets([(456, 322), (504, 322)], r=3.0, col=rgb("steel", 9), spec=0.7)
+    p.lamp(432, 325, 2.5, rgb("go", 4), lit=1.0)
+    p.lamp(528, 325, 2.5, rgb("stop", 4), lit=0.0)
     # the release handles on the rails
-    for x in (2, W - 15):
-        handle = m_rect(x, 148, 13, 46, c=3)
-        p.raise_shape(handle, 4.0, 3.0, col=rgb("grey", 1), shadow=0.5, reach=4.0)
+    for x in (1, W - 10):
+        handle = m_rect(x, 148, 9, 46, c=2)
+        p.raise_shape(handle, 4.0, 2.5, col=rgb("grey", 1), shadow=0.5, reach=4.0)
         hazard_paint(p, handle, 8, HORNET_METAL)
-    # rivets: along the bow, down the rails and up the struts
-    spots = [(x, 20 + 24 * ((x - 479.5) / 480.0) ** 2 - 10) for x in range(40, W - 20, 40) if abs(x - 480) > 30]
-    spots += [(x, y) for x in (7, W - 8) for y in list(range(66, 140, 34)) + list(range(206, 260, 34))]
-    for k in range(1, 8):
-        t = k / 8.0
-        x, y = 104 + (236 - 104) * t, 318 + (16 - 318) * t
-        if 40 < y < 250:
+    # rivets: along the bow where it is deep enough, down the rails and up the struts
+    spots = [(x, (bow[0] + bow[1] * ((x - 479.5) / 480.0) ** 2) / 2.0 - 1.5) for x in range(40, W - 20, 40)
+             if bow[0] + bow[1] * ((x - 479.5) / 480.0) ** 2 >= 13 and abs(x - 480) > 30]
+    spots += [(x, y) for x in (4, W - 5) for y in list(range(66, 140, 34)) + list(range(206, 300, 34))]
+    for k in range(1, 9):
+        t = k / 9.0
+        x, y = sx0 + (sx1 - sx0) * t, sy0 + (sy1 - sy0) * t
+        if 30 < y < 300:
             spots += [(x, y), (W - 1 - x, y)]
-    p.rivets(spots, r=2.2, col=rgb("steel", 10), spec=0.7)
+    p.rivets(spots, r=1.8, col=rgb("steel", 10), spec=0.7)
     p.weather(chips=1.25, grime=0.9)
     p.scratches(90, 2102, where=p.solid & ~sill)
-    a = on_palette(p.render(tint=1.06 - 0.16 * YY / float(view_h)), HORNET_RAMPS, [(430, 318, 8, "go")])
+    a = on_palette(p.render(tint=1.06 - 0.16 * YY / float(view_h)), HORNET_RAMPS, [(432, 325, 7, "go")])
     a[~(p.solid & view)] = 0
     return a
 

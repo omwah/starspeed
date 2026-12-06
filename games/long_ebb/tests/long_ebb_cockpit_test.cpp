@@ -5051,14 +5051,24 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
         for (int y = 0; y < view_h; ++y)
             for (int x = 0; x < 960; ++x)
                 solid += c->frame_at(x, y) != 0;
+        // (The canopy leaves more than a fifth more of the view than its first painting, which left
+        // 234,521 pixels.)
         if (c == &fighter)
-            EXPECT_LT(solid, view_h * 960 / 3) << "the canopy leaves most of the view";
+            EXPECT_GE(view_h * 960 - solid, 234521 * 6 / 5)
+                << "the canopy leaves nearly all the view";
         else
             EXPECT_GT(solid, view_h * 960 / 2) << "the shell covers most of the view";
         for (int y = view_h; y < 540; ++y)
             for (int x = 0; x < 960; ++x)
                 ASSERT_EQ(c->frame_at(x, y), 0) << "the frame is of the view alone";
     }
+    // The canopy's struts keep to its sides: under the mirror and over the glare shield, nothing of
+    // the frame is between the outer eighths of the view.
+    int across_middle = 0;
+    for (int y = 70; y < 300; ++y)
+        for (int x = 120; x < 840; ++x)
+            across_middle += fighter.frame_at(x, y) != 0;
+    EXPECT_EQ(across_middle, 0) << "no strut crosses the middle of the view";
     // The pieces the instruments are cut from lie where the game clears (the radar's field, the
     // room of the instruments), so that nothing of them shows.
     for (const auto* c : {&fighter, &shell}) {
