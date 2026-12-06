@@ -370,6 +370,17 @@ void combat_screen::tell_of_hostilities() {
 }
 
 void combat_screen::end_fight() {
+    // A game whose craft are items of the ship (the spares) takes back what is still flying as
+    // the cockpit gives way to another screen, so that a craft let go is home in the hold and not
+    // lost with the world it flew in. (The original games count their craft in the one store, and
+    // leave it as it is.)
+    if (std::any_of(assets_.launch_items.begin(), assets_.launch_items.end(),
+                    [](int item) { return item >= 0; })) {
+        std::array<int, combat::weapon_stats::types> back{};
+        sim_->take_back_unguided(&back);
+        for (int type = 0; type < combat::weapon_stats::types; ++type)
+            take_aboard(type, back[static_cast<std::size_t>(type)]);
+    }
     tell_of_hostilities();
     if (assets_.on_outcome && !settled_)
         assets_.on_outcome(ended_as());

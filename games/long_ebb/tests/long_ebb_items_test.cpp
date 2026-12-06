@@ -209,6 +209,94 @@ TEST(long_ebb_items, a_probe_spends_one_hail_buoy_and_needs_one) {
     EXPECT_EQ(probes_flying(*bare), 0) << "no probe is launched";
 }
 
+/// The cockpit on top, at Harbour in a new game.
+games::screens::combat_screen* cockpit_on_top(play& game) {
+    return dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+}
+
+/// A new game, with the cockpit at its first system (Harbour) in the chart's place.
+::testing::AssertionResult at_rest_in_a_system(play& game) {
+    if (!game.begin())
+        return ::testing::AssertionFailure() << "no new game";
+    // (A system no one holds, where nothing forbids a launch and a probe brings up a page.)
+    if (auto flown = game.fly_to(6); !flown)
+        return flown;
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    game.walk->run_ticks(30);
+    return game.at_rest() && cockpit_on_top(game) ? ::testing::AssertionSuccess()
+                                                  : ::testing::AssertionFailure()
+                                                        << "no cockpit at rest: "
+                                                        << game.walk->screen_name();
+}
+
+/// The craft of an item the player has: what the ship holds of it and what flies in the cockpit's
+/// world (flown or let go).
+int craft_of(play& game, const char* id) {
+    auto* const cockpit = cockpit_on_top(game);
+    return aboard(*cockpit, game, id) + static_cast<int>(cockpit->sim().unguided().size());
+}
+
+/// Launches the craft by its key and goes back to the ship's own view (the craft flies on).
+/// Returns how many the player had.
+int launch_and_leave(play& game, const char* id) {
+    const int before = craft_of(game, id);
+    game.walk->run_ticks(30);
+    press(*game.walk, (std::string("key:") + id[0]).c_str());
+    game.walk->run_ticks(8);
+    for (int i = 0; i < 8 && cockpit_on_top(game)->sim().viewpoint() != 0; ++i) {
+        press(*game.walk, "key:space");
+    }
+    return before;
+}
+
+TEST(long_ebb_items, a_craft_let_go_is_not_lost_when_the_probe_brings_up_the_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* const craft : {"hornet", "maul"}) {
+        SCOPED_TRACE(craft);
+        play game((std::string("starspeed_long_ebb_items_craft_lost_") + craft).c_str());
+        ASSERT_TRUE(at_rest_in_a_system(game));
+        const int before = launch_and_leave(game, craft);
+        ASSERT_GE(before, 1);
+        ASSERT_EQ(cockpit_on_top(game)->sim().viewpoint(), 0) << "the ship's own view";
+        ASSERT_EQ(cockpit_on_top(game)->sim().unguided().size(), 1u) << "the craft flies on";
+        ASSERT_TRUE(game.probe());
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(10);
+        ASSERT_EQ(game.walk->screen_name(), "cockpit");
+        EXPECT_EQ(craft_of(game, craft), before) << "the craft is flying or home, never lost";
+        EXPECT_EQ(game.held(craft), before) << "the hold has it again";
+    }
+}
+
+TEST(long_ebb_items, a_craft_let_go_is_still_flying_when_a_page_opens_over_the_cockpit_and_closes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* const page : {"key:n"}) {
+        SCOPED_TRACE(page);
+        play game("starspeed_long_ebb_items_craft_page");
+        ASSERT_TRUE(at_rest_in_a_system(game));
+        const int before = launch_and_leave(game, "hornet");
+        ASSERT_EQ(before, 1);
+        ASSERT_EQ(cockpit_on_top(game)->sim().unguided().size(), 1u);
+        ASSERT_TRUE(press(*game.walk, page));
+        game.walk->run_ticks(10);
+        ASSERT_NE(game.walk->screen_name(), "cockpit") << "a page opens";
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(10);
+        ASSERT_EQ(game.walk->screen_name(), "cockpit");
+        EXPECT_EQ(craft_of(game, "hornet"), 1) << "flying or home, never lost";
+    }
+}
+
+TEST(long_ebb_items, a_craft_let_go_is_home_in_the_hold_when_the_tug_sets_out_on_a_journey) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_craft_drive");
+    ASSERT_TRUE(at_rest_in_a_system(game));
+    ASSERT_EQ(launch_and_leave(game, "hornet"), 1);
+    ASSERT_TRUE(game.fly_to(1));
+    EXPECT_EQ(game.held("hornet"), 1) << "the craft is home, not lost with the cockpit it flew in";
+}
+
 TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_berth_chit) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_plating");
