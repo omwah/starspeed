@@ -152,7 +152,7 @@ class Paint:
         if gloss is not None:
             self.gloss = self.gloss * (1 - s) + gloss * s
 
-    def lift(self, m, height, bevel=2.0, col=None, flat=False, shadow=0.0, reach=7.0, **surface):
+    def raise_shape(self, m, height, bevel=2.0, col=None, flat=False, shadow=0.0, reach=7.0, **surface):
         """Raises a mask's pixels by `height` (sinks them, if it is less than nothing) with an edge `bevel`
         wide, round or (flat) cut straight; `col` and the rest give it a surface; `shadow` is how dark the
         shadow is that it casts down and to the right, `reach` how far."""
@@ -173,14 +173,14 @@ class Paint:
     def rivets(self, spots, r=2.5, col=None, height=None, **surface):
         """Domed heads at spots (x, y), with the small shadow each casts."""
         m = m_discs([(x, y, r) for x, y in spots])
-        self.lift(m, height if height is not None else r * 0.9, r, col=col, shadow=0.45, reach=3.0, **surface)
+        self.raise_shape(m, height if height is not None else r * 0.9, r, col=col, shadow=0.45, reach=3.0, **surface)
 
     def bolts(self, spots, r=7.0, col=None, rust=0.8):
         """Heavy six-sided bolts on washers, a run of rust below each."""
         col = rgb("grey", 7) if col is None else col
-        self.lift(m_discs([(x, y, r + 3) for x, y in spots]), 1.6, 1.5, col=blend(col, (0, 0, 0), 0.35), flat=True,
+        self.raise_shape(m_discs([(x, y, r + 3) for x, y in spots]), 1.6, 1.5, col=blend(col, (0, 0, 0), 0.35), flat=True,
                   shadow=0.5, reach=5.0, spec=0.3)
-        self.lift(m_hexes(spots, r), 4.0, 2.2, col=col, flat=True, spec=0.55, gloss=22.0)
+        self.raise_shape(m_hexes(spots, r), 4.0, 2.2, col=col, flat=True, spec=0.55, gloss=22.0)
         for x, y in spots:
             if rust:
                 self.run(x, y + r + 2, 26 + 30 * float(mixed(int(x), int(y), 5)),
@@ -203,8 +203,8 @@ class Paint:
     def lamp(self, x, y, r, col, lit=1.0, ring=None, spill=1.0):
         """A round lamp in a ring: a dome of dark glass, and its light if it is lit (`lit` 0 to 1)."""
         ring = rgb("grey", 6) if ring is None else ring
-        self.lift(m_discs([(x, y, r + 2)]), 1.6, 1.4, col=ring, shadow=0.4, reach=3.0, spec=0.5, gloss=20.0)
-        self.lift(m_discs([(x, y, r)]), r * 0.7, r, col=blend(col, (0, 0, 0), 0.72), spec=0.9, gloss=48.0)
+        self.raise_shape(m_discs([(x, y, r + 2)]), 1.6, 1.4, col=ring, shadow=0.4, reach=3.0, spec=0.5, gloss=20.0)
+        self.raise_shape(m_discs([(x, y, r)]), r * 0.7, r, col=blend(col, (0, 0, 0), 0.72), spec=0.9, gloss=48.0)
         if lit:
             d2 = (XX - x) ** 2 + (YY - y) ** 2
             self.glow += np.asarray(col) * (lit * 0.95 * np.exp(-d2 / (2 * (0.72 * r) ** 2)) +
@@ -221,7 +221,7 @@ class Paint:
                 j = len(spots)
                 spots.append((x + 1.2 * (float(mixed(j, seed, 1)) - 0.5), y + 1.2 * (float(mixed(j, seed, 2)) - 0.5),
                               r * (0.8 + 0.45 * float(mixed(j, seed, 3)))))
-        self.lift(m_discs(spots), 2.2, 2.0, col=rgb("grey", 6) if col is None else col, spec=0.45, gloss=10.0,
+        self.raise_shape(m_discs(spots), 2.2, 2.0, col=rgb("grey", 6) if col is None else col, spec=0.45, gloss=10.0,
                   shadow=0.35, reach=3.0)
 
     def scratches(self, count, seed, where=None, long=60.0):
@@ -365,14 +365,14 @@ def hornet_frame():
     opening = about(inside(opening, 34), 34)  # (its corners rounded)
     shell = ~opening & view
     sill = shell & (YY >= 262)
-    p.lift(shell & ~sill, 6.0, 7.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.25)
-    p.lift(sill, 8.0, 10.0, col=rgb("grey", 3), spec=0.14, gloss=6.0)
+    p.raise_shape(shell & ~sill, 6.0, 7.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.25)
+    p.raise_shape(sill, 8.0, 10.0, col=rgb("grey", 3), spec=0.14, gloss=6.0)
     # the struts, tubes from the shield up to the bow
     for side in (1, -1):
         def mx(x):
             return x if side == 1 else W - 1 - x
         strut = m_line([(mx(104), 318), (mx(236), 16)], 22) & view & ~sill
-        p.lift(strut, 6.0, 11.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.3, shadow=0.45, reach=6.0)
+        p.raise_shape(strut, 6.0, 11.0, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.3, shadow=0.45, reach=6.0)
     # round the glass: a bright strip that holds it, and its seal
     edge = ndimage.distance_transform_edt(p.solid)
     p.colour(p.solid & ~sill & (edge > 1.5) & (edge <= 4.5), rgb("steel", 11), spec=0.7, gloss=26.0)
@@ -380,19 +380,19 @@ def hornet_frame():
     # the shield's stitching
     p.colour(sill & (edge > 5) & (edge <= 6.2) & (XX % 9 < 5) & (YY < 322), rgb("grey", 8), soft=0.3)
     # the spine, its lamp, and the mirror under it
-    p.lift(m_rect(471, 0, 18, 44), 3.0, 3.0, col=rgb("steel", 6), spec=0.4, shadow=0.4, reach=5.0)
+    p.raise_shape(m_rect(471, 0, 18, 44), 3.0, 3.0, col=rgb("steel", 6), spec=0.4, shadow=0.4, reach=5.0)
     housing = m_rect(436, 38, 88, 24, c=8)
-    p.lift(housing, 5.0, 4.0, col=rgb("grey", 4), spec=0.5, gloss=20.0, shadow=0.5, reach=6.0)
+    p.raise_shape(housing, 5.0, 4.0, col=rgb("grey", 4), spec=0.5, gloss=20.0, shadow=0.5, reach=6.0)
     glass = inside(housing, 3.5)
-    p.lift(glass, -2.0, 2.0, col=rgb("grey", 0), spec=0.0)
+    p.raise_shape(glass, -2.0, 2.0, col=rgb("grey", 0), spec=0.0)
     seen = np.clip(0.55 - (YY - 42) / 30.0 + 0.25 * np.exp(-((XX + YY - 518) / 5.0) ** 2), 0, 1)
     p.glow += (blend(rgb("steel", 3), rgb("ice", 9), seen[..., None])) * glass[..., None]
     p.lamp(480, 13, 4, rgb("glow", 20), lit=1.0)
     # the sight's box on the shield: a lit lens on top, a knob each side, a lamp each side
     box = m_poly([(446, view_h), (455, 289), (505, 289), (514, view_h)])
-    p.lift(box, 5.0, 3.0, col=rgb("grey", 4), flat=True, spec=0.4, shadow=0.5, reach=6.0)
+    p.raise_shape(box, 5.0, 3.0, col=rgb("grey", 4), flat=True, spec=0.4, shadow=0.5, reach=6.0)
     lens = m_rect(465, 283, 30, 9, c=2)
-    p.lift(lens, 3.0, 2.5, col=rgb("signal", 3), spec=0.9, gloss=40.0)
+    p.raise_shape(lens, 3.0, 2.5, col=rgb("signal", 3), spec=0.9, gloss=40.0)
     p.emit(inside(lens, 1.2), rgb("signal", 10), core=0.75, halo=0.3, reach=5.0)
     p.rivets([(452, 314), (508, 314)], r=3.5, col=rgb("steel", 9), spec=0.7)
     p.lamp(430, 318, 3, rgb("go", 4), lit=1.0)
@@ -400,7 +400,7 @@ def hornet_frame():
     # the release handles on the rails
     for x in (2, W - 15):
         handle = m_rect(x, 148, 13, 46, c=3)
-        p.lift(handle, 4.0, 3.0, col=rgb("grey", 1), shadow=0.5, reach=4.0)
+        p.raise_shape(handle, 4.0, 3.0, col=rgb("grey", 1), shadow=0.5, reach=4.0)
         hazard_paint(p, handle, 8, HORNET_METAL)
     # rivets: along the bow, down the rails and up the struts
     spots = [(x, 20 + 24 * ((x - 479.5) / 480.0) ** 2 - 10) for x in range(40, W - 20, 40) if abs(x - 480) > 30]
@@ -434,19 +434,19 @@ def hornet_panel():
     below = YY >= top
     # the coaming: a padded roll either side of the hood, stitched
     for x0, x1 in ((0, rx - 20), (rx + rw + 20, W)):
-        p.lift(m_rect(x0, top, x1 - x0, 11), 5.0, 5.5, col=rgb("grey", 2), spec=0.08, gloss=6.0, shadow=0.6, reach=9.0)
+        p.raise_shape(m_rect(x0, top, x1 - x0, 11), 5.0, 5.5, col=rgb("grey", 2), spec=0.08, gloss=6.0, shadow=0.6, reach=9.0)
     p.colour((YY == top + 7) & (XX % 10 < 5) & ((XX < rx - 24) | (XX > rx + rw + 24)), rgb("grey", 9), soft=0.3)
     # looms in the gaps between the hood and the plates
     for x in (rx - 32, rx + rw + 31):
-        p.lift(m_line([(x, top + 12), (x, H + 4)], 6), 3.0, 3.0, col=rgb("grey", 2), spec=0.1, shadow=0.5, reach=4.0)
-        p.lift(m_line([(x + 6, top + 12), (x + 6, H + 4)], 3), 2.0, 1.5, col=rgb("signal", 5), spec=0.2)
+        p.raise_shape(m_line([(x, top + 12), (x, H + 4)], 6), 3.0, 3.0, col=rgb("grey", 2), spec=0.1, shadow=0.5, reach=4.0)
+        p.raise_shape(m_line([(x + 6, top + 12), (x + 6, H + 4)], 3), 2.0, 1.5, col=rgb("signal", 5), spec=0.2)
         for y in (top + 44, top + 112, top + 180):
-            p.lift(m_rect(x - 6, y, 18, 5), 3.5, 1.5, col=rgb("steel", 8), spec=0.6, shadow=0.4, reach=3.0)
+            p.raise_shape(m_rect(x - 6, y, 18, 5), 3.5, 1.5, col=rgb("steel", 8), spec=0.6, shadow=0.4, reach=3.0)
     # the two painted plates, a yellow line round each
     plates = []
     for x in (gx - 28, W - (gx - 28) - (gw + 48)):
         m = m_rect(x, top + 14, gw + 48, H - top - 14 + 12, c=12) & below
-        p.lift(m, 3.0, 2.5, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.2, shadow=0.55, reach=8.0)
+        p.raise_shape(m, 3.0, 2.5, col=HORNET_BLUE, paint=1.0, bare=HORNET_METAL, spec=0.2, shadow=0.55, reach=8.0)
         whole = m_rect(x, top + 14, gw + 48, H - top - 14 + 12, c=12)
         p.colour(inside(whole, 4.5) & ~inside(whole, 6.5) & (YY < H - 2), HORNET_LINE, paint=1.0, bare=HORNET_METAL,
                  soft=0.4)
@@ -455,8 +455,8 @@ def hornet_panel():
     # the instruments: a bright ring round their well, a scale at its left, a lamp and a tag under each column
     ring = m_rect(gx - 7, gy - 7, gw + 14, gh + 14, c=4)
     well = m_rect(gx - 2, gy - 2, gw + 4, gh + 4)
-    p.lift(ring & ~well, 2.6, 2.0, col=HORNET_METAL, spec=0.65, gloss=24.0, shadow=0.45, reach=4.0)
-    p.lift(well, -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(ring & ~well, 2.6, 2.0, col=HORNET_METAL, spec=0.65, gloss=24.0, shadow=0.45, reach=4.0)
+    p.raise_shape(well, -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
     for k in range(11):
         n = 8 if k % 5 == 0 else 4
         p.colour(m_rect(gx - 11 - n, spec["base"] - 14 * k - 1, n, 2), rgb("ice", 13), paint=1.0, bare=HORNET_METAL,
@@ -465,14 +465,14 @@ def hornet_panel():
         cx = x + pw // 2
         p.lamp(cx - 8, gy + gh + 14, 3.5, rgb(name, 9 if name == "signal" else 4), lit=1.0, ring=HORNET_METAL)
         tag = m_rect(cx + 1, gy + gh + 10, 20, 8)
-        p.lift(tag, -1.5, 1.5, col=rgb("grey", 1), flat=True, spec=0.05)
+        p.raise_shape(tag, -1.5, 1.5, col=rgb("grey", 1), flat=True, spec=0.05)
         p.colour(m_rect(cx + 4, gy + gh + 13, 9, 2) | m_rect(cx + 15, gy + gh + 13, 3, 2), rgb("ice", 11), soft=0.3)
     # the hood over the radar, with the name's strip above it
     hood = m_poly([(rx - 20, H + 8), (rx - 20, top + 10), (rx - 10, top), (rx + rw + 9, top), (rx + rw + 19, top + 10),
                    (rx + rw + 19, H + 8)]) & below
-    p.lift(hood, 5.0, 3.0, col=blend(rgb("grey", 5), rgb("steel", 6), 0.5), flat=True, spec=0.35, shadow=0.6,
+    p.raise_shape(hood, 5.0, 3.0, col=blend(rgb("grey", 5), rgb("steel", 6), 0.5), flat=True, spec=0.35, shadow=0.6,
            reach=10.0)
-    p.lift(m_rect(rx - 4, ny - 2, rw + 8, ry + rh + 4 - (ny - 2)), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(m_rect(rx - 4, ny - 2, rw + 8, ry + rh + 4 - (ny - 2)), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
     p.colour(m_rect(rx - 4, ny + nh, rw + 8, 2), rgb("steel", 7), soft=0.3)
     line = m_rect(rx - 2, ry - 2, rw + 4, rh + 4) & ~m_rect(rx - 1, ry - 1, rw + 2, rh + 2)
     p.emit(line, rgb("signal", 9), core=0.0, halo=0.3, reach=2.5)
@@ -480,31 +480,31 @@ def hornet_panel():
              col=rgb("steel", 10), spec=0.7)
     # the right plate. Vents:
     x0 = plates[1]
-    p.lift(m_rect(x0 + 16, top + 30, 146, 62, c=3), -4.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(m_rect(x0 + 16, top + 30, 146, 62, c=3), -4.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
     for k in range(6):
-        p.lift(m_rect(x0 + 19, top + 34 + 9 * k, 140, 5), 3.0, 2.5, col=blend(rgb("grey", 5), rgb("steel", 6), 0.5),
+        p.raise_shape(m_rect(x0 + 19, top + 34 + 9 * k, 140, 5), 3.0, 2.5, col=blend(rgb("grey", 5), rgb("steel", 6), 0.5),
                spec=0.45)
     # the guarded switch: a red cover on a striped plate, hinged at its top
     base = m_rect(x0 + 182, top + 30, 104, 62, c=4)
-    p.lift(base, 1.5, 1.5, col=rgb("grey", 1), flat=True, shadow=0.4, reach=4.0)
+    p.raise_shape(base, 1.5, 1.5, col=rgb("grey", 1), flat=True, shadow=0.4, reach=4.0)
     hazard_paint(p, base, 12, HORNET_METAL)
     cover = m_rect(x0 + 208, top + 38, 52, 46, c=8)
-    p.lift(cover, 7.0, 6.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5), paint=1.0, bare=HORNET_METAL, spec=0.6,
+    p.raise_shape(cover, 7.0, 6.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5), paint=1.0, bare=HORNET_METAL, spec=0.6,
            gloss=30.0, shadow=0.65, reach=7.0)
-    p.lift(m_line([(x0 + 210, top + 38), (x0 + 257, top + 38)], 5), 3.0, 2.5, col=HORNET_METAL, spec=0.7)
-    p.lift(m_rect(x0 + 226, top + 80, 16, 6), 2.0, 2.0, col=HORNET_METAL, spec=0.7)
+    p.raise_shape(m_line([(x0 + 210, top + 38), (x0 + 257, top + 38)], 5), 3.0, 2.5, col=HORNET_METAL, spec=0.7)
+    p.raise_shape(m_rect(x0 + 226, top + 80, 16, 6), 2.0, 2.0, col=HORNET_METAL, spec=0.7)
     # six toggles between two rails, a lamp under each
     ty = top + 118
     for y in (ty - 17, ty + 16):
-        p.lift(m_line([(x0 + 18, y), (x0 + 172, y)], 3), 3.0, 1.5, col=rgb("grey", 6), spec=0.5, shadow=0.4, reach=3.0)
+        p.raise_shape(m_line([(x0 + 18, y), (x0 + 172, y)], 3), 3.0, 1.5, col=rgb("grey", 6), spec=0.5, shadow=0.4, reach=3.0)
     lamps = (("go", 4, 1.0), ("glow", 20, 0.9), ("stop", 4, 0.0), ("go", 4, 0.0), ("signal", 9, 1.0), ("stop", 4, 0.0))
     for k in range(6):
         x = x0 + 28 + 27 * k
         up = k in (0, 2, 3, 5)
-        p.lift(m_discs([(x, ty, 6)]), 2.0, 1.5, col=rgb("steel", 6), flat=True, spec=0.5, shadow=0.4, reach=3.0)
+        p.raise_shape(m_discs([(x, ty, 6)]), 2.0, 1.5, col=rgb("steel", 6), flat=True, spec=0.5, shadow=0.4, reach=3.0)
         tip = (x + 1, ty - 11) if up else (x + 1, ty + 9)
-        p.lift(m_line([(x, ty), tip], 4), 5.0, 2.5, col=rgb("steel", 12), spec=0.85, gloss=30.0, shadow=0.6, reach=5.0)
-        p.lift(m_discs([(tip[0], tip[1], 3.2)]), 2.0, 3.0, col=rgb("steel", 13), spec=0.9, gloss=30.0)
+        p.raise_shape(m_line([(x, ty), tip], 4), 5.0, 2.5, col=rgb("steel", 12), spec=0.85, gloss=30.0, shadow=0.6, reach=5.0)
+        p.raise_shape(m_discs([(tip[0], tip[1], 3.2)]), 2.0, 3.0, col=rgb("steel", 13), spec=0.9, gloss=30.0)
         name, step, lit = lamps[k]
         p.lamp(x, ty + 30, 3.5, rgb(name, step), lit=lit, ring=HORNET_METAL)
     # two knobs with their marks
@@ -514,19 +514,19 @@ def hornet_panel():
             t = math.radians(210 - 30 * j)
             p.colour(m_discs([(cx + 21 * math.cos(t), cy - 21 * math.sin(t), 1.2)]), rgb("ice", 12), paint=1.0,
                      bare=HORNET_METAL, soft=0.3)
-        p.lift(m_discs([(cx, cy, 16)]), 2.0, 1.5, col=rgb("grey", 3), flat=True, spec=0.3, shadow=0.5, reach=5.0)
-        p.lift(m_discs([(cx, cy, 12)]), 7.0, 5.0, col=rgb("grey", 4), spec=0.55, gloss=18.0, shadow=0.5, reach=6.0)
+        p.raise_shape(m_discs([(cx, cy, 16)]), 2.0, 1.5, col=rgb("grey", 3), flat=True, spec=0.3, shadow=0.5, reach=5.0)
+        p.raise_shape(m_discs([(cx, cy, 12)]), 7.0, 5.0, col=rgb("grey", 4), spec=0.55, gloss=18.0, shadow=0.5, reach=6.0)
         t = math.radians((150, 60)[k])
         p.colour(m_line([(cx + 3 * math.cos(t), cy - 3 * math.sin(t)), (cx + 11 * math.cos(t), cy - 11 * math.sin(t))], 2),
                  rgb("ice", 13), soft=0.3)
     # five keys (one lit) and a maker's plate
     for k in range(5):
         key = m_rect(x0 + 20 + 31 * k, top + 168, 26, 20, c=2)
-        p.lift(key, 2.5, 2.0, col=rgb("grey", 6), spec=0.35, shadow=0.5, reach=4.0)
+        p.raise_shape(key, 2.5, 2.0, col=rgb("grey", 6), spec=0.35, shadow=0.5, reach=4.0)
         if k == 1:
             p.emit(inside(key, 3), rgb("glow", 18), core=0.45, halo=0.2, reach=4.0)
     tag = m_rect(x0 + 196, top + 168, 90, 22, c=2)
-    p.lift(tag, 1.2, 1.2, col=rgb("steel", 8), flat=True, spec=0.6, shadow=0.4, reach=3.0)
+    p.raise_shape(tag, 1.2, 1.2, col=rgb("steel", 8), flat=True, spec=0.6, shadow=0.4, reach=3.0)
     for j in range(3):
         p.colour(m_rect(x0 + 204, top + 173 + 5 * j, (60, 44, 68)[j], 2), rgb("steel", 3), soft=0.3)
     p.rivets([(x0 + 200, top + 172), (x0 + 281, top + 172), (x0 + 200, top + 185), (x0 + 281, top + 185)], r=1.6,
@@ -582,12 +582,12 @@ def maul_frame():
     sx, sy = spec["seams_x"], spec["seams_y"]
     # the ribs, bolted
     for x in (sx[0] - 26, sx[1] + 4):
-        p.lift(m_rect(x, 0, 22, view_h), 6.0, 4.0, col=iron(1.05), flat=True, shadow=0.6, reach=9.0)
+        p.raise_shape(m_rect(x, 0, 22, view_h), 6.0, 4.0, col=iron(1.05), flat=True, shadow=0.6, reach=9.0)
         p.rivets([(x + 11, y) for y in range(22, view_h, 44)], r=3.5, col=iron(1.45), spec=0.5)
     # the plate between the seams, welded on all round
     x0, y0, x1, y1 = sx[0] + 6, sy[0] + 6, sx[1] - 7, sy[1] - 7
     c = 16
-    p.lift(m_rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, c=c), 3.5, 2.5, col=iron(1.0), flat=True, shadow=0.5, reach=7.0)
+    p.raise_shape(m_rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, c=c), 3.5, 2.5, col=iron(1.0), flat=True, shadow=0.5, reach=7.0)
     p.weld([(x0 + c, y0 - 1), (x1 - c, y0 - 1), (x1 + 1, y0 + c), (x1 + 1, y1 - c), (x1 - c, y1 + 1), (x0 + c, y1 + 1),
             (x0 - 1, y1 - c), (x0 - 1, y0 + c), (x0 + c, y0 - 1)], 7718)
     # rivets along the shell above and below the plate
@@ -600,9 +600,9 @@ def maul_frame():
     for ya, yb in spec["hazard_y"]:
         hazard_paint(p, m_rect(hx0, ya, hx1 - hx0, yb - ya), 12, iron(1.3))
     # the block round the slit, cut back to it
-    p.lift(grown(44), 8.0, 6.0, col=iron(1.14), flat=True, spec=0.3, shadow=0.65, reach=10.0)
+    p.raise_shape(grown(44), 8.0, 6.0, col=iron(1.14), flat=True, spec=0.3, shadow=0.65, reach=10.0)
     reveal = grown(15)
-    p.lift(reveal, -11.0, 15.0, col=iron(0.8), flat=True, spec=0.2)
+    p.raise_shape(reveal, -11.0, 15.0, col=iron(0.8), flat=True, spec=0.2)
     p.colour(about(slit, 2.5), rgb("steel", 11), spec=0.7, gloss=24.0)
     low = np.clip((YY - cy) / half_h * 0.5 + 0.5, 0, 1)
     p.glow += rgb("ice", 8) * (0.24 * ndimage.gaussian_filter((reveal & ~slit).astype(np.float64), 0.8) *
@@ -613,7 +613,7 @@ def maul_frame():
         y = y0 + 15
         p.lamp(x, y, 6.5, rgb("stop", 4), lit=lit, ring=iron(1.3), spill=2.2)
     # the grab bar under the slit
-    p.lift(m_line([(420, view_h + 6), (420, 307), (540, 307), (540, view_h + 6)], 7) & view, 6.0, 3.5,
+    p.raise_shape(m_line([(420, view_h + 6), (420, 307), (540, 307), (540, view_h + 6)], 7) & view, 6.0, 3.5,
            col=rgb("grey", 7), spec=0.6, gloss=20.0, shadow=0.6, reach=6.0)
     p.weather(chips=1.3, grime=1.3, rust=MAUL_RUST)
     p.scratches(240, 7720, where=view)
@@ -636,17 +636,17 @@ def maul_panel():
     p = Paint(iron(0.85), 7723, spec=0.25, gloss=10.0)
     below = YY >= top
     # a heavy lip under the shell
-    p.lift(m_rect(0, top, W, 9), 6.0, 4.0, col=iron(1.3), flat=True, spec=0.4, shadow=0.6, reach=10.0)
+    p.raise_shape(m_rect(0, top, W, 9), 6.0, 4.0, col=iron(1.3), flat=True, spec=0.4, shadow=0.6, reach=10.0)
     # the block, welded on, with the well and its ring
     bx0, bx1, by0 = gx - 40, gx + gw + 39, top + 8
     block = m_poly([(bx0, H + 8), (bx0, by0 + 16), (bx0 + 16, by0), (bx1 - 16, by0), (bx1, by0 + 16), (bx1, H + 8)])
-    p.lift(block & below, 7.0, 5.0, col=iron(1.12), flat=True, spec=0.3, shadow=0.65, reach=10.0)
+    p.raise_shape(block & below, 7.0, 5.0, col=iron(1.12), flat=True, spec=0.3, shadow=0.65, reach=10.0)
     p.weld([(bx0 - 2, H), (bx0 - 2, by0 + 16), (bx0 + 16, by0 - 2), (bx1 - 16, by0 - 2), (bx1 + 2, by0 + 16),
             (bx1 + 2, H)], 7724)
     ring = m_rect(gx - 7, gy - 7, gw + 14, gh + 14, c=5)
     well = m_rect(gx - 2, gy - 2, gw + 4, gh + 4)
-    p.lift(ring & ~well, 3.0, 3.0, col=iron(1.5), flat=True, spec=0.55, gloss=18.0, shadow=0.45, reach=4.0)
-    p.lift(well, -8.0, 4.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(ring & ~well, 3.0, 3.0, col=iron(1.5), flat=True, spec=0.55, gloss=18.0, shadow=0.45, reach=4.0)
+    p.raise_shape(well, -8.0, 4.0, col=rgb("grey", 0), flat=True, spec=0.0)
     p.bolts([(x, y) for x in (bx0 + 17, bx1 - 17) for y in (top + 34, top + 100, top + 166)], r=6.5, col=iron(1.5))
     for x, name in ((spec["columns"][0], "stop"), (spec["columns"][1], "go")):
         cx = x + pw // 2
@@ -658,7 +658,7 @@ def maul_panel():
     plates = []
     for x0 in (28, W - 28 - 204):
         m = m_rect(x0, top + 26, 204, 156, c=10)
-        p.lift(m, 3.0, 2.5, col=iron(1.0), flat=True, shadow=0.55, reach=8.0)
+        p.raise_shape(m, 3.0, 2.5, col=iron(1.0), flat=True, shadow=0.55, reach=8.0)
         hazard_paint(p, m & ~inside(m, 14), 14, iron(1.3))
         p.rivets([(x0 + dx, top + 26 + dy) for dx in (22, 182) for dy in (22, 134)], r=3.0, col=iron(1.45), spec=0.5)
         p.rivets([(x, H - 12) for x in range(x0 + 12, x0 + 204, 36)], r=3.0, col=iron(1.4), spec=0.5)
@@ -667,24 +667,24 @@ def maul_panel():
         plates.append(x0)
     # the grab bar, in a hollow of the left plate
     x0 = plates[0]
-    p.lift(m_rect(x0 + 34, top + 70, 136, 68, c=6), -4.0, 3.0, col=iron(0.6), flat=True, spec=0.1)
+    p.raise_shape(m_rect(x0 + 34, top + 70, 136, 68, c=6), -4.0, 3.0, col=iron(0.6), flat=True, spec=0.1)
     for x in (x0 + 40, x0 + 150):
-        p.lift(m_rect(x, top + 92, 14, 24, c=2), 5.0, 2.5, col=iron(1.25), flat=True, spec=0.4, shadow=0.5, reach=5.0)
+        p.raise_shape(m_rect(x, top + 92, 14, 24, c=2), 5.0, 2.5, col=iron(1.25), flat=True, spec=0.4, shadow=0.5, reach=5.0)
     bar = m_line([(x0 + 47, top + 104), (x0 + 157, top + 104)], 13)
-    p.lift(bar, 9.0, 6.5, col=rgb("grey", 7), spec=0.7, gloss=22.0, shadow=0.7, reach=9.0)
+    p.raise_shape(bar, 9.0, 6.5, col=rgb("grey", 7), spec=0.7, gloss=22.0, shadow=0.7, reach=9.0)
     p.colour(bar & (XX > x0 + 66) & (XX < x0 + 138) & (XX % 6 < 3), rgb("grey", 3), spec=0.2, soft=0.4)
     # the arming lever in its slot, with three marks beside it and its pin on a wire
     x1 = plates[1]
-    p.lift(m_rect(x1 + 91, top + 50, 22, 112, c=4), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(m_rect(x1 + 91, top + 50, 22, 112, c=4), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
     for y in (top + 62, top + 104, top + 146):
         p.colour(m_rect(x1 + 119, y, 13, 4), rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.3), soft=0.3)
-    p.lift(m_line([(x1 + 150, top + 140), (x1 + 138, top + 122), (x1 + 118, top + 100)], 2), 1.5, 1.0,
+    p.raise_shape(m_line([(x1 + 150, top + 140), (x1 + 138, top + 122), (x1 + 118, top + 100)], 2), 1.5, 1.0,
            col=rgb("grey", 8), spec=0.6)
-    p.lift(m_discs([(x1 + 152, top + 142, 7)]) & ~m_discs([(x1 + 152, top + 142, 3.6)]), 2.2, 1.6,
+    p.raise_shape(m_discs([(x1 + 152, top + 142, 7)]) & ~m_discs([(x1 + 152, top + 142, 3.6)]), 2.2, 1.6,
            col=rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.5), spec=0.5, shadow=0.5, reach=3.0)
-    p.lift(m_line([(x1 + 102, top + 140), (x1 + 102, top + 76)], 8), 6.0, 4.0, col=rgb("steel", 10), spec=0.75,
+    p.raise_shape(m_line([(x1 + 102, top + 140), (x1 + 102, top + 76)], 8), 6.0, 4.0, col=rgb("steel", 10), spec=0.75,
            gloss=24.0, shadow=0.6, reach=6.0)
-    p.lift(m_line([(x1 + 74, top + 72), (x1 + 130, top + 72)], 14), 10.0, 7.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5),
+    p.raise_shape(m_line([(x1 + 74, top + 72), (x1 + 130, top + 72)], 14), 10.0, 7.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5),
            paint=1.0, bare=iron(1.5), spec=0.6, gloss=30.0, shadow=0.7, reach=9.0)
     p.weather(chips=1.3, grime=1.3, rust=MAUL_RUST)
     p.scratches(170, 7725, where=below)

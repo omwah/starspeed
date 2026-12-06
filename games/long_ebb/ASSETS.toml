@@ -1998,7 +1998,7 @@ licence = "MIT"
 [[file]]
 path = "tools/craft_art.py"
 generator = "hand-written"
-sha256 = "0506d2dac679e862d622bff145821d7e112874a92145ac33d13bd9a90c55f641"
+sha256 = "bd9718102c6dcced9ae303d619d4b173950c0860297defa7c5c40e11d65f87b2"
 licence = "MIT"
 
 [[file]]
