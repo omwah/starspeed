@@ -27,6 +27,18 @@ constexpr int slag_grievance = 3, broken_oath_grievance = 20;
 /// The name the game gives a system that has drowned, when its files do not say.
 constexpr const char* fallback_drowned_name = "Drowned";
 
+/// The places of the words of the Ebb's stages in the `rules` list of `content/screen_words.json`.
+namespace rule_word {
+constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
+                      too_late = 5, mark_days = 6, mark_day = 7, mark_drowned = 8, mark_drowns = 9;
+} // namespace rule_word
+
+/// The chart's palette entries for the marks: red for the Ebb close, gold for the day told, and a
+/// dim blue for what is under the tide.
+constexpr int mark_close_colour = 220, mark_told_colour = 89, mark_drowned_colour = 28;
+/// Half the width, in the chart's units, of the box round a system the Ebb is close to.
+constexpr int mark_ring = 26;
+
 /// A loan: an item, and the people who lend it.
 struct loan {
     std::string_view item, people;
@@ -55,7 +67,119 @@ void add_grievance(hooks::campaign_view& view, int species, int by) {
         view.data().layout.clamped("standing", static_cast<int>(value_of(vars, name)) + by);
 }
 
+/// The word at `place` of the game's rules words, with its first %d made the number `number`.
+std::string rule_text(hooks::campaign_view& view, std::size_t place, int number = 0) {
+    std::string text = "The Ebb.";
+    if (const auto* const adapter = dynamic_cast<common::campaign_view_adapter*>(&view))
+        if (const auto& words = adapter->screen_words().rules; place < words.size())
+            text = words[place];
+    if (const auto at = text.find("%d"); at != std::string::npos)
+        text.replace(at, 2, std::to_string(number));
+    return text;
+}
+
+/// The day the system drowns on (0: never).
+std::int64_t drowns_on_of(const entt::registry& world, entt::entity system) {
+    if (system == entt::null || !world.valid(system))
+        return 0;
+    const auto* const fields = world.try_get<system_fields>(system);
+    if (!fields)
+        return 0;
+    const auto found = fields->values.find("drowns_on");
+    return found == fields->values.end() ? 0 : found->second;
+}
+
 } // namespace
+
+tide_standing tide_of(std::int64_t day, std::int64_t drowns_on) {
+    if (drowns_on <= 0)
+        return {};
+    if (day >= drowns_on)
+        return {tide_stage::drowned, 0};
+    const int left = static_cast<int>(drowns_on - day);
+    if (left <= tide_grace_days)
+        return {tide_stage::stranded, left};
+    if (left <= tide_warning_days)
+        return {tide_stage::approaching, left};
+    return {tide_stage::clear, left};
+}
+
+void note_stage_here(hooks::campaign_view& view, entt::entity system) {
+    const auto standing = tide_of(day_in(view.world()), drowns_on_of(view.world(), system));
+    const bool close = standing.stage == tide_stage::approaching ||
+                       standing.stage == tide_stage::stranded ||
+                       standing.stage == tide_stage::drowned;
+    view.vars()[stage_here_variable] = close ? static_cast<std::int64_t>(standing.stage) : 0;
+    view.vars()[days_here_variable] = close ? standing.days_left : 0;
+}
+
+std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::entity to,
+                           int legs) {
+    const auto day = day_in(view.world());
+    // The drive is stilled where the tug is: it is within the grace of the day, or past it.
+    if (const auto here = tide_of(day, drowns_on_of(view.world(), from));
+        here.stage == tide_stage::stranded || here.stage == tide_stage::drowned)
+        return rule_text(view, rule_word::stranded);
+    const auto drowns = drowns_on_of(view.world(), to);
+    if (drowns <= 0)
+        return {};
+    if (tide_of(day, drowns).stage == tide_stage::drowned)
+        return rule_text(view, rule_word::enveloped);
+    if (day + static_cast<std::int64_t>(legs) * days_a_leg >= drowns)
+        return rule_text(view, rule_word::too_late);
+    return {};
+}
+
+std::string warning_at(hooks::campaign_view& view, entt::entity system) {
+    const auto standing = tide_of(day_in(view.world()), drowns_on_of(view.world(), system));
+    switch (standing.stage) {
+    case tide_stage::stranded:
+    case tide_stage::drowned:
+        return rule_text(view, rule_word::stranded_warning);
+    case tide_stage::approaching:
+        return rule_text(view, standing.days_left == 1 ? rule_word::close_one : rule_word::close,
+                         standing.days_left);
+    case tide_stage::clear:
+        break;
+    }
+    return {};
+}
+
+screens::chart_overlay chart_marks(hooks::campaign_view& view) {
+    screens::chart_overlay out;
+    const auto day = day_in(view.world());
+    out.tide = static_cast<int>(day * 100 / last_day);
+    const bool told = value_of(view.vars(), "ebb.knows_days") != 0;
+    for (const auto system : view.systems()) {
+        const auto drowns = drowns_on_of(view.world(), system);
+        const auto standing = tide_of(day, drowns);
+        screens::chart_mark mark;
+        mark.system = system;
+        switch (standing.stage) {
+        case tide_stage::drowned:
+            mark.text = rule_text(view, rule_word::mark_drowned, static_cast<int>(drowns));
+            mark.colour = mark_drowned_colour;
+            mark.name_colour = mark_drowned_colour;
+            break;
+        case tide_stage::approaching:
+        case tide_stage::stranded:
+            mark.text = rule_text(
+                view, standing.days_left == 1 ? rule_word::mark_day : rule_word::mark_days,
+                standing.days_left);
+            mark.colour = mark_close_colour;
+            mark.ring = mark_ring;
+            break;
+        case tide_stage::clear:
+            if (!told || drowns <= 0)
+                continue;
+            mark.text = rule_text(view, rule_word::mark_drowns, static_cast<int>(drowns));
+            mark.colour = mark_told_colour;
+            break;
+        }
+        out.marks.push_back(std::move(mark));
+    }
+    return out;
+}
 
 std::int64_t day_in(const entt::registry& world) {
     const auto* const vars = player_variables(world);

@@ -58,6 +58,17 @@ lance part breaks a sworn oath; the loans are noted as they come aboard; the War
 ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in `content/screen_words.json` by
 `tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
 
+**The Ebb's stages** (`long_ebb_story.cpp`, the words in the `rules` list of `content/screen_words.json`, the numbers in
+`numbers.lua`: `tide_warning_days` 10, `tide_grace_days` 1). A system that drowns (its `drowns_on`) is *approaching* in the
+ten days before its day: the chart marks it with the days left and a box, a tug that arrives there is warned on the console
+(and again every twenty seconds while it stays) and the Log says so. On the last full day before its day, or after, a tug
+in the system is *stranded*: the drive is refused with a line, from the chart and from the cockpit, and the Log says so; the
+pod, which ends the run on the last day, is its way out. Once its day has come the system is *drowned*: no jump goes into it,
+nor into one the Ebb would drown before the journey ends (a journey's days are two for each leg), and the chart shows it
+under the tide, dim and marked with the day it drowned on. The tide itself rises over the chart with the day, in lines along
+the lower edge of the view (`map.tide` of `layouts/chart.json`; `map.tide.picture` names the picture that will replace the
+lines when there is one).
+
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
 

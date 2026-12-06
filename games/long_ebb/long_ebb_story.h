@@ -5,9 +5,11 @@
 // the run. The script and the conversations keep their own variables; this code reads them and
 // writes what only the program may (the species' fields, the systems' fields and names).
 #include "games/common/hooks/campaign_view.h"
+#include "games/common/screens/chart_overlay.h"
 
 #include <cstdint>
 #include <entt/entt.hpp>
+#include <string>
 #include <string_view>
 
 namespace starspeed::games::long_ebb::story {
@@ -28,6 +30,46 @@ inline constexpr const char* ended_by_variable = "ebb.ended_by";
 inline constexpr const char* handed_over_variable = "ebb.handed_over";
 /// 1 when the run ended with a wrong against a people (see `finish`).
 inline constexpr const char* wronged_variable = "ebb.wronged";
+
+/// The Ebb's stages (the same numbers as `numbers.lua` gives the script): a system is APPROACHING
+/// in the `tide_warning_days` before the day it drowns on (`drowns_on`), a tug in it on or after
+/// the day `tide_grace_days` before that day is STRANDED (its drive is stilled), and from that day
+/// on the system is DROWNED. A journey of `legs` legs takes `days_a_leg` days each.
+inline constexpr int tide_warning_days = 10, tide_grace_days = 1, days_a_leg = 2;
+
+enum class tide_stage { clear, approaching, stranded, drowned };
+
+/// Where a system stands with the Ebb on `day`, and how many days are left to the day it drowns on
+/// (0 once it has). A system that does not drown (`drowns_on` 0) is clear.
+struct tide_standing {
+    tide_stage stage = tide_stage::clear;
+    int days_left = 0;
+    friend bool operator==(const tide_standing&, const tide_standing&) = default;
+};
+tide_standing tide_of(std::int64_t day, std::int64_t drowns_on);
+
+/// The variables that tell the Log how the Ebb stands where the tug is: `ebb.stage_here` (a
+/// `tide_stage`, 0 to 3) and `ebb.days_here` (the days left).
+inline constexpr const char* stage_here_variable = "ebb.stage_here";
+inline constexpr const char* days_here_variable = "ebb.days_here";
+
+/// Notes where the tug stands with the Ebb at `system` (null: it is in open space, and clear).
+void note_stage_here(hooks::campaign_view& view, entt::entity system);
+
+/// Why the drive will not take the tug from `from` to `to` (a journey of `legs` legs), in the words
+/// of the game: it is stilled where the tug is, the destination is under the Ebb, or the Ebb will
+/// have drowned it by the day the journey ends. Empty when the journey may begin.
+std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::entity to,
+                           int legs);
+
+/// The console's warning at `system`: the Ebb is close, or the tug is stranded by it (empty where
+/// neither is so).
+std::string warning_at(hooks::campaign_view& view, entt::entity system);
+
+/// What the chart shows of the Ebb on the day: a mark by each system that drowns (the days left,
+/// the day it drowned on, or the day it will once the Vellid have said) and the tide, which rises
+/// with the days.
+screens::chart_overlay chart_marks(hooks::campaign_view& view);
 
 /// The day, as the game's script keeps it, up to the Ebb's (0 in a world with none).
 std::int64_t day_in(const entt::registry& world);

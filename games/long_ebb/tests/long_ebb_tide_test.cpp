@@ -1,19 +1,128 @@
 // The Ebb's stages as the player meets them: the L key that opens the Log, the systems that are
 // close to drowning, stranded or under the tide, the jumps that are refused, the warnings the
 // console gives and the marks the star chart carries.
+#include "formats/modern/png.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/screens.h"
+#include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <map>
+#include <regex>
+#include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
 using namespace starspeed;
 using namespace long_ebb_tests;
+namespace story = games::long_ebb::story;
+
+/// The words of the game's rules: the places the story reads (`content/screen_words.json`).
+const std::vector<std::string>& rule_words() {
+    static const auto words = [] {
+        std::vector<std::string> out;
+        for (const auto& word : json_of("content/screen_words.json").at("rules"))
+            out.push_back(word.get<std::string>());
+        return out;
+    }();
+    return words;
+}
+constexpr std::size_t close_at = 0, close_one_at = 1, stranded_warning_at = 2, stranded_at = 3,
+                      enveloped_at = 4, too_late_at = 5, mark_days_at = 6, mark_day_at = 7,
+                      mark_drowned_at = 8, mark_drowns_at = 9;
+
+/// A word of the rules with its number put in.
+std::string said(std::size_t place, int number = 0) {
+    std::string text = rule_words().at(place);
+    if (const auto at = text.find("%d"); at != std::string::npos)
+        text.replace(at, 2, std::to_string(number));
+    return text;
+}
+
+/// The harbour is system 0, Margin 1 and Lowwater 6; Lowwater drowns on day 16, Margin on day 30.
+constexpr int harbour = 0, margin = 1, lowwater = 6;
+
+/// The day of the game, set as a saved game would hold it.
+void set_day(play& game, int day) {
+    game.vars()["mod.long-ebb.day"] = day;
+}
+
+/// Puts the tug at a system (the tide is told, as an arrival tells it).
+void put_tug_at(play& game, int index) {
+    game.run.game->world().get<games::location>(game.player()).system = game.system(index);
+    auto view = game.view();
+    game.service<games::hooks::world_events>().arrived(view, game.system(index));
+}
+
+/// The chart opened over what is on top, its cursor put on system `index`, and the drive pressed:
+/// the line it gives in its bar when it refuses, or empty when the journey began (and what the
+/// screen on top is called then).
+std::string drive_from_the_chart(play& game, int index, std::string* screen = nullptr) {
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    if (!map)
+        return "no chart";
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    if (!map->select(game.system(index)))
+        return "not on the chart";
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(2);
+    if (screen)
+        *screen = std::string(game.walk->screen_name());
+    if (game.walk->screen_name() != "chart")
+        return {};
+    auto* const top =
+        dynamic_cast<games::screens::starmap_screen*>(game.run.session->screens().top());
+    const std::string status = top ? top->status() : std::string("no chart on top");
+    game.run.session->screens().pop();
+    game.walk->run_ticks(2);
+    return status;
+}
+
+/// Writes the picture as `name`.png into the folder LONG_EBB_SHOTS names, if it names one.
+void keep(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("LONG_EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
+/// The number of pixels of a colour (0xRRGGBB) in a rectangle of the picture.
+int pixels_of(const content::image& image, std::uint32_t colour, int left, int top, int right,
+              int bottom) {
+    int count = 0;
+    for (int y = top; y < bottom && y < image.height; ++y)
+        for (int x = left; x < right && x < image.width; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                            static_cast<std::size_t>(x);
+            std::uint32_t c = 0;
+            if (image.format == content::pixel_format::rgba8) {
+                const auto* p = &image.pixels[at * 4];
+                c = (std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2];
+            } else {
+                const auto& e = image.pal->colors[image.pixels[at]];
+                c = (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
+            }
+            count += c == colour;
+        }
+    return count;
+}
 
 /// The pictures of the chart, the cockpit and the pause menu at the start of a run, as they were
 /// before the Ebb's stages: with no system near its day they must not change by a pixel.
@@ -32,6 +141,287 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");
     EXPECT_EQ(game.walk->picture_hash(), 17567746273930269068ULL) << "the pause menu";
+}
+
+// ------------------------------------------------------------------ the stages
+
+TEST(long_ebb_tide, a_system_is_clear_then_approaching_then_stranded_then_drowned_by_the_day) {
+    using stage = story::tide_stage;
+    // Lowwater drowns on day 16: ten days to warn, one day of grace.
+    EXPECT_EQ(story::tide_of(5, 16).stage, stage::clear);
+    EXPECT_EQ(story::tide_of(6, 16), (story::tide_standing{stage::approaching, 10}));
+    EXPECT_EQ(story::tide_of(14, 16), (story::tide_standing{stage::approaching, 2}));
+    EXPECT_EQ(story::tide_of(15, 16), (story::tide_standing{stage::stranded, 1}));
+    EXPECT_EQ(story::tide_of(16, 16).stage, stage::drowned);
+    EXPECT_EQ(story::tide_of(39, 16).stage, stage::drowned);
+    // A system that does not drown is clear on any day.
+    EXPECT_EQ(story::tide_of(0, 0).stage, stage::clear);
+    EXPECT_EQ(story::tide_of(40, 0).stage, stage::clear);
+}
+
+TEST(long_ebb_tide, the_numbers_of_the_stages_are_the_scripts) {
+    std::map<std::string, int> numbers;
+    static const std::regex line(R"(^\s*([a-z_]+)\s*=\s*(-?[0-9]+),?\s*$)");
+    std::istringstream in(text_of("numbers.lua"));
+    for (std::string l; std::getline(in, l);)
+        if (std::smatch found; std::regex_match(l, found, line))
+            numbers[found[1]] = std::stoi(found[2]);
+    EXPECT_EQ(numbers.at("tide_warning_days"), story::tide_warning_days);
+    EXPECT_EQ(numbers.at("tide_grace_days"), story::tide_grace_days);
+    EXPECT_EQ(numbers.at("days_a_leg"), story::days_a_leg);
+}
+
+TEST(long_ebb_tide, the_words_of_the_stages_are_there_in_ascii_and_fit_a_console_line) {
+    ASSERT_EQ(rule_words().size(), 10u);
+    for (const auto& word : rule_words()) {
+        EXPECT_LE(word.size(), 50u) << word;
+        EXPECT_TRUE(std::all_of(word.begin(), word.end(), [](unsigned char c) {
+            return c >= 32 && c < 127;
+        })) << word;
+    }
+    EXPECT_NE(rule_words().at(close_at).find("%d"), std::string::npos);
+    EXPECT_NE(rule_words().at(mark_days_at).find("%d"), std::string::npos);
+}
+
+// ------------------------------------------------------------------ the jump is refused
+
+TEST(long_ebb_tide, a_jump_into_a_system_that_has_drowned_is_refused_and_nothing_is_spent) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_enveloped");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 16);
+    put_tug_at(game, harbour);
+    ASSERT_TRUE(game.drowned(lowwater));
+    const int fuel = game.fuel();
+    std::string screen;
+    EXPECT_EQ(drive_from_the_chart(game, lowwater, &screen), said(enveloped_at));
+    EXPECT_EQ(screen, "chart") << "the chart stays";
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 16);
+    EXPECT_EQ(game.fuel(), fuel);
+    EXPECT_EQ(game.run.game->world().get<games::location>(game.player()).system,
+              game.system(harbour));
+    // (A system that has not drowned is flown to as ever.)
+    EXPECT_EQ(drive_from_the_chart(game, margin, &screen), "");
+    EXPECT_NE(screen, "chart");
+}
+
+TEST(long_ebb_tide, a_jump_that_would_end_after_the_day_a_system_drowns_is_refused_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_too_late");
+    ASSERT_TRUE(game.begin());
+    // Harbour to Lowwater is two legs, four days: from day 12 it would arrive on day 16.
+    set_day(game, 12);
+    EXPECT_EQ(drive_from_the_chart(game, lowwater), said(too_late_at));
+    set_day(game, 10);
+    std::string screen;
+    EXPECT_EQ(drive_from_the_chart(game, lowwater, &screen), "") << "day 14 is in time";
+    EXPECT_NE(screen, "chart");
+}
+
+TEST(long_ebb_tide, the_refusal_comes_from_the_cockpit_drive_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_cockpit_drive");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 16);
+    put_tug_at(game, harbour);
+    game.vars()["chart.selected"] = lowwater + 1; // (the cursor the drive key goes by)
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(cockpit->banner(), said(enveloped_at));
+    EXPECT_EQ(game.walk->screen_name(), "cockpit") << "no journey began";
+}
+
+// ------------------------------------------------------------------ approaching
+
+TEST(long_ebb_tide,
+     a_tug_arriving_while_the_ebb_is_close_is_warned_and_is_warned_again_as_it_stays) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_warning");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 2);
+    ASSERT_TRUE(game.fly_to(lowwater));
+    ASSERT_EQ(game.var("mod.long-ebb.day"), 6) << "two legs";
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(cockpit->banner(), said(close_at, 10));
+    EXPECT_EQ(game.var(story::stage_here_variable), 1);
+    EXPECT_EQ(game.var(story::days_here_variable), 10);
+    // Something else is said, and the warning comes again within half a minute.
+    ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:h"));
+    EXPECT_NE(cockpit->banner(), said(close_at, 10)) << "the console said something else";
+    game.walk->run_ticks(70 * 25);
+    EXPECT_EQ(cockpit->banner(), said(close_at, 10));
+    // The Log says so too.
+    const auto lines = game.log_lines();
+    EXPECT_NE(std::find(lines.begin(), lines.end(), "The Ebb is near: 10 days left here."),
+              lines.end());
+}
+
+TEST(long_ebb_tide, a_system_far_from_its_day_gives_no_warning_and_the_log_says_nothing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_no_warning");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(margin));
+    EXPECT_EQ(game.var(story::stage_here_variable), 0);
+    auto view = game.view();
+    EXPECT_EQ(story::warning_at(view, game.system(margin)), "");
+    for (const auto& line : game.log_lines())
+        EXPECT_EQ(line.find("The Ebb is close"), std::string::npos) << line;
+}
+
+// ------------------------------------------------------------------ stranded
+
+TEST(long_ebb_tide, a_tug_in_a_system_on_the_day_of_grace_is_stranded_and_the_drive_is_refused) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_stranded");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 15);
+    put_tug_at(game, lowwater);
+    EXPECT_EQ(game.var(story::stage_here_variable), 2);
+    // The chart refuses, the cockpit's drive refuses, and the console warns as the cockpit opens.
+    EXPECT_EQ(drive_from_the_chart(game, margin), said(stranded_at));
+    {
+        auto view = game.view();
+        EXPECT_EQ(story::warning_at(view, game.system(lowwater)), said(stranded_warning_at));
+    }
+    game.vars()["chart.selected"] = margin + 1;
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(30);
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(cockpit->banner(), said(stranded_at));
+    // The Log says it too.
+    const auto lines = game.log_lines();
+    EXPECT_NE(std::find(lines.begin(), lines.end(), "The Ebb has stilled your drive."),
+              lines.end());
+    // The end is the game's own: the pod brings the tug home on the last day.
+    auto view = game.view();
+    game.service<games::hooks::world_events>().ship_lost(view);
+    EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::lost));
+}
+
+TEST(long_ebb_tide, a_tug_at_a_system_the_day_has_drowned_is_stranded_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_drowned_here");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 17);
+    put_tug_at(game, lowwater);
+    EXPECT_EQ(drive_from_the_chart(game, margin), said(stranded_at));
+}
+
+// ------------------------------------------------------------------ the days of a saved game
+
+TEST(long_ebb_tide, the_stages_go_by_the_day_a_saved_game_holds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_saved");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 12);
+    const auto file = game.run.game->save_file_named("tide_day_twelve");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    set_day(game, 0);
+    EXPECT_EQ(drive_from_the_chart(game, lowwater, nullptr).empty(), true) << "day 0: in time";
+    // (That journey was flown: back to the chart's start by loading the day-twelve game.)
+    auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded);
+    ASSERT_EQ(game.var("mod.long-ebb.day"), 12);
+    EXPECT_EQ(drive_from_the_chart(game, lowwater), said(too_late_at)) << "day 12 is too late";
+    auto view = game.view();
+    const auto marks = story::chart_marks(view);
+    bool found = false;
+    for (const auto& mark : marks.marks)
+        if (mark.system == game.system(lowwater)) {
+            found = true;
+            EXPECT_EQ(mark.text, said(mark_days_at, 4));
+        }
+    EXPECT_TRUE(found);
+    std::filesystem::remove(file);
+}
+
+// ------------------------------------------------------------------ the chart
+
+TEST(long_ebb_tide, the_chart_marks_the_systems_the_ebb_is_close_to_and_those_it_has_drowned) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_marks");
+    ASSERT_TRUE(game.begin());
+    auto view = game.view();
+    const auto mark_of = [&](const games::screens::chart_overlay& marks, int index) {
+        for (const auto& mark : marks.marks)
+            if (mark.system == game.system(index))
+                return mark;
+        return games::screens::chart_mark{};
+    };
+    // Day 0: nothing is close and nobody has said which suns drown: no mark, no tide.
+    EXPECT_EQ(story::chart_marks(view), games::screens::chart_overlay{});
+    // Day 6: Lowwater has ten days; Margin is far off.
+    set_day(game, 6);
+    auto marks = story::chart_marks(view);
+    EXPECT_EQ(mark_of(marks, lowwater).text, said(mark_days_at, 10));
+    EXPECT_GT(mark_of(marks, lowwater).ring, 0);
+    EXPECT_EQ(mark_of(marks, margin).text, "");
+    EXPECT_EQ(marks.tide, 15) << "six days of forty";
+    // The Vellid have told the days: Margin's is shown beforehand, in the colour of what was said.
+    game.vars()["ebb.knows_days"] = 1;
+    marks = story::chart_marks(view);
+    EXPECT_EQ(mark_of(marks, margin).text, said(mark_drowns_at, 30));
+    EXPECT_EQ(mark_of(marks, margin).ring, 0);
+    // Day 15: one day left.
+    set_day(game, 15);
+    EXPECT_EQ(mark_of(story::chart_marks(view), lowwater).text, said(mark_day_at));
+    // Day 16: Lowwater is under the tide, its name dim; the tide stands higher.
+    set_day(game, 16);
+    marks = story::chart_marks(view);
+    EXPECT_EQ(mark_of(marks, lowwater).text, said(mark_drowned_at, 16));
+    EXPECT_GE(mark_of(marks, lowwater).name_colour, 0);
+    EXPECT_EQ(mark_of(marks, lowwater).ring, 0);
+    EXPECT_EQ(marks.tide, 40);
+    // The tide rises with the days and stops at the whole view.
+    int last = -1;
+    for (const int day : {0, 4, 10, 20, 30, 40}) {
+        set_day(game, day);
+        const int tide = story::chart_marks(view).tide;
+        EXPECT_GT(tide, last) << day;
+        last = tide;
+    }
+    EXPECT_EQ(last, 100);
+}
+
+TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_extra_on_day_zero) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_picture");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    game.walk->run_ticks(10);
+    const auto before = game.walk->picture_hash();
+    const auto& day_zero = game.walk->picture();
+    // The red of the marks, 220 of the game's palette: (208, 50, 47); the chart's view.
+    keep(day_zero, "tide_chart_day_00");
+    const int red_before = pixels_of(day_zero, 0xD0322F, 64, 104, 1496, 940);
+    set_day(game, 12);
+    game.walk->run_ticks(3);
+    const auto& day_twelve = game.walk->picture();
+    keep(day_twelve, "tide_chart_day_12");
+    EXPECT_GT(pixels_of(day_twelve, 0xD0322F, 64, 104, 1496, 940), red_before + 40)
+        << "the ring and the words by Lowwater are drawn";
+    EXPECT_NE(game.walk->picture_hash(), before);
+    // The tide's lines stand along the view's lower edge.
+    const auto line = pixels_of(day_twelve, 0x6A9DC2, 64, 940 - 30, 1496, 940);
+    EXPECT_GT(line, 1000) << "the tide of twelve days in forty covers a third of the view";
+    for (const int day : {6, 16, 30}) {
+        set_day(game, day);
+        game.walk->run_ticks(3);
+        keep(game.walk->picture(), "tide_chart_day_" + std::to_string(day));
+    }
+    set_day(game, 0);
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.walk->picture_hash(), before) << "day zero is as it was";
 }
 
 // ------------------------------------------------------------------ the Log's key

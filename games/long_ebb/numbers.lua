@@ -26,6 +26,11 @@ return {
   near_radius = 60,
   -- fleets met before this day are the small ones
   small_fleets_until = 20,
+  -- the Ebb's stages (long_ebb_story.h says the same): a system within this many days of drowning shows
+  -- the Ebb coming (a warning on arrival, a mark on the chart); a tug in it on or after the day
+  -- this many before its day is stranded, and no jump can end later than the day before its day
+  tide_warning_days = 10,
+  tide_grace_days = 1,
   -- the system (its place in clusters/1.json) whose ice the Orrow guard: each deposit mined there is
   -- counted, as `slag_mined`, for the story to answer
   guarded_system = 4,

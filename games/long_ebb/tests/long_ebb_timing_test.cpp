@@ -447,11 +447,12 @@ TEST(long_ebb_timing, a_wintering_run_from_the_title_to_the_ending) {
         if (index == 0)
             ASSERT_TRUE(refuel(game));
     }
-    ASSERT_TRUE(game.fly_to(2));
-    ASSERT_TRUE(game.fly_to(0));
-    ASSERT_TRUE(refuel(game));
+    // (Margin has drowned and the drive will not go there: the last legs are Anvil and Slag's.)
+    ASSERT_TRUE(game.fly_to(3));
+    ASSERT_TRUE(game.fly_to(4));
+    ASSERT_TRUE(game.fly_to(3));
     ++run.engine_rooms;
-    EXPECT_TRUE(game.fly_to(1));
+    EXPECT_TRUE(game.fly_to(4));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 40);
     ASSERT_EQ(game.walk->screen_name(), "ending");
     ASSERT_TRUE(run.watch_ending());

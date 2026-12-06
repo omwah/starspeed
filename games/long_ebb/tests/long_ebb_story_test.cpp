@@ -781,14 +781,16 @@ TEST(long_ebb_story, a_wintering_the_days_run_out_and_the_ebb_takes_the_systems_
             EXPECT_EQ(game.var(story::ended_variable), 0) << "ten days left";
         }
     }
-    ASSERT_TRUE(game.fly_to(2));
+    // (Margin has drowned: the drive will not go there, and the last legs are Anvil and Slag's.)
+    ASSERT_TRUE(game.fly_to(3));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 34);
-    ASSERT_TRUE(game.fly_to(0));
+    ASSERT_TRUE(game.fly_to(4));
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 36);
+    ASSERT_TRUE(game.fly_to(3));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 38);
     EXPECT_EQ(game.var(story::ended_variable), 0);
-    ASSERT_TRUE(refuel(game));
     // The last leg reaches day forty: the run ends there, in wintering, and shows the ending.
-    EXPECT_TRUE(game.fly_to(1));
+    EXPECT_TRUE(game.fly_to(4));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 40);
     EXPECT_EQ(game.var(story::ended_variable), 1);
     EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::deadline));

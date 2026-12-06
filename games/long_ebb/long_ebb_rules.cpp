@@ -306,12 +306,26 @@ private:
 /// does not give a new ship (the game ends when the tug is lost).
 class ebb_world_events final : public hooks::world_events {
 public:
-    void leg_flown(hooks::campaign_view&, int) override {}
-    void arrived(hooks::campaign_view& view, entt::entity) override {
+    void leg_flown(hooks::campaign_view& view, int) override {
+        // (On the way the tug is at no system: the Log has nothing to say of the Ebb round it.)
+        story::note_stage_here(view, entt::null);
+    }
+    void arrived(hooks::campaign_view& view, entt::entity system) override {
         // (The days of the journey have been added: a system whose day has come is under the Ebb
         // before its page is shown, and what the script counted is answered.)
         story::apply_tide(view);
         story::reconcile(view);
+        story::note_stage_here(view, system);
+    }
+    std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::entity to,
+                               int legs) override {
+        return story::refuse_journey(view, from, to, legs);
+    }
+    std::string cockpit_warning(hooks::campaign_view& view, entt::entity system) override {
+        return story::warning_at(view, system);
+    }
+    screens::chart_overlay chart_marks(hooks::campaign_view& view) override {
+        return story::chart_marks(view);
     }
     bool fight_won(hooks::campaign_view&, hooks::species_number, int) override { return false; }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {

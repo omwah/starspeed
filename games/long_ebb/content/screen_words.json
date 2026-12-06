@@ -65,5 +65,17 @@
     "The Marrow was lost. Her pod drifted home to Harbour, and by the time it docked the days were gone.",
     "The sail stayed furled.",
     "The tide goes out. It always comes back."
+  ],
+  "rules": [
+    "WARNING: Ebb close. The drive stills in %d days.",
+    "WARNING: Ebb close. The drive stills in 1 day.",
+    "WARNING: the Ebb is here. The drive is stilled.",
+    "The drive is stilled. The Ebb holds the tug.",
+    "That system is under the Ebb. No jump.",
+    "The Ebb will drown it before you arrive.",
+    "Ebb in %d days",
+    "Ebb in 1 day",
+    "Drowned on day %d",
+    "Drowns on day %d"
   ]
 }

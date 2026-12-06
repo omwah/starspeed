@@ -1,4 +1,4 @@
--- The Log: the page the pause menu opens. It tells the day and the days left, which suns drown and
+-- The Log: the page the pause menu and the L key open. It tells the day and the days left, which suns drown and
 -- when (once the Vellid have said), which loans are aboard, and how each of the three peoples
 -- stands with the player, in the words of `words/screens.json` (made into `log_words.lua`).
 local ss = starspeed
@@ -67,6 +67,14 @@ function log.lines(day)
     add(w.one_day_left, "red")
   else
     add(string.format(w.days_left, left))
+  end
+  -- Where the tug lies the Ebb may be close, or have stilled the drive (the program notes it as the tug arrives).
+  local stage = ss.vars.get("ebb.stage_here")
+  if stage >= 2 then
+    add(w.stranded, "red")
+  elseif stage == 1 then
+    local days = ss.vars.get("ebb.days_here")
+    add(string.format(days == 1 and w.ebb_close_one or w.ebb_close, days), "yellow")
   end
   add("")
   if ss.vars.get("ebb.knows_days") == 1 then
