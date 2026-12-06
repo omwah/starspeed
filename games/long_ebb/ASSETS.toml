@@ -377,7 +377,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "c312804971e9c3fb68417c9daf2d95e5b2b80ff27dee70f05f8c65fbb333f16b"
+sha256 = "5ec3e33d34d9dcea8a28f6a78982dcde4902d017804579b55f886cb287d21206"
 licence = "CC0-1.0"
 
 [[file]]
@@ -424,7 +424,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "3658b72b5a08c42f13d5b42b0dc59a0fe2f41abacb06c202799493709faa50f4"
+sha256 = "004da348f0da1cdc5e149a5a1f663d38f46e8d2668278c347b722219b2a91a4e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -990,7 +990,7 @@ licence = "CC0-1.0"
 path = "pictures/cockpit_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "1d2620cb08bedb15fb21fda0fce8653ec73a12092d634281e6d2a202bb0a89be"
 licence = "CC0-1.0"
@@ -1077,6 +1077,22 @@ sha256 = "508a1e801f0134e0310d4ce66a14bf08ddc8754fb19913bd96f07b16ab846402"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/hit_effects.cuts.json"
+generator = "tools/damage_art.py"
+command = "python3 tools/damage_art.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "0f1099bb376faaf28907fbc8fc429be064ad4af1fd29516b1ec63035d98bcfa0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hit_effects.png"
+generator = "tools/damage_art.py"
+command = "python3 tools/damage_art.py ."
+inputs = ["tools/quantise.py", "tools/palette.json"]
+sha256 = "4eb50b94e45413fdaf1b88b8997fd97e518e44ff0825d1669843fb2517e6f8a1"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/hornet_panel.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
@@ -1089,7 +1105,7 @@ licence = "CC0-1.0"
 path = "pictures/planets_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "4472fd8707151f61ba7405fd88a71c2388ade9535fd18dccd3bcc9f56d1361b6"
 licence = "CC0-1.0"
@@ -1107,7 +1123,7 @@ licence = "CC0-1.0"
 path = "pictures/room_marks.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "3d56869ec4f2b1cd02fde4513e14e2fe18100962a851ba9ca18eafeebd54fe73"
 licence = "CC0-1.0"
@@ -1116,24 +1132,24 @@ licence = "CC0-1.0"
 path = "pictures/room_parts.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "a80ae0611a808279dfe99b9290a0455980a9a56d7a1ed5b5c4c1872e707e0057"
+sha256 = "e4324950bbcbec97382bcd2fdcb8e807b06ee1e57320b1494a11e4f7fb282790"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "7881119e9b47e9e6a569b27b8188a17388a7c94b1d96494e75b7f05512c1b8ed"
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "86e0c540f8061bf5aad2d2b2d1ee2443d9fbc3070cdb769aed4dd7de96c52104"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/stars_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "52bbbe539d0883d46c8a44b05872338b68b95e9b7c242cb32000832b3d19019e"
 licence = "CC0-1.0"
@@ -1276,7 +1292,7 @@ licence = "CC0-1.0"
 path = "pictures/talk_buttons.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "b016e237d03e7dad9e865b6f751ad57570e396fa23713c7153c570cfeca57e94"
 licence = "CC0-1.0"
@@ -1303,7 +1319,7 @@ licence = "CC0-1.0"
 path = "pictures/trade_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
-inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
 sha256 = "812a25bbae0437ca583de39934154180c7045bfa6bfaab48a80ebbcc13166eff"
 licence = "CC0-1.0"
@@ -2014,6 +2030,12 @@ sha256 = "1d33730627a8d17685bfe0cc66569ab9b3991f63052ae556d41abe03b6f639d5"
 licence = "MIT"
 
 [[file]]
+path = "tools/damage_art.py"
+generator = "hand-written"
+sha256 = "db09a10419617671bbee968890199debc04e33acac0d37b4effd9107a628c664"
+licence = "MIT"
+
+[[file]]
 path = "tools/ending_art.py"
 generator = "hand-written"
 sha256 = "3f64c8db8c52a0a3e26e98dd0c2f18784b155b5ead2c2e2063513cb1ab40069d"
@@ -2068,9 +2090,15 @@ sha256 = "2864ebaa42b1c9f55d3666468dc88a6f4311c239a9f90430ae0576e522ac85d7"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/keepsake_art.py"
+generator = "hand-written"
+sha256 = "b17400e3d87769e1d1e00a2d0e3c80f93b650d33313e587fe7f3936e06ebda3e"
+licence = "MIT"
+
+[[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "f1ae5ae6eeaec7cd19eb44a91d68fbb629988605847a8cbbc7fe20e263291d4c"
+sha256 = "aadac3d14bb875418969f2402ed452eb5c974b0a7fe1b1ca92a8b650795dbb0f"
 licence = "MIT"
 
 [[file]]
@@ -2119,7 +2147,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "9b0620cdb20eaa12cfd50447927243be96d892a54baa9a082dac7e0bb65dacca"
+sha256 = "df092fa11536b3ff75dc5e6855a0c0cfbd45504163b16775fbfb1863c95f452d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2131,7 +2159,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "279b61f518937e10b2fd98a9aa5f08f1eed5d1e4bf6ba7f4e04ce70db905c3dc"
+sha256 = "a2d256405b2dbb210281129506380c430f26e4e30c9a8dd4a4b5f6d0c9f73255"
 licence = "MIT"
 
 [[file]]
@@ -2204,7 +2232,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sheets.py"
 generator = "hand-written"
-sha256 = "40888b60e054068f9c8ee36cc4f9dbbc09838269b27454fcd955637db60e70eb"
+sha256 = "efe27c93276a92fa97fa241f8fe82e6c3172b0e9a57ea0a25d75b1c43b5ec4d2"
 licence = "MIT"
 
 [[file]]
