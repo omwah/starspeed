@@ -415,7 +415,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "e828384bddb1b6a5edb9c01c5aa45e70550b666068f6ee944ba62250fefeff77"
+sha256 = "4c00fe41b269998cadb46a764baec9262fe8b90e9855af170e95673fb954d731"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1168,7 +1168,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build shepherd && blender --background --factory-startup --python tools/rooms.py -- system_shepherd tools/build && python3 tools/pictures.py tools/build . system_shepherd"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
 seed = 1623
-sha256 = "a889da37d57a68442d10b2bf9528b037435f5c1ed213d11ee6d1d7d29c028f28"
+sha256 = "0ebe98ad4bfd8e7af7ffbdf8207fe1d6e1d2c643c54c377eceb5c30f0efa0f57"
 licence = "CC0-1.0"
 
 [[file]]
