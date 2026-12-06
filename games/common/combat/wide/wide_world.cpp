@@ -908,14 +908,16 @@ void wide_world::thrust_player() {
         vec64 axis;
         i64 push; // the change this frame, signed
     };
-    thruster_axis thrusters[2] = {{side, 0}, {up, 0}};
+    thruster_axis thrusters[3] = {{side, 0}, {up, 0}, {nose, 0}}; // (the surge: ahead or astern)
     bool thrusting = false;
     if (player_throttle >= 0) {
         thrusters[0].push = static_cast<i64>(std::clamp(player_thrusters.sway, -1, 1)) *
                             thruster_accel_of(numbers_.thruster_sway);
         thrusters[1].push = static_cast<i64>(std::clamp(player_thrusters.heave, -1, 1)) *
                             thruster_accel_of(numbers_.thruster_heave);
-        thrusting = thrusters[0].push != 0 || thrusters[1].push != 0;
+        thrusters[2].push = static_cast<i64>(std::clamp(player_thrusters.surge, -1, 1)) *
+                            thruster_accel_of(numbers_.thruster_surge);
+        thrusting = thrusters[0].push != 0 || thrusters[1].push != 0 || thrusters[2].push != 0;
     }
     if (limit > 0 && player_throttle >= 0) {
         if (assist_player) {

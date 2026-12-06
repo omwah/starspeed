@@ -104,7 +104,8 @@ Rigid bumps (see "Rigid bumps" below):
 | `thruster_sway` | the force of the sideways maneuvering thrusters (mass units times fine units a frame squared): the player's velocity changes along its own right axis by this over `player_mass`, with the power cells' share as the thrust has. Needs `thrust_accel` (see "Maneuvering thrusters"). 0: none | 0 to 10000000 | 0 |
 | `thruster_heave` | the same along the player's own up axis. 0: none | 0 to 10000000 | 0 |
 | `thruster_roll` | the angular acceleration of the roll thrusters about the nose, in the units of `hold_torque` (sixteenths of a 16-bit angle unit a frame, each frame). 0: none | 0 to 100000 | 0 |
-| `thruster_top` | the most speed (speed units) sway and heave raise the velocity to along their axis. 0: the player's top speed | 0 to 32767 | 0 |
+| `thruster_surge` | the same along the player's own nose: a burst forward or astern (the main drive cannot go astern; the burst can). It does not touch the throttle. 0: none | 0 to 10000000 | 0 |
+| `thruster_top` | the most speed (speed units) sway, heave and surge raise the velocity to along their axis. 0: the player's top speed | 0 to 32767 | 0 |
 | `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
@@ -401,12 +402,13 @@ in a game whose fight numbers have thrust.
 ## Maneuvering thrusters
 
 In a fight with `thrust_accel` the player can also be pushed sideways, up and down, and rolled, by thrusters the pack
-gives numbers for (surge, ahead and astern, is the main drive's: the throttle). The cockpit says which are worked each
-frame in `wide_world::player_thrusters` (-1, 0 or 1 for sway, heave and roll; it reads them only while the player's
+gives numbers for. The cockpit says which are worked each
+frame in `wide_world::player_thrusters` (-1, 0 or 1 for sway, heave, roll and surge; it reads them only while the player's
 engines are worked, `player_throttle` 0 or more, so a flown craft has none). With the player's own axes from its facing:
 
-- Sway and heave change the velocity along the right and the up axes by `force / player_mass` fine units a frame
-  (`thruster_sway`, `thruster_heave`, times `min(power, thrust_power_ref) / thrust_power_ref` as the thrust is). The
+- Sway and heave change the velocity along the right and the up axes, and surge along the nose (forward is 1; the
+  main drive cannot go astern, the burst can, and it never changes the throttle), by `force / player_mass` fine units
+  a frame (`thruster_sway`, `thruster_heave`, `thruster_surge`, times `min(power, thrust_power_ref) / thrust_power_ref` as the thrust is). The
   push never takes the velocity along its axis past `thruster_top` speed units (or the player's top speed when that is
   0), and a speed already past it is not changed by pushing the same way; pushing the other way is not held.
 - With the flight assist on, the assist leaves alone the axes being pushed (the rest of the velocity is held as ever);
@@ -414,7 +416,7 @@ engines are worked, `player_throttle` 0 or more, so a flown craft has none). Wit
 - Roll adds `thruster_roll` (times the power share) in the units of `hold_torque` to the spin about the nose each frame
   the order is given, up to the spin cap (the cap a bump's spin is held to). The attitude hold, where there is one, takes
   spin off at its own torque, so the pack should give a roll above it.
-- Equal and opposite orders cancel; nothing is drawn or counted, and all of it is whole numbers. With the four numbers
+- Equal and opposite orders cancel; nothing is drawn or counted, and all of it is whole numbers. With the numbers
   at 0 (the default) a fight is as it was and its hash is the same.
 
 ## Turrets

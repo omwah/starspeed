@@ -38,7 +38,7 @@ fight_world numbers(bool thrusters = true) {
     n.thrust_accel = 96, n.thrust_power_ref = 80, n.player_mass = 512;
     if (thrusters) {
         n.thruster_sway = 24 * 512, n.thruster_heave = 16 * 512;
-        n.thruster_roll = 100, n.thruster_top = 20;
+        n.thruster_roll = 100, n.thruster_top = 20, n.thruster_surge = 20 * 512;
     }
     return n;
 }
@@ -59,9 +59,9 @@ struct sortie {
         return {wide::mul30(sp, o.facing[1]) + o.drift.x, wide::mul30(sp, o.facing[4]) + o.drift.y,
                 wide::mul30(sp, o.facing[7]) + o.drift.z};
     }
-    void frame(int sway, int heave = 0, int roll = 0, int throttle = 0) {
+    void frame(int sway, int heave = 0, int roll = 0, int throttle = 0, int surge = 0) {
         w.player_throttle = throttle;
-        w.player_thrusters = {sway, heave, roll};
+        w.player_thrusters = {sway, heave, roll, surge};
         frame_input in;
         w.step(in, nullptr);
     }
@@ -75,10 +75,11 @@ TEST(wide_thruster, the_pack_gives_none_by_default_and_a_fight_without_them_is_a
     EXPECT_EQ(defaults.thruster_heave, 0);
     EXPECT_EQ(defaults.thruster_roll, 0);
     EXPECT_EQ(defaults.thruster_top, 0);
+    EXPECT_EQ(defaults.thruster_surge, 0);
     sortie a(numbers(false)), b(numbers(false));
     for (int i = 0; i < 40; ++i) {
         a.frame(0);
-        b.frame(1, 1, 1); // (orders to thrusters the pack does not have)
+        b.frame(1, 1, 1, 0, 1); // (orders to thrusters the pack does not have)
     }
     EXPECT_EQ(a.w.hash(), b.w.hash());
     EXPECT_EQ(b.velocity().x, 0);
@@ -218,4 +219,46 @@ TEST(wide_thruster, only_a_tug_that_is_flown_uses_them_and_they_are_deterministi
         b.frame(i % 3 - 1, i % 5 == 0 ? 1 : 0, i % 7 == 0 ? 1 : -1, 30);
     }
     EXPECT_EQ(a.w.hash(), b.w.hash());
+}
+
+TEST(wide_thruster, surge_is_a_burst_along_the_nose_forward_or_astern_and_leaves_the_throttle_be) {
+    sortie f(numbers());
+    f.w.assist_player = false;
+    f.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(f.velocity().y, 20) << "the force over the mass, along the nose";
+    EXPECT_EQ(f.velocity().x, 0);
+    EXPECT_EQ(f.velocity().z, 0);
+    EXPECT_EQ(f.w.player_throttle, 0) << "the throttle is the cockpit's and is not touched";
+    f.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(f.velocity().y, 40);
+    // Astern: the main drive cannot go there, the burst can.
+    sortie g(numbers());
+    g.w.assist_player = false;
+    for (int i = 0; i < 3; ++i)
+        g.frame(0, 0, 0, 0, -1);
+    EXPECT_EQ(g.velocity().y, -60);
+    // It stops at the thrusters' top speed, either way.
+    for (int i = 0; i < 100; ++i)
+        g.frame(0, 0, 0, 0, -1);
+    EXPECT_EQ(g.velocity().y, -20 * g.fps());
+    // The power cells scale it as they do the others.
+    sortie h(numbers(), 40);
+    h.w.assist_player = false;
+    h.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(h.velocity().y, 10);
+    // With the assist on, the axis is let be while the burst is worked and the assist takes the
+    // speed back to the throttle's once it is let go.
+    sortie k(numbers());
+    for (int i = 0; i < 5; ++i)
+        k.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(k.velocity().y, 100);
+    k.frame(0);
+    EXPECT_EQ(k.velocity().y, 4) << "the assist's thrust of 96 takes it back toward the throttle";
+    // None in the pack, none from the key.
+    auto none = numbers();
+    none.thruster_surge = 0;
+    sortie m(none);
+    m.w.assist_player = false;
+    m.frame(0, 0, 0, 0, 1);
+    EXPECT_EQ(m.velocity().y, 0);
 }

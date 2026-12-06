@@ -131,13 +131,13 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     // (The thrusters' keys, only where the fights have thrusters.)
     const auto& world = data().fight_world;
     const bool has_thrusters = has_thrust && (world.thruster_sway > 0 || world.thruster_heave > 0 ||
-                                              world.thruster_roll > 0);
+                                              world.thruster_roll > 0 || world.thruster_surge > 0);
     for (const auto& e : actions_->table())
         if (e.action.starts_with(group) && (has_hold || e.action != "flight.attitude_hold") &&
             (has_thrust || e.action != "flight.flight_assist") &&
             (has_thrusters ||
              !(e.action.starts_with("flight.sway_") || e.action.starts_with("flight.heave_") ||
-               e.action.starts_with("flight.roll_"))))
+               e.action.starts_with("flight.roll_") || e.action.starts_with("flight.surge_"))))
             actions.push_back(e.action);
     const auto kept = preferences_;
     const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));

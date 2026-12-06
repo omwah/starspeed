@@ -23,7 +23,7 @@ public:
     thruster_orders take();
 
 private:
-    bool held_[6] = {};
+    bool held_[8] = {};
 };
 
 /// The controls of the original games: its keys and their Shift and Alt combinations, the mouse's movement summed up

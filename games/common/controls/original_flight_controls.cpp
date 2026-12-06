@@ -37,7 +37,8 @@ flight_orders original_orders(const input::input_state& in) {
     o.emergency_spindrive = alt && drive_key;
     o.next_view = in.pressed("flight.view_next");
     o.match_speed = chorded("flight.match_speed", "flight.kamikaze");
-    o.return_chassis = chorded("flight.missile_return", "flight.throttle_up");
+    o.return_chassis = chorded("flight.missile_return", "flight.throttle_up") &&
+                       chorded("flight.missile_return", "flight.surge_forward");
     o.go_to_origin = in.pressed("flight.origin");
     o.lower_detail =
         (shares("flight.detail", "flight.sway_right") ? ctrl : alt) && in.pressed("flight.detail");
@@ -57,13 +58,15 @@ flight_orders original_orders(const input::input_state& in) {
 }
 
 void thruster_latch::note(const input::input_state& in) {
-    constexpr const char* actions[6] = {"flight.sway_right", "flight.sway_left",
-                                        "flight.heave_up",   "flight.heave_down",
-                                        "flight.roll_left",  "flight.roll_right"};
-    // (A thruster's key held with the Ctrl is the chorded action's: the detail's.)
+    constexpr const char* actions[8] = {
+        "flight.sway_right", "flight.sway_left",  "flight.heave_up",      "flight.heave_down",
+        "flight.roll_left",  "flight.roll_right", "flight.surge_forward", "flight.surge_back"};
+    // (A thruster's key held with the Ctrl is the chorded action's: the detail's, the recall's.)
     const bool ctrl = in.down("flight.ctrl");
-    for (int i = 0; i < 6; ++i) {
-        const bool chorded = ctrl && i == 0 && in.shares_code(actions[i], "flight.detail");
+    for (int i = 0; i < 8; ++i) {
+        const bool chorded =
+            ctrl && ((i == 0 && in.shares_code(actions[i], "flight.detail")) ||
+                     (i == 6 && in.shares_code(actions[i], "flight.missile_return")));
         if (!chorded && (in.pressed(actions[i]) || in.down(actions[i])))
             held_[i] = true;
     }
@@ -74,6 +77,7 @@ thruster_orders thruster_latch::take() {
     out.sway = (held_[0] ? 1 : 0) - (held_[1] ? 1 : 0);
     out.heave = (held_[2] ? 1 : 0) - (held_[3] ? 1 : 0);
     out.roll = (held_[4] ? 1 : 0) - (held_[5] ? 1 : 0);
+    out.surge = (held_[6] ? 1 : 0) - (held_[7] ? 1 : 0);
     for (auto& h : held_)
         h = false;
     return out;

@@ -116,7 +116,8 @@ and to stop it you turn it against its velocity and burn. Other ships fly as the
 The Long Ebb's tug has maneuvering thrusters (see [the fight's world](modding/experimental/fight-world.md#maneuvering-thrusters)),
 and its fights have these keys where the table below, which is the original games', has others. Everything not listed keeps its key.
 The thrusters work only on the tug (not on a craft that is flown): a held key pushes by the force the game's numbers give, and
-equal and opposite keys cancel. Surge is the main drive's: the throttle. Roll is a spin about the nose, which the attitude hold takes
+equal and opposite keys cancel. R and F are surge thrusters, a short burst forward along the nose and astern (the main
+drive cannot go astern); they do not move the throttle, which keeps `=` and `-`. Roll is a spin about the nose, which the attitude hold takes
 off again; Shift with the turn keys still rolls as it did.
 
 | Action | The Long Ebb | Original games |
@@ -124,7 +125,8 @@ off again; Shift with the turn keys still rolls as it did.
 | `flight.heave_up`, `flight.heave_down` (strafe up, down) | W, S; gamepad d-pad up, down | none |
 | `flight.sway_left`, `flight.sway_right` (strafe left, right) | A, D; gamepad d-pad left, right | none |
 | `flight.roll_left`, `flight.roll_right` | Q, E; gamepad West, North | none |
-| `flight.throttle_up`, `flight.throttle_down` | R, F as well as `=` and `-` (Shift with F is a stop, as with `-`) | `=` and `-` only |
+| `flight.surge_forward`, `flight.surge_back` | R, F | none |
+| `flight.throttle_up`, `flight.throttle_down` | unchanged: `=` and `-` (they are no longer also on R and F) | `=` and `-` |
 | `flight.spindrive` | J (Alt-J the emergency spindrive) | S (Alt-S) |
 | `flight.jettison` | Ctrl-J | J |
 | `flight.engine_room` | Tab | E |
@@ -201,8 +203,8 @@ settings still override them as ever.
 | `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands (The Long Ebb: Ctrl-J) |
 | `flight.throttle_full` | `key:+` | Fight: full throttle (also Shift with throttle up) |
-| `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up (The Long Ebb: also R) |
-| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) (The Long Ebb: also F) |
+| `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |
+| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) |
 | `flight.radar_out` | `key:.`, `key:x` | Fight: the radar sees twice as far |
 | `flight.radar_in` | `key:,`, `key:z` | Fight: the radar sees half as far; Z with Alt held shows ten times the frames in a second (from the ship) |
 | `flight.sway_left` |  | Fight: the maneuvering thrusters push the ship left, along its own axis (in a game whose fights have them; none by default, The Long Ebb has A) |
@@ -211,3 +213,5 @@ settings still override them as ever.
 | `flight.heave_down` |  | Fight: the maneuvering thrusters push the ship down (The Long Ebb has S) |
 | `flight.roll_left` |  | Fight: the maneuvering thrusters roll the ship the way a roll to the left turns it, counterclockwise as the pilot sees it (The Long Ebb has Q, and the pad's West button) |
 | `flight.roll_right` |  | Fight: the maneuvering thrusters roll the ship the other way (The Long Ebb has E, and the pad's North button) |
+| `flight.surge_forward` |  | Fight: the maneuvering thrusters give a burst forward along the nose; it does not move the throttle (The Long Ebb has R) |
+| `flight.surge_back` |  | Fight: the maneuvering thrusters give a burst astern, which the main drive cannot (The Long Ebb has F) |

@@ -297,6 +297,9 @@ struct fight_world {
     int thruster_sway = 0;
     /// The same for the thrusters along the player's own up axis. 0: no heave.
     int thruster_heave = 0;
+    /// The same for the surge thrusters along the player's own nose: a burst forward or astern
+    /// (the main drive cannot go astern; the burst can). 0: no surge.
+    int thruster_surge = 0;
     /// The angular acceleration of the roll thrusters about the nose, in the units of `hold_torque`
     /// (sixteenths of a 16-bit angle unit a frame, each frame). 0: no roll.
     int thruster_roll = 0;

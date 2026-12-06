@@ -64,16 +64,18 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
         {"flight.jettison", {{"key:j"}, {"key:j"}}},       // (with Ctrl in The Long Ebb)
         {"flight.guided_missile", {{"key:g"}, {"key:g"}}},
         {"flight.view_next", {{"key:space"}, {"key:space"}}},
-        {"flight.throttle_up", {{"key:=", "key:keypad_+"}, {"key:=", "key:keypad_+", "key:r"}}},
-        {"flight.throttle_down", {{"key:_", "key:keypad__"}, {"key:_", "key:keypad__", "key:f"}}},
+        // (The throttle keeps its keys: R and F are the surge thrusters', not a second pair.)
+        {"flight.throttle_up", {{"key:=", "key:keypad_+"}, {"key:=", "key:keypad_+"}}},
+        {"flight.throttle_down", {{"key:_", "key:keypad__"}, {"key:_", "key:keypad__"}}},
     };
     for (const auto& [action, pair] : moved) {
         EXPECT_EQ(codes(original, action), pair.first) << action << " in the originals";
         EXPECT_EQ(codes(ebb, action), pair.second) << action << " in The Long Ebb";
     }
     // The thrusters have no key until a game gives one.
-    for (const char* action : {"flight.sway_left", "flight.sway_right", "flight.heave_up",
-                               "flight.heave_down", "flight.roll_left", "flight.roll_right"}) {
+    for (const char* action :
+         {"flight.sway_left", "flight.sway_right", "flight.heave_up", "flight.heave_down",
+          "flight.roll_left", "flight.roll_right", "flight.surge_forward", "flight.surge_back"}) {
         EXPECT_TRUE(original.codes(action).empty()) << action;
         EXPECT_FALSE(ebb.codes(action).empty()) << action;
     }
@@ -83,6 +85,8 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
     EXPECT_EQ(ebb.codes("flight.sway_right"), (list{"key:d", "pad:dpad_right"}));
     EXPECT_EQ(ebb.codes("flight.roll_left"), (list{"key:q", "pad:west"}));
     EXPECT_EQ(ebb.codes("flight.roll_right"), (list{"key:e", "pad:north"}));
+    EXPECT_EQ(ebb.codes("flight.surge_forward"), (list{"key:r"}));
+    EXPECT_EQ(ebb.codes("flight.surge_back"), (list{"key:f"}));
     // The Ctrl is a modifier in every game.
     EXPECT_EQ(original.codes("flight.ctrl"), (list{"key:left_ctrl", "key:right_ctrl"}));
     // A game cannot give a key to an action the program does not have, nor a bad code.
@@ -150,17 +154,33 @@ TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
                     EXPECT_NE(code, "key:tab") << entry.action;
     }
     {
+        // R is the surge forward and never the throttle; with Ctrl it is the recall.
         bench plain(actions), chord(actions);
+        controls::thruster_latch a, c;
         plain.key("key:r");
+        a.note(plain.in);
         bool key_taken = false;
         EXPECT_EQ(controls::original_throttle(plain.in, key_taken).faster,
-                  controls::throttle_move::step);
+                  controls::throttle_move::none);
         EXPECT_FALSE(plain.orders().return_chassis);
+        EXPECT_EQ(a.take().surge, 1);
         ctrl(chord), chord.key("key:r");
+        c.note(chord.in);
         key_taken = false;
         EXPECT_EQ(controls::original_throttle(chord.in, key_taken).faster,
                   controls::throttle_move::none);
         EXPECT_TRUE(chord.orders().return_chassis);
+        EXPECT_EQ(c.take().surge, 0);
+        // F is the surge astern and does not step the throttle down.
+        bench back(actions);
+        controls::thruster_latch d;
+        back.key("key:f");
+        d.note(back.in);
+        key_taken = false;
+        EXPECT_EQ(controls::original_throttle(back.in, key_taken).slower,
+                  controls::throttle_move::none);
+        EXPECT_EQ(d.take().surge, -1);
+        EXPECT_FALSE(back.orders().fighter);
     }
     {
         bench plain(actions), chord(actions);

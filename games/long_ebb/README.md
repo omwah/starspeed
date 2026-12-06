@@ -78,13 +78,14 @@ where the tug is, the system the chart's cursor is on, and what the Log says. It
 cockpit by the system the tug is at (a fleet that was near, and had not turned on the tug, is not there when it
 resumes), on the chart, or, from a system's page, on that page again.
 
-**Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` and `R` up, `-` and `F`
-down, Shift with either a stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
+**Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
+stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
 `rules/fight_world.json`): `W` and `S` push it up and down along its own up axis, `A` and `D` left and right, `Q` and `E`
-roll it about its nose (on a gamepad the d-pad and the West and North buttons). They are small forces on the tug's mass,
+roll it about its nose (on a gamepad the d-pad and the West and North buttons), and `R` and `F` give a burst forward
+and astern along the nose (the throttle is not moved by them). They are small forces on the tug's mass,
 scaled by its power cells and stopped at a modest speed; with the flight assist on it leaves the axis you push alone and
-takes the speed off when you let go, with it off the tug coasts. The main drive is the surge: it only pushes ahead (there
-is no astern thruster; Alt-B and a turn against the velocity brake). To make room, some keys moved from the original games':
+takes the speed off when you let go, with it off the tug coasts. The main drive only pushes ahead; the `F` burst is the
+only way to push astern (Alt-B and a turn against the velocity also brake). To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). The table is in

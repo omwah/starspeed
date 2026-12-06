@@ -26,11 +26,11 @@ constexpr std::array<std::string_view, 6> data_files{"species.json",     "cluste
 
 const std::vector<std::pair<std::string, std::vector<std::string>>>& action_defaults() {
     // W and S heave, A and D sway, Q and E roll (the pad's d-pad, West and North buttons too), R
-    // and F are the throttle's second pair. What was on those keys is moved: the spindrive to J
-    // (Alt-J the emergency drive; with the engine room to Tab, the fighter to H (Alt-H is still the
-    // attitude hold), the kamikaze to M, and with Ctrl held: J the jettison, R the recall, D the
-    // detail and M the match speed. The airplane steering has no key (it is in the Settings, under
-    // Controls).
+    // and F are the surge thrusters' (a burst ahead and astern; the throttle keeps = and -). What
+    // was on those keys is moved: the spindrive to J (Alt-J the emergency drive; with the engine
+    // room to Tab, the fighter to H (Alt-H is still the attitude hold), the kamikaze to M, and with
+    // Ctrl held: J the jettison, R the recall, D the detail and M the match speed. The airplane
+    // steering has no key (it is in the Settings, under Controls).
     static const std::vector<std::pair<std::string, std::vector<std::string>>> table{
         {"flight.heave_up", {"key:w", "pad:dpad_up"}},
         {"flight.heave_down", {"key:s", "pad:dpad_down"}},
@@ -38,8 +38,10 @@ const std::vector<std::pair<std::string, std::vector<std::string>>>& action_defa
         {"flight.sway_right", {"key:d", "pad:dpad_right"}},
         {"flight.roll_left", {"key:q", "pad:west"}},
         {"flight.roll_right", {"key:e", "pad:north"}},
-        {"flight.throttle_up", {"key:=", "key:keypad_+", "key:r"}},
-        {"flight.throttle_down", {"key:_", "key:keypad__", "key:f"}},
+        {"flight.surge_forward", {"key:r"}},
+        {"flight.surge_back", {"key:f"}},
+        {"flight.throttle_up", {"key:=", "key:keypad_+"}},
+        {"flight.throttle_down", {"key:_", "key:keypad__"}},
         {"flight.spindrive", {"key:j"}},
         {"flight.engine_room", {"key:tab"}},
         {"flight.fighter", {"key:h"}},

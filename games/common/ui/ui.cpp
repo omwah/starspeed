@@ -185,13 +185,10 @@ const std::vector<binding_entry>& binding_table() {
          {"key:+"},
          "Fight: full throttle (also Shift with throttle up)",
          1},
-        {"flight.throttle_up",
-         {"key:=", "key:keypad_+"},
-         "Fight: throttle up (The Long Ebb: also R)",
-         1},
+        {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},
         {"flight.throttle_down",
          {"key:_", "key:keypad__"},
-         "Fight: throttle down (with Shift: stop) (The Long Ebb: also F)",
+         "Fight: throttle down (with Shift: stop)",
          1},
         {"flight.radar_out", {"key:.", "key:x"}, "Fight: the radar sees twice as far", 1},
         {"flight.radar_in",
@@ -226,6 +223,18 @@ const std::vector<binding_entry>& binding_table() {
          {},
          "Fight: the maneuvering thrusters roll the ship the other way (The Long Ebb has E, and "
          "the pad's North button)",
+         1},
+        {"flight.surge_forward",
+         {},
+         "Fight: the maneuvering thrusters give a burst forward along the nose; it does not move "
+         "the "
+         "throttle (The Long Ebb has R)",
+         1},
+        {"flight.surge_back",
+         {},
+         "Fight: the maneuvering thrusters give a burst astern, which the main drive cannot (The "
+         "Long "
+         "Ebb has F)",
          1},
     };
     return table;
@@ -321,6 +330,7 @@ bool meant_to_share(const std::string& a, const std::string& b,
            pair("flight.spindrive", "flight.jettison") ||
            pair("flight.fighter", "flight.attitude_hold") ||
            pair("flight.missile_return", "flight.throttle_up") ||
+           pair("flight.missile_return", "flight.surge_forward") ||
            pair("flight.detail", "flight.sway_right") ||
            pair("flight.match_speed", "flight.kamikaze");
 }
@@ -417,6 +427,8 @@ std::string binding_label(const std::string& action) {
         {"flight.heave_down", "Thrust down"},
         {"flight.roll_left", "Roll left"},
         {"flight.roll_right", "Roll right"},
+        {"flight.surge_forward", "Thrust ahead"},
+        {"flight.surge_back", "Thrust astern"},
     };
     const auto found = labels.find(action);
     if (found != labels.end())

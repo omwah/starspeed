@@ -39,9 +39,10 @@ struct throttle_orders {
 };
 
 /// What the maneuvering thrusters are asked for in a frame: -1, 0 or 1 along each axis (right, up,
-/// and the roll the steering's positive roll turns). Opposite keys held together cancel.
+/// the roll the steering's positive roll turns, and forward along the nose). Opposite keys held
+/// together cancel.
 struct thruster_orders {
-    int sway = 0, heave = 0, roll = 0;
+    int sway = 0, heave = 0, roll = 0, surge = 0;
 };
 
 /// What a control layer may need to know of the fight.
