@@ -59,7 +59,8 @@ no orders, as while the ship comes out of the drive), it lets the mouse go, and 
 back.
 
 In the ship viewer (a menu page, so the mouse is free) the left button held and dragged turns the model by hand:
-sideways turns it about its vertical axis, up and down tips it, and its own turn waits until the button is let go.
+sideways turns it about its own vertical axis, up and down tips it about the screen's horizontal axis (dragging up lifts
+the end nearest you, whichever way the model faces), and its own turn waits until the button is let go.
 The wheel zooms the model (a notch is an eighth of its usual size, from half to three times it; a notch is no key to
 move on to the next ship, which comes at the usual size).
 

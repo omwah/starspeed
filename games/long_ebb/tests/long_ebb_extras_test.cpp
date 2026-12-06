@@ -6,9 +6,13 @@
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/sequence/menu_screen.h"
+#include "games/common/space3d/computed_tables.h"
+#include "games/common/space3d/object_renderer.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
@@ -298,6 +302,100 @@ TEST(long_ebb_extras,
     ASSERT_TRUE(press(*game.walk, "key:space"));
     EXPECT_EQ(viewer_of(game)->zoom(), 16);
     EXPECT_EQ(viewer_of(game)->showing().name, "Hornet");
+}
+
+/// Where a point of the model, `z` units ahead of its centre, stands in the space the eye looks
+/// into: x across, y down, z away from the eye.
+std::array<int, 3> point_of(const games::space3d::mat3& orientation, int z) {
+    const auto v = games::space3d::transform({0, 0, static_cast<std::int16_t>(z)}, orientation);
+    return {v[0], v[1], v[2]};
+}
+
+/// Which end of the model, ahead (1000) or behind (-1000) its centre, is nearer the eye.
+int near_end_of(const games::space3d::mat3& orientation) {
+    return point_of(orientation, 1000)[2] < point_of(orientation, -1000)[2] ? 1000 : -1000;
+}
+
+TEST(ship_view, a_tip_of_the_hand_lifts_the_near_end_from_any_heading) {
+    const auto& tables = games::space3d::computed_trig_tables();
+    const games::space3d::trig trig{tables.tables, tables.octants};
+    using games::screens::ship_view_screen;
+    constexpr std::uint16_t up = 0xF800, down = 0x0800; // (a drag up is a tip by the lesser angle)
+    for (const std::uint16_t heading : {0x0000, 0x1000, 0x2000, 0x5000, 0x7000, 0xA000}) {
+        const auto level = ship_view_screen::oriented(trig, heading, 0, 0);
+        const auto level_half = ship_view_screen::oriented(trig, heading + 0x8000, 0, 0);
+        const int near_end = near_end_of(level);
+        if (std::abs(point_of(level, 1000)[2] - point_of(level, -1000)[2]) < 400)
+            continue; // (seen from the side, neither end is the near one)
+        ASSERT_EQ(near_end_of(level_half), -near_end) << "half a turn on, the other end is near";
+        for (const auto tip : {up, down}) {
+            const auto tipped = ship_view_screen::oriented(trig, heading, 0, tip);
+            const auto tipped_half = ship_view_screen::oriented(trig, heading + 0x8000, 0, tip);
+            const auto from = point_of(level, near_end), to = point_of(tipped, near_end);
+            const auto from_half = point_of(level_half, -near_end),
+                       to_half = point_of(tipped_half, -near_end);
+            const int sign = tip == up ? -1 : 1; // (the eye's y is down)
+            EXPECT_GT(sign * (to[1] - from[1]), 30) << "heading " << heading << " tip " << tip;
+            for (int axis = 0; axis < 3; ++axis)
+                EXPECT_NEAR(to[axis] - from[axis], to_half[axis] - from_half[axis], 3)
+                    << "heading " << heading << " axis " << axis << ": the same on the screen";
+            EXPECT_NEAR(to[0], from[0], 2) << "and not across it";
+        }
+    }
+    // A ship its species tips is tipped by the hand about the same axis: the near end still rises.
+    for (const std::uint16_t heading : {0x0000, 0x4000, 0x8000, 0xC000}) {
+        const auto level = ship_view_screen::oriented(trig, heading, 0x0400, 0);
+        const auto tipped = ship_view_screen::oriented(trig, heading, 0x0400, up);
+        const int near_end = near_end_of(level);
+        if (std::abs(point_of(level, 1000)[2] - point_of(level, -1000)[2]) >= 400)
+            EXPECT_LT(point_of(tipped, near_end)[1], point_of(level, near_end)[1]) << heading;
+    }
+    // Without a tip the orientation is the one the original draws.
+    EXPECT_EQ(ship_view_screen::oriented(trig, 0x1234, 0x0400, 0),
+              games::space3d::object_orientation(trig, 0x1234, 0x0400, 0));
+}
+
+TEST(long_ebb_extras,
+     a_drag_up_lifts_the_near_end_of_the_model_at_the_heading_it_has_and_half_a_turn_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The same viewer at the same tick; one run turns the model by hand across the page first (a
+    // whole page is half a turn, to the last unit), and then both drag up by the same amount.
+    std::array<int, 3> before[2], after[2];
+    int near_end[2] = {};
+    for (int turned = 0; turned < 2; ++turned) {
+        front game(turned ? "starspeed_long_ebb_extras_pitch_turned"
+                          : "starspeed_long_ebb_extras_pitch_plain");
+        ASSERT_TRUE(open_viewer(game));
+        const auto* const viewer = viewer_of(game);
+        ASSERT_TRUE(game.walk->run_ticks(120));
+        pointer_to(game, 0, 400);
+        ASSERT_TRUE(game.walk->run_ticks(2));
+        game.walk->feed(key("mouse:left", true));
+        ASSERT_TRUE(game.walk->run_ticks(3)); // (held: its own turn waits)
+        if (turned) {
+            pointer_to(game, 959, 400);
+            ASSERT_TRUE(game.walk->run_ticks(2));
+            EXPECT_NEAR(viewer->hand_yaw(), 0x8000, 0x60) << "half a turn, to the unit";
+        }
+        const auto level = viewer->posed().orientation;
+        near_end[turned] = near_end_of(level);
+        before[turned] = point_of(level, near_end[turned]);
+        pointer_to(game, turned ? 959 : 0, 340); // 60 units up
+        ASSERT_TRUE(game.walk->run_ticks(2));
+        EXPECT_EQ(viewer->hand_pitch(),
+                  static_cast<std::uint16_t>(-60 * 0x8000 / viewer->layout().width));
+        after[turned] = point_of(viewer->posed().orientation, near_end[turned]);
+        keep(game.walk->picture(), turned ? "viewer_pitch_turned" : "viewer_pitch_plain");
+        game.walk->feed(key("mouse:left", false));
+        ASSERT_TRUE(game.walk->run_ticks(1));
+    }
+    EXPECT_EQ(near_end[0], -near_end[1]) << "half a turn on, the other end of the model is near";
+    for (int turned = 0; turned < 2; ++turned) {
+        EXPECT_LT(after[turned][1], before[turned][1]) << "the near end goes up";
+        EXPECT_NEAR(after[turned][0], before[turned][0], 3) << "and not across";
+    }
+    EXPECT_NEAR(after[0][1] - before[0][1], after[1][1] - before[1][1], 12)
+        << "the same lift at both headings";
 }
 
 TEST(long_ebb_extras, a_drag_on_another_screen_is_ignored_by_the_viewer_opened_after_it) {

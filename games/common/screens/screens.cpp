@@ -1337,12 +1337,25 @@ screen_action ship_view_screen::update(screen_context& ctx) {
     return screen_action::none();
 }
 
+space3d::mat3 ship_view_screen::oriented(const space3d::trig& trig, std::uint16_t heading,
+                                         std::uint16_t pitch, std::uint16_t screen_pitch) {
+    const auto own = space3d::object_orientation(trig, heading, pitch, 0);
+    if (screen_pitch == 0)
+        return own; // (the ship as the original shows it, to the last bit)
+    // A turn about the screen's horizontal axis (x), put after the ship's own turn.
+    const std::int16_t s = trig.sin(screen_pitch), c = trig.cos(screen_pitch);
+    const space3d::mat3 about_x{{{32767, 0, 0}, {0, c, s}, {0, static_cast<std::int16_t>(-s), c}}};
+    return space3d::multiply(own, about_x);
+}
+
 ship_view_screen::pose ship_view_screen::posed() const {
     pose p;
     p.model = showing().model;
     p.heading = static_cast<std::uint16_t>(shown_spin_ + hand_yaw_);
     const auto look = species_ < parade_.looks.size() ? parade_.looks[species_] : ship_look{};
-    p.pitch = static_cast<std::uint16_t>(look.pitch + hand_pitch_);
+    p.pitch = static_cast<std::uint16_t>(look.pitch);
+    p.screen_pitch = hand_pitch_;
+    p.orientation = oriented(*parade_.trig, p.heading, p.pitch, p.screen_pitch);
     const auto away = [&](int angle) {
         return static_cast<std::int16_t>(-flight::flight_math::mul(
             static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
@@ -1410,8 +1423,7 @@ void ship_view_screen::draw(screen_context& ctx) {
         !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty()) {
         auto model = present::object_of(*fleet_.models, static_cast<std::size_t>(shown.model));
         model.y = shown.y, model.z = shown.z;
-        model.orientation =
-            space3d::object_orientation(*parade_.trig, shown.heading, shown.pitch, 0);
+        model.orientation = shown.orientation;
         model.animation = shown.animation;
         present::paint_target target{picture_.data(), view_width};
         if (meshes) {

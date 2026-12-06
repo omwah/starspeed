@@ -517,19 +517,30 @@ public:
     struct pose {
         int model = 0;
         std::uint16_t heading = 0, pitch = 0;
+        std::uint16_t screen_pitch = 0; ///< the hand's tip about the screen's horizontal axis
+        /// What the renderer takes: the turn and the tip, then the hand's tip (see `oriented`).
+        space3d::mat3 orientation{};
         std::int32_t y = 0, z = 0; ///< down and away from the eye
         int zoom = 16;             ///< in sixteenths: 16 is the usual framing
         std::array<std::int16_t, 32> animation{};
     };
     pose posed() const;
+    /// The orientation of a ship turned by `heading` about its own vertical axis and tipped by
+    /// `pitch` (as its species is), and then tipped by `screen_pitch` about the screen's horizontal
+    /// axis, whatever way the ship faces: dragging up (a screen pitch the less) lifts the end of
+    /// the ship that is nearest the viewer.
+    static space3d::mat3 oriented(const space3d::trig& trig, std::uint16_t heading,
+                                  std::uint16_t pitch, std::uint16_t screen_pitch);
     std::size_t species() const { return species_; }
     const shot& showing() const { return parade_.species_list[species_][shot_]; }
     int distance() const { return shown_distance_; }
     std::uint16_t spin() const { return shown_spin_; }
     /// How far the hand has turned the ship (the left mouse button held and dragged: across the
-    /// page's width is half a turn) from where it turns by itself and from how its species is
-    /// tipped. The ship's own turn waits while the button is held and goes on, from the angle it
-    /// was left at, when it is let go; the next ship starts square.
+    /// page's width is half a turn) from where it turns by itself: about the ship's own vertical
+    /// axis, as its own turn is. Up and down is a tip about the screen's horizontal axis, as seen
+    /// after the turn, so it lifts the near end of the ship from any heading. The ship's own turn
+    /// waits while the button is held and goes on, from the angle it was left at, when it is let
+    /// go; the next ship starts square.
     std::uint16_t hand_yaw() const { return hand_yaw_; }
     std::uint16_t hand_pitch() const { return hand_pitch_; }
     /// How large the ship is shown, in sixteenths of its usual size (the mouse's wheel: a notch is
