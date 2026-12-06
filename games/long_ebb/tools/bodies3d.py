@@ -751,10 +751,12 @@ def lowwater(frame, seed):
 
 def colours_of(mesh, mat):
     """The colour run of a material as ark.py and stations.py give one: `lit` by the place's sun, a
-    `lamp` that gives light of its own, or `night`: lit by the sun, and a lamp's colour where it is
-    turned from it."""
+    `lamp` that gives light of its own, a `fire` (one colour however it is lit, with no glow about
+    it), or `night`: lit by the sun, and a lamp's colour where it is turned from it."""
     if mat[0] == "lamp":
         return lantern(mesh, mat[1], mat[2])
+    if mat[0] == "fire":
+        return steady(mat[1], mat[2])
     if mat[0] == "night":
         return lamp(mat[3], lit(mat[1], mat[2]))
     return lit(mat[1], mat[2])

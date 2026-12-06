@@ -113,6 +113,24 @@
    "file": "ark.glb",
    "scale": 1000.0,
    "radius": 924
+  },
+  {
+   "name": "lectern_station",
+   "file": "lectern_station.glb",
+   "scale": 1000.0,
+   "radius": 985
+  },
+  {
+   "name": "anvil_station",
+   "file": "anvil_station.glb",
+   "scale": 1000.0,
+   "radius": 979
+  },
+  {
+   "name": "shepherd_station",
+   "file": "shepherd_station.glb",
+   "scale": 1000.0,
+   "radius": 962
   }
  ]
 }

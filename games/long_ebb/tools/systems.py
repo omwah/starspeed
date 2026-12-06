@@ -537,7 +537,7 @@ def forge_station(at, size, rot=(0, 0, 0), heat=1.0, drift=(0.0, 0.25, 0.5), len
         how, ramp_name, place = kind[:3]
         first, count = B.PALETTE["ramps"][ramp_name]
         col = pal(ramp_name, int(round(place * (count - 1))))
-        if how == "lamp":
+        if how in ("lamp", "fire"):
             o.data.materials.append(B.glow("forgelamp%d" % len(o.data.materials), col, glows.get(kind, 5.0) * heat))
         else:
             o.data.materials.append(looks.get(kind, lambda col_: B.mat("forgedark%d" % len(o.data.materials), col_, 0.85))(col))

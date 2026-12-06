@@ -40,9 +40,10 @@ with no pod), and each deposit mined at Slag is counted as `slag_mined`, for the
 A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines take about the frames the old flight took to reach it or to stop, whichever way the tug is moving; Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
 
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
-turns each of the game's ten ship models and the ark in turn, the tug, the ark *Patient Hand*, the Hornet, the Gnat, the
+turns each of the game's ten ship models, the ark and the three stations in turn (fourteen in all), the tug, the ark
+*Patient Hand*, the great lantern of Lectern, the forge of Anvil, the riding station of Shepherd, the Hornet, the Gnat, the
 Maul, the hail buoy, the heavy bolt, the Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name
-and a line about it (the ark is thirty tugs long; the viewer brings every model as near as it is large). Holding the left
+and a line about it (the ark is thirty tugs long and the stations 105 to 231; the viewer brings every model as near as it is large). Holding the left
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it so that the end nearest you lifts, from any heading); the
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers

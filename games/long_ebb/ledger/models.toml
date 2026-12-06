@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "31a38edda677dae89364993a7811bfab6b6a3451ff0f28e048de39b8642e3c3c"
+sha256 = "f095a3816e0276240a43cb53c5c0c824ce923f691cebb83c6e2006130dff875b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -288,7 +288,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "1e89547cde5a035728c135870add59fb2ab3abf2665bae595b1b6b3e928c0587"
+sha256 = "eb0e0d8138e496549b761b946e1a214b7f5cadc5f8477bf1aa55798e8a58e839"
 licence = "CC0-1.0"
 
 [[file]]
@@ -297,7 +297,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "d19fb94b33404f63781e7c36586e5cd9c4f2aeb6841e08dbb739d6f42a11ae57"
+sha256 = "e40d755980229e9905ac9a781aac94d5a88870fe924d384e2a191a81d29c03ab"
 licence = "CC0-1.0"
 
 [[file]]
@@ -306,7 +306,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "342e968aeec8109b8d3915df113e65c820a07fd2745f9f32a9422da4e5d91773"
+sha256 = "7b9ca5ed911dde1ad74652a2bd69dd190dfe0ee4b626210573d0f78e5e398f74"
 licence = "CC0-1.0"
 
 [[file]]

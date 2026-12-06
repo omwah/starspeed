@@ -59,9 +59,10 @@ BAY = {"deep": 2000, "wide": 912, "high": 800, "floor": 400, "roof": 400, "back"
 BOOM = 640
 ARM = {"out": 5600, "down": 2400, "half": 160}
 
-# A material: (kind, ramp, place on the ramp). `lit` is lit by the sun; `lamp` shines by itself; `night` is lit
-# by the sun and shines by itself where it is turned from it (paper or cloth with a lamp inside), its fourth
-# number the place on the ramp `glow`.
+# A material: (kind, ramp, place on the ramp). `lit` is lit by the sun; `lamp` shines by itself and the game lays
+# a soft glow about it; `fire` shines by itself with no glow about it (a wide face of fire, whose glow would hide
+# the station); `night` is lit by the sun and shines by itself where it is turned from it (paper or cloth with a
+# lamp inside), its fourth number the place on the ramp `glow`.
 DOCK_LAMP = ("lamp", "glow", 0.95)
 # What each station's cradle is made of, and the dark of its bay (of its own place's colours).
 DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)), "anvil": (("lit", "grey", 0.3), ("lit", "grey", 0.08)),
@@ -74,9 +75,9 @@ FORGED = ("lit", "orrow", 0.42)
 FORGED_DARK = ("lit", "orrow", 0.3)
 FORGED_HOT = ("lit", "orrow", 0.66)
 SOOT = ("lit", "grey", 0.07)
-HEAT = ("lamp", "glow", 0.52)
-HEARTH = ("lamp", "glow", 0.7)
-EMBER = ("lamp", "glow", 0.34)
+HEAT = ("fire", "glow", 0.52)
+HEARTH = ("fire", "glow", 0.7)
+EMBER = ("fire", "glow", 0.34)
 FORGE_LAMP = ("lamp", "glow", 0.84)
 
 PAPER = ("night", "vellid", 0.95, 0.9)
@@ -441,8 +442,10 @@ def lectern(s):
         for a, b, c, mat in ((root_lo, tip_lo, crease, VANE), (tip_lo, tip_hi, crease, VANE_SHADE), (tip_hi, root_hi, crease, VANE),
                              (root_hi, root_lo, crease, VANE_SHADE)):
             normal = np.cross(b - a, c - a)
+            # (its two sides are a little apart, so that neither shows through the other)
+            back = -0.002 * normal / np.sqrt((normal * normal).sum())
             s.tri(a, b, c, normal, mat)
-            s.tri(a, b, c, -normal, VANE_SHADE if mat is VANE else VANE)
+            s.tri(a + back, b + back, c + back, -normal, VANE_SHADE if mat is VANE else VANE)
         s.hbox(-0.815, 0.175, angle, 0.032, 0.115, 0.145)
     # the tug dock, on a boom to the station's right between the first bulb and the second
     s.cradle(-0.185, 0.33, mast)
@@ -487,10 +490,11 @@ def shepherd(s):
     for angle in (np.radians(58.0), np.radians(122.0)):
         side = np.array([-np.sin(angle), np.cos(angle), 0.0])
         c = [place(0.36, 0.03, angle), place(0.78, 0.03, angle), place(0.84, 0.46, angle), place(0.5, 0.42, angle)]
+        # (its two sides are a little apart, so that neither shows through the other)
         s.quad(c[0], c[1], c[2], c[3], side, SAIL)
-        s.quad(c[0], c[1], c[2], c[3], -side, SAIL_SHADE)
+        s.quad(*(q - 0.003 * side for q in c), -side, SAIL_SHADE)
         for t in (0.0, 0.34, 0.67, 1.0):
-            A.bar(s, c[0] + (c[1] - c[0]) * t, c[3] + (c[2] - c[3]) * t, 0.005, 3, BATTEN)
+            A.bar(s, c[0] + (c[1] - c[0]) * t - 0.0015 * side, c[3] + (c[2] - c[3]) * t - 0.0015 * side, 0.006, 3, BATTEN)
         s.hbox(0.6, 0.245, angle, 0.007, 0.24, 0.215)
     # the lamp at the masthead
     s.lathe([(0.88, 0.0), (0.89, 0.026), (0.915, 0.034), (0.94, 0.016), (0.94, 0.0)], 8 if fine else 6, [RIB, RING_LAMP, RING_LAMP, RIB])

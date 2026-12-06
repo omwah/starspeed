@@ -1,5 +1,6 @@
 // The Extras menu of The Long Ebb, with the keys a player presses: the ship viewer shows the ten
-// ship models of the game and the ark in turn, each with its name and a line about it; practice
+// ship models of the game, the ark and the three stations in turn, each with its name and a line
+// about it; practice
 // combat starts each fleet in a new ship of its own and leaving goes back to the menus; and neither
 // touches a saved game.
 #include "formats/modern/png.h"
@@ -18,9 +19,11 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -120,7 +123,8 @@ int lit_pixels(const content::image& picture) {
 
 } // namespace
 
-TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_name_and_a_line) {
+TEST(long_ebb_extras,
+     the_viewer_shows_the_ten_ships_the_ark_and_the_three_stations_each_with_its_name_and_a_line) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_extras_viewer");
     ASSERT_TRUE(game.begin());
@@ -131,7 +135,8 @@ TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_n
     std::vector<std::string> names;
     std::set<std::string> lines;
     int tug_lit = 0, ark_lit = 0;
-    for (int shown = 0; shown < 11 && game.walk->screen_name() == "ship_view"; ++shown) {
+    std::map<std::string, int> station_lit;
+    for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
         const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
             game.run.session->screens().top());
         ASSERT_NE(viewer, nullptr);
@@ -152,22 +157,40 @@ TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_n
             ark_lit = lit_pixels(picture);
             EXPECT_EQ(ship.model, 18) << "(her mesh, after the fights' eighteen)";
         }
+        // (The three stations' meshes come after the ark's, in the order of their systems.)
+        for (const auto& [name, model, shot] :
+             {std::tuple{"The great lantern of Lectern", 19, "viewer_station_lectern"},
+              std::tuple{"The forge of Anvil", 20, "viewer_station_anvil"},
+              std::tuple{"The riding station of Shepherd", 21, "viewer_station_shepherd"}})
+            if (ship.name == name) {
+                keep(picture, shot);
+                station_lit[name] = lit_pixels(picture);
+                EXPECT_EQ(ship.model, model) << name;
+            }
         if (ship.name == "Orrow hammer")
             keep(picture, "viewer_hammer");
         if (ship.name == "Sesh skiff")
             keep(picture, "viewer_skiff");
         ASSERT_TRUE(press(*game.walk, "key:space")); // (the next ship)
     }
-    EXPECT_EQ(names,
-              (std::vector<std::string>{"The Marrow, salvage tug", "The Patient Hand", "Hornet",
-                                        "Gnat", "Maul", "Hail buoy", "Heavy bolt", "Vellid kite",
-                                        "Orrow hammer", "Orrow spark", "Sesh skiff"}));
-    EXPECT_EQ(lines.size(), 11u) << "each has a line of its own";
+    EXPECT_EQ(names, (std::vector<std::string>{"The Marrow, salvage tug", "The Patient Hand",
+                                               "The great lantern of Lectern", "The forge of Anvil",
+                                               "The riding station of Shepherd", "Hornet", "Gnat",
+                                               "Maul", "Hail buoy", "Heavy bolt", "Vellid kite",
+                                               "Orrow hammer", "Orrow spark", "Sesh skiff"}));
+    EXPECT_EQ(lines.size(), 14u) << "each has a line of its own";
     // The ark is brought as near as she is large, as every model is: she covers as much of the
     // view as the tug does, give or take (she is a thin hull with a ring and a mast).
     EXPECT_GT(tug_lit, 5000);
     EXPECT_GT(ark_lit, tug_lit / 4);
     EXPECT_LT(ark_lit, tug_lit * 4);
+    // Each station is brought as near as it is large too, and is seen: a spine with its rings,
+    // spokes and lines covers less of the view than a hull does, and not nothing.
+    ASSERT_EQ(station_lit.size(), 3u);
+    for (const auto& [name, lit] : station_lit) {
+        EXPECT_GT(lit, tug_lit / 12) << name;
+        EXPECT_LT(lit, tug_lit * 4) << name;
+    }
     EXPECT_EQ(game.walk->screen_name(), "ship_view") << "after the last, the first again";
     const auto* const again =
         dynamic_cast<const games::screens::ship_view_screen*>(game.run.session->screens().top());

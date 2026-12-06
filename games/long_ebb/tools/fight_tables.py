@@ -1,7 +1,7 @@
 """Writes the tables the game's fights are made from, from the ten models' own numbers (content/ships.json):
 
     models/ships.json            the player's side's meshes, in the places the fight code asks for them by number,
-                                 and after them the ark's, which the ship viewer shows
+                                 and after them the ark's and the three stations', which the ship viewer shows
     models/fleet.<name>.json     one fleet's meshes: kites, hammers, skiffs
     content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes, each with its mass
 
@@ -53,16 +53,21 @@ PLAYER_SIDE = [
 ]
 
 # What the ship viewer shows besides (content/viewer.json): Harbour's ark, which is a body of scenery in a fight
-# (the set `bodies`) and not a thing of the player's side. Her mesh comes after the others in the player's set. A
+# (the set `bodies`) and not a thing of the player's side, and after her the three stations (tools/stations.py), which
+# are listed as she is: at a scale of 1,000, far under their own size (a unit of the forge's model is 125,000 units
+# of the fight). Her mesh comes after the others in the player's set. A
 # set's list takes a scale of at most 1,000 and a unit of her model is 17,000 units of the fight (tools/ark.py), so
 # she is listed at a seventeenth of her size, and her radius is how far she reaches from her middle at that. The
 # viewer brings each model as near as it is large, so she fills its picture as she would at her own size, and as
 # the others fill it; in a fight she is the set `bodies`' mesh at her own size. Each is (name, file, scale, radius).
 sys.path.insert(0, HERE)
 import ark  # noqa: E402
+import stations  # noqa: E402
 
 SHOWN_SCALE = 1000.0
-SHOWN = [("ark", "ark.glb", SHOWN_SCALE, math.ceil(ark.reach(ark.build(1)) * SHOWN_SCALE))]
+SHOWN = [("ark", "ark.glb", SHOWN_SCALE, math.ceil(ark.reach(ark.build(1)) * SHOWN_SCALE))] + [
+    (stations.BODIES[name]["model"], stations.BODIES[name]["model"] + ".glb", SHOWN_SCALE,
+     math.ceil(stations.reach(stations.build(name)) * SHOWN_SCALE)) for name in stations.NAMES]
 
 FLEETS = {
     "kites": ["kite"],

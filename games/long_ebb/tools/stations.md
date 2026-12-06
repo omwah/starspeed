@@ -15,7 +15,7 @@ in `content/stations.json`, which nothing reads; this note is for whoever places
 | Longest, in tug lengths (1,040) and at 24 units a metre | 173; 7.5 km | 231; 10 km | 105; 4.6 km |
 | Triangles, colours | 1,750, 13 | 1,564, 12 | 740, 18 |
 | Hit boxes | 61 | 55 | 63 |
-| Share of its surface in a box | 0.993 | 0.987 | 0.940 |
+| Share of its surface in a box | 0.993 | 0.987 | 0.941 |
 | Lamps | 30 | 44 | 26 |
 | Dock mark (x, y, z) | 33,958, -17,336, -28 | 40,518, 87,496, -28 | 10,822, -600, -28 |
 
@@ -75,7 +75,9 @@ As every model of the set `bodies` (`tools/bodies3d.md`): 1 unit is `body_radius
 further than 1 from the origin, each material is a run of palette entries of the place's own ramps, a lamp is of
 one colour and glows. The axes are the ships' and the ark's: +y up, +z along the spine, so +x is the station's
 left. The origin is on the spine. Under 2,000 triangles each. Paper and tent cloth are runs whose night colour is
-a lamp's: lit paper by day, a lantern by night.
+a lamp's: lit paper by day, a lantern by night. The forge's wide faces of fire (the crucible's belt, the hearths' and
+the bell's mouths, the radiators' roots) are of one colour and do not glow, since the game's glow about so wide a face
+would hide the station; its small lamps glow.
 
 For the ship viewer the same files are meshes 19, 20 and 21 of the player's set (`models/ships.json`,
 `tools/fight_tables.py`), at a scale of 1,000 as the ark is (a set's list takes no more), so far smaller than
