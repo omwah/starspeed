@@ -37,6 +37,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sto
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_timing_test.cpp) # how long a whole run takes a player
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_journeys_test.cpp) # the endings reached by journeys, their days and fuel, and Harbour arrived at on the days of the run
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_extras_test.cpp) # its Extras menu: the ship viewer and practice combat
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture

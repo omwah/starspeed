@@ -1,0 +1,573 @@
+// The Long Ebb played through by its journeys: each ending reached by the shortest honest route the
+// game's own rules allow (the days and the fuel the legs cost are read from the game as it flies
+// them), and Harbour arrived at on the days of the run. Every step goes through the chart, the
+// drive, the talks and the trade page as a player does; what a test puts in place by hand is said
+// where it is done.
+//
+// Set EBB_JOURNEY_REPORT to have each route written to stderr as a table, and LONG_EBB_SHOTS to a
+// folder to have the arrivals at Harbour kept as pictures.
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/travel.h"
+#include "games/common/hooks/ending_rules.h"
+#include "games/common/hooks/world_events.h"
+#include "games/common/replay.h"
+#include "games/common/screens/screens.h"
+#include "games/common/session.h"
+#include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_story.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iostream>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace long_ebb_tests;
+namespace story = games::long_ebb::story;
+
+/// The systems of the cluster, by their place in its file.
+enum system_number { harbour, margin, lectern, anvil, slag, shepherd, lowwater };
+
+const char* const system_names[] = {"Harbour", "Margin",   "Lectern", "Anvil",
+                                    "Slag",    "Shepherd", "Lowwater"};
+
+constexpr int tank = 360, burn_a_leg = 40, days_a_leg = 2, last_day = 40;
+
+/// The legs a journey between two systems takes: one for each started sixty units, and one at
+/// least (the game's own rule, `travel.legs` of its script).
+int legs_between(play& game, int a, int b) {
+    if (a < 0 || b < 0)
+        return 0;
+    const auto& p = game.info(a);
+    const auto& q = game.info(b);
+    const int distance = games::common::system_distance(p.x - q.x, p.y - q.y, p.z - q.z);
+    return std::max(1, (distance + 59) / 60);
+}
+
+/// Where the tug is, as the system's place in the cluster's file (-1: between systems).
+int tug_at(play& game) {
+    const auto system = game.run.game->world().get<games::location>(game.player()).system;
+    if (system == entt::null || !game.run.game->world().valid(system))
+        return -1;
+    return game.run.game->world().get<games::star_system_info>(system).index;
+}
+
+/// A system's name (the place a journey that a fight cut was at is "in flight").
+const char* name_of(int system) {
+    return system < 0 ? "(in flight)" : system_names[system];
+}
+
+/// The legs flown one after another, with what each cost.
+struct tour {
+    struct row {
+        int from, to, legs, days, fuel;
+    };
+    explicit tour(play& g) : game(g) {}
+
+    /// Flies to the system through the chart, and notes the days and the fuel the journey took.
+    ::testing::AssertionResult go(int to) {
+        const int from = tug_at(game);
+        const auto day = game.var("mod.long-ebb.day");
+        const int fuel = game.fuel();
+        if (auto flown = game.fly_to(to); !flown)
+            return flown;
+        notes.push_back({from, to, legs_between(game, from, to),
+                         static_cast<int>(game.var("mod.long-ebb.day") - day), fuel - game.fuel()});
+        return ::testing::AssertionSuccess();
+    }
+    /// Notes a journey flown some other way (the one a fight cut).
+    void note(int from, int to, std::int64_t day, int fuel) {
+        notes.push_back({from, to, legs_between(game, from, to),
+                         static_cast<int>(game.var("mod.long-ebb.day") - day), fuel - game.fuel()});
+    }
+
+    int days() const {
+        int sum = 0;
+        for (const auto& n : notes)
+            sum += n.days;
+        return sum;
+    }
+    int fuel_used() const {
+        int sum = 0;
+        for (const auto& n : notes)
+            sum += n.fuel;
+        return sum;
+    }
+    /// Writes the route as a table where the environment asks for it.
+    void report(const char* title) const {
+        if (!std::getenv("EBB_JOURNEY_REPORT"))
+            return;
+        std::cerr << "== " << title << "\n";
+        for (const auto& n : notes)
+            std::cerr << "  " << name_of(n.from) << " -> " << name_of(n.to) << ": " << n.legs
+                      << " legs (by distance), " << n.days << " days, fuel " << n.fuel << "\n";
+        std::cerr << "  total " << days() << " days, fuel " << fuel_used() << ", day "
+                  << game.var("mod.long-ebb.day") << ", tank " << game.fuel() << "\n";
+    }
+
+    play& game;
+    std::vector<row> notes;
+};
+
+/// The game's cockpit that is on top of the screens, if there is one.
+games::screens::combat_screen* cockpit_of(play& game) {
+    return dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+}
+
+/// A talk with the Warden at Harbour that fills the tank, then leaves.
+::testing::AssertionResult refuel(play& game) {
+    if (!game.talk_with(5))
+        return ::testing::AssertionFailure() << "the Warden's talk does not open";
+    if (auto said = game.say_all({"Fuel", "Go on", "Leave"}); !said)
+        return said;
+    return game.fuel() == tank ? ::testing::AssertionSuccess()
+                               : ::testing::AssertionFailure() << "the tank holds " << game.fuel();
+}
+
+/// What the Vellid say at Lectern as a first talk: the tide chart for two berths of their archive,
+/// and their treaty with it.
+::testing::AssertionResult take_the_chart_for_the_archive(play& game) {
+    if (!game.talk_with(2))
+        return ::testing::AssertionFailure() << "the Vellid's talk does not open";
+    return game.say_all({"Go on", "We need a tide chart.", "Carry your archive out.", "Go on"});
+}
+
+/// What the Orrow say at Anvil as a first talk: a keel weld for the oath.
+::testing::AssertionResult take_the_weld_for_the_oath(play& game) {
+    if (!game.talk_with(3))
+        return ::testing::AssertionFailure() << "the Orrow's talk does not open";
+    return game.say_all(
+        {"My ark is dying.", "We need a keel weld.", "I will swear.", "I swear.", "Go on"});
+}
+
+/// The Sesh at Shepherd asked for the wake line: they set the gauntlet.
+::testing::AssertionResult ask_for_the_gauntlet(play& game) {
+    if (!game.talk_with(4))
+        return ::testing::AssertionFailure() << "the Sesh's talk does not open";
+    return game.say_all({"We need a wake line.", "I will run your gauntlet.", "Go on", "Leave"});
+}
+
+/// What the gauntlet's fight cost the tug.
+struct skiffs {
+    bool won = false;
+    int parts_lost = 0;
+    double seconds = 0;
+};
+
+/// Leaves for `to` with the gauntlet waiting: the skiffs meet the tug at the end of the first leg
+/// and attack, the pilot flies the fight (the same pilot the pacing tests use), and the drive is
+/// started again for `to` as a player does after a fight. The tug is not mended after it.
+::testing::AssertionResult run_the_gauntlet(play& game, tour& log, int to, skiffs& out) {
+    const int from = tug_at(game);
+    const auto day = game.var("mod.long-ebb.day");
+    const int fuel = game.fuel();
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    if (!map)
+        return ::testing::AssertionFailure() << "there is no chart";
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    if (!map->select(game.system(to)))
+        return ::testing::AssertionFailure() << "the chart does not have system " << to;
+    if (!press(*game.walk, "key:return"))
+        return ::testing::AssertionFailure() << "the drive does not start";
+    bool fighting = false;
+    for (int tick = 0; tick < 12000 && !fighting; tick += 5) {
+        game.walk->run_ticks(5);
+        const auto* const c = cockpit_of(game);
+        fighting = c && !c->passing() && c->sim().status().phase == 2;
+    }
+    if (!fighting)
+        return ::testing::AssertionFailure() << "the skiffs do not attack";
+    auto* const fight = cockpit_of(game);
+    const auto record = fly_cockpit(*game.walk, fight, 4, 0, 1);
+    out.won = record.won, out.parts_lost = record.parts_lost, out.seconds = record.seconds();
+    game.walk->run_ticks(240);
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(60);
+    if (!record.won)
+        return ::testing::AssertionFailure() << "the fight is not won";
+    // (The first leg of the journey was flown before the fight: it is one row, and the rest of the
+    // way, from where the fight left the tug, is the next.)
+    log.note(from, -1, day, fuel);
+    const int mid_from = tug_at(game);
+    const auto day_after = game.var("mod.long-ebb.day");
+    const int fuel_after = game.fuel();
+    auto rest = game.fly_to(to);
+    if (rest)
+        log.note(mid_from, to, day_after, fuel_after);
+    (void)from;
+    return rest;
+}
+
+/// The loans handed to the Warden: the talk at Harbour that ends the run.
+::testing::AssertionResult hand_over(play& game) {
+    if (!game.talk_with(5))
+        return ::testing::AssertionFailure() << "the Warden's talk does not open";
+    if (game.state() != "hand_over")
+        return ::testing::AssertionFailure() << "the Warden's talk is at " << game.state();
+    return game.say("Cast off.") ? ::testing::AssertionSuccess()
+                                 : ::testing::AssertionFailure() << "no line to cast off";
+}
+
+} // namespace
+
+namespace {
+
+/// The picture of the cockpit's window is not one colour: something is drawn in it.
+int colours_in_window(play& game) {
+    const auto frame = json_of("layouts/cockpit.json").at("window");
+    const int left = frame.at("x"), top = frame.at("y");
+    const int right = left + frame.at("w").get<int>(), bottom = top + frame.at("h").get<int>();
+    const auto& image = game.walk->picture();
+    std::set<std::uint32_t> colours;
+    for (int y = top; y < bottom && y < image.height; ++y)
+        for (int x = left; x < right && x < image.width; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                            static_cast<std::size_t>(x);
+            if (image.format == content::pixel_format::rgba8) {
+                const auto* p = &image.pixels[at * 4];
+                colours.insert((std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2]);
+            } else {
+                colours.insert(image.pixels[at]);
+            }
+        }
+    return static_cast<int>(colours.size());
+}
+
+/// How many colours the whole picture shows.
+int colours_in_picture(play& game) {
+    const auto& image = game.walk->picture();
+    std::set<std::uint32_t> colours;
+    for (int y = 0; y < image.height; ++y)
+        for (int x = 0; x < image.width; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                            static_cast<std::size_t>(x);
+            if (image.format == content::pixel_format::rgba8) {
+                const auto* p = &image.pixels[at * 4];
+                colours.insert((std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2]);
+            } else {
+                colours.insert(image.pixels[at]);
+            }
+        }
+    return static_cast<int>(colours.size());
+}
+
+/// Writes the picture on top as `name`.png into the folder LONG_EBB_SHOTS names, if it names one.
+void keep(play& game, const std::string& name) {
+    const char* const folder = std::getenv("LONG_EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(game.walk->picture()))
+        std::ofstream(std::filesystem::path(folder) / (name + ".png"), std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+}
+
+/// Whether the cockpit at Harbour that is on top shows what Harbour has: its world and sun in the
+/// sky and the ark, the one solid body of the fight's space, with the window painted.
+::testing::AssertionResult harbour_is_there(play& game, const std::string& when) {
+    auto* const cockpit = cockpit_of(game);
+    if (!cockpit)
+        return ::testing::AssertionFailure()
+               << when << ": no cockpit on top, but " << game.walk->screen_name();
+    const auto& world = wide_world_of(*cockpit);
+    if (world.sky_count() != 2)
+        return ::testing::AssertionFailure() << when << ": the sky holds " << world.sky_count()
+                                             << " bodies, not the world and sun";
+    int solid = 0;
+    for (int i = 0; i < world.count; ++i)
+        solid += world.bodies[static_cast<std::size_t>(i)].category == 8;
+    if (solid != 1)
+        return ::testing::AssertionFailure()
+               << when << ": " << solid << " bodies in the space, not the ark";
+    if (colours_in_window(game) < 20)
+        return ::testing::AssertionFailure()
+               << when << ": the window shows " << colours_in_window(game) << " colours";
+    return ::testing::AssertionSuccess();
+}
+
+} // namespace
+
+TEST(
+    long_ebb_journeys,
+    the_shortest_hand_over_is_nine_legs_eighteen_days_and_a_whole_tank_and_the_skiffs_cost_neither) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_shortest");
+    ASSERT_TRUE(game.begin());
+    tour log(game);
+    EXPECT_EQ(game.fuel(), tank);
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 0);
+    // Lectern: the Vellid's tide chart, for two berths of their archive (two of the six the tug
+    // starts with), and their treaty.
+    ASSERT_TRUE(log.go(lectern));
+    ASSERT_TRUE(take_the_chart_for_the_archive(game));
+    ASSERT_TRUE(game.say("Leave"));
+    EXPECT_EQ(game.held("tide_chart"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 4) << "the talk takes no time";
+    // Anvil: the Orrow's keel weld, on the oath.
+    ASSERT_TRUE(log.go(anvil));
+    ASSERT_TRUE(take_the_weld_for_the_oath(game));
+    ASSERT_TRUE(game.say("Leave"));
+    EXPECT_EQ(game.held("keel_weld"), 1);
+    // Shepherd: the Sesh's wake line is the gauntlet's wage.
+    ASSERT_TRUE(log.go(shepherd));
+    ASSERT_TRUE(ask_for_the_gauntlet(game));
+    skiffs fought;
+    ASSERT_TRUE(run_the_gauntlet(game, log, harbour, fought));
+    EXPECT_EQ(game.held("wake_line"), 1);
+    log.report("the shortest hand over, the gauntlet for the wake line");
+    // Harbour, come to after a fight cut the way: the cockpit there shows it, and the Warden is
+    // talked to.
+    ASSERT_EQ(tug_at(game), harbour);
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    ASSERT_TRUE(game.at_rest());
+    EXPECT_TRUE(harbour_is_there(game, "the arrival after the gauntlet"));
+    ASSERT_TRUE(hand_over(game));
+    EXPECT_EQ(game.var(story::ended_variable), 1);
+    EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::handed_over));
+    EXPECT_EQ(game.var(story::wronged_variable), 0);
+    // Nine legs of two days: eighteen, with twenty-two days to spare; and nine legs of forty,
+    // which is the tank, to the last unit. The fight on the way cost neither a leg nor a day.
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 18);
+    EXPECT_EQ(game.fuel(), 0);
+    EXPECT_EQ(log.days(), game.var("mod.long-ebb.day"));
+    EXPECT_EQ(log.fuel_used(), tank - game.fuel());
+}
+
+TEST(long_ebb_journeys, every_leg_costs_two_days_and_forty_of_the_tank_and_nothing_else_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_legs");
+    ASSERT_TRUE(game.begin());
+    tour log(game);
+    for (const int to : {lectern, harbour, anvil, slag, anvil, harbour}) {
+        ASSERT_TRUE(log.go(to));
+        if (to == harbour)
+            ASSERT_TRUE(refuel(game));
+    }
+    for (const auto& n : log.notes) {
+        EXPECT_EQ(n.days, days_a_leg * n.legs)
+            << system_names[n.from] << " to " << system_names[n.to];
+        EXPECT_EQ(n.fuel, burn_a_leg * n.legs)
+            << system_names[n.from] << " to " << system_names[n.to];
+    }
+    log.report("legs");
+    // Talks, a deal and a scan between journeys take no day and no fuel.
+    const auto day = game.var("mod.long-ebb.day");
+    const int fuel = game.fuel();
+    ASSERT_TRUE(game.talk_with(5));
+    ASSERT_TRUE(game.say("Leave"));
+    EXPECT_EQ(game.var("mod.long-ebb.day"), day);
+    ASSERT_TRUE(log.go(slag));
+    const auto day_there = game.var("mod.long-ebb.day");
+    const int fuel_there = game.fuel();
+    ASSERT_TRUE(game.scan_here());
+    EXPECT_EQ(game.var("mod.long-ebb.day"), day_there) << "a scan takes no day";
+    EXPECT_EQ(game.fuel(), fuel_there);
+    EXPECT_GT(day_there, day);
+    EXPECT_GT(fuel, game.fuel());
+}
+
+TEST(long_ebb_journeys,
+     the_vellid_orrow_and_sesh_each_take_the_ark_in_by_the_fourth_day_or_soon_after) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        play game("starspeed_long_ebb_journeys_shelter_vellid");
+        ASSERT_TRUE(game.begin());
+        tour log(game);
+        ASSERT_TRUE(log.go(lectern));
+        ASSERT_TRUE(take_the_chart_for_the_archive(game));
+        ASSERT_TRUE(game.say("Shelter the ark."));
+        ASSERT_TRUE(game.say("Yes. Take us in."));
+        EXPECT_EQ(game.var(story::ended_variable), 1);
+        EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::sheltered));
+        EXPECT_EQ(game.var("ebb.sheltered_by"), 2);
+        EXPECT_EQ(game.var("mod.long-ebb.day"), 4);
+        EXPECT_EQ(game.fuel(), tank - 2 * burn_a_leg);
+        EXPECT_EQ(game.walk->screen_name(), "ending");
+        log.report("sheltered by the Vellid");
+    }
+    {
+        play game("starspeed_long_ebb_journeys_shelter_orrow");
+        ASSERT_TRUE(game.begin());
+        tour log(game);
+        ASSERT_TRUE(log.go(anvil));
+        ASSERT_TRUE(take_the_weld_for_the_oath(game));
+        ASSERT_TRUE(game.say("Shelter the ark."));
+        ASSERT_TRUE(game.say("Yes. Take us in."));
+        EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::sheltered));
+        EXPECT_EQ(game.var("ebb.sheltered_by"), 3);
+        EXPECT_EQ(game.var("mod.long-ebb.day"), 4);
+        EXPECT_EQ(game.walk->screen_name(), "ending");
+        log.report("sheltered by the Orrow");
+    }
+    {
+        // The Sesh take no one in who has not run their gauntlet: the wake line and the treaty
+        // the even talk brings. Shepherd, the skiffs on the way home, and Shepherd again.
+        play game("starspeed_long_ebb_journeys_shelter_sesh");
+        ASSERT_TRUE(game.begin());
+        tour log(game);
+        ASSERT_TRUE(log.go(shepherd));
+        ASSERT_TRUE(ask_for_the_gauntlet(game));
+        skiffs fought;
+        ASSERT_TRUE(run_the_gauntlet(game, log, harbour, fought));
+        ASSERT_TRUE(log.go(shepherd));
+        ASSERT_TRUE(game.talk_with(4));
+        ASSERT_TRUE(game.say("Then we are even."));
+        ASSERT_TRUE(game.say("Go on"));
+        ASSERT_TRUE(game.say("Shelter the ark."));
+        ASSERT_TRUE(game.say("Yes. Take us in."));
+        EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::sheltered));
+        EXPECT_EQ(game.var("ebb.sheltered_by"), 4);
+        EXPECT_EQ(game.walk->screen_name(), "ending");
+        log.report("sheltered by the Sesh");
+    }
+}
+
+TEST(long_ebb_journeys, flying_to_and_fro_alone_runs_the_days_out_at_the_twentieth_leg) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_deadline");
+    ASSERT_TRUE(game.begin());
+    tour log(game);
+    // Harbour and Shepherd, two legs each way, the tank filled at each coming home: five round
+    // trips are twenty legs, which is forty days.
+    for (int round = 0; round < 5; ++round) {
+        ASSERT_TRUE(log.go(shepherd)) << round;
+        EXPECT_EQ(game.var(story::ended_variable), 0)
+            << "the run goes on at day " << game.var("mod.long-ebb.day");
+        ASSERT_TRUE(log.go(harbour)) << round;
+        if (round < 4) {
+            EXPECT_EQ(game.var(story::ended_variable), 0);
+            ASSERT_TRUE(refuel(game));
+        }
+    }
+    log.report("to and fro to the deadline");
+    EXPECT_EQ(game.var("mod.long-ebb.day"), last_day);
+    EXPECT_EQ(game.var(story::ended_variable), 1);
+    EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::deadline));
+    EXPECT_EQ(game.walk->screen_name(), "ending") << "the arrival at Harbour shows the ending";
+    EXPECT_EQ(log.days(), last_day);
+}
+
+TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_warden) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_harbour_start");
+    ASSERT_TRUE(game.run.start());
+    game.walk = std::make_unique<games::headless_run>(*game.run.session);
+    ASSERT_TRUE(through_the_title(*game.walk));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_EQ(game.walk->screen_name(), "talk");
+    // The Warden's first talk is left by its way out, and the game goes on to the cockpit at
+    // Harbour, which is looked at as it stands.
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 0);
+    ASSERT_EQ(tug_at(game), harbour);
+    EXPECT_TRUE(harbour_is_there(game, "day 0"));
+    keep(game, "harbour_day_00");
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    ASSERT_TRUE(game.at_rest());
+    EXPECT_TRUE(harbour_is_there(game, "day 0, at rest"));
+    ASSERT_TRUE(game.probe());
+    EXPECT_EQ(game.walk->screen_name(), "system_view");
+    game.run.session->screens().pop();
+    game.walk->run_ticks(10);
+    ASSERT_TRUE(game.talk_with(5));
+    EXPECT_EQ(game.state(), "status");
+}
+
+TEST(long_ebb_journeys,
+     harbour_arrived_at_before_the_last_day_is_never_blank_whatever_the_way_home) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_harbour_arrivals");
+    ASSERT_TRUE(game.begin());
+    // Each system that can send the tug home on the days named (Margin cannot send it after the
+    // twenty-eighth, nor Lowwater after the fourteenth: the drive is stilled there, which the
+    // refusals below show). The tank is filled at Harbour between the journeys.
+    struct way {
+        int from;
+        std::vector<int> days;
+    };
+    const std::vector<way> ways{{margin, {10, 20, 27}},           {lectern, {10, 20, 36, 38, 39}},
+                                {anvil, {10, 20, 36, 38, 39}},    {slag, {10, 20, 36, 38, 39}},
+                                {shepherd, {10, 20, 36, 38, 39}}, {lowwater, {10, 13}}};
+    for (const auto& [from, days] : ways)
+        for (const int arrival : days) {
+            const auto when =
+                std::string("from ") + system_names[from] + " on day " + std::to_string(arrival);
+            ASSERT_TRUE(arrive_at_harbour(game, from, arrival)) << when;
+            EXPECT_EQ(game.var("mod.long-ebb.day"), arrival) << when;
+            EXPECT_EQ(game.var(story::ended_variable), 0) << when;
+            ASSERT_TRUE(game.at_rest()) << when << " on top: " << game.walk->screen_name();
+            EXPECT_TRUE(harbour_is_there(game, when));
+            if (from == shepherd || from == margin)
+                keep(game, "harbour_" + std::to_string(arrival) + "_from_" + system_names[from]);
+            // The probe brings the system's page, and the Warden's talk opens.
+            ASSERT_TRUE(game.probe()) << when;
+            EXPECT_GE(colours_in_picture(game), 30) << when << ": the page of Harbour is blank";
+            if (from == shepherd && (arrival == 38 || arrival == 39))
+                keep(game, "harbour_page_" + std::to_string(arrival));
+            game.run.session->screens().pop();
+            game.walk->run_ticks(10);
+            ASSERT_TRUE(game.talk_with(5)) << when;
+            EXPECT_EQ(game.state(), "status") << when;
+            ASSERT_TRUE(game.say("Fuel")) << when;
+            ASSERT_TRUE(game.say("Go on")) << when;
+            ASSERT_TRUE(game.say("Leave")) << when;
+            EXPECT_EQ(game.fuel(), tank) << when;
+        }
+}
+
+TEST(long_ebb_journeys,
+     harbour_on_the_last_day_shows_the_ending_from_every_system_that_can_send_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const int from : {lectern, anvil, slag, shepherd}) {
+        play game((std::string("starspeed_long_ebb_journeys_harbour_last_") + system_names[from])
+                      .c_str());
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(arrive_at_harbour(game, from, last_day)) << system_names[from];
+        EXPECT_EQ(game.var(story::ended_variable), 1) << system_names[from];
+        EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::deadline));
+        EXPECT_EQ(game.walk->screen_name(), "ending") << system_names[from];
+        keep(game, std::string("harbour_40_from_") + system_names[from]);
+    }
+}
+
+TEST(long_ebb_journeys, margin_cannot_send_the_tug_home_once_its_day_is_close) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_stilled");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(margin));
+    game.vars()["mod.long-ebb.day"] = 29; // (Margin drowns on 30: a day of grace is left)
+    EXPECT_FALSE(game.fly_to(harbour)) << "the drive is stilled at Margin on day 29";
+    EXPECT_EQ(tug_at(game), margin);
+}
+
+TEST(long_ebb_journeys, a_jump_home_that_ends_on_or_after_the_last_day_is_not_warned_of_today) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_late_home");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(shepherd));
+    game.vars()["mod.long-ebb.day"] = 38; // (two legs home: day 42)
+    auto view = game.view();
+    // Harbour has no day it drowns on, so the rule that refuses a jump past a system's day has
+    // nothing to say, and the jump is let go: the run ends on the arrival.
+    EXPECT_EQ(story::refuse_journey(view, game.system(shepherd), game.system(harbour), 2), "");
+    EXPECT_EQ(story::warning_at(view, game.system(harbour)), "");
+}
