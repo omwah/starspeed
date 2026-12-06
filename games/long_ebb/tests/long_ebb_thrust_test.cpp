@@ -471,3 +471,54 @@ TEST(long_ebb_thrust, the_spindrive_begins_with_the_engines_running_and_no_start
     EXPECT_TRUE(cockpit->driving());
     EXPECT_FALSE(heard.has("effect.cockpit.ship_engines_start"));
 }
+
+TEST(long_ebb_thrust,
+     the_maneuvering_thrusters_push_the_tug_up_and_sideways_and_roll_it_on_the_keys) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const auto& numbers = game.world().numbers();
+    ASSERT_GT(numbers.thruster_heave, 0);
+    ASSERT_GT(numbers.thruster_sway, 0);
+    ASSERT_GT(numbers.thruster_roll, 0);
+    const double up = static_cast<double>(game.world().thruster_accel_of(numbers.thruster_heave));
+    ASSERT_GT(up, 0);
+    // W held: the tug goes up along its own up axis, a push of the pack's acceleration a frame at
+    // most.
+    game.walk->feed(key("key:w", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    game.walk->feed(key("key:w", false));
+    auto v = game.velocity();
+    EXPECT_GT(v[2], up) << "pushed up for several frames";
+    EXPECT_LE(v[2], up * 8);
+    EXPECT_NEAR(v[0], 0, 2);
+    EXPECT_NEAR(v[1], 0, 2);
+    // Let go: the flight assist takes the speed off.
+    for (int f = 0; f < 12; ++f)
+        game.frame();
+    EXPECT_NEAR(game.pace(), 0, 1);
+    // D held: to the tug's right. A and D together: nothing.
+    game.walk->feed(key("key:d", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    EXPECT_GT(game.velocity()[0], 0);
+    game.walk->feed(key("key:d", false));
+    for (int f = 0; f < 12; ++f)
+        game.frame();
+    game.walk->feed(key("key:d", true));
+    game.walk->feed(key("key:a", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    EXPECT_NEAR(game.velocity()[0], 0, 1);
+    game.walk->feed(key("key:d", false));
+    game.walk->feed(key("key:a", false));
+    // Q rolls the tug about its nose; the nose does not move.
+    const double nose = game.world().bodies[0].facing[4];
+    game.walk->feed(key("key:q", true));
+    for (int f = 0; f < 6; ++f)
+        game.frame();
+    game.walk->feed(key("key:q", false));
+    EXPECT_NE(game.world().bodies[0].facing[2], 0) << "the up axis has turned about the nose";
+    EXPECT_NEAR(game.world().bodies[0].facing[4], nose, 1 << 20);
+}

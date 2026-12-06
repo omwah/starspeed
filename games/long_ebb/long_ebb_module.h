@@ -3,9 +3,18 @@
 // and screens in code where files cannot reach them.
 #include "games/common/module/builtin_module.h"
 
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::long_ebb {
+
+/// The keys and buttons the game gives its fight actions where they are not the original games'
+/// (the maneuvering thrusters' keys, the throttle's second pair, and the actions that were on those
+/// keys moved to others), by action. Taken by the module as it loads; the table is here for the
+/// tests and the docs.
+const std::vector<std::pair<std::string, std::vector<std::string>>>& action_defaults();
 
 /// The name `module` takes in the game's `game.toml`.
 inline constexpr std::string_view module_id = "starspeed.long_ebb";

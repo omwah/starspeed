@@ -1,0 +1,263 @@
+// The fight keys of The Long Ebb: the maneuvering thrusters' keys, the throttle's second pair, and
+// the actions that moved off those keys, with the modifier that tells two actions of one key apart
+// (Alt or Ctrl). The original games keep every key they had.
+#include "games/common/controls/original_flight_controls.h"
+#include "games/common/controls/quick_flight_controls.h"
+#include "games/common/ui/ui.h"
+#include "games/long_ebb/long_ebb_module.h"
+
+#include <algorithm>
+#include <gtest/gtest.h>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+
+/// The registry of a run of The Long Ebb: the program's actions with the game's own default keys.
+ui::action_registry long_ebb_actions() {
+    ui::action_registry actions;
+    for (const auto& [action, codes] : long_ebb::action_defaults())
+        EXPECT_TRUE(actions.set_defaults("starspeed.long_ebb", action, codes)) << action;
+    return actions;
+}
+
+/// What the keys held and pressed make of the fight's orders in one tick.
+struct bench {
+    explicit bench(const ui::action_registry& actions) : keys(actions.defaults()) {}
+    input::bindings keys;
+    input::input_state in{keys};
+    void key(const char* code, bool down = true) {
+        in.handle({input::input_event::kind::button, code, down, 0, 0, false});
+    }
+    controls::flight_orders orders() const { return controls::original_orders(in); }
+};
+
+} // namespace
+
+TEST(long_ebb_controls, the_games_defaults_clash_nowhere_in_the_fight_or_anywhere) {
+    const auto actions = long_ebb_actions();
+    EXPECT_EQ(ui::binding_conflicts(actions.defaults(), actions.table()),
+              std::vector<std::string>{});
+    // (And the program's own table, which the originals use, as it was.)
+    EXPECT_TRUE(ui::binding_conflicts(ui::default_bindings()).empty());
+}
+
+TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_their_old_ones) {
+    const auto ebb = long_ebb_actions().defaults();
+    const auto original = ui::default_bindings();
+    const auto codes = [](const input::bindings& b, const char* action) { return b.codes(action); };
+    using list = std::vector<input::input_code>;
+    const std::vector<std::pair<const char*, std::pair<list, list>>> moved{
+        // action, (original, The Long Ebb)
+        {"flight.spindrive", {{"key:s"}, {"key:j"}}},
+        {"flight.engine_room", {{"key:e"}, {"key:tab"}}},
+        {"flight.fighter", {{"key:f"}, {"key:h"}}},
+        {"flight.kamikaze", {{"key:k"}, {"key:m"}}},
+        {"flight.missile_return", {{"key:r"}, {"key:r"}}}, // (with Ctrl)
+        {"flight.detail", {{"key:d"}, {"key:d"}}},         // (with Ctrl, not Alt)
+        {"flight.match_speed", {{"key:m"}, {"key:m"}}},    // (with Ctrl)
+        {"flight.airplane", {{"key:a"}, {}}},              // (in the Settings)
+        {"flight.jettison", {{"key:j"}, {"key:j"}}},       // (with Ctrl in The Long Ebb)
+        {"flight.guided_missile", {{"key:g"}, {"key:g"}}},
+        {"flight.view_next", {{"key:space"}, {"key:space"}}},
+        {"flight.throttle_up", {{"key:=", "key:keypad_+"}, {"key:=", "key:keypad_+", "key:r"}}},
+        {"flight.throttle_down", {{"key:_", "key:keypad__"}, {"key:_", "key:keypad__", "key:f"}}},
+    };
+    for (const auto& [action, pair] : moved) {
+        EXPECT_EQ(codes(original, action), pair.first) << action << " in the originals";
+        EXPECT_EQ(codes(ebb, action), pair.second) << action << " in The Long Ebb";
+    }
+    // The thrusters have no key until a game gives one.
+    for (const char* action : {"flight.sway_left", "flight.sway_right", "flight.heave_up",
+                               "flight.heave_down", "flight.roll_left", "flight.roll_right"}) {
+        EXPECT_TRUE(original.codes(action).empty()) << action;
+        EXPECT_FALSE(ebb.codes(action).empty()) << action;
+    }
+    EXPECT_EQ(ebb.codes("flight.heave_up"), (list{"key:w", "pad:dpad_up"}));
+    EXPECT_EQ(ebb.codes("flight.heave_down"), (list{"key:s", "pad:dpad_down"}));
+    EXPECT_EQ(ebb.codes("flight.sway_left"), (list{"key:a", "pad:dpad_left"}));
+    EXPECT_EQ(ebb.codes("flight.sway_right"), (list{"key:d", "pad:dpad_right"}));
+    EXPECT_EQ(ebb.codes("flight.roll_left"), (list{"key:q", "pad:west"}));
+    EXPECT_EQ(ebb.codes("flight.roll_right"), (list{"key:e", "pad:north"}));
+    // The Ctrl is a modifier in every game.
+    EXPECT_EQ(original.codes("flight.ctrl"), (list{"key:left_ctrl", "key:right_ctrl"}));
+    // A game cannot give a key to an action the program does not have, nor a bad code.
+    ui::action_registry actions;
+    EXPECT_FALSE(actions.set_defaults("g", "flight.nothing", {"key:x"}));
+    EXPECT_FALSE(actions.set_defaults("g", "flight.spindrive", {"x"}));
+    EXPECT_TRUE(actions.set_defaults("g", "flight.spindrive", {"key:x"}));
+}
+
+TEST(long_ebb_controls, the_thrusters_are_held_keys_that_count_for_a_frame_and_cancel_in_pairs) {
+    bench b(long_ebb_actions());
+    controls::thruster_latch latch;
+    b.key("key:a");
+    latch.note(b.in);
+    b.in.end_tick();
+    b.key("key:a", false);
+    b.key("key:w");
+    latch.note(b.in); // (a key tapped between two frames still counts)
+    b.in.end_tick();
+    b.key("key:w", false);
+    auto t = latch.take();
+    EXPECT_EQ(t.sway, -1);
+    EXPECT_EQ(t.heave, 1);
+    EXPECT_EQ(t.roll, 0);
+    EXPECT_EQ(latch.take().sway, 0) << "taken once";
+    b.key("key:d");
+    b.key("key:a");
+    b.key("key:q");
+    latch.note(b.in);
+    t = latch.take();
+    EXPECT_EQ(t.sway, 0) << "opposite keys cancel";
+    EXPECT_EQ(t.roll, 1) << "Q is a roll of the way the steering's positive roll turns";
+    b.in.end_tick();
+    b.key("key:d", false), b.key("key:a", false), b.key("key:q", false);
+    b.key("key:e");
+    latch.note(b.in);
+    EXPECT_EQ(latch.take().roll, -1);
+    // The pad's buttons.
+    b.in.end_tick();
+    b.key("key:e", false);
+    b.key("pad:dpad_down");
+    b.key("pad:west");
+    latch.note(b.in);
+    t = latch.take();
+    EXPECT_EQ(t.heave, -1);
+    EXPECT_EQ(t.roll, 1);
+}
+
+TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
+    const auto actions = long_ebb_actions();
+    const auto ctrl = [](bench& b) { b.key("key:left_ctrl"); };
+    {
+        // The engine room is Tab, which nothing else in the fight has; E is only the roll.
+        bench tab(actions), e(actions);
+        controls::thruster_latch a;
+        tab.key("key:tab");
+        EXPECT_TRUE(tab.orders().engine_room);
+        e.key("key:e");
+        a.note(e.in);
+        EXPECT_FALSE(e.orders().engine_room);
+        EXPECT_EQ(a.take().roll, -1);
+        for (const auto& entry : actions.table())
+            if (entry.action != "flight.engine_room" && (entry.where & 1) != 0)
+                for (const auto& code : actions.defaults().codes(entry.action))
+                    EXPECT_NE(code, "key:tab") << entry.action;
+    }
+    {
+        bench plain(actions), chord(actions);
+        plain.key("key:r");
+        bool key_taken = false;
+        EXPECT_EQ(controls::original_throttle(plain.in, key_taken).faster,
+                  controls::throttle_move::step);
+        EXPECT_FALSE(plain.orders().return_chassis);
+        ctrl(chord), chord.key("key:r");
+        key_taken = false;
+        EXPECT_EQ(controls::original_throttle(chord.in, key_taken).faster,
+                  controls::throttle_move::none);
+        EXPECT_TRUE(chord.orders().return_chassis);
+    }
+    {
+        bench plain(actions), chord(actions);
+        controls::thruster_latch a, c;
+        plain.key("key:d");
+        a.note(plain.in);
+        EXPECT_FALSE(plain.orders().lower_detail);
+        EXPECT_EQ(a.take().sway, 1);
+        ctrl(chord), chord.key("key:d");
+        c.note(chord.in);
+        EXPECT_TRUE(chord.orders().lower_detail);
+        EXPECT_EQ(c.take().sway, 0);
+        // (The Alt that the originals use for it does nothing here.)
+        bench alt(actions);
+        alt.key("key:left_alt"), alt.key("key:d");
+        EXPECT_FALSE(alt.orders().lower_detail);
+    }
+    {
+        bench plain(actions), chord(actions);
+        plain.key("key:m");
+        EXPECT_TRUE(plain.orders().kamikaze);
+        EXPECT_FALSE(plain.orders().match_speed);
+        ctrl(chord), chord.key("key:m");
+        EXPECT_FALSE(chord.orders().kamikaze);
+        EXPECT_TRUE(chord.orders().match_speed);
+    }
+}
+
+TEST(long_ebb_controls,
+     ctrl_j_is_the_jettison_and_not_the_spindrive_and_alt_h_the_hold_and_not_the_fighter) {
+    const auto actions = long_ebb_actions();
+    bench plain(actions), shifted(actions), alt_j(actions), hold(actions), fighter(actions);
+    plain.key("key:j");
+    EXPECT_TRUE(plain.orders().spindrive);
+    EXPECT_FALSE(plain.orders().jettison);
+    shifted.key("key:left_ctrl"), shifted.key("key:j");
+    EXPECT_FALSE(shifted.orders().spindrive);
+    EXPECT_TRUE(shifted.orders().jettison);
+    alt_j.key("key:left_alt"), alt_j.key("key:j");
+    EXPECT_TRUE(alt_j.orders().emergency_spindrive);
+    EXPECT_FALSE(alt_j.orders().spindrive);
+    EXPECT_FALSE(alt_j.orders().jettison);
+    bench ctrl_alt(actions);
+    ctrl_alt.key("key:left_ctrl"), ctrl_alt.key("key:left_alt"), ctrl_alt.key("key:j");
+    EXPECT_FALSE(ctrl_alt.orders().spindrive);
+    EXPECT_FALSE(ctrl_alt.orders().emergency_spindrive)
+        << "Ctrl-J is the jettison's, with an Alt or not";
+    fighter.key("key:h");
+    EXPECT_TRUE(fighter.orders().fighter);
+    EXPECT_FALSE(fighter.orders().toggle_hold);
+    hold.key("key:left_alt"), hold.key("key:h");
+    EXPECT_TRUE(hold.orders().toggle_hold);
+    EXPECT_FALSE(hold.orders().fighter);
+    // Alt-G is still the save dialog and G the guided missile.
+    bench save(actions), guided(actions);
+    save.key("key:left_alt"), save.key("key:g");
+    EXPECT_TRUE(save.orders().save_game);
+    EXPECT_FALSE(save.orders().guided_missile);
+    guided.key("key:g");
+    EXPECT_TRUE(guided.orders().guided_missile);
+    EXPECT_FALSE(guided.orders().return_chassis);
+}
+
+TEST(long_ebb_controls, the_original_games_orders_are_as_they_were_whatever_is_held_with_them) {
+    const auto keys = ui::default_bindings();
+    const auto orders_of = [&](std::initializer_list<const char*> held) {
+        input::input_state in(keys);
+        for (const char* k : held)
+            in.handle({input::input_event::kind::button, k, true, 0, 0, false});
+        return controls::original_orders(in);
+    };
+    EXPECT_TRUE(orders_of({"key:s"}).spindrive);
+    EXPECT_TRUE(orders_of({"key:left_shift", "key:s"}).spindrive)
+        << "no Shift variant in the originals";
+    EXPECT_TRUE(orders_of({"key:e"}).engine_room);
+    EXPECT_TRUE(orders_of({"key:left_ctrl", "key:e"}).engine_room) << "no Ctrl variant";
+    EXPECT_TRUE(orders_of({"key:f"}).fighter);
+    EXPECT_TRUE(orders_of({"key:left_alt", "key:f"}).fighter);
+    EXPECT_TRUE(orders_of({"key:k"}).kamikaze);
+    EXPECT_TRUE(orders_of({"key:m"}).match_speed);
+    EXPECT_TRUE(orders_of({"key:r"}).return_chassis);
+    EXPECT_TRUE(orders_of({"key:left_alt", "key:d"}).lower_detail);
+    EXPECT_TRUE(orders_of({"key:left_alt", "key:a"}).toggle_airplane);
+    EXPECT_TRUE(orders_of({"key:j"}).jettison);
+    // The thrusters ask nothing where no key is theirs.
+    input::input_state in(keys);
+    controls::thruster_latch latch;
+    for (const char* k : {"key:w", "key:a", "key:s", "key:d", "key:q", "key:e"})
+        in.handle({input::input_event::kind::button, k, true, 0, 0, false});
+    latch.note(in);
+    const auto t = latch.take();
+    EXPECT_EQ(t.sway, 0);
+    EXPECT_EQ(t.heave, 0);
+    EXPECT_EQ(t.roll, 0);
+    // The flight layers read the same latch: a layer without thrusters would answer none.
+    controls::original_flight_controls layer;
+    EXPECT_EQ(layer.take_thrusters().sway, 0);
+    controls::quick_flight_controls quick;
+    EXPECT_EQ(quick.take_thrusters().heave, 0);
+}
