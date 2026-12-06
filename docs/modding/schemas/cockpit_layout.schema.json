@@ -139,6 +139,7 @@
         "dark_bar": {"description": "The colours of the systems' bars that go dark, each [from, to] (default [[10, 12], [73, 26]]).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2}},
         "system_name": {"description": "The name of the system last hit, centred over the width (default x 31, y 174, w 44, h 7).", "$ref": "#/$defs/rect"},
         "name_colours": {"description": "The name and its shadow a unit apart (default [26, 12]).", "type": "array", "prefixItems": [{"$ref": "#/$defs/colour"}, {"$ref": "#/$defs/colour"}], "minItems": 2, "maxItems": 2},
+        "piece_rise": {"description": "How many rows a piece rises by at a full reading (default 32, for the original games' pieces 38 high).", "$ref": "#/$defs/size"},
         "radar_size": {"description": "The size the radar's drawing is put on the panel at, as the cockpit's radar is by radar.field (default [0, 0]: the drawing's own size; both sides or none).", "type": "array", "prefixItems": [{"$ref": "#/$defs/place"}, {"$ref": "#/$defs/place"}], "minItems": 2, "maxItems": 2},
         "show": {
           "description": "What the panel shows (all true by default): the radar, the craft's hull, speed and blasters' charge pieces, the ship's systems' bars gone dark as its systems are, and the name of the system last hit.",

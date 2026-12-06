@@ -225,9 +225,10 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.bar_count = 1;
     moved.windows[0] = {1, 2, 3, 4, 5}, moved.window_count = 1; // (and the windows and lamps)
     moved.indicators[0].area = {1, 2, 3, 4}, moved.indicator_count = 1;
-    moved.missile.radar_w = 30, moved.missile.radar_h = 20, moved.missile.show_radar = false,
-    moved.missile.show_hull = false, moved.missile.show_speed = false,
-    moved.missile.show_charge = false, moved.missile.show_bars = false,
+    moved.missile.radar_w = 30, moved.missile.radar_h = 20, moved.missile.piece_rise = 20,
+    moved.missile.show_radar = false, moved.missile.show_hull = false,
+    moved.missile.show_speed = false, moved.missile.show_charge = false,
+    moved.missile.show_bars = false,
     moved.missile.show_name = false; // (and what a craft's panel shows)
     moved.crafts.push_back({2, moved.missile, "panel", "frame"});
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
@@ -486,7 +487,8 @@ TEST(cockpit_layout, a_record_gives_a_craft_its_own_places_over_the_missiles_and
         "missile": {"view_h": 100},
         "crafts": [
           {"craft": 2, "panel": "fighter", "frame": "fighter_frame",
-           "missile": {"radar": [20, 130], "radar_size": [64, 48], "show": {"name": false}}},
+           "missile": {"radar": [20, 130], "radar_size": [64, 48], "piece_rise": 90,
+                       "show": {"name": false}}},
           {"craft": 0, "missile": {"show": {"radar": false, "charge": false, "bars": false}}}
         ]})",
                                                           "layouts/cockpit.json");
@@ -504,6 +506,8 @@ TEST(cockpit_layout, a_record_gives_a_craft_its_own_places_over_the_missiles_and
     EXPECT_EQ(fighter->place.radar_x, 20);
     EXPECT_EQ(fighter->place.radar_w, 64);
     EXPECT_EQ(fighter->place.radar_h, 48);
+    EXPECT_EQ(fighter->place.piece_rise, 90);
+    EXPECT_EQ(kamikaze->place.piece_rise, 32) << "(the original's, where it is not given)";
     EXPECT_FALSE(fighter->place.show_name);
     EXPECT_TRUE(fighter->place.show_radar);
     EXPECT_EQ(kamikaze->panel, "");

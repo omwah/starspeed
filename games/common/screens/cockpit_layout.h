@@ -382,6 +382,9 @@ struct cockpit_layout {
         /// The size the radar's drawing is put on the panel at (0: the drawing's own size, as the
         /// cockpit's radar does with `radar_field`): each mark is the block of pixels it covers.
         int radar_w = 0, radar_h = 0;
+        /// How many rows a piece rises by at a full reading (32 in the original games, whose
+        /// pieces are 38 high; a larger piece wants a larger number).
+        int piece_rise = 32;
         /// What the panel shows: the radar, and the three instruments (a piece that is not shown
         /// is not laid, and the blasters' charge is only ever shown for a craft that has blasters),
         /// the ship's systems' bars (gone dark as the ship's systems are) and the name of the
