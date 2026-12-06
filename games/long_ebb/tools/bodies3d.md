@@ -101,7 +101,7 @@ right, as its picture has it:
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
 | `harbour_world.glb` | Harbour | the world the ark lies at: small, dry and bare, straw-pale plains and darker uplands, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 1,620 | 11 |
-| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled (below) | 1,422 | 14 |
+| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled (below) | 1,448 | 14 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns, nine towers joined by lit walks, which are lamps by night and the ground's colour by day | 1,743 | 14 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis; the lamps of the stacks, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs and a cap) where the twenty-sixth would be | 1,864 | 26 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom, fourteen forge lights round its lip and fire in the seams of the crust near it | 1,662 | 28 |
@@ -113,8 +113,8 @@ right, as its picture has it:
 
 ### The ark (`ark.glb`, `tools/ark.py`)
 
-The ark is the one model here that is a ship. She is Harbour's second body: she lies near Harbour's world, smaller
-than it and nearer to the ship (`tools/bodies_pair.md` says where; `BODY` in `ark.py` has the numbers). She is made
+The ark is the one model here that is a ship. She is Harbour's second body: she lies near Harbour's world, far smaller
+than it and near the ship, 31,050 units long (`tools/bodies_pair.md` says where; `BODY` in `ark.py` has the numbers). She is made
 to be used as a ship later too, so she keeps the ships' axes as well as the bodies' rules:
 
 - **Axes:** +y up (the mast), +z forward (the bow), so +x is her left, as the ships have them (`tools/models.md`).
@@ -126,7 +126,7 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
   0.325, the great ring 0.68; the mast's top is 0.70 above the axis. One unit is the radius of the picture's
   circle, as for every model of the set, so she fits the disc her picture fits (her reach is 0.923). No size in
   metres is given anywhere in the pack; as a ship she would be scaled by her set's list.
-- **Budget:** 1,422 triangles and 14 colours, under the 2,000 and 40 of the others.
+- **Budget:** 1,448 triangles and 14 colours, under the 2,000 and 40 of the others.
 - **One builder, two shapes:** `ark.build(1)` is this model; `ark.build(3)` is the same ship with more sides and
   every dark window, from which `bodies.py` draws her picture and `systems.py` builds her for Harbour's page. A change
   to `ark.py` changes all three.
@@ -140,7 +140,7 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 | Great ring (twenty pieces of four sides) on four spokes, five rim lamps lit | 0.17 | `steel`, `paint`, `glow` |
 | Mast and furled sail (seven rolls of foil under dark lashings), two folded yards | 0.41, up to y 0.70 | `paint`, `glow`, `grey` |
 | Stern band, drive block and four cold bells | -0.74 to -0.57, to -0.913 | `paint`, `grey` |
-| Tug dock: a cradle under the hull open to her right, two arms, four lamps | -0.06 to 0.11, y -0.12 to -0.25 | `steel`, `grey`, `paint`, `glow` |
+| Tug dock: a cradle under the hull with the tug bay in its right face (a hall 0.118 deep, 0.053 wide and 0.047 high, a lamp at each corner of its mouth and two on its back wall), two arms, four lamps | -0.06 to 0.11, y -0.12 to -0.25 | `steel`, `grey`, `paint`, `glow` |
 | Windows: ten lit, in three rows down each side | along the drum | `glow` |
 
 A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit, and its
@@ -333,8 +333,8 @@ The ships have no `extras` and are drawn as they are.
 ### What it costs
 
 - **Reading:** sixteen files, 1.40 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 15,353 triangles, 46,059 points). One place draws at most 2,312 triangles (Lowwater's world and its sun);
-  Harbour, once its second body is placed, 3,362 (its world, its sun and the ark).
+  whole: 15,379 triangles, 46,137 points). One place draws at most 2,312 triangles (Lowwater's world and its sun);
+  Harbour, once its second body is placed, 3,388 (its world, its sun and the ark).
 - **Software painter, a frame:** each triangle is turned and lit once (2,000 of them: tens of microseconds), and
   filled. At rest the body covers at most 21,600 units, and both sides of it are drawn: about 45,000 depth tests at
   one pixel to a unit, 175,000 at two (1920 x 1080). The second pass clears a depth buffer of its own, the size of
@@ -366,8 +366,8 @@ The ships have no `extras` and are drawn as they are.
   clears the sun's there too (they do not overlap at the pack's offsets).
 - Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
   one light and the unlit side 35 % of it.
-- The ark has not been tried as a ship: she has no collision boxes and no entry in `content/ships.json`; the fight
-  keeps ships out of a sphere of her radius (`tools/bodies_pair.md`, "Bodies in the fight's own space").
+- The ark has not been tried as a ship: she has no entry in `content/ships.json`. As a body of scenery she has hit
+  boxes of her own and a tug bay (`tools/bodies_pair.md`, "Bodies in the fight's own space").
 - The ark is placed as Harbour's second body only in the fight's own space. As a disc or a first-stage mesh the game
   draws Harbour's world and sun and no ark (the cockpit test of the turning worlds gives her the world's place there
   to hold that she lies still); Harbour's own place has `harbour_world`, which turns.

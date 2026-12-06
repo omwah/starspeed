@@ -3,7 +3,8 @@
 The tug arrives at a place people live at or come to, not at a star. So the cockpit's window is to show two bodies
 in every system: the system's **world**, large and lit (a moon, a world, a comet), and the system's **sun**, small
 and far off on the side the world's light comes from. Harbour has a third: the ark lies at Harbour's world, a
-**second body**, smaller than the world and nearer to the ship ("A place with two bodies" below).
+**second body**, far smaller than the world and near the ship ("A place with two bodies" below; "Bodies in the
+fight's own space" has her size, her place, her boxes and her tug bay as the game has them).
 
 **The game draws both discs now** (`content/cockpit.json` has the `world` and `sun` entries below, and the code of
 "What the code has to change" is written: the sun's direction is `screens::sun_direction`, in whole numbers from a
@@ -182,8 +183,15 @@ cos(offset)` instead.
 
 Harbour has a world of its own, and the ark lies at it. So Harbour's sky has two bodies besides its sun: the
 **world**, which is the place's world as every other system has one (large and lit, `pictures/bodies/harbour.png`,
-the model `harbour_world`, placed and sized by everything above), and the **ark**, a second body: smaller, nearer to
-the ship, before the world's night limb, lit from the same side.
+the model `harbour_world`, placed and sized by everything above), and the **ark**, a second body: far smaller, near
+the ship, to the left of the sun as the tug arrives, lit from the same side.
+
+**Her size and her place were changed on 2026-12-05** (the owner's decision: she was 1,826 units long against the
+tug's 1,040, and is to be a true ark, some thirty tugs long). Her `body_radius` is 17,000 and her `place`
+`[-56000, -5000, -1200]`. The sections "Where the ark lies" and "As discs" below describe the disc she was first
+made as (`body_radius` 1,000, `place` `[2600, -1600, 30000]`): the game never drew that disc, her picture
+`pictures/bodies/harbour_ark.png` is still the one made for it, and the numbers there are kept as the record of
+that contract only. What the game does is in "Bodies in the fight's own space".
 
 **The game places the second body in the fight's own space, and nowhere else.** `content/cockpit.json` has the
 keys as `scenery.second` (`tools/scenery_next.json` is what `bodies3d.py` writes, and a test holds the two alike),
@@ -197,8 +205,9 @@ then has its world and its sun only.
 "second": {
  "folder": "bodies",
  "places": {
-  "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 1000, "place": [2600, -1600, 30000],
-              "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124}
+  "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 17000, "place": [-56000, -5000, -1200],
+              "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124,
+              "body_mass": 5650000, "hull": [...], "dock": {...}}
  }
 }
 ```
@@ -211,7 +220,7 @@ then has its world and its sun only.
 | `picture` | the name of its disc's picture, lit as `world.light` says (from the left). The picture is twice its own resting disc's width, as a world's is: the ark's is 166 x 166 for a disc that rests at a radius of 41 |
 | `model` | the name of its mesh in the set `models.set` names; `axis`, `light`, `turn_seconds` and `turned` are the keys of `models.places` and mean the same (the ark lies still, a little bow-on) |
 | `body_radius` | the radius of its picture's circle (and of its model's unit) in world units, 1 to 16777216: the unit `world.body_radius` and `distances` are in |
-| `place` | `[right, above, towards]`: where its middle lies from the **world's middle**, in world units, in the axes of a level ship that faces the world from where it arrives: to the ship's right, upward, and towards the ship. Whole numbers from -16777216 to 16777216; `towards` is over 0 and under `distances.resting` (it is between the world and the ship) |
+| `place` | `[right, above, towards]`: where its middle lies from the **world's middle**, in world units, in the axes of a level ship that faces the world from where it arrives: to the ship's right, upward, and towards the ship. Whole numbers from -16777216 to 16777216; `towards` is under `distances.resting` (it is not behind the resting ship), and under 0 where the body lies beyond the place the world is drawn at, as the ark does |
 
 ### Where the ark lies
 
@@ -268,12 +277,13 @@ pose her picture has (seen from off her right bow, her stern to the sun, her bow
 
 ### Scale
 
-The units are the scenery's, not the ships'. A ship's model is 24 units to a metre (`tools/models.md`: the tug is
-1,039 units long), so read as the ships are, a world of radius 5,000 would be 208 m and this ark 76 m. The worlds
-were never to the ships' scale: they stand far off and nothing flies to them. What the art was made for is the
-ratio: the ark's circle a fifth of the world's radius, six of the world's radii out, her disc half the world's
-on the screen at rest. If the bodies become things a ship can reach, their sizes and distances are a decision to
-take then; the ratio is what to keep.
+The discs' units were the scenery's, not the ships'. A ship's model is 24 units to a metre (`tools/models.md`: the
+tug is 1,039 units long), so read as the ships are, a world of radius 5,000 would be 208 m and the first ark 76 m.
+The bodies have since become things of the ships' own scale: the worlds and suns stand in the fight's sky at their
+true size (`scenery.sky`: Harbour's world is 153,000,000 units in radius), and the ark, which the tug flies to and
+docks in, is 31,050 units long, 1.3 km, thirty of the tug's lengths. The ratio the first art was made for (the
+ark's circle a fifth of the world's radius, her disc half the world's on the screen) is given up with that: she is
+a ten-thousandth of her world across, and is large in the window because she is near.
 
 ### Tests to write
 
@@ -330,9 +340,9 @@ Tests to write:
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
 - **Models, if they are drawn:** a second pass for the sun (320 triangles, at most 11 colours, a disc of 57 pixels),
-  over the world's pass; the sixteen files are 1.40 MB and 15,353 triangles together, read with the set.
+  over the world's pass; the sixteen files are 1.40 MB and 15,379 triangles together, read with the set.
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
-  rest: 6,889 pixels looked at), or as a model a third pass of 1,422 triangles, which makes Harbour 3,362.
+  rest: 6,889 pixels looked at), or as a model a third pass of 1,448 triangles, which makes Harbour 3,388.
 
 ## The choices made here
 
@@ -365,12 +375,21 @@ is nothing there to mine. So the world is modest and bare, and everything about 
 
 **The ark as a second body** (`BODY` in `tools/ark.py`):
 
-1. She lies six of the world's radii out from its middle, on the ship's side of it, a little right of and below the
-   line from the ship to the world: seen at rest she is before the world's night limb with her bow beyond it. The
-   night side was chosen because her lit hull reads against the dark of it and of the sky.
-2. Her circle is a fifth of the world's radius (`body_radius` 1,000 against 5,000), which with her place makes her
-   disc rest at half the world's (41 against 83). No size is given for her or for the world anywhere.
-3. She keeps her pose and lies still, as before.
+1. She stands 38,000 units from where the tug arrives, 31 degrees to the left of its heading and 5 below it: in
+   the window she is to the left of the sun, which is to the left of the world, and covers neither. (She was first
+   placed before the world's night limb, a little right of and below the line from the ship to the world; at
+   thirty times the length she would cover the world there.) Why that far: nearer she does not fit beside the sun,
+   and the owner's limit for the flight is 40,000 units; it is four minutes at the tug's top speed.
+2. Her model's unit is 17,000 units (`body_radius`), which makes her 31,050 long, thirty of the tug's 1,040: the
+   owner's decision of 2026-12-05. The story gives her no size, only her look and that her people mean to wait
+   out a hundred years in her.
+3. She keeps the attitude her picture has and lies still, as before. Seen from where the tug now arrives that
+   attitude shows her from off her bow, 20 degrees from bow-on: her ring whole, her mast above it, her bow toward
+   the tug. Her wound and her tug bay are on her right side, which the tug sees as it flies round her.
+4. Her `light` is the world's, from the left as the tug arrives. The sun is drawn to her right there, so her lit
+   faces are not the ones turned to the sun's disc: the same licence the worlds' pictures take (a body 25 degrees
+   from its sun would be a thin crescent), and more easily seen on her. To light her from the sun's side give her
+   a `light` with x over 0.
 
 **The ark** (`tools/ark.py`; the story says only that she is an ark, human, named *Patient Hand*, crippled, with a
 spine that needs a keel weld, a tug bay and a bridge; Harbour's page and the ending show a hull with a wound
@@ -383,13 +402,17 @@ amidships, a ring, a furled sail and a drive):
    and upper side, with her inside dark, five bare frames, four stringers and four plates bent outward; all four
    drive bells are cold and sooted (the ending lights three); and most windows are dark (ten lit of some 150).
 3. What is still lit: those windows, five of the twelve lamps of the ring's rim, and four lamps on a tug dock.
-4. The tug dock is new: a cradle under the hull forward of the wound, open to her right, with two arms. The
-   Warden's "you made it up from the tug bay" is the only word for it; no picture shows one.
+4. The tug dock is new: a cradle under the hull forward of the wound, with two arms and, in its right face, the
+   tug bay: a hall 2,000 units deep, 900 wide and 800 high that the tug (1,040 by 430 by 373) flies into, with
+   four lamps at its mouth and two on its back wall. The Warden's "you made it up from the tug bay" is the only
+   word for it; no picture shows one.
 5. Her badge (an open hand) is not on the hull: it would be two pixels.
 6. In the picture she is seen from off her right bow, stern to the sun, bow low, turned 67 degrees from bow-on, and
    she lies still (`turn_seconds` 0). A slow turn would show the model off; a wreck that lies still seemed truer.
-7. No size is given anywhere. The model is 1.83 units long; taking a unit as a kilometre makes her 1.83 km, her hull
-   260 m across and her ring 680 m.
+7. No size is given in the story. The model is 1.83 units long, and a unit of it is 17,000 of the fight's (708 m at
+   the ships' 24 units to a metre): she is 1,294 m long, her drum 184 m across, her ring 483 m across and her
+   mast's top 497 m above her axis. A lit window of the model is then 16 m wide and a rim lamp 18 m: they are
+   lamps and lit decks at that size, not panes.
 
 **The suns' colours** (`SUNS` in `tools/suns.py`). The pack fixes two: Harbour's is gold and Shepherd's green. Slag's
 is dull red as it was. The others follow the system page's skies (`tools/systems.py`):
@@ -423,8 +446,10 @@ is dull red as it was. The others follow the system page's skies (`tools/systems
 
 **Harbour's page** (`pictures/systems/harbour.png`) shows the same three: the world large behind the ark's bow and
 ring, its day side to the sun and its rift across it, the ark close before it, built from `ark.py`, and her gold sun
-small and far off at the upper left. The page is seen from near the ark, where the tug comes in, and is not to the
-scale of the numbers above: there the world is three quarters of the ark's length across on the picture.
+small and far off at the upper left. The page is seen from near the ark, where the tug comes in. The world behind
+her is not to scale (it is three quarters of the ark's length across on the picture, and ten thousand times her
+length in the game: a world to scale would be a wall of ground behind her). The tug is: it is a thirtieth of her
+length in the scene, and looks as large as it does because it is nine times nearer the eye than she is.
 
 ## Not verified
 
@@ -458,69 +483,120 @@ round it) and the sun is lit from the eye. The discs and the first stage's meshe
 bodies are in space; a pack without `bodies` (or whose rules allow no scenery) draws the discs and meshes as before.
 To switch it off: remove `scenery.bodies` from `cockpit.json`, or set `scenery_bodies` to 0.
 
-**The ark** (Harbour's second body) is a third body of the fight there, after the world and before the sun
-(`scenery_bodies` is 4: the world, her, the sun, and room for a still mesh). Her middle is the world's moved by
-`second.places.harbour.place` as a level ship that faces the world from where it arrives sees it, **scaled by
-`world_distance / distances.resting`** (25,000 / 50,000, a half): a body in the fight's space is a mesh, seen by half
-the disc's focal length, so the world stands half as far as its disc's distance and the ark's place is halved with it,
-and she looks as her disc does. Her radius (1,000) is not scaled, as the world's (5,000) is not.
+**The ark** (Harbour's second body) is a body of the fight there, after the world and before the sun where those
+two are bodies of the fight (`scenery_bodies` is 4: the world, her, the sun, and room for a still mesh), and the only
+one where they stand in the fight's sky (`scenery.sky`, as the pack ships). Her middle is the world's place
+(`world_distance` along the system's direction) moved by `second.places.harbour.place` as a level ship that faces
+the world from where it arrives sees it, **scaled by `world_distance / distances.resting`** (25,000 / 50,000, a
+half). Her radius (17,000) is not scaled.
 
-| | In the discs' units | In the fight's space |
+| | Value | Why |
 | --- | --- | --- |
-| World | 50,000 from the ship at rest | 25,000 from where the ship comes in |
-| Ark, from the world's middle | 30,155 (30,000 towards the ship, 2,600 right, 1,600 below) | 15,078 |
-| Ark, off the world's ground | 25,155 | 10,078 |
-| Ark, from where the ship comes in | 20,232 at rest | 10,115, 8.7 degrees off the world's middle (to its right and low) |
-| Ark's radius | 1,000 | 1,000 |
+| `body_radius` | 17,000 units | her model's unit: she is 1.8265 of them long, 31,050 units, 29.9 of the tug's 1,040 (1,294 m at 24 units to a metre) |
+| `place` | `[-56000, -5000, -1200]` | halved: 28,000 to the left of the world's place, 2,500 below it and 600 beyond it |
+| Her middle, from where the tug arrives | 38,021 units: 19,496 to the left, 32,456 ahead, 3,478 below | 31 degrees to the left of the tug's heading and 5 below it |
+| In the window on arrival (832 across) | her middle 250 to the left of the window's middle and 45 below it; she is some 190 wide and 245 high | whole in the window, to the left of the sun (61 left of the middle) and of the world (123 right of it), covering neither |
+| The flight to her | 38,000 units: 4.0 minutes at the tug's top speed (9 units a frame, 17.5 frames a second); her bow is 14,000 nearer | the owner's limit is 40,000 |
+| `body_mass` | 5,650,000 | her pull on the tug where it arrives is what it was, 0.0020 fine units a frame a frame (she pulled that with 400,000 from 10,115 off) |
 
-She is solid: ships, craft and the tug are kept out of her own hit boxes (`hull`), not out of the sphere of 1,000
-units she was at first (the sphere is her picture's circle: it kept a ship up to some 870 units off her hull
-amidships, where the drum is 260 across). A body that comes into a box is put out of it and slides along it; nothing
-is bumped, damaged or spun. She lies still (`turn_seconds` 0, `turned` 12124), is lit from the world's light as the
-world is, is drawn in the ships' pass with depth (a ship in front of her is in front, one behind her is hidden), and
-is not a target or struck by shots.
+Why there: a hull of 31,050 units no nearer than the 40,000 allowed is at least 39 degrees long seen from abeam, and
+the window is 90 across with the world and the sun in its middle and right. Left of the sun there are 34 degrees.
+With the attitude her picture has she is seen from where the tug arrives 20 degrees from bow-on, which is 17 degrees
+across her ring: she fits there whole. Nearer than 38,000 she comes too close to the sun's disc or the window's
+edge. A `place` whose third part is under 0 (she lies beyond the place the world is drawn at) is read since this
+change; before it the reader asked for one over 0.
+
+Her mass is not a ship's mass by her size (thirty times as long is 4,900 times the volume). It is set by what the
+tug feels: the same pull at the arrival as before. Inside her model's radius the pull falls off toward her middle
+as the engine has it for every body (at 17,000 units it is 0.010, at her tug bay 0.002), so the tug is not
+drawn onto her hull and a docked tug stays docked.
+
+She is solid: ships, craft and the tug are kept out of her own hit boxes (`hull`), not out of a sphere of her
+radius (which would hold a ship 15,000 units off her drum amidships). A body that comes into a box is put out of it
+and slides along it; nothing is bumped, damaged or spun. She lies still (`turn_seconds` 0, `turned` 12124), is lit
+from the world's light as the world is, is drawn in the ships' pass with depth (a ship in front of her is in front,
+one behind her is hidden), and is not a target or struck by shots. With the pack's sky taken out (`bodies::flat`
+and `bodies::space` in the tests) the world is a ball of 5,000 units 25,000 off, and she is 28,000 units from it.
+
+**On the radar** she is the blip of a ship where her middle is within the radar's range (3,800, 6,400 or 16,384 units
+by its level, more with working eyes) and a dot at the rim in her direction where it is not: at the arrival, 38,000
+off, she is a dot at every level. The blip is her middle. A tug at her bow or stern is 15,500 units from it, in
+range of the widest level only, and one at her tug bay is 3,000 from it. The radar's ranges are the fights' and
+were not changed.
 
 **Her boxes** (`hull()` in `tools/ark.py`, written into `second.places.harbour.hull` by `tools/bodies3d.py`) are in
 her own frame, x to her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight: a unit of
-the model is `body_radius`, 1,000, so she is 1,826 units long, her drum 260 across, her ring 664 and her mast's top
-702 above her axis. There are 28, and they follow the model's parts:
+the model is `body_radius`, 17,000, and a unit of her own (her drum's radius) 2,210. So her drum is 4,420 across,
+her ring 11,580 and her mast's top 11,934 above her axis. They are generated from her size (they are not the old
+ones multiplied). There are 63 (the engine takes 64), and they follow the model's parts:
 
 | Part | Boxes | Where (units) |
 | --- | --- | --- |
-| Drum | 2 squares of 208, one turned an eighth about her length | y -569 to 601 |
-| Stern band | 2 squares of 256, one turned an eighth | y -737 to -569 |
-| Drive block and bells | 1 of 224 | y -914 to -738 |
-| Bow | 2 (176, then 100 across) | y 602 to 868 |
-| Great ring | 12 chords, 178 long, 42 fore and aft, 52 deep, each turned about her length | y 151 to 193, 281 to 333 from her axis |
-| Spokes | 4, 20 thick, turned | from 98 to 289 from her axis |
-| Mast and furled sail | 1 of 80 by 80, and the tip, 20 by 20 | y 366 to 446, z 90 to 702 |
-| Cradle of the tug dock | 1 | x -65 to 65, y -55 to 113, z -210 to -104 |
-| Its arms | 2, 16 thick, turned | from the cradle out to her right and down, to x 203, z -255 |
+| Drum | 7 slabs through her axis, 4,266 by 1,408, a fourteenth of a turn apart | y -9,669 to 10,221; its faces 2,133 from her axis, the model's 2,155 to 2,210 |
+| Stern band | 7 slabs, 5,332 by 1,760 | y -12,541 to -9,669 |
+| Drive block and bells | 2 squares of 3,678, one turned an eighth | y -15,526 to -12,542 |
+| Bow's cone | 3 steps of 4 slabs each: 3,774, 3,012 and 2,250 across | y 10,222 to 13,757 |
+| Bow's ball, and the spike | 1 of 1,326; 1 of 88 | y 13,758 to 14,752; to 15,525 |
+| Great ring | 20 straight pieces, the model's own: 1,770 long, 688 fore and aft, 680 deep | y 2,584 to 3,272; 4,899 to 5,579 from her axis |
+| Spokes | 4, 310 thick, turned | from 1,989 to 4,862 from her axis |
+| Mast and furled sail | 1 of 1,238 by 1,238, and the tip, 310 by 310 | y 6,287 to 7,525, z 1,989 to 11,934 |
+| Cradle round the tug bay | 5: floor, roof, back wall, after end, forward end | x -1,105 to 1,105, y -939 to 1,934, z -3,580 to -1,989 |
+| Its arms | 2, 266 thick, turned | from the cradle out to her right and down, to x 3,315, z -4,199 |
 
-Left out: the bent plates of the wound, the spike's tip beyond 868, the folded yards' feet and every lamp. The
-wound is not open: the drum's boxes run through it. 94 per cent of the mesh's surface lies within 15 units of a box.
+A slab is wider than the side it stands for, so that its ends lie inside its neighbours. With slabs just as wide as
+their sides (the model's fourteen-sided drum exactly) a ship that came down on her where two slabs meet was put out
+of the one sideways into the other and back, and was left in her hull; with these it is put out the way it came.
+The cost is that the boxes' faces are 22 to 77 units inside the model's drum and their corners 35 outside it.
 
-**Her docking place** (`DOCK` in `tools/ark.py`, `second.places.harbour.dock`). At the fight's scale the tug is
-larger than her dock: it is 1,040 units long, 430 wide and 373 high, and the cradle is 168 by 130 by 106 with its arms
-169 apart. So the tug cannot lie in the cradle. It lies under it: the mark is `[0, 0, -500]`, straight under her axis,
-30 units aft of the cradle's middle and 500 below her axis, and the tug lies there across her, its nose to her left
-and its up hers (`turn` `[-16384, 0, 0]`), its back 139 units under the cradle's floor. It comes in from her right,
-where the cradle opens and its lamps are, flying straight to her left: on that line its boxes pass every box of hers
-by 16 units or more (the wheelhouse goes under the arms and abaft the ring, which stands 38 units forward of the
-cradle and reaches 333 below her axis), and at the mark they are 16 clear. It has docked when its middle has been
-within 40 units of the mark, its nose and up within 2,048 (11 degrees) of the mark's, and its speed at most 2, for
-15 frames; the console then says `docked` of `content/fight_words.json` ("Docked with the ark."). Within 120 units
-of the mark her boxes do not keep the tug out. Nothing else happens yet: the tug is not held or taken in.
+Left out: the bent plates of the wound (thin, and up to 1,200 units off her hull), the three bands round the drum
+(177 units proud of it), the folded yards and every lamp. The wound is not open: the drum's boxes run through it.
+98.7 per cent of the model's surface lies within 255 units of a box (the old boxes: 94 per cent within 15 units at
+a seventeenth of the size, which is 255 here), 91 per cent within 100 and 89 per cent within 50.
 
-The tests: `the_arks_boxes_hold_her_hull_and_leave_her_gaps_open` (places of her model are in a box, the gaps the
-sphere shut are open, the tug at the mark touches no box), `flown_in_from_her_right_the_tug_docks_under_the_arks_cradle`
-(the tug, put 2,500 units to her right of the mark and flown by the throttle alone, docks in the pack as it ships;
-with the boxes taken out the sphere turns it away and it does not), `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her`
-(flown at her middle from where it arrives it rests against her hull, inside where the sphere held it, with no
-tunnelling: its pace is 2,303 fine units, 9 units, a frame) and `fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck`.
+**The tug bay and her docking place** (`BAY`, `bay_box()` and `dock()` in `tools/ark.py`;
+`second.places.harbour.dock`). The cradle under her, forward of the wound, is 2,210 units across, 2,873 long and
+1,591 high at her size, and the tug is 1,040 long, 430 wide and 373 high: the bay is in the cradle.
+
+| | Value |
+| --- | --- |
+| The bay | 2,000 deep (x -895 to 1,105), 900 wide along her (y 47 to 947), 800 high (z -3,300 to -2,500) |
+| Its mouth | in the cradle's right face, x 1,105: 900 wide and 800 high, a lamp at each corner; two dimmer lamps on the back wall |
+| Round it | the cradle's floor 280 thick, its roof 511 (up into her drum), its back wall 210, its ends 986 each |
+| The mark, `at` | `[119, 497, -2928]`: where the tug's boxes are as far from the back wall as from the mouth, and so for the other two pairs |
+| The tug there, `turn` | `[-16384, 0, 0]`: its nose to her left (into the bay), its up hers |
+| Room round it at the mark | 480 units to the back wall and to the mouth, 235 to each end, 213 to the floor and to the roof |
+| `tolerance` | 40 units, as before (a twenty-sixth of the tug's length) |
+| `lined` | 2,048: 11 degrees for its nose and for its up, as before |
+| `speed`, `hold` | at most 2, for 15 frames, as before |
+| `approach` | 120, as before; within it her boxes do not keep the tug out. It no longer matters: the tug at the mark, and anywhere within the tolerance and the 11 degrees, touches no box |
+
+The tug comes in from her right, between the two arms (they stand 2,873 apart, 850 units clear of the mouth on
+either side, and run out and down from under the mouth's floor), straight into the mouth, and lies in the bay nose
+inward with every box of its own inside. When it has docked the console says `docked` of
+`content/fight_words.json` ("Docked with the ark."). Nothing else happens yet: the tug is not held or taken in.
+
+The tests (`games/long_ebb/tests/long_ebb_cockpit_test.cpp`):
+`the_pack_places_harbours_ark_as_the_cockpit_records_second_body` (her radius, her place and where that puts her),
+`at_harbours_arrival_the_ark_stands_large_to_the_left_and_covers_neither_sun_nor_world` (the pack as it ships: what
+she adds to the arrival's picture is left of the sun, inside the window, wider than the world's ball and more than
+twice as wide as she was),
+`the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`,
+`the_arks_boxes_hold_her_hull_and_leave_her_gaps_open` (places of her model are in a box, the bay, its mouth and
+the gaps a sphere would shut are open, the tug at the mark touches no box, has the room of the table to each wall
+and no more, and is clear all the way out of the mouth),
+`flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_arks_cradle` (the tug, put 6,000 units to her right of the
+mark and flown by the throttle alone, flies into the bay touching nothing, rests with all of itself inside and is
+told it has docked; with the boxes taken out a sphere of her radius puts it out and it is told nothing),
+`flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` (flown at her middle from where it arrives
+it comes to rest against her hull, never in a box, with no tunnelling: its pace is 2,303 fine units, 9 units, a
+frame), `fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck`,
+`a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her_is_hidden` and
+`the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_what_is_far`. With `EBB_COCKPIT_SHOTS` set to a folder
+they write the arrival (`ark_arrival.png`), the bay from 3,000 units out (`ark_dock_approach_3000.png`), the tug's
+view as it docks and the tug in the bay as a launched craft sees it (`ark_dock_tug_inside.png`).
 
 Still to do when she takes the tug in: a way to hold the tug at the mark, and her ring's turn as part of the body.
-Nobody has flown the docking by hand.
+Nobody has flown to her or docked by hand.
 
 Not verified for this stage: the GPU painter on a body (the far clip is handled by drawing a body that is too far
 nearer and smaller to the same picture), the same integer results on other compilers (the body's facing is worked

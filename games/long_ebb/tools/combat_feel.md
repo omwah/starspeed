@@ -170,7 +170,8 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
 - The bodies of a system pull ships and craft by formula (`gravity_constant` 2, thousandths; `gravity_feel` 3 and
   `gravity_between` 0, as the defaults have them: ships and craft feel it, only the sky pulls). The masses are in
   `content/cockpit.json`: the world `world_mass` 12,000,000, the sun `sun_mass` 2,000,000,000 and Harbour's ark
-  `body_mass` 400,000 (mass units; a tug is 512). They were chosen so that a tug at its arrival feels the world as a
+  `body_mass` 5,650,000 (mass units; a tug is 512; she stands 38,000 units off, and pulls there as 400,000 did
+  from the 10,115 she first stood at). They were chosen so that a tug at its arrival feels the world as a
   pull of a few fine units a second each second and no more: at Harbour's arrival (the world 25,000 units off) the
   world alone pulls 3.0 fine units a second each second and the world, the ark and the sun together 3.9 (a speed unit
   is 560 fine units a second), so a ship left to coast gains one speed unit in about two and a half minutes. The pull
