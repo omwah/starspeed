@@ -2,8 +2,11 @@
 
 Three space stations, one a people, each larger than the ark and each with a bay the tug can dock in. They are
 made as the ark is (`tools/ark.py`, `tools/bodies3d.md`, `tools/bodies_pair.md`): a shape in code, a model of the
-set `bodies`, hit boxes that follow the shape, a dock, lamps. **The game does not place them yet.** Their data is
-in `content/stations.json`, which nothing reads; this note is for whoever places them in the fight's space.
+set `bodies`, hit boxes that follow the shape, a dock, lamps. **The game places them:** each is the second body of
+its people's system (`scenery.second.places.lectern`, `.anvil`, `.shepherd` of `content/cockpit.json`, as Harbour's
+is the ark), in the fight's own space, solid, with its boxes, its dock, its pull and a mark on the radar. Their data
+is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `second` is the same keys, staged in
+`tools/scenery_next.json`).
 
 | | Lectern | Anvil | Shepherd |
 |---|---|---|---|
@@ -92,11 +95,13 @@ By the name of its system in lower case, each station has the keys a place's sec
 |---|---|
 | `model` | its mesh's name in the set `bodies` |
 | `body_radius` | the model's unit in the fight's units, as the ark's 17,000 |
+| `place` | `[right, above, towards]` from the world's middle, as a second body's (below: "Where each lies") |
+| `axis`, `turned` | how it is turned (below) |
 | `size` | how large it is in the fight's units: across (the body's x), high (z) and along its spine (y). Not a key of a second body |
 | `light` | the way to the place's sun as a ship that faces the world sees it, the world's own |
 | `turn_seconds` | 0: it lies still, as the ark does (its boxes do not turn) |
 | `body_mass` | its pull on a ship: a guess (below) |
-| `hull_unit` | 16: **the numbers of `hull` are in units of sixteen of the fight's units.** Not a key of a second body |
+| `hull_unit` | 16: **the numbers of `hull` are in units of sixteen of the fight's units**; the game reads it (a key of a second body, 1 to 64, 1 if left out, boxes within 262,144 units of the middle) |
 | `hull` | its hit boxes, in the form the ark's have (`from`, `size`, and `turn` where a box is rolled), in the body's frame |
 | `bay` | the tug bay: low and high of x, of y and of z, in the body's frame and the fight's units. Not a key of a second body |
 | `dock` | where the tug docks, with the ark's keys and terms, in the fight's units |
@@ -104,17 +109,18 @@ By the name of its system in lower case, each station has the keys a place's sec
 
 The body's frame is the ark's: x to the station's right, y along its spine, z up (the model's -x, z and y).
 
-Not given, because they are the placing's to choose: `place` (where it lies from its world), `axis` and `turned`
-(how it is turned), and `picture` (a second body's disc; none was made).
+No `picture` (a second body's disc) was made: a station is drawn as a model only. The dock's `docked` is what the
+console says on docking there ("Docked at the great lantern."); a dock without it says the pack's `docked` word.
 
 ### Why `hull_unit`
 
 A hit box's numbers are held in 16 bits (`from` -32,768 to 32,767, `size` to 32,767), and the ark, 31,050 long,
 just fits. A station is up to 240,000 units long, so its boxes are written in units of sixteen: the largest number
-is then 12,344 and the list reads through the game's own reader of boxes as it stands (a test does so). **The
-game has no key for this yet.** To use the boxes, the reading of a second body needs a scale for its `hull` (each
-box's corner and size times 16 before, or as, the shape is made), or wider box numbers. Everything but `hull` is
-in the fight's own units. The bay's walls, the cradle and the boom are on whole multiples of sixteen, so nothing
+is then 12,344 and the list reads through the game's own reader of boxes as it stands. The game's `hull_unit` (an
+optional key of a second body, 1 to 64, 1 if left out: the ark's boxes are as they were) multiplies each box's
+corner and size when the shape is made (`shape_parts::unit` in `combat/wide/contact.h`, `scenery_spec::hull_unit`);
+the boxes stay 16-bit in memory and the pack is refused if a box reaches more than 262,144 units from the body's
+middle. Everything but `hull` is in the fight's own units. The bay's walls, the cradle and the boom are on whole multiples of sixteen, so nothing
 of the bay is lost to the rounding; the other boxes are rounded to the nearest sixteen (under a thousandth of a
 station's length).
 
@@ -146,12 +152,35 @@ line, between the arms. The way in is clear of every box for 24,000 units out fr
 | Anvil | between the ore tanks and the head | the head, 5,900 units forward of the cradle |
 | Shepherd | between the first hoop and the second | the two hoops, 6,400 and 6,600 units from the cradle along the spine |
 
+### Where each lies
+
+Chosen with pictures of the arrival (`EBB_COCKPIT_SHOTS` and the cockpit tests): the whole station inside the
+cockpit's window (which is 45 degrees to each side of the tug's heading and 22 above and below it, the way the
+bodies are drawn), clear of the system's world and sun, with its right side, where the boom and the bay are,
+turned toward the tug in part. A station is 3.5 to 7.7 times the ark's length, so it can only be whole in the window
+from far off; 250,000 units or so is the nearest a station fits whole. The tug's top speed is 9 units a frame and
+17.5 frames a second (157 units a second), so a flight to the middle is 26 to 30 minutes; the hull's near corner
+is 180,000 to 220,000 units off.
+
+| | Lectern | Anvil | Shepherd |
+|---|---|---|---|
+| Middle from where the tug arrives | 280,000 units | 260,000 | 240,000 |
+| Direction | 31.4 degrees left, 3.0 up | 22.8 right, 0.2 up | 29.4 right, 1.8 down |
+| `place` | -416238, 43585, -322083 | 345090, 12858, -338777 | 184040, -58779, -389402 |
+| `axis`, `turned` | -480 -572 665, 16657 | -80 436 -896, 14473 | -39 963 267, 3987 |
+| Light | the system's own (the world's) | | |
+
+`place` is worked out from the distance and direction by `second_body_at`'s rule backwards (the game halves it,
+`world_distance` over `resting`). `axis` is where the model's +y (the station's up) points as a level ship that faces
+the world sees it, and `turned` turns the station about it (its spine faces the tug at 0).
+
 ### The mass
 
-`body_mass` is a guess and was not tried in a fight: the ark's 5,650,000 times the cube of how much longer the
-station is than the ark, halved for one that is mostly spars, paper or cloth. Anvil's comes out over the key's
-range and is set to its top, 2,147,483,647. Whoever places a station should set its pull by how the tug flies
-near it (`tools/combat_feel.md`), as the ark's was.
+`body_mass` gives the tug at its arrival the pull the ark gives it there, 0.0020 fine units a frame a frame: the
+ark's 5,650,000 times the square of how much farther the station's middle is from the arrival than hers (38,021).
+Lectern 306,400,000, Anvil 264,200,000, Shepherd 225,100,000. At each station's tug bay (a third of the radius from
+the middle) the pull is under what the ark pulls with at her hull (0.010), so a docked tug stays docked
+(a test holds both).
 
 ## Pictures to look at
 
@@ -170,12 +199,19 @@ outline). It draws as the game's software painter does. None is shipped.
   its room it is in a wall, and the way out is clear.
 - `long_ebb_cockpit.the_packs_nineteen_bodies_load_through_the_games_glTF_reader_within_budget`: the three files
   with the set's others.
+- `long_ebb_cockpit.the_pack_places_a_station_at_each_peoples_system_and_keys_the_ark_to_harbour`: the pack's
+  record is the station's, where each lies, one second body a system and Harbour's ark unchanged;
+  `at_each_peoples_system_the_arrival_shows_its_station_clear_of_sun_and_world`: the arrival's picture;
+  `a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_leave_its_bay_open`: the boxes as the game makes them
+  and each bay (the clearance of the dock of all three); `flown_at_a_station_the_tug_rests_on_its_hull_and_is_never_in_a_box`;
+  `flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station`: a flight into the bay, told "docked";
+  `the_radar_marks_a_station_as_a_dot_at_the_rim_and_as_a_ship_once_in_range`;
+  `a_station_pulls_the_tug_at_arrival_as_the_ark_does_and_gently_at_its_bay`. `wide_hull`: the unit of boxes.
 - `long_ebb_extras.the_viewer_shows_the_ten_ships_the_ark_and_the_three_stations...`: each in the ship viewer.
 
 ## Not done
 
-- Nothing places a station: no `scenery.second` entry, no radar mark, no pull, no docking at one. The game has one
-  second body a place, and Harbour's is the ark.
-- `hull_unit` is not read by the game (above).
 - No disc picture was made for any of them, and no page of the system view but Anvil's shows its station.
-- The stations were looked at in the ship viewer and in `preview_stations.py`'s pictures, not in a fight.
+- The tug does not meet a station in a fight with ships yet (the arena tests are the ark's); its boxes are held
+  the way hers are.
+- Nothing is done with a docked tug but the console's words, as at the ark.

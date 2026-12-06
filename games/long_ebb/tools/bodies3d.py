@@ -100,6 +100,13 @@ SECONDS = {
                 # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark.py)
                 "body_mass": A.MASS, "hull": A.hull(), "dock": A.DOCK},
 }
+# The three stations are second bodies too, each at its own people's system (stations.py has their places, boxes
+# and docks; tools/stations.md): no disc picture was made for them, and their boxes are in units of 16.
+for _name, _body in T.record(B.LIGHTS).items():
+    SECONDS[_name] = {"model": _body["model"], "body_radius": _body["body_radius"], "place": _body["place"],
+                      "axis": _body["axis"], "light": B.LIGHTS[_name], "turn_seconds": _body["turn_seconds"],
+                      "turned": _body["turned"] / 65536.0, "body_mass": _body["body_mass"],
+                      "hull_unit": _body["hull_unit"], "hull": _body["hull"], "dock": _body["dock"]}
 # How long a sun's one turn takes. A sun is lit from the ship ("eye"): bright in its middle, darker
 # to its limb.
 SUN_TURN_SECONDS = 900
@@ -890,14 +897,16 @@ def looks():
         rows.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
     seconds = []
     for place, look in SECONDS.items():
-        parts = ["\"picture\": \"%s\"" % look["picture"], "\"model\": \"%s\"" % look["model"],
-                 "\"body_radius\": %d" % look["body_radius"], "\"place\": %s" % json.dumps(list(look["place"])),
+        parts = (["\"picture\": \"%s\"" % look["picture"]] if "picture" in look else []) + [
+                 "\"model\": \"%s\"" % look["model"], "\"body_radius\": %d" % look["body_radius"], "\"place\": %s" % json.dumps(list(look["place"])),
                  "\"axis\": %s" % json.dumps(thousandths(look["axis"])),
                  "\"light\": %s" % json.dumps(thousandths(look["light"])), "\"turn_seconds\": %d" % look["turn_seconds"]]
         if look.get("turned"):
             parts.append("\"turned\": %d" % whole(look["turned"] * 65536))
         if "body_mass" in look:
             parts.append("\"body_mass\": %d" % look["body_mass"])
+        if look.get("hull_unit", 1) != 1:
+            parts.append("\"hull_unit\": %d" % look["hull_unit"])
         if look.get("hull"):
             parts.append("\"hull\": [\n%s\n    ]" % ",\n".join("     " + json.dumps(box) for box in look["hull"]))
         if look.get("dock"):

@@ -3,9 +3,12 @@
   "model": "lectern_station",
   "body_radius": 93750,
   "size": [110625, 110625, 180000],
+  "place": [-416238, 43585, -322083],
+  "axis": [-480, -572, 665],
   "light": [-979, 0, 206],
   "turn_seconds": 0,
-  "body_mass": 550000000,
+  "turned": 16657,
+  "body_mass": 306400000,
   "hull_unit": 16,
   "hull": [
    {"from": [-70, -5625, -70], "size": [140, 10898, 140]},
@@ -71,7 +74,7 @@
    {"from": [70, -1124, -40], "size": [1864, 80, 80]}
   ],
   "bay": [[32944, 34944], [-17792, -16880], [-400, 400]],
-  "dock": {"at": [33958, -17336, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15},
+  "dock": {"at": [33958, -17336, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15, "docked": "Docked at the great lantern."},
   "lamps": [
    [0, -41250, 0, 20625],
    [0, 4688, 0, 24211],
@@ -109,9 +112,12 @@
   "model": "anvil_station",
   "body_radius": 125000,
   "size": [134844, 141264, 240000],
+  "place": [345090, 12858, -338777],
+  "axis": [-80, 436, -896],
   "light": [-854, 0, 521],
   "turn_seconds": 0,
-  "body_mass": 2147483647,
+  "turned": 14473,
+  "body_mass": 264200000,
   "hull_unit": 16,
   "hull": [
    {"from": [-352, -6250, -352], "size": [704, 12344, 704]},
@@ -171,7 +177,7 @@
    {"from": [390, 5428, -40], "size": [1954, 80, 80]}
   ],
   "bay": [[39504, 41504], [87040, 87952], [-400, 400]],
-  "dock": {"at": [40518, 87496, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15},
+  "dock": {"at": [40518, 87496, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15, "docked": "Docked at the forge."},
   "lamps": [
    [0, -4375, 0, 37500],
    [0, -15625, 65000, 8750],
@@ -223,9 +229,12 @@
   "model": "shepherd_station",
   "body_radius": 60000,
   "size": [109522, 107520, 109560],
+  "place": [184040, -58779, -389402],
+  "axis": [-39, 963, 267],
   "light": [-935, 0, 353],
   "turn_seconds": 0,
-  "body_mass": 120000000,
+  "turned": 3987,
+  "body_mass": 225100000,
   "hull_unit": 16,
   "hull": [
    {"from": [-45, -1650, -45], "size": [90, 4950, 90]},
@@ -293,7 +302,7 @@
    {"from": [45, -78, -40], "size": [443, 80, 80]}
   ],
   "bay": [[9808, 11808], [-1056, -144], [-400, 400]],
-  "dock": {"at": [10822, -600, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15},
+  "dock": {"at": [10822, -600, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15, "docked": "Docked at the riding station."},
   "lamps": [
    [-50306, 21720, 11482, 1800],
    [-41187, 8400, 32845, 720],

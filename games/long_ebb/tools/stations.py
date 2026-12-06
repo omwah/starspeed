@@ -39,12 +39,26 @@ import ark as A
 
 # The stations as bodies of the fight's space: `model` is its mesh's name in the set `bodies`, `body_radius` the
 # model's unit in the fight's units (so its size; the ark's is 17,000 and she is 31,050 long), `body_mass` its
-# pull on a ship (the ark's 5,650,000 times the cube of how much longer it is than the ark is long, halved for
-# a station that is mostly spars and cloth: a guess, see tools/stations.md).
+# pull on a ship: the ark's 5,650,000 times the square of how much farther its middle is from where the tug
+# arrives than hers (38,021), which gives the tug at its arrival the pull she gives, 0.0020 fine units a frame
+# a frame (tools/stations.md).
 BODIES = {
-    "lectern": {"model": "lectern_station", "body_radius": 93750, "body_mass": 550000000},
-    "anvil": {"model": "anvil_station", "body_radius": 125000, "body_mass": 2147483647},
-    "shepherd": {"model": "shepherd_station", "body_radius": 60000, "body_mass": 120000000},
+    "lectern": {"model": "lectern_station", "body_radius": 93750, "body_mass": 306400000},
+    "anvil": {"model": "anvil_station", "body_radius": 125000, "body_mass": 264200000},
+    "shepherd": {"model": "shepherd_station", "body_radius": 60000, "body_mass": 225100000},
+}
+# Where each station lies and how it is turned, as a place's second body has them (tools/bodies_pair.md): `place`
+# is [right, above, towards] from the world's middle in the units of the discs' distances (the game halves it),
+# `axis` the way the model's +y (the station's up) points as a level ship that faces the world sees it, `turned`
+# how far it is turned about that axis (65536 to a turn: its spine, which faces the ship at 0, goes to the ship's
+# right), `docked` what the console says on docking. Chosen with pictures of the arrival (tools/stations.md).
+PLACING = {
+    "lectern": {"place": [-416238, 43585, -322083], "axis": [-480, -572, 665], "turned": 16657,
+                "docked": "Docked at the great lantern."},
+    "anvil": {"place": [345090, 12858, -338777], "axis": [-80, 436, -896], "turned": 14473,
+              "docked": "Docked at the forge."},
+    "shepherd": {"place": [184040, -58779, -389402], "axis": [-39, 963, 267], "turned": 3987,
+                 "docked": "Docked at the riding station."},
 }
 NAMES = tuple(BODIES)
 # A hit box's numbers are whole numbers of this many units of the fight: the game's boxes hold numbers to 32,767
@@ -647,9 +661,11 @@ def record(lights):
         made = build(name)
         light = np.asarray(lights[name], dtype=np.float64)
         light = [int(np.floor(v * 1000 + 0.5)) for v in light / np.sqrt((light * light).sum())]
+        dock_of = dict(dock(made), docked=PLACING[name]["docked"])
         out[name] = {"model": BODIES[name]["model"], "body_radius": BODIES[name]["body_radius"], "size": size(made),
-                     "light": light, "turn_seconds": 0, "body_mass": BODIES[name]["body_mass"], "hull_unit": HULL_UNIT,
-                     "hull": hull(made), "bay": [list(axis) for axis in made.bay], "dock": dock(made), "lamps": lamps(made)}
+                     "place": PLACING[name]["place"], "axis": PLACING[name]["axis"], "light": light, "turn_seconds": 0,
+                     "turned": PLACING[name]["turned"], "body_mass": BODIES[name]["body_mass"], "hull_unit": HULL_UNIT,
+                     "hull": hull(made), "bay": [list(axis) for axis in made.bay], "dock": dock_of, "lamps": lamps(made)}
     return out
 
 
