@@ -153,8 +153,9 @@ struct engine_room_layout {
         std::string item;
         box area;
         int picture = -1;
-        std::string glyph; ///< "plain", "chart", "weld" or "line" (empty: plain)
+        std::string glyph; ///< "plain", "chart", "weld", "line" or "ice" (empty: plain)
         std::string name, about;
+        bool count = false; ///< the name is followed by how many are held ("Ice x3")
         friend bool operator==(const keepsake&, const keepsake&) = default;
     };
     /// The keepsakes and the colours they are drawn in (palette entries): the box's `frame` and
@@ -197,6 +198,8 @@ struct engine_room_layout {
     listing_text listing;
     tip_text tip;
     keepsakes_layout keepsakes; ///< none in a record that has none
+    /// Actions that leave the room as the back key does (none in the originals' records).
+    std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer
     point pointer_start; ///< where the pointer is when the room opens
 

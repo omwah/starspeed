@@ -115,11 +115,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(in, {"space",       "shape",         "pictures",       "font",      "clear",
-                     "backdrop_at", "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
-                     "lists",       "board",         "flash_pictures", "lights",    "columns",
-                     "picks",       "pick_order",    "zones",          "zone_name", "listing",
-                     "key_step",    "pointer_start", "rows",           "tip",       "keepsakes"},
+    if (!r.keys(in, {"space",        "shape",         "pictures",       "font",      "clear",
+                     "backdrop_at",  "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
+                     "lists",        "board",         "flash_pictures", "lights",    "columns",
+                     "picks",        "pick_order",    "zones",          "zone_name", "listing",
+                     "key_step",     "pointer_start", "rows",           "tip",       "keepsakes",
+                     "leave_actions"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -432,8 +433,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !rd.list(*kept, "slots", most_keepsakes, "keepsakes", true,
                      [&](const json& s, const std::string& at) {
                          layout::keepsake made;
-                         if (!r.keys(s, {"item", "area", "picture", "glyph", "name", "about"},
+                         if (!r.keys(s,
+                                     {"item", "area", "picture", "glyph", "name", "about", "count"},
                                      at) ||
+                             !r.flag(s, "count", made.count, at) ||
                              !r.words(s, "item", made.item, at, true, true) ||
                              !rd.box(s, "area", made.area, at) ||
                              !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
@@ -446,9 +449,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                          if (made.picture >= 0 && !picture_of(made.picture, a_count))
                              return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
                          if (!made.glyph.empty() && made.glyph != "plain" &&
-                             made.glyph != "chart" && made.glyph != "weld" && made.glyph != "line")
-                             return r.fail(
-                                 at, "'glyph' must be \"plain\", \"chart\", \"weld\" or \"line\"");
+                             made.glyph != "chart" && made.glyph != "weld" &&
+                             made.glyph != "line" && made.glyph != "ice")
+                             return r.fail(at, "'glyph' must be \"plain\", \"chart\", \"weld\", "
+                                               "\"line\" or \"ice\"");
                          for (const auto& other : k.slots)
                              if (other.item == made.item)
                                  return r.fail(at, "an item is shown once");
@@ -456,6 +460,19 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                          return true;
                      }))
             return failed();
+    }
+    // The actions that leave the room as the back key does.
+    if (const auto leave = in.find("leave_actions"); leave != in.end()) {
+        if (!leave->is_array() || leave->size() > 4)
+            return r.fail("", "'leave_actions' must be a list of at most 4 names"), failed();
+        for (std::size_t i = 0; i < leave->size(); ++i) {
+            std::string name;
+            const json holder{{"name", (*leave)[i]}};
+            if (!r.words(holder, "name", name, "leave_actions[" + std::to_string(i) + "]", true,
+                         true))
+                return failed();
+            out.leave_actions.push_back(std::move(name));
+        }
     }
     // The pointer.
     out.pointer_start = {out.space.width / 2, out.space.height / 2};

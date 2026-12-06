@@ -333,7 +333,10 @@ void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const
         render::text_style style;
         style.fg = static_cast<render::color_index>(k.text);
         const int text_h = assets_.font.units(assets_.font.rows());
-        r.draw_text(v, assets_.font, style, gx + side + 10, s.area.y0 + (h - text_h) / 2, s.name);
+        std::string words = s.name;
+        if (s.count && i < an.counts.size())
+            words += " x" + std::to_string(an.counts[i]);
+        r.draw_text(v, assets_.font, style, gx + side + 10, s.area.y0 + (h - text_h) / 2, words);
     }
 }
 
@@ -361,6 +364,15 @@ void engine_room::draw_glyph(render::renderer& r, const std::string& glyph, int 
             r.fill_rect(v, {0, render::color_op::replace},
                         {x + (4 + i * 5) * side / 32, y + 14 * side / 32,
                          std::max(1, 3 * side / 32), std::max(1, 4 * side / 32)});
+    } else if (glyph == "ice") {
+        // A cut crystal: a diamond of rows, its top facet left clear.
+        for (int i = 0; i < 12; ++i) {
+            const int half = 2 + (i < 6 ? i : 11 - i) * 2;
+            box(16 - half, 3 + i * 2, half * 2, 2);
+        }
+        r.fill_rect(v, {0, render::color_op::replace},
+                    {x + 13 * side / 32, y + 7 * side / 32, std::max(1, 4 * side / 32),
+                     std::max(1, 8 * side / 32)});
     } else if (glyph == "line") {
         // A line that runs out in steps, like a wake.
         for (int i = 0; i < 7; ++i)
@@ -585,6 +597,12 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         return std::move(*filed);
     if (ctx.input.pressed("ui.back"))
         return leave();
+    // (A record may name more actions that leave it, as the key that opened the room; the window
+    // system's Alt with a key is not for the room.)
+    if (!ctx.input.code_down("key:left_alt") && !ctx.input.code_down("key:right_alt"))
+        for (const auto& action : room_->data().leave_actions)
+            if (ctx.input.pressed(action))
+                return leave();
     const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
     if (moved || pointer_x_ < 0)
         pointer_x_ = ctx.input.pointer_x(), pointer_y_ = ctx.input.pointer_y();
@@ -621,9 +639,12 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
 void engine_room_screen::draw(ui::screen_context& ctx) {
     const auto& slots = room_->data().keepsakes.slots;
     animation_.kept.assign(slots.size(), false);
+    animation_.counts.assign(slots.size(), 0);
     if (held_)
-        for (std::size_t i = 0; i < slots.size(); ++i)
-            animation_.kept[i] = held_(slots[i].item);
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            animation_.counts[i] = held_(slots[i].item);
+            animation_.kept[i] = animation_.counts[i] >= 1;
+        }
     ctx.renderer.set_palette(0, room_->palette().colors);
     if (ship_)
         room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);

@@ -728,9 +728,9 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
         room->set_keepsakes([this](const std::string& id) {
             const int item = data().items ? data().items->find(id) : -1;
             if (item < 0)
-                return false;
+                return 0;
             auto seen = view();
-            return seen.cargo().count(item) >= 1;
+            return static_cast<int>(std::min<long long>(seen.cargo().count(item), 999999));
         });
     // (A game saved in the room has the ship as the room has it now, as leaving it would leave it.)
     if (data().saving.declared)

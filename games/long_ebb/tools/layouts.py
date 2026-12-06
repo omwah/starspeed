@@ -271,6 +271,8 @@ def engine_room():
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
                 "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
         "keepsakes": keepsakes(tip, index_a),
+        # (Tab opens the room from the cockpit, and leaves it again.)
+        "leave_actions": ["flight.engine_room"],
         "key_step": 32,
         "pointer_start": [960, 540],
     }
@@ -290,6 +292,10 @@ KEEPSAKES = (
 )
 
 
+ICE_ABOUT = ("Ice from a mined deposit, one lump to a scoop pod. Each of the three peoples buys it, and "
+             "one lump pays the Sesh's toll on the road.")
+
+
 def keepsakes(tip, index_a):
     names = {i["id"]: i["name"] for i in ITEMS}
     box_x, box_w, box_h = 1500, 280, 36
@@ -300,6 +306,12 @@ def keepsakes(tip, index_a):
         slots.append({"item": item, "area": [box_x, y, box_x + box_w - 1, y + box_h - 1],
                       "picture": index_a["keepsake." + item], "glyph": glyph,
                       "name": names[item], "about": about})
+    # The ballast ice mined from the deposits, in a box of its own above the loans' (the tip's words keep
+    # to the left of the leftmost box, so it is as far left as theirs), with how many lumps are aboard.
+    slots.append({"item": "ballast_ice", "area": [box_x, tip["y"] - tip["step"], box_x + box_w - 1,
+                                                   tip["y"] - tip["step"] + box_h - 1],
+                  "glyph": "ice", "name": names["ballast_ice"], "count": True,
+                  "about": ICE_ABOUT})
     return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 
 

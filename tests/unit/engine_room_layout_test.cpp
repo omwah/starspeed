@@ -782,6 +782,8 @@ nlohmann::json to_json(const layout& l) {
                       {"about", k.about}};
             if (k.picture >= 0)
                 slot["picture"] = k.picture;
+            if (k.count)
+                slot["count"] = true;
             slots.push_back(slot);
         }
         out["keepsakes"] = {{"frame", l.keepsakes.frame},
@@ -790,6 +792,8 @@ nlohmann::json to_json(const layout& l) {
                             {"text", l.keepsakes.text},
                             {"slots", slots}};
     }
+    if (!l.leave_actions.empty())
+        out["leave_actions"] = l.leave_actions;
     out["key_step"] = l.key_step;
     out["pointer_start"] = point_json(l.pointer_start);
     return out;
@@ -812,6 +816,8 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     with.keepsakes.text = 6;
     with.keepsakes.slots.push_back({"token", {10, 10, 60, 30}, -1, "chart", "A token", "Words."});
     with.keepsakes.slots.push_back({"seal", {10, 40, 60, 60}, 0, "", "A seal", ""});
+    with.keepsakes.slots.push_back({"ice", {10, 70, 60, 90}, -1, "ice", "Ice", "", true});
+    with.leave_actions = {"flight.engine_room"};
     const auto read = sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json");
     ASSERT_TRUE(read) << read.error().message;
     EXPECT_TRUE(*read == with);
@@ -837,6 +843,10 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
         {[](nlohmann::json& j) { j["keepsakes"].erase("frame"); }, "'frame'"},
         {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["item"] = "a b"; },
          "'item' must be a plain name"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][2]["count"] = 3; }, "'count'"},
+        {[](nlohmann::json& j) { j["leave_actions"] = {"a b"}; }, "plain name"},
+        {[](nlohmann::json& j) { j["leave_actions"] = {"a", "b", "c", "d", "e"}; },
+         "'leave_actions'"},
     };
     for (const auto& c : cases) {
         auto j = to_json(with);
@@ -845,6 +855,30 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
         ASSERT_FALSE(bad) << c.said;
         EXPECT_NE(bad.error().message.find(c.said), std::string::npos) << bad.error().message;
     }
+}
+
+TEST(engine_room_layout, a_counted_keepsake_names_how_many_are_held_and_others_do_not) {
+    auto l = plain_layout();
+    l.keepsakes.frame = 3, l.keepsakes.fill = 4, l.keepsakes.glyph = 5, l.keepsakes.text = 6;
+    l.keepsakes.slots.push_back({"ice", {250, 20, 300, 40}, -1, "ice", "Ice", "Cold.", true});
+    l.keepsakes.slots.push_back({"seal", {250, 50, 300, 70}, -1, "", "Seal", "Wax."});
+    const sc::engine_room room(loaded(l));
+    auto ship = ship_in(0);
+    const auto words = [&](int ice) {
+        auto an = room.start();
+        an.kept = {ice > 0, true};
+        an.counts = {ice, 1};
+        recording_renderer r;
+        room.draw(r, ship, an, l.space.width - 1, l.space.height - 1);
+        std::vector<std::string> out;
+        for (const auto& d : r.seen)
+            if (d.what == 't')
+                out.push_back(d.text);
+        return out;
+    };
+    EXPECT_EQ(words(1), (std::vector<std::string>{"Ice x1", "Seal"}));
+    EXPECT_EQ(words(12), (std::vector<std::string>{"Ice x12", "Seal"}));
+    EXPECT_EQ(words(0), std::vector<std::string>{"Seal"});
 }
 
 TEST(engine_room_layout, a_keepsake_is_drawn_and_told_of_only_while_it_is_held_and_is_not_picked) {
@@ -1084,6 +1118,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.tip = {true, 1, 2, 3, 4, 5, 6, 7, " - ", "a", "b"};
     with_tip.columns[0].about = "words";
     with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
+    with_tip.keepsakes.slots.back().count = true;
+    with_tip.leave_actions = {"a"};
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
     for (const auto& [key, value] : record.items())

@@ -97,8 +97,8 @@ A record may have `keepsakes`: things the ship holds that are no part of it, suc
 hold has one, so that the player sees it is aboard. `frame`, `fill`, `glyph` and `text` are palette entries, and `slots` a
 list of at most 16: the `item` (its id in the game's items; each once), the `area` box it is drawn and pointed at in, its
 `name` (written in the box), `about` (written under the name in the tip while the pointer is on the box) and the picture in
-the box's left square, which is either the room's own drawing named by `glyph` (`plain`, `chart`, `weld` or `line`) or, when
-`picture` names a cut of `cuts_a`, that picture (drawn 4 units in from the box's corner, as the sheet's offset places a picture). A box is drawn only while the hold has at least
+the box's left square, which is either the room's own drawing named by `glyph` (`plain`, `chart`, `weld`, `line` or `ice`) or, when
+`picture` names a cut of `cuts_a`, that picture (drawn 4 units in from the box's corner, as the sheet's offset places a picture). A slot with `count` true writes how many the hold has after the name ("Ballast ice x3"). A box is drawn only while the hold has at least
 one of the item; a box that is not shown is not pointed at. Keepsakes are for show: a click on one does nothing, and the room
 never fits, sells or drops what it shows. While any is shown the tip's words are wrapped no wider than the leftmost shown box
 allows (so put the boxes where `tip.width` can spare the room). A record without `keepsakes` is drawn as it always was.
@@ -119,7 +119,7 @@ not shown, and the places that can be lit up (`flash`) are never lit (the ship h
 
 ## The pointer
 
-`key_step` is how far a key moves the pointer (default 8); `pointer_start` is where it is when the room opens
+`leave_actions` (default none, at most 4) names input actions that leave the room as the back key does, for a game whose key that opens the room should also close it (Alt held with the key does not count). `key_step` is how far a key moves the pointer (default 8); `pointer_start` is where it is when the room opens
 (default the middle of the space).
 
 ## An example

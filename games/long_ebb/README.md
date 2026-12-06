@@ -36,7 +36,7 @@ is not yet surveyed. Both the visit and the scan are kept in the saved game. Not
 change hands only in a conversation (a talk's offers open the trade screen over it). Leaving the page, or ending a
 talk begun from it, goes back to the cockpit; Escape on the chart goes to the cockpit too (its own menu, `Escape`,
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
-with one pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer.
+with one pod), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a box above the loans' ("Ballast ice x3"). Tab opens the engine room from the cockpit and leaves it again (so does Escape).
 
 A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines take about the frames the old flight took to reach it or to stop, whichever way the tug is moving; Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
 

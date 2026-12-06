@@ -247,7 +247,8 @@
               "item": {"description": "The item's id in the game's items; each item once.", "$ref": "#/$defs/name"},
               "area": {"description": "The box it is drawn in and pointed at.", "$ref": "#/$defs/box"},
               "picture": {"description": "A picture of 'cuts_a' drawn in the box's left square in place of the room's own glyph (default none).", "type": "integer", "minimum": -1, "maximum": 1023},
-              "glyph": {"description": "The room's own small drawing, used while there is no 'picture' (default plain).", "enum": ["", "plain", "chart", "weld", "line"]},
+              "glyph": {"description": "The room's own small drawing, used while there is no 'picture' (default plain).", "enum": ["", "plain", "chart", "weld", "line", "ice"]},
+              "count": {"description": "Follow the name with how many of the item the hold has, as ' x3' (default false).", "type": "boolean"},
               "name": {"type": "string", "maxLength": 1000},
               "about": {"description": "Written under its name in the tip while it is pointed at; the tip keeps to the left of the boxes shown.", "type": "string", "maxLength": 1000}
             }
@@ -255,6 +256,7 @@
         }
       }
     },
+    "leave_actions": {"description": "Input actions that leave the room as the back key does, such as the action that opens it from the cockpit (default none; at most 4; Alt held with the key does not count).", "type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/name"}},
     "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},
     "pointer_start": {"description": "Where the pointer is when the room opens, inside the space (default its middle).", "$ref": "#/$defs/point"}
   },

@@ -45,6 +45,8 @@ public:
         /// Which keepsakes of the record are held (set by the screen before each drawing; a
         /// keepsake past the end of the list is not).
         std::vector<bool> kept;
+        /// How many of each are held, for the keepsakes that show a count (none: no count).
+        std::vector<int> counts;
         void advance(const assets& a);
     };
 
@@ -140,9 +142,10 @@ public:
     core::layout_space layout() const override { return room_->data().space; }
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
-    /// Tells the room which items the ship holds that are no part of it, asked of each keepsake
-    /// of the record by its item id, before each drawing (without it none is shown).
-    void set_keepsakes(std::function<bool(const std::string&)> held) { held_ = std::move(held); }
+    /// Tells the room how many of the items the ship holds that are no part of it it holds, asked
+    /// of each keepsake of the record by its item id, before each drawing (without it none is
+    /// shown).
+    void set_keepsakes(std::function<int(const std::string&)> held) { held_ = std::move(held); }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -154,7 +157,7 @@ private:
     combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or
     combat::declared_ship* declared_ = nullptr; ///< a ship of the game's own shape
     std::function<void()> on_leave_;
-    std::function<bool(const std::string&)> held_;
+    std::function<int(const std::string&)> held_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
     int pointer_x_ = 0, pointer_y_ = 0;

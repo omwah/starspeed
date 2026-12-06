@@ -116,7 +116,7 @@ const std::vector<std::string>& rule_words() {
 TEST(long_ebb_keepsakes, the_record_has_a_box_for_each_loan_with_words_that_fit) {
     const auto record = room_record();
     const auto& slots = record.at("keepsakes").at("slots");
-    ASSERT_EQ(slots.size(), loans.size());
+    ASSERT_EQ(slots.size(), loans.size() + 1) << "the loans, and then the ballast ice";
     const auto items = json_of("rules/items.json").at("items");
     for (std::size_t i = 0; i < loans.size(); ++i) {
         EXPECT_EQ(slots[i].at("item"), loans[i]);
@@ -178,6 +178,92 @@ TEST(long_ebb_keepsakes, the_room_shows_a_box_for_a_loan_only_once_it_is_aboard)
     const auto& gone = open_room(game);
     EXPECT_EQ(differing(bare, gone, {0, 0, 1919, 1079}), 0);
     close_room(game);
+}
+
+TEST(long_ebb_keepsakes, the_record_has_a_counted_box_for_the_ballast_ice_clear_of_the_loans) {
+    const auto record = room_record();
+    const auto& slots = record.at("keepsakes").at("slots");
+    const auto at = std::find_if(slots.begin(), slots.end(),
+                                 [](const json& s) { return s.at("item") == "ballast_ice"; });
+    ASSERT_NE(at, slots.end());
+    EXPECT_TRUE(at->value("count", false));
+    EXPECT_EQ(at->at("glyph"), "ice");
+    EXPECT_FALSE(at->at("about").get<std::string>().empty());
+    const auto box = at->at("area").get<std::array<int, 4>>();
+    for (const auto& id : loans) {
+        const auto other = box_of(id);
+        EXPECT_TRUE(box[3] < other[1] || box[1] > other[3]) << "clear of " << id;
+        EXPECT_EQ(box[0], other[0]) << "the tip's width is the same";
+    }
+    EXPECT_EQ(record.at("leave_actions"), json::array({"flight.engine_room"}));
+}
+
+TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_save_has_it_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_ice");
+    ASSERT_TRUE(game.begin());
+    const auto box = box_of("ballast_ice");
+    const auto bare = open_room(game);
+    keep(bare, "engine_room_no_ice");
+    close_room(game);
+    const auto before = game.held("ballast_ice");
+    // One scoop pod and a deposit make one ballast ice, as the mining rule has it.
+    {
+        auto view = game.view();
+        view.cargo().add(game.item("ballast_ice"), 1);
+    }
+    EXPECT_EQ(game.held("ballast_ice"), before + 1);
+    const auto one = open_room(game);
+    keep(one, "engine_room_one_ice");
+    EXPECT_GT(differing(bare, one, box), 200);
+    EXPECT_EQ(differing(bare, one, {0, 0, 1919, box[1] - 1}), 0);
+    close_room(game);
+    {
+        auto view = game.view();
+        view.cargo().add(game.item("ballast_ice"), 2);
+    }
+    const auto three = open_room(game);
+    keep(three, "engine_room_three_ice");
+    EXPECT_GT(differing(one, three, box), 0) << "the count changes the box";
+    close_room(game);
+    const auto file = game.run.game->save_file_named("with_ice");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    {
+        auto view = game.view();
+        view.cargo().add(game.item("ballast_ice"), -3);
+    }
+    ASSERT_TRUE(game.run.game->load_from(file));
+    EXPECT_EQ(game.held("ballast_ice"), before + 3);
+    const auto loaded = open_room(game);
+    EXPECT_EQ(differing(three, loaded, {0, 0, 1919, 1079}), 0);
+    close_room(game);
+    std::filesystem::remove(file);
+}
+
+TEST(long_ebb_keepsakes, tab_in_the_engine_room_goes_back_to_the_cockpit_as_it_was) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_tab");
+    ASSERT_TRUE(game.begin());
+    auto screen = game.run.game->make_combat(2, 0, false);
+    ASSERT_NE(screen, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(4);
+    const auto fight = game.walk->screen_name();
+    const auto hornets = game.held("hornet");
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.walk->screen_name(), fight);
+    EXPECT_EQ(game.held("hornet"), hornets);
+    // Escape still leaves it, and Alt with Tab is the window system's.
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.walk->screen_name(), fight);
 }
 
 TEST(long_ebb_keepsakes, pointing_at_a_loan_names_it_and_a_click_changes_nothing) {

@@ -1544,9 +1544,25 @@
     "glyph": "line",
     "name": "Wake line",
     "about": "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with the other two loans."
+   },
+   {
+    "item": "ballast_ice",
+    "area": [
+     1500,
+     896,
+     1779,
+     931
+    ],
+    "glyph": "ice",
+    "name": "Ballast ice",
+    "count": true,
+    "about": "Ice from a mined deposit, one lump to a scoop pod. Each of the three peoples buys it, and one lump pays the Sesh's toll on the road."
    }
   ]
  },
+ "leave_actions": [
+  "flight.engine_room"
+ ],
  "key_step": 32,
  "pointer_start": [
   960,
