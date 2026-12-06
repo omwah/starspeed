@@ -254,9 +254,35 @@ def engine_room():
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
                 "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
+        "keepsakes": keepsakes(tip),
         "key_step": 32,
         "pointer_start": [960, 540],
     }
+
+
+# What the tug holds that is no part of it and is shown in the engine room while it is held: the three loans,
+# each in a box at the right of the tip's bar (one under another, in the order the Warden names them). The
+# room draws each box and a small picture of its own ("glyph"); a picture of the first sheet may take the
+# glyph's place by naming its cut as "picture" (tools/pictures.md, "Engine room keepsakes").
+KEEPSAKES = (
+    ("tide_chart", "chart", "On loan from the Vellid, the way out of the Shoal. The Warden needs it with the "
+                            "keel weld and the wake line."),
+    ("keel_weld", "weld", "On loan from the Orrow, to hold the ark's spine. The Warden needs it with the "
+                          "tide chart and the wake line."),
+    ("wake_line", "line", "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with "
+                          "the other two loans."),
+)
+
+
+def keepsakes(tip):
+    names = {i["id"]: i["name"] for i in ITEMS}
+    box_x, box_w, box_h = 1500, 280, 36
+    slots = []
+    for k, (item, glyph, about) in enumerate(KEEPSAKES):
+        y = tip["y"] + tip["step"] * k
+        slots.append({"item": item, "area": [box_x, y, box_x + box_w - 1, y + box_h - 1], "glyph": glyph,
+                      "name": names[item], "about": about})
+    return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 
 
 def system_view():

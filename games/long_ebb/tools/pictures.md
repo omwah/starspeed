@@ -577,6 +577,13 @@ planets are in 960 x 540 units.
   gimbal's ring), so a fitted socket shows its mounting and an empty one only its well; a spare has no seat.
 - `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80).
+- Engine room keepsakes (the three loans, shown in boxes at the right of the tip's bar while they are aboard): the
+  room draws a small glyph of its own in each (`chart`, `weld`, `line`; `keepsakes` of `layouts/engine_room.json`, made
+  by `tools/layouts.py`). **Hook for the loans' icons:** add three cuts named `keepsake.tide_chart`,
+  `keepsake.keel_weld` and `keepsake.wake_line` to `room_parts`, 28 x 28 each, after the others in `order` (so no
+  number changes), and give each `KEEPSAKES` entry of `tools/layouts.py` the cut's number as `picture`; the picture
+  is drawn in the box's left square (the box is 280 x 36) in place of the glyph. The `trade_sheet` icons of the same
+  items (96 x 96) may be scaled down for it.
 - `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),
   `scroll_up`, `scroll_down` and their `_lit` (56 x 64); `colours` names the entries a lit place may flash.
 - `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60: a lens behind its

@@ -114,4 +114,10 @@ std::string_view loan_of(std::string_view item_id);
 /// Notes that the tug has been lent the loan of `item_id` (`mod.long-ebb.loan_<people>` becomes 1).
 void note_loan(hooks::campaign_view& view, std::string_view item_id);
 
+/// The line the console says, once, when a loan has come aboard: the first of the loans the tug
+/// holds that has not been told (`mod.long-ebb.loan_told_<people>` becomes 1, which a saved game
+/// keeps), by whichever way it came (a gift in a talk, a deal, the gauntlet's prize). Empty when
+/// there is none to tell.
+std::string loan_notice(hooks::campaign_view& view);
+
 } // namespace starspeed::games::long_ebb::story

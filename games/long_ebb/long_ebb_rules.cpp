@@ -324,6 +324,9 @@ public:
     std::string cockpit_warning(hooks::campaign_view& view, entt::entity system) override {
         return story::warning_at(view, system);
     }
+    std::string cockpit_notice(hooks::campaign_view& view) override {
+        return story::loan_notice(view);
+    }
     screens::chart_overlay chart_marks(hooks::campaign_view& view) override {
         return story::chart_marks(view);
     }

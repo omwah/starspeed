@@ -70,6 +70,11 @@ under the tide, dim and marked with the day it drowned on. The tide itself rises
 the lower edge of the view (`map.tide` of `layouts/chart.json`; `map.tide.picture` names the picture that will replace the
 lines when there is one).
 
+The three loans (the tide chart, the keel weld, the wake line) show once they are aboard: the engine room puts a box for
+each beside its tip (`keepsakes` of `layouts/engine_room.json`; pointing at one tells whose loan it is and what the Warden
+needs it for), and the cockpit's console says once that it is aboard, on loan from whom, however it came (a gift in a talk, a
+deal, the Sesh's gauntlet). The boxes are for show: they are no part, and the room cannot fit, sell or drop them.
+
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
 

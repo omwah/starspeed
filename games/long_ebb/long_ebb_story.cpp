@@ -30,7 +30,8 @@ constexpr const char* fallback_drowned_name = "Drowned";
 /// The places of the words of the Ebb's stages in the `rules` list of `content/screen_words.json`.
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
-                      too_late = 5, mark_days = 6, mark_day = 7, mark_drowned = 8, mark_drowns = 9;
+                      too_late = 5, mark_days = 6, mark_day = 7, mark_drowned = 8, mark_drowns = 9,
+                      loan_told = 10;
 } // namespace rule_word
 
 /// The chart's palette entries for the marks: red for the Ebb close, gold for the day told, and a
@@ -297,6 +298,18 @@ std::string_view loan_of(std::string_view item_id) {
     for (const auto& l : loans)
         if (l.item == item_id)
             return l.people;
+    return {};
+}
+
+std::string loan_notice(hooks::campaign_view& view) {
+    for (std::size_t i = 0; i < loans.size(); ++i) {
+        const int item = view.data().items->find(std::string(loans[i].item));
+        const std::string told = "mod.long-ebb.loan_told_" + std::string(loans[i].people);
+        if (item < 0 || view.cargo().count(item) < 1 || value_of(view.vars(), told) != 0)
+            continue;
+        view.vars()[told] = 1;
+        return rule_text(view, rule_word::loan_told + i);
+    }
     return {};
 }
 

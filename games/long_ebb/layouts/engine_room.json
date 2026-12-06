@@ -1482,6 +1482,50 @@
   "empty": "Empty socket",
   "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."
  },
+ "keepsakes": {
+  "frame": 168,
+  "fill": 1,
+  "glyph": 14,
+  "text": 224,
+  "slots": [
+   {
+    "item": "tide_chart",
+    "area": [
+     1500,
+     936,
+     1779,
+     971
+    ],
+    "glyph": "chart",
+    "name": "Tide chart",
+    "about": "On loan from the Vellid, the way out of the Shoal. The Warden needs it with the keel weld and the wake line."
+   },
+   {
+    "item": "keel_weld",
+    "area": [
+     1500,
+     976,
+     1779,
+     1011
+    ],
+    "glyph": "weld",
+    "name": "Keel weld",
+    "about": "On loan from the Orrow, to hold the ark's spine. The Warden needs it with the tide chart and the wake line."
+   },
+   {
+    "item": "wake_line",
+    "area": [
+     1500,
+     1016,
+     1779,
+     1051
+    ],
+    "glyph": "line",
+    "name": "Wake line",
+    "about": "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with the other two loans."
+   }
+  ]
+ },
  "key_step": 32,
  "pointer_start": [
   960,
