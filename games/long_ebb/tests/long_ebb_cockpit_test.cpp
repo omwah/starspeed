@@ -1771,11 +1771,25 @@ TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_read
                                                         double{p[2]} * p[2]));
         }
         triangles[entry.at("name").get<std::string>()] = count;
-        // (The pack's rule: under 2,000 triangles and at most 40 colours a file; no point further
-        // than the list's radius, which is what the body's size on the picture is worked from.)
-        EXPECT_LT(count, 2000) << file;
-        EXPECT_LE(model->meshes.size(), 40u) << file;
+        // (The pack's rule: a sun, the ark and the comet's tails under 2,000 triangles, a world
+        // under 20,000, and at most 64 colours a file; no point further than the list's radius,
+        // which is what the body's size on the picture is worked from.)
+        const std::string body = entry.at("name").get<std::string>();
+        const bool world = body != "ark" && body != "shepherd_tail" && !body.ends_with("_sun");
+        EXPECT_LT(count, world ? 20000 : 2000) << file;
+        EXPECT_LE(model->meshes.size(), 64u) << file;
         EXPECT_GT(count, 100) << file;
+        // A world's ball is cut fine, so that its ground is drawn by its faces: at rest a face
+        // is some three units across. (The comet is a fifth of a world across.)
+        if (world)
+            EXPECT_GT(count, body == "shepherd" ? 4000 : 15000) << file;
+        // Every material has a colour run (a face has a colour of its own by night), of one
+        // entry or of five; a lamp, which glows, is of one.
+        for (const auto& mesh : model->meshes) {
+            EXPECT_TRUE(mesh.run.size() == 1 || mesh.run.size() == 5) << file << " " << mesh.name;
+            if (mesh.emissive != std::array<float, 3>{})
+                EXPECT_EQ(mesh.run.size(), 1u) << file << " " << mesh.name;
+        }
         EXPECT_LE(farthest * entry.at("scale").get<double>(), entry.at("radius").get<int>() * 1.001)
             << file;
         EXPECT_EQ(entry.at("radius").get<int>(), 100) << file;
@@ -1813,7 +1827,7 @@ TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_read
             ASSERT_TRUE(triangles.count(name)) << system << " " << key << " " << name;
             total += triangles.at(name);
         }
-        EXPECT_LE(total, 2400) << system;
+        EXPECT_LE(total, 22000) << system;
     }
     // A place's second body (the ark at Harbour, staged: the game does not place it yet) names a
     // system, a mesh the set has and a picture the pack has.
@@ -3555,6 +3569,85 @@ TEST(long_ebb_cockpit, the_sky_looks_where_the_flat_bodies_did_in_all_seven_syst
             EXPECT_NEAR(sky_marks[i].y, flat_marks[i].y, 10);
             EXPECT_NEAR(sky_marks[i].radius, flat_marks[i].radius, 3 + flat_marks[i].radius * 0.05);
         }
+    }
+}
+
+TEST(long_ebb_cockpit,
+     the_worlds_have_a_night_side_in_palette_entries_and_lamps_where_people_live) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game live("starspeed_long_ebb_surfaces", bodies::live);
+    cockpit_game bare("starspeed_long_ebb_surfaces_none", bodies::none);
+    for (auto* game : {&live, &bare})
+        ASSERT_TRUE(game->begin());
+    const auto window = cockpit_window();
+    const auto entries = palette();
+    const auto entry_of = [&](const rgb& c) {
+        const auto found = std::ranges::find(entries, c);
+        return found == entries.end() ? -1 : static_cast<int>(found - entries.begin());
+    };
+    const auto ramps = json_of("tools/palette.json").at("ramps");
+    const int glow = ramps.at("glow").at(0).get<int>(), glows = ramps.at("glow").at(1).get<int>();
+    for (const char* const name : system_names) {
+        SCOPED_TRACE(name);
+        const std::string place = name;
+        if (place == "shepherd")
+            continue; // (no world: a comet a fifth as wide, in its ring)
+        const auto shown = arrival_picture(live, name, 700);
+        const auto without = arrival_picture(bare, name, 700);
+        ASSERT_FALSE(shown.pixels.empty());
+        // The world is the last wide body from the left (the ark and the sun are left of it).
+        const auto marks = marks_between(shown, without, window, 16);
+        const body_mark* world = nullptr;
+        for (const auto& mark : marks)
+            if (mark.radius > 80)
+                world = &mark;
+        ASSERT_NE(world, nullptr);
+        // Its ball's columns, from the lit limb (the left) to the night limb. (Lowwater's ring is
+        // twice as wide as its ball.)
+        const int left =
+            static_cast<int>(world->x - world->radius * (place == "lowwater" ? 0.5 : 1));
+        const int right =
+            static_cast<int>(world->x + world->radius * (place == "lowwater" ? 0.5 : 1));
+        std::vector<int> day, night;
+        int unlisted = 0, drawn = 0, lamps = 0;
+        for (int x = left; x <= right; ++x)
+            for (int y = 2 * window.y; y < 2 * (window.y + window.h); ++y) {
+                const auto c = at(shown, x, y);
+                if (c == at(without, x, y))
+                    continue;
+                ++drawn;
+                const int entry = entry_of(c);
+                unlisted += entry < 0;
+                const int light = c.r + c.g + c.b;
+                const double across = static_cast<double>(x - left) / (right - left);
+                if (across < 0.4)
+                    day.push_back(light);
+                else if (across > 0.82)
+                    night.push_back(light);
+                // (A lamp: the upper half of the ramp of lamps, on the night's half.)
+                if (across > 0.5 && entry >= glow + glows / 2 && entry < glow + glows)
+                    ++lamps;
+            }
+        ASSERT_GT(drawn, 20000);
+        ASSERT_FALSE(day.empty());
+        ASSERT_FALSE(night.empty());
+        std::ranges::sort(day);
+        std::ranges::sort(night);
+        const int day_light = day[day.size() / 2], night_light = night[night.size() / 2];
+        // The night side is dark, in a colour of its own, and the day side is not. (Anvil's night
+        // limb is its hollow, with the forge in it.)
+        EXPECT_GT(day_light, 200);
+        if (place != "anvil")
+            EXPECT_LT(night_light, 110);
+        // Where nothing glows every pixel of the world is an entry of the palette as it stands.
+        if (place == "margin" || place == "lowwater")
+            EXPECT_EQ(unlisted, 0);
+        // The copy houses' lanterns, the lamps of the stacks, the forge and the slag show by
+        // night; nothing is built at Harbour's world or at Lowwater.
+        if (place == "harbour" || place == "lowwater")
+            EXPECT_EQ(lamps, 0);
+        else
+            EXPECT_GT(lamps, place == "margin" ? 60 : 150);
     }
 }
 

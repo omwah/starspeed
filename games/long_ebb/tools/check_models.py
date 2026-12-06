@@ -8,7 +8,8 @@ one of its written boxes; every colour is one of the shared colours. Needs trime
 gltf_validator on the path. Exits 1 on any failure.
 
 For each model of a world or a sun (tools/bodies3d.py, tools/bodies3d.md): the validator reports nothing; it
-has under 2,000 triangles and no more colours than bodies3d.py allows; no point is further than 1 from its
+has fewer triangles than bodies3d.py allows it (a sun, the ark and the comet's tails under 2,000, a world
+under 20,000) and no more colours; no point is further than 1 from its
 origin; every triangle has an area, its own three points, and normals that are its own face's, the way its
 corners wind; every material is named by its colour run, its base colour is the run's last entry in the
 shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place (or,
@@ -124,8 +125,12 @@ def bodies():
             off = np.abs(np.array(normal, dtype=np.float64)[order] - (face / area[:, None])[:, None, :]).max()
             if off > 2e-3:
                 bad.append("material %s: normals are not the faces' own (%.4f off)" % (part["name"], off))
-        if triangles >= bodies3d.LIMIT:
+        if triangles >= bodies3d.limit_of(name):
             bad.append("%d triangles" % triangles)
+        # (a lamp, which the game gives a glow, is a colour of one entry)
+        for material in doc["materials"]:
+            if "emissiveFactor" in material and len(material["extras"]["ramp"]) != 1:
+                bad.append("material %s glows and is not of one colour" % material["name"])
         if colours > bodies3d.MOST_COLOURS:
             bad.append("%d colours" % colours)
         if far > 1.0:

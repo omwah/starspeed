@@ -101,16 +101,16 @@ right, as its picture has it:
 
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
-| `harbour_world.glb` | Harbour | the world the ark lies at: small, dry and bare, straw-pale plains and darker uplands, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 1,620 | 11 |
+| `harbour_world.glb` | Harbour | the world the ark lies at: dry and bare, straw-pale plains and darker uplands, pale dust along its parallels, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp, its night side dark grey. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 15,680 | 11 |
 | `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled (below) | 1,448 | 14 |
-| `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns, nine towers joined by lit walks, which are lamps by night and the ground's colour by day | 1,743 | 14 |
-| `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis; the lamps of the stacks, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs and a cap) where the twenty-sixth would be | 1,864 | 26 |
-| `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom, fourteen forge lights round its lip and fire in the seams of the crust near it | 1,662 | 28 |
-| `slag.glb` | Slag | the ore ground, alone: a scorched world of iron-red and grey plates with twenty-six pits pressed into it, slag in the seams between the plates (one colour however it is lit, so it shows by night) and old ice at its pole | 1,620 | 24 |
-| `shepherd.glb` | Shepherd | the comet, a lump with facets, in the Sesh riding-ring: three hoops, fourteen lamps round the outer one | 972 | 19 |
-| `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun (to the ship's right): seven streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 218 | 9 |
-| `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker seams), the broken ring round its middle (two bands with a gap between, a third of it gone) and five bergs | 1,992 | 27 |
-| `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb | 320 each | 4 to 11 |
+| `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns: thirteen lit places on the side that begins in the dark, the nearer ones joined in pairs by a dotted lit walk. They are faces of the ground (nothing stands on it): lamps by night, the ground's colour by day | 15,680 | 18 |
+| `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis (its ball is cut along its parallels, 64 rows of 128, so a band is a row of faces), with paler ovals and wisps; the lamps of the stacks ruled along every third row in districts, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs one over another, as on a cord) where the twenty-sixth would be, all of which glow | 16,472 | 35 |
+| `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom (it glows), fourteen forge lights round its lip (faces of the ground, which glow) and fire in the seams of the crust near it | 15,680 | 35 |
+| `slag.glb` | Slag | the ore ground, alone: a scorched world of iron-red and grey plates with twenty-six pits pressed into it, slag in the seams between the plates (one colour however it is lit, so it shows by night, and it glows) and old ice at its pole, in a sheet and broken at its edge | 15,680 | 27 |
+| `shepherd.glb` | Shepherd | the comet, a lump with facets and dark dust lying on its ice, in the Sesh riding-ring: three hoops, fourteen lamps round the outer one, which glow | 4,992 | 40 |
+| `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun (to the ship's right): nine streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 764 | 17 |
+| `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker leads between them and finer cracks across them), the broken ring round its middle (two bands with a gap between, each in two rows of pieces, a third of it gone) and five bergs; no lamp | 17,090 | 32 |
+| `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb | 1,280 each | 4 to 11 |
 
 ### The ark (`ark.glb`, `tools/ark.py`)
 
@@ -145,8 +145,8 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 | Windows: ten lit, in three rows down each side | along the drum | `glow` |
 
 A lamp of hers (a window, a rim lamp, a dock lamp) is a run of one: it shows its colour however it is lit, and its
-material has an `emissiveFactor` of that colour, which makes the game lay a soft glow about it (`GLOWING` in
-`bodies3d.py` says which models do; the worlds' studs do not). What
+material has an `emissiveFactor` of that colour, which makes the game lay a soft glow about it (`lantern` in
+`bodies3d.py`; the worlds' lanterns and fires have it too). What
 was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md`.
 
 ### Conventions (the same for all sixteen)
@@ -158,11 +158,18 @@ was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md
   turn, with +z turned to the ship and +x to the ship's right. Nothing is scaled or turned by a node.
 - **Origin:** the middle of the body that turns (the world's, the comet's, the ark's hull, the sun's).
 - **Shading:** flat. Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
-- **Size limit:** under 2,000 triangles a file, the ships' rule. The most a world's model has is 1,992 (Lowwater),
-  and with its sun's 320 a place draws at most 2,312. A world that is a ball is a twenty-sided solid with each face
-  cut 8 x 8 or 9 x 9 (1,280 or 1,620 triangles), which gives a rim of some 45 edges: at the disc's resting size it is
-  round to a fifth of a pixel. A sun's is cut 4 x 4 (320): its disc is 8 to 17 pixels in radius.
-- **Colours:** at most 40 a file (each is a material and so a draw of its own).
+- **Size limit:** a sun, the ark and the comet's tails under 2,000 triangles a file, the ships' rule; a world under
+  20,000 (`WORLD_LIMIT`). A world's ground is drawn by its faces, not by a picture laid on it (the software painter
+  draws no picture on a mesh, and a picture times the light would leave the palette), so its ball is cut fine: a
+  twenty-sided solid with each face cut 28 x 28 (`FINE`: 15,680 triangles), or for Lectern 64 rows of 128 along its
+  parallels (16,128). A face is then some 3 units across where the world rests in the window, 6 pixels at two to a
+  unit. The most a world's model has is 17,090 (Lowwater, with its ring), and with its sun's 1,280 a place draws at
+  most 18,370; Harbour, with the ark, 18,408. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
+- **Colours:** at most 64 a file (each is a material and so a draw of its own); the most is 40 (Shepherd's comet).
+- **A tone's edge:** each face's tone has a little noise of its own (`speckle`), so that where a ground goes from one
+  entry of its ramp to the next the two are scattered among each other.
+- **Nothing stands on a world:** a lamp, a lit place or a forge light is a face of the ground itself. What is beside
+  a world is in orbit about it or free of it: lanterns, hoops, a ring, bergs, tails.
 
 ### Colour runs (the shading that is made here)
 
@@ -173,6 +180,10 @@ them (`e98_102_105_108_110`), its glTF base colour is the **last** entry (the pa
 have theirs), and its `extras` hold the whole run twice over: `ramp`, the entries, and `colours`, the same as
 `[red, green, blue]` of 0 to 255, so that a painter needs no palette to use them.
 
+- A material whose `emissiveFactor` is set is a **lamp or a fire that glows** (`lantern` in `bodies3d.py`): a run of
+  one, about whose faces the game lays a soft glow. They are the ark's lamps, Lectern's lanterns, the fire at the
+  bottom of Anvil's hollow and the lights round its lip, the slag in Slag's seams and the lamps of Shepherd's ring.
+  The glow is blended in true colour, so about these the picture is not of palette entries only.
 - A run of **five** is a face lit by the place's sun: the first entry is what it shows turned away from the light,
   the other four what it steps through as it turns to face it. For most faces they are five places up one ramp
   (16 %, 40 %, 62 %, 82 % and all of the face's own tone, `STEPS`) with the night's entry taken from a darker, bluer
@@ -190,11 +201,12 @@ by night and with its fires dimmed on the night side. The preview shows both.
 ### What a model does not show, that its picture does
 
 A model has no see-through part and casts no shadow, and a face is one colour. So: the suns have no corona and no
-rays, and are told apart by colour and size alone; the ark's lamps have no glow about them and her dark windows
-are not there; Shepherd has no coma and its tails are solid streamers; Lowwater's ring casts no shadow
-on the world, nor the world on the ring; Anvil has no glow in the sky beyond its hollow, and its seams of fire are
-whole faces, not lines; Margin's and Lectern's lamps are faces and studs, not points with a spill of light; the great
-lantern of Lectern is on the necklace, not beside the world. The pictures are finer at rest. What the models give is
+rays, and are told apart by colour and size alone; the ark's dark windows are not there; Shepherd has no coma and
+its tails are solid streamers; Lowwater's ring casts no shadow on the world, nor the world on the ring; Harbour's
+world has no haze of air on its day limb; Anvil's glow is about its forge and its lights only, and its seams of fire
+are faces, not lines; Margin's and Lectern's lamps are faces of the ground with no spill of light; the great lantern
+of Lectern is on the necklace, not beside the world. A world is lit in four steps from its terminator to the point
+under its sun (a colour run's four lit entries), which shows as bands of light across a ball. What the models give is
 what the pictures cannot: the body turns, its lit side is where its sun is, a hollow, a crater and a ring are real
 shapes, lamps come on as a place turns into its night, and a mesh is drawn at the window's own pixels (two to a unit
 in a window of 1920 x 1080, where the disc is one).
@@ -337,15 +349,17 @@ The ships have no `extras` and are drawn as they are.
 
 ### What it costs
 
-- **Reading:** sixteen files, 1.40 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 15,379 triangles, 46,137 points). One place draws at most 2,312 triangles (Lowwater's world and its sun);
-  Harbour, once its second body is placed, 3,388 (its world, its sun and the ark).
-- **Software painter, a frame:** each triangle is turned and lit once (2,000 of them: tens of microseconds), and
+- **Reading:** sixteen files, 9.03 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 112,446 triangles, 337,338 points). One place draws at most 18,370 triangles (Lowwater's world and its
+  sun); Harbour, with its second body, 18,408 (its world, its sun and the ark). The cockpit's tests, which draw the
+  arrivals in software, take as long as they did with the worlds of under 2,000 triangles (62 seconds for the 54 in
+  a release build).
+- **Software painter, a frame:** each triangle is turned and lit once, and
   filled. At rest the body covers at most 21,600 units, and both sides of it are drawn: about 45,000 depth tests at
   one pixel to a unit, 175,000 at two (1920 x 1080). The second pass clears a depth buffer of its own, the size of
   the layer (2 million floats at 1920 x 1080); keeping one buffer for both passes and clearing only the body's square
   between them would save that, and gap 8 (dropping the faces turned away) halves the filling.
-- **GPU painter, a frame:** a draw for each colour (at most 40 a file; the most a place has is Anvil's 38, its world's 28 and its sun's 10), and one more
+- **GPU painter, a frame:** a draw for each colour (at most 64 a file; the most a place has is Shepherd's 67: its comet's 40, its tails' 17 and its sun's 10), and one more
   layer drawn and read back, since each pass of the painter is its own layer. If that is too dear, the body can be
   drawn in the ships' pass instead, which needs a scale on `draw_object` and a depth range of the pass's own.
 - **Fight's frame rate:** the angle steps once a frame of the fight; the quickest turn here (Shepherd's, 120
@@ -358,7 +372,7 @@ The ships have no `extras` and are drawn as they are.
   (65,538 units: a body is placed at most 41,600 off at 832 of focal and 2 pixels, and given up to its disc beyond
   65,535) was read from `place_mesh` and not run.
 - The game's glTF reader (`decode_gltf`) now reads all sixteen files (`long_ebb_cockpit.the_packs_sixteen_bodies...`),
-  the pack's content source reads the set whole, and each file is under 2,000 triangles, within the list's radius,
+  the pack's content source reads the set whole, and each file is within its budget of triangles, within the list's radius,
   and has normals; `check_models.py` (the validator and trimesh) reads them too.
 - The files were built on one machine only.
 - The turn times, the axes and the lights are first choices, made to match the pictures; they were seen move only

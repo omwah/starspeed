@@ -14,9 +14,11 @@ made, what they hold and what draws them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved
 (craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it; the ark's shape
-comes from ark.py. Every face is given its colours from the palette by the same noise as the
-pictures (bodies.py, with a seed for each place), and the file is written directly, so a run gives
-the same files again. Needs numpy, and scipy and Pillow through bodies.py.
+comes from ark.py. A world's ball is cut fine (some fifteen thousand faces), so that its ground,
+its cloud, its seams and the lamps of its night side are drawn by its faces. Every face is given
+its colours from the palette by the same noise as the pictures (bodies.py, with a seed for each
+place): a colour run, which the game steps through as the face turns to the light, the first entry
+the face's colour by night. The file is written directly, so a run gives the same files again. Needs numpy, and scipy and Pillow through bodies.py.
 """
 import json
 import os
@@ -44,10 +46,15 @@ WORLDS = {place: "harbour_world" if place == "harbour" else place for place in P
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
 # origin. The set's list gives the game 100 units to 1 (see bodies3d.md for why that few).
 SCALE = 100
-# Under this many triangles a model, as the ships are.
+# Under this many triangles a model, as the ships are; a world's ball is cut far finer, so that its
+# ground is drawn by its faces (WORLD_LIMIT).
 LIMIT = 2000
+WORLD_LIMIT = 20000
+# How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
+# each some 3 units across where the world rests in the window.
+FINE = 28
 # No more colours (materials, each a draw of its own) a model than this.
-MOST_COLOURS = 40
+MOST_COLOURS = 64
 # The ramps each place's models are coloured from.
 RAMPS = {
     "harbour": ("steel", "paint", "grey", "glow"),
@@ -153,10 +160,24 @@ def lit(name, t, night=None):
     return (night,) + out[1:] if night is not None else out
 
 
+def speckle(seed, count, amount=0.05):
+    """A little noise for each of `count` faces' tones, the same every time: it breaks the edge
+    between two entries of a ramp into a scatter of both."""
+    return (B.numbers(seed, count)[:, 0].astype(np.float64) - 0.5) * amount
+
+
 def steady(name, t):
     """A face that shows one colour however it is lit: a lamp, a fire, a tail, or a face whose
     light is worked out here because the game's one light is not the one it has."""
     return (entry(name, t),)
+
+
+def lantern(mesh, name, t):
+    """A lamp or a fire of `mesh` that gives light of its own: one colour however it is lit, with a
+    soft glow about it in the game (its material is emissive)."""
+    mat = steady(name, t)
+    mesh.lamps.add(mat)
+    return mat
 
 
 def lamp(glow, ground):
@@ -182,6 +203,7 @@ class Mesh:
     def __init__(self):
         self.tris = []
         self.mats = []
+        self.lamps = set()          # (the colours of one entry that are lamps: they glow)
 
     def add(self, tris, mats, away_from=None, facing=None):
         """Adds triangles (... x 3 x 3), turned so that each faces away from the point `away_from`
@@ -225,6 +247,28 @@ def icosphere(freq):
                 if j < freq - i - 1:
                     out.append((p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)))
     return unit(np.array(out))
+
+
+def parallels(rows, cols):
+    """The directions of a sphere's triangles cut along its parallels and meridians about +y
+    (T x 3 x 3), with each triangle's row (0 at the south pole) and its place along the row. A
+    band round the axis is then a row of faces. 2 x (rows - 1) x cols triangles."""
+    lat = np.linspace(-np.pi / 2, np.pi / 2, rows + 1)
+    lon = np.linspace(0, 2 * np.pi, cols + 1)
+
+    def p(i, j):
+        return (np.cos(lat[i]) * np.sin(lon[j]), np.sin(lat[i]), np.cos(lat[i]) * np.cos(lon[j]))
+
+    out, row, col = [], [], []
+    for i in range(rows):
+        for j in range(cols):
+            a, b, c, d = p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)
+            for tri, there in (((a, b, d), i > 0), ((b, c, d), i < rows - 1)):
+                if there:
+                    out.append(tri)
+                    row.append(i)
+                    col.append(j)
+    return unit(np.array(out)), np.array(row), np.array(col)
 
 
 def middles(dirs):
@@ -272,16 +316,25 @@ def bead(mesh, at, size, mat, up=(0.0, 1.0, 0.0), tall=1.0, sides=4):
     mesh.add(faces, mat, away_from=at)
 
 
-def stud(mesh, at, size, height, mat):
-    """A lamp standing on a body's ground at `at`: three faces up to a point."""
+def bulb(mesh, at, size, mat, tall=1.0, sides=8, rows=4):
+    """A paper bulb: a small ball of `sides` by `rows` faces, `size` across its middle and `tall`
+    times that high, its axis along +y."""
     at = np.asarray(at, dtype=np.float64)
-    up = unit(at)
-    side = unit(np.cross(up, (0.3, 0.2, 0.9)))
-    other = np.cross(up, side)
-    ring = [at * 0.995 + size * (np.cos(2 * np.pi * k / 3) * side + np.sin(2 * np.pi * k / 3) * other)
-            for k in range(3)]
-    tip = at + up * height
-    mesh.add([(ring[k], ring[(k + 1) % 3], tip) for k in range(3)], mat, away_from=at * 0.9)
+
+    def p(i, j):
+        lat = -np.pi / 2 + np.pi * i / rows
+        lon = 2 * np.pi * j / sides
+        return at + size * np.array([np.cos(lat) * np.sin(lon), tall * np.sin(lat), np.cos(lat) * np.cos(lon)])
+
+    faces = []
+    for i in range(rows):
+        for j in range(sides):
+            a, b, c, d = p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)
+            if i > 0:
+                faces.append((a, b, d))
+            if i < rows - 1:
+                faces.append((b, c, d))
+    mesh.add(faces, mat, away_from=at)
 
 
 def hoop(mesh, axis, radius, tube, segments, mat_of, sides=3, present=None):
@@ -318,7 +371,7 @@ def streamer(mesh, path, widths, mats, sides=3):
     v = np.cross(along, u)
     rings = [[c + w * (np.cos(2 * np.pi * j / sides) * u + np.sin(2 * np.pi * j / sides) * v) for j in range(sides)]
              for c, w in zip(path, widths)]
-    mesh.add([tuple(rings[0])], mats[0], facing=-along)
+    mesh.add([(rings[0][0], rings[0][j], rings[0][j + 1]) for j in range(1, sides - 1)], mats[0], facing=-along)
     for i in range(len(path) - 1):
         for j in range(sides):
             k = (j + 1) % sides
@@ -341,7 +394,7 @@ def a_sun(place):
     colour as they turn to the ship. It has no corona: a model has nothing see-through."""
     look, seed = S.SUNS[place], S.SEEDS[place]
     busy = look["busy"]
-    dirs = icosphere(4)
+    dirs = icosphere(8)
     lumps = B.fbm(dirs.astype(np.float32) * 2.4 * busy + seed, seed + 7, 3).astype(np.float64)
     mesh = Mesh()
     c = middles(dirs)
@@ -361,22 +414,28 @@ def a_sun(place):
     return mesh
 
 
+def near(c, at, size):
+    """Which of the directions `c` lie within `size` of the direction `at`."""
+    return ((c - np.asarray(at, dtype=np.float64)) ** 2).sum(-1) < size * size
+
+
 def harbour(frame, seed):
-    """Harbour: the world the ark lies at, small, dry and bare: straw-pale plains and darker
-    uplands with pale dust laid along its parallels, a few old shallow basins and the long dry rift
-    with its two arms as real shape, nothing built and no lamp. Its ground is the picture's
-    (bodies.py, with the picture's seed and in the world's own axes), so the two show the same
-    world. And the ark Patient Hand, crippled (ark.py has her shape), who lies near it: a face of
-    hers is lit by the sun, a lamp shows one colour however it is lit."""
+    """Harbour: the world the ark lies at, dry and bare: straw-pale plains and darker uplands with
+    pale dust laid along its parallels, a few old shallow basins and the long dry rift with its two
+    arms as real shape, nothing built and no lamp: its night side is dark. Its ground is the
+    picture's (bodies.py, with the picture's seed and in the world's own axes), so the two show the
+    same world. And the ark Patient Hand, crippled (ark.py has her shape), who lies near it: a face
+    of hers is lit by the sun, a lamp shows one colour however it is lit."""
     r, ground_seed = 0.76, B.SEEDS["harbour"]
-    dirs = icosphere(9)
+    dirs = icosphere(FINE)
     moved, _ = craters(dirs, ground_seed + 3, 9, 0.16, 0.36, depth=0.07)
     corners, _ = B.rift_of(dirs.astype(np.float32))
     c = middles(dirs)
     tone, upland, dust = B.harbour_ground(c, ground_seed)
     _, floor = craters(c, ground_seed + 3, 9, 0.16, 0.36)
     deep = np.maximum(B.rift_of(c)[0], corners.mean(axis=1))
-    tone = np.clip(tone - 0.5 * floor, 0.2, 1)
+    grain = B.fbm(c * 11.0 + 3, ground_seed + 6, 3)
+    tone = np.clip(tone - 0.5 * floor + 0.1 * (grain - 0.5), 0.2, 1) + speckle(ground_seed + 7, len(c))
     mats = []
     for k in range(len(c)):
         if deep[k] > 0.22:
@@ -390,64 +449,80 @@ def harbour(frame, seed):
     parts = A.build(1)
     mesh = Mesh()
     tris = np.array(parts.tris)
-    mats = [steady(name, tone) if kind == "lamp" else lit(name, tone) for kind, name, tone in parts.mats]
+    mats = [lantern(mesh, name, tone) if kind == "lamp" else lit(name, tone) for kind, name, tone in parts.mats]
     mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
     return {"harbour_world": world, "ark": mesh}
 
 
 def margin(frame, seed):
     """Margin: a small pale moon, pocked, with dark seas, and the lanterns of the Vellid copy
-    houses: towers joined by lit walks, which show on its night side."""
+    houses: nine lit places joined by dotted lit walks, which are faces of its ground that are
+    lamps by night and the ground's colour by day."""
     r = 0.8
-    dirs = icosphere(9)
+    dirs = icosphere(FINE)
     moved, _ = craters(dirs, seed, 60, 0.07, 0.36)
-
-    def height(d):
-        return r * (1 + craters(np.asarray(d, dtype=np.float64)[None], seed, 60, 0.07, 0.36)[0][0])
-
     c = middles(dirs)
     _, floor = craters(c, seed, 60, 0.07, 0.36)
     rough = B.fbm(c * 5.0 + 3, seed + 1, 5)
+    grain = B.fbm(c * 13.0 + 6, seed + 5, 3)
     seas = B.smooth(0.48, 0.62, B.fbm(B.turned(c, 20, 30) * 1.7 + 9, seed + 2, 4))
-    tone = np.clip(0.93 - 0.34 * seas - floor + 0.1 * (rough - 0.5), 0, 1)
-    mesh = Mesh()
-    mesh.add(ground(dirs, r, moved), [lit("vellid", t, night=entry("dust", 0.1 if s > 0.5 else 0.14))
-                                      for t, s in zip(tone, seas)], away_from=(0, 0, 0))
-    # the lanterns: where the picture has them when the turn begins (its night side)
-    towers = [(0.3, 0.42), (0.46, 0.2), (0.38, -0.06), (0.55, -0.28), (0.24, -0.38), (0.62, 0.02), (0.12, 0.14),
-              (0.47, 0.5), (0.2, -0.62)]
-    walks = [(0, 1), (1, 2), (2, 3), (2, 4), (1, 5), (0, 6), (0, 7), (4, 8)]
-    at = [unit(frame.model((x, y, np.sqrt(r * r - x * x - y * y)))) for x, y in towers]
-    earth = lit("vellid", 0.8)
-    for a, b in walks:
-        for k in np.linspace(0.2, 0.8, 4):
-            d = unit(at[a] + (at[b] - at[a]) * k)
-            stud(mesh, d * height(d), 0.014, 0.012, lamp(0.72, earth))
+    tone = np.clip(0.93 - 0.34 * seas - floor + 0.1 * (rough - 0.5) + 0.08 * (grain - 0.5), 0, 1) \
+        + speckle(seed + 7, len(c))
+    # the lanterns of the copy houses: thirteen lit places on the side that is in the dark when
+    # the turn begins, the nearer ones joined in pairs by a dotted lit walk
+    c64 = c.astype(np.float64)
+    houses = []
+    for u, v, w, q in B.numbers(seed + 11, 40).astype(np.float64):
+        x, y = 0.08 + 0.62 * u, -0.66 + 1.32 * v
+        if x * x + y * y < 0.7 * 0.7 and all((x - hx) ** 2 + (y - hy) ** 2 > 0.15 ** 2 for hx, hy, _ in houses):
+            houses.append((x, y, 0.03 + 0.03 * w))
+        if len(houses) == 13:
+            break
+    at = [unit(frame.model((x, y, np.sqrt(r * r - x * x - y * y)))) for x, y, _ in houses]
+    lamps = np.zeros(len(c))
+    joined = set()
     for k, d in enumerate(at):
-        size = 0.034 if k % 3 == 0 else 0.026
-        stud(mesh, d * height(d), size, size * 1.5, lamp(0.86, earth))
+        away = [np.sqrt(((d - e) ** 2).sum()) if n != k else 9.0 for n, e in enumerate(at)]
+        n = int(np.argmin(away))
+        if away[n] < 0.4 and (n, k) not in joined and not any(k in pair or n in pair for pair in joined):
+            joined.add((k, n))
+            for t in np.linspace(0.2, 0.8, max(2, whole(away[n] / 0.07))):
+                lamps = np.maximum(lamps, 0.72 * near(c64, unit(d + (at[n] - d) * t), 0.022))
+    for d, (_, _, size) in zip(at, houses):
+        lamps = np.maximum(lamps, 0.9 * near(c64, d, size))
+    earth = lit("vellid", 0.8)
+    mats = [lamp(g, earth) if g > 0 else lit("vellid", t, night=entry("dust", 0.1 if s > 0.5 else 0.14))
+            for t, s, g in zip(tone, seas, lamps)]
+    mesh = Mesh()
+    mesh.add(ground(dirs, r, moved), mats, away_from=(0, 0, 0))
     return {"margin": mesh}
 
 
 def lectern(frame, seed):
-    """Lectern: the library-world banded in lilac cloud, the lamps of the stacks in rows on its
-    night side, the necklace of archive lanterns round its middle and the great lantern on it."""
+    """Lectern: the library-world banded in lilac cloud (a ball cut along its parallels, so a band
+    is a row of faces), the lamps of the stacks ruled along its parallels, which show on its night
+    side, the necklace of archive lanterns round its middle and the great lantern on it."""
     r = 0.6
-    dirs = icosphere(9)
+    dirs, row, col = parallels(64, 128)
     c = middles(dirs)
     world = c[:, [0, 2, 1]]                                     # (the noise takes the axis as its z)
     swirl = B.fbm(world * (2.2, 2.2, 5.0) + 4, seed, 4) - 0.5
-    lat = world[..., 2] + 0.16 * swirl
-    bands = B.fbm(np.stack([lat * 5.5, world[..., 0] * 0.5, world[..., 1] * 0.5], -1) + 11, seed + 1, 4)
-    wisps = B.fbm(world * (2.5, 2.5, 13.0) + 2 * swirl[..., None], seed + 2, 4)
-    tone = np.clip(0.75 + 0.8 * (bands - 0.5) + 0.12 * (wisps - 0.5), 0.2, 1)
-    tint = B.smooth(0.45, 0.62, B.fbm(np.stack([lat * 3.1, lat * 0 + 2, lat * 0 + 5], -1), seed + 3, 3))
-    patch = B.smooth(0.34, 0.5, B.fbm(world * 2.6 + 6, seed + 5, 3))
-    lot = B.numbers(seed + 4, len(c))[:, 0]
+    lat = world[..., 2] + 0.1 * swirl
+    bands = B.fbm(np.stack([lat * 9.0, world[..., 0] * 0.4, world[..., 1] * 0.4], -1) + 11, seed + 1, 3, gain=0.4)
+    wisps = B.fbm(world * (3.5, 3.5, 16.0) + 2 * swirl[..., None], seed + 2, 4)
+    ovals = B.smooth(0.7, 0.8, B.fbm(world * (3.0, 3.0, 7.0) + 9, seed + 6, 3))
+    tone = np.clip(0.68 + 1.7 * (bands - 0.5) + 0.2 * (wisps - 0.5) + 0.25 * ovals, 0.25, 1) + speckle(seed + 7, len(c))
+    tint = B.smooth(0.47, 0.55, B.fbm(np.stack([lat * 5.3, lat * 0 + 2, lat * 0 + 5], -1), seed + 3, 3))
+    # the stacks: districts of the night side, ruled: every third row of faces is a row of lamps,
+    # lit two faces in three along it
+    patch = B.smooth(0.4, 0.56, B.fbm(world * 2.2 + 6, seed + 5, 3))
+    cell = (row // 3) * 4096 + col // 4
+    lot = B.numbers(seed + 4, int(cell.max()) + 1)[:, 0][cell]
+    ruled = (row % 3 == 1) & (np.abs(world[..., 2]) < 0.9) & (col % 4 != 3)
     mats = []
-    for t, k, p, q in zip(tone, tint, patch, lot):
+    for t, k, p, q, on in zip(tone, tint, patch, lot, ruled):
         face = lit("dust", t * 0.92, night=entry("dust", 0.1)) if k > 0.5 else lit("vellid", t, night=entry("dust", 0.12))
-        if q < 0.02 + 0.24 * p:                                 # (a lamp's day colours are one tone of its ground's)
+        if on and q < 0.85 * p:                                 # (a lamp's day colours are one tone of its ground's)
             face = lamp((0.6, 0.78, 0.96)[whole(q * 997) % 3], lit("dust" if k > 0.5 else "vellid", 0.7))
         mats.append(face)
     mesh = Mesh()
@@ -456,21 +531,23 @@ def lectern(frame, seed):
     for k in range(1, beads):
         a = 2 * np.pi * k / beads
         big = k % 4 == 0
-        bead(mesh, (0.87 * np.sin(a), 0, 0.87 * np.cos(a)), 0.034 if big else 0.024, steady("glow", 0.78 if big else 0.66))
-    # the great lantern, where the necklace's first bead would be: three paper bulbs and a cap
-    for dy, size, glow in ((-0.105, 0.07, 0.72), (0.0, 0.06, 0.84), (0.09, 0.046, 0.95)):
-        bead(mesh, (0, dy, 0.87), size, steady("glow", glow), tall=0.86, sides=6)
-    bead(mesh, (0, 0.15, 0.87), 0.024, steady("dust", 0.12), tall=0.5)
+        bead(mesh, (0.87 * np.sin(a), 0, 0.87 * np.cos(a)), 0.02 if big else 0.014,
+             lantern(mesh, "glow", 0.78 if big else 0.66))
+    # the great lantern, where the necklace's first bead would be: three paper bulbs of one size,
+    # one over another with a gap between, as on a cord
+    for dy, glow in ((-0.12, 0.72), (0.0, 0.84), (0.12, 0.95)):
+        bulb(mesh, (0, dy, 0.87), 0.045, lantern(mesh, "glow", glow), tall=0.86)
     return {"lectern": mesh}
 
 
 def anvil(frame, seed):
     """Anvil: the Orrow's grey moon with a great hollow bitten out of it, the forge fire at the
-    hollow's bottom, forge lights round its lip, and fire in the seams of the crust near it."""
+    hollow's bottom, forge lights round its lip, and fire in the seams of the crust near it. The
+    fire and the lights show one colour however they are lit, and glow."""
     r = 0.76
     bite_dir = unit(frame.model((0.74, 0.34, 0.5)))
     bite, bite_r = bite_dir * (r * 1.02), r * 0.47
-    dirs = icosphere(9)
+    dirs = icosphere(FINE)
     moved, _ = craters(dirs, seed + 2, 30, 0.07, 0.28)
     pts = ground(dirs, r, moved)
     # a point inside the bite goes back along its own line to the bite's far wall
@@ -482,75 +559,88 @@ def anvil(frame, seed):
     at = pts.mean(axis=1)
     floor_at = bite_dir * (r * 1.02 - bite_r)
     heat = np.sqrt(((at - floor_at) ** 2).sum(-1))
-    near = np.clip(1 - heat / (r * 1.45), 0, 1)
+    close = np.clip(1 - heat / (r * 1.45), 0, 1)
     c = middles(dirs)
     rough = B.fbm(c * 4.5 + 2, seed, 5)
+    grain = B.fbm(c * 12.0 + 4, seed + 8, 3)
     p1, p2, plate = B.cells(c * 3.1 + 5, seed + 1)
     _, floor = craters(c, seed + 2, 30, 0.07, 0.28)
     seam = p2 - p1
-    cracked = (seam < 0.025 + 0.07 * near) & (near > 0.3) & (B.fbm(c * 2.3 + 8, seed + 3, 3) + 0.5 * near > 0.62)
+    cracked = (seam < 0.012 + 0.035 * close) & (close > 0.3) & (B.fbm(c * 2.3 + 8, seed + 3, 3) + 0.5 * close > 0.62)
     forge = np.clip(1 - heat / (bite_r * 1.25), 0, 1)
     rills = B.fbm(at.astype(np.float32) * 14.0, seed + 4, 3)
-    tone = np.clip(0.72 + 0.14 * (rough - 0.5) + 0.22 * (plate - 0.5) - floor, 0.1, 1)
-    mats = []
-    for k in range(len(c)):
-        if hollow[k]:
-            if forge[k] > 0.42:
-                mats.append(steady("glow", 0.3 + 0.68 * ((forge[k] - 0.42) / 0.58) ** 1.2 + 0.06 * (rills[k] - 0.5)))
-            else:
-                mats.append(lit("orrow", 0.2 + 0.5 * forge[k]))
-        elif cracked[k]:
-            mats.append(steady("glow", 0.42 + 0.5 * near[k]))
-        elif 0.12 + 0.3 * plate[k] + 0.3 * near[k] > 0.52:
-            mats.append(lit("orrow", tone[k] * 0.72))
-        else:
-            mats.append(lit("grey", tone[k] * 0.9))
-    mesh = Mesh()
-    mesh.add(pts, mats, away_from=(0, 0, 0))
+    tone = np.clip(0.72 + 0.14 * (rough - 0.5) + 0.22 * (plate - 0.5) + 0.1 * (grain - 0.5) - floor, 0.1, 1) \
+        + speckle(seed + 7, len(c))
+    # the forge lights: fourteen places round the hollow's lip
     side = unit(np.cross(bite_dir, (0.2, 0.3, 0.93)))
     up = np.cross(bite_dir, side)
+    lights = np.zeros(len(c), dtype=bool)
+    c64 = c.astype(np.float64)
     for k, (u, v, w, q) in enumerate(B.numbers(seed + 6, 14).astype(np.float64)):
         a = 2 * np.pi * (k + u * 0.6) / 14
         lean = 0.52 + 0.1 * v
-        d = unit(bite_dir * np.cos(lean) + (side * np.cos(a) + up * np.sin(a)) * np.sin(lean))
-        stud(mesh, d * r * 1.005, 0.02 + 0.008 * w, 0.03, steady("glow", 0.9))
+        lights |= near(c64, unit(bite_dir * np.cos(lean) + (side * np.cos(a) + up * np.sin(a)) * np.sin(lean)), 0.032)
+    mesh = Mesh()
+    mats = []
+    for k in range(len(c)):
+        if hollow[k]:
+            if forge[k] > 0.72:
+                mats.append(lantern(mesh, "glow", 0.3 + 0.68 * ((forge[k] - 0.42) / 0.58) ** 1.2 + 0.06 * (rills[k] - 0.5)))
+            elif forge[k] > 0.42:
+                mats.append(steady("orrow", 0.45 + 0.55 * (forge[k] - 0.42) / 0.3 + 0.1 * (rills[k] - 0.5)))
+            else:
+                mats.append(lit("orrow", 0.2 + 0.5 * forge[k], night=entry("orrow", 0.12 + 0.3 * forge[k])))
+        elif lights[k]:
+            mats.append(lantern(mesh, "glow", 0.9))
+        elif cracked[k]:
+            mats.append(steady("orrow", 0.7 + 0.3 * close[k]))
+        elif 0.12 + 0.3 * plate[k] + 0.3 * close[k] > 0.52:
+            mats.append(lit("orrow", tone[k] * 0.72, night=entry("grey", 0.04)))
+        else:
+            mats.append(lit("grey", tone[k] * 0.9, night=entry("grey", 0.06)))
+    mesh.add(pts, mats, away_from=(0, 0, 0))
     return {"anvil": mesh}
 
 
 def slag(frame, seed):
-    """Slag: the Orrow's ore ground: a scorched world worked into pits, slag running in its seams
-    (one colour however it is lit, so it shows by night) and old ice at its pole."""
+    """Slag: the Orrow's ore ground: a scorched world of iron-red and grey plates worked into pits,
+    slag running in the seams between them (one colour however it is lit, so it shows by night,
+    and it glows) and old ice at its pole."""
     r = 0.8
-    dirs = icosphere(9)
+    dirs = icosphere(FINE)
     moved, _ = craters(dirs, seed + 24, 26, 0.07, 0.24)
     c = middles(dirs)
     _, floor = craters(c, seed + 24, 26, 0.07, 0.24)
     rough = B.fbm(c * 3.6 + 1, seed + 20, 5)
+    grain = B.fbm(c * 12.0 + 3, seed + 26, 3)
     f1, f2, plate = B.cells(c * 3.4 + 2, seed + 21)
     pole = unit(frame.model((-0.42, 0.8, 0.42)))
-    cap = (c * pole).sum(-1) + 0.12 * (rough - 0.5) > 0.83
+    polar = (c * pole).sum(-1) + 0.12 * (rough - 0.5)
+    cap = polar > 0.83
+    shards = (polar > 0.7) & ~cap & (B.fbm(c * 9.0 + 5, seed + 25, 3) > 0.62)   # (the old ice, broken at its edge)
     hot = B.smooth(0.36, 0.6, B.fbm(c * 1.9 + 7, seed + 22, 3))
-    tone = np.clip(0.62 + 0.3 * (rough - 0.5) + 0.2 * (plate - 0.5) - floor, 0.15, 1)
+    tone = np.clip(0.62 + 0.3 * (rough - 0.5) + 0.2 * (plate - 0.5) + 0.12 * (grain - 0.5) - floor, 0.15, 1) \
+        + speckle(seed + 27, len(c))
+    mesh = Mesh()
     mats = []
     for k in range(len(c)):
-        if cap[k]:
+        if cap[k] or shards[k]:
             mats.append(lit("ice", 0.66 + 0.3 * rough[k], night=entry("ice", 0.12)))
-        elif f2[k] - f1[k] < 0.05 and hot[k] > 0.5:
-            mats.append(steady("glow", 0.36 + 0.36 * B.smooth(0.05, 0.0, f2[k] - f1[k])))
+        elif f2[k] - f1[k] < 0.022 and hot[k] > 0.5:
+            mats.append(lantern(mesh, "glow", 0.36 + 0.36 * B.smooth(0.022, 0.0, f2[k] - f1[k])))
         elif plate[k] > 0.45:
-            mats.append(lit("orrow", tone[k] * 0.8))
+            mats.append(lit("orrow", tone[k] * 0.8, night=entry("grey", 0.04)))
         else:
-            mats.append(lit("grey", tone[k] * 0.85))
-    mesh = Mesh()
+            mats.append(lit("grey", tone[k] * 0.85, night=entry("grey", 0.06)))
     mesh.add(ground(dirs, r, moved), mats, away_from=(0, 0, 0))
     return {"slag": mesh}
 
 
 def shepherd(frame, seed):
-    """Shepherd: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer one),
-    and, keeping their place while it turns, its two tails going off away from the green sun (to
-    the ship's right)."""
-    dirs = icosphere(5)
+    """Shepherd: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer one,
+    which glow), and, keeping their place while it turns, its two tails going off away from the
+    green sun (to the ship's right)."""
+    dirs = icosphere(14)
     d32 = dirs.astype(np.float32)
     lump = 0.8 + 0.5 * (B.fbm(d32 * 1.3 + 2, seed + 3, 3).astype(np.float64) - 0.3) \
         + 0.16 * (B.fbm(d32 * 3.1 + 5, seed + 4, 3).astype(np.float64) - 0.5)
@@ -558,29 +648,32 @@ def shepherd(frame, seed):
     c = middles(dirs)
     rough = B.fbm(c * 3.2 + 4, seed + 4, 5)
     _, _, facet = B.cells(c * 2.6 + 1, seed + 5)
-    tone = np.clip(0.9 + 0.3 * (rough - 0.5) + 0.3 * (facet - 0.5), 0.3, 1)
+    dirt = B.smooth(0.52, 0.66, B.fbm(c * 2.1 + 9, seed + 7, 4))       # (dark dust lying on the ice)
+    tone = np.clip(0.9 + 0.3 * (rough - 0.5) + 0.3 * (facet - 0.5) - 0.3 * dirt, 0.3, 1) + speckle(seed + 8, len(c))
     comet = Mesh()
     comet.add(dirs * (0.25 * (lump + moved))[..., None],
               [lit("ice", t, night=entry("sesh", 0.22 + 0.2 * f)) for t, f in zip(tone, facet)], away_from=(0, 0, 0))
     hoops = [((0.5, 0.78, 0.38), 0.36), ((-0.42, 0.8, 0.42), 0.46), ((0.16, 0.9, 0.4), 0.56)]
     for k, (axis, radius) in enumerate(hoops):
-        e1, e2 = hoop(comet, frame.model(axis), radius, 0.018, 20, lambda a: lit("paint", 0.6 + 0.25 * np.cos(a * 2)))
+        e1, e2 = hoop(comet, frame.model(axis), radius, 0.014, 40, lambda a: lit("paint", 0.6 + 0.25 * np.cos(a * 2)),
+                      sides=4)
         if k == 2:
             for n in range(14):
                 a = 2 * np.pi * (n + 0.5) / 14
-                bead(comet, radius * (np.cos(a) * e1 + np.sin(a) * e2), 0.024, steady("glow", 0.82))
-    # the tails, straight away from the sun: seven streamers of dust that spread and bend, and a
+                bead(comet, radius * (np.cos(a) * e1 + np.sin(a) * e2), 0.02, lantern(comet, "glow", 0.82))
+    # the tails, straight away from the sun: nine streamers of dust that spread and bend, and a
     # thin straight one of gas a little off them
     away = unit(frame.model(-np.asarray(LOOKS["shepherd"]["light"])))
     bend = unit(np.cross(unit(frame.model((0.0, 0.0, 1.0))), away))        # (up, as the picture's dust bends)
     out = np.cross(away, bend)
     tail = Mesh()
-    rows = B.numbers(seed + 9, 7).astype(np.float64)
+    count = 9
+    rows = B.numbers(seed + 9, count).astype(np.float64)
     for k, (u, v, w, q) in enumerate(rows):
-        a = 2 * np.pi * k / 7
+        a = 2 * np.pi * k / count
         spread = 0.05 + 0.22 * (0.4 + 0.6 * u)
         reach = 0.7 + 0.27 * v
-        steps = np.linspace(0, 1, 6)
+        steps = np.linspace(0, 1, 11)
         path = []
         for s in steps:
             wide = spread * (0.25 + 0.75 * s)
@@ -590,40 +683,44 @@ def shepherd(frame, seed):
         far = np.sqrt((path * path).sum(-1)).max()
         if far > 0.97:
             path = path * (0.97 / far)
-        widths = [0.042 * (1 - s) ** 0.7 * (0.7 + 0.6 * w) for s in steps]
-        mats = [steady("ice", 0.92), steady("ice", 0.78), steady("sesh", 0.9), steady("sesh", 0.74),
-                steady("sesh", 0.58)]
-        streamer(tail, path, widths, mats)
+        widths = [0.036 * (1 - s) ** 0.7 * (0.7 + 0.6 * w) for s in steps]
+        mats = [steady("ice", 0.95), steady("ice", 0.88), steady("ice", 0.8), steady("ice", 0.7), steady("sesh", 0.92),
+                steady("sesh", 0.84), steady("sesh", 0.76), steady("sesh", 0.68), steady("sesh", 0.6),
+                steady("sesh", 0.5)]
+        streamer(tail, path, widths, mats, sides=4)
     gas = unit(away * np.cos(np.radians(13)) - bend * np.sin(np.radians(13)))
-    steps = np.linspace(0, 1, 5)
-    streamer(tail, [gas * (0.1 + 0.84 * s) for s in steps], [0.017 * (1 - s) ** 0.6 for s in steps],
-             [steady("signal", 0.95), steady("signal", 0.82), steady("signal", 0.7), steady("signal", 0.58)])
+    steps = np.linspace(0, 1, 9)
+    streamer(tail, [gas * (0.1 + 0.84 * s) for s in steps], [0.014 * (1 - s) ** 0.6 for s in steps],
+             [steady("signal", t) for t in (0.95, 0.9, 0.84, 0.78, 0.72, 0.66, 0.6, 0.54)], sides=4)
     return {"shepherd": comet, "shepherd_tail": tail}
 
 
 def lowwater(frame, seed):
-    """Lowwater: a world of cracked ice, a broken ring round its middle (a third of it gone, in two
-    bands) and five bergs of free ice."""
+    """Lowwater: a world of cracked ice (plates with darker leads between them, and finer cracks
+    across the plates), a broken ring round its middle (a third of it gone, in two bands) and five
+    bergs of free ice. Nothing is built and no lamp burns."""
     r = 0.5
-    dirs = icosphere(8)
+    dirs = icosphere(FINE)
     c = middles(dirs)
     f1, f2, plate = B.cells(c * 3.3 + 3, seed + 6)
-    g1, g2, _ = B.cells(c * 8.5 + 1, seed + 7)
+    g1, g2, small = B.cells(c * 8.5 + 1, seed + 7)
     rough = B.fbm(c * 4.0 + 5, seed + 8, 5)
-    crack = np.maximum(B.smooth(0.1, 0.04, f2 - f1), 0.4 * B.smooth(0.05, 0.01, g2 - g1) * B.smooth(0.4, 0.6, rough))
-    tone = np.clip((0.82 + 0.06 * (rough - 0.5) + 0.3 * (plate - 0.5)) * (1 - 0.6 * crack), 0.15, 1)
+    grain = B.fbm(c * 12.0 + 2, seed + 9, 3)
+    crack = np.maximum(B.smooth(0.05, 0.015, f2 - f1), 0.5 * B.smooth(0.03, 0.005, g2 - g1) * B.smooth(0.4, 0.6, rough))
+    tone = np.clip((0.82 + 0.06 * (rough - 0.5) + 0.3 * (plate - 0.5) + 0.1 * (small - 0.5) + 0.08 * (grain - 0.5))
+                   * (1 - 0.6 * crack), 0.15, 1) + speckle(seed + 10, len(c))
     mats = [lit("warden", t * 0.95, night=entry("steel", 0.12)) if k > 0.45 else lit("ice", t, night=entry("steel", 0.16))
             for t, k in zip(tone, crack)]
     mesh = Mesh()
     mesh.add(ground(dirs, r), mats, away_from=(0, 0, 0))
-    # the ring: flat, round the world's middle, two bands with a gap between, in 60 pieces of
-    # which those where the noise runs low are gone
-    pieces, thick = 60, 0.008
-    bands = ((0.66, 0.815), (0.845, 0.955))
+    # the ring: flat, round the world's middle, two bands with a gap between, each in two rows of
+    # 120 pieces, of which those where the noise runs low are gone
+    pieces, thick = 120, 0.006
+    bands = ((0.66, 0.74), (0.74, 0.815), (0.845, 0.9), (0.9, 0.955))
     edge = [2 * np.pi * k / pieces for k in range(pieces + 1)]
     mid = np.array([2 * np.pi * (k + 0.5) / pieces for k in range(pieces)], dtype=np.float32)
     arcs = 0.12 + B.round_noise(mid, seed + 2, 1.1, 3, at=1.0)
-    grain = B.round_noise(mid, seed + 5, 7.0, 2, at=2.0)
+    grains = [B.round_noise(mid, seed + 5 + 3 * n, 7.0 + 4.0 * n, 2, at=2.0 + n) for n in range(len(bands))]
 
     def at(radius, angle, y):
         return np.array([radius * np.sin(angle), y, radius * np.cos(angle)])
@@ -633,28 +730,28 @@ def lowwater(frame, seed):
             continue
         a, b = edge[k], edge[k + 1]
         for n, (inner, outer) in enumerate(bands):
-            if n == 1 and grain[k] < 0.36:
+            if n >= 2 and grains[2][k] < 0.36:
                 continue
-            t = 0.5 + 0.45 * grain[k] + (0.12 if n == 0 else 0.0)
-            mat = lit("ice", t, night=entry("steel", 0.2)) if (k + n) % 3 else lit("warden", t * 0.95, night=entry("steel", 0.2))
+            t = 0.5 + 0.45 * grains[n][k] + (0.12 if n < 2 else 0.0)
+            mat = lit("ice", t, night=entry("steel", 0.2)) if (k // 2 + n) % 3 else lit("warden", t * 0.95, night=entry("steel", 0.2))
             for y, way in ((thick, (0, 1, 0)), (-thick, (0, -1, 0))):
                 mesh.add([(at(inner, a, y), at(outer, a, y), at(outer, b, y)),
                           (at(inner, a, y), at(outer, b, y), at(inner, b, y))], mat, facing=way)
-            for radius, sign in ((inner, -1.0), (outer, 1.0)):
-                m = (a + b) / 2
-                mesh.add([(at(radius, a, -thick), at(radius, b, -thick), at(radius, b, thick)),
-                          (at(radius, a, -thick), at(radius, b, thick), at(radius, a, thick))], mat,
-                         facing=(sign * np.sin(m), 0, sign * np.cos(m)))
     # five bergs: shards, where the picture has them when the turn begins
     for x, y, size, lean in ((-0.62, 0.52, 0.085, 0.3), (0.5, 0.6, 0.06, -0.4), (0.7, -0.36, 0.05, 0.2),
                              (-0.42, -0.66, 0.07, -0.2), (-0.8, -0.08, 0.04, 0.5)):
         bead(mesh, frame.model((x, y, 0.0)), size * 0.62, lit("ice", 0.95, night=entry("warden", 0.3)),
-             up=frame.model((np.sin(lean), np.cos(lean), 0.0)), tall=2.0)
+             up=frame.model((np.sin(lean), np.cos(lean), 0.0)), tall=2.0, sides=5)
     return {"lowwater": mesh}
 
 
 MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anvil, "slag": slag,
           "shepherd": shepherd, "lowwater": lowwater}
+
+
+def limit_of(model):
+    """How many triangles a model stays under."""
+    return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
 def place_of(model):
@@ -676,17 +773,13 @@ def name_of(mat):
     return "e" + "_".join(str(e) for e in mat)
 
 
-# The models whose lamps (their faces of one colour) are emissive materials, which the game gives a glow.
-GLOWING = ("ark",)
-
-
 def glb(name, mesh):
     """The bytes of a binary glTF file: one mesh, a primitive for each colour run in the order of
     their names, each triangle with its own three points and its own normal, a material for each
     whose base colour is the run's last entry (the palette's value over 255, as the ships have
     theirs) and whose `extras` hold the whole run: `ramp`, its palette entries, and `colours`,
-    the same as red, green and blue of 0 to 255. In a model of `GLOWING` a run of one is a lamp, and its material
-    has an `emissiveFactor` of its colour."""
+    the same as red, green and blue of 0 to 255. A colour of the mesh's `lamps` (`lantern`) has an
+    `emissiveFactor` of its colour: the game lays a soft glow about its faces."""
     tris = np.round(np.array(mesh.tris, dtype=np.float64), 5).astype(np.float32)
     normal = np.cross(tris[:, 1].astype(np.float64) - tris[:, 0], tris[:, 2].astype(np.float64) - tris[:, 0])
     normal = (normal / np.sqrt((normal * normal).sum(-1, keepdims=True))).astype(np.float32)
@@ -705,14 +798,16 @@ def glb(name, mesh):
         mine = [k for k, m in enumerate(mesh.mats) if m == mat]
         points = tris[mine].reshape(-1, 3)
         normals = np.repeat(normal[mine], 3, axis=0)
-        order = np.arange(len(points), dtype=np.uint16)
+        wide = len(points) > 65535
+        order = np.arange(len(points), dtype=np.uint32 if wide else np.uint16)
         first = len(accessors)
         accessors.append({"bufferView": view(points.astype("<f4").tobytes(), 34962), "componentType": 5126,
                           "count": len(points), "type": "VEC3",
                           "min": [float(v) for v in points.min(axis=0)], "max": [float(v) for v in points.max(axis=0)]})
         accessors.append({"bufferView": view(normals.astype("<f4").tobytes(), 34962), "componentType": 5126,
                           "count": len(points), "type": "VEC3"})
-        accessors.append({"bufferView": view(order.astype("<u2").tobytes(), 34963), "componentType": 5123,
+        accessors.append({"bufferView": view(order.astype("<u4" if wide else "<u2").tobytes(), 34963),
+                          "componentType": 5125 if wide else 5123,
                           "count": len(order), "type": "SCALAR"})
         primitives.append({"attributes": {"POSITION": first, "NORMAL": first + 1}, "indices": first + 2,
                            "material": at, "mode": 4})
@@ -721,7 +816,7 @@ def glb(name, mesh):
                     "pbrMetallicRoughness": {"baseColorFactor": [red / 255, green / 255, blue / 255, 1.0],
                                              "metallicFactor": 0.0, "roughnessFactor": 1.0},
                     "extras": {"ramp": list(mat), "colours": [list(P["colours"][e]) for e in mat]}}
-        if name in GLOWING and len(mat) == 1:
+        if mat in mesh.lamps:
             # (A lamp gives light of its own: the game draws a soft glow of this colour about it.)
             material["emissiveFactor"] = [red / 255, green / 255, blue / 255]
         materials.append(material)

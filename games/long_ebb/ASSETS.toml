@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "2ae44c590940ed0d96f6a811fa30aa43b409563eb25807926aaf6f41efcdc15c"
+sha256 = "8e01323bb6d6a73e7659caada646005da939a77386376e652ce51aa97a23048b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -534,7 +534,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 334
-sha256 = "7a7c33fa2d8d1ee2c874e19a4fe0ab900ea01d2ee65c03fdb5c4e58433c97322"
+sha256 = "4cf1a0dca05afa64e4ffa1798b87c36500f2bbe491177bb9fadab0a3cc6cd048"
 licence = "CC0-1.0"
 
 [[file]]
@@ -543,7 +543,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 590
-sha256 = "4e01af2b30bf84309adf738a7984b725d854f499ef2c81052d3df419b10c76cf"
+sha256 = "e1a41ca406b4186a70ef3fd022ecb0274a847e4a188b3a260681bdc8c186f86a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -633,7 +633,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 503
-sha256 = "17aea2eee1a4fec6bcbcff19666b071e6fdad22abd0680eb2782156bb08e833d"
+sha256 = "3240bb536bf793433aa6a8bacd08892b35cbb15e17711276027a14525b96ae3d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -642,7 +642,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 101
-sha256 = "0e31fcf04153ab98d5021544b4817af32cfef149b9a218b13cfb5292b1ca06a9"
+sha256 = "a7042878aee65f50fa13f92eafeb61f0c75873158181e13d077499ec803a1cea"
 licence = "CC0-1.0"
 
 [[file]]
@@ -669,7 +669,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 293
-sha256 = "40a294b9064e2e2f114d7688211ce6505162389273863af38a1f8fb4b8ca918b"
+sha256 = "10478e3ab6cb78c08483d1da05bd229cb77a2b2d224b0abdc52d4ae5ec368731"
 licence = "CC0-1.0"
 
 [[file]]
@@ -678,7 +678,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 561
-sha256 = "0004eba18b04b7e382e4bcb0262b00028acceffb9c16b6f552913a62497583f0"
+sha256 = "764a473fc0ae0eebbaf7304ac59c1b418eaa61af4de8d04e0ab1f3c01ae37d8c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -687,7 +687,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 457
-sha256 = "4086e6cc589665c265e93f5dd8ff0b1e694b87b7984e57c6f332d3f02d0cabc3"
+sha256 = "64d71135b61e60a073a88ec1676578725489105bd56cd23df22edec2387cef42"
 licence = "CC0-1.0"
 
 [[file]]
@@ -696,7 +696,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 677
-sha256 = "48e2086459cc6cc2829b6f77b8bab8fd20843ef0a036add49e48ee8f2bbfa2ef"
+sha256 = "2091e2674292b52b837830a8d24b7cb01b0dd84a9ce374388f3ca54690d59ea3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -705,7 +705,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . margin"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 252
-sha256 = "c685371427329dc98e10b72f1002b1a03e2e4de9c1aa6c338051860fbed101b0"
+sha256 = "e15783cc537c4cb22da9da750c90ca8bc5bb3f6693e715dc378f5bb17f3e3628"
 licence = "CC0-1.0"
 
 [[file]]
@@ -714,7 +714,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . margin"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 532
-sha256 = "befc28d0b86183476641866d5c39a44175b55e129b83a3c103fd3cb0d269cab1"
+sha256 = "d79d09b22e8cf997301da4210c0a4f62ee81eb24af1a216ddff1c0dfbd2d4701"
 licence = "CC0-1.0"
 
 [[file]]
@@ -732,7 +732,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 416
-sha256 = "fc1a64d5c34c155209d8b82cfab99a7547ce91b989ae0bf6e2784362b5c70ddc"
+sha256 = "a0a114eaab246ac7c147dacaaee5a692536312bf93aaf110c4fd5eb82be50e64"
 licence = "CC0-1.0"
 
 [[file]]
@@ -741,7 +741,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 648
-sha256 = "626b44d21a747c2a996690dce4c2f0c74d09f261b686a663fa2490d13fddfa1f"
+sha256 = "a88dbf8327bf0e930e536dd97a18fb90b8f098ef5f81d3785df7b7b3970994c3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -750,7 +750,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 416
-sha256 = "982c02cec50b7cc74221d3a4ed599d7b705e275eaf6f33ad48b2d94b6f83fa3a"
+sha256 = "6d703712b95ab465b522ce59da9e339c44e2d8b9a9d44e322dff4d028287ebe3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -777,7 +777,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . slag"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 375
-sha256 = "e164516addd4fe5ff28195d87b55cf6333aa890a517512238ffd7d023295f868"
+sha256 = "e4559a9d862c3291d732661495c3b526c42be7ceaa7e142cfea1059303d4236c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -786,7 +786,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . slag"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/palette.json"]
 seed = 619
-sha256 = "38336ef00082247971fe9221fa8647e7a4ac06c84e9f6a8105d572e62ffc6c23"
+sha256 = "7647fc0f02ebf576308d3a29d66d8ab6ccc847a95c736f35c2b6e7b7b8ca75e9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "a4978513150ac5814ce665807e978babc0ba8855eed3c32ed7f5fac385b9bbc6"
+sha256 = "750b0035863c98f0fc2ab10009c192ff9a5e45e510f2f29882b887967ec9772d"
 licence = "MIT"
 
 [[file]]
@@ -1750,19 +1750,19 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies3d.md"
 generator = "hand-written"
-sha256 = "2a3a5cac209b5e203f9194eaaafbfbe4766d8f4d392bbb2a455853c1e1ca2997"
+sha256 = "f78a78208f83572122cffc52d953b69ab8758ac6bdad05f4451ddc15eb023a7a"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/bodies3d.py"
 generator = "hand-written"
-sha256 = "62740aea19407292f30dcd59181eaae4f742ef7b5af26c7697cdcab34cb2bb4a"
+sha256 = "6da42176750f4b9fb2166b3ead4e38ed3607e89385f717f2886b4924f67491b9"
 licence = "MIT"
 
 [[file]]
 path = "tools/bodies_pair.md"
 generator = "hand-written"
-sha256 = "c173d0b26e5ab00489747b273b30964b0985b0643ee9c060eae9cab10a710a6c"
+sha256 = "ad5f4934ca00e39e761180e13003112b1c3d965df8d374cce1312ac414067884"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1822,7 +1822,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_models.py"
 generator = "hand-written"
-sha256 = "675db41ab011bd61440f2662751e89eca674630fbcacec1aa2a6fd85e6be0609"
+sha256 = "b126ffb3784cf8d942f81f3142939cbad4da7ad115e33d0e6a4ad83d77c2ab0b"
 licence = "MIT"
 
 [[file]]

@@ -26,7 +26,7 @@ change.
 | The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
 | The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
 | The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark.py`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
-| The suns' models | `models/<place>_sun.glb` (seven, 320 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
+| The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
 | The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them (Harbour's with the ark), and the ark's model through a turn; not shipped |
 
@@ -339,10 +339,11 @@ Tests to write:
 - **Reading:** one more picture read as a fight begins.
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
-- **Models, if they are drawn:** a second pass for the sun (320 triangles, at most 11 colours, a disc of 57 pixels),
-  over the world's pass; the sixteen files are 1.40 MB and 15,379 triangles together, read with the set.
+- **Models, if they are drawn:** a second pass for the sun (1,280 triangles, at most 11 colours, a disc of 57
+  pixels), over the world's pass; the sixteen files are 9.03 MB and 112,446 triangles together, read with the set
+  (`tools/bodies3d.md` says why a world's ball is cut so fine).
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
-  rest: 6,889 pixels looked at), or as a model a third pass of 1,448 triangles, which makes Harbour 3,388.
+  rest: 6,889 pixels looked at), or as a model a third pass of 1,448 triangles, which makes Harbour 18,408.
 
 ## The choices made here
 
