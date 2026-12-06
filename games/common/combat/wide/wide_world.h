@@ -308,6 +308,16 @@ public:
     /// or -1 when its engines are not being worked (another craft is flown). Set each frame; it
     /// is an input, not part of the fight's state.
     std::int32_t player_throttle = -1;
+    /// What the maneuvering thrusters are asked for this frame: -1, 0 or 1 for each of sway (right
+    /// is 1), heave (up is 1) and roll (the way a positive roll of the steering turns). Read when
+    /// the pack gives thrusters and the player's engines are worked (`player_throttle` 0 or more);
+    /// an input, not part of the fight's state.
+    struct thruster_orders {
+        std::int32_t sway = 0, heave = 0, roll = 0;
+    } player_thrusters;
+    /// What a thruster of `force` changes the player's velocity by in a frame (fine units): the
+    /// force over the player's mass, made to fit the working power cells as the thrust is.
+    std::int32_t thruster_accel_of(std::int32_t force) const;
     /// The most the engines change the player's velocity in a frame (fine units): the pack's
     /// `thrust_accel` made to fit the working power cells (0 with no thrust in the pack, or no
     /// power).

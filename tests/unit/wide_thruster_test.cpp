@@ -1,0 +1,221 @@
+// The player's maneuvering thrusters in the wide world: with `thrust_accel` and the pack's thruster
+// numbers the cockpit's orders (`player_thrusters`: -1, 0 or 1 for sway, heave and roll) push the
+// player's velocity along the ship's own sideways and up axes by the force the pack gives over the
+// ship's mass, and its spin about the nose by the torque the pack gives. The push goes with the
+// working power cells as the main drive's does, stops at the thrusters' own top speed, and with the
+// flight assist on leaves alone the axis it works on. Without the numbers nothing changes.
+#include "games/common/combat/wide/wide_math.h"
+#include "games/common/combat/wide/wide_world.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <gtest/gtest.h>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+namespace wide = starspeed::games::combat::wide;
+
+namespace {
+
+struct rig {
+    weapon_stats weapons{std::vector<std::uint8_t>{0x90, 0x01, 100, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0,
+                                                   100, 100, 200, 0}};
+    hit_boxes boxes{hit_boxes::lists{}};
+    core::msc_lcg rng{1};
+    environment env;
+    rig() : env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons} { env.shape.objects = 64; }
+    rig(const rig&) = delete;
+    rig& operator=(const rig&) = delete;
+};
+
+/// A fight with thrust, a player mass of 512 and thrusters of an acceleration of 24 fine units a
+/// frame sideways and 16 up (forces of 512 times that), a roll of 100, and no decay.
+fight_world numbers(bool thrusters = true) {
+    fight_world n;
+    n.drift_decay = 0, n.unpowered_drift_decay = 0, n.spin_decay_frames = 0;
+    n.thrust_accel = 96, n.thrust_power_ref = 80, n.player_mass = 512;
+    if (thrusters) {
+        n.thruster_sway = 24 * 512, n.thruster_heave = 16 * 512;
+        n.thruster_roll = 100, n.thruster_top = 20;
+    }
+    return n;
+}
+
+struct sortie {
+    rig r;
+    wide::wide_world w;
+    explicit sortie(const fight_world& n, int top = 80) : w(r.env, n) {
+        wide::spawn_player(w);
+        w.bodies[0].at = {0, 0, 0};
+        w.bodies[0].top_speed = top;
+    }
+    wide::body& ship() { return w.bodies[0]; }
+    std::int64_t fps() const { return std::int64_t{r.env.move_ticks} * 8; }
+    wide::vec64 velocity() const {
+        const auto& o = w.bodies[0];
+        const std::int64_t sp = o.speed * fps();
+        return {wide::mul30(sp, o.facing[1]) + o.drift.x, wide::mul30(sp, o.facing[4]) + o.drift.y,
+                wide::mul30(sp, o.facing[7]) + o.drift.z};
+    }
+    void frame(int sway, int heave = 0, int roll = 0, int throttle = 0) {
+        w.player_throttle = throttle;
+        w.player_thrusters = {sway, heave, roll};
+        frame_input in;
+        w.step(in, nullptr);
+    }
+};
+
+} // namespace
+
+TEST(wide_thruster, the_pack_gives_none_by_default_and_a_fight_without_them_is_as_it_was) {
+    const fight_world defaults;
+    EXPECT_EQ(defaults.thruster_sway, 0);
+    EXPECT_EQ(defaults.thruster_heave, 0);
+    EXPECT_EQ(defaults.thruster_roll, 0);
+    EXPECT_EQ(defaults.thruster_top, 0);
+    sortie a(numbers(false)), b(numbers(false));
+    for (int i = 0; i < 40; ++i) {
+        a.frame(0);
+        b.frame(1, 1, 1); // (orders to thrusters the pack does not have)
+    }
+    EXPECT_EQ(a.w.hash(), b.w.hash());
+    EXPECT_EQ(b.velocity().x, 0);
+    EXPECT_EQ(b.velocity().z, 0);
+    EXPECT_EQ(b.ship().spin.y, 0);
+}
+
+TEST(wide_thruster, sway_and_heave_push_along_the_ships_own_axes_by_the_force_over_the_mass) {
+    sortie f(numbers());
+    f.w.assist_player = false;
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 24) << "sway right: one frame of the acceleration";
+    EXPECT_EQ(f.velocity().y, 0);
+    EXPECT_EQ(f.velocity().z, 0);
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 48);
+    f.frame(-1);
+    f.frame(-1);
+    EXPECT_EQ(f.velocity().x, 0) << "equal and opposite";
+    sortie g(numbers());
+    g.w.assist_player = false;
+    for (int i = 0; i < 3; ++i)
+        g.frame(0, 1);
+    EXPECT_EQ(g.velocity().z, 48) << "heave up";
+    EXPECT_EQ(g.velocity().x, 0);
+    for (int i = 0; i < 6; ++i)
+        g.frame(0, -1);
+    EXPECT_EQ(g.velocity().z, -48) << "heave down";
+    // Opposite orders in one frame are no order.
+    sortie h(numbers());
+    h.w.assist_player = false;
+    h.frame(0, 0, 0);
+    EXPECT_EQ(h.velocity().x, 0);
+}
+
+TEST(wide_thruster, the_axes_are_the_ships_own_after_it_turns_and_a_heavier_ship_is_pushed_less) {
+    sortie f(numbers());
+    f.w.assist_player = false;
+    f.w.set_turning(0, {0, 0, -0x4000}); // a quarter turn about the nose (a roll)
+    f.frame(0);
+    f.frame(1);
+    // The ship's right is now the world's up or down: not along x.
+    EXPECT_EQ(f.velocity().x, 0);
+    EXPECT_EQ(std::abs(f.velocity().z), 24);
+    auto heavy = numbers();
+    heavy.player_mass = 1024;
+    sortie g(heavy);
+    g.w.assist_player = false;
+    g.frame(1);
+    EXPECT_EQ(g.velocity().x, 12) << "twice the mass, half the acceleration";
+}
+
+TEST(wide_thruster, the_thrust_goes_with_the_working_power_cells_and_none_is_none) {
+    sortie f(numbers(), 40); // half the cells
+    f.w.assist_player = false;
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 12);
+    f.ship().top_speed = 0;
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 12) << "no power, no push";
+}
+
+TEST(wide_thruster, a_thruster_stops_at_its_top_speed_and_a_speed_past_it_is_not_taken_down) {
+    sortie f(numbers());
+    f.w.assist_player = false;
+    for (int i = 0; i < 100; ++i)
+        f.frame(1);
+    EXPECT_EQ(f.velocity().x, 20 * f.fps());
+    f.ship().drift = {5000, 0, 0};
+    f.frame(1);
+    EXPECT_EQ(f.velocity().x, 5000);
+    f.frame(-1);
+    EXPECT_EQ(f.velocity().x, 5000 - 24) << "the other way is not held";
+}
+
+TEST(wide_thruster, with_the_assist_on_the_axis_worked_is_left_alone_and_the_rest_is_still_held) {
+    sortie f(numbers());
+    f.ship().drift = {0, 0, 300}; // an upward drift the assist would take off
+    f.ship().speed = 0;
+    for (int i = 0; i < 10; ++i)
+        f.frame(1); // sway: only that axis is the thrusters'
+    EXPECT_EQ(f.velocity().x, 240);
+    EXPECT_EQ(f.velocity().z, 0) << "the assist burned the drift off, 96 a frame";
+    // Released, the assist takes the sway off by its own thrust.
+    f.frame(0);
+    EXPECT_EQ(f.velocity().x, 240 - 96);
+    f.frame(0);
+    f.frame(0);
+    EXPECT_EQ(f.velocity().x, 0);
+    // With the assist off the same drift stays and the sway is the same.
+    sortie g(numbers());
+    g.w.assist_player = false;
+    g.ship().drift = {0, 0, 300};
+    for (int i = 0; i < 10; ++i)
+        g.frame(1);
+    EXPECT_EQ(g.velocity().x, 240);
+    EXPECT_EQ(g.velocity().z, 300);
+}
+
+TEST(wide_thruster, roll_turns_the_body_about_its_nose_and_the_spin_stays_without_a_decay) {
+    sortie f(numbers());
+    f.frame(0, 0, 1);
+    const std::int32_t one = f.ship().spin.y;
+    EXPECT_EQ(one, 100 << 12) << "the torque in the units of the pack's hold";
+    EXPECT_EQ(f.ship().spin.x, 0);
+    EXPECT_EQ(f.ship().spin.z, 0);
+    f.frame(0, 0, 1);
+    EXPECT_EQ(f.ship().spin.y, 2 * one);
+    f.frame(0, 0, -1);
+    f.frame(0, 0, -1);
+    EXPECT_EQ(f.ship().spin.y, 0) << "equal and opposite";
+    // The body has turned about its nose: the nose is still where it was, the up is not.
+    EXPECT_NEAR(f.ship().facing[1], 0, 1 << 12);
+    EXPECT_NEAR(f.ship().facing[4], 1 << 30, 1 << 12);
+    EXPECT_NE(f.ship().facing[2], 0);
+    // The spin is held to the spin cap.
+    sortie g(numbers());
+    for (int i = 0; i < 2000; ++i)
+        g.frame(0, 0, 1);
+    const std::int32_t cap = static_cast<std::int32_t>(g.w.numbers().spin_cap) << 16;
+    EXPECT_LE(g.ship().spin.y, cap);
+    EXPECT_GE(g.ship().spin.y, cap - (100 << 12));
+}
+
+TEST(wide_thruster, only_a_tug_that_is_flown_uses_them_and_they_are_deterministic) {
+    sortie f(numbers());
+    f.w.player_throttle = -1; // (a craft is flown: the tug's engines are not worked)
+    f.w.player_thrusters = {1, 1, 1};
+    frame_input in;
+    for (int i = 0; i < 5; ++i)
+        f.w.step(in, nullptr);
+    EXPECT_EQ(f.velocity().x, 0);
+    EXPECT_EQ(f.ship().spin.y, 0);
+    sortie a(numbers()), b(numbers());
+    for (int i = 0; i < 60; ++i) {
+        a.frame(i % 3 - 1, i % 5 == 0 ? 1 : 0, i % 7 == 0 ? 1 : -1, 30);
+        b.frame(i % 3 - 1, i % 5 == 0 ? 1 : 0, i % 7 == 0 ? 1 : -1, 30);
+    }
+    EXPECT_EQ(a.w.hash(), b.w.hash());
+}

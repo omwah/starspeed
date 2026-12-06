@@ -863,6 +863,18 @@ std::int32_t wide_world::thrust_of_player() const {
     return narrow(thrust);
 }
 
+/// The change a thruster of `force` makes to the player's velocity in a frame: the force over the
+/// mass, with the power cells' share as the main drive has it.
+std::int32_t wide_world::thruster_accel_of(std::int32_t force) const {
+    if (force <= 0 || count <= 0)
+        return 0;
+    i64 f = force;
+    if (numbers_.thrust_power_ref > 0)
+        f = f * std::clamp(bodies[0].top_speed, 0, numbers_.thrust_power_ref) /
+            numbers_.thrust_power_ref;
+    return narrow(f / mass_of(0));
+}
+
 /// Whether the player's ship flies by thrust: the pack gives it, and the ship is a ship that is
 /// there. Its velocity is then held whole in its drift for the frame (`move_all`), so that
 /// turning does not turn it, and is put back as a speed along the nose and a drift at the end.
@@ -888,11 +900,37 @@ void wide_world::thrust_player() {
     vec64 v = widen(o.drift);
     const i64 asked = std::max<i64>(player_throttle, 0);
     const bool engaged = limit > 0 && player_throttle >= 0 && (assist_player || asked > 0);
+    // The maneuvering thrusters: the player's own right and up axes (the nose is the main drive's),
+    // each worked by its order this frame.
+    const vec64 side{o.facing[0], o.facing[3], o.facing[6]};
+    const vec64 up{o.facing[2], o.facing[5], o.facing[8]};
+    struct thruster_axis {
+        vec64 axis;
+        i64 push; // the change this frame, signed
+    };
+    thruster_axis thrusters[2] = {{side, 0}, {up, 0}};
+    bool thrusting = false;
+    if (player_throttle >= 0) {
+        thrusters[0].push = static_cast<i64>(std::clamp(player_thrusters.sway, -1, 1)) *
+                            thruster_accel_of(numbers_.thruster_sway);
+        thrusters[1].push = static_cast<i64>(std::clamp(player_thrusters.heave, -1, 1)) *
+                            thruster_accel_of(numbers_.thruster_heave);
+        thrusting = thrusters[0].push != 0 || thrusters[1].push != 0;
+    }
     if (limit > 0 && player_throttle >= 0) {
         if (assist_player) {
             const i64 want = std::min(asked, top) * fps; // (the engines give no more than the top)
-            const vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
-            const vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
+            vec64 goal{mul30(want, nose.x), mul30(want, nose.y), mul30(want, nose.z)};
+            vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
+            // (The assist leaves alone the axes the thrusters are worked on.)
+            for (const auto& t : thrusters)
+                if (t.push != 0) {
+                    const i64 along =
+                        mul30(gap.x, t.axis.x) + mul30(gap.y, t.axis.y) + mul30(gap.z, t.axis.z);
+                    gap = {gap.x - mul30(along, t.axis.x), gap.y - mul30(along, t.axis.y),
+                           gap.z - mul30(along, t.axis.z)};
+                    goal = {v.x + gap.x, v.y + gap.y, v.z + gap.z};
+                }
             const i64 len = length(gap);
             if (len <= limit) {
                 v = goal;
@@ -917,7 +955,19 @@ void wide_world::thrust_player() {
                      v.z - mul30(back, nose.z)};
         }
     }
-    if (!engaged) {
+    // The thrusters' push: the velocity along each axis worked changes by the push, up to the
+    // thrusters' top speed (a speed already past it is not changed by pushing the same way).
+    for (const auto& t : thrusters)
+        if (t.push != 0) {
+            const i64 cap = (numbers_.thruster_top > 0 ? i64{numbers_.thruster_top} : top) * fps;
+            const i64 along = mul30(v.x, t.axis.x) + mul30(v.y, t.axis.y) + mul30(v.z, t.axis.z);
+            const i64 next = t.push > 0 ? std::min(along + t.push, std::max(cap, along))
+                                        : std::max(along + t.push, std::min(-cap, along));
+            const i64 change = next - along;
+            v = {v.x + mul30(change, t.axis.x), v.y + mul30(change, t.axis.y),
+                 v.z + mul30(change, t.axis.z)};
+        }
+    if (!engaged && !thrusting) {
         // (No engines at work: the velocity decays as a drift does, by the larger of the two
         // without power.)
         vec held{narrow(v.x), narrow(v.y), narrow(v.z)};
@@ -1385,6 +1435,19 @@ void wide_world::move_all() {
                 change = gap > 0 ? 1 : (gap < 0 ? -1 : 0);
             o.bank = static_cast<i32>(o.bank + change);
             roll_total += change;
+        }
+        // The roll thrusters add to the player's spin about its nose, up to the spin cap.
+        if (i == 0 && numbers_.thruster_roll > 0 && player_throttle >= 0 && thrust_ship &&
+            player_thrusters.roll != 0) {
+            i64 torque = static_cast<i64>(numbers_.thruster_roll) << 12;
+            if (numbers_.thrust_power_ref > 0)
+                torque = torque * std::clamp(o.top_speed, 0, numbers_.thrust_power_ref) /
+                         numbers_.thrust_power_ref;
+            const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
+            const i64 now = o.spin.y;
+            const i64 push = std::clamp(player_thrusters.roll, -1, 1) * torque;
+            o.spin.y = narrow(push > 0 ? std::min(now + push, std::max(cap, now))
+                                       : std::max(now + push, std::min(-cap, now)));
         }
         auto angle_of = [&](i64 units16, i32 spin_part) {
             return clamp_to(units16 * to_angle + spin_part, 0x7FFFFFFF);
