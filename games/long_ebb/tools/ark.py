@@ -47,12 +47,20 @@ WINDOW = ("lamp", "glow", 0.84)
 DOCK_LAMP = ("lamp", "glow", 0.95)
 RIM_LAMP = ("lamp", "glow", 0.74)
 # The ark as a body of Harbour's sky, the second one beside the world she lies at (tools/bodies_pair.md has
-# the contract). `picture` is her disc's picture in pictures/bodies and `rest_radius` the radius that disc
-# rests at, in the cockpit's units (the picture is twice the resting disc's width, as a world's is);
-# `body_radius` is the radius of her picture's circle in the units a world's `body_radius` is in (so she is
-# LENGTH times that long); `place` is where her middle lies from the world's middle in those units, as a
-# level ship that faces the world from where it arrives sees it: to its right, upward, and towards the ship.
-BODY = {"picture": "harbour_ark", "rest_radius": 41, "body_radius": 1000, "place": (2600, -1600, 30000)}
+# the contract). `picture` is her disc's picture in pictures/bodies and `rest_radius` the radius that picture was
+# made for, in the cockpit's units (the picture is twice that disc's width, as a world's is); `body_radius` is
+# the radius of her picture's circle, and so of her model's unit, in the fight's units (so she is LENGTH times
+# that long: 31,050 units, thirty of the tug's 1,040); `place` is where her middle lies from the world's middle
+# as a level ship that faces the world from where it arrives sees it: to its right, upward, and towards the
+# ship (under 0: she lies beyond the place the world is drawn at; the game halves the three).
+BODY = {"picture": "harbour_ark", "rest_radius": 41, "body_radius": 17000, "place": (-56000, -5000, -1200)}
+# Her pull on a ship (`body_mass` of content/cockpit.json): what gives the tug the pull at its arrival that she
+# gave when she was a seventeenth of this and stood 10,115 units off (tools/bodies_pair.md).
+MASS = 5650000
+# The tug bay in her cradle, in the fight's units: how deep it goes in from the cradle's right face, how wide
+# it is along her length, how high, and how thick the cradle's floor is under it. The tug is 1,040 long, 430
+# wide and 373 high and lies in it nose inward.
+BAY = {"deep": 2000, "wide": 900, "high": 800, "floor": 280}
 # Which of the windows of a row are lit (most are dark), by their number along the row.
 LIT = ((3, 4, 11, 26, 27, 33), (8, 19, 30, 31), (5, 22, 23, 36))
 # The rim lamps of the great ring that still burn, of twelve.
@@ -133,8 +141,8 @@ def box(parts, lo, hi, mat, skip=()):
     """A box between two corners given as `at` takes them; `skip` names faces left open (0 to 5:
     -across, +across, -up, +up, -along, +along)."""
     c = [[at(*(hi[k] if (n >> k) & 1 else lo[k] for k in range(3))) for n in range(8)]][0]
-    faces = (((0, 2, 6, 4), (0, -1, 0)), ((1, 3, 7, 5), (0, 1, 0)), ((0, 1, 5, 4), (0, 0, -1)),
-             ((2, 3, 7, 6), (0, 0, 1)), ((0, 1, 3, 2), (-1, 0, 0)), ((4, 5, 7, 6), (1, 0, 0)))
+    faces = (((0, 1, 5, 4), (0, -1, 0)), ((2, 3, 7, 6), (0, 1, 0)), ((0, 1, 3, 2), (0, 0, -1)),
+             ((4, 5, 7, 6), (0, 0, 1)), ((0, 2, 6, 4), (-1, 0, 0)), ((1, 3, 7, 5), (1, 0, 0)))
     # (the corners' bits are along, across, up; a face's outward way is given as `at` takes it)
     for n, (f, way) in enumerate(faces):
         if n in skip:
@@ -152,6 +160,14 @@ def wound_gap(along, angle):
     wide = np.radians(92.0) * np.sin(np.pi * k) ** 0.6 * (0.82 + 0.18 * np.cos(9.0 * k))
     off = (angle - WOUND_FACES + np.pi) % (2 * np.pi) - np.pi
     return abs(off) < wide
+
+
+def bay():
+    """The tug bay as `at` takes places: its two ends along her, from her right face inward (across), its floor
+    and its roof. It is in the cradle's right face, at the middle of the cradle's length."""
+    unit = K * BODY["body_radius"]
+    wide, deep, high, floor = (BAY[k] / unit for k in ("wide", "deep", "high", "floor"))
+    return (0.1 - wide / 2, 0.1 + wide / 2), (-0.5, -0.5 + deep), (-1.62 + floor, -1.62 + floor + high)
 
 
 def build(detail=1):
@@ -264,10 +280,30 @@ def build(detail=1):
             parts.quad(p[0], p[1], p[2], p[3], (np.cos(mid), np.sin(mid), -0.3), BELL)
             parts.tri(at(-7.02, y, z), at(-7.02, y + 0.36 * np.cos(t0), z + 0.36 * np.sin(t0)),
                       at(-7.02, y + 0.36 * np.cos(t1), z + 0.36 * np.sin(t1)), (0, 0, -1), SOOT)
-    # the tug dock under her, forward of the wound: a cradle open to her right, two arms, four lamps
-    box(parts, (-0.55, -0.5, -1.62), (0.75, 0.5, -0.9), HULL_DARK, skip=(3,))
-    box(parts, (-0.4, -0.52, -1.5), (0.6, -0.5, -1.02), SOOT, skip=(1, 2, 3, 4, 5))
-    for along in (-0.55, 0.75):
+    # the tug dock under her, forward of the wound: a cradle with the tug bay in it, open to her right, two arms
+    # and their four lamps, four lamps at the bay's mouth and two on its back wall
+    lo, hi = (-0.55, -0.5, -1.62), (0.75, 0.5, -0.9)
+    (a0, a1), (c0, c1), (u0, u1) = bay()
+    box(parts, lo, hi, HULL_DARK, skip=(0, 3))
+    for low, high in (((lo[0], c0, lo[2]), (a0, c0, hi[2])), ((a1, c0, lo[2]), (hi[0], c0, hi[2])),
+                      ((a0, c0, lo[2]), (a1, c0, u0)), ((a0, c0, u1), (a1, c0, hi[2]))):
+        box(parts, low, high, HULL_DARK, skip=(1, 2, 3, 4, 5))            # (her right face, round the mouth)
+    inside = (((a0, c0, u0), (a1, c1, u0), (0, 0, 1), HULL_DARK), ((a0, c0, u1), (a1, c1, u1), (0, 0, -1), SOOT),
+              ((a0, c0, u0), (a0, c1, u1), (1, 0, 0), DARK), ((a1, c0, u0), (a1, c1, u1), (-1, 0, 0), DARK),
+              ((a0, c1, u0), (a1, c1, u1), (0, -1, 0), SOOT))
+    for low, high, way, mat in inside:                                   # (floor, roof, two walls, the back)
+        c = [at(*(high[k] if (n >> k) & 1 else low[k] for k in range(3))) for n in range(8)]
+        flat = [k for k in range(3) if low[k] == high[k]][0]
+        f = [n for n in range(8) if not (n >> flat) & 1]
+        parts.quad(c[f[0]], c[f[1]], c[f[3]], c[f[2]], np.array([way[1], way[2], way[0]], dtype=np.float64), mat)
+    for along in (a0, a1):
+        for up in (u0, u1):
+            lamp_quad(parts, at(along, c0 - 0.02, up), at(1, 0, 0) - at(0), at(0, 0, 1) - at(0), 0.04, 0.04, (-1, 0, 0),
+                      DOCK_LAMP)
+            parts.lamps.append((at(along, c0 - 0.02, up), 0.04 * K, DOCK_LAMP[2]))
+        lamp_quad(parts, at(along + (0.05 if along == a0 else -0.05), c1 - 0.01, (u0 + u1) / 2), at(1, 0, 0) - at(0),
+                  at(0, 0, 1) - at(0), 0.03, 0.03, (-1, 0, 0), RIM_LAMP)
+    for along in (lo[0], hi[0]):
         bar(parts, at(along, -0.5, -1.55), at(along, -1.5, -1.9), 0.05 * K, 3, BAND)
         for across, up in ((-1.5, -1.9), (-0.52, -1.0)):
             lamp_quad(parts, at(along, across, up), at(1, 0, 0) - at(0), at(0, 0, 1) - at(0), 0.11, 0.11, (-1, 0.2, 0), DOCK_LAMP)
@@ -306,16 +342,33 @@ def reach(parts):
     return float(np.sqrt((p * p).sum(-1)).max())
 
 
-# Where the tug docks, in the body's frame (see hull()): the mark its middle comes to, how it lies there (yaw, pitch
-# and roll in 16-bit units from the body's own attitude: a quarter turn to the left, so its nose is to her left
-# and its up is hers), and the terms of having docked (content/cockpit.json's `dock`). The tug is 1,040 units long
-# and 430 wide and her cradle is 169 by 130, so the tug cannot lie in it: it comes in from her right, where the
-# cradle opens and its lamps are, under the arms, and lies across her under the cradle with its back to the
-# cradle's floor and its bow out to her left. The mark is under the cradle (30 units aft of its middle) and low,
-# so that the tug's boxes lie under the great ring, which stands just forward of the cradle and reaches 333 below
-# her axis, and on the way in its wheelhouse passes under the arms and abaft the ring.
-DOCK = {"at": [0, 0, -500], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048,
-        "hold": 15}
+# The tug's own hit boxes about its middle, in the fight's units (content/hit_boxes.json, `player`, the second): how
+# far they reach ahead of it, behind it, above it, below it and to each side.
+TUG = {"ahead": 534, "behind": 506, "up": 214, "down": 159, "side": 215}
+
+
+def bay_box():
+    """The tug bay in the body's frame (see hull()), in whole units of the fight: (low, high) of x, of y and of z.
+    Its mouth is the high x, in the cradle's right face."""
+    k = K * BODY["body_radius"]
+    (a0, a1), (c0, c1), (u0, u1) = bay()
+    return ((int(round(-c1 * k)), int(round(-c0 * k))), (int(round((a0 - MID) * k)), int(round((a1 - MID) * k))),
+            (int(round(u0 * k)), int(round(u1 * k))))
+
+
+def dock():
+    """Where the tug docks, in the body's frame (see hull()): the mark its middle comes to, how it lies there (yaw,
+    pitch and roll in 16-bit units from the body's own attitude: a quarter turn to the left, so its nose is to her
+    left and its up is hers), and the terms of having docked (content/cockpit.json's `dock`). The mark is in the
+    bay, where the tug's boxes are as far from the back wall as from the mouth, from the floor as from the roof
+    and from one side wall as from the other: the tug comes in from her right, between the two arms, straight
+    into the mouth, and lies in the bay nose inward with every box of its own inside. It has docked when its
+    middle has been within `tolerance` units of the mark, its nose and its up within `lined` (2,048: 11 degrees)
+    of the mark's and its speed at most `speed`, for `hold` frames; within `approach` of the mark her boxes do not
+    keep it out (they do not touch it there in any case)."""
+    (x0, x1), (y0, y1), (z0, z1) = bay_box()
+    at = [(x0 + x1 + TUG["ahead"] - TUG["behind"]) // 2, (y0 + y1) // 2, (z0 + z1 + TUG["down"] - TUG["up"]) // 2]
+    return {"at": at, "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
 
 
 def hull():
@@ -323,9 +376,13 @@ def hull():
     her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight, of which the model's unit
     is BODY's `body_radius`. A box is `from` (its low corner) and `size`, and `turn` where it is turned about its
     own middle (yaw, pitch, roll in 16-bit units; only rolls, about her length, are used). They follow build():
-    the drum and the stern band as two squares each, one turned an eighth; the drive block with its bells; the bow
-    in two steps; the great ring in twelve chords; its four spokes; the mast with the furled sail, and its tip; the
-    tug dock's cradle and its two arms. The bent plates of the wound and the spike's tip are left out."""
+    the drum and the stern band as fourteen sides each (seven slabs through her axis); the drive block with its
+    bells as two squares, one turned an eighth; the bow's cone in three steps of eight sides each (four slabs);
+    the bow's ball; the spike; the great ring as the model's own twenty straight pieces; its four spokes; the
+    mast with the furled sail, and its tip;
+    the cradle as the five walls round the tug bay (its floor, its roof, its back and its two ends), which leave
+    the bay open to her right; and its two arms. The bent plates of the wound, the bands round the drum (which
+    stand 177 units proud of it) and the folded yards are left out, and the wound is not open."""
     k = K * BODY["body_radius"]
 
     def along(a):
@@ -339,39 +396,75 @@ def hull():
             made["turn"] = [0, 0, units - 65536 if units >= 32768 else units]
         return made
 
+    def slab(x, y, z):
+        return {"from": [x[0], y[0], z[0]], "size": [x[1] - x[0], y[1] - y[0], z[1] - z[0]]}
+
+    def prism(a0, a1, radius, sides):
+        """A round of `radius` about her axis from `a0` to `a1` (the model's is of fourteen flat sides, their
+        corners that far out), as `sides` flat sides: a slab through her axis for each pair of opposite ones.
+        A slab is wider than its side, so that its ends lie inside its neighbours: a ship that comes down on
+        her where two slabs meet is then put out the way it came, and not sideways from the one into the other
+        and back. Its corners stand that much proud of the round, so its faces are set as much inside it:
+        with fourteen sides the faces are 0.965 of the radius out and the corners 1.016, with eight 0.94 and
+        1.05."""
+        apothem, wide = {14: (0.965, 0.33), 8: (0.94, 0.5)}[sides]
+        apothem, out = apothem * radius, []
+        for n in range(sides // 2):
+            phi = 360.0 * (n + 0.5) / sides                                # (the way a side faces, from her right)
+            # (a rolled box's own up is (sin roll, cos roll) in (x, z): it is turned to face that way)
+            out.append(box((0, (along(a0) + along(a1)) / 2, 0),
+                           (apothem * wide, (along(a1) - along(a0)) / 2, apothem), 90.0 - phi))
+        return out
+
     def tube(a0, a1, half, roll=0.0):
         return box((0, (along(a0) + along(a1)) / 2, 0), (half, (along(a1) - along(a0)) / 2, half), roll)
 
-    out = [tube(-4.5, 4.5, 0.8 * k, roll) for roll in (0.0, 45.0)]                # the drum, 1 in radius
-    out += [tube(-5.8, -4.5, 128, roll) for roll in (0.0, 45.0)]                  # the stern band, 1.25
-    out.append(tube(-7.15, -5.8, 112))                                            # the drive block and the bells
-    out.append(tube(4.5, 5.4, 88))                                                # the bow's cone, in two steps
-    out.append(tube(5.4, 6.55, 50))
-    # The great ring (build(): ring_at 1.2, ring_r 2.4, tube 0.22 with four sides, so 0.22 * cos 45 in half side).
+    out = prism(-4.5, 4.5, k, 14)                                                 # the drum, 1 in radius
+    out += prism(-5.8, -4.5, 1.25 * k, 14)                                        # the stern band, 1.25
+    out += [tube(-7.15, -5.8, 0.8 * 1.04 * k, roll) for roll in (0.0, 45.0)]      # the drive block and the bells
+    steps = 3                                                                     # the bow's cone, 1 down to 0.45
+    for n in range(steps):
+        a0, a1 = 4.5 + 1.6 * n / steps, 4.5 + 1.6 * (n + 1) / steps
+        out += prism(a0, a1, (1.0 - 0.55 * (n + 0.5) / steps) * k, 8)
+    out.append(box((0, (along(6.1) + along(6.55)) / 2, 0), (0.3 * k, (along(6.55) - along(6.1)) / 2, 0.3 * k)))
+    out.append(box((0, (along(6.5) + along(6.9)) / 2, 0), (0.02 * k, (along(6.9) - along(6.5)) / 2, 0.02 * k)))
+    # The great ring (build(): ring_at 1.2, ring_r 2.4, tube 0.22 with four sides, so 0.22 * cos 45 in half side;
+    # twenty straight pieces, a box for each).
     ring_y, ring_r, half = along(1.2), 2.4 * k, 0.22 * k * np.cos(np.pi / 4)
-    chords = 12
-    inner, outer = (ring_r - half) * np.cos(np.pi / chords) - 1, ring_r + half + 1
+    chords = 20
+    inner, outer = (ring_r - half) * np.cos(np.pi / chords), (ring_r + half) * np.cos(np.pi / chords)
     middle = (inner + outer) / 2
     for n in range(chords):
-        phi = 2 * np.pi * n / chords
+        phi = 2 * np.pi * (n + 0.5) / chords
         # (a rolled box's own up is (sin roll, cos roll) in (x, z): it is turned to point outward)
         out.append(box((middle * np.cos(phi), ring_y, middle * np.sin(phi)),
-                       (outer * np.tan(np.pi / chords), half + 1, (outer - inner) / 2), 90.0 - np.degrees(phi)))
+                       ((ring_r + half) * np.sin(np.pi / chords) + 1, half, (outer - inner) / 2), 90.0 - np.degrees(phi)))
     for n in range(4):
         a = n * np.pi / 2 + 0.4
         phi = np.arctan2(np.sin(a), -np.cos(a))                                   # (the model's x is her left)
-        r0, r1 = 0.75 * k, (2.4 - 0.22) * k + 6
-        out.append(box(((r0 + r1) / 2 * np.cos(phi), ring_y, (r0 + r1) / 2 * np.sin(phi)), (10, 10, (r1 - r0) / 2),
-                       90.0 - np.degrees(phi)))
-    # The mast with the sail on it (to 5.0 up) and its tip (to 5.4).
-    out.append(box((0, along(3.0), (0.7 + 5.0) / 2 * k), (40, 40, (5.0 - 0.7) / 2 * k)))
-    out.append(box((0, along(3.0), (5.0 + 5.4) / 2 * k), (10, 10, (5.4 - 5.0) / 2 * k)))
-    # The cradle under her (joined to the drum) and its two arms, which go out to her right and down.
-    out.append(box((0, (along(-0.55) + along(0.75)) / 2, -(1.62 + 0.8) / 2 * k),
-                   (0.5 * k, (along(0.75) - along(-0.55)) / 2, (1.62 - 0.8) / 2 * k)))
+        r0, r1 = 0.9 * k, 2.2 * k
+        out.append(box(((r0 + r1) / 2 * np.cos(phi), ring_y, (r0 + r1) / 2 * np.sin(phi)),
+                       (0.07 * k, 0.07 * k, (r1 - r0) / 2), 90.0 - np.degrees(phi)))
+    # The mast with the sail on it (to 4.9 up) and its tip (to 5.4).
+    out.append(box((0, along(3.0), (0.9 + 4.9) / 2 * k), (0.28 * k, 0.28 * k, (4.9 - 0.9) / 2 * k)))
+    out.append(box((0, along(3.0), (4.9 + 5.4) / 2 * k), (0.07 * k, 0.07 * k, (5.4 - 4.9) / 2 * k)))
+    # The cradle under her (its roof joined to the drum) round the tug bay, and its two arms, which go out to her
+    # right and down.
+    cx = (int(round(-0.5 * k)), int(round(0.5 * k)))
+    cy = (int(round(along(-0.55))), int(round(along(0.75))))
+    cz = (int(round(-1.62 * k)), int(round(-0.9 * k)))
+    bx, by, bz = bay_box()
+    out.append(slab(cx, cy, (cz[0], bz[0])))                                      # its floor
+    out.append(slab(cx, cy, (bz[1], cz[1])))                                      # its roof
+    out.append(slab((cx[0], bx[0]), cy, bz))                                      # the bay's back wall
+    out.append(slab((bx[0], cx[1]), (cy[0], by[0]), bz))                          # its after end
+    out.append(slab((bx[0], cx[1]), (by[1], cy[1]), bz))                          # its forward end
     for a in (-0.55, 0.75):
         p, q = np.array([0.45 * k, -1.53 * k]), np.array([1.5 * k, -1.9 * k])    # (x, z) of its ends
         # (a rolled box's own right is (cos roll, -sin roll) in (x, z): it is laid along the arm)
-        out.append(box(((p[0] + q[0]) / 2, along(a), (p[1] + q[1]) / 2), (np.hypot(*(q - p)) / 2 + 4, 8, 8),
+        out.append(box(((p[0] + q[0]) / 2, along(a), (p[1] + q[1]) / 2), (np.hypot(*(q - p)) / 2, 0.06 * k, 0.06 * k),
                        float(np.degrees(np.arctan2(p[1] - q[1], q[0] - p[0])))))
     return out
+
+
+DOCK = dock()

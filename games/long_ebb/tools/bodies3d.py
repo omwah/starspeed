@@ -87,7 +87,7 @@ SECONDS = {
                 "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
                 "turn_seconds": 0, "turned": B.ARK_VIEW["turned"],
                 # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark.py)
-                "body_mass": 400000, "hull": A.hull(), "dock": A.DOCK},
+                "body_mass": A.MASS, "hull": A.hull(), "dock": A.DOCK},
 }
 # How long a sun's one turn takes. A sun is lit from the ship ("eye"): bright in its middle, darker
 # to its limb.
