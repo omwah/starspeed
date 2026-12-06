@@ -113,6 +113,11 @@ Rigid bumps (see "Rigid bumps" below):
 | `hit_effects` | 1: the fight keeps a record of each blow that struck a body (a bolt, a missile, a ram, a beam, a ray: where, what it did, how hard) for the screen to show; see "What a blow shows" below and `rules/fight_effects.json`. The record is not part of the fight's hash. 0: none | 0 or 1 | 0 |
 | `hit_shake` | with `hit_effects`: the damage at which the shake a blow gives the flown ship is as strong as `shake_most` (a lesser blow shakes from `shake_least` up to it, in a straight line, for `shake_frames`). A blow the shields turn aside shakes nothing. 0: only a ram shakes | 0 to 32767 | 0 |
 | `hit_nudge` | with `hit_effects`: how much a blow that does harm pushes the ship, in thousandths of a speed unit for each point of damage, at its place of striking and along the blow (a beam that has no place pushes along the nose: from the front it pushes back). A blow that carries a momentum of its own (a shot with a `bolt_mass` or `missile_mass`) or is a ram pushes as it always did, with no nudge on top. 0: no push | 0 to 100000 | 0 |
+| `craft_thruster_sway` | the sideways push of the thrusters of the craft that is flown (the fighter), in fine units a frame (32 are a speed of 1), on top of the speed its throttle gives; needs `thrust_accel`, and works with the tug's own orders, `thruster_ramp` and `thruster_settle` (see "The flown craft's thrusters"). 0: no sway | 0 to 100000 | 0 |
+| `craft_thruster_heave` | the same along the craft's own up axis. 0: no heave | 0 to 100000 | 0 |
+| `craft_thruster_surge` | the same along the craft's nose, ahead or astern. 0: no surge | 0 to 100000 | 0 |
+| `craft_thruster_roll` | the angular acceleration of the craft's roll thrusters about its nose, in the units of `thruster_roll`. 0: no roll | 0 to 100000 | 0 |
+| `craft_thruster_top` | the most speed (speed units) the craft's thrusters raise their burst to along an axis. 0: `thruster_top`, or the craft's own top speed where that is 0 too | 0 to 32767 | 0 |
 | `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
@@ -433,6 +438,21 @@ engines are worked, `player_throttle` 0 or more, so a flown craft has none). Wit
 - Equal and opposite orders cancel; nothing is drawn or counted, and all of it is whole numbers. With the numbers
   at 0 (the default) a fight is as it was and its hash is the same; the easing levels and the fading burst are added to
   the hash only while they are not 0.
+
+### The flown craft's thrusters
+
+With `craft_thruster_sway`, `craft_thruster_heave`, `craft_thruster_surge` and `craft_thruster_roll` (any above 0, in a
+fight with `thrust_accel`) the keys that work the tug's thrusters work the thrusters of the craft that is flown (the
+fighter; the turret has none) while it is flown, by the same orders, `thruster_ramp` and `thruster_settle`. A craft is
+small and has no power cells to scale them, so each number is the whole push itself, in fine units a frame (32 are a
+speed of 1) along the craft's own right, up and nose axes, and `craft_thruster_roll` the torque about its nose in the units
+of `thruster_roll` (held to the spin cap). The push goes to a burst kept in the craft's drift, out of the reach of the thrust
+cancelling (which otherwise takes a craft's drift off at once); on the axes not pushed the burst loses `thruster_settle`
+thousandths of itself a frame (rounded up, so it ends at rest; with 0 it is gone at once). The burst along an axis never
+passes `craft_thruster_top` speed units (`thruster_top`, or the craft's top speed, when that is 0); the speed the throttle
+gives is its own, as before. The tug's orders are not heard while a craft is flown, and the craft's are not heard
+while the tug is. A craft being pushed out of its bay or flying itself home is not given them. The use the cockpit's dial reads
+(`thruster_use`) is the craft's while it is flown. The levels and the burst are added to the hash only while they are not 0.
 
 ## Throttle feel
 

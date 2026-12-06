@@ -120,7 +120,7 @@ and to stop it you turn it against its velocity and burn. Other ships fly as the
 
 The Long Ebb's tug has maneuvering thrusters (see [the fight's world](modding/experimental/fight-world.md#maneuvering-thrusters)),
 and its fights have these keys where the table below, which is the original games', has others. Everything not listed keeps its key.
-The thrusters work only on the tug (not on a craft that is flown): a held key pushes by the force the game's numbers give, and
+The thrusters work on the tug and, where the game's numbers give them (`craft_thruster_*`), on the craft that is flown (the fighter; not the kamikaze craft or the turret), each with its own force: a held key pushes by the force the game's numbers give, and
 equal and opposite keys cancel. R and F are surge thrusters, a short burst forward along the nose and astern (the main
 drive cannot go astern); they do not move the throttle, which keeps `=` and `-`. Roll is a spin about the nose, which the attitude hold takes
 off again; Shift with the turn keys still rolls as it did.
@@ -131,7 +131,7 @@ Only the picture changes: the ship, its sights and guns, the radar, the compass 
 view shows which window is in use. The view from a craft that is flown, and from the blaster turret, is as it was.
 
 The tug's console shows the use of the thrusters on a round dial: its needle rises with the held keys (all four axes
-at their whole force is full), eases back after them, and rests while a craft is flown.
+at their whole force is full), eases back after them; while the fighter is flown it reads the fighter's thrusters, and with any other craft it rests.
 
 | Action | The Long Ebb | Original games |
 |---|---|---|

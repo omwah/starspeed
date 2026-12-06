@@ -344,6 +344,10 @@ public:
     struct thruster_orders {
         std::int32_t sway = 0, heave = 0, roll = 0, surge = 0;
     } player_thrusters;
+    /// What the flown craft's thrusters are asked for this frame (as `player_thrusters`). Read
+    /// when the pack gives `craft_thruster_*` numbers and `viewpoint` is a craft (2 or above); an
+    /// input, not part of the fight's state.
+    thruster_orders craft_thrusters;
     /// What a thruster of `force` changes the player's velocity by in a frame (fine units): the
     /// force over the player's mass, made to fit the working power cells as the thrust is.
     std::int32_t thruster_accel_of(std::int32_t force) const;
@@ -589,6 +593,16 @@ private:
     /// How far the engines have spooled up (`throttle_spool`): the frames of more speed asked for.
     std::int32_t spool_level_ = 0;
     std::int32_t thruster_level_[4] = {};
+    /// The flown craft's thrusters: whether the craft at `index` is the one flown with thrusters
+    /// to work, the ease-in of each (sway, heave, surge, roll), the speed they have given it that
+    /// has not yet faded (fine units a frame, world axes; part of the craft's drift) and the body
+    /// it belongs to.
+    bool craft_thrusters_work(int index) const;
+    void advance_craft_levels();
+    void thrust_craft(body& craft);
+    std::int32_t craft_level_[4] = {};
+    vec craft_burst_;
+    int craft_burst_of_ = -1;
     void turn_scenery();
     void keep_out_of_scenery();
     void slide_off(body& o, const vec& n);

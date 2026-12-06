@@ -938,6 +938,99 @@ void wide_world::advance_thruster_levels(bool flown) {
     }
 }
 
+/// Whether the craft at `index` is the craft flown (a craft, not the turret) and the pack gives
+/// thrusters to it: the player's ship flies by thrust and one of the craft's numbers is above 0.
+bool wide_world::craft_thrusters_work(int index) const {
+    if (index < 2 || index != viewpoint || index >= count || numbers_.thrust_accel <= 0)
+        return false;
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    if (o.category != 3 || o.state() == 0 || o.eject > 0 || o.recall != 0)
+        return false;
+    return numbers_.craft_thruster_sway > 0 || numbers_.craft_thruster_heave > 0 ||
+           numbers_.craft_thruster_surge > 0 || numbers_.craft_thruster_roll > 0;
+}
+
+/// Each of the flown craft's thrusters eases toward its order as the tug's do, or goes to 0 (and
+/// the burst with it) when no craft with thrusters is flown.
+void wide_world::advance_craft_levels() {
+    const bool work = craft_thrusters_work(viewpoint);
+    if (!work || craft_burst_of_ != viewpoint) {
+        craft_burst_ = {};
+        craft_burst_of_ = work ? viewpoint : -1;
+    }
+    const i32 ramp = numbers_.thruster_ramp;
+    const std::int32_t orders[4] = {craft_thrusters.sway, craft_thrusters.heave,
+                                    craft_thrusters.surge, craft_thrusters.roll};
+    for (int i = 0; i < 4; ++i) {
+        const i32 order = std::clamp(orders[i], -1, 1);
+        if (ramp <= 0 || !work || order == 0)
+            craft_level_[i] = 0;
+        else {
+            if (craft_level_[i] * order < 0)
+                craft_level_[i] = 0;
+            craft_level_[i] = std::clamp(craft_level_[i] + order, -ramp, ramp);
+        }
+    }
+}
+
+/// The flown craft's thrusters at the end of a frame, on the speed they have given it (its burst,
+/// kept in its drift out of the reach of the thrust cancelling): each axis worked changes the
+/// burst by its push up to the top, the axes let go fade by `thruster_settle` (all at once with
+/// none), and the drift is given what the burst now is.
+void wide_world::thrust_craft(body& o) {
+    const i64 fps = to_fine_speed(1);
+    const i64 ramp = std::max(1, numbers_.thruster_ramp);
+    struct axis {
+        vec64 axis;
+        i64 push;
+    };
+    const std::int32_t orders[3] = {craft_thrusters.sway, craft_thrusters.heave,
+                                    craft_thrusters.surge};
+    const std::int32_t forces[3] = {numbers_.craft_thruster_sway, numbers_.craft_thruster_heave,
+                                    numbers_.craft_thruster_surge};
+    axis axes[3] = {{{o.facing[0], o.facing[3], o.facing[6]}, 0},
+                    {{o.facing[2], o.facing[5], o.facing[8]}, 0},
+                    {{o.facing[1], o.facing[4], o.facing[7]}, 0}};
+    for (int i = 0; i < 3; ++i) {
+        const i64 share =
+            numbers_.thruster_ramp <= 0 ? std::clamp(orders[i], -1, 1) : craft_level_[i];
+        axes[i].push = share * forces[i] / ramp;
+    }
+    vec64 burst = widen(craft_burst_);
+    for (const auto& t : axes)
+        if (t.push == 0) {
+            const i64 along =
+                mul30(burst.x, t.axis.x) + mul30(burst.y, t.axis.y) + mul30(burst.z, t.axis.z);
+            const i64 share = numbers_.thruster_settle;
+            const i64 less = share <= 0
+                                 ? abs64(along)
+                                 : std::min(abs64(along), (abs64(along) * share + 999) / 1000);
+            const i64 off = along > 0 ? less : -less;
+            burst = {burst.x - mul30(off, t.axis.x), burst.y - mul30(off, t.axis.y),
+                     burst.z - mul30(off, t.axis.z)};
+        }
+    for (const auto& t : axes)
+        if (t.push != 0) {
+            const i64 top = numbers_.craft_thruster_top > 0 ? numbers_.craft_thruster_top
+                            : numbers_.thruster_top > 0     ? numbers_.thruster_top
+                                                            : std::max(0, o.top_speed);
+            const i64 cap = top * fps;
+            const i64 along =
+                mul30(burst.x, t.axis.x) + mul30(burst.y, t.axis.y) + mul30(burst.z, t.axis.z);
+            const i64 next = t.push > 0 ? std::min(along + t.push, std::max(cap, along))
+                                        : std::max(along + t.push, std::min(-cap, along));
+            const i64 change = next - along;
+            burst = {burst.x + mul30(change, t.axis.x), burst.y + mul30(change, t.axis.y),
+                     burst.z + mul30(change, t.axis.z)};
+        }
+    if (length(burst) <= 2)
+        burst = {};
+    const vec now{narrow(burst.x), narrow(burst.y), narrow(burst.z)};
+    o.drift = {o.drift.x - craft_burst_.x + now.x, o.drift.y - craft_burst_.y + now.y,
+               o.drift.z - craft_burst_.z + now.z};
+    craft_burst_ = now;
+}
+
 /// Whether the player's ship flies by thrust: the pack gives it, and the ship is a ship that is
 /// there. Its velocity is then held whole in its drift for the frame (`move_all`), so that
 /// turning does not turn it, and is put back as a speed along the nose and a drift at the end.
@@ -949,6 +1042,26 @@ bool wide_world::thrust_flown() const {
 /// How much the maneuvering thrusters are used: the size of the four axes' shares of their whole
 /// force taken together, in thousandths of the whole on all four (one axis alone is 500).
 std::int32_t wide_world::thruster_use() const {
+    if (craft_thrusters_work(viewpoint)) {
+        // (The craft flown: its own forces, as the ramp has eased them in.)
+        const std::int32_t forces[4] = {numbers_.craft_thruster_sway, numbers_.craft_thruster_heave,
+                                        numbers_.craft_thruster_surge,
+                                        numbers_.craft_thruster_roll};
+        const std::int32_t orders[4] = {craft_thrusters.sway, craft_thrusters.heave,
+                                        craft_thrusters.surge, craft_thrusters.roll};
+        const i64 scale = std::max(1, numbers_.thruster_ramp);
+        std::uint64_t squares = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (forces[i] <= 0)
+                continue;
+            const i64 share = std::abs(static_cast<i64>(
+                numbers_.thruster_ramp <= 0 ? std::clamp(orders[i], -1, 1) : craft_level_[i]));
+            const auto part =
+                static_cast<std::uint64_t>(std::min<i64>(share, scale) * 1000 / scale);
+            squares += part * part;
+        }
+        return static_cast<std::int32_t>(isqrt64(squares) / 2);
+    }
     if (player_throttle < 0 || !thrust_flown())
         return 0;
     const std::int32_t forces[4] = {numbers_.thruster_sway, numbers_.thruster_heave,
@@ -1537,6 +1650,7 @@ void wide_world::move_all() {
     // turns then leave it alone); the end of the frame puts it back as a speed and a drift.
     const bool thrust_ship = thrust_flown();
     advance_thruster_levels(thrust_ship);
+    advance_craft_levels();
     if (thrust_ship) {
         auto& o = bodies[0];
         o.drift = velocity_of(o);
@@ -1599,6 +1713,19 @@ void wide_world::move_all() {
                              std::max(1, numbers_.thruster_ramp);
             o.spin.y = narrow(push > 0 ? std::min(now + push, std::max(cap, now))
                                        : std::max(now + push, std::min(-cap, now)));
+        }
+        // The flown craft's roll thrusters, the same way (no power cells to scale them).
+        if (craft_thrusters_work(i) && numbers_.craft_thruster_roll > 0 && !pushed) {
+            const i64 share = numbers_.thruster_ramp <= 0 ? std::clamp(craft_thrusters.roll, -1, 1)
+                                                          : craft_level_[3];
+            if (share != 0) {
+                const i64 torque = static_cast<i64>(numbers_.craft_thruster_roll) << 12;
+                const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
+                const i64 now = o.spin.y;
+                const i64 push = share * torque / std::max(1, numbers_.thruster_ramp);
+                o.spin.y = narrow(push > 0 ? std::min(now + push, std::max(cap, now))
+                                           : std::max(now + push, std::min(-cap, now)));
+            }
         }
         auto angle_of = [&](i64 units16, i32 spin_part) {
             return clamp_to(units16 * to_angle + spin_part, 0x7FFFFFFF);
@@ -1758,6 +1885,11 @@ void wide_world::move_all() {
             o.drift = {narrow(static_cast<i64>(o.drift.x) - fall.x),
                        narrow(static_cast<i64>(o.drift.y) - fall.y),
                        narrow(static_cast<i64>(o.drift.z) - fall.z)};
+        // (The speed the flown craft's thrusters gave is out of the cancelling's reach.)
+        const bool craft_pushed = craft_thrusters_work(i);
+        if (craft_pushed)
+            o.drift = {o.drift.x - craft_burst_.x, o.drift.y - craft_burst_.y,
+                       o.drift.z - craft_burst_.z};
         if (i == 0 && thrust_ship) {
             // (The engines' work, or the decay when they do none: the pack's thrust cancelling
             // belongs to the speed-set flight.)
@@ -1771,6 +1903,11 @@ void wide_world::move_all() {
                    std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
             shrink(o.drift, o.drift_frac, numbers_.drift_decay);
+        if (craft_pushed) {
+            o.drift = {o.drift.x + craft_burst_.x, o.drift.y + craft_burst_.y,
+                       o.drift.z + craft_burst_.z};
+            thrust_craft(o);
+        }
         if (through) {
             o.drift = {narrow(static_cast<i64>(o.drift.x) + fall.x),
                        narrow(static_cast<i64>(o.drift.y) + fall.y),
@@ -2987,6 +3124,11 @@ std::uint64_t wide_world::hash() const {
             add(h, 0x54484C56), add(h, level);
     if (spool_level_ != 0)
         add(h, 0x53504C4C), add(h, spool_level_);
+    for (const auto level : craft_level_)
+        if (level != 0)
+            add(h, 0x43544C56), add(h, level);
+    if (craft_burst_.x != 0 || craft_burst_.y != 0 || craft_burst_.z != 0)
+        add(h, 0x43425354), add(h, craft_burst_.x), add(h, craft_burst_.y), add(h, craft_burst_.z);
     if (burst_.x != 0 || burst_.y != 0 || burst_.z != 0)
         add(h, 0x42525354), add(h, burst_.x), add(h, burst_.y), add(h, burst_.z);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)

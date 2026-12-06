@@ -348,6 +348,24 @@ struct fight_world {
     /// carries a momentum of its own (`bolt_mass`, `missile_mass`). 0: no push.
     int hit_nudge = 0;
 
+    // Thrusters of the craft that is flown (off by default: `wide_world::craft_thrusters` is not
+    // read). They work in a fight whose player flies by thrust, on the craft the player has gone
+    // out in (the fighter), by the same orders, `thruster_ramp` and `thruster_settle` as the
+    // tug's. A craft has no power cells to scale them: each number is the whole push in fine
+    // units a frame (32 are a speed of 1), on top of the speed its throttle gives.
+    /// The sideways push of a flown craft's thrusters. 0: no sway.
+    int craft_thruster_sway = 0;
+    /// The push along the craft's own up axis. 0: no heave.
+    int craft_thruster_heave = 0;
+    /// The push along the craft's nose, ahead or astern. 0: no surge.
+    int craft_thruster_surge = 0;
+    /// The angular acceleration about the craft's nose, in the units of `thruster_roll`. 0: no
+    /// roll.
+    int craft_thruster_roll = 0;
+    /// The most speed (speed units) the thrusters of a craft raise its burst to along an axis.
+    /// 0: `thruster_top`, or the craft's own top speed where that is 0 too.
+    int craft_thruster_top = 0;
+
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
     /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is
     /// the 65th).

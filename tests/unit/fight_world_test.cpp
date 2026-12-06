@@ -296,6 +296,27 @@ TEST(fight_world_pack, the_hit_numbers_are_read_and_land_in_the_masks_second_wor
     EXPECT_EQ(data.fight_world.given, 0u);
 }
 
+TEST(fight_world_pack,
+     the_craft_thruster_numbers_are_read_bounded_and_land_in_the_masks_second_word) {
+    hooks::game_data data;
+    ASSERT_EQ(
+        read_says(data, R"({"world": "wide", "craft_thruster_sway": 36, "craft_thruster_heave": 30,
+                                 "craft_thruster_surge": 48, "craft_thruster_roll": 240,
+                                 "craft_thruster_top": 24})"),
+        "");
+    EXPECT_EQ(data.fight_world.craft_thruster_sway, 36);
+    EXPECT_EQ(data.fight_world.craft_thruster_heave, 30);
+    EXPECT_EQ(data.fight_world.craft_thruster_surge, 48);
+    EXPECT_EQ(data.fight_world.craft_thruster_roll, 240);
+    EXPECT_EQ(data.fight_world.craft_thruster_top, 24);
+    EXPECT_EQ(data.fight_world.given, 0u);
+    EXPECT_NE(data.fight_world.given_more, 0u);
+    hooks::game_data bad;
+    EXPECT_NE(read_says(bad, R"({"world": "wide", "craft_thruster_sway": 100001})"), "");
+    EXPECT_NE(read_says(bad, R"({"world": "wide", "craft_thruster_top": 32768})"), "");
+    EXPECT_NE(read_says(bad, R"({"world": "wide", "craft_thruster_roll": -1})"), "");
+}
+
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {
     hooks::game_data good;
     EXPECT_EQ(pack_read_says("starspeed_fight_world_ok", fixture("fight_world_ok.json"), good), "");
