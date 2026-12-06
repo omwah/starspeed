@@ -3096,6 +3096,77 @@ TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_
     check_harbours_pull(true);
 }
 
+TEST(long_ebb_cockpit, a_launched_maul_and_gnat_are_their_own_models_in_the_view_and_the_boxes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto window = cockpit_window();
+    // The kinds of craft by the item they spend, in the order of the pack's launch types.
+    const auto kinds = json_of("rules/fight_shape.json").at("launch_types");
+    const auto kind_of = [&](const std::string& item) {
+        for (std::size_t k = 0; k < kinds.size(); ++k)
+            if (kinds.at(k).value("item", "") == item)
+                return static_cast<int>(k);
+        return -1;
+    };
+    // A craft of the kind sits 1500 units ahead of the tug, still, with nothing else in the fight;
+    // `as` is the model it is then given in place of the pack's (-1: the pack's own).
+    const auto picture = [&](int kind, int as) {
+        cockpit_game game("starspeed_long_ebb_launch_model");
+        if (!game.begin())
+            return std::pair{content::image{}, -2};
+        auto* const screen = game.fight(2, 1, 4);
+        if (!screen)
+            return std::pair{content::image{}, -2};
+        auto& world = cockpit_game::world_of(*screen);
+        // (The fleet is sent far behind, not removed: a fight with no ship left is over, and takes
+        // back the craft that fly straight.)
+        for (int i = world.count - 1; i >= 2; --i)
+            if (world.bodies[static_cast<std::size_t>(i)].category == 5) {
+                put_body(world, i, 0, -200000, 0);
+                world.bodies[static_cast<std::size_t>(i)].speed = 0;
+            }
+        int model = -2;
+        if (kind >= 0) {
+            const int n = world.launch_missile(kind, -1);
+            if (n < 2)
+                return std::pair{content::image{}, -2};
+            auto& b = world.bodies[static_cast<std::size_t>(n)];
+            model = b.model;
+            if (as >= 0)
+                b.model = static_cast<std::uint16_t>(as);
+            b.eject = 0, b.release_left = 0, b.speed = b.top_speed = 20;
+            put_body(world, 0, 0, 0, 0);
+            turn_body(world, 0, 0, 0, 0);
+            world.bodies[0].speed = 0;
+            put_body(world, n, 0, 1500, 0);
+            turn_body(world, n, 0, 0, 0);
+        }
+        game.walk->run_ticks(12);
+        return std::pair{game.walk->picture(), model};
+    };
+    const auto none = picture(-1, -1).first;
+    ASSERT_FALSE(none.pixels.empty());
+    for (const auto& [item, number] : {std::pair{"maul", 14}, std::pair{"gnat", 15}}) {
+        SCOPED_TRACE(item);
+        const int kind = kind_of(item);
+        ASSERT_GE(kind, 0);
+        const auto [named, model] = picture(kind, -1);
+        const auto [generic, generic_model] = picture(kind, 2);
+        ASSERT_FALSE(named.pixels.empty());
+        ASSERT_FALSE(generic.pixels.empty());
+        shoot(named, std::string("launched_") + item + ".png");
+        shoot(generic, std::string("launched_") + item + "_generic.png");
+        EXPECT_EQ(model, number) << "the pack launches it as its own model";
+        EXPECT_GT(differing_pixels(named, none, window), 200) << "it is drawn";
+        // (The generic missile's mesh is the gnat's own, so the gnat is drawn as it was; the maul
+        // is a mesh of its own.)
+        if (number == 14)
+            EXPECT_GT(differing_pixels(named, generic, window), 100)
+                << "not as the one generic missile";
+        else
+            EXPECT_EQ(differing_pixels(named, generic, window), 0) << "the gnat is drawn as it was";
+    }
+}
+
 TEST(long_ebb_cockpit, a_launched_hail_buoy_is_seen_leaving_the_tug_in_the_view) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto window = cockpit_window();

@@ -34,7 +34,7 @@ with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
 # The player's side's models by the number the fight code gives a thing: 0 the craft that is flown and the pod, 1
 # the tug (seen from a craft it has launched), 2 a missile that does damage, 3 and 4 the bolts of the cannon and the lance,
 # 5 a spark that a glancing bolt becomes, 6 to 12 the frames of an explosion, 13 the hail buoy, 14 to 16 the three
-# craft that are launched (left for a game that has them drawn by kind), 17 the heavy bolt. Each is (name, model,
+# craft that are launched (the maul and the gnat are launched as 14 and 15, by `model` in rules/fight_shape.json; the hornet stays 0, which is the same mesh and boxes as 16), 17 the heavy bolt. Each is (name, model,
 # scale as a fraction of SCALE).
 PLAYER_SIDE = [
     ("hornet", "hornet", 1.0),
