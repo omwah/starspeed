@@ -495,6 +495,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.numbers = data().fight_numbers;
     a.shape = data().fight_shape;
     a.world_numbers = data().fight_world;
+    a.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
+    a.hit_effects_on = hit_effects_;
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())
         a.weapons = std::make_shared<const combat::weapon_stats>(a.shape.launch_types);

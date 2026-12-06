@@ -2,6 +2,7 @@
 #include "audio/cue_map.h"
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
+#include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_numbers.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_shape.h"
@@ -122,6 +123,9 @@ struct game_data {
     /// Which world the fights are flown in and the wide world's numbers (`rules/fight_world.json`;
     /// the original games' world without it).
     combat::fight_world fight_world;
+    /// What a blow shows where it strikes, and on the window (`rules/fight_effects.json`;
+    /// nothing without it).
+    combat::fight_effects fight_effects;
     combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
     /// Where the game may be saved (`rules/saving.json`); the originals' rule where it gives none.
     save_points saving;

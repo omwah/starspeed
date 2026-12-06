@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/fight_effects.json",
+  "description": "What a fight of the wide world shows where a blow strikes (a flash and sparks, in palette entries, for each weapon and what the blow did) and on the cockpit's window when the ship's own hull is struck. Experimental. Needs \"hit_effects\": 1 in rules/fight_world.json; a pack without the file shows nothing. Only a pack's own file counts (a mod cannot change it). The settings can turn the effects off (Settings, Display, Hit effects).",
+  "type": "object",
+  "properties": {
+    "dealt": {"description": "Blows the player's side does (the lance, missiles, the craft's rams and rays on the enemy).", "$ref": "#/$defs/by_weapon"},
+    "taken": {"description": "Blows done to the player's ship and its craft: a different look from `dealt`.", "$ref": "#/$defs/by_weapon"},
+    "viewport": {
+      "description": "Marks a damaging blow on the ship's hull leaves on the cockpit's window (seen from the cockpit only).",
+      "type": "object",
+      "required": ["damage_per_mark", "most_marks", "life_frames"],
+      "properties": {
+        "cabin_box": {"description": "The box of the ship's model (by its place in the model's list in content/hit_boxes.json) whose blows count in full. -1: none does.", "type": "integer", "minimum": -1, "maximum": 63, "default": -1},
+        "other_per_mille": {"description": "The share (per mille) of a blow's damage that counts when it struck any other box.", "type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+        "damage_per_mark": {"description": "The damage that makes one more mark (a blow of less than this makes one all the same).", "type": "integer", "minimum": 1, "maximum": 32767},
+        "most_marks": {"description": "How many marks the window holds at most.", "type": "integer", "minimum": 1, "maximum": 64},
+        "life_frames": {"description": "How long a mark stays in full.", "type": "integer", "minimum": 1, "maximum": 100000},
+        "fade_frames": {"description": "How long it then takes to go (0: it goes at once).", "type": "integer", "minimum": 0, "maximum": 100000, "default": 0},
+        "flash_colour": {"description": "Palette entry of the flash the window gives when it is struck.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+        "flash_frames": {"description": "How long the flash lasts for the heaviest blow, which is one of `damage_per_mark` times `most_marks` (0: no flash).", "type": "integer", "minimum": 0, "maximum": 600, "default": 0},
+        "scorch_colour": {"description": "Palette entry of the soot.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+        "crack_colour": {"description": "Palette entry of the cracks.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+        "picture": {"description": "Held for sprites a pack will make: a picture laid over the window by a mark in place of the drawn soot and cracks. Nothing draws it yet.", "type": "string"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "by_weapon": {
+      "type": "object",
+      "properties": {
+        "bolt": {"$ref": "#/$defs/by_result"},
+        "missile": {"$ref": "#/$defs/by_result"},
+        "ram": {"$ref": "#/$defs/by_result"},
+        "beam": {"$ref": "#/$defs/by_result"},
+        "ray": {"$ref": "#/$defs/by_result"}
+      },
+      "additionalProperties": false
+    },
+    "by_result": {
+      "type": "object",
+      "properties": {
+        "hull": {"description": "The blow did harm.", "$ref": "#/$defs/look"},
+        "shield": {"description": "The shields took it (or the body cannot be hurt).", "$ref": "#/$defs/look"},
+        "turned": {"description": "The armour turned it aside and it did nothing.", "$ref": "#/$defs/look"}
+      },
+      "additionalProperties": false
+    },
+    "look": {
+      "type": "object",
+      "required": ["colours", "life"],
+      "properties": {
+        "colours": {"description": "Palette entries from the brightest (the flash's core, the sparks as they leave) to the dimmest.", "type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 1, "maxItems": 8},
+        "life": {"description": "Frames the effect lasts.", "type": "integer", "minimum": 1, "maximum": 600},
+        "size": {"description": "The flash's radius at its start, in the fight's units (it shrinks over the life).", "type": "integer", "minimum": 0, "maximum": 4000, "default": 0},
+        "sparks": {"description": "Pieces thrown off.", "type": "integer", "minimum": 0, "maximum": 32, "default": 0},
+        "reach": {"description": "How far a spark flies in its life, in the fight's units.", "type": "integer", "minimum": 0, "maximum": 8000, "default": 0},
+        "picture": {"description": "Held for sprites a pack will make: a sheet of the pack's pictures to draw in place of the flash and sparks. Nothing draws it yet.", "type": "string"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

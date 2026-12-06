@@ -750,6 +750,79 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
     world = made;
 }
 
+/// Reads one effect (`rules/fight_effects.json`): a flash and the sparks it throws.
+combat::hit_look read_hit_look(const json& entry, const std::string& where) {
+    fields_of(entry, where.c_str(), {"colours", "life"}, {"size", "sparks", "reach", "picture"});
+    combat::hit_look look;
+    const auto& list = entry.at("colours");
+    if (!list.is_array() || list.empty() || list.size() > 8)
+        throw std::runtime_error(where +
+                                 ": \"colours\" must be a list of one to eight palette entries");
+    for (const auto& c : list)
+        look.colours.push_back(whole(c, "colours", 0, 255));
+    look.life = whole(entry.at("life"), "life", 1, 600);
+    if (entry.contains("size"))
+        look.size = whole(entry.at("size"), "size", 0, 4000);
+    if (entry.contains("sparks"))
+        look.sparks = whole(entry.at("sparks"), "sparks", 0, 32);
+    if (entry.contains("reach"))
+        look.reach = whole(entry.at("reach"), "reach", 0, 8000);
+    if (entry.contains("picture"))
+        look.picture = name_or_none(entry.at("picture"), "picture");
+    return look;
+}
+
+/// Sets what the wide fights show where a blow strikes and on the window
+/// (`rules/fight_effects.json`).
+void read_fight_effects(const json& entry, combat::fight_effects& effects) {
+    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport"});
+    static constexpr const char* weapons[] = {"bolt", "missile", "ram", "beam", "ray"};
+    static constexpr const char* results[] = {"hull", "shield", "turned"};
+    combat::fight_effects made;
+    for (const char* side : {"dealt", "taken"}) {
+        if (!entry.contains(side))
+            continue;
+        const auto& by_weapon = entry.at(side);
+        fields_of(by_weapon, side, {}, {"bolt", "missile", "ram", "beam", "ray"});
+        auto& table = std::string_view(side) == "dealt" ? made.dealt : made.taken;
+        for (std::size_t w = 0; w < 5; ++w) {
+            if (!by_weapon.contains(weapons[w]))
+                continue;
+            const auto& by_result = by_weapon.at(weapons[w]);
+            const std::string where = std::string(side) + "." + weapons[w];
+            fields_of(by_result, where.c_str(), {}, {"hull", "shield", "turned"});
+            for (std::size_t r = 0; r < 3; ++r)
+                if (by_result.contains(results[r]))
+                    table[w][r] = read_hit_look(by_result.at(results[r]), where + "." + results[r]);
+        }
+    }
+    if (entry.contains("viewport")) {
+        const auto& v = entry.at("viewport");
+        fields_of(v, "viewport", {"damage_per_mark", "most_marks", "life_frames"},
+                  {"cabin_box", "other_per_mille", "flash_colour", "flash_frames", "scorch_colour",
+                   "crack_colour", "fade_frames", "picture"});
+        auto& out = made.viewport;
+        out.damage_per_mark = whole(v.at("damage_per_mark"), "damage_per_mark", 1, 32767);
+        out.most_marks = whole(v.at("most_marks"), "most_marks", 1, 64);
+        out.life_frames = whole(v.at("life_frames"), "life_frames", 1, 100000);
+        const auto opt = [&](const char* key, int& into, int least, int most) {
+            if (v.contains(key))
+                into = whole(v.at(key), key, least, most);
+        };
+        opt("cabin_box", out.cabin_box, -1, 63);
+        opt("other_per_mille", out.other_per_mille, 0, 1000);
+        opt("flash_colour", out.flash_colour, 0, 255);
+        opt("flash_frames", out.flash_frames, 0, 600);
+        opt("scorch_colour", out.scorch_colour, 0, 255);
+        opt("crack_colour", out.crack_colour, 0, 255);
+        opt("fade_frames", out.fade_frames, 0, 100000);
+        if (v.contains("picture"))
+            out.picture = name_or_none(v.at("picture"), "picture");
+    }
+    made.given = true;
+    effects = made;
+}
+
 /// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
 void read_fight_shape(const json& entry, combat::fight_shape& shape) {
     fields_of(entry, "the file", {}, {"objects", "launch_types", "probe_item"});
@@ -1169,7 +1242,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
     if (file == numbers_file || file == fight_file || file == fight_shape_file ||
-        file == fight_world_file || file == ship_file)
+        file == fight_world_file || file == fight_effects_file || file == ship_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -1305,6 +1378,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             throw std::runtime_error("the file is too long to describe species");
         if (file == fight_shape_file && json_text.size() > 4096)
             throw std::runtime_error("the file is too long to be a shape");
+        if (file == fight_effects_file && json_text.size() > 32768)
+            throw std::runtime_error("the file is too long to be a list of effects");
         if (file == fight_world_file && json_text.size() > 4096)
             throw std::runtime_error("the file is too long to be a list of numbers");
         if (file == ship_file && json_text.size() > 65536)
@@ -1391,6 +1466,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             read_fight_shape(parsed, changed.fight_shape);
         } else if (file == fight_world_file) {
             read_fight_world(parsed, changed.fight_world);
+        } else if (file == fight_effects_file) {
+            read_fight_effects(parsed, changed.fight_effects);
         } else if (file == ship_file) {
             read_ship_shape(parsed, *changed.items, changed.ship, changed.ship_layout);
         } else if (file == fight_file) {

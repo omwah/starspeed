@@ -310,6 +310,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              -1},
         };
+        // (Only a game that shows what a blow does has the switch for it.)
+        if (data().fight_effects.given)
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Hit effects: " + on_off(s.video.hit_effects);
+                 },
+                 [](settings::settings& s, int) { s.video.hit_effects = !s.video.hit_effects; }});
         // (Only a game whose cockpit lets the player choose it has the field of view.)
         if (cockpit_layout_in_use().field_of_view_setting)
             lines.push_back(

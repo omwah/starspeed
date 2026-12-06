@@ -70,6 +70,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "hit_effects", s.video.hit_effects)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
     if (!(r = read(t, "controls", "airplane", s.controls.airplane)))
@@ -173,6 +175,9 @@ std::string to_toml(const settings& s) {
     // (Likewise the field of view, which only a game that lets it be chosen has.)
     if (s.video.field_of_view != 0)
         video.insert("field_of_view", s.video.field_of_view);
+    // (Likewise the hit effects, which are on unless the player turned them off.)
+    if (!s.video.hit_effects)
+        video.insert("hit_effects", s.video.hit_effects);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

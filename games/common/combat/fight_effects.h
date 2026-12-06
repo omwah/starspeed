@@ -1,0 +1,64 @@
+#pragma once
+/// What a fight of the wide world shows where a blow strikes: a flash and sparks at the place
+/// (for each weapon and what the blow did), and marks on the cockpit's window when the ship's own
+/// hull is struck. A game gives them in `rules/fight_effects.json`; a game that gives none shows
+/// nothing, as it always did. The colours are entries of the picture's palette, so a pack needs no
+/// new art; a look may also name a `picture` (a place held for sprites a pack will make), which
+/// nothing draws yet. Every number is a whole number.
+#include <array>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::combat {
+
+/// One effect: a flash at the place of a strike and the sparks it throws off.
+struct hit_look {
+    /// Palette entries, from the brightest (the flash's core, and the sparks as they leave) to the
+    /// dimmest (the flash's edge and the sparks as they die).
+    std::vector<int> colours;
+    int size = 0;   ///< the flash's radius at its start, in the fight's units
+    int life = 0;   ///< frames the effect lasts; 0: this effect is none
+    int sparks = 0; ///< pieces thrown off
+    int reach = 0;  ///< how far a spark flies in its life, in the fight's units
+    /// A sprite sheet of the pack's pictures that stands in for the drawn shapes where a pack has
+    /// one (held for later; nothing draws it today).
+    std::string picture;
+    bool shown() const { return life > 0 && !colours.empty(); }
+};
+
+/// The marks a blow on the ship's hull leaves on the cockpit's window.
+struct viewport_look {
+    /// The box of the ship's model whose blows count in full (the cabin's); -1: none does.
+    int cabin_box = -1;
+    /// The share (per mille) of a blow's damage that counts when it struck another box.
+    int other_per_mille = 0;
+    int flash_colour = 0;    ///< the window's flash
+    int flash_frames = 0;    ///< how long the flash lasts for the heaviest blow (0: no flash)
+    int scorch_colour = 0;   ///< the soot
+    int crack_colour = 0;    ///< the cracks
+    int damage_per_mark = 0; ///< damage that makes one more mark (0: the window takes no marks)
+    int most_marks = 0;      ///< the marks the window holds at most
+    int life_frames = 0;     ///< how long a mark stays in full
+    int fade_frames = 0;     ///< how long it then takes to go
+    /// A picture laid over the window by a mark, in place of the drawn scorch and cracks (held).
+    std::string picture;
+    bool shown() const { return damage_per_mark > 0 && most_marks > 0 && life_frames > 0; }
+};
+
+struct fight_effects {
+    static constexpr int weapons = 5; ///< bolt, missile, ram, beam, ray
+    static constexpr int results = 3; ///< hull, shield, turned
+    using table = std::array<std::array<hit_look, results>, weapons>;
+    table dealt; ///< blows the player's side does (its lance, missiles, craft; on the enemy)
+    table taken; ///< blows done to the player's ship and its craft
+    viewport_look viewport;
+    bool given = false; ///< the pack gave the file
+
+    const hit_look& look(int weapon, int result, bool ours) const {
+        return (ours ? taken
+                     : dealt)[static_cast<std::size_t>(weapon)][static_cast<std::size_t>(result)];
+    }
+    friend bool operator==(const fight_effects&, const fight_effects&) = default;
+};
+
+} // namespace starspeed::games::combat

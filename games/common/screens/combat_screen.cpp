@@ -100,6 +100,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
+    blow_view_.set_effects(assets_.effects);
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -813,6 +814,10 @@ void combat_screen::frame() {
         blows_shake && sim_->viewpoint() == 0 &&
         std::any_of(sim_->events().begin(), sim_->events().end(),
                     [](const auto& e) { return e.what == combat::event::kind::rammed; });
+    // (With `hit_shake` the blows that struck shake the picture by their damage, in
+    // `show_strikes`; the hit event then adds no shake of its own.)
+    const bool strikes_shake = blows_shake && assets_.world_numbers.hit_shake > 0 &&
+                               assets_.world_numbers.hit_effects != 0;
     std::size_t blows_seen = 0;
     const auto events = sim_->events();
     for (std::size_t at = 0; at < events.size(); ++at) {
@@ -894,9 +899,10 @@ void combat_screen::frame() {
             if (sim_->viewpoint() < 2) {
                 const bool of_ram =
                     at + 1 < events.size() && events[at + 1].what == combat::event::kind::rammed;
-                if (!ram_this_frame)
-                    blink_.shake(shake_ticks);
-                else if (!of_ram)
+                if (!ram_this_frame) {
+                    if (!strikes_shake)
+                        blink_.shake(shake_ticks);
+                } else if (!of_ram && !strikes_shake)
                     start_shake(assets_.world_numbers.shake_least, 1, 1);
                 cues_.push_back(cues::hit);
             }
@@ -954,8 +960,10 @@ void combat_screen::frame() {
             break;
         }
     }
+    show_strikes();
     sim_->clear_events();
     sim_->clear_impacts();
+    sim_->clear_strikes();
     settle_win();
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
@@ -2494,6 +2502,10 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+    // What the blows did, over the ships (and over their meshes).
+    if (flying && !leaving)
+        draw_hit_effects(r, sim_->viewpoint(),
+                         {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal});
     if (!turret && !leaving && system_name_clock_ > 0 && ship_->last_hit() >= 0 &&
         ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
         draw_system_name(
@@ -2610,6 +2622,59 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
     const auto x = shake_x_pattern[static_cast<std::size_t>(s.step) % shake_x_pattern.size()];
     const auto y = shake_y_pattern[static_cast<std::size_t>(s.step) % shake_y_pattern.size()];
     return {s.sign_x * size * x / 4, s.sign_y * size * y / 4};
+}
+
+bool combat_screen::hit_effects_shown() const {
+    return sim_->wide() && assets_.world_numbers.hit_effects != 0 && blow_view_.has_effects() &&
+           (!assets_.hit_effects_on || *assets_.hit_effects_on);
+}
+
+void combat_screen::show_strikes() {
+    const auto* const wide = sim_->wide();
+    if (!wide)
+        return;
+    const auto& n = assets_.world_numbers;
+    const auto& world = wide->world_ref();
+    const bool shows = hit_effects_shown();
+    if (!shows)
+        blow_view_.clear();
+    else {
+        blow_view_.step();
+        // (What was struck carries its marks along while they last.)
+        for (auto& it : blow_view_.items()) {
+            const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
+            if (b.state() != 0)
+                it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
+        }
+    }
+    for (const auto& blow : sim_->strikes()) {
+        const auto& victim = world.bodies[static_cast<std::size_t>(blow.victim)];
+        if (shows) {
+            blow_view_.add(blow, {victim.at.x, victim.at.y, victim.at.z});
+            if (sim_->viewpoint() == 0)
+                blow_view_.mark_window(blow);
+        }
+        // A blow that did harm to what is flown shakes the picture by its damage (a ram has its
+        // own shake from the bump).
+        if (n.hit_shake > 0 && n.hit_effects != 0 && n.shake_frames > 0 &&
+            blow.victim == sim_->viewpoint() && blow.what == combat::strike::result::hull &&
+            blow.how != combat::strike::weapon::ram && blow.damage > 0)
+            start_shake(n.shake_least + (n.shake_most - n.shake_least) *
+                                            std::min(blow.damage, n.hit_shake) / n.hit_shake,
+                        blow.direction[0] > 0 ? -1 : 1, blow.direction[2] > 0 ? 1 : -1);
+    }
+}
+
+void combat_screen::draw_hit_effects(render::renderer& r, int eye,
+                                     const space3d::view_window& window) {
+    if (!hit_effects_shown() || !sim_->wide())
+        return;
+    const auto& wide = *sim_->wide();
+    const auto at = wide.world_ref().eye_at(eye);
+    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.projection(eye), window);
+    // The window's own marks are on the ship's window only.
+    if (eye == 0)
+        blow_view_.draw_window(r, window);
 }
 
 void combat_screen::take_impact(int bits, const combat::impact* blow) {
@@ -2751,6 +2816,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+    // What the blows did, over the ships, and the marks on the window over that.
+    if (passing_ == 0 && !driving())
+        draw_hit_effects(r, 0, scene_window());
     // The sight.
     // (While the bay's doors open and the refit line is up the sight and the radar are not yet
     // drawn, nor are they while the spindrive runs.)

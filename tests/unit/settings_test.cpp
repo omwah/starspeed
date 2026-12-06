@@ -253,3 +253,28 @@ TEST(settings_file, a_field_of_view_is_written_into_the_file_when_it_changes) {
     EXPECT_EQ(back->video.field_of_view, 65);
     EXPECT_EQ(back->video.scale, 4);
 }
+
+TEST(settings, hit_effects_are_on_unless_turned_off_and_written_only_when_off) {
+    EXPECT_TRUE(parse_settings("")->video.hit_effects);
+    EXPECT_FALSE(parse_settings("[video]\nhit_effects = false")->video.hit_effects);
+    settings s;
+    EXPECT_EQ(to_toml(s).find("hit_effects"), std::string::npos);
+    s.video.hit_effects = false;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_FALSE(back->video.hit_effects);
+}
+
+TEST(settings_file, turning_the_hit_effects_off_is_written_into_the_file_and_back_on_again) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto off = *before;
+    off.video.hit_effects = false;
+    const auto made = edit_settings(text, *before, off);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(parse_settings(*made)->video.hit_effects);
+    const auto again = edit_settings(*made, off, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_TRUE(parse_settings(*again)->video.hit_effects);
+}

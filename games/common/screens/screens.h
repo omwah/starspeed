@@ -8,6 +8,7 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/combat/dos_fight.h"
 #include "games/common/combat/enemy_species.h"
+#include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_outcome.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/combat/fight_world.h"
@@ -29,6 +30,7 @@
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/file_keys.h"
+#include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
@@ -938,6 +940,11 @@ public:
         /// The field of view the player has chosen, in degrees across the window (0 or null: the
         /// layout's own); read only where the layout lets it be chosen.
         std::shared_ptr<int> field_of_view;
+        /// What a blow shows where it strikes and on the window (null or not given: nothing),
+        /// and whether the player has it switched on (null: on). A fight of the wide world needs
+        /// the numbers' `hit_effects` for any of it.
+        std::shared_ptr<const combat::fight_effects> effects;
+        std::shared_ptr<bool> hit_effects_on;
         std::string detail_text;
         /// What the attitude hold key says when it switches the hold on and off (empty: "Attitude
         /// hold on" and "Attitude hold off").
@@ -1232,6 +1239,15 @@ private:
     };
     impact_shake impact_shake_;
     int scrape_gap_ = 0; ///< frames until a scrape may sound again
+    /// What the blows of the frame show (wide fights with `hit_effects` and a pack's
+    /// `rules/fight_effects.json`) and the shake they give.
+    hit_effects blow_view_;
+    /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
+    /// player has not switched them off in the settings.
+    bool hit_effects_shown() const;
+    /// Takes the frame's blows from the fight: ages and shows them, marks the window, shakes.
+    void show_strikes();
+    void draw_hit_effects(render::renderer& r, int eye, const space3d::view_window& window);
     void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit);
     void refresh_lights();
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the

@@ -185,6 +185,7 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("video", "detail", wide(before.video.detail), wide(after.video.detail));
     compare("video", "field_of_view", wide(before.video.field_of_view),
             wide(after.video.field_of_view));
+    compare("video", "hit_effects", before.video.hit_effects, after.video.hit_effects);
     compare("audio", "volume", before.audio.volume, after.audio.volume);
     compare("audio", "music", before.audio.music, after.audio.music);
     compare("audio", "effects", before.audio.effects, after.audio.effects);

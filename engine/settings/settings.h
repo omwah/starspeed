@@ -25,6 +25,8 @@ namespace starspeed::settings {
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
 ///                            # have a fixed view)
+///     hit_effects = true     # the flashes, sparks and marks on the window where a blow strikes,
+///                            # in a game that has them (written only when false)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -58,6 +60,7 @@ struct settings {
         bool fullscreen = false;
         int detail = 3;
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
+        bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)
     } video;
     struct {
         double volume = 0.8;
