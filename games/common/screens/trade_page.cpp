@@ -538,6 +538,20 @@ int original_trade_screen::button_at(int x, int y) const {
                                   static_cast<std::size_t>(buttons_shown()), x, y);
 }
 
+std::string original_trade_screen::why_refused(trade::category kind) const {
+    const auto& says = page_->data().refusals;
+    if (!says)
+        return {};
+    const int offered = session_.offered_value(kind), requested = session_.requested_value(kind);
+    if (offered == 0 && requested == 0)
+        return says->nothing;
+    if (requested == 0)
+        return says->nothing_asked;
+    if (offered == 0) // (nothing to offer when the ship holds nothing they buy)
+        return trade_page::left_items(session_).empty() ? says->no_use : says->nothing_offered;
+    return offered < requested ? says->not_enough : says->too_much;
+}
+
 ui::screen_action original_trade_screen::press(int button) {
     const auto kind = resources_ ? trade::category::resources : trade::category::components;
     if (viewing_) {
@@ -555,6 +569,7 @@ ui::screen_action original_trade_screen::press(int button) {
     const auto done = actions();
     if (button < 0 || static_cast<std::size_t>(button) >= done.size())
         return ui::screen_action::none();
+    said_.clear();
     switch (done[static_cast<std::size_t>(button)]) {
     case trade_page::button_action::deal: {
         const auto d = session_.accept(kind);
@@ -564,6 +579,8 @@ ui::screen_action original_trade_screen::press(int button) {
             left_offset_ = right_offset_ = 0;
             if (on_deal_)
                 on_deal_(d);
+        } else {
+            said_ = why_refused(kind);
         }
         break;
     }
@@ -634,6 +651,9 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                      : row_at(layout.right_slots, px, py);
     if (moved)
         keyed_ = mark_by_keys_ = false;
+    if (moved || ctx.input.pressed("ui.up") || ctx.input.pressed("ui.down") ||
+        ctx.input.pressed("ui.left") || ctx.input.pressed("ui.right"))
+        said_.clear();
     // The button the pointer reaches stays marked until it reaches another, a scroll arrow or an entry of a list;
     // the entry last reached is marked again when no button is.
     if (!keyed_ && moved) {
@@ -754,6 +774,9 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                 return;
             }
             const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
+            said_ = result == trade::status::not_traded && !asking && page_->data().refusals
+                        ? page_->data().refusals->no_use
+                        : std::string{};
             ctx.play(result == trade::status::ok ? cues::confirm : cues::refused);
         };
         if (!keyed_ && hover_left_ >= 0)
@@ -797,6 +820,8 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     }
     if (shown_item >= 0 && static_cast<std::size_t>(shown_item) < page_->data().item_names.size())
         st.caption = page_->data().item_names[static_cast<std::size_t>(shown_item)];
+    if (!said_.empty())
+        st.caption = said_;
     if (viewing_) // (no entry of the lists is marked under the values view)
         st.hovered_left = st.hovered_right = -1;
     if (viewing_ && *viewing_ < shown_.size())

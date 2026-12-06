@@ -2,6 +2,7 @@
 // species and prices of its files, the rules of its script and module that replace the original
 // games', the trade page and the engine room opened with the new ship, and what the game still
 // inherits.
+#include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
@@ -444,6 +445,18 @@ std::pair<int, int> middle_of(const nlohmann::json& box) {
             (box[1].get<int>() + box[3].get<int>()) / 2};
 }
 
+/// Writes the picture as `name`.png into the folder EBB_SHOTS names, if it names one.
+void keep(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
 /// A press of the left button at a place of the 1920 by 1080 picture (one pixel to a unit).
 void click(games::headless_run& walk, std::pair<int, int> at) {
     walk.feed({input::input_event::kind::pointer, {}, false, at.first, at.second});
@@ -507,6 +520,93 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
     EXPECT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(5));
     EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(2));
+}
+
+TEST(long_ebb_rules, a_refused_deal_at_the_sesh_says_why_and_spends_nothing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_refusals");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    const auto item = [&](const char* id) { return data.items->find(id); };
+    auto view = game.view();
+    view.cargo().add(item("spin_coil"), 4);
+    view.cargo().add(item("star_compass"), 2);
+    auto* const page = open_trade(game, 4);
+    ASSERT_NE(page, nullptr);
+    game.walk->run_ticks(2);
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    const auto words = layout.at("words").at("refusals");
+    auto& session = const_cast<games::trade::session&>(page->session());
+    const auto deal = [&] {
+        click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
+    };
+    const auto coils = game.run.game->hold_count_of("spin_coil");
+    const auto clocks = game.run.game->hold_count_of("star_compass");
+    const auto gnats = game.run.game->hold_count_of("gnat");
+    const auto spent = [&] {
+        return game.run.game->hold_count_of("spin_coil") != coils ||
+               game.run.game->hold_count_of("star_compass") != clocks ||
+               game.run.game->hold_count_of("gnat") != gnats;
+    };
+    EXPECT_EQ(page->said(), "") << "nothing is said before a deal is tried";
+    // Nothing on the table.
+    deal();
+    EXPECT_EQ(page->said(), words.at("nothing").get<std::string>());
+    // Something asked, nothing offered.
+    ASSERT_EQ(session.request(item("gnat")), games::trade::status::ok);
+    deal();
+    EXPECT_EQ(page->said(), words.at("nothing_offered").get<std::string>());
+    // Something offered, nothing asked.
+    session.cancel(games::trade::category::components);
+    ASSERT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
+    deal();
+    EXPECT_EQ(page->said(), words.at("nothing_asked").get<std::string>());
+    // Two Ebb clocks (four) for a lance emitter (nine): not enough.
+    ASSERT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
+    ASSERT_EQ(session.request(item("lance_emitter")), games::trade::status::ok);
+    deal();
+    EXPECT_EQ(page->said(), words.at("not_enough").get<std::string>());
+    // Two spin coils (twelve) for a gnat (two): more than the Shoal gives away.
+    session.cancel(games::trade::category::components);
+    ASSERT_EQ(session.offer(item("spin_coil")), games::trade::status::ok);
+    ASSERT_EQ(session.offer(item("spin_coil")), games::trade::status::ok);
+    ASSERT_EQ(session.request(item("gnat")), games::trade::status::ok);
+    deal();
+    EXPECT_EQ(page->said(), words.at("too_much").get<std::string>());
+    keep(game.walk->picture(), "trade_refused_sesh");
+    EXPECT_FALSE(spent()) << "a refused deal takes nothing";
+    EXPECT_EQ(session.offered(games::trade::category::components).size(), 2u)
+        << "and leaves the table as it was";
+    // A fair deal says nothing, and settles.
+    session.cancel(games::trade::category::components);
+    ASSERT_EQ(session.offer(item("spin_coil")), games::trade::status::ok);
+    ASSERT_EQ(session.request(item("gnat")), games::trade::status::ok);
+    ASSERT_EQ(session.request(item("gnat")), games::trade::status::ok);
+    deal();
+    EXPECT_EQ(page->said(), "");
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), coils.value() - 1);
+}
+
+TEST(long_ebb_rules, the_sesh_have_no_use_for_a_hold_with_nothing_they_buy) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_no_use");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    auto view = game.view();
+    for (const char* id : {"spin_coil", "thrust_bell", "lance_lens", "fore_screen", "aft_screen",
+                           "cell_stack", "star_compass", "range_eye", "hornet", "scoop_pod",
+                           "plating", "berth_chit", "tide_chart", "ballast_ice"}) {
+        const auto held = game.run.game->hold_count_of(id).value_or(0);
+        view.cargo().add(data.items->find(id), -static_cast<int>(held));
+    }
+    auto* const page = open_trade(game, 4);
+    ASSERT_NE(page, nullptr);
+    game.walk->run_ticks(2);
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    auto& session = const_cast<games::trade::session&>(page->session());
+    ASSERT_EQ(session.request(data.items->find("gnat")), games::trade::status::ok);
+    click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
+    EXPECT_EQ(page->said(), layout.at("words").at("refusals").at("no_use").get<std::string>());
 }
 
 TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_through_an_offer) {

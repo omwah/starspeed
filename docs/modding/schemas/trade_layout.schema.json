@@ -170,6 +170,19 @@
         "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad, to at most 32 places).", "$ref": "#/$defs/words"},
         "price": {"description": "A row of the species' list: %d the price.", "$ref": "#/$defs/words"},
         "resource_count": {"$ref": "#/$defs/words"},
+        "refusals": {
+          "description": "Optional. What the page says in place of the caption when a deal is refused, until the pointer or the keys move. Without it a refused deal says nothing.",
+          "type": "object", "additionalProperties": false,
+          "required": ["nothing", "nothing_asked", "nothing_offered", "not_enough", "too_much", "no_use"],
+          "properties": {
+            "nothing": {"description": "Nothing is on the table.", "$ref": "#/$defs/words"},
+            "nothing_asked": {"description": "Something is offered and nothing asked.", "$ref": "#/$defs/words"},
+            "nothing_offered": {"description": "Something is asked and nothing offered.", "$ref": "#/$defs/words"},
+            "not_enough": {"description": "The offer is worth less than what is asked.", "$ref": "#/$defs/words"},
+            "too_much": {"description": "The offer is worth more than the game's rule allows.", "$ref": "#/$defs/words"},
+            "no_use": {"description": "The people buy nothing the ship holds.", "$ref": "#/$defs/words"}
+          }
+        },
         "items": {"description": "The items' names, for the caption: one for each item of the game's list (23 in the original games).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}}
       }
     }

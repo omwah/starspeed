@@ -168,6 +168,15 @@ def trade():
             "price": "asks %2d",
             "resource_count": "%2d held  %2d",
             "items": [i["name"] for i in ITEMS],
+            # What the page says when a deal is refused, in the place of the item's name.
+            "refusals": {
+                "nothing": "The table is bare.",
+                "nothing_asked": "Name what you want.",
+                "nothing_offered": "Put something on the table.",
+                "not_enough": "That is not enough.",
+                "too_much": "Nobody gives that much away. Ask for more.",
+                "no_use": "They have no use for what you hold.",
+            },
         },
     }
     return record

@@ -1095,6 +1095,14 @@
    "Keel weld",
    "Wake line",
    "Ballast ice"
-  ]
+  ],
+  "refusals": {
+   "nothing": "The table is bare.",
+   "nothing_asked": "Name what you want.",
+   "nothing_offered": "Put something on the table.",
+   "not_enough": "That is not enough.",
+   "too_much": "Nobody gives that much away. Ask for more.",
+   "no_use": "They have no use for what you hold."
+  }
  }
 }

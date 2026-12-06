@@ -410,6 +410,32 @@ TEST(trade_page_record, reads_back_what_a_pack_writes) {
     EXPECT_EQ(read->item_names.size(), 23u);
 }
 
+TEST(trade_page_record, a_page_may_say_why_a_deal_is_refused_and_otherwise_says_nothing) {
+    const auto good = record_json(test_assets(test_layout()));
+    const auto plain = games::screens::read_trade_page_record(good.dump(), "layouts/trade.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->refusals) << "a page with no refusals says nothing of one";
+    auto with = good;
+    with["words"]["refusals"] = {{"nothing", "A"},         {"nothing_asked", "B"},
+                                 {"nothing_offered", "C"}, {"not_enough", "D"},
+                                 {"too_much", "E"},        {"no_use", "F"}};
+    const auto read = games::screens::read_trade_page_record(with.dump(), "layouts/trade.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->refusals);
+    EXPECT_EQ(read->refusals->not_enough, "D");
+    EXPECT_EQ(read->refusals->too_much, "E");
+    EXPECT_EQ(read->refusals->no_use, "F");
+    auto missing = with;
+    missing["words"]["refusals"].erase("too_much");
+    const auto bad = games::screens::read_trade_page_record(missing.dump(), "layouts/trade.json");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("words.refusals: 'too_much' is missing"), std::string::npos)
+        << bad.error().message;
+    auto odd = with;
+    odd["words"]["refusals"]["rude"] = "x";
+    EXPECT_FALSE(games::screens::read_trade_page_record(odd.dump(), "layouts/trade.json"));
+}
+
 TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_place) {
     const auto good = record_json(test_assets(test_layout()));
     const auto refused = [&](const std::function<void(json&)>& change, const std::string& said) {

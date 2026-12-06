@@ -102,6 +102,16 @@ public:
         std::vector<std::string> resource_labels; ///< the resources page's four buttons
         std::string title, resource_title, count_format, price_format, resource_count_format;
         std::vector<std::string> item_names; ///< what is said of each item below the table
+        /// What the page says under the value bar when a deal is refused (none: it says nothing).
+        struct refusal_words {
+            std::string nothing;         ///< nothing is on the table
+            std::string nothing_asked;   ///< something is offered, nothing asked
+            std::string nothing_offered; ///< something is asked, nothing offered
+            std::string not_enough;      ///< the offer is worth less than what is asked
+            std::string too_much;        ///< the offer is worth more than the game's rule allows
+            std::string no_use;          ///< the people buy nothing the ship holds
+        };
+        std::optional<refusal_words> refusals;
     };
     /// What a species pays and asks for, for the values view.
     struct values_view {
@@ -174,6 +184,9 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
     const trade::session& session() const { return session_; }
+    /// What the page says of a refused deal, in place of the name of the item marked (until
+    /// something else is done); empty when it says nothing.
+    const std::string& said() const { return said_; }
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// Whether both tables are one deal (see `trade::session::set_one_table`).
@@ -189,6 +202,8 @@ private:
     int button_at(int x, int y) const;
     int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
     ui::screen_action press(int button);
+    /// Why the deal for `kind` is refused, in the page's words (empty: it has none).
+    std::string why_refused(trade::category kind) const;
     int buttons_shown() const; ///< how many buttons the page has up
     /// What each button the page has up does (the page's, not the values view's).
     std::vector<trade_page::button_action> actions() const;
@@ -207,6 +222,7 @@ private:
     std::function<std::unique_ptr<ui::screen>()> engine_;
     bool engine_open_ = false;
     int row_ = 0;
+    std::string said_;                     ///< the refusal being told
     std::optional<std::size_t> viewing_;   ///< the values view is up: which of `shown_` it shows
     std::vector<known_species> shown_;
     bool values_of_resources_ = false;

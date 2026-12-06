@@ -436,10 +436,12 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
             ? r.object(w, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
                         "value_trade", "value_resources", "value_other", "value_valued",
-                        "value_offered", "count", "price", "resource_count", "items"})
+                        "value_offered", "count", "price", "resource_count", "items"},
+                       {"refusals"})
             : r.object(w, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "count", "price",
-                        "resource_count", "items"});
+                        "resource_count", "items"},
+                       {"refusals"});
     if (!good)
         return;
     a.title = r.words(w.at("title"), "words.title");
@@ -459,6 +461,23 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     a.price_format = r.format(w.at("price"), "words.price");
     a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
     a.item_names = r.word_list(w.at("items"), "words.items", r.items);
+    if (w.contains("refusals")) {
+        const auto& in_refusals = w.at("refusals");
+        if (!r.object(in_refusals, "words.refusals",
+                      {"nothing", "nothing_asked", "nothing_offered", "not_enough", "too_much",
+                       "no_use"}))
+            return;
+        trade_page::assets::refusal_words says;
+        says.nothing = r.words(in_refusals.at("nothing"), "words.refusals.nothing");
+        says.nothing_asked =
+            r.words(in_refusals.at("nothing_asked"), "words.refusals.nothing_asked");
+        says.nothing_offered =
+            r.words(in_refusals.at("nothing_offered"), "words.refusals.nothing_offered");
+        says.not_enough = r.words(in_refusals.at("not_enough"), "words.refusals.not_enough");
+        says.too_much = r.words(in_refusals.at("too_much"), "words.refusals.too_much");
+        says.no_use = r.words(in_refusals.at("no_use"), "words.refusals.no_use");
+        a.refusals = std::move(says);
+    }
 }
 
 } // namespace

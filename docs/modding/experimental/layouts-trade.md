@@ -38,7 +38,9 @@ words from its corner (`list_text`), the table's places (`offer`, `request`) and
 (`table_line`), the `buttons` (the page's six, or five without the values view, then the left list's up and down arrows and the right list's), the
 moves of the mark between the buttons by the arrow keys (`button_moves`), where a button's picture, words and their
 shadow go from its corner (`button_face`), the box round the resting row from its corner (`mark`), and the `caption`
-(the name of what the mark rests on).
+(the name of what the mark rests on). The `words` may also hold `refusals`: six words (`nothing`, `nothing_asked`,
+`nothing_offered`, `not_enough`, `too_much`, `no_use`) said in the caption's place when the deal button is pressed and
+the deal is refused, until the pointer or the keys move. A page without them says nothing of a refusal.
 
 A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its
 buttons' areas (as many as the page has buttons: six, or five), then each row of its left list, then of its right: there
