@@ -714,6 +714,28 @@ TEST(fight_world_picture, a_beam_hit_in_the_frame_of_a_ram_shakes_once_by_the_la
     EXPECT_GE(largest, 6) << "the ram's size, not the lightest";
 }
 
+TEST(fight_world_picture, a_hit_on_the_ship_shakes_the_view_from_its_turret_too) {
+    auto n = shaking_numbers();
+    n.hit_effects = 1, n.hit_shake = 100;
+    for (const int viewpoint : {0, 1}) {
+        flown f({}, 60, 0, 0, true, true, n);
+        f.frames(2);
+        f.world().viewpoint = viewpoint;
+        combat::strike hit;
+        hit.how = combat::strike::weapon::beam, hit.what = combat::strike::result::hull;
+        hit.victim = 0, hit.damage = 80, hit.ours = true;
+        f.world().strikes.push_back(hit);
+        one_frame(f);
+        int most = 0;
+        for (int i = 0; i < 4; ++i) {
+            const auto [x, y] = f.screen->impact_shake_offset();
+            most = std::max({most, std::abs(x), std::abs(y)});
+            one_frame(f);
+        }
+        EXPECT_GT(most, 0) << "viewpoint " << viewpoint;
+    }
+}
+
 namespace {
 /// A hash of the whole picture after one frame in which the fight is told of a ram (or not), with
 /// the view from `viewpoint`.

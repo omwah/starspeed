@@ -2722,6 +2722,8 @@ void combat_screen::show_strikes() {
                 it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
         }
     }
+    // (The turret is the ship's: blows on the ship are recorded against body 0.)
+    const int flown_body = sim_->viewpoint() == 1 ? 0 : sim_->viewpoint();
     for (const auto& blow : sim_->strikes()) {
         const auto& victim = world.bodies[static_cast<std::size_t>(blow.victim)];
         if (shows) {
@@ -2732,7 +2734,7 @@ void combat_screen::show_strikes() {
         // A blow that did harm to what is flown shakes the picture by its damage (a ram has its
         // own shake from the bump).
         if (n.hit_shake > 0 && n.hit_effects != 0 && n.shake_frames > 0 &&
-            blow.victim == sim_->viewpoint() && blow.what == combat::strike::result::hull &&
+            blow.victim == flown_body && blow.what == combat::strike::result::hull &&
             blow.how != combat::strike::weapon::ram && blow.damage > 0)
             start_shake(n.shake_least + (n.shake_most - n.shake_least) *
                                             std::min(blow.damage, n.hit_shake) / n.hit_shake,
