@@ -70,6 +70,11 @@ public:
     /// here and by `begin_frame`.
     explicit two_plane_renderer(int pixels_per_unit = 1, const core::layout_space& space = {});
 
+    /// Whether a soft font (`content::font::soft`) is drawn with blended edges (the default) or as
+    /// its bits, as any other font is.
+    void set_soft_text(bool on) { soft_text_ = on; }
+    bool soft_text() const { return soft_text_; }
+
     /// Pixels of the picture to a unit, each way (as the last frame began).
     int pixels_per_unit() const { return k_; }
 
@@ -157,6 +162,7 @@ private:
 
     int k_ = 1;
     unit_rule rule_;
+    bool soft_text_ = true;
     int width_, height_;
     std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};

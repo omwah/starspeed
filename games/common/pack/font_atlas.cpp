@@ -24,7 +24,7 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
         return std::unexpected(bad("the measures are not a JSON object"));
     static const char* const known[] = {"first_char", "glyphs",    "cell_width", "cell_height",
                                         "height",     "descender", "spacing",    "fixed_width",
-                                        "widths",     "atlas",     "detail"};
+                                        "widths",     "atlas",     "detail",     "soft"};
     for (const auto& [key, value] : parsed.items()) {
         bool found = false;
         for (const char* name : known)
@@ -55,8 +55,9 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
     const auto spacing = number("spacing", 0, 64, false, 0);
     const auto fixed = number("fixed_width", 0, 64, false, 0);
     const auto detail = number("detail", 1, 16, false, 1);
+    const auto soft = number("soft", 0, 1, false, 0);
     for (const auto* r :
-         {&first, &glyphs, &cell_w, &cell_h, &height, &descender, &spacing, &fixed, &detail})
+         {&first, &glyphs, &cell_w, &cell_h, &height, &descender, &spacing, &fixed, &detail, &soft})
         if (!*r)
             return std::unexpected(r->error());
     if (*height + *descender > *cell_h)
@@ -90,23 +91,44 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
             font.widths.push_back(static_cast<std::uint8_t>(w.get<int>()));
         }
     }
-    const auto inked = [&](int x, int y) {
+    // How much of a pixel is ink, 0 to full_coverage: a soft font's shade (a palette or grey
+    // picture's value, a colour one's alpha), else all or nothing.
+    const auto shade = [&](int x, int y) -> int {
         const std::size_t at = static_cast<std::size_t>(y) * static_cast<std::size_t>(atlas.width) +
                                static_cast<std::size_t>(x);
-        if (atlas.format == content::pixel_format::rgba8)
-            return atlas.pixels[at * 4 + 3] != 0;
-        return atlas.pixels[at] != 0;
+        const bool colour = atlas.format == content::pixel_format::rgba8;
+        const int v = colour ? atlas.pixels[at * 4 + 3] : atlas.pixels[at];
+        if (!*soft)
+            return v != 0 ? content::font::full_coverage : 0;
+        return colour ? (v * content::font::full_coverage + 127) / 255 : v;
     };
     const int shown = *height + *descender;
+    if (*soft) {
+        font.coverage_stride = *cell_w;
+        for (int g = 0; g < *glyphs; ++g)
+            for (int y = 0; y < shown; ++y)
+                for (int x = 0; x < *cell_w; ++x)
+                    if (shade((g % columns) * *cell_w + x, (g / columns) * *cell_h + y) >
+                        content::font::full_coverage)
+                        return std::unexpected(bad("a soft font's pixels are 0 to " +
+                                                   std::to_string(content::font::full_coverage)));
+    }
     for (int g = 0; g < *glyphs; ++g) {
         const int x0 = (g % columns) * *cell_w, y0 = (g / columns) * *cell_h;
         std::vector<std::uint8_t> bits(static_cast<std::size_t>(shown * font.row_bytes), 0);
+        std::vector<std::uint8_t> shades;
         for (int y = 0; y < shown; ++y)
-            for (int x = 0; x < *cell_w; ++x)
-                if (inked(x0 + x, y0 + y))
+            for (int x = 0; x < *cell_w; ++x) {
+                const int s = shade(x0 + x, y0 + y);
+                if (*soft)
+                    shades.push_back(static_cast<std::uint8_t>(s));
+                if (*soft ? s * 2 >= content::font::full_coverage : s != 0)
                     bits[static_cast<std::size_t>(y * font.row_bytes + x / 8)] |=
                         static_cast<std::uint8_t>(0x80 >> (x % 8));
+            }
         font.glyphs.push_back(std::move(bits));
+        if (*soft)
+            font.coverage.push_back(std::move(shades));
     }
     return font;
 }

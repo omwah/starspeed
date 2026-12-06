@@ -22,7 +22,10 @@ namespace starspeed::games::pack {
 /// at most `cell_width`) is needed when `fixed_width` (default 0, which says each glyph has its
 /// own) is not. A pixel of the picture is ink when its index is not 0 (a palette picture), its
 /// value is not 0 (a grey one) or it is not clear (a colour one: its alpha is not 0). Anything
-/// else, or a picture too small for the glyphs, is refused.
+/// else, or a picture too small for the glyphs, is refused. With `soft` 1 a pixel's value (or a
+/// colour picture's alpha, scaled) is instead how much of it is ink, 0 to 16, and the font keeps
+/// those shades for the renderers that blend them (the font's bits are the pixels at least half
+/// ink); a value above 16 is refused.
 core::result<content::font> read_font_atlas(const content::image& atlas, std::string_view measures);
 
 } // namespace starspeed::games::pack

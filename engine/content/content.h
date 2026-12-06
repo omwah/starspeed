@@ -74,6 +74,14 @@ struct font {
     /// spacing) in its own pixels, and is drawn that fine where the picture has as many pixels to
     /// a unit. Text is still measured and placed in units.
     int detail = 1;
+    /// Shades of a soft font: for each glyph, `rows()` rows of `coverage_stride` bytes, each how
+    /// much of the pixel is ink, 0 to `full_coverage` (the bits of `glyphs` are the pixels at
+    /// least half ink). Empty for a font whose pixels are ink or clear; the routines that cannot
+    /// blend (the original driver's, the indexed renderer's) draw the bits.
+    static constexpr int full_coverage = 16;
+    int coverage_stride = 0;
+    std::vector<std::vector<std::uint8_t>> coverage;
+    bool soft() const { return !coverage.empty(); }
 
     /// Rows above the baseline and below it, in the font's own pixels.
     int rows() const { return height + descender; }

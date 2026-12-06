@@ -412,7 +412,17 @@ int two_plane_renderer::draw_text(const view& given, const content::font& font, 
     if (font.needs_fine_text())
         return raster::fine_text(
             v, font, style, x, y, text, clipping, k_, pg.units_w, pg.units_h,
-            [&](int px, int py, color_index c) { put_pixel(pg, px, py, {c, color_op::replace}); });
+            [&](int px, int py, color_index c) { put_pixel(pg, px, py, {c, color_op::replace}); },
+            [&](int px, int py, color_index c, int cover) {
+                // (laid over what is shown there, as a partly clear picture is)
+                const auto shade = palette_.colors[c];
+                const auto alpha =
+                    static_cast<std::uint8_t>((cover * 255 + content::font::full_coverage / 2) /
+                                              content::font::full_coverage);
+                const std::uint8_t rgba[4] = {shade.r, shade.g, shade.b, alpha};
+                blend_pixel(pg, px, py, rgba);
+            },
+            soft_text_);
     return raster::text(v, font, style, x, y, text, clipping, [&](int ux, int uy, color_index c) {
         put_unit(pg, ux, uy, {c, color_op::replace});
     });

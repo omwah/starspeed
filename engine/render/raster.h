@@ -257,10 +257,15 @@ inline int text_width(const content::font& font, std::string_view text) {
 /// for any edge, else to the page (`page_w` by `page_h` units). The view's extents must be sized
 /// (in units). Colour codes and an opaque background work as for the original's fonts. Returns
 /// the end x relative to the origin, in units: the start and every unit the text reached.
-template <class Put>
+///
+/// A soft font (`font.soft()`) drawn with `soft` true has its edges blended: a pixel wholly ink is
+/// told to `put`, a pixel partly ink to `shade(page_x, page_y, colour, coverage)` (coverage 1 to
+/// `font.full_coverage - 1`) after the opaque background, if any, has been put there. Otherwise
+/// the font's bits are drawn.
+template <class Put, class Shade>
 int fine_text(const view& v, const content::font& font, text_style& style, int x, int y,
               std::string_view text, unsigned clipping, int per_unit, int page_w, int page_h,
-              Put&& put) {
+              Put&& put, Shade&& shade, bool soft) {
     const int detail = std::max(1, font.detail), k = std::max(1, per_unit);
     if (text.empty() || font.glyph_count <= 0 || font.glyphs.empty())
         return x;
@@ -277,12 +282,16 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
     const auto span = [&](int at, int n) {
         return std::pair{at + n * k / detail, at + (n + 1) * k / detail};
     };
-    const auto fill = [&](int gx, int gy, color_index colour) {
+    const bool blend = soft && font.soft();
+    const auto fill = [&](int gx, int gy, color_index colour, int shade_of) {
         const auto [fx0, fx1] = span(x0, gx);
         const auto [fy0, fy1] = span(y0, gy);
         for (int fy = std::max(fy0, top); fy < std::min(fy1, bottom); ++fy)
             for (int fx = std::max(fx0, left); fx < std::min(fx1, right); ++fx)
-                put(fx, fy, colour);
+                if (shade_of > 0 && shade_of < content::font::full_coverage)
+                    shade(fx, fy, colour, shade_of);
+                else
+                    put(fx, fy, colour);
     };
     const int rows = font.height + (style.descender_rows ? font.descender : 0);
     int pen_x = 0;
@@ -302,20 +311,41 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
         for (int r = 0; r < rows; ++r) {
             for (int col = 0; col < advance; ++col) {
                 bool on = false;
+                int shade_of = 0; // of a soft font: how much of the pixel is ink
                 if (col < width && col < font.row_bytes * 8) {
                     const auto at = static_cast<std::size_t>(r * font.row_bytes + col / 8);
                     on = at < glyph.size() && (glyph[at] & (0x80 >> (col % 8)));
+                    if (blend) {
+                        const auto cover = static_cast<std::size_t>(r * font.coverage_stride + col);
+                        const auto& shades = font.coverage[idx];
+                        shade_of = cover < shades.size() ? shades[cover] : 0;
+                        on = shade_of == content::font::full_coverage;
+                    }
                 }
-                if (on)
-                    fill(pen_x + col, r, static_cast<color_index>(fg));
-                else if (style.opaque)
-                    fill(pen_x + col, r, style.background);
+                if (on) {
+                    fill(pen_x + col, r, static_cast<color_index>(fg), 0);
+                } else {
+                    if (style.opaque)
+                        fill(pen_x + col, r, style.background, 0);
+                    if (shade_of > 0)
+                        fill(pen_x + col, r, static_cast<color_index>(fg), shade_of);
+                }
             }
         }
         pen_x += advance;
     }
     style.fg = static_cast<color_index>(fg);
     return x + units_of(pen_x, detail);
+}
+
+/// `fine_text` that draws a font's bits (as for a font that is not soft).
+template <class Put>
+int fine_text(const view& v, const content::font& font, text_style& style, int x, int y,
+              std::string_view text, unsigned clipping, int per_unit, int page_w, int page_h,
+              Put&& put) {
+    return fine_text(
+        v, font, style, x, y, text, clipping, per_unit, page_w, page_h, static_cast<Put&&>(put),
+        [](int, int, color_index, int) {}, false);
 }
 
 /// A line of text as the original's driver draws it, each pixel told to `put(page_x, page_y,

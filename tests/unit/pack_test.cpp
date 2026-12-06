@@ -286,6 +286,42 @@ TEST(font_atlas, cuts_glyphs_from_a_picture_by_the_measures) {
     EXPECT_EQ(fine->detail, 3);
 }
 
+TEST(font_atlas, a_soft_font_keeps_how_much_of_each_pixel_is_ink) {
+    content::image atlas;
+    atlas.width = 8;
+    atlas.height = 4;
+    atlas.pixels.assign(8 * 4, 0);
+    atlas.pixels[0] = 16; // solid
+    atlas.pixels[1] = 5;  // a fifth or so
+    atlas.pixels[2] = 8;  // half
+    const char* const measures =
+        R"({"first_char": 65, "glyphs": 1, "cell_width": 8, "cell_height": 4, "height": 4, "fixed_width": 6, "soft": 1})";
+    const auto font = games::pack::read_font_atlas(atlas, measures);
+    ASSERT_TRUE(font) << font.error().message;
+    ASSERT_TRUE(font->soft());
+    EXPECT_EQ(font->coverage[0][0], 16);
+    EXPECT_EQ(font->coverage[0][1], 5);
+    EXPECT_EQ(font->coverage[0][2], 8);
+    EXPECT_EQ(font->coverage[0][3], 0);
+    // The bits are what is at least half ink: the old routines see the same shapes, a shade
+    // thinner.
+    EXPECT_EQ(font->glyphs[0][0], 0xA0);
+    // A font without the key keeps no shades, and reads every pixel that is not clear as ink.
+    const auto hard = games::pack::read_font_atlas(
+        atlas,
+        R"({"first_char": 65, "glyphs": 1, "cell_width": 8, "cell_height": 4, "height": 4, "fixed_width": 6})");
+    ASSERT_TRUE(hard);
+    EXPECT_FALSE(hard->soft());
+    EXPECT_EQ(hard->glyphs[0][0], 0xE0);
+    // More than 16 is no shade.
+    atlas.pixels[3] = 17;
+    EXPECT_FALSE(games::pack::read_font_atlas(atlas, measures));
+    atlas.pixels[3] = 0;
+    EXPECT_FALSE(games::pack::read_font_atlas(
+        atlas,
+        R"({"first_char": 65, "glyphs": 1, "cell_width": 8, "cell_height": 4, "height": 4, "fixed_width": 6, "soft": 2})"));
+}
+
 TEST(font_atlas, refuses_measures_that_do_not_fit_the_picture) {
     content::image atlas;
     atlas.width = 16;
