@@ -125,7 +125,8 @@
           "text": 8,
           "when": [
             {"var": "ebb.gauntlet", "op": "==", "value": 0},
-            {"var": "ebb.skiffs_beaten", "op": "==", "value": 0}
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 0},
+            {"var": "have.wake_line", "op": "==", "value": 0}
           ],
           "target": "gauntlet",
           "effects": [{"var": "ebb.gauntlet", "set": 1}]

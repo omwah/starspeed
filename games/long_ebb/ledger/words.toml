@@ -46,7 +46,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/sesh.json"]
-sha256 = "bc8247bdb52678df1fdde825ab064a553f5135ab34ef593d4d9fec0a4685cad6"
+sha256 = "d661f8c7a2773743a3b7c8b21fabd3213c7091bcf3daf7639efb58de6cc94ebf"
 licence = "CC0-1.0"
 
 [[file]]
