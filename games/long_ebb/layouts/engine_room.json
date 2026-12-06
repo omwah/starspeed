@@ -1054,11 +1054,11 @@
    ],
    "tiers": [
     {
-     "one": "Star compass",
-     "many": "Star compasses"
+     "one": "Ebb clock",
+     "many": "Ebb clocks"
     }
    ],
-   "about": "While one works, the console's compass points at the system chosen on the chart. The Vellid prize it: they take it toward a tide chart, and one given freely softens their grievance."
+   "about": "While one works, the console's clock shows the Ebb's days. The Vellid prize it: they take it toward a tide chart, and one given freely softens their grievance."
   },
   {
    "area": [
@@ -1082,7 +1082,7 @@
      "many": "Range eyes"
     }
    ],
-   "about": "Lengthens the radar: each working eye adds a quarter to its reach. The Vellid take it toward a tide chart, as they do compasses; the Orrow and the Sesh pay little for it."
+   "about": "Lengthens the radar: each working eye adds a quarter to its reach. The Vellid take it toward a tide chart, as they do clocks; the Orrow and the Sesh pay little for it."
   },
   {},
   {},

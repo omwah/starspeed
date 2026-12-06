@@ -119,7 +119,7 @@ the name `ebb` with the rest as the argument (`give:plating:2`); the Lua action 
 |---|---|---|
 | `ebb:where` | none | set `ebb.place`, `ebb.drowned`, `ebb.day` and the `have.` variables before the start rules are read |
 | `ebb:settle` | none | mark the species spoken to as met, keep its grievance in 0 to 24 |
-| `ebb:give:<item>:<count>` | `berth_chit:2`, `star_compass:1`, `plating:2`, `plating:3`, `ballast_ice:1` | take them from the tug (a fitted compass if there is no spare). The line is offered only when `have.<item>` is enough |
+| `ebb:give:<item>:<count>` | `berth_chit:2`, `star_compass:1`, `plating:2`, `plating:3`, `ballast_ice:1` | take them from the tug (a fitted Ebb clock if there is no spare). The line is offered only when `have.<item>` is enough |
 | `ebb:gift:<item>:<count>` | `tide_chart:1`, `keel_weld:1`, `wake_line:1` | put them in the hold |
 | `ebb:treaty:<species>:<1 or 0>` | `2:1`, `2:0`, `3:1`, `3:0`, `4:1` | make or end the treaty with that species (`3:0` is run from the Sesh talk when a toll breaks the oath) |
 | `ebb:toll_part` | none | take one spare of the lowest-priced kind. Offered only when `have.spares` is 1 or more |

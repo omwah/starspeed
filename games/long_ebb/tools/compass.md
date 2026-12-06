@@ -1,6 +1,40 @@
 # The star compass: its pictures and how to show them
 
-The tug's cockpit has a star compass: a dial whose needle points at the system chosen on the chart, so that
+> **What the console's dials are now.** The tug's cockpit no longer has a compass dial. The three dials of its
+> layout (`layouts/cockpit.json`, written by `tools/layouts.py`) are all gauges:
+>
+> - **The Ebb clock** (the big dial at `compass` in `tools/places.py`, `[112, 386]`, with its plate under it): a
+>   gauge of source `ebb_days` and `full` 40. Its needle sweeps from the first of the 64 needle frames (day 0, straight
+>   up) round to the last (day 40; `needle = (day * 63 * 2 + 40) / 80`, so day 20 is frame 32, straight down). Its
+>   plate says `DAY n/40` (the plate's `format` is `DAY {}/{full}`, in the layout) and its lamp (`pip`) is lit while a
+>   system is within the ten days before it drowns. It works while an item `star_compass` (named **Ebb clock** in the
+>   game's words; the id is kept so that saves and every reference stay valid) is fitted and working in the tug's
+>   eyes' bay, and is the empty seat (`socket`) with a dark plate when none is. The red zone over the last quarter of
+>   the days and a tick for the next drowning day are not drawn yet (see below).
+> - **The thrusters' dial** (`gauge_speed` in `tools/places.py`, `[104, 482]`, 36 x 36): a gauge of source `thrusters`
+>   and `full` 1000. Its needle rises with the use of the maneuvering thrusters (surge, sway, heave and roll together:
+>   one axis at its whole force is 500, all four 1000), following their ease-in, and eases back to rest after the
+>   keys are let go; it reads 0 while a craft is flown. The speed is still shown by the slider.
+> - **The working parts' dial** (`gauge_integrity`), as it was.
+>
+> **The faces are placeholders.** The new faces and needles are to be drawn later. Until then the clock is drawn from
+> this page's compass frames (the compass's `face`, the 64 needle frames, `pip`, `socket` and the plate) and the
+> thrusters' dial from the speed's face in `gauge_sheet.png`; the cuts are the same, so a new picture needs only
+> to replace the art, with the same cuts. Where each will go:
+>
+> - the clock's face: a 64 x 64 frame at the layout's `face` cut of `compass_sheet.png` (now `face`, `[0, 256]`),
+>   with the red zone over the last quarter of the sweep (days 30 to 40, the needle frames 47 to 63) painted on the
+>   face and the needle frames 47 to 63 in the warning red (`compass.py`'s `ASTERN` is now the compass's astern, frames
+>   17 to 47, and should move to match); the lamp (`pip`, `[192, 256]`) is lit while the Ebb is near and sits where
+>   a drowning day's tick could also be painted;
+> - the thrusters' face: a 36 x 36 frame at `face_speed` of `gauge_sheet.png` (`[0, 108]`) made for 0 to 1000
+>   (the needle's 24 frames sweep 270 degrees), with its own cut in the layout if it needs one (`tools/layouts.py`
+>   takes the face of the dial's name from `gauge.cuts.json`: add a `face_thrusters` cut and put it in `panel_dials`).
+>
+> The compass kind of dial (the sections below) is still in the engine for other games and is no longer in this
+> game's layout; its pictures stay in the sheet for the clock to borrow.
+
+The tug's cockpit had a star compass: a dial whose needle points at the system chosen on the chart, so that
 the pilot can turn the ship to face it before the drive. This page is what the pictures are and what a program needs
 to show them. The pictures are made by `tools/compass.py` (see [pictures.md](pictures.md)); the engine draws them
 through a `compass` dial of the layout record (see `docs/modding/experimental/layouts-cockpit.md`, "Dials"), which
@@ -99,7 +133,22 @@ round the needle and the well are entry 1.
 
 ## The record in the layout
 
-The first of the layout's `dials`, as `tools/layouts.py` writes it from the cuts and from `tools/places.py`:
+The first of the layout's `dials` is now a gauge (the Ebb clock), as `tools/layouts.py` writes it from the cuts and
+from `tools/places.py`:
+
+```json
+{
+  "kind": "gauge", "at": [112, 386], "picture": "compass_sheet", "frame": [64, 64],
+  "needles": {"count": 64, "columns": 16, "cut": [0, 0]},
+  "face": [0, 256], "pip": [192, 256], "source": "ebb_days", "full": 40,
+  "item": "star_compass",
+  "plate": {"at": [100, 452], "cut": [832, 256], "cut_dim": [832, 280], "size": [88, 22], "text": [4, 2],
+            "colour": 14, "dim_colour": 8, "format": "DAY {}/{full}"},
+  "socket": [960, 256]
+}
+```
+
+The record of the compass dial that the layout had before (the engine still reads it):
 
 ```json
 {

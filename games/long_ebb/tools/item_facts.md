@@ -9,9 +9,9 @@ than these facts.
 ## How the room shows them
 
 The engine room has five bays of sockets (the ship's `rules/ship.json`): DRIVE 8 sockets (coils and bells), LANCE 6
-(emitters and lenses), SCREENS 6 (fore and aft), POWER 4 (cell stacks), EYES 4 (compasses and range eyes). The tug starts
+(emitters and lenses), SCREENS 6 (fore and aft), POWER 4 (cell stacks), EYES 4 (Ebb clocks and range eyes). The tug starts
 with in DRIVE 3 coils and 3 bells, LANCE 3 emitters and 2 lenses, SCREENS 2 fore and 2 aft, POWER 3 cell stacks, EYES 2
-compasses and 2 range eyes, and no spare of any of them. Every nine parts and the plating can be pointed at in the room (a
+Ebb clocks and 2 range eyes, and no spare of any of them. Every nine parts and the plating can be pointed at in the room (a
 fitted part in its socket, or a spare in the rack at the right); the other items are in the hold and are shown only on the
 trade screen a talk opens and in talks. The tip shows the item's name and its description, wrapped to two lines of about 100 letters each.
 
@@ -24,10 +24,10 @@ that has been knocked out is lost (its socket stays empty, marked, until a spare
 the pairs of one working coil and one working bell; it cannot leave a system with no working pair.
 
 Prices are in the game's one trade unit (no money): `sells` is what a people charges for one, `buys` what it pays. A people
-that is not listed does not sell (or buy) it. Nobody sells coils, bells, compasses, range eyes, hornets or berth chits.
+that is not listed does not sell (or buy) it. Nobody sells coils, bells, Ebb clocks, range eyes, hornets or berth chits.
 
-Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for a compass or a range eye against a
-tide chart at 9, and a friend of the Vellid has a second chart at 6 (compass or range eye 6 each); the Orrow pay 4 for an
+Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for an Ebb clock or a range eye against a
+tide chart at 9, and a friend of the Vellid has a second chart at 6 (Ebb clock or range eye 6 each); the Orrow pay 4 for an
 emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a bell against a wake line at 7.
 
 ## The nine parts
@@ -41,14 +41,14 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 | `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |
 | `cell_stack` | Cell stack | each working stack gives 24 of power, and the tug's top speed in a fight is its power | with none, power is 0: the tug cannot get up speed in a fight | Orrow 4 | Vellid 3, Orrow 2, Sesh 3 |
-| `star_compass` | Star compass | the rules give it no job in the flying or the fight, but the cockpit's compass dial reads it: while one is fitted and working, the dial points at the system chosen on the chart (its bearing and elevation, and its name on a plate); with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the compass dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
+| `star_compass` | Ebb clock | the rules give it no job in the flying or the fight (the id is the old one, from when it was a star compass, and keeps the saves valid), but the cockpit's clock dial reads it: while one is fitted and working, the dial's needle shows the day of the Ebb's forty, its plate says "DAY n/40" and its lamp lights when a system is close to drowning; with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the clock dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
 | `range_eye` | Range eye | lengthens the radar's scans: each working eye adds 25 percent to how far the radar sees (`radar_percent_per_eye`), at all three of its levels, and the marks are drawn nearer the middle by as much, so the field shows the longer range; two eyes (the starting tug) 150 percent, four 200: the middle level's 6400 units become 9600 and 12800. A fitted eye that was hit, or taken out, adds nothing | the radar sees its usual 3800, 6400 and 16384 | nobody | Vellid 6, Orrow 1, Sesh 2 |
 
 Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
-treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one compass given with the line "I spoke
-badly." (`ebb:give:star_compass:1`; a fitted compass if there is no spare) lowers their grievance by 6; the line is offered
+treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one Ebb clock given with the line "I spoke
+badly." (`ebb:give:star_compass:1`; a fitted Ebb clock if there is no spare) lowers their grievance by 6; the line is offered
 only when giving cannot leave the dial dark: the tug has one that works and either a spare in the hold or a second that
-works (`have.giveable.star_compass`, which counts the spares and the working ones but one), so that the compass dial keeps
+works (`have.giveable.star_compass`, which counts the spares and the working ones but one), so that the clock dial keeps
 one when it is given.
 
 ## The stores and goods

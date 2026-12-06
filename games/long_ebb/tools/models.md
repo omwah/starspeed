@@ -97,7 +97,7 @@ not be: the hub, the projector, the bells' throats, the muzzle, the lamps and th
 | `power` | 4 | the cell bank, a column across the room forward of the drive | a dark casing across the spine forward of the drum with a plate over each cell from port to starboard, a blue radiator standing out from each end of it, and cable trunks aft to the drum and forward to the screens and the eyes |
 | `lance` | 6 | the bench along the top wall towards the bow | a gun slung along the port side of the spine on brackets over the port well: a breech housing, a jacket for each emitter, a pale ring for each lens, the barrel run out over the forecastle past the bow to a muzzle, and on the well's floor the hazard line the panel paints beside it |
 | `screens` | 6 | the six-sided frame amidships about its projector | a six-sided steel bed amidships, a little to starboard, the projector (pale blue) in its middle and a housing for each screen round it |
-| `eyes` | 4 | the mount forward of the screens | a mast on a bed forward with a dome at its head and a cross-tree: a star compass (a white dome) at each end across, a range eye (a box that looks ahead) at each end along |
+| `eyes` | 4 | the mount forward of the screens | a mast on a bed forward with a dome at its head and a cross-tree: an Ebb clock (a white dome) at each end across, a range eye (a box that looks ahead) at each end along |
 
 Also from the panel: the three tanks of ballast ice strapped in a cradle in the starboard well (the panel's lower
 wall), the two accumulators by the drum to port, and the fans in the after corners. Its own, as a tug: a towing

@@ -415,7 +415,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "56dd63597273cbee80293119d45a03f18e87eecf8487731c01e0f05e2e60d64b"
+sha256 = "7881119e9b47e9e6a569b27b8188a17388a7c94b1d96494e75b7f05512c1b8ed"
 licence = "CC0-1.0"
 
 [[file]]

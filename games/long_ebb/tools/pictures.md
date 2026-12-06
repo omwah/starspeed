@@ -599,7 +599,7 @@ and the dial's empty seat, shown when no compass is fitted. The same script draw
 (`pictures/gauge_sheet.png`, 288 x 144, with `pictures/gauge.cuts.json`): 24 needles of 36 x 36 that sweep three
 quarters of a turn, and a face for the speed and one for the working parts, in the compass's style.
 [compass.md](compass.md) gives the cuts, which frame is shown for which bearing and elevation, the order they are
-laid in and the entries they name. The cockpit draws all three dials: the layout's `dials` are written from the
+laid in and the entries they name. The cockpit draws all three dials (the Ebb clock, the thrusters' dial and the working parts; compass.md says what each reads): the layout's `dials` are written from the
 two records of cuts by `tools/layouts.py`.
 
     python3 tools/compass.py . --check                         # are the two files what the script writes

@@ -686,7 +686,7 @@ TEST(long_ebb_story, a_cast_off_instruments_guns_and_a_chart_read_to_the_sesh_pa
     ASSERT_TRUE(game.fly_to(1));
     ASSERT_TRUE(game.fly_to(2));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 4);
-    // The Vellid sell the chart for instruments (two compasses and the offer's table).
+    // The Vellid sell the chart for instruments (two Ebb clocks and the offer's table).
     ASSERT_TRUE(game.talk_with(2));
     ASSERT_TRUE(game.say_all({"Go on", "We need a tide chart.", "Pay in instruments."}));
     game.run.session->screens().pop();

@@ -39,7 +39,7 @@
       }
     },
     {
-      "name": "at Lectern, met, with one berth chit and no compass",
+      "name": "at Lectern, met, with one berth chit and no Ebb clock",
       "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "have.berth_chit": 1}
     },
     {"name": "kites met on a journey", "vars": {"ebb.place": 0, "species.2.standing": 4, "have.star_compass": 2}},
@@ -58,21 +58,21 @@
       }
     },
     {
-      "name": "cold, with a second compass to give",
+      "name": "cold, with a second Ebb clock to give",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 2,
         "have.working.star_compass": 2, "have.giveable.star_compass": 1
       }
     },
     {
-      "name": "cold, with one compass that works and a spare in the hold",
+      "name": "cold, with one Ebb clock that works and a spare in the hold",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 2,
         "have.working.star_compass": 1, "have.giveable.star_compass": 1
       }
     },
     {
-      "name": "cold, with one compass that the dial needs",
+      "name": "cold, with one Ebb clock that the dial needs",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 18, "have.star_compass": 1,
         "have.working.star_compass": 1, "have.giveable.star_compass": 0

@@ -885,13 +885,13 @@ TEST(long_ebb_talk, the_script_counts_the_wagers_the_sesh_talk_tells_it_of) {
     EXPECT_FALSE(act(game, 4, "mod.long-ebb.wager", "drawn").handled);
 }
 
-// ---------------------------------------------------------------- a compass given away
+// ---------------------------------------------------------------- an Ebb clock given away
 
 TEST(long_ebb_talk,
-     the_vellids_line_that_gives_a_compass_is_offered_only_where_the_dial_keeps_one_that_works) {
+     the_vellids_line_that_gives_an_ebb_clock_is_offered_only_where_the_dial_keeps_one_that_works) {
     // The Vellid who have grown cold (a standing of 18 or more) start at their state "cold", whose
-    // one line gives a compass away. The line reads what the game's code counts as giveable: the
-    // loose compasses and the working ones but one, and none where none works.
+    // one line gives an Ebb clock away. The line reads what the game's code counts as giveable: the
+    // loose Ebb clocks and the working ones but one, and none where none works.
     const auto vellid = read_talk("vellid");
     const auto offered = [&](std::int64_t working, std::int64_t loose, std::int64_t broken = 0) {
         vars_map vars{{"species.2.standing", 20},
@@ -904,7 +904,7 @@ TEST(long_ebb_talk,
         EXPECT_EQ(runner.current()->id, "cold");
         return runner.lines().size();
     };
-    EXPECT_EQ(offered(0, 0), 0u) << "no compass at all";
+    EXPECT_EQ(offered(0, 0), 0u) << "no Ebb clock at all";
     EXPECT_EQ(offered(1, 0), 0u) << "the one that works is the dial's: it stays";
     EXPECT_EQ(offered(1, 0, 1), 0u) << "a second that is broken does not count for the dial";
     EXPECT_EQ(offered(0, 3), 0u) << "none works: the line is no help to a dark dial";
@@ -913,7 +913,7 @@ TEST(long_ebb_talk,
     EXPECT_EQ(offered(4, 1), 1u);
 }
 
-TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
+TEST(long_ebb_talk, the_tug_counts_the_ebb_clocks_that_work_as_the_dial_does) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_working");
     ASSERT_TRUE(game.begin());
@@ -927,7 +927,7 @@ TEST(long_ebb_talk, the_tug_counts_the_compasses_that_work_as_the_dial_does) {
         act(game, 2, "ebb", "where");
         return vars["have.working.star_compass"];
     };
-    // The starting tug has two compasses in its eyes' bay, both working.
+    // The starting tug has two Ebb clocks in its eyes' bay, both working.
     EXPECT_EQ(count(), 2);
     EXPECT_EQ(vars["have.star_compass"], 2);
     // One that does not work, fitted but not counted by the dial (as the rules read a part that

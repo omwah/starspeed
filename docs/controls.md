@@ -125,6 +125,9 @@ equal and opposite keys cancel. R and F are surge thrusters, a short burst forwa
 drive cannot go astern); they do not move the throttle, which keeps `=` and `-`. Roll is a spin about the nose, which the attitude hold takes
 off again; Shift with the turn keys still rolls as it did.
 
+The tug's console shows the use of the thrusters on a round dial: its needle rises with the held keys (all four axes
+at their whole force is full), eases back after them, and rests while a craft is flown.
+
 | Action | The Long Ebb | Original games |
 |---|---|---|
 | `flight.heave_up`, `flight.heave_down` (strafe up, down) | W, S; gamepad d-pad up, down | none |

@@ -154,7 +154,7 @@ TEST(long_ebb_rules,
     ASSERT_TRUE(game.begin());
     auto view = game.view();
     // The tug: three coil and bell pairs, three emitters and two lenses, two screens a side, three
-    // cell stacks, two compasses and two range eyes; nothing it can cut in a spare.
+    // cell stacks, two Ebb clocks and two range eyes; nothing it can cut in a spare.
     auto& ship = view.player_model();
     EXPECT_EQ(ship.drive_working(), 3);
     EXPECT_EQ(ship.main_gun_delay(), 60 - 3 * 12);
@@ -541,8 +541,8 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     EXPECT_TRUE(session.acceptable(games::trade::category::resources)) << "seven ice, fourteen";
     session.cancel(games::trade::category::resources);
     game.run.session->screens().pop();
-    // Through the offer the same loan is paid with parts, two compasses (ten) for the chart (nine),
-    // and settles whole: the hold shows the loan and no compasses.
+    // Through the offer the same loan is paid with parts, two Ebb clocks (ten) for the chart
+    // (nine), and settles whole: the hold shows the loan and no Ebb clocks.
     auto* const offer = open_trade(game, 2, "vellid_chart");
     ASSERT_NE(offer, nullptr);
     auto& joined = const_cast<games::trade::session&>(offer->session());

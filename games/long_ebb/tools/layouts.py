@@ -492,10 +492,16 @@ def panel_bars(upright_power=None, vent=None, craft=None):
     return out
 
 
-# The dials of the console (see compass.md for their pictures, which tools/compass.py draws). The compass
-# dial, its plate and its empty seat (`socket`) are cut from compass_sheet.png as compass.cuts.json says; the two
-# gauge dials from gauge_sheet.png as gauge.cuts.json says: one run of needles, and a face for each dial.
+# The dials of the console (see compass.md for their pictures, which tools/compass.py draws). The big dial on the
+# left is the Ebb clock: a gauge of the day, drawn (for now) from the star compass's frames in compass_sheet.png as
+# compass.cuts.json says, with its plate ("DAY n/40") and its empty seat (`socket`) for a tug with no Ebb clock fitted
+# (the item keeps its id, star_compass). The two round dials are gauges cut from gauge_sheet.png as gauge.cuts.json
+# says: one run of needles, and a face for each dial; the thrusters' dial (left) borrows the speed's face.
 SOCKET_ART_EXISTS = True
+# The days of the run: the Ebb comes on the last of them (numbers.lua and long_ebb_story.cpp say the same).
+EBB_DAYS = 40
+# The thrusters' dial reads thousandths of the use of all four axes at once.
+THRUST_FULL = 1000
 
 
 def dial_sockets():
@@ -504,30 +510,29 @@ def dial_sockets():
 
 
 def panel_dials(c):
-    """The compass dial, its plate and the speed and integrity gauges, where the places put them."""
+    """The Ebb clock, its plate, the thrusters' and the integrity gauges, where the places put them."""
     cuts = json.load(open(os.path.join(ROOT, "pictures", "compass.cuts.json")))
     cut = cuts["cuts"]
     needle = cut["needle_0"]
-    compass = {
-        "kind": "compass", "at": c["compass"][:2], "picture": cuts["sheet"], "frame": cuts["frame"],
+    clock = {
+        "kind": "gauge", "at": c["compass"][:2], "picture": cuts["sheet"], "frame": cuts["frame"],
         "needles": {"count": cuts["needles"], "columns": 16, "cut": needle[:2]},
-        "face": cut["face"][:2], "face_dim": cut["face_dim"][:2], "stowed": cut["needle_stowed"][:2],
-        "pip": cut["pip"][:2],
-        "elevations": {"count": cuts["elevations"], "cut": cut["elevation_0"][:2], "step": 1024},
+        "face": cut["face"][:2], "pip": cut["pip"][:2], "source": "ebb_days", "full": EBB_DAYS,
         "item": "star_compass",
         "plate": {"at": c["compass_plate"][:2], "cut": cut["strip"][:2], "cut_dim": cut["strip_dim"][:2],
                   "size": cut["strip"][2:], "text": [cuts["strip"]["well"][0], cuts["strip"]["well"][1]],
-                  "colour": TEXT, "dim_colour": 8, "idle": "NO COURSE"},
+                  "colour": TEXT, "dim_colour": 8, "format": "DAY {}/{full}"},
     }
     if SOCKET_ART_EXISTS:
-        compass["socket"] = cut["socket"][:2]
-    out = [compass]
+        clock["socket"] = cut["socket"][:2]
+    out = [clock]
     gauges = json.load(open(os.path.join(ROOT, "pictures", "gauge.cuts.json")))
-    for key, source, full in (("gauge_speed", "speed", FULL_POWER), ("gauge_integrity", "integrity", dial_sockets())):
+    for key, source, face, full in (("gauge_speed", "thrusters", "speed", THRUST_FULL),
+                                    ("gauge_integrity", "integrity", "integrity", dial_sockets())):
         out.append({"kind": "gauge", "at": c[key][:2], "picture": gauges["sheet"], "frame": gauges["frame"],
                     "needles": {"count": gauges["needles"], "columns": gauges["columns"],
                                 "cut": gauges["cuts"]["needle_0"][:2]},
-                    "face": gauges["cuts"]["face_" + source][:2], "source": source, "full": full})
+                    "face": gauges["cuts"]["face_" + face][:2], "source": source, "full": full})
     return out
 
 

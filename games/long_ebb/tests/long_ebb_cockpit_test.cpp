@@ -891,9 +891,9 @@ TEST(long_ebb_cockpit,
     EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 72);
 }
 
-TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitted_and_working) {
+TEST(long_ebb_cockpit, the_clock_dial_works_only_while_an_ebb_clock_is_fitted_and_working) {
     SKIP_WITHOUT_LARGE_FILES();
-    cockpit_game game("starspeed_long_ebb_cockpit_compass");
+    cockpit_game game("starspeed_long_ebb_cockpit_clock");
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(3, 1, 30);
     ASSERT_NE(screen, nullptr);
@@ -909,7 +909,7 @@ TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitte
     const auto fitted = [&] {
         return games::screens::dial_states(*read, &ship, 0, 0, chosen)[0].fitted;
     };
-    // The tug starts with two compasses in the eyes' bay (and two range eyes).
+    // The tug starts with two Ebb clocks in the eyes' bay (and two range eyes).
     EXPECT_TRUE(fitted());
     const int compass = game.item("star_compass");
     int first = -1, second = -1;
@@ -934,26 +934,29 @@ TEST(long_ebb_cockpit, the_compass_dial_works_only_while_a_star_compass_is_fitte
 }
 
 TEST(long_ebb_cockpit,
-     the_dials_are_drawn_as_their_frames_the_compass_its_empty_seat_and_the_gauges_readings) {
+     the_dials_are_drawn_as_their_frames_the_clock_its_empty_seat_and_the_gauges_readings) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_dials");
     ASSERT_TRUE(game.begin());
-    const auto choose = [&](int number) {
-        for (const auto e : game.run.game->world().view<games::variables>())
-            game.run.game->world().get<games::variables>(e).values["chart.selected"] = number;
-    };
     auto* const screen = game.fight(3, 1, 40);
     ASSERT_NE(screen, nullptr);
     const places p;
     const auto read = games::screens::read_cockpit_layout(text_of("layouts/cockpit.json"),
                                                           "layouts/cockpit.json");
     ASSERT_TRUE(read) << read.error().message;
-    ASSERT_EQ(read->dial_count, 3) << "the compass, the speed and the working parts";
-    const auto& compass = read->dials[0];
-    const auto& speed = read->dials[1];
+    ASSERT_EQ(read->dial_count, 3) << "the Ebb clock, the thrusters and the working parts";
+    const auto& clock = read->dials[0];
+    const auto& thrusters = read->dials[1];
     const auto& integrity = read->dials[2];
-    ASSERT_TRUE(compass.socket) << "the live layout has the empty seat's frame";
-    ASSERT_NE(speed.face, integrity.face) << "each gauge has its own face";
+    ASSERT_EQ(clock.what, games::screens::cockpit_dial::kind::gauge);
+    ASSERT_EQ(clock.source, games::screens::bar_source::ebb_days);
+    ASSERT_EQ(clock.full, 40);
+    ASSERT_EQ(clock.item_id(), "star_compass");
+    ASSERT_TRUE(clock.socket) << "the live layout has the empty seat's frame";
+    ASSERT_TRUE(clock.pip);
+    ASSERT_EQ(thrusters.source, games::screens::bar_source::thrusters);
+    ASSERT_EQ(thrusters.full, 1000);
+    ASSERT_NE(thrusters.face, integrity.face) << "each gauge has its own face";
     const auto compass_sheet = entries_of("pictures/compass_sheet.png");
     const auto gauge_sheet = entries_of("pictures/gauge_sheet.png");
     ASSERT_EQ(compass_sheet.format, content::pixel_format::indexed8);
@@ -971,61 +974,58 @@ TEST(long_ebb_cockpit,
         EXPECT_TRUE(p.unshaken(game.walk->picture()));
         return game.walk->picture();
     };
+    const auto set_day = [&](int day) {
+        for (const auto e : game.run.game->world().view<games::variables>())
+            game.run.game->world().get<games::variables>(e).values["mod.long-ebb.day"] = day;
+    };
     auto& world = cockpit_game::world_of(*screen);
     auto& ship = cockpit_game::tug(*screen);
     auto& declared = *ship.declared();
 
-    // A fight in view, a place chosen on the chart, every instrument at work.
-    for (int number = 1; number <= 7; ++number) {
-        choose(number);
-        if (screen->compass_reading_now().chosen)
-            break;
-    }
-    {
+    // The clock: the needle is the day of the forty, from the first frame to the last, with the
+    // plate lit and the day on it.
+    int plate_words[3] = {};
+    int lamps = 0;
+    for (const auto [slot, day] : {std::pair{0, 0}, std::pair{1, 20}, std::pair{2, 40}}) {
+        set_day(day);
         const auto& picture = look();
-        const auto reading = screen->compass_reading_now();
-        ASSERT_TRUE(reading.chosen);
-        // (The frames compass.md names: the face, the bead, the needle, the lamp.)
-        const int needle = ((reading.bearing + 512) >> 10) & 63;
-        const int place = 4 + std::clamp((reading.elevation + 512) >> 10, -4, 4);
-        std::vector<cockpit_point> frames{
-            compass.face,
-            {compass.elevation_cut.x + place * compass.frame_w, compass.elevation_cut.y},
-            needle_of(compass, needle)};
-        if (reading.in_sight)
-            frames.push_back(*compass.pip);
-        EXPECT_EQ(p.unlike(picture, compass_sheet, frames, compass.at, 64, 64), 0)
-            << "the compass with a place chosen is its lit face, bead and needle " << needle;
-        // The plate is lit, with the place's name on it in the plate's colour.
-        const auto words = p.entry(compass.plate.colour);
-        EXPECT_GT(count_of(picture, compass.plate.at.x, compass.plate.at.y, compass.plate.w,
-                           compass.plate.h, words),
-                  40)
-            << reading.name;
-        shoot(picture, "console_fight_course_chosen.png");
+        const auto reading = screen->instruments().clock;
+        ASSERT_EQ(reading.day, day);
+        const int needle = (day * (clock.needles - 1) * 2 + clock.full) / (2 * clock.full);
+        EXPECT_EQ(needle, slot == 0 ? 0 : slot == 1 ? 32 : clock.needles - 1);
+        std::vector<cockpit_point> frames{clock.face, needle_of(clock, needle)};
+        if (reading.warning)
+            frames.push_back(*clock.pip), ++lamps;
+        EXPECT_EQ(p.unlike(picture, compass_sheet, frames, clock.at, 64, 64), 0)
+            << "day " << day << ": the face and the needle " << needle
+            << (reading.warning ? " and the lamp" : "");
+        plate_words[slot] = count_of(picture, clock.plate.at.x, clock.plate.at.y, clock.plate.w,
+                                     clock.plate.h, p.entry(clock.plate.colour));
+        EXPECT_GT(plate_words[slot], 20) << "the day is written on the plate: day " << day;
+        shoot(picture, "console_clock_day_" + std::to_string(day) + ".png");
     }
-
-    // No place chosen: the dark face, the needle stowed, the idle words.
-    choose(0);
-    {
-        const auto& picture = look();
-        ASSERT_FALSE(screen->compass_reading_now().chosen);
-        EXPECT_EQ(p.unlike(picture, compass_sheet, {*compass.face_dim, *compass.stowed}, compass.at,
-                           64, 64),
-                  0);
-        shoot(picture, "console_fight_no_course.png");
-    }
+    EXPECT_NE(plate_words[0], plate_words[2]) << "'DAY 0/40' and 'DAY 40/40' are not alike";
+    // The lamp is lit by the Ebb's warning: while a system is within its ten days of drowning
+    // (Lowwater on day 16 and Margin on day 30 do), and not on the first day, nor when the
+    // next is further off or all that will have drowned have.
+    set_day(0);
+    EXPECT_FALSE(screen->instruments().clock.warning);
+    set_day(8);
+    EXPECT_TRUE(screen->instruments().clock.warning);
+    set_day(38);
+    EXPECT_FALSE(screen->instruments().clock.warning);
+    EXPECT_GT(lamps, 0) << "day 20 is within ten days of Margin's";
+    set_day(20);
 
     // The fleet gone, so that nothing knocks the tug about while the gauges are read.
     for (int i = world.count - 1; i >= 2; --i)
         if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
             world.bodies[static_cast<std::size_t>(i)].owner == 3)
             world.remove(i);
-    // The fourth cell fitted: the tug's best speed is the gauge's full reading.
+    // The fourth cell fitted.
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    ASSERT_EQ(speed.full, 96);
     ASSERT_EQ(integrity.full, 28);
     // (The cells first, then the drive: a tug with half its parts working still flies.)
     const auto every_socket = [&](auto&& change) {
@@ -1040,54 +1040,125 @@ TEST(long_ebb_cockpit,
     declared.refresh();
     struct stage {
         const char* name;
-        int speed, working;
+        int working;
     };
-    for (const auto& s : {stage{"empty", 0, 0}, stage{"half", 54, 14}, stage{"full", 96, 28}}) {
+    for (const auto& s : {stage{"empty", 0}, stage{"half", 14}, stage{"full", 28}}) {
         // Every socket is fitted with a part of its bay; the first `working` of them work.
         int count = 0;
         every_socket([&](auto& socket, auto&) { socket.working = count++ < s.working; });
-        // (The tug is not thrusting, so it slows: it is given its speed again before each frame,
-        // and has lost at most a little of it when the picture is taken.)
-        for (int tick = 0; tick < 8; ++tick) {
-            world.bodies[0].speed = s.speed;
-            game.walk->run_ticks(1);
-        }
+        game.walk->run_ticks(8);
         const auto& picture = game.walk->picture();
         ASSERT_TRUE(p.unshaken(picture)) << s.name;
-        const int flown = screen->instruments().speed;
-        EXPECT_LE(flown, s.speed) << s.name;
-        EXPECT_GE(flown, s.speed - 5) << s.name;
-        const int speed_needle =
-            (std::clamp(flown, 0, speed.full) * 46 + speed.full) / (2 * speed.full);
         const int parts_needle = (s.working * 46 + integrity.full) / (2 * integrity.full);
-        EXPECT_EQ(p.unlike(picture, gauge_sheet, {speed.face, needle_of(speed, speed_needle)},
-                           speed.at, 36, 36),
+        // (No thruster is asked for: the thrusters' needle is at rest.)
+        EXPECT_EQ(p.unlike(picture, gauge_sheet, {thrusters.face, needle_of(thrusters, 0)},
+                           thrusters.at, 36, 36),
                   0)
-            << s.name << ": the speed's needle is frame " << speed_needle;
+            << s.name << ": the thrusters' needle rests";
         EXPECT_EQ(p.unlike(picture, gauge_sheet,
                            {integrity.face, needle_of(integrity, parts_needle)}, integrity.at, 36,
                            36),
                   0)
             << s.name << ": the working parts' needle is frame " << parts_needle;
         if (std::string(s.name) == "empty") {
-            EXPECT_EQ(speed_needle, 0);
             EXPECT_EQ(parts_needle, 0);
-            // No part works, the star compasses among them: the empty seat, and the dark plate
-            // with no words.
-            EXPECT_EQ(p.unlike(picture, compass_sheet, {*compass.socket}, compass.at, 64, 64), 0);
-            EXPECT_EQ(p.unlike(picture, compass_sheet, {compass.plate.cut_dim}, compass.plate.at,
-                               compass.plate.w, compass.plate.h),
+            // No part works, the Ebb clocks among them: the empty seat, and the dark plate with
+            // no words.
+            EXPECT_EQ(p.unlike(picture, compass_sheet, {*clock.socket}, clock.at, 64, 64), 0);
+            EXPECT_EQ(p.unlike(picture, compass_sheet, {clock.plate.cut_dim}, clock.plate.at,
+                               clock.plate.w, clock.plate.h),
+                      0);
+            EXPECT_EQ(count_of(picture, clock.plate.at.x, clock.plate.at.y, clock.plate.w,
+                               clock.plate.h, p.entry(clock.plate.colour)),
                       0);
         } else if (std::string(s.name) == "full") {
-            EXPECT_EQ(speed_needle, 23);
             EXPECT_EQ(parts_needle, 23);
         } else {
-            // (The retro thrusters catch up gently, so the tug has lost less of its speed than
-            // it would have to the whole thrust: the needle is a frame up on the parts'.)
-            EXPECT_EQ(speed_needle, 13);
             EXPECT_EQ(parts_needle, 12);
         }
         shoot(picture, std::string("console_gauges_") + s.name + ".png");
+    }
+}
+
+TEST(long_ebb_cockpit,
+     the_thrusters_dial_rises_with_the_keys_and_eases_back_and_a_craft_flown_reads_none) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_thrusters");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(3, 1, 40);
+    ASSERT_NE(screen, nullptr);
+    auto& world = cockpit_game::world_of(*screen);
+    // The fleet far off, so that nothing is in the way.
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+            world.bodies[static_cast<std::size_t>(i)].owner == 3)
+            world.remove(i);
+    const auto use = [&] { return screen->instruments().thrust_use; };
+    EXPECT_EQ(use(), 0);
+    // W held: the needle rises with the thrusters' ease-in, to a fifth of the dial or more (one
+    // axis of the four at its whole force reads 500).
+    game.walk->feed(key("key:w", true));
+    std::vector<int> rising;
+    for (int f = 0; f < 10; ++f) {
+        game.walk->run_ticks(2);
+        rising.push_back(use());
+    }
+    EXPECT_GT(rising.back(), 100);
+    EXPECT_LE(rising.back(), 500);
+    EXPECT_TRUE(std::ranges::is_sorted(rising)) << "it rises and does not fall";
+    EXPECT_GT(rising.back(), rising.front());
+    const int top = use();
+    // W and D together read more than W alone: the size of the push of two axes.
+    game.walk->feed(key("key:d", true));
+    for (int f = 0; f < 10; ++f)
+        game.walk->run_ticks(2);
+    EXPECT_GT(use(), top);
+    EXPECT_LE(use(), 1000);
+    shoot(game.walk->picture(), "console_thrusters_up_and_right.png");
+    game.walk->feed(key("key:d", false));
+    // Let go: it falls to rest, not at once.
+    game.walk->feed(key("key:w", false));
+    game.walk->run_ticks(2);
+    const int first = use();
+    EXPECT_GT(first, 0) << "the needle is eased back, not dropped";
+    std::vector<int> falling{first};
+    for (int f = 0; f < 80 && falling.back() > 0; ++f) {
+        game.walk->run_ticks(2);
+        falling.push_back(use());
+    }
+    EXPECT_EQ(falling.back(), 0) << "and comes to rest";
+    // (The key's last push is still latched for a frame: it may rise once more, then it only
+    // falls.)
+    const auto peak = std::ranges::max_element(falling);
+    EXPECT_TRUE(std::is_sorted(peak, falling.end(), std::greater<>()))
+        << "it only falls: " << ::testing::PrintToString(falling);
+    EXPECT_GE(*peak - falling.back(), 300) << "from well up the dial";
+    EXPECT_GT(falling.size(), 3u);
+    // A craft flown: the tug's thrusters are not worked, and the needle rests.
+    ASSERT_TRUE(press(*game.walk, "key:h"));
+    game.walk->run_ticks(8);
+    ASSERT_GE(screen->sim().viewpoint(), 2) << "the hornet is flown";
+    game.walk->feed(key("key:w", true));
+    for (int f = 0; f < 10; ++f)
+        game.walk->run_ticks(2);
+    game.walk->feed(key("key:w", false));
+    EXPECT_EQ(use(), 0);
+}
+
+TEST(long_ebb_cockpit, the_part_that_fits_the_clock_is_an_ebb_clock_with_the_id_the_saves_know) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_cockpit_clock_item");
+    ASSERT_TRUE(game.begin());
+    const auto& items = *game.run.host->data().items;
+    const int number = items.find("star_compass");
+    ASSERT_GE(number, 0) << "the id is kept";
+    EXPECT_EQ(items.at(number).name, "Ebb clock");
+    for (const char* text :
+         {"words/screens.json", "layouts/engine_room.json", "layouts/trade.json"}) {
+        const auto file = text_of(text);
+        EXPECT_NE(file.find("Ebb clock"), std::string::npos) << text;
+        EXPECT_EQ(file.find("Star compass"), std::string::npos) << text;
+        EXPECT_EQ(file.find("Star compasses"), std::string::npos) << text;
     }
 }
 
@@ -1144,7 +1215,7 @@ TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_qu
         game.walk->run_ticks(6);
         return std::pair{screen->ship_model().radar_reach(), screen->radar().range()};
     };
-    // The starting tug has two range eyes (and two compasses) in the eyes' bay: a reach of 150
+    // The starting tug has two range eyes (and two Ebb clocks) in the eyes' bay: a reach of 150
     // percent, the radar's middle level of 6400 seen to 9600.
     ASSERT_EQ(declared.bays[4].size(), static_cast<std::size_t>(eyes));
     EXPECT_EQ(reach(), (std::pair{150, 9600}));

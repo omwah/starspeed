@@ -286,7 +286,7 @@
  ],
  "dials": [
   {
-   "kind": "compass",
+   "kind": "gauge",
    "at": [
     112,
     386
@@ -308,26 +308,12 @@
     0,
     256
    ],
-   "face_dim": [
-    64,
-    256
-   ],
-   "stowed": [
-    128,
-    256
-   ],
    "pip": [
     192,
     256
    ],
-   "elevations": {
-    "count": 9,
-    "cut": [
-     256,
-     256
-    ],
-    "step": 1024
-   },
+   "source": "ebb_days",
+   "full": 40,
    "item": "star_compass",
    "plate": {
     "at": [
@@ -352,7 +338,7 @@
     ],
     "colour": 14,
     "dim_colour": 8,
-    "idle": "NO COURSE"
+    "format": "DAY {}/{full}"
    },
    "socket": [
     960,
@@ -382,8 +368,8 @@
     0,
     108
    ],
-   "source": "speed",
-   "full": 96
+   "source": "thrusters",
+   "full": 1000
   },
   {
    "kind": "gauge",
