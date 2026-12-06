@@ -463,6 +463,12 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                     std::fprintf(stderr, "the chart has no dim picture pictures/%s.png\n",
                                  look->dim->picture.c_str());
             }
+            if (look->dial) {
+                map.dial_sheet = content_->picture(look->dial->sheet);
+                if (!map.dial_sheet && missing_pictures_.insert(look->dial->sheet).second)
+                    std::fprintf(stderr, "the chart has no dial picture pictures/%s.png\n",
+                                 look->dial->sheet.c_str());
+            }
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;

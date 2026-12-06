@@ -102,6 +102,7 @@ Three more steps of `world_events` are optional: the original games' answer to e
   system's name, a palette entry for the words and a ring round its place, a ring's half width, and a colour for the
   system's name (`dim`: the whole system is dimmed, see `map.dim` of the chart's layout, and its name
   keeps that colour even when chosen); and `tide`, 0 to 100, how high the tide stands over the view (drawn as the layout's `map.tide` says).
+  system's name; and `tide`, 0 to 100, how high the tide stands over the view (drawn as the layout's `map.tide` says); and `day`, the day of the run (0 without a clock), which the layout's `map.dial` reads.
 - `cockpit_clock(view)` is asked every frame the cockpit is drawn, for a [dial](layouts-cockpit.md#dials) or a bar whose
   source is `ebb_days`. It answers a `clock_reading` (`screens/instruments.h`): the `day` the dial reads and a `warning`
   that lights the dial's lamp. Without it the day is 0 and there is no warning. It changes nothing.

@@ -32,6 +32,9 @@ struct chart_overlay {
     /// How high the tide stands over the view, from its lower edge: 0 (none) to 100 (the whole
     /// view). It is drawn where the layout's map says how (`tide`).
     int tide = 0;
+    /// The day of the run (0 to the game's last day), which a dial of the chart's map reads
+    /// (`map.dial`); 0 for a game without a clock.
+    int day = 0;
     friend bool operator==(const chart_overlay&, const chart_overlay&) = default;
 };
 

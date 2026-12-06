@@ -91,6 +91,17 @@ round the chosen system stays), and, where the map has `"dim": {"picture": "<nam
 `pictures/<name>.png` (the map's picture with its stars drawn dim, the same size and place as `picture`) from `reach`
 units left, right, above and below the system's place is drawn over the map's own, under the tide, the marks and the
 names. Without `dim` in the map the system's name alone is dimmed; without a mark that says `dim` nothing differs.
+With `"dial"` a map has a dial over its picture whose needle reads the game's clock (`day` of the
+[chart overlay](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart); 0 for a game with no clock):
+`{"x": 1556, "y": 744, "sheet": "chart_dial", "frame": [160, 160], "frames": 41, "columns": 8, "source": "ebb_days",
+"full": 40}`. `sheet` is a picture (`pictures/<name>.png`, on the game's palette) of `frames` needle frames, each `frame`
+(width, height) pixels, `columns` to a row (all in one row if left out), colour 0 clear. The frame shown is the one a
+[cockpit gauge](layouts-cockpit.md) of the same `source` and `full` shows: the day held between 0 and `full`, then the
+nearest of the `frames` frames (frame 0 at day 0, the last at `full`). It is laid over the picture with its top left at
+`x`, `y` (in the chart's units, from its top left), under the tide and the marks. `source` is `ebb_days`, the only
+reading a chart's dial has. All keys but `columns` are needed, and the frame must lie within the chart's space. Without
+`dial`, or if the sheet is not there (told once on the error output), the map shows no needle; the face the needle reads
+over is part of the map's picture.
 The map has no information page. A game whose picture is not there is told so once on its error output and is shown
 the chart as it would be without `map`.
 

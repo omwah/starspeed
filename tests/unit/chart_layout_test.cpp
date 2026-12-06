@@ -644,6 +644,58 @@ TEST(chart_layout, a_maps_tide_is_read_with_its_defaults_and_refused_when_out_of
     }
 }
 
+TEST(chart_layout, a_maps_dial_is_read_with_its_defaults_and_refused_when_wrong) {
+    auto read = supply::read_chart_layout(
+        R"({"space": [1920, 1080], "map": {"picture": "table", "dial": {"x": 1556, "y": 744, "sheet": "needles",
+            "frame": [160, 150], "frames": 41, "columns": 8, "source": "ebb_days", "full": 40}}})",
+        "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->map && read->map->dial);
+    const auto& d = *read->map->dial;
+    EXPECT_EQ(d.at.x, 1556);
+    EXPECT_EQ(d.at.y, 744);
+    EXPECT_EQ(d.sheet, "needles");
+    EXPECT_EQ(d.frame_w, 160);
+    EXPECT_EQ(d.frame_h, 150);
+    EXPECT_EQ(d.frames, 41);
+    EXPECT_EQ(d.columns, 8);
+    EXPECT_EQ(d.full, 40);
+    EXPECT_EQ(d.source, chart_layout::map_look::dial_look::source_kind::ebb_days);
+    // Columns left out: every frame in one row. No dial key, no dial.
+    read = supply::read_chart_layout(
+        R"({"space": [1920, 1080], "map": {"picture": "t", "dial": {"x": 0, "y": 0, "sheet": "n",
+            "frame": [8, 8], "frames": 41, "source": "ebb_days", "full": 40}}})",
+        "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->map->dial->columns, 41);
+    read = supply::read_chart_layout(R"({"map": {"picture": "table"}})", "x.json");
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(read->map->dial) << "no dial key, no dial";
+    const auto whole = nlohmann::json::parse(
+        R"({"x": 10, "y": 10, "sheet": "n", "frame": [8, 8], "frames": 41, "source": "ebb_days", "full": 40})");
+    const auto refused = [&](const nlohmann::json& dial) {
+        const nlohmann::json in{{"space", {320, 200}}, {"map", {{"picture", "t"}, {"dial", dial}}}};
+        return !supply::read_chart_layout(in.dump(), "x.json");
+    };
+    EXPECT_FALSE(refused(whole)) << "the whole record is read";
+    for (const auto& [key, value] : whole.items()) {
+        auto in = whole;
+        in.erase(key);
+        EXPECT_TRUE(refused(in)) << key << " is needed";
+    }
+    for (const char* bad :
+         {R"({"source": "fuel"})", R"({"source": 3})", R"({"frames": 1})", R"({"frames": 5000})",
+          R"({"full": 0})", R"({"full": 70000})", R"({"frame": [8]})", R"({"frame": [0, 8]})",
+          R"({"frame": [8, 8, 8]})", R"({"frame": ["a", 8]})", R"({"columns": 0})",
+          R"({"columns": 42})", R"({"sheet": "a/b"})", R"({"x": -1})", R"({"x": 313})",
+          R"({"y": 193})", R"({"depth": 3})"}) {
+        auto in = whole;
+        for (const auto& [key, value] : nlohmann::json::parse(bad).items())
+            in[key] = value;
+        EXPECT_TRUE(refused(in)) << bad;
+    }
+}
+
 TEST(chart_layout, a_file_with_an_unknown_key_a_wrong_kind_or_a_place_outside_is_refused_by_name) {
     for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
              {R"({"colour": 3})", "'colour'"},
@@ -1076,6 +1128,65 @@ TEST(chart_map,
     EXPECT_EQ(sprites(record(*plain, font)), sprites(before));
 }
 
+TEST(chart_map, a_maps_dial_draws_the_needle_frame_of_the_day_in_its_place_and_nothing_without_it) {
+    auto l = map_layout();
+    l.map->dial = chart_layout::map_look::dial_look{
+        {700, 400}, "needles", 20, 10,
+        41,         8,         40, chart_layout::map_look::dial_look::source_kind::ebb_days};
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    auto parts = map_parts(rig);
+    auto sheet = std::make_shared<content::image>();
+    sheet->width = 8 * 20, sheet->height = 6 * 10;
+    sheet->pixels.assign(160u * 60u, 0);
+    parts.dial_sheet = sheet;
+    map->set_map(parts);
+    const auto font = test::chart_font();
+    screens::chart_overlay put;
+    map->set_overlay([&put] { return put; });
+    const auto dial_calls = [&](int day) {
+        put.day = day;
+        const auto calls = record(*map, font);
+        std::vector<call> out;
+        std::ranges::copy_if(calls, std::back_inserter(out),
+                             [](const call& c) { return c.kind == "sprite" && c.at[2] == 160; });
+        return out;
+    };
+    // Day 0 is the first frame, day 20 the twenty-first (row 2, column 4), day 40 the last, and
+    // a day past the last holds at it; each is the sheet laid so that frame shows in its place.
+    EXPECT_EQ(dial_calls(0), (std::vector<call>{{"sprite", 700, 400, {0, 0, 160, 60}, 0, {}}}));
+    EXPECT_EQ(dial_calls(20),
+              (std::vector<call>{{"sprite", 700, 400, {-80, -20, 160, 60}, 0, {}}}));
+    EXPECT_EQ(dial_calls(40), (std::vector<call>{{"sprite", 700, 400, {0, -50, 160, 60}, 0, {}}}));
+    EXPECT_EQ(dial_calls(99), dial_calls(40));
+    EXPECT_EQ(dial_calls(-3), dial_calls(0));
+    // Without the dial in the layout, or without its sheet, only the picture is drawn.
+    const auto sprites = [](const std::vector<call>& calls) {
+        return std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; });
+    };
+    auto plain = rig.chart(map_layout(), true);
+    plain->set_map(map_parts(rig));
+    plain->set_overlay([&put] { return put; });
+    EXPECT_EQ(sprites(record(*plain, font)), 1);
+    auto bare = rig.chart(l, true);
+    bare->set_map(map_parts(rig));
+    bare->set_overlay([&put] { return put; });
+    EXPECT_EQ(sprites(record(*bare, font)), 1)
+        << "a layout with a dial and no sheet shows no needle";
+}
+
+TEST(chart_map, the_needle_frame_of_a_gauge_is_the_nearest_one_held_to_its_range) {
+    EXPECT_EQ(screens::gauge_needle_frame(0, 40, 41), 0);
+    EXPECT_EQ(screens::gauge_needle_frame(20, 40, 41), 20);
+    EXPECT_EQ(screens::gauge_needle_frame(40, 40, 41), 40);
+    EXPECT_EQ(screens::gauge_needle_frame(-5, 40, 41), 0);
+    EXPECT_EQ(screens::gauge_needle_frame(90, 40, 41), 40);
+    // (The cockpit's clock: 64 frames over the 40 days, day 40 the last.)
+    EXPECT_EQ(screens::gauge_needle_frame(0, 40, 64), 0);
+    EXPECT_EQ(screens::gauge_needle_frame(40, 40, 64), 63);
+    EXPECT_EQ(screens::gauge_needle_frame(20, 40, 64), 32);
+}
+
 TEST(chart_map, the_original_layout_spins_looks_from_the_originals_eye_and_has_no_map) {
     const auto& o = screens::original_chart_layout();
     EXPECT_EQ(o.spin, 300);
@@ -1428,6 +1539,8 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
             "pointer": {"colour": 5, "reach": 6, "size": 7},
             "tide": {"colour": 8, "spacing": 9, "picture": "t"},
             "dim": {"picture": "d", "reach": 10}})");
+            "dial": {"x": 1, "y": 2, "sheet": "d", "frame": [3, 4], "frames": 5, "columns": 2,
+                     "source": "ebb_days", "full": 6}})");
     // (Every key the reader takes: the file above is read.)
     ASSERT_TRUE(supply::read_chart_layout(nlohmann::json{{"map", example}}.dump(), "x.json"));
     for (const auto& [key, value] : example.items())
@@ -1448,4 +1561,9 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     for (const auto& [key, value] : example.at("dim").items())
         EXPECT_TRUE(dim.at("properties").contains(key)) << key;
     EXPECT_EQ(dim.at("properties").size(), example.at("dim").size());
+    const auto& dial = map.at("properties").at("dial");
+    EXPECT_EQ(dial.at("additionalProperties"), false);
+    for (const auto& [key, value] : example.at("dial").items())
+        EXPECT_TRUE(dial.at("properties").contains(key)) << key;
+    EXPECT_EQ(dial.at("properties").size(), example.at("dial").size());
 }

@@ -205,6 +205,22 @@
             "reach": {"type": "integer", "minimum": 1, "maximum": 4096}
           }
         },
+        "dial": {
+          "description": "A dial over the map's picture: a sheet of needle frames (colour 0 clear), the frame for the reading laid with its top left at x, y. The needle frame is chosen as a cockpit gauge chooses its needle: the reading out of full, over frames frames laid columns to a row.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "sheet", "frame", "frames", "source", "full"],
+          "properties": {
+            "x": {"type": "integer", "minimum": 0, "maximum": 4095},
+            "y": {"type": "integer", "minimum": 0, "maximum": 4095},
+            "sheet": {"description": "A picture's name: pictures/<name>.png, on the game's palette.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+            "frame": {"description": "The width and the height of one needle frame.", "type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 1024}, "minItems": 2, "maxItems": 2},
+            "frames": {"type": "integer", "minimum": 2, "maximum": 1024},
+            "columns": {"description": "Frames to a row of the sheet (all in one row if left out).", "type": "integer", "minimum": 1, "maximum": 1024},
+            "source": {"description": "What the needle reads: the day of the run, out of full.", "enum": ["ebb_days"]},
+            "full": {"description": "The reading at which the needle is at its last frame.", "type": "integer", "minimum": 1, "maximum": 65535}
+          }
+        },
         "title_colour": {"$ref": "#/$defs/colour"},
         "help_colour": {"$ref": "#/$defs/colour"}
       }

@@ -1,5 +1,6 @@
 #include "games/common/screens/chart_screen.h"
 
+#include "games/common/screens/cockpit_layout.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 #include "games/common/world/species_ids.h"
@@ -756,6 +757,20 @@ void starmap_screen::draw_tide(screen_context& ctx, int percent) {
                y, v.width - 1, y);
 }
 
+void starmap_screen::draw_dial(screen_context& ctx, int day) {
+    const auto& look = layout_.map->dial;
+    if (!look || !map_->dial_sheet || look->frame_w <= 0 || look->columns <= 0)
+        return;
+    // (The frame is the one a cockpit's gauge shows for the reading: the sheet is laid out as a
+    // gauge's, and a view the size of one frame shows only that part of the sheet.)
+    const int n = gauge_needle_frame(day, look->full, look->frames);
+    render::view frame;
+    frame.origin_x = look->at.x, frame.origin_y = look->at.y, frame.max_x = look->frame_w - 1,
+    frame.max_y = look->frame_h - 1;
+    ctx.renderer.draw_sprite(frame, -(n % look->columns) * look->frame_w,
+                             -(n / look->columns) * look->frame_h, *map_->dial_sheet);
+}
+
 void starmap_screen::draw_marks(screen_context& ctx, const flight::flight_math& math,
                                 const chart_overlay& overlay) {
     auto& r = ctx.renderer;
@@ -802,8 +817,9 @@ void starmap_screen::draw_map(screen_context& ctx) {
     ui::install_image_palette(r, *m.picture);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
-    // What the game's rules put over the chart.
+    // What the game's rules put over the chart (asked once a frame): the dial, the tide, the marks.
     const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
+    draw_dial(ctx, overlay.day);
     auto text = [&](int x, int y, std::string_view s, render::color_index colour) {
         render::text_style style;
         style.fg = colour;
@@ -815,7 +831,7 @@ void starmap_screen::draw_map(screen_context& ctx) {
         text(plain.title.x, plain.title.y, plain.title_words,
              look.title_colour ? entry(*look.title_colour) : ctx.colors.highlight);
     draw_dim(ctx, *m.math, overlay);
-    // (The tide goes over them, under the marks and the names.)
+    // The tide goes over them, under the marks and the names.
     draw_tide(ctx, overlay.tide);
     // The marks, and each system's name by its place (the chosen one's in its own colour).
     draw_view(ctx, *m.math, false);

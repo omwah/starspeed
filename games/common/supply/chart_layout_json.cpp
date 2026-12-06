@@ -382,7 +382,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         auto& m = l.map.emplace();
         if (!r.keys(*map,
                     {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer", "tide",
-                     "dim"},
+                     "dim", "dial"},
                     w) ||
             !r.words(*map, "picture", m.picture, w, true, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
@@ -439,6 +439,38 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
                 !r.words(*dim, "picture", d.picture, here, true, true) ||
                 !r.number(*dim, "reach", 1, most, d.reach, here))
                 return failed();
+        }
+        if (const auto dial = map->find("dial"); dial != map->end()) {
+            const std::string here = w + ".dial";
+            auto& d = m.dial.emplace();
+            if (!r.keys(*dial, {"x", "y", "sheet", "frame", "frames", "columns", "source", "full"},
+                        here) ||
+                !r.number(*dial, "x", 0, most - 1, d.at.x, here, true) ||
+                !r.number(*dial, "y", 0, most - 1, d.at.y, here, true) ||
+                !r.words(*dial, "sheet", d.sheet, here, true, true) ||
+                !r.number(*dial, "frames", 2, 1024, d.frames, here, true) ||
+                !r.number(*dial, "full", 1, 65535, d.full, here, true))
+                return failed();
+            const auto frame = dial->find("frame");
+            if (frame == dial->end() || !frame->is_array() || frame->size() != 2 ||
+                !std::ranges::all_of(
+                    *frame, [](const json& v) { return sequence::whole_between(v, 1, 1024); }))
+                return refuse(here,
+                              "'frame' must be two whole numbers from 1 to 1024: the width and "
+                              "the height of a needle frame");
+            d.frame_w = (*frame)[0].get<int>(), d.frame_h = (*frame)[1].get<int>();
+            d.columns = d.frames;
+            if (dial->contains("columns") &&
+                !r.number(*dial, "columns", 1, d.frames, d.columns, here))
+                return failed();
+            const auto source = dial->find("source");
+            if (source == dial->end() || !source->is_string() ||
+                source->get<std::string>() != "ebb_days")
+                return refuse(here, "'source' must be \"ebb_days\" (the day of the run), the only "
+                                    "reading a chart's dial has");
+            d.source = chart_layout::map_look::dial_look::source_kind::ebb_days;
+            if (d.at.x + d.frame_w > l.space.width || d.at.y + d.frame_h > l.space.height)
+                return refuse(here, "does not lie within the chart's space");
         }
     }
     if (!check_places(l, r))

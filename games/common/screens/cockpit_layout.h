@@ -139,6 +139,13 @@ struct cockpit_point {
     friend constexpr bool operator==(const cockpit_point&, const cockpit_point&) = default;
 };
 
+/// The needle frame (of `needles`, the first at rest) that a gauge shows for a `reading` out of
+/// `full`: the reading is held between 0 and `full`, and the frame is the nearest one.
+constexpr int gauge_needle_frame(int reading, int full, int needles) {
+    const int held = reading < 0 ? 0 : reading > full ? full : reading;
+    return (held * (needles - 1) * 2 + full) / (2 * full);
+}
+
 /// A dial on the cockpit's panel: a face with a needle, drawn from frames cut from one sheet (a
 /// picture of the pack's) and laid at one place, which of them being a whole number worked out
 /// from a reading. Nothing is turned or scaled as it is drawn. Either the compass (the way to a

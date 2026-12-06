@@ -167,6 +167,20 @@ struct chart_layout {
             friend bool operator==(const dim_look&, const dim_look&) = default;
         };
         std::optional<dim_look> dim;
+        /// A dial the chart's map has over its picture: a sheet of needle frames
+        /// (pictures/<sheet>.png, colour 0 clear), one frame of `frame_w` by `frame_h` laid with
+        /// its top left at `at` (from the chart's top left), chosen as a gauge of the cockpit's
+        /// chooses its needle: the reading `source` gives, out of `full`, over `frames` frames
+        /// laid `columns` to a row. Without it the map shows no needle.
+        struct dial_look {
+            enum class source_kind { ebb_days }; ///< what the dial reads: the day of the run
+            point at;
+            std::string sheet;
+            int frame_w = 0, frame_h = 0, frames = 0, columns = 0, full = 1;
+            source_kind source = source_kind::ebb_days;
+            friend bool operator==(const dial_look&, const dial_look&) = default;
+        };
+        std::optional<dial_look> dial;
         friend bool operator==(const map_look&, const map_look&) = default;
     };
     std::optional<map_look> map;

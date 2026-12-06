@@ -70,6 +70,8 @@ public:
         std::shared_ptr<const content::image> tide_picture;
         /// The picture of the dimmed stars, where the layout's `map.dim` names one.
         std::shared_ptr<const content::image> dim_picture;
+        /// The sheet of needle frames of the layout's `map.dial` (null: no needle is drawn).
+        std::shared_ptr<const content::image> dial_sheet;
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -171,6 +173,8 @@ private:
     void draw_dim(screen_context& ctx, const flight::flight_math& math,
                   const chart_overlay& overlay);
     void draw_tide(screen_context& ctx, int percent);
+    /// The needle frame of the layout's `map.dial` for the `day` of the run, over the picture.
+    void draw_dial(screen_context& ctx, int day);
     /// The marks of the overlay: a ring round the system's place and words under its name.
     void draw_marks(screen_context& ctx, const flight::flight_math& math,
                     const chart_overlay& overlay);

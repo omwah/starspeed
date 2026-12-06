@@ -151,6 +151,7 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view) {
     screens::chart_overlay out;
     const auto day = day_in(view.world());
     out.tide = static_cast<int>(day * 100 / last_day);
+    out.day = static_cast<int>(day);
     for (const auto system : view.systems()) {
         const auto drowns = drowns_on_of(view.world(), system);
         const auto standing = tide_of(day, drowns);

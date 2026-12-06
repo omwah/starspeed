@@ -247,8 +247,7 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
                 continue;
             }
             frame(d.face);
-            const int reading = std::clamp(s.reading, 0, d.full);
-            needle((reading * (d.needles - 1) * 2 + d.full) / (2 * d.full));
+            needle(gauge_needle_frame(s.reading, d.full, d.needles));
             if (s.in_sight && d.pip)
                 frame(*d.pip);
             plate(true);
