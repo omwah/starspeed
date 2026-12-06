@@ -363,7 +363,8 @@ TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_change
         const auto& table = games::ui::binding_table();
         int at = 0;
         for (const auto& e : table)
-            if (e.action.starts_with("flight.")) {
+            // (The Ctrl, which no key of the original's shares, is not offered either.)
+            if (e.action.starts_with("flight.") && e.action != "flight.ctrl") {
                 if (e.action == "flight.fire")
                     break;
                 ++at;
