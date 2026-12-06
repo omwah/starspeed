@@ -351,8 +351,11 @@ public:
                                        hooks::home_refit_state arriving) override {
         return arriving;
     }
-    hooks::pod_trip pod(hooks::campaign_view&) override {
+    hooks::pod_trip pod(hooks::campaign_view& view) override {
         hooks::pod_trip trip;
+        // (Harbour is home: the Warden's people hold it, and the pod goes there.)
+        if (const int warden = view.species_of("warden"); warden != hooks::no_species)
+            trip.home_species = warden;
         trip.replaces_ship = false;
         trip.restocks = false;
         trip.days = 0;

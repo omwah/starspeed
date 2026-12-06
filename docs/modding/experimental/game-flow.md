@@ -73,7 +73,8 @@ by default each is what the original games do.
 - `pod(view)` is asked when the escape pod brings the player home, before `ship_lost` is told. It answers a `pod_trip`:
   whether the ship is replaced by the new one (`replaces_ship`), whether the hold is given the starting goods
   (`restocks`), the `days` the trip adds to the expedition's time (2,000, less the days since the ship was last home),
-  and the armour the new ship has once home (15). A game whose loss ends it gives `replaces_ship` and `restocks` false,
+  and the armour the new ship has once home (15), and the `home_species` whose system the pod goes to (the player's
+  own people, with none of them in the world the pod is refused: "The pod has nowhere to go"). A game whose loss ends it gives `replaces_ship` and `restocks` false,
   no days, and ends the game from `ship_lost` (or from a flow's answer to the `ship_lost` event).
 
 Lua mods have no override point for either step (their `world.*` rules cover `leg_flown`, `arrived` and `fight_won`

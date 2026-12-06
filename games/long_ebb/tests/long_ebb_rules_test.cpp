@@ -711,6 +711,7 @@ TEST(long_ebb_rules, a_lost_tug_reaches_harbour_on_the_deadline_day_with_the_shi
     EXPECT_FALSE(trip.replaces_ship);
     EXPECT_FALSE(trip.restocks);
     EXPECT_EQ(trip.days, 0);
+    EXPECT_EQ(trip.home_species, view.species_of("warden")) << "the pod goes home to Harbour";
     view.vars()["mod.long-ebb.day"] = 12;
     events.ship_lost(view);
     EXPECT_EQ(view.vars()["mod.long-ebb.day"], 40);

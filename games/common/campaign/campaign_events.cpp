@@ -85,20 +85,20 @@ campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, boo
 
 bool campaign::bring_pod_home() {
     const auto player = ensure_player(world_);
-    entt::entity home = entt::null;
-    for (const auto e : world_.view<star_system_info>())
-        if (world_.get<star_system_info>(e).species == player_species)
-            home = e;
-    if (home == entt::null)
-        return false;
     // As the original has it, a new ship waits at the home base with the starting goods; the pod's
     // trip costs two thousand days, which take the place of the days since the ship was last there.
-    // The game's rules may change any of it.
+    // The game's rules may change any of it, and name the people whose system is home.
     hooks::pod_trip trip;
     {
         auto seen = view();
         trip = world_event_service().pod(seen);
     }
+    entt::entity home = entt::null;
+    for (const auto e : world_.view<star_system_info>())
+        if (world_.get<star_system_info>(e).species == trip.home_species)
+            home = e;
+    if (home == entt::null)
+        return false;
     if (trip.replaces_ship)
         ships().player_model() = ships().escape_model();
     if (trip.restocks) {

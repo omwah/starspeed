@@ -593,8 +593,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return make_arrival(world_.get<location>(player).system);
     };
     a.pod_refusal = [this] {
+        auto seen = view();
+        const int home = world_event_service().pod(seen).home_species;
         for (const auto e : world_.view<star_system_info>())
-            if (world_.get<star_system_info>(e).species == player_species)
+            if (world_.get<star_system_info>(e).species == home)
                 return std::string();
         return ship_part().pod_home_text;
     };

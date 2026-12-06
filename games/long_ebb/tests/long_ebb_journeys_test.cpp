@@ -464,6 +464,54 @@ TEST(long_ebb_journeys, flying_to_and_fro_alone_runs_the_days_out_at_the_twentie
     EXPECT_EQ(log.days(), last_day);
 }
 
+TEST(long_ebb_journeys,
+     a_tug_given_up_in_the_pod_in_a_fight_is_lost_and_the_run_ends_on_the_last_day) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_lost");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(shepherd));
+    const auto day = game.var("mod.long-ebb.day");
+    // A fleet of the Orrow's hammers meets the tug, which sits still for half a minute (it is not
+    // flown), and the pilot leaves it in the pod: Escape with a Shift held.
+    auto screen = game.run.game->make_combat(3, 1, true);
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(screen.get()), nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(70 * 30);
+    ASSERT_TRUE(press_with(*game.walk, "key:left_shift", "key:escape"));
+    std::string seen;
+    for (int tick = 0; tick < 70 * 150 && game.walk->screen_name() != "ending"; tick += 35) {
+        game.walk->run_ticks(35);
+        const auto name = game.walk->screen_name();
+        if (seen.find(name) == std::string::npos)
+            seen += name + " ";
+    }
+    EXPECT_EQ(game.var(story::ended_variable), 1) << "screens seen: " << seen;
+    EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::lost))
+        << "screens seen: " << seen;
+    EXPECT_EQ(game.var("mod.long-ebb.day"), last_day) << "the pod comes home on the last day";
+    EXPECT_GT(last_day, day);
+    EXPECT_EQ(game.walk->screen_name(), "ending") << "screens seen: " << seen;
+    EXPECT_EQ(tug_at(game), harbour);
+}
+
+namespace {
+
+/// Brings the tug to Harbour on day `arrival` from `from`: it flies to `from` first as a player
+/// does, the day is then put to what makes the way home end on `arrival` (by the game's own
+/// variable), and the way home is flown through the chart. False if the drive does not go.
+::testing::AssertionResult arrive_at_harbour(play& game, int from, int arrival) {
+    if (tug_at(game) != from) {
+        // (The way out is flown early in the run: the day is put back first.)
+        game.vars()["mod.long-ebb.day"] = 2;
+        if (auto there = game.fly_to(from); !there)
+            return there;
+    }
+    game.vars()["mod.long-ebb.day"] = arrival - days_a_leg * legs_between(game, from, harbour);
+    return game.fly_to(harbour);
+}
+
+} // namespace
+
 TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_warden) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_harbour_start");

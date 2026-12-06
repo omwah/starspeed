@@ -18,12 +18,16 @@ using common::home_refit_state;
 /// What the escape pod's trip does. The defaults are the original games': a new ship waits at the
 /// home base with the starting goods, the trip takes two thousand days (which take the place of the
 /// days since the ship was last at home) and the new ship's armour is fifteen. A game whose loss
-/// ends the game gives `replaces_ship` false and `restocks` false and ends it from `ship_lost`.
+/// ends the game gives `replaces_ship` false and `restocks` false and ends it from `ship_lost`. A
+/// game whose home base is a people's other than the player's names it in `home_species`.
 struct pod_trip {
     bool replaces_ship = true; ///< a new ship, as the escape ship's fitting says
     bool restocks = true;      ///< the hold holds the starting goods
     int days = 2000;           ///< what the trip adds to the score's time (0 for none)
     int armour = combat::ship_systems::new_ship_armour; ///< the new ship's armour once home
+    /// The species whose system the pod goes to as home (the player's own people's, as the original
+    /// games have it); with no such system the pod has nowhere to go and is refused.
+    int home_species = player_species;
     friend bool operator==(const pod_trip&, const pod_trip&) = default;
 };
 
