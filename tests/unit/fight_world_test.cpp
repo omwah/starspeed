@@ -108,6 +108,7 @@ TEST(fight_world_file, a_game_without_the_file_flies_the_original_world_and_the_
     hooks::game_data data;
     EXPECT_EQ(data.fight_world.world, fight_world::kind::narrow);
     EXPECT_EQ(data.fight_world.given, 0u);
+    EXPECT_EQ(data.fight_world.given_more, 0u);
     EXPECT_EQ(read_says(data, R"({"world": "wide"})"), "");
     EXPECT_EQ(data.fight_world.world, fight_world::kind::wide);
     // (Every number left out is the default of the struct.)
@@ -271,8 +272,10 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
+    expected.given_more = data.fight_world.given_more;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, ~0ull); // (64 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, ~0ull);   // (the first 64 numbers, each noted where it was)
+    EXPECT_EQ(data.fight_world.given_more, 0u); // (the mask's second word: no number beyond 64 yet)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

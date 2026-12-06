@@ -288,8 +288,28 @@ struct fight_world {
     /// `damage_per_hull`). 0: no turret thinks, and a script that asks for it is refused.
     int turret_damage = 0;
 
-    /// Which numbers the game gave in its file (the loader's concern).
+    // Maneuvering thrusters (off by default: `wide_world::player_thrusters` is not read). They work
+    // in a fight whose player flies by thrust (`thrust_accel` above 0) and are scaled by the
+    // working power cells as the thrust is (`thrust_power_ref`).
+    /// The force of the sideways thrusters (mass units times fine units a frame squared): the
+    /// player's velocity changes along its own right axis by this over its mass (`player_mass`) in
+    /// a frame. 0: no sway.
+    int thruster_sway = 0;
+    /// The same for the thrusters along the player's own up axis. 0: no heave.
+    int thruster_heave = 0;
+    /// The angular acceleration of the roll thrusters about the nose, in the units of `hold_torque`
+    /// (sixteenths of a 16-bit angle unit a frame, each frame). 0: no roll.
+    int thruster_roll = 0;
+    /// The most speed (speed units) a thruster raises the player's velocity to along its axis;
+    /// a speed already past it is neither raised nor lowered by pushing the same way. 0: the
+    /// player's top speed.
+    int thruster_top = 0;
+
+    /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
+    /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is
+    /// the 65th).
     std::uint64_t given = 0;
+    std::uint64_t given_more = 0;
 
     friend bool operator==(const fight_world&, const fight_world&) = default;
 };

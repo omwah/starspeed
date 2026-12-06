@@ -714,15 +714,15 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
             throw std::runtime_error("the field \"" + key + "\" of the file is not read");
     fight_world made;
     made.world = one_of(entry.at("world"), "world", kinds);
-    std::uint64_t bit = 1;
+    std::size_t place = 0;
     for (const auto& f : fields) {
         if (entry.contains(f.key)) {
             made.*f.into = whole(entry.at(f.key), f.key, f.least, f.most);
-            made.given |= bit;
+            (place < 64 ? made.given : made.given_more) |= std::uint64_t{1} << (place % 64);
         }
-        bit <<= 1;
+        ++place;
     }
-    if (made.given != 0 && made.world == fight_world::kind::narrow)
+    if ((made.given != 0 || made.given_more != 0) && made.world == fight_world::kind::narrow)
         throw std::runtime_error("the numbers of the wide world need \"world\": \"wide\"");
     if (made.recall_close_speed > made.recall_speed)
         throw std::runtime_error("\"recall_close_speed\" must not be above \"recall_speed\"");
