@@ -2,6 +2,7 @@
   "picture": "cockpit",
   "bracket_picture": "hornet_panel",
   "stars": {"colours": [4, 7, 10, 13, 16], "speeds": [0, 16, 12, 10, 8, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]},
+  "radar": {"mark_bodies": 1},
   "system_names": ["Drive", "Lance", "Screens", "Power", "Eyes"],
   "glow_shades": [64, 66, 68, 70, 72],
   "scenery": {
@@ -25,6 +26,22 @@
       }
     },
     "bodies": {"world_distance": 25000, "sun_distance": 1000000, "world_mass": 12000000, "sun_mass": 2000000000},
+    "sky": {"places": {
+      "harbour": {"world": {"radius": 153000000, "mass": 175567500000000, "mass_shift": 6},
+                    "sun": {"radius": 15300000000, "mass": 193119049072266, "mass_shift": 19}},
+      "margin": {"world": {"radius": 45900000, "mass": 252817200000000, "mass_shift": 2},
+                   "sun": {"radius": 9180000000, "mass": 278091430664063, "mass_shift": 17}},
+      "lectern": {"world": {"radius": 1377000000, "mass": 222202617187500, "mass_shift": 12},
+                    "sun": {"radius": 13770000000, "mass": 156426429748536, "mass_shift": 19}},
+      "anvil": {"world": {"radius": 153000000, "mass": 175567500000000, "mass_shift": 6},
+                  "sun": {"radius": 12240000000, "mass": 247192382812500, "mass_shift": 18}},
+      "slag": {"world": {"radius": 107100000, "mass": 172056150000000, "mass_shift": 5},
+                 "sun": {"radius": 21420000000, "mass": 189256668090821, "mass_shift": 20}},
+      "shepherd": {"world": {"radius": 3060000, "mass": 4494528000000, "mass_shift": 0},
+                     "sun": {"radius": 13005000000, "mass": 279057025909424, "mass_shift": 18}},
+      "lowwater": {"world": {"radius": 91800000, "mass": 252817200000000, "mass_shift": 4},
+                     "sun": {"radius": 7650000000, "mass": 193119049072266, "mass_shift": 17}}
+    }},
     "folder": "bodies", "radius": 84, "dx": 250, "dy": -30,
     "directions": [[300, 1000, -40], [-250, 1000, 30], [120, 1000, 100], [-60, 1000, -80],
                    [380, 1000, 60], [-340, 1000, -30], [0, 1000, 20], [200, 1000, -100]],

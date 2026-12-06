@@ -37,6 +37,7 @@
  "thrust_accel": 96,
  "thrust_power_ref": 72,
  "scenery_bodies": 4,
+ "sky_bodies": 4,
  "gyro_terms": 1,
  "contact_points": 5,
  "part_mass": 1,

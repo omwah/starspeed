@@ -250,10 +250,48 @@ two minutes (not every frame), and the skiffs'
 bank. A tug that is thrown by a ram and does not brake goes on drifting (true inertia): such a fight can run on for minutes,
 which is why a ram is kept rare.
 
+## The worlds' and suns' true size (the sky)
+
+The worlds and suns of the seven systems are at their true size and distance, in the fight's sky and not in its space
+(decided 2026-12-05, the owner's: a tug is 1,039 units long at 24 units to the metre, 43 m; Harbour's world is about
+the Earth's size, 6,371 km, 153,000,000 units across its radius, and the suns a hundred times that, 15 thousand million).
+They are drawn by their direction and angular size from where the tug is and are not solid; a tug flies through where
+they are drawn, and the ark and the stations remain solid bodies of the space. How each looks at the arrival is as before
+(`distances` and `bodies` in `content/cockpit.json` say how large: the world a fifth of its distance across its radius,
+the sun 0.068), so each stands five radii off and a sun fourteen and seven tenths. The sizes, in the Earth's radius for the
+world and for the sun (`scenery.sky` in `content/cockpit.json`; the owner may change any of them):
+
+| System | World | Sun |
+| --- | --- | --- |
+| Harbour | 1.0 | 100 |
+| Margin | 0.3 (a small pale moon) | 60 (small and pale) |
+| Lectern | 9.0 (the library-world, a giant) | 90 |
+| Anvil | 1.0 | 80 |
+| Slag | 0.7 (a scorched world) | 140 (the largest of the seven) |
+| Shepherd | 0.02 (the comet, about 3,000,000 units across its radius) | 85 |
+| Lowwater | 0.6 (the cracked ice world) | 50 (small and cold) |
+
+The pull at the arrival is kept as it was: the mass of each body is the flat one (world 12,000,000 and sun
+2,000,000,000 mass units) times the square of the ratio of its true distance to the flat one, so that mass over the square
+of the distance is what it was (up to the mantissa's rounding, 2^-48): at Harbour a coasting tug gains about 3.9 fine units a
+second each second as before (the flat and the sky packs' tugs agree to a hundredth,
+`long_ebb_cockpit.the_pull_of_the_worlds_and_suns_at_arrival_is_what_the_flat_bodies_gave`). What changed is that the
+distance to a body no longer shrinks as the tug flies toward it, for the fight's space is a few million units across and a
+world is hundreds of millions off: the pull changes by the share of the true distance the tug has flown (at the farthest
+point of the space, about a half of one percent at Harbour). Flying toward the world no longer brings it near: it can be
+neither reached nor rested against.
+
+The radar marks them (`radar.mark_bodies` 1): each world and sun is a dot of two by two points in the colour most of its
+picture has, at the rim of the field in its direction (they are far past the radar's range), and the ark is a blip like
+a ship's while she is within the radar's range (a dot at the rim past it: she stands about 10,000 units off, and the radar
+sees 6,400 at its middle level, 16,384 at its farthest).
+
 ## Flying toward a world
 
-The world and the sun of a system are real bodies in the fight's space. Flying at the world with the engines at full
-throttle, it grows through the window (about 80 pixels across at the arrival, filling the window at 7,000 units)
-and the tug rests against its surface at 5,000 units from its middle, with no way through; flying round it keeps the
-day side where it was. The sun is a million units off and cannot be reached. Ships come round it as they come round
-nothing: a ship is moved off the surface, and the fleets still come for the tug.
+(Before the sky, 2026-12-05: the world and the sun of a system were real bodies in the fight's space, the world 25,000
+units off, solid at 5,000 units from its middle; the paragraph that follows is the flat packs', which the tests still
+fly with `bodies::flat`.) Flying at the world with the engines at full throttle, it grew through the window (about 80
+pixels across at the arrival, filling the window at 7,000 units) and the tug rested against its surface at 5,000 units from
+its middle, with no way through; flying round it kept the day side where it was. The sun was a million units off and could
+not be reached. Ships came round it as they come round nothing: a ship was moved off the surface, and the fleets still came
+for the tug. In the sky layer the world and the sun are drawn only by direction and angular size (see above).

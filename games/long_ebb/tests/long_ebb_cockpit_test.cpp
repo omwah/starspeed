@@ -14,6 +14,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -34,6 +35,7 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <set>
 #include <string>
 #include <utility>
@@ -49,12 +51,23 @@ using namespace long_ebb_tests;
 /// (`tools/scenery_next.json`), or not at all.
 /// `space` puts them in the fight's own space (the models and `scenery.bodies`, as the pack has
 /// them; its rules allow four); `forbidden` asks for that and the rules are made to allow none.
-enum class bodies { discs, models, none, space, forbidden };
+/// `live` is the pack's own record as it ships: its worlds and suns in the fight's sky, at their
+/// true size and distance; `flat` is the same with the sky taken out, the worlds and suns then
+/// bodies of the fight's space at the distances they look from (and with the pack's masses).
+enum class bodies { discs, models, none, space, forbidden, live, flat };
 
 /// The pack's cockpit record, with its bodies drawn as `how` and then `change` made to it.
 std::string cockpit_record(bodies how, const std::function<void(json&)>& change) {
     auto record = json_of("content/cockpit.json");
+    if (how == bodies::live || how == bodies::flat) {
+        if (how == bodies::flat)
+            record.at("scenery").erase("sky");
+        if (change)
+            change(record);
+        return record.dump();
+    }
     if (record.contains("scenery")) {
+        record.at("scenery").erase("sky");
         record.at("scenery").erase("models");
         record.at("scenery").erase("second");
         record.at("scenery").erase("bodies");
@@ -2696,6 +2709,7 @@ TEST(long_ebb_cockpit,
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_place_masses", bodies::space, [](json& record) {
         record.at("scenery") = json_of("content/cockpit.json").at("scenery");
+        record.at("scenery").erase("sky");
         auto& harbour = record.at("scenery").at("models").at("places").at("harbour");
         harbour["world_mass"] = 777000;
         harbour["sun_mass"] = 888000000;
@@ -2710,21 +2724,32 @@ TEST(long_ebb_cockpit,
     EXPECT_EQ(bodies_of[2]->mass, 888000000) << "(the sun: the place's own)";
 }
 
-TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_law_says) {
+namespace {
+
+/// The tug at Harbour's arrival coasts for ten seconds, with its engines off, in the fight of the
+/// pack's own record as it is shipped (masses and all), and `sky` says whether the worlds and suns
+/// are in the sky (the pack as it is) or bodies of the fight's space (its sky taken out). The
+/// velocity it gains is held to the law the pack's constant gives, `G m / r^2` from each body's
+/// true place (the pull of each in fine units a frame a frame), to a hundredth.
+void check_harbours_pull(bool sky) {
     SKIP_WITHOUT_LARGE_FILES();
-    // (The pack's own scenery record, as it is shipped, masses and all.)
-    cockpit_game game("starspeed_long_ebb_gravity", bodies::space, [](json& record) {
-        record.at("scenery") = json_of("content/cockpit.json").at("scenery");
-    });
+    cockpit_game game(sky ? "starspeed_long_ebb_gravity_sky" : "starspeed_long_ebb_gravity",
+                      sky ? bodies::live : bodies::flat);
     ASSERT_TRUE(game.begin());
     auto* const cockpit = open_cockpit(game, "harbour");
     ASSERT_NE(cockpit, nullptr);
     auto& world = cockpit_game::world_of(*cockpit);
     const auto bodies_of = scenery_of(*cockpit);
-    ASSERT_EQ(bodies_of.size(), 3u) << "(the world, the ark and the sun)";
-    EXPECT_EQ(bodies_of[0]->mass, 12000000);
-    EXPECT_EQ(bodies_of[1]->mass, 400000);
-    EXPECT_EQ(bodies_of[2]->mass, 2000000000);
+    if (sky) {
+        ASSERT_EQ(bodies_of.size(), 1u) << "(the ark; the world and the sun are in the sky)";
+        EXPECT_EQ(bodies_of[0]->mass, 400000);
+        ASSERT_EQ(world.sky_count(), 2);
+    } else {
+        ASSERT_EQ(bodies_of.size(), 3u) << "(the world, the ark and the sun)";
+        EXPECT_EQ(bodies_of[0]->mass, 12000000);
+        EXPECT_EQ(bodies_of[1]->mass, 400000);
+        EXPECT_EQ(bodies_of[2]->mass, 2000000000);
+    }
     // The tug at rest, its engines off, in the arrival's place.
     game.walk->run_ticks(8);
     auto& tug = world.bodies[0];
@@ -2733,19 +2758,29 @@ TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_
     world.assist_player = false;
     world.player_throttle = 0;
     const auto start = tug.at;
-    // The pull each body of the sky has on the tug there, in fine units a frame a frame, by the
-    // law the pack's constant gives: G * m * 2^40 / (1000 * r^2) in 2^-16 of a fine unit (the
-    // tug is outside every body's radius).
+    // The pull each body has on the tug there, in fine units a frame a frame, by the law the
+    // pack's constant gives: G * m * 2^40 / (1000 * r^2) in 2^-16 of a fine unit (the tug is
+    // outside every body's radius).
     const double constant = json_of("rules/fight_world.json").at("gravity_constant").get<double>();
     double want[3] = {0, 0, 0};
+    const auto pull = [&](const double d[3], double mass, double radius) {
+        const double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        ASSERT_GT(r, radius * 256) << "(outside the body)";
+        const double a = constant * mass * 1099511627776.0 / (1000.0 * r * r) / 65536.0;
+        for (int k = 0; k < 3; ++k)
+            want[k] += a * d[k] / r;
+    };
     for (const auto* body : bodies_of) {
         const double d[3] = {double(body->at.x) - start.x, double(body->at.y) - start.y,
                              double(body->at.z) - start.z};
-        const double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        ASSERT_GT(r, double(body->radius) * 256) << "(outside the body)";
-        const double a = constant * body->mass * 1099511627776.0 / (1000.0 * r * r) / 65536.0;
-        for (int k = 0; k < 3; ++k)
-            want[k] += a * d[k] / r;
+        pull(d, body->mass, body->radius);
+    }
+    for (int i = 0; i < world.sky_count(); ++i) {
+        const auto& body = world.sky_body(i);
+        const double d[3] = {double(body.at[0]) * 256 - start.x, double(body.at[1]) * 256 - start.y,
+                             double(body.at[2]) * 256 - start.z};
+        pull(d, std::ldexp(static_cast<double>(body.mass), body.mass_shift),
+             static_cast<double>(body.radius));
     }
     const double law = std::sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
     // Frames of the fight, run here directly (so that they are counted): a hundred and seventy
@@ -2763,16 +2798,28 @@ TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_
     for (int k = 0; k < 3; ++k)
         EXPECT_NEAR(v[k], want[k] * frames, 0.01 * law * frames + 0.01) << "axis " << k;
     const double gained = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    std::printf("harbour arrival: law %.4f fine/frame^2, measured %.4f, %.3f fine/s^2\n", law,
-                gained / frames, gained * 17.5 / (frames / 17.5));
-    // Toward the world, which is where the first body of scenery stands (the ark and the sun pull
-    // it a little aside).
-    const auto& at = bodies_of[0]->at;
-    const double dx = static_cast<double>(at.x) - start.x;
-    const double dy = static_cast<double>(at.y) - start.y;
-    const double dz = static_cast<double>(at.z) - start.z;
+    std::printf("harbour arrival (%s): law %.4f fine/frame^2, measured %.4f, %.3f fine/s^2\n",
+                sky ? "sky" : "flat", law, gained / frames, gained * 17.5 / (frames / 17.5));
+    // Toward the world, whose place is the first of the sky's or of the scenery's (the ark and
+    // the sun pull it a little aside).
+    const double dx = sky ? double(world.sky_body(0).at[0]) * 256 - start.x
+                          : double(bodies_of[0]->at.x) - start.x;
+    const double dy = sky ? double(world.sky_body(0).at[1]) * 256 - start.y
+                          : double(bodies_of[0]->at.y) - start.y;
+    const double dz = sky ? double(world.sky_body(0).at[2]) * 256 - start.z
+                          : double(bodies_of[0]->at.z) - start.z;
     EXPECT_GT(v[0] * dx + v[1] * dy + v[2] * dz,
               0.3 * gained * std::sqrt(dx * dx + dy * dy + dz * dz));
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, harbours_bodies_pull_the_tug_at_its_arrival_as_the_integer_law_says) {
+    check_harbours_pull(false);
+}
+
+TEST(long_ebb_cockpit, harbours_sky_pulls_the_tug_at_its_arrival_as_the_integer_law_says) {
+    check_harbours_pull(true);
 }
 
 TEST(long_ebb_cockpit, a_launched_hail_buoy_is_seen_leaving_the_tug_in_the_view) {
@@ -2803,4 +2850,279 @@ TEST(long_ebb_cockpit, a_launched_hail_buoy_is_seen_leaving_the_tug_in_the_view)
         EXPECT_GT(differing_pixels(with, without, window), 100)
             << "the buoy is drawn in the view as it leaves";
     }
+}
+
+namespace {
+
+/// The pack's own record of a system's sky: the world's and the sun's radius.
+json sky_of(const std::string& name) {
+    return json_of("content/cockpit.json").at("scenery").at("sky").at("places").at(name);
+}
+
+/// A direction's length.
+double length_of(const std::array<std::int64_t, 3>& at) {
+    return std::sqrt(double(at[0]) * at[0] + double(at[1]) * at[1] + double(at[2]) * at[2]);
+}
+
+/// The cosine of the angle between a place in whole units and a direction.
+double cosine_of(const std::array<std::int64_t, 3>& at, const std::array<int, 3>& direction) {
+    const double b =
+        std::sqrt(double(direction[0]) * direction[0] + double(direction[1]) * direction[1] +
+                  double(direction[2]) * direction[2]);
+    return (double(at[0]) * direction[0] + double(at[1]) * direction[1] +
+            double(at[2]) * direction[2]) /
+           (length_of(at) * b);
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit,
+     each_systems_world_and_sun_are_in_the_sky_at_their_true_size_and_look_as_before) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_sky_true", bodies::live);
+    ASSERT_TRUE(game.begin());
+    for (const char* name : system_names) {
+        SCOPED_TRACE(name);
+        auto* const cockpit = open_cockpit(game, name);
+        ASSERT_NE(cockpit, nullptr);
+        const auto& world = wide_world_of(*cockpit);
+        // The world (and Shepherd's tail, which does not turn), then the sun, in the sky; the ark
+        // alone is a body of the fight's space, and solid.
+        const bool tailed = std::string(name) == "shepherd";
+        ASSERT_EQ(world.sky_count(), tailed ? 3 : 2);
+        EXPECT_EQ(scenery_of(*cockpit).size(), std::string(name) == "harbour" ? 1u : 0u);
+        for (const auto* body : scenery_of(*cockpit))
+            EXPECT_EQ(body->kind, 1) << "the ark is solid";
+        const int picked = std::string(name) == "harbour"    ? 0
+                           : std::string(name) == "margin"   ? 3
+                           : std::string(name) == "lectern"  ? 0
+                           : std::string(name) == "anvil"    ? 5
+                           : std::string(name) == "slag"     ? 2
+                           : std::string(name) == "shepherd" ? 2
+                                                             : 4;
+        const auto listed = json_of("content/cockpit.json").at("scenery").at("directions");
+        const std::array<int, 3> direction{
+            listed.at(static_cast<std::size_t>(picked)).at(0).get<int>(),
+            listed.at(static_cast<std::size_t>(picked)).at(1).get<int>(),
+            listed.at(static_cast<std::size_t>(picked)).at(2).get<int>()};
+        const auto record = sky_of(name);
+        const auto& planet = world.sky_body(0);
+        const auto& sun = world.sky_body(tailed ? 2 : 1);
+        EXPECT_EQ(planet.radius, record.at("world").at("radius").get<std::int64_t>());
+        EXPECT_EQ(sun.radius, record.at("sun").at("radius").get<std::int64_t>());
+        // The world looks as large as the disc and the model did: a fifth of its distance in
+        // radius (5,000 at 25,000); the sun 68,000 at 1,000,000. So the true distance is the
+        // radius times five, and the sun's fourteen and seven tenths.
+        EXPECT_NEAR(length_of(planet.at) / static_cast<double>(planet.radius), 5.0, 1e-6);
+        EXPECT_NEAR(static_cast<double>(sun.radius) / length_of(sun.at), 0.068, 0.068e-4);
+        EXPECT_NEAR(cosine_of(planet.at, direction), 1.0, 1e-6);
+        const auto toward = games::screens::sun_direction(direction, {-1, 0},
+                                                          std::string(name) == "anvil" ? 21 : 25);
+        EXPECT_NEAR(cosine_of(sun.at, toward), 1.0, 1e-6);
+        // Nothing of it is in the table: a tug flies through the place where the world is drawn.
+        for (int i = 0; i < world.count; ++i)
+            EXPECT_NE(world.bodies[static_cast<std::size_t>(i)].radius, planet.radius);
+        // The look at the arrival (seen from the tug, as the view's list has it) is the same as
+        // the flat pack gave: the world a fifth of its distance across, the sun 0.068.
+        auto& fight = const_cast<games::combat::wide_fight&>(*cockpit->sim().wide());
+        const auto seen = games::screens::look_from_wide(fight, 0);
+        int skies = 0;
+        for (const auto& item : seen) {
+            if (!item.sky)
+                continue;
+            ++skies;
+            const double away = std::sqrt(double(item.x) * item.x + double(item.y) * item.y +
+                                          double(item.z) * item.z);
+            const bool is_sun = item.index == (tailed ? 2 : 1);
+            EXPECT_NEAR(item.radius / away, is_sun ? 0.068 : 0.2, is_sun ? 0.0007 : 0.002);
+        }
+        EXPECT_EQ(skies, tailed ? 3 : 2);
+        game.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit, the_pull_of_the_worlds_and_suns_at_arrival_is_what_the_flat_bodies_gave) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game live("starspeed_long_ebb_sky_pull", bodies::live);
+    cockpit_game flat("starspeed_long_ebb_sky_pull_flat", bodies::flat);
+    for (auto* game : {&live, &flat})
+        ASSERT_TRUE(game->begin());
+    for (const char* name : system_names) {
+        SCOPED_TRACE(name);
+        auto* const a = open_cockpit(live, name);
+        auto* const b = open_cockpit(flat, name);
+        ASSERT_NE(a, nullptr);
+        ASSERT_NE(b, nullptr);
+        // The tug coasts for a second in a world of its own, with nothing else about, in both.
+        const auto coast = [](const games::screens::combat_screen& cockpit) {
+            auto world = wide_world_of(cockpit);
+            for (int i = 2; i < world.count; ++i)
+                if (world.bodies[static_cast<std::size_t>(i)].category != 8)
+                    world.remove(i);
+            // (Not a part of a fine unit it has gathered since it came in.)
+            world.bodies[0].drift_frac = {};
+            world.bodies[0].fall = {};
+            // (At rest: the flat bodies are nearer as it flies toward them, the sky's are not.)
+            world.bodies[0].speed = world.bodies[0].want_speed = 0;
+            world.player_throttle = 0;
+            world.assist_player = false;
+            for (int f = 0; f < 60; ++f) {
+                games::combat::frame_input in;
+                world.step(in, nullptr);
+            }
+            const auto& tug = world.bodies[0];
+            return std::array<double, 3>{tug.drift.x + tug.drift_frac.x / 65536.0,
+                                         tug.drift.y + tug.drift_frac.y / 65536.0,
+                                         tug.drift.z + tug.drift_frac.z / 65536.0};
+        };
+        const auto sky_pull = coast(*a), flat_pull = coast(*b);
+        const double size = std::sqrt(flat_pull[0] * flat_pull[0] + flat_pull[1] * flat_pull[1] +
+                                      flat_pull[2] * flat_pull[2]);
+        ASSERT_GT(size, 0.0) << "the flat bodies pull";
+        for (int k = 0; k < 3; ++k)
+            EXPECT_NEAR(sky_pull[k], flat_pull[k], size * 0.01) << k;
+        live.run.session->screens().pop();
+        flat.run.session->screens().pop();
+    }
+}
+
+TEST(long_ebb_cockpit, the_sky_looks_where_the_flat_bodies_did_in_all_seven_systems) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game live("starspeed_long_ebb_sky_look", bodies::live);
+    cockpit_game flat("starspeed_long_ebb_sky_look_flat", bodies::flat);
+    cockpit_game bare("starspeed_long_ebb_sky_look_none", bodies::none);
+    for (auto* game : {&live, &flat, &bare})
+        ASSERT_TRUE(game->begin());
+    const auto window = cockpit_window();
+    for (const char* const name : system_names) {
+        SCOPED_TRACE(name);
+        const auto in_sky = arrival_picture(live, name, 700);
+        const auto in_space = arrival_picture(flat, name, 700);
+        const auto without = arrival_picture(bare, name, 700);
+        ASSERT_FALSE(in_sky.pixels.empty());
+        shoot(in_sky, std::string("sky_") + name + "_rest.png");
+        shoot(in_space, std::string("sky_") + name + "_rest_flat.png");
+        const auto sky_marks = marks_between(in_sky, without, window, 16);
+        const auto flat_marks = marks_between(in_space, without, window, 16);
+        ASSERT_EQ(sky_marks.size(), flat_marks.size());
+        ASSERT_GE(sky_marks.size(), 2u);
+        for (std::size_t i = 0; i < sky_marks.size(); ++i) {
+            SCOPED_TRACE(i);
+            // (The same places, sizes and meshes, by the same angle: but Harbour's ark is a body of
+            // the fight in both, and the world is drawn at a drawing distance of its own.)
+            EXPECT_NEAR(sky_marks[i].x, flat_marks[i].x, 10);
+            EXPECT_NEAR(sky_marks[i].y, flat_marks[i].y, 10);
+            EXPECT_NEAR(sky_marks[i].radius, flat_marks[i].radius, 3 + flat_marks[i].radius * 0.05);
+        }
+    }
+}
+
+TEST(long_ebb_cockpit, the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_what_is_far) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_sky_radar", bodies::live);
+    cockpit_game plain("starspeed_long_ebb_sky_radar_none", bodies::live,
+                       [](json& record) { record.erase("radar"); });
+    for (auto* g : {&game, &plain})
+        ASSERT_TRUE(g->begin());
+    auto* const cockpit = open_cockpit(game, "harbour");
+    auto* const without = open_cockpit(plain, "harbour");
+    ASSERT_NE(cockpit, nullptr);
+    ASSERT_NE(without, nullptr);
+    auto& world = cockpit_game::world_of(*cockpit);
+    const auto marks = cockpit->radar_marks(0);
+    const auto ships = without->radar_marks(0);
+    // A pack that does not ask for the marks has the ships' only; the others add the ark, the
+    // world and the sun, in that order.
+    ASSERT_EQ(marks.size(), ships.size() + 3);
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        EXPECT_EQ(marks[i].dx, ships[i].dx);
+        EXPECT_EQ(marks[i].category, ships[i].category);
+    }
+    const auto& ark = marks[ships.size()];
+    // (She stands about 10,000 units off, past the 6,400 the radar sees at its middle level: a dot
+    // at the rim like the others; in range she is the blip of a ship, below.)
+    EXPECT_TRUE(ark.dot);
+    EXPECT_TRUE(ark.clamp);
+    EXPECT_FALSE(cockpit->radar().sees(ark));
+    {
+        auto wider = cockpit->radar();
+        wider.zoom_out();
+        EXPECT_TRUE(wider.sees(ark));
+    }
+    int ark_index = -1;
+    for (int i = 0; i < world.count; ++i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 8)
+            ark_index = i;
+    ASSERT_GE(ark_index, 0);
+    const auto ark_from = cockpit->sim().wide()->from_eye(0, ark_index);
+    EXPECT_EQ(ark.dx, ark_from[0]);
+    EXPECT_EQ(ark.dy, ark_from[1]);
+    EXPECT_EQ(ark.dz, ark_from[2]);
+    const auto& planet_mark = marks[ships.size() + 1];
+    const auto& sun_mark = marks[ships.size() + 2];
+    for (const auto* dot : {&planet_mark, &sun_mark}) {
+        EXPECT_TRUE(dot->dot);
+        EXPECT_TRUE(dot->clamp);
+        EXPECT_GT(dot->colour, 0) << "(the colour most of its picture has)";
+    }
+    // The tug flown to 3,000 units off her sees her as the blip of a ship, in range, and marks the
+    // sky as before.
+    {
+        const auto& at = world.bodies[static_cast<std::size_t>(ark_index)].at;
+        put_body(world, 0, at.x / 256, at.y / 256 - 3000, at.z / 256);
+        const auto near_marks = cockpit->radar_marks(0);
+        ASSERT_EQ(near_marks.size(), ships.size() + 3);
+        const auto& blip = near_marks[ships.size()];
+        EXPECT_EQ(blip.category, 5) << "(a blip like a ship's)";
+        EXPECT_FALSE(blip.dot);
+        EXPECT_EQ(blip.dy, cockpit->sim().wide()->from_eye(0, ark_index)[1])
+            << "(3,000 off, less the eye's 468 ahead of the tug's middle)";
+        EXPECT_NEAR(static_cast<double>(blip.dy), 3000.0 - 468.0, 4.0);
+        EXPECT_TRUE(cockpit->radar().sees(blip));
+        put_body(world, 0, 0, 0, 0);
+    }
+    // Each is where its body is, in whole units from the eye.
+    const auto sight = world.sky_from_eye(0, 0);
+    EXPECT_EQ(planet_mark.dx, sight.offset.x >> 8);
+    EXPECT_EQ(planet_mark.dy, sight.offset.y >> 8);
+    EXPECT_EQ(planet_mark.dz, sight.offset.z >> 8);
+    // On the field both are dots at the rim, in the direction of their body, and out of the range
+    // they keep their colour; the ark, in range, is where it is.
+    struct canvas final : games::flight::radar_canvas {
+        struct mark {
+            int x, y, colour;
+        };
+        std::vector<mark> plotted;
+        void plot(int x, int y, int colour) override { plotted.push_back({x, y, colour}); }
+        void line(int, int, int, int, int) override {}
+    };
+    const auto& radar = cockpit->radar();
+    const auto camera = cockpit->sim().wide()->projection(0);
+    std::vector<std::uint8_t> table(games::flight::flight_math::table_bytes);
+    for (std::size_t i = 0; i < games::flight::flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF);
+        table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    const games::flight::flight_math math(table);
+    for (const auto* dot : {&planet_mark, &sun_mark}) {
+        canvas c;
+        radar.draw_contact_wide(c, math, camera, *dot);
+        ASSERT_EQ(c.plotted.size(), 4u);
+        for (const auto& m : c.plotted) {
+            EXPECT_EQ(m.colour, dot->colour);
+            EXPECT_GE(m.x, 0);
+            EXPECT_LT(m.x, games::flight::radar::width);
+            EXPECT_GE(m.y, 0);
+            EXPECT_LT(m.y, games::flight::radar::height);
+        }
+    }
+    // The radar sees to its range (6,400 at its middle level) and the sun is thirty million times
+    // that: without clamping it is not drawn, as any thing past the range is not.
+    auto unclamped = sun_mark;
+    unclamped.clamp = false;
+    canvas none;
+    radar.draw_contact_wide(none, math, camera, unclamped);
+    EXPECT_TRUE(none.plotted.empty());
 }

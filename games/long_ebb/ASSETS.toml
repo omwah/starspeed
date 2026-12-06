@@ -141,13 +141,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "2d0ad2190e94c0547d034ea686f416c4f3dbdf0a78c7455b039d5e3f767cbb05"
+sha256 = "2b1775a70bb04d2fe6ac180ecac592348df97ffbb9ef153388e1070557a82ad6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "07d34ace878828962e07bb35c20fc73e701e22282e6d5099c220c1ad6914a632"
+sha256 = "373d10e41588dfececdd742d5bb4b4019c573d3eae1c65a3af17624a8bd94209"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1237,7 +1237,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "4321b2f4688931006cfce42321ff23b10d9de21661fd7a6d44818f3d9de3c69f"
+sha256 = "6e570e61012e383595342ad70298beda0ca8ad2e5894c2aea34ca5089799c382"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1558,7 +1558,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "2f6624a58412194fd7b3f3469af7a953ab20eef7e4e82e862a55df41b67fd4ce"
+sha256 = "56222a241f21d87964fc01221e6d34576b59b9f1d3878359ab6ae31bdcbb33ed"
 licence = "MIT"
 
 [[file]]
@@ -1570,7 +1570,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "9e893cd93651a221aba4ca7e0799685cfd1bc45a82bf41f298b8fe02ee5edcfe"
+sha256 = "bfa11c182d40765e16162d274e908d1be8cd1d97376e28babacd53d705708ac7"
 licence = "MIT"
 
 [[file]]
@@ -1600,7 +1600,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "4d5d7e001474d4ae3b12b5ce90c56a9a5c82048cc5deb36ff283fc5f72278974"
+sha256 = "e0e3da715bd0960bcf4aabfa9102a3e65515ec057c78cb76b3aff18cd348642c"
 licence = "MIT"
 
 [[file]]
@@ -1624,7 +1624,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "07441627132a7e4336e78556545c81771f1a5f4e5e21dca7c74a863e4d8231ce"
+sha256 = "6c81ca4d5b1db7af9b7386dcd1a2ad4cafad68a8ceebcfdd69858389192c974f"
 licence = "MIT"
 
 [[file]]
@@ -1846,7 +1846,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "83adc468fb604795a386fec6ff351d2bb751cea4306c83fc86b2bccd92f833fc"
+sha256 = "6cd52332fe676310c2e7959cb58deeaa8a9bab6fe20f297ed5a256934920b86a"
 licence = "CC0-1.0"
 
 [[file]]
