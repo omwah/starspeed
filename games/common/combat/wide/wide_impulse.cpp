@@ -89,6 +89,17 @@ void wide_world::shot_strikes(int shot, int target, const vec& from, const vec& 
     push_body(target, {along(from.x, to.x), along(from.y, to.y), along(from.z, to.z)}, impulse);
 }
 
+/// A blow of `damage` points that struck the player's ship at `at` and carried no momentum: the
+/// ship takes `hit_nudge` thousandths of a speed unit for each point, along `heading`, at the place
+/// it struck (so that a blow off the middle turns it a little).
+void wide_world::nudge_player(int damage, const vec& at,
+                              const std::array<std::int32_t, 3>& heading) {
+    const i64 whole =
+        scaled(mass_of(0), static_cast<i64>(numbers_.hit_nudge) * damage * to_fine_speed(1), milli);
+    push_body(0, at,
+              {mul30(whole, heading[0]), mul30(whole, heading[1]), mul30(whole, heading[2])});
+}
+
 /// The shooter at `index` has made the shot `shot` (at its muzzle): it takes `recoil_fraction` per
 /// mille of the shot's momentum in its own frame, the other way, at the muzzle. That is the nose
 /// times the muzzle speed plus the push of a craft pushed out of its bay (its drift less the

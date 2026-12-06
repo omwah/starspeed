@@ -220,6 +220,11 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "turret_damage": 10001})", "turret_damage"},
         {R"({"world": "wide", "turret_damage": -1})", "turret_damage"},
         {R"({"world": "narrow", "turret_damage": 25})", "wide"},
+        {R"({"world": "wide", "hit_effects": 2})", "hit_effects"},
+        {R"({"world": "wide", "hit_shake": 80})", "hit_effects"},
+        {R"({"world": "wide", "hit_nudge": 5})", "hit_effects"},
+        {R"({"world": "wide", "hit_effects": 1, "hit_nudge": 100001})", "hit_nudge"},
+        {R"({"world": "narrow", "hit_effects": 1})", "wide"},
         {R"({"world": "narrow", "recall_frames": 100})", "wide"},
         {R"({"world": "narrow", "gravity_constant": 4})", "wide"},
         {R"({"world": "narrow", "bolt_mass": 4})", "wide"},
@@ -276,6 +281,19 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
     EXPECT_EQ(data.fight_world, expected);
     EXPECT_EQ(data.fight_world.given, ~0ull);   // (the first 64 numbers, each noted where it was)
     EXPECT_EQ(data.fight_world.given_more, 0u); // (the mask's second word: no number beyond 64 yet)
+}
+
+TEST(fight_world_pack, the_hit_numbers_are_read_and_land_in_the_masks_second_word) {
+    hooks::game_data data;
+    ASSERT_EQ(
+        read_says(data,
+                  R"({"world": "wide", "hit_effects": 1, "hit_shake": 120, "hit_nudge": 25})"),
+        "");
+    EXPECT_EQ(data.fight_world.hit_effects, 1);
+    EXPECT_EQ(data.fight_world.hit_shake, 120);
+    EXPECT_EQ(data.fight_world.hit_nudge, 25);
+    EXPECT_NE(data.fight_world.given_more, 0u);
+    EXPECT_EQ(data.fight_world.given, 0u);
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

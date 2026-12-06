@@ -343,6 +343,9 @@ public:
     int parts_last = 1;
     /// The blows on the flown craft since `impacts.clear()`, as `fight_sim::impacts` gives them.
     std::vector<combat::impact> impacts;
+    /// The blows that struck a body since `strikes.clear()` (kept only with the pack's
+    /// `hit_effects`; not hashed), as `fight_sim::strikes` gives them.
+    std::vector<combat::strike> strikes;
 
     // ---- the fight's rules (the original's, with exact numbers) ----------------------------
 
@@ -527,6 +530,26 @@ private:
     void recoil_from(int index, int shot);
     void blast_from(int victim);
     void wound(int index, std::int32_t amount);
+    /// What struck the player's ship, told to `hit_player` by whoever knows (a shot, a ram); a
+    /// hit with none told is a beam from the front or the back, by the angle it is given.
+    struct blow_cause {
+        bool set = false;
+        combat::strike::weapon how = combat::strike::weapon::beam;
+        int shooter = -1, box = -1;
+        vec at;                                ///< where it struck, in the world
+        std::array<std::int32_t, 3> heading{}; ///< the way it was going (Q30, world axes)
+        bool carries_momentum = false; ///< a shot with a mass of its own, which pushed already
+    };
+    blow_cause cause_;
+    /// Keeps a record of a blow that struck `victim` at `at` (a place in the world), when the pack
+    /// asks for one.
+    void record_strike(combat::strike::weapon how, combat::strike::result what, int victim,
+                       int shooter, const vec& at, int damage, int box);
+    /// Pushes the player's ship, for a blow of `damage` that struck at `at` going the way
+    /// `heading` (Q30) and brought no momentum of its own (`hit_nudge`).
+    void nudge_player(int damage, const vec& at, const std::array<std::int32_t, 3>& heading);
+    /// The place `t` 65536ths of the way from `from` to `to`.
+    static vec along_path(const vec& from, const vec& to, std::uint32_t t);
     void spawn_debris();
     std::int32_t to_fine_speed(std::int32_t speed) const;
     bool thrust_flown() const;

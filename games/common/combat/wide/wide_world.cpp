@@ -1226,10 +1226,24 @@ void wide_world::bump(int ia, int ib, const overlap& o) {
                 ram_damage_[static_cast<std::size_t>(ib)] += dmg;
                 // The player's ship takes it through its shields, from the side it was struck.
                 const int ship = ia == 0 ? ia : (ib == 0 ? ib : -1);
+                // (What the ram did to the others is told here; the player's ship tells its own
+                // through `hit_player`.)
+                for (const int hurt : {ia, ib}) {
+                    if (hurt == 0 || hurt == 1)
+                        continue;
+                    record_strike(combat::strike::weapon::ram, combat::strike::result::hull, hurt,
+                                  hurt == ia ? ib : ia, o.point, dmg,
+                                  hurt == ia ? o.box_a : o.box_b);
+                }
                 if (ship >= 0) {
                     const int other = ship == ia ? ib : ia;
                     const auto before = events.size();
+                    cause_ = {true,    combat::strike::weapon::ram,
+                              other,   ship == ia ? o.box_a : o.box_b,
+                              o.point, {},
+                              true};
                     hit_player(dmg, aim_at(ship, other).yaw_error);
+                    cause_ = {};
                     for (auto k = before; k < events.size(); ++k)
                         if (events[k].what == event::kind::player_hit)
                             emit(event::kind::rammed);
@@ -2135,14 +2149,63 @@ void wide_world::retarget_nearest(int index, std::int32_t gap) {
     }
 }
 
+void wide_world::record_strike(combat::strike::weapon how, combat::strike::result what, int victim,
+                               int shooter, const vec& at, int damage, int box) {
+    if (numbers_.hit_effects == 0 || strikes.size() >= 64)
+        return;
+    const auto& v = bodies[static_cast<std::size_t>(victim)];
+    combat::strike s;
+    s.how = how, s.what = what, s.victim = victim, s.shooter = shooter, s.damage = damage;
+    s.box = box;
+    const vec64 d = minus(at, v.at);
+    s.offset = {narrow(d.x), narrow(d.y), narrow(d.z)};
+    const auto local = unrotate(v.facing, d);
+    s.direction = {narrow(local.x), narrow(local.y), narrow(local.z)};
+    s.ours = victim == 0 || (victim >= 2 && v.owner == 1);
+    strikes.push_back(s);
+}
+
+vec wide_world::along_path(const vec& from, const vec& to, std::uint32_t t) {
+    const auto along = [&](i32 a, i32 b) {
+        return narrow(i64{a} + (i64{b} - a) * static_cast<i64>(t) / 65536);
+    };
+    return {along(from.x, to.x), along(from.y, to.y), along(from.z, to.z)};
+}
+
 void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
     emit(event::kind::player_struck, damage);
     const auto roll = static_cast<std::uint8_t>(env_.rng->next15());
     const int size = static_cast<std::int16_t>(from < 0 ? -from : from);
     const int shield = size < 0x4000 ? shield_front : shield_back;
-    if (shield > (roll & 7))
-        return; // the shields took it
     auto& p = bodies[0];
+    const bool shielded = shield > (roll & 7);
+    // What struck, where it is told; else a beam, at the nose or the stern by the side it came
+    // from.
+    blow_cause cause = std::exchange(cause_, blow_cause{});
+    if (numbers_.hit_effects != 0) {
+        if (!cause.set) {
+            const i64 reach = static_cast<i64>(p.radius) * 256 * (size < 0x4000 ? 1 : -1);
+            cause.at = held_in_world(
+                plus(widen(p.at), vec64{mul30(reach, p.facing[1]), mul30(reach, p.facing[4]),
+                                        mul30(reach, p.facing[7])}));
+            // (It goes against the nose when it came from in front.)
+            const i32 way = size < 0x4000 ? -(1 << 30) : (1 << 30);
+            cause.heading = {static_cast<i32>(mul30(way, p.facing[1])),
+                             static_cast<i32>(mul30(way, p.facing[4])),
+                             static_cast<i32>(mul30(way, p.facing[7]))};
+        }
+        record_strike(cause.how,
+                      shielded ? combat::strike::result::shield : combat::strike::result::hull, 0,
+                      cause.shooter, cause.at, shielded ? 0 : damage, cause.box);
+    }
+    if (shielded)
+        return; // the shields took it
+    // A blow that carries no momentum of its own still moves the ship a little, as the pack says
+    // (a ram has its bump's impulse already).
+    if (numbers_.hit_nudge > 0 && numbers_.hit_effects != 0 && !cause.carries_momentum &&
+        cause.how != combat::strike::weapon::ram && damage > 0) {
+        nudge_player(damage, cause.at, cause.heading);
+    }
     p.damage_taken += damage;
     if (p.damage_taken >= damage_unit) {
         emit(event::kind::player_hit, p.damage_taken / damage_unit);
@@ -2587,9 +2650,21 @@ void wide_world::shot_step(int index) {
             pushed = true;
             shot_strikes(index, i, from, to, hit.t);
         }
+        using weapon = combat::strike::weapon;
+        using result = combat::strike::result;
+        const weapon how = self.category == 1 ? weapon::bolt : weapon::missile;
+        const vec struck_at = along_path(from, to, hit.t);
         if (i == 0) {
             const vec64 local = unrotate(other.facing, minus(self.previous, other.at));
+            cause_ = {true,
+                      how,
+                      index,
+                      hit.box,
+                      struck_at,
+                      {self.facing[1], self.facing[4], self.facing[7]},
+                      shot_mass_milli(self) > 0};
             hit_player(self.damage_dealt, signed16(atan2_turn(local.y, local.x)));
+            cause_ = {};
         } else if (i > 1) {
             const bool damageable = other.weapons == 0 || other.owner == 1 || self.category != 1;
             if (damageable) {
@@ -2603,10 +2678,14 @@ void wide_world::shot_step(int index) {
                 const i64 limit = static_cast<i64>(other.hull) * env_.numbers.damage_per_hull;
                 const bool gone = limit <= other.damage_taken;
                 if (gone && i == viewpoint) {
+                    record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
+                                  hit.box);
                     other.owner |= 0x80;
                     other.timer = env_.frame_ticks;
                     other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
                 } else if (gone) {
+                    record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
+                                  hit.box);
                     explode(i);
                     emit(event::kind::ship_destroyed, i);
                     if (other.category != 7) {
@@ -2617,8 +2696,12 @@ void wide_world::shot_step(int index) {
                     }
                 } else if (self.state() == 0x101) {
                     if (env_.numbers.heavy_hit < self.damage_dealt) {
+                        record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
+                                      hit.box);
                         other.flash = static_cast<std::uint8_t>(env_.frame_ticks >> 1);
                     } else if (other.hull < env_.numbers.armour_hull) {
+                        record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
+                                      hit.box);
                         // A glancing hit turns the bolt into a spark that tumbles away.
                         self.set_state(0x8001);
                         self.model = 5;
@@ -2630,13 +2713,17 @@ void wide_world::shot_step(int index) {
                         self.set_angles(h, p, r);
                         emit(event::kind::sound, 0xc);
                     } else {
+                        record_strike(how, result::turned, i, index, struck_at, 0, hit.box);
                         other.damage_taken -= self.damage_dealt; // armour: no damage
                     }
                 } else if (self.state() == 0x102) {
+                    record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
+                                  hit.box);
                     explode(index); // a missile bursts on what it does not destroy
                     stop = true;
                 }
             } else {
+                record_strike(how, result::shield, i, index, struck_at, 0, hit.box);
                 other.flash = static_cast<std::uint8_t>(-env_.frame_ticks >> 1);
             }
         }
@@ -2715,6 +2802,8 @@ bool wide_world::turret_think(int index) {
     if ((rng.next15() & 3) == 0) {
         auto& m = bodies[static_cast<std::size_t>(missile)];
         m.damage_taken = narrow(static_cast<i64>(m.damage_taken) + damage);
+        record_strike(combat::strike::weapon::ray, combat::strike::result::hull, missile, index,
+                      m.at, static_cast<int>(damage), -1);
         const i64 limit = static_cast<i64>(m.hull) * env_.numbers.damage_per_hull;
         if (limit <= m.damage_taken) {
             if (missile == viewpoint) {

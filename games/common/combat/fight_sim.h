@@ -83,6 +83,30 @@ struct impact {
     std::array<std::int32_t, 3> direction{};
 };
 
+/// A blow that struck a body of the wide world and did harm or was turned aside, for the screen to
+/// show where it struck. The fight keeps them only when its numbers say (`hit_effects`), and does
+/// not hash them.
+struct strike {
+    /// What struck: a bolt (the lance is the ship's), a missile, a ram (a ship's, or a craft's
+    /// own), a beam of the enemy ships, a ray of an enemy part.
+    enum class weapon : std::uint8_t { bolt, missile, ram, beam, ray };
+    /// What it did: the hull took it, the shields took it (a body that cannot be hurt flashes), or
+    /// the armour turned it aside and it did nothing.
+    enum class result : std::uint8_t { hull, shield, turned };
+    weapon how = weapon::bolt;
+    result what = result::hull;
+    int victim = 0;   ///< the object struck
+    int shooter = -1; ///< what struck it (-1: not known)
+    int damage = 0;   ///< the harm it did, in the points of the fight's damage
+    int box = -1;     ///< the box of the victim's model it struck (-1: not known)
+    /// Where it struck, from the victim's place, in the world's axes (fine units).
+    std::array<std::int32_t, 3> offset{};
+    /// The same in the victim's own axes (x right, y ahead, z up): which side it came to.
+    std::array<std::int32_t, 3> direction{};
+    /// The victim is the player's ship or one of its craft.
+    bool ours = false;
+};
+
 /// The things of a fight in space and the rules that move them, as the combat screen sees them. The
 /// original games' world is one (`dos_fight`); a game that wants wider numbers brings another. The
 /// screen reads the table through copies and gives orders through the functions below, and never
@@ -136,6 +160,9 @@ public:
     /// The blows of the frames since the last `clear_impacts`.
     virtual std::span<const impact> impacts() const { return {}; }
     virtual void clear_impacts() {}
+    /// The blows that struck since the last `clear_strikes` (none from a world that keeps none).
+    virtual std::span<const strike> strikes() const { return {}; }
+    virtual void clear_strikes() {}
 
     // Orders.
     virtual bool weapon_chosen(int weapon) = 0;

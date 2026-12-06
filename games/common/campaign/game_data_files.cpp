@@ -717,6 +717,9 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"thruster_settle", &fight_world::thruster_settle, 0, 1000},
         {"throttle_catch_up", &fight_world::throttle_catch_up, 0, 100000},
         {"throttle_spool", &fight_world::throttle_spool, 0, 1000},
+        {"hit_effects", &fight_world::hit_effects, 0, 1},
+        {"hit_shake", &fight_world::hit_shake, 0, 32767},
+        {"hit_nudge", &fight_world::hit_nudge, 0, 100000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -738,6 +741,8 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         throw std::runtime_error("\"recall_close_speed\" must not be above \"recall_speed\"");
     if (made.shake_least > made.shake_most)
         throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
+    if ((made.hit_shake > 0 || made.hit_nudge > 0) && made.hit_effects == 0)
+        throw std::runtime_error("\"hit_shake\" and \"hit_nudge\" need \"hit_effects\" 1");
     if (made.blast_impulse > 0 && made.blast_radius <= 0)
         throw std::runtime_error("\"blast_impulse\" needs a \"blast_radius\" above 0");
     if (made.recoil_fraction > 0 && made.bolt_mass <= 0 && made.missile_mass <= 0)

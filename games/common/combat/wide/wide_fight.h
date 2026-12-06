@@ -64,6 +64,8 @@ public:
     void clear_events() override { w_.events.clear(); }
     std::span<const impact> impacts() const override { return w_.impacts; }
     void clear_impacts() override { w_.impacts.clear(); }
+    std::span<const strike> strikes() const override { return w_.strikes; }
+    void clear_strikes() override { w_.strikes.clear(); }
 
     bool weapon_chosen(int weapon) override { return w_.weapon_chosen(weapon); }
     int fire_main_gun(int damage) override { return w_.fire_main_gun(damage); }

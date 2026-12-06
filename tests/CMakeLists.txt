@@ -55,6 +55,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/wide_impulse_test.cpp) # moment
 target_sources(starspeed_unit_tests PRIVATE unit/wide_launch_model_test.cpp) # the model a launched craft is drawn as and tested with: named by its kind, else the fight's own
 target_sources(starspeed_unit_tests PRIVATE unit/wide_recall_test.cpp) # the craft leash and the recall into the bay: the console line once, the approach, the dock, the cancel and the timeout
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turret_test.cpp) # the wide turret: reach, cone, the beats, the hit one time in four, the pack damage, off by default
+target_sources(starspeed_unit_tests PRIVATE unit/wide_strikes_test.cpp) # the blows that struck, kept for the screen: where, what they did; the nudge; off by default
 target_sources(starspeed_unit_tests PRIVATE unit/wide_energy_damage_test.cpp) # damage by the energy a ram takes out of the pair
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hold_test.cpp) # the attitude hold: a ship's steering stops its spin at a limited torque, tied to its mass, the player's power and switch
 target_sources(starspeed_unit_tests PRIVATE unit/wide_scenery_test.cpp) # scenery in the wide world: bodies with a place and a size, solid to ships as a sphere they slide along, never a target, struck or removed

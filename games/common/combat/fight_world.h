@@ -333,6 +333,21 @@ struct fight_world {
     /// more was asked. 0: the whole thrust at once, as it always was.
     int throttle_spool = 0;
 
+    // What a blow that does harm shows and does (all off by default: a hit is as it was).
+    /// 1: the world keeps a record of each blow that struck a body (a bolt, a missile, a ram, a
+    /// beam, a ray: where it struck, what it did, how hard) for the screen to show as it likes
+    /// (`fight_sim::strikes`). The record is not part of the fight's hash.
+    int hit_effects = 0;
+    /// With `hit_effects`: the damage at which the shake a blow gives the flown ship is as strong
+    /// as `shake_most` (a lesser blow shakes from `shake_least` up to it in a straight line; a
+    /// shot, a ray or a beam that the shields turn aside shakes nothing). 0: only a ram shakes.
+    int hit_shake = 0;
+    /// With `hit_effects`: how much a blow that does harm pushes the ship, in thousandths of a
+    /// speed unit for each point of damage (at its place of striking along the blow, or against its
+    /// nose for one that has no place: a beam from the front pushes it back), unless the blow
+    /// carries a momentum of its own (`bolt_mass`, `missile_mass`). 0: no push.
+    int hit_nudge = 0;
+
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
     /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is
     /// the 65th).
