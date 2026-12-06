@@ -284,6 +284,55 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
     return true;
 }
 
+/// Reads `windows`: the windows of the ship the view may look out of.
+bool read_windows(reader& in, const json& at, cockpit_layout& l) {
+    if (!at.is_array() || at.size() > cockpit_window::most)
+        return in.fail("", "'windows' must be a list of at most " +
+                               std::to_string(cockpit_window::most) + " windows");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const std::string w = "windows[" + std::to_string(i) + "]";
+        const auto& one = at[i];
+        if (!in.keys(one, {"x", "y", "z", "yaw", "pitch"}, w))
+            return false;
+        cockpit_window window;
+        if (!in.number(one, "x", -most_eye, most_eye, window.x, w) ||
+            !in.number(one, "y", -most_eye, most_eye, window.y, w) ||
+            !in.number(one, "z", -most_eye, most_eye, window.z, w) ||
+            !in.number(one, "yaw", 0, 65535, window.yaw, w) ||
+            !in.number(one, "pitch", -16384, 16384, window.pitch, w))
+            return false;
+        l.windows[i] = window;
+    }
+    l.window_count = static_cast<int>(at.size());
+    return true;
+}
+
+/// Reads `indicators`: the lamps of the picture that show how the ship is.
+bool read_indicators(reader& in, const json& at, cockpit_layout& l) {
+    if (!at.is_array() || at.size() > cockpit_indicator::most)
+        return in.fail("", "'indicators' must be a list of at most " +
+                               std::to_string(cockpit_indicator::most) + " lamps");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const std::string w = "indicators[" + std::to_string(i) + "]";
+        const auto& one = at[i];
+        if (!in.keys(one, {"area", "off", "on", "source", "index"}, w))
+            return false;
+        for (const char* key : {"area", "off", "on"})
+            if (!one.contains(key))
+                return in.fail(w, std::string("'") + key + "' is needed");
+        cockpit_indicator lamp;
+        if (!in.rect(one, "area", lamp.area, w) || !in.colour(one, "off", lamp.off, w) ||
+            !in.colour(one, "on", lamp.on, w) ||
+            !in.number(one, "index", 0, static_cast<int>(cockpit_window::most) - 1, lamp.index, w))
+            return false;
+        if (const auto source = one.find("source"); source != one.end() && *source != "view_window")
+            return in.fail(w, "'source' must be \"view_window\"");
+        l.indicators[i] = lamp;
+    }
+    l.indicator_count = static_cast<int>(at.size());
+    return true;
+}
+
 /// Two whole numbers at `key` (a place in a picture) into `out`, if the key is there.
 bool read_point(reader& in, const json& at, std::string_view key, std::optional<cockpit_point>& out,
                 const std::string& where) {
@@ -551,7 +600,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "streak",
                   "sky",
                   "dust",
-                  "eye"},
+                  "eye",
+                  "windows",
+                  "indicators"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -694,6 +745,10 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         return false;
     if (const auto v = at.find("dials"); v != at.end() && !read_dials(in, *v, l))
         return false;
+    if (const auto v = at.find("windows"); v != at.end() && !read_windows(in, *v, l))
+        return false;
+    if (const auto v = at.find("indicators"); v != at.end() && !read_indicators(in, *v, l))
+        return false;
     if (const auto p = at.find("plain"); p != at.end()) {
         auto& b = l.plain;
         if (!in.keys(*p, {"view", "text_x", "banner_y", "lines"}, "plain") ||
@@ -794,6 +849,14 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
             return here + " does not lie inside the space";
         if (bar.frame && (bar.area.w < 3 || bar.area.h < 3))
             return here + " has a frame and must be at least 3 units each way";
+    }
+    for (int i = 0; i < l.indicator_count; ++i) {
+        const auto& lamp = l.indicators[static_cast<std::size_t>(i)];
+        const std::string here = "'indicators' " + std::to_string(i);
+        if (!inside(lamp.area, w, h))
+            return here + " does not lie inside the space";
+        if (lamp.index >= l.window_count)
+            return here + " names a window the layout does not have";
     }
     if (l.dial_count < 0 || l.dial_count > static_cast<int>(cockpit_dial::most))
         return "'dials' must hold at most " + std::to_string(cockpit_dial::most) + " dials";
@@ -967,6 +1030,27 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
             bars.push_back(one);
         }
         out["bars"] = bars;
+    }
+    if (l.window_count > 0) {
+        json windows = json::array();
+        for (int i = 0; i < l.window_count; ++i) {
+            const auto& d = l.windows[static_cast<std::size_t>(i)];
+            windows.push_back(
+                {{"x", d.x}, {"y", d.y}, {"z", d.z}, {"yaw", d.yaw}, {"pitch", d.pitch}});
+        }
+        out["windows"] = windows;
+    }
+    if (l.indicator_count > 0) {
+        json lamps = json::array();
+        for (int i = 0; i < l.indicator_count; ++i) {
+            const auto& d = l.indicators[static_cast<std::size_t>(i)];
+            lamps.push_back({{"area", rect_json(d.area)},
+                             {"off", d.off},
+                             {"on", d.on},
+                             {"source", "view_window"},
+                             {"index", d.index}});
+        }
+        out["indicators"] = lamps;
     }
     if (l.dial_count > 0) {
         const auto point_json = [](const cockpit_point& p) { return json::array({p.x, p.y}); };

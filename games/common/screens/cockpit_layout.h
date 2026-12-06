@@ -105,6 +105,32 @@ struct cockpit_bar {
     friend constexpr bool operator==(const cockpit_bar&, const cockpit_bar&) = default;
 };
 
+/// What an indicator lamp on the cockpit's picture shows.
+enum class indicator_source : std::uint8_t {
+    view_window ///< whether the view looks out of the window `index` of `windows`
+};
+
+/// One lamp of the cockpit's picture that is painted in one of two colours: `on` while its reading
+/// is true, `off` otherwise.
+struct cockpit_indicator {
+    static constexpr std::size_t most = 16;
+    cockpit_rect area{};
+    std::uint8_t off = 0, on = 0;
+    indicator_source from = indicator_source::view_window;
+    int index = 0; ///< which window, for `view_window`
+    friend constexpr bool operator==(const cockpit_indicator&, const cockpit_indicator&) = default;
+};
+
+/// A window of the ship the view can look out of: where the eye is from the ship's centre (as
+/// `eye`), and the way it looks from the ship's nose, `yaw` to the right and `pitch` up, 65536 to
+/// the turn.
+struct cockpit_window {
+    static constexpr std::size_t most = 8;
+    int x = 0, y = 0, z = 0;
+    int yaw = 0, pitch = 0;
+    friend constexpr bool operator==(const cockpit_window&, const cockpit_window&) = default;
+};
+
 /// A place in the cockpit's space, or in a picture.
 struct cockpit_point {
     int x = 0, y = 0;
@@ -218,6 +244,15 @@ struct cockpit_layout {
         int x = 0, y = 0, z = 0;
         friend constexpr bool operator==(const eye_place&, const eye_place&) = default;
     } eye;
+    /// The windows of the ship the player may look out of in turn (the first `window_count`; none
+    /// in the original games): the view is then drawn from the window's place and way, and
+    /// nothing else of the fight changes. Before the first is chosen the view is from `eye`.
+    std::array<cockpit_window, cockpit_window::most> windows{};
+    int window_count = 0;
+    /// Lamps of the cockpit's picture that show how the ship is (the first `indicator_count`;
+    /// none in the original games).
+    std::array<cockpit_indicator, cockpit_indicator::most> indicators{};
+    int indicator_count = 0;
     /// A sky in place of the stars' field, and specks of dust near the ship (neither in the
     /// original games: `stars` and `count` are 0, which leaves the field as it is).
     sky_layout sky;

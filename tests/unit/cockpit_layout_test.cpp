@@ -176,8 +176,8 @@ TEST(cockpit_layout,
         const auto read = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
         return read ? std::string() : read.error().message;
     };
-    EXPECT_EQ(refused(R"({"windows": {}})"),
-              "layouts/cockpit.json: there is nothing called 'windows'");
+    EXPECT_EQ(refused(R"({"portholes": {}})"),
+              "layouts/cockpit.json: there is nothing called 'portholes'");
     EXPECT_EQ(refused(R"({"missile": {"flash": 1}})"),
               "layouts/cockpit.json: missile: there is nothing called 'flash'");
     EXPECT_EQ(refused(R"({"window": {"x": "left"}})"),
@@ -223,6 +223,8 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.lights.colours = {{1, 2, 3, 4}};
     moved.bars[0].area = {1, 2, 3, 4};
     moved.bar_count = 1;
+    moved.windows[0] = {1, 2, 3, 4, 5}, moved.window_count = 1; // (and the windows and lamps)
+    moved.indicators[0].area = {1, 2, 3, 4}, moved.indicator_count = 1;
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
     // Every object the record writes has the keys its schema's object names, and no other.
     const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>
@@ -1415,6 +1417,57 @@ TEST(cockpit_layout, eye_is_read_written_and_kept_to_its_range) {
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("eye"), std::string::npos) << bad;
     }
+}
+
+TEST(cockpit_layout, windows_and_their_lamps_are_read_written_and_kept_to_their_range) {
+    auto varied = moved_layout();
+    varied.windows[0] = {0, 515, 123, 0, 0};
+    varied.windows[1] = {-100, 456, 132, 49853, -100};
+    varied.window_count = 2;
+    varied.indicators[0].area = {10, 20, 5, 5};
+    varied.indicators[0].off = 3, varied.indicators[0].on = 9;
+    varied.indicators[1].area = {20, 20, 5, 5};
+    varied.indicators[1].index = 1;
+    varied.indicator_count = 2;
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->windows, varied.windows);
+    EXPECT_EQ(back->window_count, 2);
+    EXPECT_EQ(back->indicators, varied.indicators);
+    EXPECT_EQ(back->indicator_count, 2);
+    // (Left out they are none, and not written: the original games' record has neither.)
+    const auto none = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(none);
+    EXPECT_EQ(none->window_count, 0);
+    EXPECT_EQ(none->indicator_count, 0);
+    const auto text = games::screens::write_cockpit_layout(*none);
+    EXPECT_EQ(text.find("\"windows\""), std::string::npos);
+    EXPECT_EQ(text.find("\"indicators\""), std::string::npos);
+    const std::string lamp = R"({"area": {"x": 1, "y": 1, "w": 3, "h": 3}, "off": 1, "on": 2)";
+    for (const char* bad : {R"({"windows": [{"x": 8193}]})", R"({"windows": [{"yaw": 65536}]})",
+                            R"({"windows": [{"yaw": -1}]})", R"({"windows": [{"pitch": 16385}]})",
+                            R"({"windows": [{"w": 1}]})", R"({"windows": 5})",
+                            R"({"windows": [{}, {}, {}, {}, {}, {}, {}, {}, {}]})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("windows"), std::string::npos) << bad;
+    }
+    const std::vector<std::string> refused_lamps{
+        "{\"windows\": [{}], \"indicators\": [" + lamp + R"(, "index": 1}]})",
+        "{\"windows\": [{}], \"indicators\": [" + lamp + R"(, "source": "speed"}]})",
+        std::string(R"({"windows": [{}], "indicators": [{"off": 1, "on": 2}]})"),
+        "{\"windows\": [{}], \"indicators\": [" + lamp + R"(, "colour": 1}]})",
+        "{\"indicators\": [" + lamp + "}]}", // (a lamp for a window there is not)
+        R"({"windows": [{}], "indicators": [{"area": {"x": 2000, "y": 1, "w": 3, "h": 3},)"
+        R"( "off": 1, "on": 2}]})"};
+    for (const std::string& bad : refused_lamps) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("indicators"), std::string::npos) << bad;
+    }
+    EXPECT_TRUE(games::screens::read_cockpit_layout(
+        "{\"windows\": [{}], \"indicators\": [" + lamp + "}]}", "c.json"));
 }
 
 // ---- The ship's lights and bars ----
