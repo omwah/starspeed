@@ -946,6 +946,10 @@ void campaign::aim_at_chosen_system() {
 }
 
 std::string campaign::rules_refuse_journey(entt::entity to) {
+    // (A game whose rules refuse no journey is not asked, and its travel rules are not asked for
+    // the legs.)
+    if (!world_event_service().refuses_journeys())
+        return {};
     entt::entity from = entt::null;
     for (const auto p : world_.view<player_tag, location>())
         from = world_.get<location>(p).system;

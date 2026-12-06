@@ -838,6 +838,22 @@ TEST(world_events, the_originals_pod_and_home_visit_are_todays_constants) {
     EXPECT_EQ(rules.pod(seen), trip);
 }
 
+TEST(world_events, a_game_that_refuses_no_journey_is_not_asked_for_the_legs_of_one) {
+    // The originals' rules (and a decorator that leaves it be) say they refuse none: the chart's
+    // drive then never asks the travel rules for the legs only to count them.
+    for (const bool own : {false, true}) {
+        homed_game game(own);
+        auto seen = games::common::campaign_view_adapter(*game.g.game);
+        auto& rules = *ext::service_ref<games::hooks::world_events>(game.g.game->services());
+        EXPECT_FALSE(rules.refuses_journeys()) << own;
+        EXPECT_EQ(rules.refuse_journey(seen, entt::null, entt::null, 3), "");
+        // (A saved game loaded is told to the rules, which the originals' leave as it was.)
+        const auto before = game.vars();
+        rules.loaded(seen);
+        EXPECT_EQ(game.vars(), before);
+    }
+}
+
 TEST(world_events, a_visit_home_is_what_the_games_step_makes_of_the_ship) {
     homed_game plain(false);
     plain.cargo().fuel = 5;

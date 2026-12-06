@@ -59,6 +59,9 @@ public:
     /// beside the save (its own variables) that a save from before it was kept lacks.
     virtual void loaded(campaign_view& view) { (void)view; }
 
+    /// Whether `refuse_journey` ever says anything. A game that does not says false, so that the
+    /// number of legs of a journey (which a game's travel rules work out) is not asked for it.
+    virtual bool refuses_journeys() const { return false; }
     /// Why a journey cannot be set out on, in the words the chart or the cockpit gives as the drive
     /// is asked for (empty: it can). `from` is the system the ship is at (null in open space), `to`
     /// the one chosen and `legs` the number of legs the journey has. Draws nothing, changes
@@ -120,6 +123,7 @@ public:
         return next_->home_visit(view, arriving);
     }
     pod_trip pod(campaign_view& view) override { return next_->pod(view); }
+    bool refuses_journeys() const override { return next_->refuses_journeys(); }
     std::string refuse_journey(campaign_view& view, entt::entity from, entt::entity to,
                                int legs) override {
         return next_->refuse_journey(view, from, to, legs);

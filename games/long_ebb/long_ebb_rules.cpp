@@ -317,6 +317,7 @@ public:
         story::reconcile(view);
         story::note_stage_here(view, system);
     }
+    bool refuses_journeys() const override { return true; }
     std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::entity to,
                                int legs) override {
         return story::refuse_journey(view, from, to, legs);
