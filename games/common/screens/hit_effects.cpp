@@ -176,10 +176,14 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
         const std::int64_t ahead =
             std::max<std::int64_t>(1, flight::camera_vector(camera, d[0], d[1], d[2]).ahead >> 16);
         const int left = look.life - it.age;
+        // (A blow very near the eye would fill the window: the flash and sparks stay within a
+        // sixth of its width.)
+        const int most = std::max(2, (window.right - window.left + 1) / 6);
         const int n = static_cast<int>(look.colours.size());
         // The flash: discs of the colours, the brightest in the middle, shrinking as it dies.
         if (look.size > 0) {
-            const int whole = pixels_of(look.size, window.focal, ahead) * left / look.life;
+            const int whole =
+                std::min(most, pixels_of(look.size, window.focal, ahead)) * left / look.life;
             const int radius = std::max(1, whole);
             for (int c = n - 1; c >= 0; --c)
                 draw.disc(p.x, p.y, std::max(1, radius * (c + 1) / n),
@@ -192,7 +196,7 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             const auto& way = ways[(it.seed + static_cast<unsigned>(s) * 5u +
                                     scatter(it.seed, static_cast<unsigned>(s)) % 3u) %
                                    16u];
-            const int reach = pixels_of(look.reach, window.focal, ahead);
+            const int reach = std::min(most, pixels_of(look.reach, window.focal, ahead));
             const int far = std::max(2, reach) * (it.age + 1) / look.life;
             const int near = far * 6 / 10;
             draw.line(p.x + way[0] * near / 64, p.y + way[1] * near / 64, p.x + way[0] * far / 64,

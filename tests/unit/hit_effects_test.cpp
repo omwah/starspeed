@@ -205,6 +205,18 @@ TEST(hit_effects, each_weapon_makes_its_own_flash_at_the_ship_it_struck) {
     }
 }
 
+TEST(hit_effects, a_blow_right_at_the_eye_does_not_fill_the_window) {
+    flown f;
+    f.frames(3);
+    // (The place of the blow a unit or so ahead of the eye: its size by distance would be huge.)
+    f.blow(strike::weapon::missile, strike::result::hull, ship_body, false, 40, -1,
+           {0, -(1400 * 256 - 300), 0});
+    f.one_frame();
+    const auto& win = f.layout.window;
+    const auto m = find(f.picture(), win, dealt_hull + 1, dealt_hull + 1);
+    EXPECT_LT(m.count, win.w * win.h / 8) << "a flash is kept to a sixth of the window's width";
+}
+
 TEST(hit_effects, what_the_blow_did_picks_the_look_and_a_blow_on_us_looks_different) {
     flown f;
     f.frames(3);
