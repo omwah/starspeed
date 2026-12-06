@@ -483,6 +483,14 @@ sha256 = "6e34a4c63d3ca658d20d10588d05b60d61b2471983034a622054645abc5fd428"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/chart_tide.png"
+generator = "tools/tide_art.py"
+command = "python3 tools/tide_art.py ."
+inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "33ba960dc70b777fcdbd9cdbb457a739ed941fe1506d76edbf99a372c924ba5b"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/lectern.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."

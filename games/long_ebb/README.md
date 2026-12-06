@@ -67,9 +67,10 @@ ten days before its day: the chart marks it with the days left and a box, a tug 
 in the system is *stranded*: the drive is refused with a line, from the chart and from the cockpit, and the Log says so; the
 pod, which ends the run on the last day, is its way out. Once its day has come the system is *drowned*: no jump goes into it,
 nor into one the Ebb would drown before the journey ends (a journey's days are two for each leg), and the chart shows it
-under the tide, dim and marked with the day it drowned on. The tide itself rises over the chart with the day, in lines along
-the lower edge of the view (`map.tide` of `layouts/chart.json`; `map.tide.picture` names the picture that will replace the
-lines when there is one).
+under the tide, dim and marked with the day it drowned on. The tide itself rises over the chart with the day, from the lower
+edge of the view: the lower part of `pictures/chart_tide.png` (`map.tide.picture` of `layouts/chart.json`; `tools/tide_art.py`
+draws it), a cold dark sea of dust in forty swells, one for each day, whose leading crest is ragged and through whose
+seams a drowned system glimmers.
 
 The three loans (the tide chart, the keel weld, the wake line) show once they are aboard: the engine room puts a box for
 each beside its tip (`keepsakes` of `layouts/engine_room.json`; pointing at one tells whose loan it is and what the Warden

@@ -2,6 +2,7 @@
 // close to drowning, stranded or under the tide, the jumps that are refused, the warnings the
 // console gives and the marks the star chart carries.
 #include "formats/modern/png.h"
+#include "formats/modern/png_read.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/mod_page.h"
@@ -18,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -103,24 +105,25 @@ void keep(const content::image& image, const std::string& name) {
     }
 }
 
+/// The colour (0xRRGGBB) of a pixel of the picture.
+std::uint32_t colour_at(const content::image& image, int x, int y) {
+    const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                    static_cast<std::size_t>(x);
+    if (image.format == content::pixel_format::rgba8) {
+        const auto* p = &image.pixels[at * 4];
+        return (std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2];
+    }
+    const auto& e = image.pal->colors[image.pixels[at]];
+    return (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
+}
+
 /// The number of pixels of a colour (0xRRGGBB) in a rectangle of the picture.
 int pixels_of(const content::image& image, std::uint32_t colour, int left, int top, int right,
               int bottom) {
     int count = 0;
     for (int y = top; y < bottom && y < image.height; ++y)
-        for (int x = left; x < right && x < image.width; ++x) {
-            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
-                            static_cast<std::size_t>(x);
-            std::uint32_t c = 0;
-            if (image.format == content::pixel_format::rgba8) {
-                const auto* p = &image.pixels[at * 4];
-                c = (std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2];
-            } else {
-                const auto& e = image.pal->colors[image.pixels[at]];
-                c = (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
-            }
-            count += c == colour;
-        }
+        for (int x = left; x < right && x < image.width; ++x)
+            count += colour_at(image, x, y) == colour;
     return count;
 }
 
@@ -423,7 +426,9 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     ASSERT_EQ(game.walk->screen_name(), "chart");
     game.walk->run_ticks(10);
     const auto before = game.walk->picture_hash();
-    const auto& day_zero = game.walk->picture();
+    const content::image day_zero = game.walk->picture();
+    // (The darkest step of the tide's body: entry 17 of the game's palette.)
+    const std::uint32_t tide_body = 0x080C16;
     // The red of the marks, 220 of the game's palette: (208, 50, 47); the chart's view.
     keep(day_zero, "tide_chart_day_00");
     const int red_before = pixels_of(day_zero, 0xD0322F, 64, 104, 1496, 940);
@@ -434,9 +439,13 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     EXPECT_GT(pixels_of(day_twelve, 0xD0322F, 64, 104, 1496, 940), red_before + 40)
         << "the ring and the words by Lowwater are drawn";
     EXPECT_NE(game.walk->picture_hash(), before);
-    // The tide's lines stand along the view's lower edge.
-    const auto line = pixels_of(day_twelve, 0x6A9DC2, 64, 940 - 30, 1496, 940);
-    EXPECT_GT(line, 1000) << "the tide of twelve days in forty covers a third of the view";
+    // The tide stands along the view's lower edge: its picture's body is there, and no ruled
+    // lines (entry 200 of the game's palette, the colour they would have).
+    EXPECT_GT(pixels_of(day_twelve, tide_body, 64, 940 - 30, 1496, 940),
+              pixels_of(day_zero, tide_body, 64, 940 - 30, 1496, 940) + 1000)
+        << "the tide of twelve days in forty covers a third of the view";
+    EXPECT_LE(pixels_of(day_twelve, 0x6A9DC2, 64, 940 - 30, 1496, 940),
+              pixels_of(day_zero, 0x6A9DC2, 64, 940 - 30, 1496, 940) + 200);
     for (const int day : {6, 16, 30}) {
         set_day(game, day);
         game.walk->run_ticks(3);
@@ -445,6 +454,89 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     set_day(game, 0);
     game.walk->run_ticks(3);
     EXPECT_EQ(game.walk->picture_hash(), before) << "day zero is as it was";
+}
+
+TEST(long_ebb_tide, the_tide_over_the_chart_is_its_picture_from_the_lower_edge_and_no_higher) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = json_of("layouts/chart.json");
+    const auto& view = layout.at("view");
+    const int left = view.at("x").get<int>(), top = view.at("y").get<int>();
+    const int width = view.at("width").get<int>(), height = view.at("height").get<int>();
+    const auto& look = layout.at("map").at("tide");
+    const auto bytes = text_of("pictures/" + look.at("picture").get<std::string>() + ".png");
+    const auto tide =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(tide);
+    ASSERT_EQ(tide->format, content::pixel_format::indexed8);
+    // It is as large as the view, so its rows are the view's.
+    ASSERT_EQ(tide->width, width);
+    ASSERT_EQ(tide->height, height);
+    // It is clear in places, and drawn in none of the entries the chart writes in (the lines'
+    // colour, the names', the marks'), none the game turns and none past the game's own.
+    const std::set<int> used(tide->pixels.begin(), tide->pixels.end());
+    EXPECT_EQ(used.count(0), 1u) << "the map shows through it somewhere";
+    const auto& names = layout.at("map").at("names");
+    for (const int entry :
+         {look.at("colour").get<int>(), names.at("colour").get<int>(),
+          names.at("chosen_colour").get<int>(), layout.at("marks").at("start").get<int>(),
+          layout.at("marks").at("ship").get<int>(), 220, 89, 28})
+        EXPECT_EQ(used.count(entry), 0u) << "the tide is drawn in entry " << entry;
+    for (const int entry : used)
+        EXPECT_TRUE(entry < 176 || (entry > 191 && entry <= 224)) << entry;
+    // Every row a percent can cut on is open somewhere and drawn somewhere: no cut is a ruled edge.
+    for (int percent = 1; percent <= 100; ++percent) {
+        const int row = height - height * percent / 100;
+        const auto* const first = &tide->pixels[static_cast<std::size_t>(row) * width];
+        const auto open = std::count(first, first + width, 0);
+        EXPECT_GT(open, width / 20) << "percent " << percent;
+        EXPECT_LT(open, width - width / 20) << "percent " << percent;
+    }
+
+    play game("starspeed_long_ebb_tide_overlay");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    game.walk->run_ticks(10);
+    const content::image before = game.walk->picture();
+    const std::uint32_t line = 0x6A9DC2; // (entry 200, the colour the lines would be drawn in)
+    // Days 4, 20 and 40 of forty: 10, 50 and 100 percent.
+    for (const int day : {4, 20, 40}) {
+        set_day(game, day);
+        game.walk->run_ticks(3);
+        ASSERT_EQ(game.walk->screen_name(), "chart") << day;
+        const auto& now = game.walk->picture();
+        keep(now, "tide_overlay_day_" + std::to_string(day));
+        const int rows = height * (day * 100 / 40) / 100;
+        const int cut = top + height - rows;
+        long long solid = 0, drawn = 0, open = 0, kept = 0, changed_above = 0;
+        for (int y = cut; y < top + height; ++y)
+            for (int x = left; x < left + width; ++x) {
+                const auto entry = tide->pixels[static_cast<std::size_t>(y - top) * width +
+                                                static_cast<std::size_t>(x - left)];
+                if (entry != 0) {
+                    const auto& e = tide->pal->colors[entry];
+                    const auto colour =
+                        (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
+                    ++solid;
+                    drawn += colour_at(now, x, y) == colour;
+                } else {
+                    ++open;
+                    kept += colour_at(now, x, y) == colour_at(before, x, y);
+                }
+            }
+        for (int y = top; y < cut; ++y)
+            for (int x = left; x < left + width; ++x)
+                changed_above += colour_at(now, x, y) != colour_at(before, x, y);
+        // (The names and the marks are written over the tide, so not every pixel is the picture's.)
+        EXPECT_GT(solid, static_cast<long long>(rows) * width / 2) << day;
+        EXPECT_GT(drawn * 100, solid * 97) << day << ": the picture's own pixels, row for row";
+        EXPECT_GT(kept * 100, open * 90) << day << ": the map shows where the picture is clear";
+        EXPECT_LE(pixels_of(now, line, left, cut, left + width, top + height),
+                  pixels_of(before, line, left, cut, left + width, top + height) + 200)
+            << day << ": no lines are ruled";
+        // Above the cut only the marks by the systems differ from the chart of day zero.
+        EXPECT_LT(changed_above * 100, static_cast<long long>(cut - top) * width + 100)
+            << day << ": nothing of the tide stands above its height";
+    }
 }
 
 // ------------------------------------------------------------------ the Log's key

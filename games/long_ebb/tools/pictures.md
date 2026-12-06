@@ -18,6 +18,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
+    python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -86,6 +87,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
+| `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
@@ -119,6 +121,31 @@ game draws in clear of art that matters: the radar's field (the fighter's rectan
 instruments are cut from inside those cleared places (`cuts`, so that nothing shows them) and must be painted there
 in the three ramps (`signal` the charge, `go` the speed, `stop` the hull), the size of `piece`, brightest at the top.
 If the places must move, change `places.CRAFTS` and run `layouts.py` and `craft_art.py`.
+
+## The tide over the chart (`tools/tide_art.py`)
+
+`pictures/chart_tide.png` is the Ebb as the star chart shows it rising (`map.tide.picture` of `layouts/chart.json`,
+written by `layouts.py`): the size of the chart's view (`places.CHART`), **drawn in code** from the palette alone (no
+Blender, no chance). The game does not move the picture: it lays its lower part over the view, bottom edge on bottom
+edge, as many rows as the day's percent of the view's height, under the names and the marks. So the tide's leading
+edge is wherever the cut falls, and the picture has an edge at every row a cut can fall on:
+
+- forty **swells**, one for each day, are stacked from the bottom, and the top row of the swell of day d is the row
+  the cut of day d falls on (day x 100 / 40 percent, whole numbers, as the rules count it). A swell begins there with a
+  ragged crest: clear from the cut down to the crest (to thirteen rows at the deepest), a thin dark veil gathering in
+  the gap, a stipple of spray over the crest and a pale rim along it; below the crest it darkens to its foot. The
+  swell above ends in a short ragged underside, so the seam between two swells is a ragged gap and not a ruled line;
+- the rows the other percents cut on are nicked with short clear dashes, so no cut shows a whole straight edge.
+
+The look is the story's: the Ebb is cold dust, "a cold, starless front". The body is a dark cold slate blue (the
+`steel` ramp, its nine darkest steps) in slow level bands and lit patches, black toward the bottom edge (the darkest
+`grey`), with a few short glints of sheen (`ice` 196 to 199) and no stars. The chart shows through the seams only: plainly
+under the leading crest, and lower down as thin slivers, so a drowned system is a glimmer between the swells and its
+name (which the game writes over the tide) stays legible on the dark. It uses no entry the engine turns and none the
+chart writes in (200 the lines, 203, 205 and 224 the names and marks, 220 the red, 28 and 89).
+
+A painted picture of the same name and size may replace it (indexed, the game's palette, colour 0 clear), if it keeps
+an edge at the rows the cuts fall on: row 836 - (836 x percent / 100) for each percent.
 
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 
