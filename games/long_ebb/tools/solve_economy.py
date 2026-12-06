@@ -85,6 +85,8 @@ class game:
         self.part_ids = sorted(set(self.parts))
         self.start_parts = {p: self.parts.count(p) for p in self.part_ids}
         self.stores = dict(read_json(root, "content/starting_goods.json"))
+        # (The starting pods are the pods of the search's state, not a store paid away.)
+        self.start_pods = self.stores.pop("scoop_pod", 0)
         species = read_json(root, "species.json")["species"]
         self.name_of = {s["number"]: s["name"] for s in species}
         self.rows = {n: self._row(r) for n, r in read_json(root, "prices.json")["species"].items()}
@@ -228,7 +230,7 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
     # State: (system, day, fuel, loans mask, pods, ice, deposits, stores, parts, flags)
     stores0 = tuple(g.stores[n] for n in store_names)
     parts0 = tuple(g.start_parts[n] for n in part_names)
-    start = (0, START_DAY, g.tank, 0, 0, 0, deposits, stores0, parts0, 0)
+    start = (0, START_DAY, g.tank, 0, g.start_pods, 0, deposits, stores0, parts0, 0)
     counter = itertools.count()
     heap = [(0, START_DAY, next(counter), start, [])]
     seen = {}  # (a state without its day and fuel) -> the (day, fuel) pairs it was reached with

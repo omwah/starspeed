@@ -146,7 +146,7 @@ void with_alt(play& game, const char* key_name) {
         return probed;
     if (auto dealt = game.deal(2, "", {"cell_stack"}, {"scoop_pod"}); !dealt)
         return dealt;
-    if (game.held("scoop_pod") != 1)
+    if (game.held("scoop_pod") != 2)
         return ::testing::AssertionFailure() << "the pod was not bought";
     return ::testing::AssertionSuccess();
 }
@@ -214,7 +214,7 @@ TEST(long_ebb_saving, the_pause_menu_over_the_cockpit_saves_and_the_title_loads_
     ASSERT_TRUE(std::filesystem::exists(game.run.game->save_file_named("harbourtwo")));
     const auto saved = take(game);
     EXPECT_EQ(saved.where, 1);
-    EXPECT_EQ(saved.pods, 1);
+    EXPECT_EQ(saved.pods, 2);
     // Back to the title, and the game is loaded from there.
     ASSERT_TRUE(to_the_title(game));
     ASSERT_TRUE(load_from_the_title(game, "harbourtwo"));

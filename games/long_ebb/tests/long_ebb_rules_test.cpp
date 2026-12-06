@@ -168,7 +168,7 @@ TEST(long_ebb_rules,
     (void)cargo;
     const std::map<std::string, long long> holds{
         {"gnat", 4},      {"hornet", 1},     {"maul", 1},       {"hail_buoy", 3},
-        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 0},  {"tide_chart", 0},
+        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 1},  {"tide_chart", 0},
         {"keel_weld", 0}, {"wake_line", 0},  {"ballast_ice", 0}};
     for (const auto& [item, count] : holds)
         EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
@@ -500,13 +500,13 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     ASSERT_LT(chit_row, 6);
     ASSERT_LT(chart_row, 6);
     ASSERT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(6));
-    ASSERT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(0));
+    ASSERT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(1));
     // A chit (five) for a pod (three): within the three the game gives away.
     click(*game.walk, middle_of(layout.at("page").at("left_rows")[chit_row]));
     click(*game.walk, middle_of(layout.at("page").at("right_rows")[chart_row]));
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
     EXPECT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(5));
-    EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(1));
+    EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(2));
 }
 
 TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_through_an_offer) {
@@ -1234,8 +1234,10 @@ TEST(long_ebb_rules, mining_at_lowwater_gives_one_ballast_ice_for_a_pod_and_a_de
     ASSERT_EQ(deposits_left(game, 6), 5) << "Lowwater has five deposits";
     auto* const page = page_at(game, 6);
     ASSERT_NE(page, nullptr);
-    // The ship starts with no pod: nothing is mined, and the page says why.
+    // The ship starts with one pod; with it spent (set to none here) nothing is mined, and the
+    // page says why.
     EXPECT_EQ(ice_aboard(game), 0);
+    set_pods(game, 0);
     mine_once(game, *page);
     EXPECT_EQ(page->message(), "No scoop pod to mine with.");
     EXPECT_EQ(deposits_left(game, 6), 5);

@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "0444f7e111e13b8c1d07eae670ace86c19d59be82eff36af38669efcb3e42f82"
+sha256 = "57c937cdc154eae3e5e8b0c9f798a98aa3d1ee7a05a459b085c17ba3c3e6b010"
 licence = "CC0-1.0"
 
 [[file]]
@@ -176,7 +176,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/starting_goods.json"
 generator = "hand-written"
-sha256 = "a32fd559ea74524f4d97bcbc4bee8a244c1c209746052252c8ab1dc961213552"
+sha256 = "d2a5978c1a0d02f784929eef63fac871153899db0da88252a967c38de3d33dd9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1676,7 +1676,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "5fa0bb45bfa87542535263d5dd78ea842d43181a19212733e7549528712b82d3"
+sha256 = "a9669a437b850034fba6b8d96e56293646897d2bf0c99573d36b61d21cc4ac3a"
 licence = "MIT"
 
 [[file]]
@@ -1688,7 +1688,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "6957cea6d540f90d7f43d0895d6fcde48222c8a264c1d8a16d2341d6f93e0fdb"
+sha256 = "ccbf97b53bf13e8d20e0563e42b5fa77d95a7458aa27a94a076610776efcabf7"
 licence = "MIT"
 
 [[file]]
@@ -1742,7 +1742,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "43fd057b3e18a30242f31b77d9ca3f58b679f40f7071b3701a9f620da269b9f7"
+sha256 = "e227b55e6c7b810d5b8a7ae3ca35702779c344821cef73de4e46613a9f839808"
 licence = "MIT"
 
 [[file]]
@@ -1754,7 +1754,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "4582e1cee320e8d852048c628280b2267a32f5011a1d70913e17674da0a54777"
+sha256 = "dcc6a973b46294a9dcdb5d68869c222cd3f03444c2011acbcac208e38ea731c5"
 licence = "MIT"
 
 [[file]]
@@ -1784,7 +1784,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "9a475136ab71fff75f55eac501790726413dd2e59cd9261a341c926e0bc9c8fc"
+sha256 = "6e9f8d57dce6f056b63e2023e30106cf6f05ff1810cd04da711b620f94756b7f"
 licence = "MIT"
 
 [[file]]
@@ -2042,7 +2042,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "ea7a39d2c6d62b7d370240b48b3d043f224d12b7d221105d4d041310ff44d47c"
+sha256 = "2864ebaa42b1c9f55d3666468dc88a6f4311c239a9f90430ae0576e522ac85d7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2208,7 +2208,7 @@ licence = "MIT"
 [[file]]
 path = "tools/solve_economy.py"
 generator = "hand-written"
-sha256 = "1b8b8f3242f6ced330b131c4511110400fb861e2f9f9cadfcd676bb8e57b9d60"
+sha256 = "609567d88c2db3f6b385481501a4d2fe2db665ee0e940dafb555fb510ff3a38e"
 licence = "MIT"
 
 [[file]]

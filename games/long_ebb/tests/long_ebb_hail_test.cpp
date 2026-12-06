@@ -425,6 +425,36 @@ TEST(long_ebb_hail, the_sesh_toll_is_paid_in_ice_and_the_gauntlet_is_put_off) {
     EXPECT_EQ(game.held("wake_line"), 0);
 }
 
+TEST(long_ebb_hail, the_one_ice_the_starting_pod_mines_pays_the_sesh_toll) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_toll_mined");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    auto& world = game.run.game->world();
+    world.get<games::location>(game.player()).system = game.system(6);
+    world.get<games::star_system_info>(game.system(6)).trailer[1] = 1;
+    world.get<games::star_system_info>(game.system(6)).trailer[2] = 1;
+    auto screen = game.run.game->make_page_here();
+    auto* const page = dynamic_cast<games::screens::system_screen*>(screen.get());
+    ASSERT_NE(page, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(2);
+    for (int i = 0; i < 6 && page->chosen_action() != 2; ++i)
+        press(*game.walk, "key:down");
+    ASSERT_EQ(page->chosen_action(), 2);
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_EQ(game.held("ballast_ice"), 1);
+    game.run.session->screens().pop();
+    ASSERT_TRUE(game.depart(3, 0));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_TRUE(game.say("sesh", "One ice."));
+    ASSERT_TRUE(game.say("sesh", "Go on"));
+    EXPECT_EQ(game.held("ballast_ice"), 0) << "the toll is taken";
+    EXPECT_EQ(game.var("ebb.toll_paid"), 1);
+}
+
 TEST(long_ebb_hail, a_wager_is_won_with_respect_and_the_sesh_let_the_ship_go) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_wager");
