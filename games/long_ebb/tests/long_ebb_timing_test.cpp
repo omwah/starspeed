@@ -115,8 +115,11 @@ struct timed_run {
         if (!press(*game.walk, "key:return"))
             return ::testing::AssertionFailure() << "the drive does not start";
         for (const auto how : replies) {
-            if (!wait(6000, 5, [&] { return cockpit() && cockpit()->passing(); }))
-                return ::testing::AssertionFailure() << "no fleet holds the ship";
+            // (The fleet is warned of while the tug stays in the drive: the probe hails it from
+            // there, and one that attacks engages and holds the tug.)
+            if (!wait(6000, 5,
+                      [&] { return cockpit() && (cockpit()->passing() || cockpit()->warning()); }))
+                return ::testing::AssertionFailure() << "no fleet is near the ship";
             meeting_note note;
             note.what = how == reply::fight     ? "attacked, fought"
                         : how == reply::pay_ice ? "hailed, paid in ice"

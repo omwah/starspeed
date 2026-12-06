@@ -39,9 +39,12 @@ NUMBERS = {
 }
 
 # Cues the program asks for that the fragment has no sound for under that name: the blow on the tug is
-# heard both as a hit and as a part lost (the second is the fragment's own `system_damaged`).
+# heard both as a hit and as a part lost (the second is the fragment's own `system_damaged`); the klaxon
+# of a fleet near, sounded once a second while the tug stays in the drive, is the hail's chirp until the
+# game has an alarm of its own.
 EXTRA = {
     "effect.cockpit.hit": {"priority": 4, "volume": 0.6, "sources": [{"recording": "audio/hit_taken.wav"}]},
+    "effect.cockpit.klaxon": {"priority": 5, "volume": 0.8, "sources": [{"recording": "audio/hail.wav"}]},
 }
 
 

@@ -33,17 +33,20 @@
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press P to hail them.",
       "passing": "Vellid kites hold off your bow. Press P to hail them.",
-      "approach": "The Vellid hail you and ask what you are doing."
+      "approach": "The Vellid hail you and ask what you are doing.",
+      "warning": "Vellid kites are near. Press P to hail them."
     },
     "orrow": {
       "closing": "Orrow hammers come on. Press P to hail them before they fire.",
       "passing": "An Orrow patrol runs beside you. Press P to hail it.",
-      "approach": "The Orrow signal: turn back or we fight."
+      "approach": "The Orrow signal: turn back or we fight.",
+      "warning": "An Orrow patrol is near. Press P to hail it."
     },
     "sesh": {
       "closing": "Sesh skiffs wheel in for their toll. Press P to hail them.",
       "passing": "Sesh skiffs wheel past. Press P to hail them.",
-      "approach": "The Sesh hail you and ask what you are doing."
+      "approach": "The Sesh hail you and ask what you are doing.",
+      "warning": "Sesh skiffs are near. Press P to hail them."
     }
   }
 }

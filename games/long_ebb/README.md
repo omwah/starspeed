@@ -148,8 +148,14 @@ are `hit_effects`, `hit_shake` and `hit_nudge` in `rules/fight_world.json` and t
 looks are drawn shapes in palette entries with the sprites of `pictures/hit_effects.png` over them: each look names the
 strip meant for it as its `picture` and the window its marks.
 
-**Meeting a fleet.** A fleet met on a journey does not open fire at once. The tug stands in the cockpit with the fleet
-near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the
+**Meeting a fleet.** A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
+in `game.json`). The stars keep rushing, the console says who is near (the `warning` hail lines of
+`content/fight_words.json`, written in `words/screens.json` under `fight.warnings`) and the klaxon sounds once a second
+for ten seconds (`meeting_warn_frames` in `rules/fight.json`). The fleet's attack is rolled as the warning begins: a
+fleet that would attack engages three seconds in (`meeting_engage_frames`) and the tug drops out into the meeting
+below, where standing still brings the attack; the probe key (`P`) in the warning drops the tug out and hails the
+fleet. Otherwise the fleet is left behind (not beaten) and the journey goes on; a later leg may meet it again. Once the
+tug is out of the drive with a fleet it stands in the cockpit with the fleet near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the
 Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the Orrow are warriors and do not talk first:
 they signal a warning and the fight begins. Stand still for ten seconds and the fleet's attack is rolled: the Vellid never
 attack, the Sesh by their grievance and a coin, the Orrow by their grievance. While the tug keeps moving nothing is rolled.
@@ -215,6 +221,7 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `lance.wav` | `effect.fight.lance` | `effect.cockpit.main_gun` |
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
 | `hit_taken.wav` | `effect.cockpit.system_damaged` | the same, and also `effect.cockpit.hit` (a little quieter) |
+| `hail.wav` | `effect.fight.hail` | the same, and also `effect.cockpit.klaxon` (the alarm of a fleet near in the drive, until the game has a sound of its own for it) |
 | `launch.wav`, `menu_confirm.wav` | `effect.cockpit.launch`, `effect.ui.confirm` | the same |
 | `drive_run.wav`, `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav` | `effect.drive.run`, `effect.drive.spin_up`, `effect.drive.loop`, `effect.drive.spin_down` | the same: the program does not ask for them yet (see *The drive* in the [sound notes](tools/audio.md)) |
 | `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |

@@ -94,7 +94,12 @@
     "fleet_destroyed": "The fleet is broken.",
     "pod_needs_home": "The pod has nowhere to go.",
     "probe_launched": "Hail buoy away.",
-    "probe_no_reply": "No reply to the hail buoy."
+    "probe_no_reply": "No reply to the hail buoy.",
+    "warnings": {
+      "vellid": "Vellid kites are near. Press P to hail them.",
+      "orrow": "An Orrow patrol is near. Press P to hail it.",
+      "sesh": "Sesh skiffs are near. Press P to hail them."
+    }
   },
   "journey": {
     "leg": "Day %d. %d left before the Ebb.",

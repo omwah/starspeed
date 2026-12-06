@@ -11,6 +11,7 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/pack/pack_game.h"
 #include "games/common/replay.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
@@ -23,6 +24,7 @@
 #include "games/long_ebb/long_ebb_talk.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "vfs/vfs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -76,6 +78,12 @@ struct hail_game {
         return found == vars().end() ? 0 : found->second;
     }
     long long held(const char* id) const { return run.game->hold_count_of(id).value_or(-1); }
+    /// Turns the rule `meetings_warn_first` (on in the pack) on or off for this game, in the data
+    /// the campaign reads. Off, every fleet met holds the tug at once: the meeting itself is tested
+    /// so, whatever the fleet's rule says (on, only a fleet that engages drops the tug into it).
+    void warn_first(bool on) {
+        const_cast<games::hooks::game_data&>(run.game->data()).rules.meetings_warn_first = on;
+    }
 
     /// Sets the tug off for the system at `index`, with `species` set out to find it.
     ::testing::AssertionResult depart(int index, int species) {
@@ -126,6 +134,16 @@ struct hail_game {
     /// Runs until a fleet holds the ship (the journey meets it on its first leg).
     bool meets() {
         return until(3000, [&] { return holding() != nullptr; });
+    }
+    /// The cockpit on top, if it is warning of a fleet near while the tug stays in the drive.
+    games::screens::combat_screen* warning() {
+        auto* const cockpit =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        return cockpit && cockpit->warning() ? cockpit : nullptr;
+    }
+    /// Runs until the tug is warned of a fleet near (the journey meets it on its first leg).
+    bool warned() {
+        return until(3000, [&] { return warning() != nullptr; });
     }
     /// Whether the top screen is a cockpit that is neither in the drive nor coming out of it.
     bool at_rest() {
@@ -203,14 +221,15 @@ void destroy_fleet(games::screens::combat_screen& screen, int species) {
 }
 
 /// Whether an Orrow patrol that has set out to find the tug, left unanswered, attacks it on its
-/// journey to the system at index 3. The patrol always holds the ship first; when it does not
-/// attack it lets the tug go on, and the tug must arrive.
+/// journey to the system at index 3. The patrol is always warned of first, the tug in the drive;
+/// one that attacks engages and holds the tug, then fights; one that does not is passed, and the
+/// tug must arrive.
 ::testing::AssertionResult orrow_attack_follows(hail_game& game, bool expected) {
     if (auto ok = game.depart(3, 3); !ok)
         return ok;
-    if (!game.meets())
-        return ::testing::AssertionFailure() << "the patrol does not hold the ship";
-    const bool attacked = game.until(1500, [&] { return game.fighting() != nullptr; });
+    if (!game.warned())
+        return ::testing::AssertionFailure() << "the patrol is not warned of";
+    const bool attacked = game.until(3000, [&] { return game.fighting() != nullptr; });
     if (attacked != expected)
         return ::testing::AssertionFailure()
                << (attacked ? "the patrol attacked" : "the patrol let the tug go")
@@ -386,8 +405,7 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     hail_game game("starspeed_long_ebb_hail_vellid");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.depart(3, 2));
-    ASSERT_TRUE(game.meets());
-    EXPECT_EQ(ships_of(*game.holding(), 2), 2);
+    ASSERT_TRUE(game.warned()) << "the kites are warned of, the tug in the drive";
     ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
     ASSERT_TRUE(game.say("vellid", "Go on"));
@@ -402,7 +420,7 @@ TEST(long_ebb_hail,
     hail_game game("starspeed_long_ebb_hail_passed");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.depart(3, 2));
-    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(game.warned());
     EXPECT_TRUE(game.arrives(3)) << "the moment passes and nothing is fired";
     EXPECT_EQ(game.var("species.2.met"), 0);
 }
@@ -609,6 +627,7 @@ TEST(long_ebb_hail, the_orrow_warn_a_tug_that_speeds_up_toward_them_and_then_the
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_orrow_warning");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     // (A grievance of 13: the patrol would not attack by the roll of standing still, so the fight
     // that begins is the warning's and nothing else's.)
     game.vars()["species.3.standing"] = 13;
@@ -633,6 +652,7 @@ TEST(long_ebb_hail,
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_orrow_turn");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(turn_the_tug(game));
@@ -645,6 +665,7 @@ TEST(long_ebb_hail,
         // the hold reached its roll.
         hail_game calm("starspeed_long_ebb_hail_orrow_turn_calm");
         ASSERT_TRUE(calm.begin());
+        calm.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
         calm.vars()["species.3.standing"] = 13;
         ASSERT_TRUE(calm.depart(3, 3));
         ASSERT_TRUE(calm.meets());
@@ -658,6 +679,8 @@ TEST(long_ebb_hail,
         // their roll, which lets the tug go on.
         hail_game vellid("starspeed_long_ebb_hail_vellid_turn");
         ASSERT_TRUE(vellid.begin());
+        vellid.warn_first(
+            false); // (the meeting itself: with the rule off every fleet holds the tug)
         ASSERT_TRUE(vellid.depart(3, 2));
         ASSERT_TRUE(vellid.meets());
         ASSERT_TRUE(turn_the_tug(vellid));
@@ -683,6 +706,7 @@ TEST(long_ebb_hail, the_vellid_hail_a_tug_that_speeds_up_toward_them_and_ask_wha
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_vellid_approach");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(throttle_up(game));
@@ -699,6 +723,7 @@ TEST(long_ebb_hail, the_sesh_hail_a_tug_that_speeds_up_toward_them) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_sesh_approach");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 4));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(throttle_up(game));
@@ -711,6 +736,7 @@ TEST(long_ebb_hail, a_tug_that_stands_still_has_the_attack_rolled_again_by_each_
         // The Vellid never attack: standing still lets the tug go on.
         hail_game game("starspeed_long_ebb_hail_vellid_still");
         ASSERT_TRUE(game.begin());
+        game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
         ASSERT_TRUE(game.depart(3, 2));
         ASSERT_TRUE(game.meets());
         EXPECT_FALSE(game.until(1500, [&] { return game.fighting() != nullptr; }));
@@ -772,8 +798,8 @@ TEST(long_ebb_hail, a_hail_met_on_a_journey_is_held_over_the_callers_ship_and_of
         hail_game game(c.saves);
         ASSERT_TRUE(game.begin());
         ASSERT_TRUE(game.depart(3, c.species));
-        ASSERT_TRUE(game.meets());
-        ASSERT_TRUE(press(*game.walk, "key:p"));
+        ASSERT_TRUE(game.warned());
+        ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe hails from the drive";
         auto* const talk = game.talk();
         ASSERT_NE(talk, nullptr);
         ASSERT_NE(talk->shown_translator(), nullptr);
@@ -810,6 +836,7 @@ TEST(long_ebb_hail, a_meeting_on_a_journey_is_saved_and_a_load_holds_the_ship_an
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_saved_meeting");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
     // (The ship waits a while, so that the hold has a count to keep.)
@@ -846,6 +873,7 @@ TEST(long_ebb_hail, an_approach_that_is_under_way_is_saved_with_the_frames_it_ha
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_saved_approach");
     ASSERT_TRUE(game.begin());
+    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(throttle_up(game));
@@ -904,21 +932,14 @@ TEST(long_ebb_hail, a_fleet_near_a_system_that_has_not_turned_on_the_ship_is_the
 
 namespace {
 
-/// Turns the rule `meetings_warn_first` on or off for this game (the data the campaign reads).
 void warn_first(hail_game& game, bool on) {
-    const_cast<games::hooks::game_data&>(game.run.game->data()).rules.meetings_warn_first = on;
+    game.warn_first(on);
 }
-
-/// The cockpit on top, if it is warning of a fleet near while the tug stays in the drive.
 games::screens::combat_screen* warning_of(hail_game& game) {
-    auto* const cockpit =
-        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
-    return cockpit && cockpit->warning() ? cockpit : nullptr;
+    return game.warning();
 }
-
-/// Runs until the tug is warned of a fleet near (the journey meets it on its first leg).
 bool warned(hail_game& game) {
-    return game.until(3000, [&] { return warning_of(game) != nullptr; });
+    return game.warned();
 }
 
 /// A sound player whose only cue is the klaxon (a sounding of a second), over a mixer, to hear
@@ -963,6 +984,34 @@ std::string warning_line(const char* species) {
 }
 
 } // namespace
+
+TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_klaxon) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_warn_rule");
+    ASSERT_TRUE(game.begin());
+    EXPECT_TRUE(game.run.game->data().rules.meetings_warn_first) << "the pack's game.json";
+    // Each people met on a journey has a line of its own for the warning, written with the
+    // other words of the screens (words/screens.json, checked by tools/check_words.py).
+    std::ifstream in(game_dir + "/words/screens.json");
+    std::ostringstream text;
+    text << in.rdbuf();
+    const auto written = json::parse(text.str()).at("fight").at("warnings");
+    for (const char* people : {"vellid", "orrow", "sesh"}) {
+        SCOPED_TRACE(people);
+        ASSERT_TRUE(written.contains(people));
+        EXPECT_EQ(warning_line(people), written.at(people).get<std::string>());
+        EXPECT_NE(warning_line(people).find("Press P"), std::string::npos) << "the probe hails";
+    }
+    // The klaxon is a cue of the game's.
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(game_dir);
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    games::hooks::game_data data;
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(files, data, warnings));
+    EXPECT_TRUE(data.cues.find("effect.cockpit.klaxon"));
+}
 
 TEST(long_ebb_hail,
      a_fleet_met_on_a_journey_takes_the_tug_out_of_the_drive_at_once_where_the_rule_is_off) {
