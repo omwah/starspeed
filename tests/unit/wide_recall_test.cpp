@@ -498,6 +498,28 @@ TEST(wide_recall, a_pack_with_the_numbers_hashes_as_one_without_them_until_a_cra
     EXPECT_NE(without.w.hash(), with.w.hash());
 }
 
+TEST(wide_recall, a_missile_being_recalled_strikes_nothing_and_its_life_does_not_run_out) {
+    for (const int type : {0, 1}) {
+        SCOPED_TRACE("type " + std::to_string(type));
+        arena a(recall_numbers());
+        const int n = a.fly(type, {2500, 1500, 1000});
+        ASSERT_EQ(a.at(n).category, 2) << "a missile";
+        a.at(n).timer = 40; // (it would be gone in forty frames if it were left to fly)
+        ASSERT_EQ(a.w.recall(n), 1);
+        int docked_at = -1;
+        for (int f = 0; f < 2500 && docked_at < 0; ++f) {
+            a.frame();
+            if (a.docked > 0)
+                docked_at = f;
+            else
+                ASSERT_NE(a.at(n).state(), 0) << "lost before the bay, frame " << f;
+        }
+        EXPECT_GT(docked_at, 40) << "taken aboard long after its life would have ended";
+        EXPECT_EQ(a.docked, 1);
+        EXPECT_EQ(a.failed, 0);
+    }
+}
+
 TEST(wide_recall, a_craft_recalled_to_a_ship_in_the_final_approach_flies_through_the_hull) {
     // The ship sits at its dock mark inside the hull of a body (a station's cradle): the way to
     // the bay, 600 units under it, is inside the hull's boxes. A craft is taken aboard there.

@@ -3016,7 +3016,10 @@ void wide_world::think_all() {
             continue;
         if (!(o.owner & 0x80)) {
             if (o.category < 3 && o.category != 0) {
-                shot_step(i);
+                // (A missile being recalled is going home: it strikes nothing on the way and its
+                // life does not run out, so it is taken aboard and never lost.)
+                if (o.recall == 0)
+                    shot_step(i);
             } else if (o.category >= 3 && o.owner >= 2 && enemy_ai) {
                 enemy_ai(*this, i);
             } else if (o.category == 4 && o.owner == 1) {
