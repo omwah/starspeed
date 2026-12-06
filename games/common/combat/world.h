@@ -75,6 +75,8 @@ struct weapon_stats {
     /// The push out of the bay and the frames it lasts, of the wide fight (0: none; see
     /// `launch_type`).
     std::array<int, types> eject_speed{}, eject_frames{}, eject_release_frames{};
+    /// The model each launched craft is, in the wide fight (-1: the fight's own choice).
+    std::array<int, types> model{-1, -1, -1};
     explicit weapon_stats(core::byte_view data);
     /// The kinds a game gives (at most three).
     explicit weapon_stats(std::span<const launch_type> given);

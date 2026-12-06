@@ -612,6 +612,13 @@ relative to the ship's way at the launch. The push's momentum was given to the s
 craft's own engine at work, not a reaction on the ship, so the ship takes nothing more. 0 or without it: the push stays in
 the craft's drift as before.
 
+A kind of craft in the wide fight may give a `model` (0 to 127, the number of a mesh of the player's side's list, and of
+the player's list of `content/hit_boxes.json`). The craft is then drawn as that model and is struck, bumped, pushed and
+weighed by its boxes, instead of the fight's own choice (model 2, the one missile, for a craft that does damage; model 0
+for one that does none, as the pack that leaves the key out has them). Its state (what it does and how it is hit) is not
+changed, only what it looks like and the boxes it has. A pack with `models/ships.json` must give a number that is one of
+its meshes.
+
 With `blast_impulse` and `blast_radius` above 0 a body that is destroyed (a ship, or a missile that bursts) pushes the
 ships, craft and the player's ship within `blast_radius` units of it away (a launched missile weighs its `missile_mass`; pods and probes are exempt from the recoil and the strike: they weigh what a body of their hull does). At its middle the impulse is the destroyed
 body's mass times `blast_impulse` thousandths of a speed unit; it falls in proportion to the distance to nothing at the

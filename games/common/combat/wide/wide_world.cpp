@@ -2023,6 +2023,9 @@ int wide_world::launch_missile(int type, int target) {
         m.model = 2;
         m.hull = env_.numbers.armed_missile_hull;
     }
+    // (A kind that names its model is that, drawn and tested as it; the state stays the craft's.)
+    if (ws.model[t] >= 0)
+        m.model = static_cast<std::uint16_t>(ws.model[t]);
     // (With `missile_mass` the launched body weighs that: one mass for the recoil that launched it,
     // for what it does on a bump and for what a blast does to it, so that momentum is kept through
     // all three.)

@@ -50,6 +50,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/wide_manifold_test.cpp) # conta
 target_sources(starspeed_unit_tests PRIVATE unit/wide_gyro_test.cpp) # gyroscopic terms: a body with unequal moments precesses, keeps its energy and angular momentum, flips about its middle axis
 target_sources(starspeed_unit_tests PRIVATE unit/wide_gravity_test.cpp) # gravity: scenery and bodies pull by Newtons law, the part below a fine unit adds up
 target_sources(starspeed_unit_tests PRIVATE unit/wide_impulse_test.cpp) # momentum of shots, blasts and recoil
+target_sources(starspeed_unit_tests PRIVATE unit/wide_launch_model_test.cpp) # the model a launched craft is drawn as and tested with: named by its kind, else the fight's own
 target_sources(starspeed_unit_tests PRIVATE unit/wide_recall_test.cpp) # the craft leash and the recall into the bay: the console line once, the approach, the dock, the cancel and the timeout
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turret_test.cpp) # the wide turret: reach, cone, the beats, the hit one time in four, the pack damage, off by default
 target_sources(starspeed_unit_tests PRIVATE unit/wide_energy_damage_test.cpp) # damage by the energy a ram takes out of the pair

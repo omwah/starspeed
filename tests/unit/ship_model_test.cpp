@@ -807,8 +807,12 @@ std::string pack_read_says(const char* name,
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "rules");
     std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\n";
-    for (const auto& [file, text] : rules)
-        std::ofstream(dir / "rules" / file) << text;
+    for (const auto& [file, text] : rules) {
+        // (A name that starts with "models/" is under the pack's own directory, not `rules/`.)
+        const auto path = file.starts_with("models/") ? dir / file : dir / "rules" / file;
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream(path) << text;
+    }
     vfs::vfs files;
     auto source = vfs::directory_source::open(dir.string());
     EXPECT_TRUE(source);
@@ -854,6 +858,29 @@ TEST(ship_shape, a_pack_that_names_an_item_for_a_craft_or_probe_needs_its_items_
             {{"items.json", items_text}, {"ship.json", ship_text}, {"fight_shape.json", text}});
         EXPECT_NE(said.find("is not an item the ship fits"), std::string::npos) << said;
     }
+}
+
+TEST(ship_shape, a_craft_that_names_a_model_names_one_of_the_packs_own_meshes) {
+    const auto craft = [](int model) {
+        return R"({"launch_types": [{"damage": 5, "parts": 1, "guidance": 0, "speed": 3, "item": "coil", "model": )" +
+               std::to_string(model) + "}]}";
+    };
+    const std::string meshes =
+        R"({"meshes": [{"name": "a", "file": "a.glb", "scale": 1, "radius": 5}, {"name": "b", "file": "b.glb", "scale": 1, "radius": 5}]})";
+    const auto read = [&](int model, bool list) {
+        std::vector<std::pair<std::string, std::string>> given = {
+            {"items.json", items_text},
+            {"ship.json", ship_text},
+            {"fight_shape.json", craft(model)}};
+        if (list)
+            given.emplace_back("models/ships.json", meshes);
+        return pack_read_says("starspeed_ship_craft_model", given);
+    };
+    EXPECT_EQ(read(1, true), "") << "the last mesh of the list";
+    const auto said = read(2, true);
+    EXPECT_NE(said.find("rules/fight_shape.json"), std::string::npos) << said;
+    EXPECT_NE(said.find("models/ships.json"), std::string::npos) << said;
+    EXPECT_EQ(read(2, false), "") << "a pack with no list of its own has nothing to check against";
 }
 
 /// The fixture game, started, with a ship of its own shape given by its data.

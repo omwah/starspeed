@@ -41,6 +41,10 @@ struct launch_type {
     /// that the craft's velocity relative to the ship's way at the launch ends along its nose.
     /// 0: the push stays in the craft's drift.
     int eject_release_frames = 0;
+    /// The wide fight only: the number of the model the launched craft is drawn as and its hit
+    /// boxes are those of (the player's side's list of models). -1: the fight's own choice, as
+    /// before (model 2 for a craft that does damage, model 0 for one that does none).
+    int model = -1;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 

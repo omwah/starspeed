@@ -335,6 +335,23 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
         if (auto ok = named(data.fight_shape.probe_item); !ok)
             return ok;
     }
+    // (A craft that names its model names one of the meshes of the pack's own list, where it has
+    // one.)
+    if (std::ranges::any_of(data.fight_shape.launch_types,
+                            [](const auto& kind) { return kind.model >= 0; })) {
+        if (const auto meshes = files.read("models/ships.json"); meshes)
+            if (const auto list = supply::read_mesh_list_json(
+                    std::string(meshes->begin(), meshes->end()), "models/ships.json");
+                list)
+                for (const auto& kind : data.fight_shape.launch_types)
+                    if (kind.model >= static_cast<int>(list->entries.size()))
+                        return core::fail(core::errc::invalid,
+                                          std::string(common::fight_shape_file) +
+                                              ": a craft's model " + std::to_string(kind.model) +
+                                              " is not one of the " +
+                                              std::to_string(list->entries.size()) +
+                                              " meshes of models/ships.json");
+    }
     // (Where the game may be saved: the pack's own file only.)
     if (const auto layers = files.read_layers(common::saving_file); layers)
         for (const auto& layer : *layers)

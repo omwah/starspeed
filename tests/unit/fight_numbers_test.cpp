@@ -924,3 +924,21 @@ TEST(fight_shape, a_kind_of_craft_may_take_the_push_of_its_launch_back_and_the_r
     EXPECT_FALSE(read(R"(, "eject_release_frames": -1)").first);
     EXPECT_FALSE(read(R"(, "eject_release_frames": 2.5)").first);
 }
+
+TEST(fight_shape, a_kind_of_craft_may_name_its_model_and_the_reader_bounds_it) {
+    const auto read = [](const std::string& model) {
+        hooks::game_data data;
+        const bool ok = static_cast<bool>(common::add_game_data(
+            data, common::fight_shape_file,
+            R"({"launch_types": [{"damage": 1, "parts": 0, "guidance": 0, "speed": 1)" + model +
+                "}]}"));
+        return std::pair{ok, ok ? data.fight_shape.launch_types[0].model : -2};
+    };
+    EXPECT_EQ(read(""), (std::pair{true, -1})) << "left out: the fight's own choice";
+    EXPECT_EQ(read(R"(, "model": 14)"), (std::pair{true, 14}));
+    EXPECT_EQ(read(R"(, "model": 0)"), (std::pair{true, 0}));
+    EXPECT_EQ(read(R"(, "model": 127)"), (std::pair{true, 127}));
+    EXPECT_FALSE(read(R"(, "model": 128)").first);
+    EXPECT_FALSE(read(R"(, "model": -1)").first);
+    EXPECT_FALSE(read(R"(, "model": 1.5)").first);
+}
