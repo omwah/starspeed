@@ -289,6 +289,60 @@ TEST(mesh_painter, software_lights_a_face_by_the_games_light) {
     EXPECT_EQ(plain.at(32, 20)[0], 128);
 }
 
+TEST(mesh_painter, a_colour_run_steps_with_the_light) {
+    // A run of five: the first entry turned from the light, then four steps as the face turns to
+    // it, each written as it stands (not times the light).
+    auto model = test::square(20, {1, 1, 1, 1});
+    model.parts[0].run = {{10, 0, 0}, {20, 1, 0}, {30, 2, 0}, {40, 3, 0}, {50, 4, 0}};
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    // (The square faces +z; a light at the angle a from it in the x-z plane is cos a towards it.)
+    const auto red_at = [&](int x, int z) {
+        view.light = {static_cast<std::int16_t>(x), 0, static_cast<std::int16_t>(z)};
+        rgba_canvas canvas(64, 40, 1);
+        paint(canvas, model, view, 0, 300, 0);
+        return std::pair<int, int>{canvas.at(32, 20)[0], canvas.at(32, 20)[1]};
+    };
+    EXPECT_EQ(red_at(0, 1000), (std::pair{50, 4})) << "straight at the light";
+    EXPECT_EQ(red_at(600, 800), (std::pair{50, 4})) << "0.8: the last step";
+    EXPECT_EQ(red_at(700, 714), (std::pair{40, 3})) << "0.71";
+    EXPECT_EQ(red_at(800, 600), (std::pair{40, 3})) << "0.6";
+    EXPECT_EQ(red_at(917, 400), (std::pair{30, 2})) << "0.4";
+    EXPECT_EQ(red_at(980, 200), (std::pair{20, 1})) << "0.2";
+    EXPECT_EQ(red_at(1000, 10), (std::pair{20, 1})) << "barely lit";
+    EXPECT_EQ(red_at(1000, 0), (std::pair{10, 0})) << "edge on: the night's colour";
+    EXPECT_EQ(red_at(600, -800), (std::pair{10, 0})) << "turned away";
+    // A run of two is night and day; a run of one shows its colour however it is lit.
+    model.parts[0].run = {{10, 0, 0}, {50, 4, 0}};
+    EXPECT_EQ(red_at(980, 200).first, 50);
+    EXPECT_EQ(red_at(600, -800).first, 10);
+    model.parts[0].run = {{77, 0, 0}};
+    EXPECT_EQ(red_at(0, 1000).first, 77);
+    EXPECT_EQ(red_at(600, -800).first, 77);
+    // Where the view is not lit the base colour shows, as without a run.
+    model.parts[0].run = {{10, 0, 0}, {50, 4, 0}};
+    view.shaded = false;
+    rgba_canvas plain(64, 40, 1);
+    paint(plain, model, view, 0, 300, 0);
+    EXPECT_EQ(plain.at(32, 20)[0], 255);
+    // And a model without one is lit as before.
+    view.shaded = true;
+    model.parts[0].run.clear();
+    EXPECT_EQ(red_at(1000, 0).first, std::lround(0.35f * 255));
+}
+
+TEST(mesh_painter, a_models_colour_run_comes_from_its_file) {
+    formats::gltf_model file;
+    formats::gltf_mesh mesh;
+    mesh.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+    mesh.indices = {0, 1, 2};
+    mesh.run = {{1, 2, 3}, {4, 5, 6}};
+    file.meshes.push_back(mesh);
+    const auto model = present::make_mesh_model(file);
+    ASSERT_EQ(model.parts.size(), 1u);
+    EXPECT_EQ(model.parts[0].run, mesh.run);
+}
+
 TEST(mesh_painter, a_lamp_is_unshaded_and_has_a_soft_glow_of_its_colour_about_it) {
     auto view = test::straight_view(64, 40);
     view.shaded = true;

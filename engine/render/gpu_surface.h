@@ -31,6 +31,12 @@ struct gpu_draw {
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.
     std::array<float, 4> light{0, 0, 0, 1};
     std::array<float, 4> colour{1, 1, 1, 1}; ///< the base colour, times the picture's
+    /// A colour run, `steps` of them (0: none, the base colour lit as above): the face shows one
+    /// of these as it stands, the first where it is turned from the light, else the entry
+    /// `1 + min(steps - 2, floor(t * (steps - 1)))` for `t`, how far it faces `light`'s x, y, z
+    /// (which is then of length 1; w is not used).
+    std::array<std::array<float, 4>, 8> run{};
+    int steps = 0;
 };
 
 /// A GPU the painters draw with.

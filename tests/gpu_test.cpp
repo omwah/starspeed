@@ -173,6 +173,34 @@ TEST_F(gpu, paints_a_mesh_with_its_picture_and_the_games_light) {
     EXPECT_EQ(bright.at(32, 20)[0], 255);
 }
 
+TEST_F(gpu, gpu_and_software_agree_on_a_colour_run) {
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    auto model = test::square(20, {1, 1, 1, 1});
+    model.parts[0].run = {{10, 0, 200}, {20, 1, 0}, {30, 2, 0}, {40, 3, 0}, {50, 4, 0}};
+    // (Lights that are not on a step's edge: 1, 0.8, 0.6, 0.4, 0.2 towards, and turned away.)
+    for (const auto& light : {std::array{0, 1000}, std::array{590, 810}, std::array{790, 610},
+                              std::array{910, 410}, std::array{975, 210}, std::array{600, -800}}) {
+        view.light = {static_cast<std::int16_t>(light[0]), 0, static_cast<std::int16_t>(light[1])};
+        rgba_canvas soft(64, 40, 1), hard(64, 40, 1);
+        paint(soft, model, view, 0, 300, 0, true);
+        paint(hard, model, view, 0, 300, 0);
+        EXPECT_EQ(hard.at(32, 20), soft.at(32, 20)) << light[0] << " " << light[1];
+        EXPECT_EQ(hard.at(20, 12), soft.at(20, 12)) << light[0] << " " << light[1];
+    }
+    EXPECT_FALSE(device->lost());
+    // A run of one shows its colour however it is lit, and a part without a run is lit as before.
+    model.parts[0].run = {{77, 66, 55}};
+    view.light = {1000, 0, 0};
+    rgba_canvas one(64, 40, 1);
+    paint(one, model, view, 0, 300, 0);
+    EXPECT_EQ(one.at(32, 20), (std::array<std::uint8_t, 4>{77, 66, 55, 255}));
+    model.parts[0].run.clear();
+    rgba_canvas none(64, 40, 1);
+    paint(none, model, view, 0, 300, 0);
+    EXPECT_NEAR(none.at(32, 20)[0], 0.35 * 255, 1.5);
+}
+
 TEST_F(gpu, a_window_asking_for_the_gpu_gets_it_and_presents) {
     device.reset(); // (the platform opens its own)
     platform::platform_config config;

@@ -9,6 +9,7 @@ layout(location = 2) in vec2 uv;
 
 layout(location = 0) out vec2 out_uv;
 layout(location = 1) out float out_shade;
+layout(location = 2) out float out_towards; // how far the point faces the light, not clamped
 
 layout(set = 1, binding = 0) uniform draw {
     mat4 clip;  // model to clip space
@@ -18,5 +19,6 @@ layout(set = 1, binding = 0) uniform draw {
 void main() {
     gl_Position = clip * vec4(position, 1.0);
     out_uv = uv;
-    out_shade = light.w + max(dot(normal, light.xyz), 0.0);
+    out_towards = dot(normal, light.xyz);
+    out_shade = light.w + max(out_towards, 0.0);
 }

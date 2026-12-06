@@ -29,6 +29,13 @@ struct mesh_model {
         /// colour (the emissive factor's, or the base colour where that is black and white).
         bool lamp = false;
         std::array<float, 3> glow{0, 0, 0};
+        /// A colour run (none, or one to eight colours of red, green and blue): where the view is
+        /// lit the part's faces show one of these as it stands and not the base colour times the
+        /// light: the first turned from the light (and for a run of one, always), else the entry
+        /// `1 + min(N - 2, floor(t * (N - 1)))` for `t`, how far the face is turned to the light.
+        /// So a face has a night colour of its own, and a lamp on a night side is a bright first
+        /// entry. Not used by a lamp, nor where the view is not lit.
+        std::vector<std::array<std::uint8_t, 3>> run;
     };
     std::vector<part> parts;
     std::vector<content::image> textures; ///< RGBA pictures

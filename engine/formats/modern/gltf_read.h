@@ -23,6 +23,10 @@ struct gltf_mesh {
     int texture = -1; ///< the index in `gltf_model::images` of its base colour picture, or -1
     /// The material's emissive colour (red, green, blue), or none: it gives light of its own.
     std::array<float, 3> emissive = {0, 0, 0};
+    /// The material's colour run (its `extras.colours`: one to eight rows of red, green and blue,
+    /// 0 to 255), or none: the colours a face steps through as it turns to the light, the first
+    /// what it shows turned away from it. Anything else there is read as none.
+    std::vector<std::array<std::uint8_t, 3>> run;
 };
 
 /// A model read from a glTF file.

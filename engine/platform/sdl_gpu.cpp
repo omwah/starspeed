@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <span>
@@ -23,6 +24,15 @@ struct draw_block {
     float light[4];
 };
 static_assert(sizeof(draw_block) == 80);
+
+/// What the fragment shader is given with each draw.
+struct paint_block {
+    float colour[4];
+    float run[8][4];
+    std::int32_t steps;
+    std::int32_t unused[3];
+};
+static_assert(sizeof(paint_block) == 160);
 
 /// A shader from SPIR-V words.
 SDL_GPUShader* make_shader(SDL_GPUDevice* device, std::span<const std::uint32_t> code,
@@ -414,7 +424,11 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
         std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
         std::memcpy(block.light, d.light.data(), sizeof block.light);
         SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
-        SDL_PushGPUFragmentUniformData(cmd, 0, d.colour.data(), sizeof(float) * 4);
+        paint_block paint{};
+        std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
+        std::memcpy(paint.run, d.run.data(), sizeof paint.run);
+        paint.steps = std::clamp(d.steps, 0, 8);
+        SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
         SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
     }
     SDL_EndGPURenderPass(pass);

@@ -379,7 +379,8 @@ kind it does not know, or larger than it will read.
 - **Recordings** (`dr_wav`, `stb_vorbis`, `dr_flac`, `dr_mp3`): WAV, Ogg Vorbis, FLAC and MP3, told apart by their
   first bytes and read, a piece at a time, as 16-bit samples at the file's own rate, up to ten minutes at 48000 frames a second.
 - **Models** (`cgltf`): glTF as a binary `.glb` (or a text file with its data inside it): the triangles of the meshes
-  with their nodes' places applied, normals, texture coordinates, base colours and pictures. A file whose data is in
+  with their nodes' places applied, normals, texture coordinates, base colours and pictures, a material's emissive
+  factor and its colour run (`extras.colours`, see the notes on drawing). A file whose data is in
   another file is refused. At most a million triangles and four million points; accessors must have data behind them.
   A model keeps glTF's axes (+y up, +z the nose, +x its left): the game turns it half a turn about the up axis where
   it draws it, so that a ship with a heading of 0 (flying away from the camera) shows its stern and one flying at the

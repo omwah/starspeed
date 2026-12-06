@@ -43,7 +43,51 @@ bool read_floats(const cgltf_accessor* accessor, std::vector<std::array<float, N
 
 namespace {
 core::result<gltf_model> read_model(std::span<const std::uint8_t> file);
+
+/// A material's colour run from the text of its `extras` (a JSON object): the rows of `colours`,
+/// one to eight of three whole numbers 0 to 255 each. Anything else: none.
+std::vector<std::array<std::uint8_t, 3>> colour_run(const char* extras) {
+    std::vector<std::array<std::uint8_t, 3>> run;
+    if (!extras)
+        return run;
+    const char* at = std::strstr(extras, "\"colours\"");
+    if (!at)
+        return run;
+    at += 9;
+    const auto skip = [&at] {
+        while (*at == ' ' || *at == '\t' || *at == '\n' || *at == '\r')
+            ++at;
+    };
+    const auto take = [&at, &skip](char c) {
+        skip();
+        if (*at != c)
+            return false;
+        ++at;
+        return true;
+    };
+    if (!take(':') || !take('['))
+        return {};
+    do {
+        std::array<std::uint8_t, 3> row{};
+        if (!take('['))
+            return {};
+        for (std::size_t ch = 0; ch < 3; ++ch) {
+            skip();
+            int value = 0, digits = 0;
+            for (; *at >= '0' && *at <= '9' && digits < 4; ++at, ++digits)
+                value = value * 10 + (*at - '0');
+            if (digits == 0 || value > 255 || !take(ch < 2 ? ',' : ']'))
+                return {};
+            row[ch] = static_cast<std::uint8_t>(value);
+        }
+        run.push_back(row);
+    } while (run.size() <= 8 && take(','));
+    if (run.size() > 8 || !take(']'))
+        return {};
+    return run;
 }
+
+} // namespace
 
 core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
     try {
@@ -148,9 +192,11 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                      world[1] * x + world[5] * y + world[9] * z,
                      world[2] * x + world[6] * y + world[10] * z};
             }
-            if (prim.material)
+            if (prim.material) {
                 std::copy(std::begin(prim.material->emissive_factor),
                           std::end(prim.material->emissive_factor), mesh.emissive.begin());
+                mesh.run = colour_run(prim.material->extras.data);
+            }
             if (prim.material && prim.material->has_pbr_metallic_roughness) {
                 const auto& pbr = prim.material->pbr_metallic_roughness;
                 std::copy(std::begin(pbr.base_color_factor), std::end(pbr.base_color_factor),

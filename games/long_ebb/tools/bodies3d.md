@@ -8,8 +8,9 @@ key `scenery.models` of `content/cockpit.json` (written out in `tools/scenery_ne
 makes the cockpit and a flown craft's view draw each system's world and sun as these meshes in place of the discs,
 at the discs' places and sizes (stage 1 below, with no change to a painter or a shader; `tests/unit/
 scenery_models_test.cpp` and the `long_ebb_cockpit` tests of the bodies). The live `content/cockpit.json` does not
-have the key, so the discs stay: the models are flat shaded with one light and no colour runs (stage 2), and beside
-the discs' pictures (night sides, lamps, coronas) they look plainer. Setting `EBB_COCKPIT_SHOTS` to a folder when
+have the key, so the discs stay there; where the bodies stand in the fight's sky (as the pack ships) the models are
+what is drawn. A model's faces are drawn in their colour runs (stage 2 below, which both painters do): each face in
+palette entries of its own, with a night colour, and lamps that come on by night. Setting `EBB_COCKPIT_SHOTS` to a folder when
 running the cockpit tests writes the arrivals of all seven systems, `bodies_<place>_rest_discs.png` beside
 `bodies_<place>_rest_models.png` (and `_middle_` for the way in).
 A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
@@ -48,7 +49,7 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 
 | Thing | What the code does | Where |
 |---|---|---|
-| File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture. Vertex colours, emission, and a material's `extras` are not read | `engine/formats/modern/gltf_read.cpp` |
+| File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture, its emissive factor (a lamp) and the colour run in its `extras` (`colours`). Vertex colours are not read | `engine/formats/modern/gltf_read.cpp` |
 | Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/common/supply/mesh_content.cpp` |
 | Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/common/present/mesh_painter.cpp` |
 | Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
@@ -56,8 +57,8 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 | Size on the picture | A mesh is projected at **half** the view's focal length: a radius R at distance D is `focal / 2 * R / D` across (the unit test `a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis` holds this). The disc is `body_radius * focal / distance`, so with the pack's numbers (5,000 at 50,000, focal 832) the disc's radius is 83 and a mesh of the same radius at the same distance would be 41.6 | `mesh_placement::on_picture`, `combat_screen::draw_scenery` |
 | Shape on the picture | The painter multiplies the view's up axis by 0.75 unless `view3d::wide_pixels` is set: the original games' pixels are taller than wide, and their models are drawn that way to make up for it. On this game's square pixels the ships' meshes were drawn that way too, a ball as an oval three quarters as high as it is wide (measured in the cockpit's view: a ship's box 118 high where its width at a quarter turn about the line of sight was 159, 0.74 and 0.73 for the two fleets tried). The cockpit layout now has `"square_models": true` (`combat_screen` gives it to the view of the cockpit, of a craft and of the target's display as `wide_pixels`), and a ship is as high as it is wide. A layout without the key draws as the original games do. The disc is round | `view_matrix` in `mesh_painter.cpp`, `combat_screen::combat_screen` |
 | Culling | None. Both painters draw every triangle, front and back, and the depth test decides. A triangle wholly nearer than 2 units is dropped and one that crosses that depth is cut | `paint_flat`, `SDL_GPU_CULLMODE_NONE` |
-| Light | There is a lighting model, one light for a whole pass: `view3d::light` (a direction, not a place; the cockpit leaves it at `{-36, 36, 36}`), turned into each object's own axes by the object's orientation only. A face shows its base colour times `0.35 + 0.65 * max(0, n . l)`, never over 1. The software painter takes one normal for a triangle (flat); the GPU takes the points' normals, so a model with one normal a face is flat there too. With `view3d::shaded` false a face shows its base colour | `place_mesh`, `paint_flat`, `engine/platform/shaders/mesh.vert` |
-| Colour | True colour (the meshes go on an RGBA layer over the cockpit's indexed picture, under the sight). No palette, no ramp, no second colour for an unlit face, nothing that glows by itself: a lamp on a night side is drawn at 35 % | `combat_screen::use_mesh_layer` |
+| Light | There is a lighting model, one light for a whole pass: `view3d::light` (a direction, not a place; the cockpit leaves it at `{-36, 36, 36}`), turned into each object's own axes by the object's orientation only. A face shows its base colour times `0.35 + 0.65 * max(0, n . l)`, never over 1. The software painter takes one normal for a triangle (flat); the GPU takes the points' normals, so a model with one normal a face is flat there too. With `view3d::shaded` false a face shows its base colour. A material with a colour run shows the run's entry for how far the face is turned to the light instead, as it stands (stage 2) | `place_mesh`, `paint_flat`, `engine/platform/shaders/mesh.vert` |
+| Colour | True colour (the meshes go on an RGBA layer over the cockpit's indexed picture, under the sight). A material without a colour run has no second colour for an unlit face: it is drawn at 35 %. One with a run is drawn in the run's colours only, which for these models are palette entries; an emissive one shows its colour and has a glow | `combat_screen::use_mesh_layer` |
 | Pictures on a model | The GPU painter draws a base colour picture; the software painter ignores it. The pack's models have none | `paint_flat` |
 | The wide world | Places are whole numbers of 1/256 unit in 32 bits, so a body can stand up to 8,388,607 units from the middle: a thing at 50,000 or 400,000 could be a body of the fight. It should not be: it would be bumped, shot and shown on the radar, and the far-off body has no parallax. It is scenery, placed from the eye | `games/common/combat/wide/body.h` |
 
@@ -86,7 +87,7 @@ the next list.
 | 4 | The ships' pass clears the mesh layer | `combat_screen::draw_objects_into`, `draw_objects_wide_into` (`use_mesh_layer(target, true)`) | not afresh when the scenery's pass has drawn |
 | 5 | Nothing turns scenery | `combat_screen` | an angle from the fight's frames |
 | 6 | The opening and closing dither is the disc's | `cockpit_compositor::disc` | the same 4 x 4 mask over the model's pixels on the layer |
-| 7 | A face has one colour, times the light: no palette steps, no night colour, no lamp | `gltf_read.cpp` (`extras`), `mesh_painter.h` `mesh_model::part`, `paint_flat`, `gpu_painter::draw`, `engine/render/gpu_surface.h` `gpu_draw`, `engine/platform/shaders/mesh.vert` and `mesh.frag` | colour runs (stage 2 below) |
+| 7 | (Done, stage 2.) A face had one colour, times the light: no palette steps, no night colour, no lamp | `gltf_read.cpp` (`extras`), `mesh_painter.h` `mesh_model::part`, `paint_flat`, `gpu_painter::draw`, `engine/render/gpu_surface.h` `gpu_draw`, `engine/platform/shaders/mesh.vert` and `mesh.frag` | colour runs (stage 2 below) |
 | 8 | Back faces are drawn | `paint_flat`; the pipeline in `sdl_gpu.cpp` | optional: skip a triangle that faces away, in the scenery's pass |
 | 9 | A body casts no shadow (a ring's on its world, a world's on its ring) | none | not asked for: the models do without |
 | 10 | Nothing see-through: no corona, coma or soft tail | the layer is drawn opaque | not asked for: the models do without (see "What a model does not show") |
@@ -181,10 +182,10 @@ have theirs), and its `extras` hold the whole run twice over: `ramp`, the entrie
   ark's.
 
 With `t = n . l` for a face (its normal and the way to the light, both of length 1), a run of five shows entry 0
-where `t <= 0`, and otherwise entry `1 + min(3, floor(t * 4))`. That rule is the preview's and is what stage 2 of
-the contract asks of the game. A game that reads none of this (today's) shows the base colour times
-`0.35 + 0.65 * max(0, t)`: every model is still right, softer, without its lamps by night and with its fires dimmed
-on the night side. The preview shows both.
+where `t <= 0`, and otherwise entry `1 + min(3, floor(t * 4))`. That rule is the preview's and the game's (stage 2
+of the contract, which both painters follow). A view that is not lit, and a game that reads none of this, shows the
+base colour (times `0.35 + 0.65 * max(0, t)` where it is lit): every model is still right, softer, without its lamps
+by night and with its fires dimmed on the night side. The preview shows both.
 
 ### What a model does not show, that its picture does
 
@@ -292,6 +293,10 @@ clipped to the window as the ships are, and absent where meshes are not drawn (t
 
 ### Stage 2: colour runs
 
+Done: the reader, both painters and the shaders do this, and the tests named below hold it. One thing is not as
+first written here: where the view is not lit a part with a run shows its base colour (the run's last entry), as a
+part without one does, and not the run's first.
+
 | Where | Change |
 |---|---|
 | `engine/formats/modern/gltf_read.h`, `gltf_mesh` | `std::vector<std::array<std::uint8_t, 3>> ramp`: the material's `extras.colours` (1 to 8 rows of three numbers 0 to 255; anything else: empty) |
@@ -364,8 +369,8 @@ The ships have no `extras` and are drawn as they are.
   model's body is 0.8 to 0.95 of the disc's width in the tests (a ball's is the same to a pixel).
 - Where two bodies overlap, the world's pass is drawn over the sun's and a fade that clears the world's pixels
   clears the sun's there too (they do not overlap at the pack's offsets).
-- Colour runs, a night colour and a lamp that glows (stage 2) are not made: the lit side is the base colour times
-  one light and the unlit side 35 % of it.
+- Colour runs (stage 2) are drawn by both painters, and a unit test holds the GPU painter to the software one on a
+  square at six lights; the bodies themselves were drawn by the software painter only.
 - The ark has not been tried as a ship: she has no entry in `content/ships.json`. As a body of scenery she has hit
   boxes of her own and a tug bay (`tools/bodies_pair.md`, "Bodies in the fight's own space").
 - The ark is placed as Harbour's second body only in the fight's own space. As a disc or a first-stage mesh the game

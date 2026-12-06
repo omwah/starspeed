@@ -128,6 +128,16 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
     }
 }
 
+/// The entry of a colour run of `steps` (at least 1) that a face shows which is turned `towards`
+/// the light (1: straight at it; 0 or under: away from it).
+std::size_t run_entry(std::size_t steps, double towards) {
+    if (steps < 2 || !(towards > 0))
+        return 0;
+    const auto step =
+        static_cast<std::size_t>(std::floor(towards * static_cast<double>(steps - 1)));
+    return 1 + std::min(steps - 2, step);
+}
+
 /// Whether a part can be drawn: whole triangles, each index one of its points. Both painters
 /// leave out a part that is not.
 bool well_formed(const mesh_model::part& part) {
@@ -164,6 +174,9 @@ std::uint64_t shape_of(const mesh_model& model) {
         mix(static_cast<std::uint64_t>(part.texture + 1));
         for (const float c : part.colour)
             mix_float(c);
+        mix(part.run.size());
+        for (const auto& c : part.run)
+            mix((std::uint64_t{c[0]} << 16) | (std::uint64_t{c[1]} << 8) | c[2]);
         for (const std::size_t at :
              {std::size_t{0}, part.points.size() / 2, part.points.size() - 1})
             if (at < part.points.size()) {
@@ -201,6 +214,8 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             if (!ahead)
                 continue; // (a triangle wholly nearer than the original draws is left out)
             float shade = 1.0f;
+            const bool stepped = lit && !part.lamp && !part.run.empty();
+            std::size_t entry = 0;
             if (lit && !part.lamp) {
                 auto normal =
                     cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
@@ -217,12 +232,17 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
                         length * (sense < 0 ? -1 : 1);
                     shade = std::min(
                         1.0f, ambient + diffuse * static_cast<float>(std::max(0.0, towards)));
+                    if (stepped)
+                        entry = run_entry(std::min<std::size_t>(part.run.size(), 8), towards);
                 }
             }
             std::array<std::uint8_t, 3> colour{};
-            for (std::size_t ch = 0; ch < 3; ++ch)
-                colour[ch] = static_cast<std::uint8_t>(
-                    std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
+            if (stepped)
+                colour = part.run[entry]; // (a colour run's entry is written as it stands)
+            else
+                for (std::size_t ch = 0; ch < 3; ++ch)
+                    colour[ch] = static_cast<std::uint8_t>(
+                        std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
             // (A triangle reaching nearer than the original draws is cut at that depth, so that
             // what is in front of it is still drawn.)
             std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
@@ -447,7 +467,8 @@ public:
         if (!kept)
             return;
         std::array<float, 4> light{0, 0, 0, 1};
-        if (place.light != std::array<float, 3>{})
+        const bool lit = place.light != std::array<float, 3>{};
+        if (lit)
             light = {place.light[0] * diffuse, place.light[1] * diffuse, place.light[2] * diffuse,
                      ambient};
         for (std::size_t p = 0; p < model->parts.size() && p < kept->meshes.size(); ++p) {
@@ -461,6 +482,14 @@ public:
             d.clip = place.clip;
             d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
+            if (lit && !part.lamp && !part.run.empty()) {
+                // (A colour run: the shader is given the way to the light as it is, and picks.)
+                d.light = {place.light[0], place.light[1], place.light[2], 0};
+                d.steps = static_cast<int>(std::min<std::size_t>(part.run.size(), 8));
+                for (std::size_t k = 0; k < static_cast<std::size_t>(d.steps); ++k)
+                    d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
+                                part.run[k][2] / 255.0f, 1.0f};
+            }
             draws_.push_back(d);
         }
     }
@@ -716,6 +745,7 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
         part.colour = mesh.colour;
         part.lamp = mesh.emissive[0] > 0 || mesh.emissive[1] > 0 || mesh.emissive[2] > 0;
         part.glow = mesh.emissive;
+        part.run = mesh.run;
         if (mesh.texture >= 0 && static_cast<std::size_t>(mesh.texture) < texture_of.size())
             part.texture = texture_of[static_cast<std::size_t>(mesh.texture)];
         part.indices = mesh.indices;

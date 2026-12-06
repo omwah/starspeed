@@ -61,6 +61,15 @@ base colour however the light falls, and where one is in sight (nothing nearer i
 a soft glow of that colour about it, three discs blended over the picture, each a little stronger than the one outside it,
 reaching about two sizes of the lamp out. A model with no emissive material is drawn as it was.
 
+A material may carry a **colour run** in its `extras`: `"colours": [[red, green, blue], ...]`, one to eight rows of whole
+numbers from 0 to 255. Where the view is lit, a face of that material shows one of the run's colours as it stands and
+not its base colour times the light: the first where it is turned away from the light, and otherwise the entry
+`1 + min(N - 2, floor(t * (N - 1)))` of the N, where `t` is how far the face is turned to the light (1 straight at
+it). So a face has a night colour of its own, a body can be drawn in a pack's own palette entries however it is lit,
+and a face whose first colour is bright is a lit window by night and its ground by day. A run of one shows that
+colour however it is lit. Both painters draw it; a material without `colours` (or with anything else there), an
+emissive one, and a view that is not lit are drawn as before.
+
 The path is chosen before the window is made: the original games never open a GPU. A build made with
 `-DSTARSPEED_GPU=OFF` has no GPU path and always uses the software painter.
 

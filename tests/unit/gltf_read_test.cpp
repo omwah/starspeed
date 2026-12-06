@@ -11,8 +11,11 @@ namespace {
 using namespace starspeed;
 
 /// A binary glTF file of one triangle (points 0,0,0 / 1,0,0 / 0,1,0), put at `x` along x by its
-/// node, with a base colour, and with the index of its third point `third`.
-std::vector<std::uint8_t> triangle_file(float x, int third = 2) {
+/// node, with a base colour, and with the index of its third point `third`. `extras` is the
+/// material's own extras, as JSON.
+std::vector<std::uint8_t>
+triangle_file(float x, int third = 2,
+              const std::string& extras = R"({"ramp":[7,9],"colours":[[10,20,30],[200,100,0]]})") {
     std::vector<std::uint8_t> bin;
     const auto put = [&bin](const auto& value) {
         const auto* p = reinterpret_cast<const std::uint8_t*>(&value);
@@ -27,7 +30,9 @@ std::vector<std::uint8_t> triangle_file(float x, int third = 2) {
         R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"translation":[)" +
         std::to_string(x) +
         R"(,0,0]}],"meshes":[{"name":"hull","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
-        R"("materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.25,1,1]},"emissiveFactor":[0.5,0.25,0]}],)"
+        R"("materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.25,1,1]},"emissiveFactor":[0.5,0.25,0],"extras":)" +
+        extras +
+        R"(}],)"
         R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
         R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
         R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":8}],)"
@@ -71,6 +76,32 @@ TEST(gltf_read, reads_a_triangle_in_the_place_its_node_puts_it_with_its_colour) 
     EXPECT_FLOAT_EQ(mesh.emissive[0], 0.5f);
     EXPECT_FLOAT_EQ(mesh.emissive[1], 0.25f);
     EXPECT_FLOAT_EQ(mesh.emissive[2], 0.f);
+}
+
+TEST(gltf_read, reads_a_materials_colour_run) {
+    using run = std::vector<std::array<std::uint8_t, 3>>;
+    const auto model = formats::decode_gltf(triangle_file(0.f));
+    ASSERT_TRUE(model) << model.error().message;
+    EXPECT_EQ(model->meshes[0].run, (run{{10, 20, 30}, {200, 100, 0}}));
+    // One to eight rows of three numbers from 0 to 255; anything else is no run, and the model
+    // is read all the same.
+    const auto read = [](const std::string& extras) {
+        const auto m = formats::decode_gltf(triangle_file(0.f, 2, extras));
+        EXPECT_TRUE(m) << extras;
+        return m ? m->meshes[0].run : run{{9, 9, 9}};
+    };
+    EXPECT_EQ(read(R"({"colours": [ [ 1 , 2 , 3 ] ]})"), (run{{1, 2, 3}}));
+    EXPECT_EQ(
+        read(R"({"colours":[[1,1,1],[2,2,2],[3,3,3],[4,4,4],[5,5,5],[6,6,6],[7,7,7],[8,8,8]]})")
+            .size(),
+        8u);
+    for (
+        const char* const bad :
+        {R"({})", R"({"colours":[]})", R"({"colours":[[1,2]]})", R"({"colours":[[1,2,3,4]]})",
+         R"({"colours":[[1,2,256]]})", R"({"colours":[[1,2,-3]]})", R"({"colours":[[1,2,3.5]]})",
+         R"({"colours":"red"})", R"({"colours":[[1,2,3],]})",
+         R"({"colours":[[1,1,1],[2,2,2],[3,3,3],[4,4,4],[5,5,5],[6,6,6],[7,7,7],[8,8,8],[9,9,9]]})"})
+        EXPECT_TRUE(read(bad).empty()) << bad;
 }
 
 TEST(gltf_read, refuses_an_index_beyond_the_points_a_cut_file_and_what_is_no_gltf) {
