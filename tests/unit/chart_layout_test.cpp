@@ -755,7 +755,7 @@ TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
                 // their chart, leaves them out, and they have a test of their own.)
                 for (const auto& [key, inner] : s->at("properties").items())
                     EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper" ||
-                                key == "zoom" || key == "map")
+                                key == "zoom" || key == "map" || key == "adrift")
                         << where << " lacks " << key;
             } else if (value.is_array() && s->contains("items") && s->at("items").is_object()) {
                 for (const auto& item : value)
@@ -1566,4 +1566,33 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     for (const auto& [key, value] : example.at("dial").items())
         EXPECT_TRUE(dial.at("properties").contains(key)) << key;
     EXPECT_EQ(dial.at("properties").size(), example.at("dial").size());
+}
+
+TEST(chart_map, a_layouts_adrift_mark_is_a_cross_at_a_ship_that_is_at_no_system_and_only_there) {
+    auto l = map_layout();
+    l.adrift_mark = 0x66;
+    test::chart_rig rig;
+    const auto font = test::chart_font();
+    const auto crosses = [&](test::chart_rig& r, const chart_layout& with) {
+        auto map = r.chart(with, true);
+        map->set_map(map_parts(r));
+        std::vector<call> found;
+        for (const auto& c : record(*map, font))
+            if (c.kind == "line" && c.colour == 0x66)
+                found.push_back(c);
+        return found;
+    };
+    // At HOME's own place there is no cross.
+    EXPECT_TRUE(crosses(rig, l).empty());
+    // Half way to EAST it is drawn, centred on the ship's place and twice a box wide.
+    rig.ship = {50, 0, 20};
+    const auto found = crosses(rig, l);
+    ASSERT_EQ(found.size(), 2u);
+    EXPECT_EQ(found[0].at[2] - found[0].at[0], 36);
+    EXPECT_EQ(found[1].at[3] - found[1].at[1], 36);
+    EXPECT_EQ((found[0].at[0] + found[0].at[2]) / 2, found[1].at[0]);
+    EXPECT_EQ(found[0].at[1], (found[1].at[1] + found[1].at[3]) / 2);
+    // A layout without the mark draws none.
+    l.adrift_mark.reset();
+    EXPECT_TRUE(crosses(rig, l).empty());
 }

@@ -455,7 +455,8 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"status_words_rotated", &rules.status_words_rotated},
         {"resource_goals_by_cluster", &rules.resource_goals_by_cluster},
         {"signed_ending_colours", &rules.signed_ending_colours},
-        {"fleets_stay_gone", &rules.fleets_stay_gone}};
+        {"fleets_stay_gone", &rules.fleets_stay_gone},
+        {"journeys_must_be_paid", &rules.journeys_must_be_paid}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });

@@ -99,7 +99,7 @@
   "journey": {
     "leg": "Day %d. %d left before the Ebb.",
     "no_drive": "No working coil and bell. The Marrow cannot leave.",
-    "no_fuel": "Not enough fuel for that leg.",
+    "no_fuel": "Not enough fuel to cross.",
     "drowned": "%s has gone under the Ebb.",
     "mined": "One ballast ice aboard.",
     "mined_slag": "One ballast ice aboard. The Orrow saw you take it.",

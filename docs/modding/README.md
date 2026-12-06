@@ -108,7 +108,7 @@ on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `
 `resource_goals_by_cluster` and `signed_ending_colours` are on in Hyperspeed alone (these four say how a game's own
 files are read and shown, and changing them is rarely of use). `fleets_stay_gone` (off in the original games) keeps a
 fleet that the ship beat at a system gone through the rest of the visit, whatever the ship does there (a talk, the
-page of the system); the next arrival, anywhere, meets the fleet again. A save made mid-visit keeps it. What else the file may give is
+page of the system); the next arrival, anywhere, meets the fleet again. A save made mid-visit keeps it. `journeys_must_be_paid` (off in the original games) makes the chart's fuel to cross the sum of every leg's burn, and refuses a journey whose fuel the tank does not hold, before the drive spins up, with the journey words' `no_fuel` line. What else the file may give is
 [experimental](experimental/README.md#game-data).
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to

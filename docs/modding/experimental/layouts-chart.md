@@ -24,7 +24,7 @@ are palette entries (0 to 255). The words the chart shows are the game's own; on
 | `bar` | the bar the chosen system's name, a refusal or the wait for the data is centred in: its left, top, width and colour |
 | `fuel_required`, `fuel_onboard` | the two fuel lines: `x`, `y` and `colour` |
 | `clear_colour` | what the screen is cleared to under the cockpit |
-| `marks` | the colours of the `course` to the chosen system, the `track` (the way come), the boxes round the `ship`, the `start` of the journey and the `chosen` system, and a box's `box_half` width |
+| `marks` | the colours of the `course` to the chosen system, the `track` (the way come), the boxes round the `ship`, the `start` of the journey and the `chosen` system, an optional `adrift` colour (a cross drawn at the ship while it is at no system, out of fuel part-way or adrift; default none), and a box's `box_half` width |
 | `below` | the piece the chosen system's star and planets are drawn in (see below) |
 | `stars` | the colours a star is shaded with, by its kind: `from` and `to` (three numbers 0 to 255 each), and a `middle` for two runs of 16 shades instead of one of 32 |
 | `information` | the information page (see below) |

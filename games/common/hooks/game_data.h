@@ -44,6 +44,8 @@ struct rule_options {
         false; ///< the ending's gradients round a falling step toward nothing
     bool fleets_stay_gone =
         false; ///< a fleet beaten at a system stays gone until the ship's next arrival
+    bool journeys_must_be_paid = false; ///< the chart shows, and the drive asks, the fuel of every
+                                        ///< leg together: a journey the tank cannot pay is refused
 };
 
 /// How a game's screens differ in what they show. Not settled.

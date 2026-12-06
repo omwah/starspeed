@@ -598,6 +598,19 @@ void starmap_screen::draw_view(screen_context& ctx, const flight::flight_math& m
         line(at.x, at.y, ship.x, ship.y, l.track_colour);
     }
     box(ship, l.ship_box);
+    if (l.adrift_mark) {
+        // A ship between the stars (it is at no system's place) is marked by a cross as well.
+        bool at_a_system = false;
+        for (const auto system : systems_) {
+            const auto& s = env_.world.get<star_system_info>(system);
+            at_a_system =
+                at_a_system || (s.x == st.ship[0] && s.y == st.ship[1] && s.z == st.ship[2]);
+        }
+        if (!at_a_system) {
+            line(ship.x - 2 * h, ship.y, ship.x + 2 * h, ship.y, *l.adrift_mark);
+            line(ship.x, ship.y - 2 * h, ship.x, ship.y + 2 * h, *l.adrift_mark);
+        }
+    }
     box(at, l.start_box);
     box(chosen, l.chosen_box);
 }

@@ -34,6 +34,7 @@
         "ship": {"$ref": "#/$defs/colour"},
         "start": {"$ref": "#/$defs/colour"},
         "chosen": {"$ref": "#/$defs/colour"},
+        "adrift": {"$ref": "#/$defs/colour"},
         "box_half": {"type": "integer", "minimum": 0, "maximum": 64}
       }
     },

@@ -643,6 +643,10 @@ private:
     /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,
     /// by the working parts of its drive.
     int fuel_for_leg(const combat::ship_model& ship, int length) const;
+    /// What the journey to `to` burns from where the ship is: the first game's chart shows the
+    /// distance's cost as one leg; a game whose journeys must be paid shows and asks for every
+    /// leg's.
+    int fuel_for_journey(const combat::ship_model& ship, entt::entity to) const;
     /// Makes the system the chart's cursor was left on the drive's destination.
     void aim_at_chosen_system();
     /// A drive a talk has tampered with, asked for: it does not go, `ship` takes its harm, and what is said

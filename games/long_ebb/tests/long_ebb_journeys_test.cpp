@@ -619,3 +619,67 @@ TEST(long_ebb_journeys, a_jump_home_that_ends_on_or_after_the_last_day_is_not_wa
     EXPECT_EQ(story::refuse_journey(view, game.system(shepherd), game.system(harbour), 2), "");
     EXPECT_EQ(story::warning_at(view, game.system(harbour)), "");
 }
+
+TEST(long_ebb_journeys,
+     a_jump_the_tank_cannot_pay_is_refused_on_the_chart_before_the_drive_starts) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_unpaid");
+    ASSERT_TRUE(game.begin());
+    const int cost = burn_a_leg * legs_between(game, harbour, shepherd);
+    ASSERT_GE(cost, 2 * burn_a_leg) << "the way to Shepherd is two legs";
+    const auto day = game.var("mod.long-ebb.day");
+    for (const int held : {0, 1, cost - 1}) {
+        game.run.game->world().get<games::trade::ship_cargo>(game.player()).fuel = held;
+        auto chart = game.run.game->make_named("chart", {});
+        auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+        ASSERT_NE(map, nullptr);
+        game.run.session->screens().push(std::move(chart));
+        game.walk->run_ticks(2);
+        ASSERT_TRUE(map->select(game.system(shepherd)));
+        ASSERT_TRUE(press(*game.walk, "key:return"));
+        game.walk->run_ticks(10);
+        EXPECT_EQ(game.walk->screen_name(), "chart") << "fuel " << held << ": no drive spins up";
+        EXPECT_EQ(map->status(), "Not enough fuel to cross.") << "fuel " << held;
+        EXPECT_EQ(game.fuel(), held) << "nothing is spent";
+        EXPECT_EQ(tug_at(game), harbour);
+        EXPECT_EQ(game.var("mod.long-ebb.day"), day);
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(10);
+    }
+    // With the whole cost aboard the tug jumps as before and arrives with the tank empty.
+    game.run.game->world().get<games::trade::ship_cargo>(game.player()).fuel = cost;
+    ASSERT_TRUE(game.fly_to(shepherd));
+    EXPECT_EQ(game.fuel(), 0);
+}
+
+TEST(long_ebb_journeys,
+     a_tug_dry_between_the_stars_loads_to_open_space_and_the_pod_is_its_way_home) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_dry");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(anvil));
+    // The state of a tug that ran dry on its way: at no system, the tank empty.
+    game.run.game->world().get<games::location>(game.player()).system = entt::null;
+    game.run.game->world().get<games::trade::ship_cargo>(game.player()).fuel = 0;
+    const auto file = game.run.game->save_file_named("dry");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded);
+    game.run.session->screens().push(std::move(*loaded));
+    game.walk->run_ticks(60);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_EQ(tug_at(game), -1);
+    EXPECT_EQ(game.fuel(), 0);
+    ASSERT_NE(cockpit_of(game), nullptr);
+    EXPECT_EQ(wide_world_of(*cockpit_of(game)).sky_count(), 0) << "open space has no sky bodies";
+    // A hail buoy goes out and nothing answers: no page comes.
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(300);
+    EXPECT_EQ(game.walk->screen_name(), "cockpit");
+    // The pod is the way out: it ends the run, lost, and the tug comes home on the last day.
+    ASSERT_TRUE(press_with(*game.walk, "key:left_shift", "key:escape"));
+    for (int tick = 0; tick < 70 * 150 && game.walk->screen_name() != "ending"; tick += 35)
+        game.walk->run_ticks(35);
+    EXPECT_EQ(game.walk->screen_name(), "ending");
+    EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::lost));
+}

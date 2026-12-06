@@ -355,7 +355,7 @@ def chart():
         "fuel_onboard": fuel[1],
         "clear_colour": BLACK,
         "marks": {"course": MARK, "track": 200, "ship": 171, "start": 203, "chosen": MARK,
-                  "box_half": c["box_half"]},
+                  "adrift": 224, "box_half": c["box_half"]},
         "plain": {
             "title": {"x": tx + 20, "y": ty + (th - line) // 2, "words": "THE SHOAL"},
             "help": {"x": hx + 20, "y": hy + (hh - line) // 2, "words": "ARROWS CHOOSE  ENTER GO  ESC BACK"},

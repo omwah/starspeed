@@ -3,6 +3,13 @@
                   "That is not a saved game.", "", "The game could not be saved."],
   "species_names": ["Vellid", "Orrow", "Sesh", "Warden"],
   "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart", "Distance: "]},
+  "journey": {
+    "lines": ["", "", "", "", "", "", "",  "",
+              "The tank ran dry. The tug drifts between the stars.", "",
+              "The navigator is broken.", "The navigator is broken and there is no spare.",
+              "The tug is already there.", "Not enough fuel to cross."],
+    "teleported": ""
+  },
   "system_page": {
     "owner": "Held by: ",
     "status": "Place: ",

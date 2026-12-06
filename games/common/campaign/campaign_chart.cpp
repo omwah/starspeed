@@ -414,8 +414,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {
         const auto shown = instruments();
-        return fuel_for_leg(shown.model ? *shown.model : *ships().player_model(),
-                            journey_distance(to));
+        return fuel_for_journey(shown.model ? *shown.model : *ships().player_model(), to);
     });
     chart->set_state([this] {
         screens::starmap_screen::state s;
@@ -926,7 +925,9 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
         refusal = std::move(why);
         return nullptr;
     }
-    if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
+    if (world_.get<trade::ship_cargo>(player).fuel <= 0 ||
+        (data().rules.journeys_must_be_paid && world_.get<trade::ship_cargo>(player).fuel <
+                                                   fuel_for_journey(*ships().player_model(), to))) {
         refusal = travel_words(13);
         return nullptr;
     }
@@ -988,7 +989,10 @@ std::string campaign::emergency_refusal(const combat::ship_model& ship) {
     if (auto why = rules_refuse_journey(travelling().journey().to); !why.empty())
         return why;
     for (const auto e : world_.view<trade::ship_cargo>())
-        if (world_.get<trade::ship_cargo>(e).fuel <= 0)
+        if (world_.get<trade::ship_cargo>(e).fuel <= 0 ||
+            (data().rules.journeys_must_be_paid &&
+             world_.get<trade::ship_cargo>(e).fuel <
+                 fuel_for_journey(ship, travelling().journey().to)))
             return travel_words(13);
     return {};
 }
@@ -1024,6 +1028,16 @@ int campaign::fuel_for_leg(const combat::ship_model& ship, int length) const {
     if (const auto own = ship.fuel_for(length))
         return *own;
     return travel_service().fuel_for(length, ship.drive_working());
+}
+
+int campaign::fuel_for_journey(const combat::ship_model& ship, entt::entity to) const {
+    const int distance = journey_distance(to);
+    if (!data().rules.journeys_must_be_paid)
+        return fuel_for_leg(ship, distance);
+    int total = 0;
+    for (const int leg : travel_service().legs(distance))
+        total += fuel_for_leg(ship, leg);
+    return total;
 }
 
 std::string campaign::spring_drive_trap(combat::ship_model& ship) {

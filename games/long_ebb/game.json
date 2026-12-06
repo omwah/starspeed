@@ -1,4 +1,4 @@
 {
-  "rules": {"fleets_stay_gone": true},
+  "rules": {"fleets_stay_gone": true, "journeys_must_be_paid": true},
   "fights": {"cockpit": "vellid"}
 }

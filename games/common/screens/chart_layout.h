@@ -64,6 +64,9 @@ struct chart_layout {
     /// the ship, the system the journey began at and the chosen one, and a box's half width.
     int course_colour = 0, track_colour = 0, ship_box = 0, start_box = 0, chosen_box = 0;
     int box_half = 0;
+    /// The colour of the cross drawn at the ship when it is at no system (out of fuel part-way, or
+    /// adrift); none: nothing but the ship's box marks it.
+    std::optional<int> adrift_mark;
 
     /// The piece under the view the chosen system's star and planets are drawn in: the row is
     /// centred on `middle` (from the piece's left) at `row_y`; a row of planets up to the last of

@@ -238,7 +238,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             return failed();
     }
     if (const auto marks = in.find("marks"); marks != in.end()) {
-        if (!r.keys(*marks, {"course", "track", "ship", "start", "chosen", "box_half"}, "marks") ||
+        if (!r.keys(*marks, {"course", "track", "ship", "start", "chosen", "adrift", "box_half"},
+                    "marks") ||
             !c.colour(*marks, "course", l.course_colour, "marks") ||
             !c.colour(*marks, "track", l.track_colour, "marks") ||
             !c.colour(*marks, "ship", l.ship_box, "marks") ||
@@ -246,6 +247,12 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             !c.colour(*marks, "chosen", l.chosen_box, "marks") ||
             !r.number(*marks, "box_half", 0, 64, l.box_half, "marks"))
             return failed();
+        if (marks->contains("adrift")) {
+            int colour = 0;
+            if (!c.colour(*marks, "adrift", colour, "marks"))
+                return failed();
+            l.adrift_mark = colour;
+        }
     }
     if (const auto below = in.find("below"); below != in.end()) {
         auto& b = l.below;
