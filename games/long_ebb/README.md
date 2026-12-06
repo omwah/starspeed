@@ -111,9 +111,9 @@ charge, the speed and the hull's integrity. It has **all the maneuvering thruste
 heave, `A` `D` sway, `R` `F` surge, `Q` `E` roll), with the same ease-in and fade (`thruster_ramp`, `thruster_settle`) but
 numbers of its own, smaller and quicker (`craft_thruster_sway` 36, `_heave` 36, `_surge` 48, `_roll` 240, `_top` 30 in
 `rules/fight_world.json`, against the tug's 24 a frame, 160 and 20), and the thrusters' dial reads them while it is flown. The
-**kamikaze craft** is flown from an armoured shell (heavy plates and a narrow slit to see through) over a console that
-shows only its speed and its integrity: no radar, no charge, no part lights, no thrusters. The gnat and the turret keep
-the plain panel.
+**kamikaze craft** is flown from an armoured shell (heavy plates and a wide slit to see through) over a console with a
+radar in the middle (200 x 150) and its integrity and its speed either side of it: no charge, no part lights, no
+thrusters. The gnat and the turret keep the plain panel.
 
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in

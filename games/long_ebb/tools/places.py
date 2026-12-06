@@ -176,15 +176,20 @@ CRAFTS = {
         "bow": (9, 8), "sill": (324, 2), "rail": (4, 2), "round": 14, "strut": ((20, 324), (50, 6), 8),
         "panel": "craft_hornet", "frame": "craft_hornet_frame",
     },
-    # The kamikaze craft: a shell with a slit to see through, and two readings, the speed and the hull's integrity;
-    # no radar, no blasters, no part lights and no name of a system hit.
+    # The kamikaze craft: a shell with a wide slit to see through, a radar in the middle of its console (200 x 150,
+    # twice its drawing) and two readings either side of it, the hull's integrity at its left and the speed at its
+    # right; no blasters, no part lights and no name of a system hit. The game clears the radar's field (and the
+    # `gauges`, here the same rectangle), so the pieces are cut from inside it; the two readings' wells are painted
+    # black in the panel and the pieces are laid over them. `wells` are the wells' rectangles.
     "maul": {
         "craft": 0, "view_h": 330,
-        "gauges": (300, 352, 360, 160), "gauges_max_y": 512, "piece": (72, 140), "rise": 140, "base": 506,
-        "columns": (324, 564, 324), "cuts": ((324, 366), (564, 366), (324, 366)), "skip": "signal",
-        "slit": ((130, 165), (170, 120), (790, 120), (830, 165), (790, 210), (170, 210)),
-        "seams_x": (60, 900), "seams_y": (40, 292), "hazard_x": (190, 770), "hazard_y": ((50, 74), (258, 282)),
-        "bolts": ((100, 165), (860, 165), (140, 96), (820, 96), (140, 234), (820, 234)),
+        "radar": (380, 352, 200, 150),
+        "gauges": (380, 352, 200, 150), "gauges_max_y": 512, "piece": (72, 140), "rise": 140, "base": 506,
+        "columns": (272, 616, 272), "cuts": ((392, 358), (496, 358), (392, 358)), "skip": "signal",
+        "wells": ((266, 352, 84, 161), (610, 352, 84, 161)),
+        "slit": ((90, 165), (126, 103), (834, 103), (870, 165), (834, 227), (126, 227)),
+        "seams_x": (40, 920), "seams_y": (30, 300), "hazard_x": (140, 820), "hazard_y": ((38, 56), (274, 292)),
+        "bolts": ((150, 79), (810, 79), (150, 251), (810, 251), (330, 79), (630, 79), (330, 251), (630, 251)),
         "panel": "craft_maul", "frame": "craft_maul_frame",
     },
 }

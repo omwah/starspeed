@@ -5025,14 +5025,22 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
     EXPECT_TRUE(fighter.place->place.show_hull);
     EXPECT_GT(fighter.place->place.piece_h, fighter.layout.missile.piece_h);
     EXPECT_GT(fighter.place->place.piece_w, fighter.layout.missile.piece_w);
-    // The kamikaze craft shows its speed and its integrity, and nothing else.
+    // The kamikaze craft shows its speed, its integrity and a radar between them, and nothing
+    // else: the hull's piece at the left of the radar, the speed's at its right.
     const auto& m = shell.place->place;
     EXPECT_TRUE(m.show_speed);
     EXPECT_TRUE(m.show_hull);
-    EXPECT_FALSE(m.show_radar);
+    EXPECT_TRUE(m.show_radar);
     EXPECT_FALSE(m.show_charge);
     EXPECT_FALSE(m.show_bars);
     EXPECT_FALSE(m.show_name);
+    EXPECT_GE(m.radar_w, radar.w);
+    EXPECT_GT(m.radar_h, radar.h);
+    EXPECT_LT(m.hull.x + m.piece_w, m.radar_x) << "the hull at the radar's left";
+    EXPECT_GT(m.speed.x, m.radar_x + m.radar_w) << "the speed at the radar's right";
+    EXPECT_LT(std::abs((m.radar_x + m.radar_w / 2) - 480), 4) << "the radar in the middle";
+    EXPECT_EQ(m.hull.x + m.piece_w / 2 - 480, 480 - (m.speed.x + m.piece_w / 2))
+        << "the two readings either side of it alike";
     // Their pictures are of the space's size and are drawn in the game's own colours; a frame lets
     // the view show where the pilot sees out, and leaves the sight's place clear.
     for (const auto* c : {&fighter, &shell}) {
@@ -5052,12 +5060,15 @@ TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_la
             for (int x = 0; x < 960; ++x)
                 solid += c->frame_at(x, y) != 0;
         // (The canopy leaves more than a fifth more of the view than its first painting, which left
-        // 234,521 pixels.)
-        if (c == &fighter)
-            EXPECT_GE(view_h * 960 - solid, 234521 * 6 / 5)
-                << "the canopy leaves nearly all the view";
-        else
+        // 234,521 pixels; the shell's slit is half as large again as its first, of 60,111.)
+        const int seen = view_h * 960 - solid;
+        if (c == &fighter) {
+            EXPECT_GE(seen, 234521 * 6 / 5) << "the canopy leaves nearly all the view";
+        } else {
             EXPECT_GT(solid, view_h * 960 / 2) << "the shell covers most of the view";
+            EXPECT_GE(seen, 60111 * 3 / 2) << "the slit is wide";
+            EXPECT_LE(seen, 60111 * 8 / 5) << "and still a slit";
+        }
         for (int y = view_h; y < 540; ++y)
             for (int x = 0; x < 960; ++x)
                 ASSERT_EQ(c->frame_at(x, y), 0) << "the frame is of the view alone";
@@ -5159,7 +5170,7 @@ TEST(long_ebb_cockpit, the_fighter_is_flown_from_a_canopy_with_a_big_radar_and_t
 }
 
 TEST(long_ebb_cockpit,
-     the_kamikaze_craft_is_flown_from_a_shell_that_shows_its_speed_and_its_integrity) {
+     the_kamikaze_craft_is_flown_from_a_shell_with_a_radar_between_its_speed_and_its_integrity) {
     SKIP_WITHOUT_LARGE_FILES();
     const places p;
     cockpit_game game("starspeed_long_ebb_craft_maul");
@@ -5170,6 +5181,14 @@ TEST(long_ebb_cockpit,
     const craft_cockpit c(maul);
     ASSERT_NE(c.place, nullptr);
     fly_craft(*screen, game, maul);
+    // A foe off to the side of the craft, for the radar to show.
+    auto& world = cockpit_game::world_of(*screen);
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+            world.bodies[static_cast<std::size_t>(i)].owner != 1) {
+            put_body(world, i, 2200, 1800, -600);
+            break;
+        }
     game.walk->run_ticks(12);
     const auto picture = game.walk->picture();
     shoot(picture, "maul_cockpit.png");
@@ -5183,25 +5202,41 @@ TEST(long_ebb_cockpit,
             }
     EXPECT_GT(checked, 10000);
     EXPECT_LT(wrong, checked / 50) << "the shell is over the view";
-    // Below the view the panel is its own picture except in the room of the instruments, where
-    // there is only the two readings' pieces and the black the game clears to.
-    int panel_wrong = 0;
+    // Below the view the panel is its own picture except in the radar's field, the room the game
+    // clears, and the two readings' columns, where their pieces are laid over the picture's wells.
+    int panel_wrong = 0, panel_checked = 0;
+    const auto inside = [](int x, int y, int left, int top, int w, int h) {
+        return x >= left - 1 && x < left + w + 1 && y >= top - 1 && y < top + h + 1;
+    };
     for (int y = m.view_h + 14; y < 540; y += 2)
         for (int x = 0; x < 960; x += 2) {
-            const bool in_gauges = x >= m.gauges.x - 1 && x < m.gauges.x + m.gauges.w + 1 &&
-                                   y >= m.gauges.y - 1 && y < m.gauges.y + m.gauges.h + 1;
-            if (!in_gauges)
-                panel_wrong += !(at(picture, 2 * x, 2 * y) == p.entry(c.panel_at(x, y)));
+            const int rise_top = m.piece_base - m.piece_rise;
+            const int rise_h = m.gauges_max_y + 1 - rise_top;
+            if (inside(x, y, m.gauges.x, m.gauges.y, m.gauges.w, m.gauges.h) ||
+                inside(x, y, m.radar_x, m.radar_y, m.radar_w, m.radar_h) ||
+                inside(x, y, m.hull.x, rise_top, m.piece_w, rise_h) ||
+                inside(x, y, m.speed.x, rise_top, m.piece_w, rise_h))
+                continue;
+            ++panel_checked;
+            panel_wrong += !(at(picture, 2 * x, 2 * y) == p.entry(c.panel_at(x, y)));
         }
-    EXPECT_EQ(panel_wrong, 0) << "no radar, no lights, no charge: the panel is its picture";
-    const rgb clear = at(picture, 2 * (m.gauges.x + m.gauges.w / 2), 2 * (m.gauges.y + 4));
-    const int middle_gap = not_clear(picture, m.hull.x + m.piece_w + 8, m.gauges.y,
-                                     m.speed.x - m.hull.x - m.piece_w - 16, m.gauges.h, clear);
-    EXPECT_EQ(middle_gap, 0) << "nothing between the two readings (no radar's marks, no charge)";
+    EXPECT_GT(panel_checked, 15000);
+    EXPECT_EQ(panel_wrong, 0) << "no lights, no charge, no name: the rest is the panel's picture";
+    // The radar is drawn larger than its drawing (100 x 75), and the foe is among its marks.
+    const rgb clear = at(picture, 2 * (m.radar_x + 2), 2 * (m.radar_y + 2));
+    EXPECT_GT(not_clear(picture, m.radar_x, m.radar_y, m.radar_w, m.radar_h, clear), 200)
+        << "the radar's rings and marks";
+    EXPECT_GT(not_clear(picture, m.radar_x + 110, m.radar_y, m.radar_w - 110, m.radar_h, clear),
+              20);
     // The speed's piece is at the rest of a craft that goes nowhere: its top rows at the base; the
-    // hull's is whole, at its full height.
-    EXPECT_GT(not_clear(picture, m.speed.x, m.gauges.y, m.piece_w, m.gauges.h, clear), 100);
-    EXPECT_GT(not_clear(picture, m.hull.x, m.gauges.y, m.piece_w, m.gauges.h, clear), 4000);
+    // hull's is whole, at its full height. (The wells under them are the picture's black.)
+    const rgb well = at(picture, 2 * (m.hull.x + 4), 2 * (m.piece_base - m.piece_rise - 8));
+    EXPECT_GT(
+        not_clear(picture, m.speed.x, m.gauges.y, m.piece_w, m.gauges_max_y - m.gauges.y, well),
+        100);
+    EXPECT_GT(
+        not_clear(picture, m.hull.x, m.gauges.y, m.piece_w, m.gauges_max_y - m.gauges.y, well),
+        4000);
     EXPECT_TRUE(at(picture, 2 * (m.hull.x + 10), 2 * (m.piece_base - m.piece_rise + 20)) ==
                 p.entry(c.panel_at(m.hull.cut_x + 10, m.hull.cut_y + 20)));
 }

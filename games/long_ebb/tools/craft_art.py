@@ -568,9 +568,9 @@ def iron(gain):
 
 
 def maul_frame():
-    """The armoured shell: iron all over the view but a narrow slit with slanted ends. A welded plate between
+    """The armoured shell: iron all over the view but a wide slit with slanted ends. A welded plate between
     two ribs, on it a heavy block round the slit, cut back to the slit so that the light from outside lies on
-    its lower face, six big bolts, warning stripes above and below, a caged red lamp at each upper corner and
+    its lower face, eight big bolts, warning stripes above and below, a caged red lamp at each upper corner and
     a grab bar under it; rivets, scratches and rust."""
     spec = places.CRAFTS["maul"]
     view_h = spec["view_h"]
@@ -608,8 +608,8 @@ def maul_frame():
     for ya, yb in spec["hazard_y"]:
         hazard_paint(p, m_rect(hx0, ya, hx1 - hx0, yb - ya), 12, iron(1.3))
     # the block round the slit, cut back to it
-    p.raise_shape(grown(44), 8.0, 6.0, col=iron(1.14), flat=True, spec=0.3, shadow=0.65, reach=10.0)
-    reveal = grown(15)
+    p.raise_shape(grown(36), 8.0, 6.0, col=iron(1.14), flat=True, spec=0.3, shadow=0.65, reach=10.0)
+    reveal = grown(12)
     p.raise_shape(reveal, -11.0, 15.0, col=iron(0.8), flat=True, spec=0.2)
     p.colour(about(slit, 2.5), rgb("steel", 11), spec=0.7, gloss=24.0)
     low = np.clip((YY - cy) / half_h * 0.5 + 0.5, 0, 1)
@@ -633,73 +633,102 @@ def maul_frame():
 
 
 def maul_panel():
-    """The armoured console under the slit: a welded block with one deep well for the only two readings (the
-    hull's integrity at the left, the speed at the right), a lamp and a mark under each, six bolts; at the
-    left a striped plate with a grab bar, at the right a striped plate with the arming lever in its slot and
-    its pin; nothing else."""
+    """The armoured console under the slit: a welded block with the radar in the middle, in a bolted ring with a
+    pale line round its glass and a strip of warning stripes under it, and either side of it a deep well for one
+    of the two readings (the hull's integrity at the left, the speed at the right) in a ring with yellow ticks
+    on its outer side and a lamp between two yellow marks under it; six bolts; at the left a striped plate with
+    a grab bar, at the right a striped plate with the arming lever in its slot and its pin; nothing else. The
+    pieces the readings are cut from lie inside the radar's field (the game clears it each frame)."""
     spec = places.CRAFTS["maul"]
     top = spec["view_h"]
-    gx, gy, gw, gh = spec["gauges"]
+    rx, ry, rw, rh = spec["radar"]
     pw = spec["piece"][0]
     p = Paint(iron(0.85), 7723, spec=0.25, gloss=10.0)
     below = YY >= top
     # a heavy lip under the shell
     p.raise_shape(m_rect(0, top, W, 9), 6.0, 4.0, col=iron(1.3), flat=True, spec=0.4, shadow=0.6, reach=10.0)
-    # the block, welded on, with the well and its ring
-    bx0, bx1, by0 = gx - 40, gx + gw + 39, top + 8
+    # the block, welded on, from the hull's well to the speed's
+    (hx, hy, hw, hh), (sx, sy, sw, sh) = spec["wells"]
+    bx0, bx1, by0 = hx - 54, sx + sw + 53, top + 8
     block = m_poly([(bx0, H + 8), (bx0, by0 + 16), (bx0 + 16, by0), (bx1 - 16, by0), (bx1, by0 + 16), (bx1, H + 8)])
     p.raise_shape(block & below, 7.0, 5.0, col=iron(1.12), flat=True, spec=0.3, shadow=0.65, reach=10.0)
     p.weld([(bx0 - 2, H), (bx0 - 2, by0 + 16), (bx0 + 16, by0 - 2), (bx1 - 16, by0 - 2), (bx1 + 2, by0 + 16),
             (bx1 + 2, H)], 7724)
-    ring = m_rect(gx - 7, gy - 7, gw + 14, gh + 14, c=5)
-    well = m_rect(gx - 2, gy - 2, gw + 4, gh + 4)
-    p.raise_shape(ring & ~well, 3.0, 3.0, col=iron(1.5), flat=True, spec=0.55, gloss=18.0, shadow=0.45, reach=4.0)
-    p.raise_shape(well, -8.0, 4.0, col=rgb("grey", 0), flat=True, spec=0.0)
-    p.bolts([(x, y) for x in (bx0 + 17, bx1 - 17) for y in (top + 34, top + 100, top + 166)], r=6.5, col=iron(1.5))
-    for x, name in ((spec["columns"][0], "stop"), (spec["columns"][1], "go")):
-        cx = x + pw // 2
-        p.lamp(cx, gy + gh + 17, 4.5, rgb(name, 4), lit=1.0, ring=iron(1.4), spill=1.6)
-        for side in (-1, 1):
-            mark = m_poly([(cx + side * 14, gy + gh + 22), (cx + side * 20, gy + gh + 12), (cx + side * 26, gy + gh + 22)])
+    p.bolts([(x, y) for x in (bx0 + 19, bx1 - 19) for y in (top + 34, top + 100, top + 166)], r=6.5, col=iron(1.5))
+    # the radar: a bolted ring round its glass, sunk deep, a pale line round the field, and under it a strip
+    # of warning stripes between two rivets
+    ring = m_rect(rx - 10, ry - 9, rw + 20, rh + 18, c=7)
+    glass = m_rect(rx - 3, ry - 3, rw + 6, rh + 6)
+    p.raise_shape(ring & ~glass, 3.5, 3.0, col=iron(1.5), flat=True, spec=0.55, gloss=18.0, shadow=0.5, reach=5.0)
+    p.raise_shape(glass, -8.0, 4.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.rivets([(rx - 5, ry - 4), (rx + rw + 4, ry - 4), (rx - 5, ry + rh + 3), (rx + rw + 4, ry + rh + 3)], r=2.6,
+             col=iron(1.6), spec=0.55)
+    line = m_rect(rx - 2, ry - 2, rw + 4, rh + 4) & ~m_rect(rx - 1, ry - 1, rw + 2, rh + 2)
+    p.emit(line, rgb("ice", 7), core=0.0, halo=0.25, reach=2.5)
+    strip = m_rect(rx + 24, ry + rh + 14, rw - 48, 14, c=2)
+    p.raise_shape(strip, 1.5, 1.5, col=rgb("grey", 1), flat=True, shadow=0.4, reach=3.0)
+    hazard_paint(p, strip, 10, iron(1.3))
+    p.rivets([(rx + 14, ry + rh + 21), (rx + rw - 15, ry + rh + 21)], r=3.0, col=iron(1.45), spec=0.5)
+    # the two wells, each in its ring, with ticks on the outer side, a lamp between two marks under it
+    for (x, y, w, h), col_x, name, side in (((hx, hy, hw, hh), spec["columns"][2], "stop", -1),
+                                             ((sx, sy, sw, sh), spec["columns"][1], "go", 1)):
+        rim = m_rect(x - 7, y - 7, w + 14, h + 14, c=5)
+        well = m_rect(x, y, w, h)
+        p.raise_shape(rim & ~well, 3.0, 3.0, col=iron(1.5), flat=True, spec=0.55, gloss=18.0, shadow=0.45, reach=4.0)
+        p.raise_shape(well, -8.0, 4.0, col=rgb("grey", 0), flat=True, spec=0.0)
+        edge = x - 9 if side < 0 else x + w + 9
+        for k in range(11):
+            n = 8 if k % 5 == 0 else 4
+            p.colour(m_rect(edge - n if side < 0 else edge, spec["base"] - 14 * k - 1, n, 2), rgb("mark", 0, 1.1),
+                     paint=1.0, bare=iron(1.3), soft=0.3)
+        cx = col_x + pw // 2
+        p.lamp(cx, y + h + 16, 4.5, rgb(name, 4), lit=1.0, ring=iron(1.4), spill=1.6)
+        for s in (-1, 1):
+            mark = m_poly([(cx + s * 14, y + h + 21), (cx + s * 20, y + h + 11), (cx + s * 26, y + h + 21)])
             p.colour(mark, rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.3), soft=0.4)
     # the two side plates, striped round their edges
     plates = []
-    for x0 in (28, W - 28 - 204):
-        m = m_rect(x0, top + 26, 204, 156, c=10)
+    pw_side = 180
+    for x0 in (24, W - 24 - pw_side):
+        m = m_rect(x0, top + 26, pw_side, 156, c=10)
         p.raise_shape(m, 3.0, 2.5, col=iron(1.0), flat=True, shadow=0.55, reach=8.0)
         hazard_paint(p, m & ~inside(m, 14), 14, iron(1.3))
-        p.rivets([(x0 + dx, top + 26 + dy) for dx in (22, 182) for dy in (22, 134)], r=3.0, col=iron(1.45), spec=0.5)
-        p.rivets([(x, H - 12) for x in range(x0 + 12, x0 + 204, 36)], r=3.0, col=iron(1.4), spec=0.5)
+        p.rivets([(x0 + dx, top + 26 + dy) for dx in (22, pw_side - 22) for dy in (22, 134)], r=3.0, col=iron(1.45),
+                 spec=0.5)
+        p.rivets([(x, H - 12) for x in range(x0 + 12, x0 + pw_side, 36)], r=3.0, col=iron(1.4), spec=0.5)
         p.run(x0 + 30, top + 182, 22, 5.0, 0.6)
-        p.run(x0 + 170, top + 182, 16, 4.0, 0.5)
+        p.run(x0 + pw_side - 34, top + 182, 16, 4.0, 0.5)
         plates.append(x0)
     # the grab bar, in a hollow of the left plate
     x0 = plates[0]
-    p.raise_shape(m_rect(x0 + 34, top + 70, 136, 68, c=6), -4.0, 3.0, col=iron(0.6), flat=True, spec=0.1)
-    for x in (x0 + 40, x0 + 150):
+    p.raise_shape(m_rect(x0 + 22, top + 70, 136, 68, c=6), -4.0, 3.0, col=iron(0.6), flat=True, spec=0.1)
+    for x in (x0 + 28, x0 + 138):
         p.raise_shape(m_rect(x, top + 92, 14, 24, c=2), 5.0, 2.5, col=iron(1.25), flat=True, spec=0.4, shadow=0.5, reach=5.0)
-    bar = m_line([(x0 + 47, top + 104), (x0 + 157, top + 104)], 13)
+    bar = m_line([(x0 + 35, top + 104), (x0 + 145, top + 104)], 13)
     p.raise_shape(bar, 9.0, 6.5, col=rgb("grey", 7), spec=0.7, gloss=22.0, shadow=0.7, reach=9.0)
-    p.colour(bar & (XX > x0 + 66) & (XX < x0 + 138) & (XX % 6 < 3), rgb("grey", 3), spec=0.2, soft=0.4)
+    p.colour(bar & (XX > x0 + 54) & (XX < x0 + 126) & (XX % 6 < 3), rgb("grey", 3), spec=0.2, soft=0.4)
     # the arming lever in its slot, with three marks beside it and its pin on a wire
     x1 = plates[1]
-    p.raise_shape(m_rect(x1 + 91, top + 50, 22, 112, c=4), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
+    p.raise_shape(m_rect(x1 + 79, top + 50, 22, 112, c=4), -5.0, 3.0, col=rgb("grey", 0), flat=True, spec=0.0)
     for y in (top + 62, top + 104, top + 146):
-        p.colour(m_rect(x1 + 119, y, 13, 4), rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.3), soft=0.3)
-    p.raise_shape(m_line([(x1 + 150, top + 140), (x1 + 138, top + 122), (x1 + 118, top + 100)], 2), 1.5, 1.0,
+        p.colour(m_rect(x1 + 107, y, 13, 4), rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.3), soft=0.3)
+    p.raise_shape(m_line([(x1 + 138, top + 140), (x1 + 126, top + 122), (x1 + 106, top + 100)], 2), 1.5, 1.0,
            col=rgb("grey", 8), spec=0.6)
-    p.raise_shape(m_discs([(x1 + 152, top + 142, 7)]) & ~m_discs([(x1 + 152, top + 142, 3.6)]), 2.2, 1.6,
+    p.raise_shape(m_discs([(x1 + 140, top + 142, 7)]) & ~m_discs([(x1 + 140, top + 142, 3.6)]), 2.2, 1.6,
            col=rgb("mark", 0, 1.1), paint=1.0, bare=iron(1.5), spec=0.5, shadow=0.5, reach=3.0)
-    p.raise_shape(m_line([(x1 + 102, top + 140), (x1 + 102, top + 76)], 8), 6.0, 4.0, col=rgb("steel", 10), spec=0.75,
+    p.raise_shape(m_line([(x1 + 90, top + 140), (x1 + 90, top + 76)], 8), 6.0, 4.0, col=rgb("steel", 10), spec=0.75,
            gloss=24.0, shadow=0.6, reach=6.0)
-    p.raise_shape(m_line([(x1 + 74, top + 72), (x1 + 130, top + 72)], 14), 10.0, 7.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5),
+    p.raise_shape(m_line([(x1 + 62, top + 72), (x1 + 118, top + 72)], 14), 10.0, 7.0, col=blend(rgb("orrow", 7), rgb("stop", 4), 0.5),
            paint=1.0, bare=iron(1.5), spec=0.6, gloss=30.0, shadow=0.7, reach=9.0)
     p.weather(chips=1.3, grime=1.3, rust=MAUL_RUST)
     p.scratches(170, 7725, where=below)
     down = np.clip((YY - top) / float(H - top), 0, 1)
     a = on_palette(p.render(tint=1.02 - 0.26 * down ** 1.2), MAUL_RAMPS,
-                   [(spec["columns"][1] + pw // 2, gy + gh + 17, 11, "go")])
-    fill(a, spec["gauges"], BLACK)
+                   [(spec["columns"][1] + pw // 2, sy + sh + 16, 11, "go")])
+    # what the game draws in: the radar's field, and the readings' wells the pieces are laid over
+    a[line] = entry("ice", 7)
+    for rect in (spec["radar"], spec["gauges"]) + tuple(spec["wells"]):
+        fill(a, rect, BLACK)
     put_pieces(a, spec)
     a[:top, :] = 0
     return a

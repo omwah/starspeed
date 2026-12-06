@@ -757,8 +757,8 @@ def cockpit(which=None):
             "system_name": dict(zip("xywh", h["system_name"])), "name_colours": [TEXT, BLACK],
         },
         # (The craft the tug carries have views of their own: the fighter's canopy with its bigger radar and
-        # instruments, and the kamikaze craft's armoured shell with its two readings and nothing else.)
-        "crafts": [craft_places("maul", {"radar": False, "charge": False, "bars": False, "name": False}),
+        # instruments, and the kamikaze craft's armoured shell with a radar between its two readings.)
+        "crafts": [craft_places("maul", {"charge": False, "bars": False, "name": False}),
                    craft_places("hornet")],
     }
 
