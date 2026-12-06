@@ -499,46 +499,60 @@ def moth_craft(at, size, rot=(0, 0, 0), dihedral=0.5):
     return gather(before, at, rot, size, "moth")
 
 
-def forge(at, size, rot=(0, 0, 0), heat=1.0, plume=None, seed=0, foot=0.4):
-    """An Orrow forge-face: a wedge of iron wider at the brow than the chin, two slit eyes and a
-    grated mouth lit from the fire inside, and stacks for horns. `plume` is (rise, drift, length)."""
+def forge_station(at, size, rot=(0, 0, 0), heat=1.0, drift=(0.0, 0.25, 0.5), length=1.0, seed=0):
+    """The Orrow's forge, a station: the one of stations.py (the model `anvil_station` is the same one), so
+    the eight-sided hooped shaft, the crucible amidships with its belt of heat, the great ring round it on
+    three spokes with a hearth at each spoke's end, six radiator panels and three stacks aft, the furnace's
+    open bell astern, four ore tanks and the forged head forward, and the tug dock on its boom. Smoke
+    leaves the three stacks and the three hearths and goes off the way `drift` (the station's own axes).
+    It is built along +x with its up along +z, one unit its model's."""
+    import numpy as np
+
+    import stations as T
+    iron = dict(bump=0.3, bscale=14, wear=pal("grey", 2), wscale=4.0, wamount=0.5, grain=0.4)
+    looks = {
+        T.IRON: lambda col: B.mat("forge_iron", col, 0.5, 0.8, **iron),
+        T.IRON_DARK: lambda col: B.mat("forge_iron_dark", col, 0.55, 0.8, **iron),
+        T.IRON_PLATE: lambda col: B.mat("forge_plate", col, 0.45, 0.8, bump=0.3, bscale=20, grain=0.4),
+        T.FORGED: lambda col: B.mat("forge_forged", col, 0.5, 0.7, bump=0.35, bscale=10, wear=pal("grey", 2), wscale=3.0,
+                                    wamount=0.45, grain=0.4),
+        T.FORGED_DARK: lambda col: B.mat("forge_forged_dark", col, 0.55, 0.7, bump=0.35, bscale=10, wear=pal("grey", 2),
+                                         wscale=3.0, wamount=0.5, grain=0.4),
+        T.FORGED_HOT: lambda col: B.mat("forge_forged_hot", col, 0.5, 0.6, bump=0.3, bscale=10, grain=0.3, emit=0.5),
+        T.SOOT: lambda col: B.mat("forge_soot", col, 0.8, 0.3, bump=0.3, bscale=14),
+    }
+    glows = {T.HEAT: 6.0, T.HEARTH: 8.0, T.EMBER: 3.0, T.FORGE_LAMP: 6.0, T.DOCK_LAMP: 6.0}
+    parts = T.build("anvil", detail=3)
+    kinds = []
+    for kind in parts.mats:
+        if kind not in kinds:
+            kinds.append(kind)
+    # (the model's axes are +x its left, +y up, +z along its spine)
+    points = np.array(parts.tris).reshape(-1, 3)
+    points = np.stack([points[:, 2], points[:, 0], points[:, 1]], axis=1)
     before = set(bpy.data.objects)
-    iron = B.mat("forge_iron", pal("orrow", 5), 0.45, 0.8, bump=0.35, bscale=10, wear=pal("grey", 2), wscale=3.0,
-                 wamount=0.52, grain=0.4)
-    soot = B.mat("forge_soot", pal("grey", 2), 0.75, 0.4, bump=0.3, bscale=14)
-    fire = B.glow("forge_fire", pal("glow", 18), 7.0 * heat)
-    hot = B.glow("forge_hot", pal("glow", 24), 9.0 * heat)
-    B.cyl((0, 0, 1.0), 0.78, 2.0, iron, verts=4, r2=1.12, rot=(0, 0, R(45)), smooth=False)
-    B.box((0, 0.1, -0.12), (1.9, 1.7, 0.3), soot, 0.04)
-    B.cyl((0, 0.1, -0.27 - foot / 2), 1.2, foot, iron, verts=4, r2=1.45, rot=(R(180), 0, R(45)), smooth=False)
-
-    def face_y(z):
-        """Where the face of the wedge is at height z."""
-        return -(0.552 + 0.12 * z) - 0.01
-
-    B.box((0, -0.12, 1.98), (1.86, 1.75, 0.26), soot, 0.03)
-    B.box((0, face_y(1.78) - 0.06, 1.78), (1.5, 0.2, 0.16), soot, 0.02)
-    for side in (-1, 1):
-        B.box((side * 0.36, face_y(1.5) + 0.03, 1.5), (0.46, 0.1, 0.15), hot, rot=(0, side * R(16), 0))
-        B.box((side * 0.38, face_y(1.66) - 0.04, 1.66), (0.6, 0.16, 0.1), soot, 0.02, rot=(0, side * R(16), 0))
-        B.box((side * 0.62, face_y(1.0) - 0.03, 1.0), (0.14, 0.14, 1.5), soot, 0.02, rot=(0, side * R(-6), 0))
-        B.cyl((side * 0.66, 0.2, 2.75), 0.24, 1.4, iron, verts=4, r2=0.15, rot=(0, side * R(8), R(45)), smooth=False)
-        B.cyl((side * 0.76, 0.2, 3.46), 0.2, 0.1, soot, verts=4, rot=(0, side * R(8), R(45)), smooth=False)
-        B.box((side * 0.76, 0.2, 3.5), (0.2, 0.2, 0.05), fire, rot=(0, side * R(8), 0))
-        B.box((side * 1.05, 0.15, 0.55), (0.5, 1.0, 1.1), iron, 0.03, rot=(0, side * R(-18), 0))
-    B.box((0, face_y(0.62) + 0.04, 0.62), (0.66, 0.1, 0.6), fire)
-    for i in range(5):
-        B.box((-0.26 + i * 0.13, face_y(0.62) - 0.02, 0.62), (0.045, 0.08, 0.64), soot)
-    B.box((0, face_y(0.24) - 0.1, 0.24), (0.86, 0.3, 0.18), iron, 0.03)
-    B.box((0, face_y(1.14) - 0.07, 1.16), (0.2, 0.22, 0.5), iron, 0.03, rot=(R(-10), 0, 0))
-    B.cyl((0, 0.55, 3.0), 0.3, 2.2, iron, verts=4, r2=0.2, rot=(0, 0, R(45)), smooth=False)
-    B.box((0, 0.55, 4.1), (0.28, 0.28, 0.05), fire)
-    B.lamp((0, -1.3, 0.7), 60 * heat, pal("glow", 16), radius=0.3)
-    if plume:
-        rise, drift, length = plume
-        for k, (sx, sy, sz, w) in enumerate(((0.76, 0.2, 3.5, 0.13), (-0.76, 0.2, 3.5, 0.13), (0, 0.55, 4.1, 0.17))):
-            smoke((sx, sy, sz), rise, drift, w, pal("glow", 17), length * (1.0 + 0.25 * k), seed * 7 + k, 1.4)
-    return gather(before, at, rot, size, "forge")
+    o = B.poly([tuple(float(v) for v in q) for q in points], [(3 * n, 3 * n + 1, 3 * n + 2) for n in range(len(parts.tris))],
+               name="forge_station")
+    for kind in kinds:
+        how, ramp_name, place = kind[:3]
+        first, count = B.PALETTE["ramps"][ramp_name]
+        col = pal(ramp_name, int(round(place * (count - 1))))
+        if how == "lamp":
+            o.data.materials.append(B.glow("forgelamp%d" % len(o.data.materials), col, glows.get(kind, 5.0) * heat))
+        else:
+            o.data.materials.append(looks.get(kind, lambda col_: B.mat("forgedark%d" % len(o.data.materials), col_, 0.85))(col))
+    for n, face in enumerate(o.data.polygons):
+        face.material_index = kinds.index(parts.mats[n])
+    # the fire's light on what is about it: the crucible's belt, the furnace's bell, the three hearths
+    B.lamp((-0.035, 0.0, 0.0), 14 * heat, pal("glow", 16), radius=0.26)
+    B.lamp((-1.0, 0.0, 0.0), 8 * heat, pal("glow", 18), radius=0.1)
+    for k, (base, way) in enumerate(parts.vents):
+        base = Vector((float(base[2]), float(base[0]), float(base[1])))
+        way = Vector((float(way[2]), float(way[0]), float(way[1])))
+        hearth = k < 3
+        smoke(tuple(base), tuple(way * (0.4 if hearth else 0.3)), drift, 0.036 if hearth else 0.028, pal("glow", 17),
+              length * (1.0 + 0.2 * (k % 3)), seed * 7 + k, 3.0)
+    return gather(before, at, rot, size, "forge_station")
 
 
 def riding_ring(at, size, rot=(0, 0, 0), tents=9, seed=0):
@@ -843,14 +857,14 @@ def lectern():
 def anvil():
     """Anvil: the Orrow's grey moon with the great hollow bitten out of its night limb, the forge
     fire at the hollow's bottom and fire in the seams of its crust; its forge-orange sun to the left,
-    and a forge-face standing off the moon, smoking."""
+    and the Orrow's forge station standing off the moon, its hearths and stacks smoking."""
     sun_dir = (-0.4, 1.0, 0.13)
     sky(sun_dir, ("orrow", (2, 5, 8, 11, 14)), c("dust", 0), c("dust", 3), c("orrow", 3), 12.0, scale=1.3, glow=1.0, wide=300.0,
         stars=2.4, ebb=((1.0, 0.7, 0.8), 0.94, 0.07))
     sun_of("anvil", sun_dir)
     world_of("anvil", 12.0, 0.5)
-    forge((-8.4, 24.0, -7.4), 1.6, (R(2), R(-3), R(-28)), 1.0, ((0.2, 0.4, 2.6), (1.9, 1.2, 1.2), 1.5), 4, 1.6)
-    B.lamp((-9.5, 19.0, -4.0), 400, pal("orrow", 13), radius=1.0)
+    forge_station((-6.3, 24.0, -3.3), 5.6, (R(-20), R(-12), R(-128)), 1.0, (0.3, 0.0, 0.62), 1.5, 4)
+    B.lamp((-4.5, 17.0, -1.0), 500, pal("orrow", 13), radius=1.0)
     light_from((-0.9, -0.3, 0.15), 4.0, pal("orrow", 14), 0.02)
     light_from((0.6, -0.7, -0.2), 0.3, pal("dust", 8), 0.4)
     return done()
