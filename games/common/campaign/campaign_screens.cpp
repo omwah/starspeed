@@ -631,8 +631,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.greeting = std::exchange(fights_part().greeting, {});
     // (A game's rules may warn the ship as it stays at a system: the warning is the first line the
-    // cockpit says, and comes again while the ship stays.)
-    if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system)) {
+    // cockpit says, and comes again while the ship stays. A cockpit that opens a fight (ships
+    // near) is not warned: its opening line is the fight's, and the warning would take its place
+    // and come again over the fight.)
+    if (empty && system != entt::null && world_.valid(system) &&
+        world_.all_of<star_system_info>(system)) {
         auto seen = view();
         if (auto warning = world_event_service().cockpit_warning(seen, system); !warning.empty()) {
             a.greeting = warning;

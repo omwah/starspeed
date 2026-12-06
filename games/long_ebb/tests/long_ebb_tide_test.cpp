@@ -269,6 +269,21 @@ TEST(long_ebb_tide,
               lines.end());
 }
 
+TEST(long_ebb_tide, a_cockpit_that_opens_a_fight_keeps_its_opening_line_and_is_not_warned) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_tide_warning_fleet");
+    ASSERT_TRUE(game.begin());
+    set_day(game, 22);
+    ASSERT_TRUE(game.fly_to(margin)); // (the people's ships meet the tug there)
+    ASSERT_GT(game.var(story::days_here_variable), 0) << "the Ebb is close at Margin";
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_NE(cockpit->banner(), said(close_at, static_cast<int>(game.var(story::days_here_variable))))
+        << "the warning does not take the place of the fight's line";
+    EXPECT_EQ(game.var(story::stage_here_variable), 1) << "the Log still has it";
+}
+
 TEST(long_ebb_tide, a_system_far_from_its_day_gives_no_warning_and_the_log_says_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_no_warning");
