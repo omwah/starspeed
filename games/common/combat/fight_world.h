@@ -282,6 +282,12 @@ struct fight_world {
     /// bay (the last stage, in which the ship's hull does not bump it). 0: straight to the bay.
     int recall_standoff = 600;
 
+    // Turrets (off by default: `wide_world::turret_think` does nothing).
+    /// The damage a turret's hit does to the player's missile or craft it works on, in hull points
+    /// (the flat world's turret does 25, 0x19; a target is gone at its hull times
+    /// `damage_per_hull`). 0: no turret thinks, and a script that asks for it is refused.
+    int turret_damage = 0;
+
     /// Which numbers the game gave in its file (the loader's concern).
     std::uint64_t given = 0;
 

@@ -2470,6 +2470,99 @@ void wide_world::shot_step(int index) {
         remove(index);
 }
 
+// ---- turrets ---------------------------------------------------------------------------------
+
+namespace {
+
+/// Whether the part `self` can reach `target`: within `top_speed * 16` units of its surface (plus
+/// both radii) and in front of its nose by a cosine above `turn_rate` (Q15). The flat world's
+/// `in_line_of_fire`, with exact distances.
+///
+/// Bounds: `top_speed` is at most 2^20 (a field of the script) and a radius 2^18, so the reach is
+/// below 2^25 units, 2^33 fine units; the places are within 2^30 fine units, so every difference is
+/// below 2^31, the sums of three products below 2^33 and `along * 32768` below 2^48.
+bool turret_reaches(const body& self, const body& target) {
+    const i64 reach =
+        (static_cast<i64>(std::max(self.top_speed, 0)) * 16 + target.radius + self.radius)
+        << fine_shift;
+    const vec64 d = minus(target.at, self.at);
+    if (abs64(d.x) >= reach || abs64(d.y) >= reach || abs64(d.z) >= reach)
+        return false;
+    const i64 far = length(d);
+    if (far >= reach)
+        return false;
+    // How far the target lies along the line of sight (the part's own nose).
+    const i64 along =
+        mul30(self.facing[1], d.x) + mul30(self.facing[4], d.y) + mul30(self.facing[7], d.z);
+    if (-along >= far)
+        return false;
+    if (along < far && (along * 32768) / far <= self.turn_rate)
+        return false;
+    return true;
+}
+
+} // namespace
+
+bool wide_world::turret_think(int index) {
+    const i64 damage = numbers_.turret_damage;
+    if (damage <= 0)
+        return false;
+    auto& rng = *env_.rng;
+    auto& part = bodies[static_cast<std::size_t>(index)];
+    int missile = -1;
+    bool engage = false;
+    if (part.target < 0 && (beat & 3) == 0) {
+        for (int i = 0; i < count; ++i) {
+            const auto& o = bodies[static_cast<std::size_t>(i)];
+            if (o.state() != 0 && o.category > 1 && o.category < 4 && o.owner == 1 &&
+                turret_reaches(part, o)) {
+                part.target = i;
+                missile = i;
+                engage = true;
+                break;
+            }
+        }
+    }
+    if (!engage && part.target >= 0 && beat != 0xFFFF &&
+        (static_cast<std::uint8_t>(rng.next15()) & 1) == (beat & 1)) {
+        missile = part.target;
+        if (!turret_reaches(part, bodies[static_cast<std::size_t>(missile)])) {
+            part.target = -1;
+            return false;
+        }
+        engage = true;
+    }
+    if (!engage)
+        return false;
+    // One time in four a hit lands. (A ray on what the player flies is seen and heard.)
+    const bool on_us = missile == viewpoint;
+    if ((rng.next15() & 3) == 0) {
+        auto& m = bodies[static_cast<std::size_t>(missile)];
+        m.damage_taken = narrow(static_cast<i64>(m.damage_taken) + damage);
+        const i64 limit = static_cast<i64>(m.hull) * env_.numbers.damage_per_hull;
+        if (limit <= m.damage_taken) {
+            if (missile == viewpoint) {
+                m.owner |= 0x80;
+                m.timer = env_.frame_ticks;
+                m.flash = static_cast<std::uint8_t>(env_.frame_ticks);
+            } else {
+                explode(missile);
+                emit(event::kind::ship_destroyed, missile);
+                remove(missile);
+            }
+            part.target = -1;
+        }
+        if (on_us) {
+            ray = ray_struck;
+            emit(event::kind::sound, 4);
+        }
+    } else if (on_us && !ray) {
+        ray = index;
+        emit(event::kind::sound, 4);
+    }
+    return true;
+}
+
 // ---- thinking --------------------------------------------------------------------------------
 
 /// What each body decides and does in a frame, then the speeds chase what they are asked for.

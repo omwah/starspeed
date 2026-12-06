@@ -216,6 +216,9 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "recall_tolerance": 0})", "recall_tolerance"},
         {R"({"world": "wide", "recall_tolerance": 2001})", "recall_tolerance"},
         {R"({"world": "wide", "recall_standoff": 4001})", "recall_standoff"},
+        {R"({"world": "wide", "turret_damage": 10001})", "turret_damage"},
+        {R"({"world": "wide", "turret_damage": -1})", "turret_damage"},
+        {R"({"world": "narrow", "turret_damage": 25})", "wide"},
         {R"({"world": "narrow", "recall_frames": 100})", "wide"},
         {R"({"world": "narrow", "gravity_constant": 4})", "wide"},
         {R"({"world": "narrow", "bolt_mass": 4})", "wide"},
@@ -262,14 +265,14 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
             "gravity_constant": 0, "gravity_feel": 3, "gravity_reach": 0, "gravity_between": 0,
             "gravity_through_thrust": 0, "leash_banner": 0, "recall_frames": 0,
             "recall_speed": 200, "recall_close_speed": 8, "recall_tolerance": 40,
-            "recall_standoff": 600, "sky_bodies": 0})";
+            "recall_standoff": 600, "sky_bodies": 0, "turret_damage": 0})";
     hooks::game_data data;
     ASSERT_EQ(read_says(data, text), "");
     auto expected = d;
     expected.world = fight_world::kind::wide;
     expected.given = data.fight_world.given;
     EXPECT_EQ(data.fight_world, expected);
-    EXPECT_EQ(data.fight_world.given, (1ull << 63) - 1); // (63 numbers, each noted)
+    EXPECT_EQ(data.fight_world.given, ~0ull); // (64 numbers, each noted)
 }
 
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {

@@ -100,6 +100,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `recall_close_speed` | with `recall_frames`: the speed against the bay at its mark (speed units; the approach slows toward it, a unit of speed less for each four units of distance). Not above `recall_speed` | 1 to 255 | 8 |
 | `recall_tolerance` | with `recall_frames`: how near its bay's mark (whole units) the craft must be, and lined up with the ship, to be taken aboard | 1 to 2000 | 40 |
 | `recall_standoff` | with `recall_frames`: how far below the bay (whole units, ship's axes) the craft first flies to before it rises into the bay. 0: straight to the bay | 0 to 4000 | 600 |
+| `turret_damage` | what one hit of a turret does to the player's missile or craft it works on (the flat world's turret does 25); the target is gone at its hull times `damage_per_hull` (see "Turrets"). 0: no turret thinks | 0 to 10000 | 0 |
 | `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
@@ -393,6 +394,32 @@ flown as they were; with thrust, a fight with the assist off adds one word to it
 are `assist_on` and `assist_off` in `fight_words.json` (English if absent), and the key is listed on the Keys page only
 in a game whose fight numbers have thrust.
 
+## Turrets
+
+The original games' turret (a part riding on a carrier or a monitor) is a point defence: it does not shoot at the
+player's ship but wears down the player's missiles and craft that come within its reach. The wide world has the same
+rule, off unless the pack gives `turret_damage` above 0, and only for a body whose script asks for it: `fight.turret(i)`
+(see "What a script sees") runs one frame of the turret at `i`, usually from the species' `think` for a part
+(category 7 of the enemy side). The numbers are the flat world's, with exact distances:
+
+- The target is an object of category 2 or 3 owned by the player (a missile or a craft; not a bolt, not the ship).
+- Its reach is the part's `top_speed` times 16 units from the part's surface (both radii added). Its cone is the
+  part's `turn_rate` as a cosine in Q15: the target must lie in front of the part's own nose (the part's heading and
+  pitch, which turn when it spins) by an angle whose cosine is above it. 0 is the whole half of space ahead, 32767
+  almost nothing.
+- With no target it looks for one only on every fourth beat of the fight's slow clock (the beat counts about every
+  sixteen move-ticks), taking the first in the table. With one it works on it on the beats whose parity a draw of the
+  fight's random generator matches (about every other beat), and lets it go when it is out of reach or cone.
+- A quarter of the times it works (a draw of the generator), a hit does `turret_damage`; the target is gone at its hull
+  times `damage_per_hull`. A target that is gone bursts and is removed as a ship's is (a craft the pilot is flying
+  burns for a frame count first, as a flown ship does). The turret's mark is then clear.
+- When the target is the missile or craft the pilot flies, a hit shows as a ray that struck, a miss as a ray from the
+  turret, each with the sound 4 (once for a miss while a ray is already up).
+
+A turret's rate of fire and its turn are the beats and the part's own turning (the spin a script gives it, the part
+following its ship). Nothing here fires at the player's ship: a script that wants a gun uses `fire_bolt`.
+Nothing changes in a pack without `turret_damage`, and in one with it until a script asks: the hash of a fight is as it was.
+
 ## Recalling a craft
 
 With `recall_frames` above 0 the recall key does not remove the craft the pilot flies (as the original games' key does,
@@ -500,7 +527,8 @@ A species written in Lua that flies the wide world has the same fields and funct
 angles in 16 bits, and `speed` as it was. A wide fight gives more: the exact place and the drift (`x_fine`, `vx`, ...),
 `want_speed` (-1048576 to 1048576) and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a
 bank (`bank_gain`, `bank_limit`, and `bank`, the roll it has banked now), and the functions `impact(i)`,
-`distance(i, j)` and `closing(i, j)`. The table holds at most 64 objects, and `allocate()` gives -1 when it is full.
+`distance(i, j)`, `closing(i, j)` and `turret(i)` (one frame of the turret at `i`, true if it worked on a target; an
+error unless the pack gives `turret_damage`; see "Turrets"). The table holds at most 64 objects, and `allocate()` gives -1 when it is full.
 
 The full list of an object's fields in a wide fight is the flat world's (`model`, `x`, `y`, `z`, `previous_x`, ...,
 `part_offset`) and `x_fine`, `y_fine`, `z_fine`, `vx`, `vy`, `vz`, `want_speed`, `accel`, `mass`, `bank_gain`,
