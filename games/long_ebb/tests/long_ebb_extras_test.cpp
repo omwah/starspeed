@@ -1,7 +1,7 @@
-// The Extras menu of The Long Ebb, with the keys a player presses: the ship viewer shows all ten
-// of the game's models in turn, each with its name and a line about it; practice combat starts
-// each fleet in a new ship of its own and leaving goes back to the menus; and neither touches a
-// saved game.
+// The Extras menu of The Long Ebb, with the keys a player presses: the ship viewer shows the ten
+// ship models of the game and the ark in turn, each with its name and a line about it; practice
+// combat starts each fleet in a new ship of its own and leaving goes back to the menus; and neither
+// touches a saved game.
 #include "formats/modern/png.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/screens.h"
@@ -95,7 +95,28 @@ TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice
     EXPECT_EQ(game.walk->screen_name(), "main_menu");
 }
 
-TEST(long_ebb_extras, the_viewer_shows_all_ten_models_each_with_its_name_and_a_line) {
+namespace {
+
+/// How many pixels of the upper two thirds of a picture (the viewer's view, above its words) are
+/// lit: what a model covers of it, and the few stars.
+int lit_pixels(const content::image& picture) {
+    if (picture.format != content::pixel_format::rgba8)
+        return -1;
+    int lit = 0;
+    for (int y = 0; y < picture.height * 2 / 3; ++y)
+        for (int x = 0; x < picture.width; ++x) {
+            const auto* p = &picture.pixels[(static_cast<std::size_t>(y) *
+                                                 static_cast<std::size_t>(picture.width) +
+                                             static_cast<std::size_t>(x)) *
+                                            4];
+            lit += p[0] > 40 || p[1] > 40 || p[2] > 40;
+        }
+    return lit;
+}
+
+} // namespace
+
+TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_name_and_a_line) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_extras_viewer");
     ASSERT_TRUE(game.begin());
@@ -105,6 +126,7 @@ TEST(long_ebb_extras, the_viewer_shows_all_ten_models_each_with_its_name_and_a_l
     ASSERT_EQ(game.walk->screen_name(), "ship_view");
     std::vector<std::string> names;
     std::set<std::string> lines;
+    int tug_lit = 0, ark_lit = 0;
     for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
         const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
             game.run.session->screens().top());
@@ -117,18 +139,31 @@ TEST(long_ebb_extras, the_viewer_shows_all_ten_models_each_with_its_name_and_a_l
         // (The ship comes up out of the distance, turning; the picture shows it.)
         ASSERT_TRUE(game.walk->run_ticks(240));
         const auto& picture = game.walk->picture();
-        if (shown == 0)
+        if (shown == 0) {
             keep(picture, "viewer_tug");
+            tug_lit = lit_pixels(picture);
+        }
+        if (ship.name == "The Patient Hand") {
+            keep(picture, "viewer_ark");
+            ark_lit = lit_pixels(picture);
+            EXPECT_EQ(ship.model, 18) << "(her mesh, after the fights' eighteen)";
+        }
         if (ship.name == "Orrow hammer")
             keep(picture, "viewer_hammer");
         if (ship.name == "Sesh skiff")
             keep(picture, "viewer_skiff");
         ASSERT_TRUE(press(*game.walk, "key:space")); // (the next ship)
     }
-    EXPECT_EQ(names, (std::vector<std::string>{"The Marrow, salvage tug", "Hornet", "Gnat", "Maul",
-                                               "Hail buoy", "Heavy bolt", "Vellid kite",
-                                               "Orrow hammer", "Orrow spark", "Sesh skiff"}));
-    EXPECT_EQ(lines.size(), 10u) << "each has a line of its own";
+    EXPECT_EQ(names,
+              (std::vector<std::string>{"The Marrow, salvage tug", "The Patient Hand", "Hornet",
+                                        "Gnat", "Maul", "Hail buoy", "Heavy bolt", "Vellid kite",
+                                        "Orrow hammer", "Orrow spark", "Sesh skiff"}));
+    EXPECT_EQ(lines.size(), 11u) << "each has a line of its own";
+    // The ark is brought as near as she is large, as every model is: she covers as much of the
+    // view as the tug does, give or take (she is a thin hull with a ring and a mast).
+    EXPECT_GT(tug_lit, 5000);
+    EXPECT_GT(ark_lit, tug_lit / 4);
+    EXPECT_LT(ark_lit, tug_lit * 4);
     EXPECT_EQ(game.walk->screen_name(), "extras") << "after the last, back where it was opened";
 }
 

@@ -1,6 +1,7 @@
 """Writes the tables the game's fights are made from, from the ten models' own numbers (content/ships.json):
 
-    models/ships.json            the player's side's meshes, in the places the fight code asks for them by number
+    models/ships.json            the player's side's meshes, in the places the fight code asks for them by number,
+                                 and after them the ark's, which the ship viewer shows
     models/fleet.<name>.json     one fleet's meshes: kites, hammers, skiffs
     content/hit_boxes.json       the boxes shots are tested against, in game units, in the fight's axes, each with its mass
 
@@ -50,6 +51,18 @@ PLAYER_SIDE = [
     ("hornet_flown", "hornet", 1.0),
     ("heavy_bolt", "bolt", 1.0),
 ]
+
+# What the ship viewer shows besides (content/viewer.json): Harbour's ark, which is a body of scenery in a fight
+# (the set `bodies`) and not a thing of the player's side. Her mesh comes after the others in the player's set. A
+# set's list takes a scale of at most 1,000 and a unit of her model is 17,000 units of the fight (tools/ark.py), so
+# she is listed at a seventeenth of her size, and her radius is how far she reaches from her middle at that. The
+# viewer brings each model as near as it is large, so she fills its picture as she would at her own size, and as
+# the others fill it; in a fight she is the set `bodies`' mesh at her own size. Each is (name, file, scale, radius).
+sys.path.insert(0, HERE)
+import ark  # noqa: E402
+
+SHOWN_SCALE = 1000.0
+SHOWN = [("ark", "ark.glb", SHOWN_SCALE, math.ceil(ark.reach(ark.build(1)) * SHOWN_SCALE))]
 
 FLEETS = {
     "kites": ["kite"],
@@ -106,7 +119,8 @@ def with_masses(boxes):
 
 def files():
     out = {}
-    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE]}
+    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + [
+        {"name": name, "file": file, "scale": scale, "radius": radius} for name, file, scale, radius in SHOWN]}
     for fleet, models in FLEETS.items():
         out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models]}
     # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the

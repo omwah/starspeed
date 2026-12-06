@@ -107,6 +107,12 @@
    "file": "bolt.glb",
    "scale": 24.0,
    "radius": 61
+  },
+  {
+   "name": "ark",
+   "file": "ark.glb",
+   "scale": 1000.0,
+   "radius": 924
   }
  ]
 }
