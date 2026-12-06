@@ -41,6 +41,8 @@
  "thruster_surge": 12288,
  "thruster_ramp": 6,
  "thruster_settle": 80,
+ "throttle_catch_up": 32,
+ "throttle_spool": 6,
  "thruster_roll": 160,
  "thruster_top": 20,
  "scenery_bodies": 4,

@@ -319,6 +319,20 @@ struct fight_world {
     /// it away at once. 0: the assist takes it off by its whole thrust, as it always did.
     int thruster_settle = 0;
 
+    // Throttle feel (off by default; with `thrust_accel`).
+    /// With the flight assist on: the most speed (fine units a frame: 32 are a speed of 1) the
+    /// assist takes off the player's speed along the nose in a frame while the throttle asks for
+    /// less than the ship has, so that a lowered throttle (even to nothing) leaves the ship its
+    /// forward momentum until the retro thrusters have caught up, and a stop comes gently. It is
+    /// held to the thrust itself. 0: the assist matches the speed to the throttle's by its whole
+    /// thrust, as it always did.
+    int throttle_catch_up = 0;
+    /// The frames the engines take to reach their whole thrust while more speed is asked for than
+    /// the ship has (with the assist off: while the throttle is above 0). The thrust rises by an
+    /// equal share each frame and starts again from the first share after a frame in which no
+    /// more was asked. 0: the whole thrust at once, as it always was.
+    int throttle_spool = 0;
+
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
     /// of the struct, the first 64 in `given` and those after them in `given_more` (its bit 0 is
     /// the 65th).

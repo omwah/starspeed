@@ -86,7 +86,9 @@ and astern along the nose (the throttle is not moved by them). They are small fo
 scaled by its power cells and stopped at a modest speed; they ease in over a few frames (`thruster_ramp`), and when you
 let go the speed they gave fades gently, about 8% of what is left each frame (`thruster_settle`), as the roll does under the
 attitude hold. With the flight assist on it leaves the axis you push alone and lets the speed fade when you let go; with it off the tug coasts. The main drive only pushes ahead; the `F` burst is the
-only way to push astern (Alt-B and a turn against the velocity also brake). To make room, some keys moved from the original games':
+only way to push astern (Alt-B and a turn against the velocity also brake). The engines follow the throttle gently too:
+raised, the thrust spools up over 6 frames (`throttle_spool`); lowered, even to nothing, the tug keeps its momentum while
+the retro thrusters catch up at one unit of speed a frame (`throttle_catch_up` 32), so a stop from full takes a few seconds. To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). The table is in

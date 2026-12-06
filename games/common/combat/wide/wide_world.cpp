@@ -967,6 +967,8 @@ void wide_world::thrust_player() {
             }
     if (fading && length(burst_) <= 2)
         burst_ = {}; // (what the rounding of the axes leaves)
+    if (limit <= 0 || player_throttle < 0 || (!assist_player && asked <= 0))
+        spool_level_ = 0; // (the thrust spools up again when it is next wanted)
     if (limit > 0 && player_throttle >= 0) {
         if (assist_player) {
             const i64 want = std::min(asked, top) * fps; // (the engines give no more than the top)
@@ -982,15 +984,37 @@ void wide_world::thrust_player() {
                            gap.z - mul30(along, t.axis.z)};
                     goal = {v.x + gap.x, v.y + gap.y, v.z + gap.z};
                 }
+            // The throttle's feel: asked for more speed, the thrust spools up over
+            // `throttle_spool` frames; asked for less, the speed along the nose comes down by at
+            // most `throttle_catch_up` a frame (the retro thrusters catching up).
+            i64 reach = limit;
+            const i64 more = mul30(gap.x, nose.x) + mul30(gap.y, nose.y) + mul30(gap.z, nose.z);
+            if (numbers_.throttle_spool > 0) {
+                spool_level_ = more > 0 ? std::min(spool_level_ + 1, numbers_.throttle_spool) : 0;
+                if (more > 0)
+                    reach = std::max<i64>(1, limit * spool_level_ / numbers_.throttle_spool);
+            }
+            if (const i64 least = std::min<i64>(numbers_.throttle_catch_up, limit);
+                least > 0 && more < -least) {
+                const i64 extra = more + least; // (negative: what is held back)
+                gap = {gap.x - mul30(extra, nose.x), gap.y - mul30(extra, nose.y),
+                       gap.z - mul30(extra, nose.z)};
+                goal = {v.x + gap.x, v.y + gap.y, v.z + gap.z};
+            }
             const i64 len = length(gap);
-            if (len <= limit) {
+            if (len <= reach) {
                 v = goal;
                 o.drift_frac = {}; // (the velocity is the goal's, whole)
             } else
-                v = {v.x + gap.x * limit / len, v.y + gap.y * limit / len,
-                     v.z + gap.z * limit / len};
+                v = {v.x + gap.x * reach / len, v.y + gap.y * reach / len,
+                     v.z + gap.z * reach / len};
         } else if (asked > 0) {
-            const i64 push = limit * std::min(asked, top) / std::max<i64>(1, top);
+            i64 spooled = limit;
+            if (numbers_.throttle_spool > 0) {
+                spool_level_ = std::min(spool_level_ + 1, numbers_.throttle_spool);
+                spooled = std::max<i64>(1, limit * spool_level_ / numbers_.throttle_spool);
+            }
+            const i64 push = spooled * std::min(asked, top) / std::max<i64>(1, top);
             vec64 next{v.x + mul30(push, nose.x), v.y + mul30(push, nose.y),
                        v.z + mul30(push, nose.z)};
             const i64 now = length(v), then = length(next);
@@ -999,6 +1023,7 @@ void wide_world::thrust_player() {
                 next = {next.x * cap / then, next.y * cap / then, next.z * cap / then};
             v = next;
         } else if (numbers_.reverse_fraction > 0) {
+            spool_level_ = 0;
             const i64 along = mul30(v.x, nose.x) + mul30(v.y, nose.y) + mul30(v.z, nose.z);
             const i64 back = std::min(along, limit * numbers_.reverse_fraction / 1000);
             if (back > 0)
@@ -2815,6 +2840,8 @@ std::uint64_t wide_world::hash() const {
     for (const auto level : thruster_level_)
         if (level != 0)
             add(h, 0x54484C56), add(h, level);
+    if (spool_level_ != 0)
+        add(h, 0x53504C4C), add(h, spool_level_);
     if (burst_.x != 0 || burst_.y != 0 || burst_.z != 0)
         add(h, 0x42525354), add(h, burst_.x), add(h, burst_.y), add(h, burst_.z);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)

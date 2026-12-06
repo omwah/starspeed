@@ -108,6 +108,8 @@ Rigid bumps (see "Rigid bumps" below):
 | `thruster_top` | the most speed (speed units) sway, heave and surge raise the velocity to along their axis. 0: the player's top speed | 0 to 32767 | 0 |
 | `thruster_ramp` | the frames a thruster takes to go from no force to its whole force while its key is held (the roll thrusters too); letting go ends the push at once. 0: the whole force from the first frame | 0 to 1000 | 0 |
 | `thruster_settle` | with the flight assist on: how much of the speed the thrusters gave the assist takes off each frame once they are let go, in thousandths of what is left of it (at least one fine unit a frame). 0: the assist takes it off by its whole thrust | 0 to 1000 | 0 |
+| `throttle_catch_up` | with the flight assist on: the most speed (fine units a frame, 32 are a speed of 1) the assist takes off the speed along the nose in a frame while the throttle asks for less than the ship has, so a lowered throttle leaves it its momentum and a stop is gentle (see "Throttle feel"). Held to the thrust. 0: the whole thrust, as it was | 0 to 100000 | 0 |
+| `throttle_spool` | the frames the engines take to reach their whole thrust while more speed is asked for (with the assist off, while the throttle is above 0). 0: the whole thrust at once | 0 to 1000 | 0 |
 | `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
@@ -428,6 +430,18 @@ engines are worked, `player_throttle` 0 or more, so a flown craft has none). Wit
 - Equal and opposite orders cancel; nothing is drawn or counted, and all of it is whole numbers. With the numbers
   at 0 (the default) a fight is as it was and its hash is the same; the easing levels and the fading burst are added to
   the hash only while they are not 0.
+
+## Throttle feel
+
+Two numbers soften how the engines follow the throttle, in a fight with `thrust_accel`; both 0 (the default) is the flight
+of before and changes no hash. `throttle_catch_up` limits the way down: with the flight assist on, the part of the
+assist's change that takes speed off along the nose is held to that many fine units a frame (and never above the thrust),
+so when the throttle is lowered, even to nothing, the ship keeps its forward momentum until the retro thrusters have
+caught up; a stop from a speed of `s` takes `32 * s / throttle_catch_up` frames (with Shift on the throttle-down key too,
+it still reaches rest, only gently). The sideways drift is still burned off by the whole thrust. `throttle_spool` limits
+the way up: the thrust is `thrust_accel` times `level / throttle_spool`, with the level one more each frame in which more
+speed is asked for than the ship has (with the assist off: in which the throttle is above 0), and back to 0 after a frame
+in which not. The level is hashed while it is not 0. Both are whole numbers and deterministic.
 
 ## Turrets
 

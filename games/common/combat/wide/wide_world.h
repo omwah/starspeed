@@ -530,6 +530,8 @@ private:
     /// What the thrusters have given the velocity that the assist has not yet taken off (with
     /// `thruster_settle`), and how far each thruster has eased in (sway, heave, surge, roll).
     vec64 burst_;
+    /// How far the engines have spooled up (`throttle_spool`): the frames of more speed asked for.
+    std::int32_t spool_level_ = 0;
     std::int32_t thruster_level_[4] = {};
     void turn_scenery();
     void keep_out_of_scenery();

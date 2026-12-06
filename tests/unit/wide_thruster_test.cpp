@@ -362,6 +362,102 @@ TEST(wide_thruster, with_the_assist_on_the_speed_a_burst_gave_fades_by_its_share
     EXPECT_EQ(k.velocity().y, 10 * k.fps());
 }
 
+TEST(wide_thruster, a_lowered_throttle_keeps_the_momentum_until_the_retro_thrusters_catch_up) {
+    auto n = numbers(false);
+    n.throttle_catch_up = 8;
+    sortie f(n);
+    f.ship().speed = 10; // 320 fine units a frame along the nose, the throttle at nothing
+    f.frame(0);
+    EXPECT_EQ(f.velocity().y, 312);
+    for (int i = 0; i < 38; ++i)
+        f.frame(0);
+    EXPECT_EQ(f.velocity().y, 8) << "39 frames in";
+    f.frame(0);
+    EXPECT_EQ(f.velocity().y, 0) << "at rest after 40, not after the 4 the thrust would take";
+    f.frame(0);
+    EXPECT_EQ(f.velocity().y, 0);
+    // Without the number, as always: the thrust of 96 a frame.
+    sortie g(numbers(false));
+    g.ship().speed = 10;
+    g.frame(0);
+    EXPECT_EQ(g.velocity().y, 224);
+    for (int i = 0; i < 3; ++i)
+        g.frame(0);
+    EXPECT_EQ(g.velocity().y, 0);
+    // The number never gives the retro thrusters more than the thrust.
+    n.throttle_catch_up = 5000;
+    sortie h(n);
+    h.ship().speed = 10;
+    h.frame(0);
+    EXPECT_EQ(h.velocity().y, 224);
+    // It holds the way down only: raising the throttle is the thrust's, and the sideways drift is
+    // still burned off by it.
+    sortie k(n);
+    n.throttle_catch_up = 8;
+    sortie m(n);
+    for (int i = 0; i < 3; ++i) {
+        k.frame(0, 0, 0, 20);
+        m.frame(0, 0, 0, 20);
+    }
+    EXPECT_EQ(k.velocity().y, m.velocity().y);
+    sortie d(n);
+    d.ship().drift = {300, 0, 0};
+    d.frame(0);
+    EXPECT_EQ(d.velocity().x, 300 - 96) << "the drift is not the throttle's to hold back";
+    // A stop (the throttle to nothing) from speed reaches rest and stays there.
+    sortie s(n);
+    s.ship().speed = 40;
+    int frames = 0;
+    while (s.velocity().y != 0 && frames < 500) {
+        s.frame(0);
+        ++frames;
+    }
+    EXPECT_EQ(frames, 40 * 32 / 8);
+    EXPECT_EQ(s.velocity().y, 0);
+}
+
+TEST(wide_thruster, a_raised_throttle_spools_the_thrust_up_over_its_frames) {
+    auto n = numbers(false);
+    n.throttle_spool = 4;
+    sortie f(n);
+    const int want[] = {24, 72, 144, 240, 336}; // a quarter, a half, three quarters, then whole
+    for (int speed : want) {
+        f.frame(0, 0, 0, 20);
+        EXPECT_EQ(f.velocity().y, speed);
+    }
+    // Once the speed is there nothing more is asked, and a new rise starts again from a quarter.
+    for (int i = 0; i < 10; ++i)
+        f.frame(0, 0, 0, 20);
+    EXPECT_EQ(f.velocity().y, 20 * f.fps());
+    const auto before = f.velocity().y;
+    f.frame(0, 0, 0, 40);
+    EXPECT_EQ(f.velocity().y, before + 24);
+    // The assist off: the thrust setting's push spools the same way.
+    sortie g(n);
+    g.w.assist_player = false;
+    const int pushed[] = {12, 36, 72, 120};
+    for (int speed : pushed) {
+        g.frame(0, 0, 0, 40);
+        EXPECT_EQ(g.velocity().y, speed);
+    }
+    // Without the number the whole thrust is there at once, and nothing is told apart.
+    sortie h(numbers(false));
+    h.frame(0, 0, 0, 20);
+    EXPECT_EQ(h.velocity().y, 96);
+    sortie a(numbers(false)), b(n);
+    for (int i = 0; i < 30; ++i) {
+        a.frame(0);
+        b.frame(0);
+    }
+    EXPECT_EQ(a.w.hash(), b.w.hash());
+    sortie c(n), d(n);
+    for (int i = 0; i < 30; ++i) {
+        c.frame(0, 0, 0, i % 9 * 4);
+        d.frame(0, 0, 0, i % 9 * 4);
+    }
+    EXPECT_EQ(c.w.hash(), d.w.hash());
+}
+
 TEST(wide_thruster, momentum_changes_nothing_while_off_and_only_what_is_in_use_is_hashed) {
     sortie a(numbers());
     auto n = numbers();

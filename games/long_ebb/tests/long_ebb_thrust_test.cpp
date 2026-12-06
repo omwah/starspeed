@@ -1,8 +1,8 @@
 // How the tug of The Long Ebb flies by thrust: with the flight assist on (as a fight starts) the
-// throttle is a speed and the engines take about the frames the speed-set flight took to reach it
-// and to stop; with the assist off the throttle is a thrust setting and the tug coasts, turned or
-// not, until it is turned against its velocity and burns. The assist key says so in the pack's
-// words. EBB_THRUST_REPORT=1 prints the numbers the pack's thrust gives.
+// throttle is a speed and the engines spool up to it over a few frames and come down from it as
+// gently as the pack's catch-up gives; with the assist off the throttle is a thrust setting and the
+// tug coasts, turned or not, until it is turned against its velocity and burns. The assist key says
+// so in the pack's words. EBB_THRUST_REPORT=1 prints the numbers the pack's thrust gives.
 #include "audio/cue_map.h"
 #include "audio/sound_driver.h"
 #include "games/common/campaign/campaign.h"
@@ -110,6 +110,25 @@ struct thrust_game {
 
 } // namespace
 
+TEST(long_ebb_thrust, the_pack_gives_the_tug_its_thrusters_their_momentum_and_a_gentle_throttle) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const auto& n = game.world().numbers();
+    EXPECT_EQ(n.thruster_sway, 12288);
+    EXPECT_EQ(n.thruster_heave, 12288);
+    EXPECT_EQ(n.thruster_surge, 12288);
+    EXPECT_EQ(n.thruster_roll, 160);
+    EXPECT_EQ(n.thruster_top, 20);
+    EXPECT_EQ(n.thruster_ramp, 6);
+    EXPECT_EQ(n.thruster_settle, 80);
+    EXPECT_EQ(n.throttle_catch_up, 32);
+    EXPECT_EQ(n.throttle_spool, 6);
+    // The catch-up is gentler than the thrust, and the roll stronger than the hold that stops it.
+    EXPECT_LT(n.throttle_catch_up, n.thrust_accel);
+    EXPECT_GT(n.thruster_roll, n.hold_torque);
+}
+
 TEST(long_ebb_thrust, the_pack_gives_the_tug_thrust_scaled_by_its_power_cells) {
     SKIP_WITHOUT_LARGE_FILES();
     thrust_game game;
@@ -125,8 +144,9 @@ TEST(long_ebb_thrust, the_pack_gives_the_tug_thrust_scaled_by_its_power_cells) {
                                                    numbers.thrust_power_ref);
 }
 
-TEST(long_ebb_thrust,
-     with_the_assist_on_the_tug_reaches_its_speed_and_stops_in_about_the_old_frames) {
+TEST(
+    long_ebb_thrust,
+    with_the_assist_on_the_tug_spools_up_to_its_speed_and_stops_gently_in_the_frames_the_pack_gives) {
     SKIP_WITHOUT_LARGE_FILES();
     thrust_game game;
     ASSERT_TRUE(game.open(2, 1));
@@ -143,7 +163,11 @@ TEST(long_ebb_thrust,
         ++up;
     }
     up = up * 6 / 7;
-    EXPECT_NEAR(up, old_frames, 3) << "frames to full speed";
+    const auto& numbers = game.world().numbers();
+    ASSERT_GT(numbers.throttle_spool, 0);
+    ASSERT_GT(numbers.throttle_catch_up, 0);
+    // (The spool-up starts the thrust at a share of it, and adds about half its frames.)
+    EXPECT_NEAR(up, old_frames + numbers.throttle_spool / 2, 3) << "frames to full speed";
     // The throttle shut at once (Shift with the down key is a stop).
     game.walk->feed(key("key:left_shift", true));
     ASSERT_TRUE(press(*game.walk, "key:_"));
@@ -155,7 +179,10 @@ TEST(long_ebb_thrust,
         ++down;
     }
     down = down * 6 / 7;
-    EXPECT_NEAR(down, old_frames, 3) << "frames to stop from full speed";
+    // The retro thrusters catch up at `throttle_catch_up` fine units of speed a frame: the tug
+    // keeps its momentum and comes to rest, without the thrust's sudden stop.
+    EXPECT_NEAR(down, top * 32 / numbers.throttle_catch_up, 3) << "frames to stop from full speed";
+    EXPECT_GT(down, 2 * old_frames);
     if (std::getenv("EBB_THRUST_REPORT"))
         std::fprintf(stderr, "THRUST top %d: up %d frames, stop %d frames (speed-set: %d)\n", top,
                      up, down, old_frames);
