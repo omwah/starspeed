@@ -134,8 +134,8 @@ TEST(wide_turret, a_target_in_reach_and_in_front_is_taken_on_the_fourth_beat_and
     }
     EXPECT_TRUE(a.think(t, 4));
     EXPECT_EQ(a.at(t).target, m);
-    // From then on it works on that target on the beats that agree, by a draw, with the beat's
-    // parity: the long run is about half of the beats.
+    // From then on it works on that target on the beats that agree, by a draw, with whether the
+    // beat is odd or even: the long run is about half of the beats.
     const int engaged = a.engagements(t, 400);
     EXPECT_GT(engaged, 120);
     EXPECT_LT(engaged, 280);

@@ -731,10 +731,10 @@ def skiff_field(M):
     centre, semi = Vector((0, -5.4, 1.1)), (BEAM + 0.25, 6.0, 3.5)
     sesh.of_field(B.ball(centre, 1.0, sesh.field_mat(1.3), scale=semi, segs=64, name="field"))
 
-    def over(x, y, lift):
-        """A place on the dome over (x, y) of the well, `lift` inside it."""
+    def over(x, y, sink):
+        """A place on the dome over (x, y) of the well, `sink` inside it."""
         k = max(0.0, 1 - (x / semi[0]) ** 2 - ((y - centre.y) / semi[1]) ** 2)
-        return Vector((x, y, centre.z + semi[2] * math.sqrt(k) - lift))
+        return Vector((x, y, centre.z + semi[2] * math.sqrt(k) - sink))
 
     for y in (-0.5, -3.3):
         half = semi[0] * math.sqrt(1 - ((y - centre.y) / semi[1]) ** 2)

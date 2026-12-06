@@ -427,7 +427,7 @@ TEST(long_ebb_extras,
         EXPECT_NEAR(after[turned][0], before[turned][0], 3) << "and not across";
     }
     EXPECT_NEAR(after[0][1] - before[0][1], after[1][1] - before[1][1], 12)
-        << "the same lift at both headings";
+        << "the same rise at both headings";
 }
 
 TEST(long_ebb_extras, a_drag_on_another_screen_is_ignored_by_the_viewer_opened_after_it) {

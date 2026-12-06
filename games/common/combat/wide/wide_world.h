@@ -447,12 +447,12 @@ public:
     /// craft (category 2 or 3, owner 1) within `top_speed * 16` units of its surface (the radii
     /// added to the reach) and in front of its line of sight (its own nose, which a spinning part
     /// turns) by a cosine above `turn_rate` (Q15: 0 is a quarter turn each way). With no target it
-    /// looks for one on every fourth beat; with one it works on it on the beats whose parity a draw
-    /// of the random generator matches, and drops it when it has left the reach. A quarter of the
-    /// times it works, a hit does `turret_damage` to the target, which is gone at its hull times
-    /// `damage_per_hull` (a ship's way: it bursts, or a missile that is the view burns first). A
-    /// ray is told of to the pilot of the missile that is flown. True when it worked on a target
-    /// this frame. Does nothing, and draws nothing, when the pack's `turret_damage` is 0.
+    /// looks for one on every fourth beat; with one it works on it on the beats, odd or even, that
+    /// a draw of the random generator matches, and drops it when it has left the reach. A quarter
+    /// of the times it works, a hit does `turret_damage` to the target, which is gone at its hull
+    /// times `damage_per_hull` (a ship's way: it bursts, or a missile that is the view burns
+    /// first). A ray is told of to the pilot of the missile that is flown. True when it worked on a
+    /// target this frame. Does nothing, and draws nothing, when the pack's `turret_damage` is 0.
     bool turret_think(int index);
     int fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life);
     void fire_cannon(int index, int side, int range, bool heavy = false);

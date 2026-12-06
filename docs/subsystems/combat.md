@@ -115,7 +115,7 @@ A turret looks for the player's missiles and cannon-class shots (an object of ki
 player). It can reach what is within `0x46 x 16` units plus both radii and in the half of space in
 front of its line of sight (the turret's own heading and pitch, which spin). It looks only on some beats
 of a slow clock (one beat about every sixteen move-ticks, every fourth beat for a new target; a target
-it already has is checked on beats of the same parity as a random draw). When it has one, a quarter of
+it already has is checked on beats, odd or even, that a random draw matches). When it has one, a quarter of
 the time it does 25 damage to it, and the target is destroyed at twice its hull: a damaging missile
 (hull 1) in one hit, a fighter (hull 25) in two. A turret destroyed in a fight, or a dying one, clears its
 light on the carrier.

@@ -528,8 +528,8 @@ def shepherd(s):
         out, side = place(0.0, 1.0, angle), np.array([-np.sin(angle), np.cos(angle), 0.0])
         lump = (0.062, 0.05, 0.07, 0.056)[n]
         top, bottom = middle + np.array([0.0, 0.0, 0.045]), middle - np.array([0.0, 0.0, lump * 0.8])
-        girdle = [middle + lump * (np.cos(t) * out + np.sin(t) * side) * w + np.array([0.0, 0.0, lift])
-                  for t, w, lift in ((0.3, 1.0, 0.01), (1.5, 0.8, -0.012), (2.7, 1.05, 0.004), (3.9, 0.85, -0.008), (5.2, 0.95, 0.012))]
+        girdle = [middle + lump * (np.cos(t) * out + np.sin(t) * side) * w + np.array([0.0, 0.0, dip])
+                  for t, w, dip in ((0.3, 1.0, 0.01), (1.5, 0.8, -0.012), (2.7, 1.05, 0.004), (3.9, 0.85, -0.008), (5.2, 0.95, 0.012))]
         for j in range(5):
             p, q = girdle[j], girdle[(j + 1) % 5]
             s.tri(p, q, top, (p + q + top) / 3 - middle, ICE if j % 2 else ICE_SHADE)

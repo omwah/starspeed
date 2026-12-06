@@ -480,7 +480,7 @@ rule, off unless the pack gives `turret_damage` above 0, and only for a body who
   pitch, which turn when it spins) by an angle whose cosine is above it. 0 is the whole half of space ahead, 32767
   almost nothing.
 - With no target it looks for one only on every fourth beat of the fight's slow clock (the beat counts about every
-  sixteen move-ticks), taking the first in the table. With one it works on it on the beats whose parity a draw of the
+  sixteen move-ticks), taking the first in the table. With one it works on it on the beats, odd or even, that a draw of the
   fight's random generator matches (about every other beat), and lets it go when it is out of reach or cone.
 - A quarter of the times it works (a draw of the generator), a hit does `turret_damage`; the target is gone at its hull
   times `damage_per_hull`. A target that is gone bursts and is removed as a ship's is (a craft the pilot is flying
