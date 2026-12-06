@@ -440,6 +440,31 @@ TEST(long_ebb_journeys,
     }
 }
 
+TEST(long_ebb_journeys, the_sesh_tent_opens_the_trade_page_and_a_player_buys_and_sells_there) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_sesh_tent");
+    ASSERT_TRUE(game.begin());
+    tour log(game);
+    ASSERT_TRUE(log.go(shepherd));
+    ASSERT_NE(game.talk_with(4), nullptr);
+    ASSERT_EQ(game.state(), "tent") << "planet-side, the Sesh meet the tug in the tent";
+    ASSERT_TRUE(game.say("Trade"));
+    auto* const page =
+        dynamic_cast<games::screens::original_trade_screen*>(game.run.session->screens().top());
+    ASSERT_NE(page, nullptr) << "Trade opens the page; the top is " << game.walk->screen_name();
+    game.run.session->screens().pop();
+    game.walk->run_ticks(2);
+    // The Sesh buy a berth chit (2) and sell a gnat (2): a chit for a gnat is a fair deal; the
+    // page is opened as the tent opens it, by the species.
+    const int chits = game.held("berth_chit"), gnats = game.held("gnat");
+    ASSERT_GE(chits, 1);
+    EXPECT_TRUE(game.deal(4, "", {"berth_chit"}, {"gnat"})) << "a sale to the Sesh";
+    EXPECT_EQ(game.held("berth_chit"), chits - 1);
+    EXPECT_EQ(game.held("gnat"), gnats + 1);
+    EXPECT_TRUE(game.deal(4, "", {"hornet"}, {"gnat", "gnat"})) << "a purchase from the Sesh";
+    EXPECT_EQ(game.held("gnat"), gnats + 3);
+}
+
 TEST(long_ebb_journeys, flying_to_and_fro_alone_runs_the_days_out_at_the_twentieth_leg) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_deadline");
