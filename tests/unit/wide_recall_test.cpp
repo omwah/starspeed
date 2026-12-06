@@ -497,3 +497,29 @@ TEST(wide_recall, a_pack_with_the_numbers_hashes_as_one_without_them_until_a_cra
         without.frame(), with.frame();
     EXPECT_NE(without.w.hash(), with.w.hash());
 }
+
+TEST(wide_recall, a_craft_recalled_to_a_ship_in_the_final_approach_flies_through_the_hull) {
+    // The ship sits at its dock mark inside the hull of a body (a station's cradle): the way to
+    // the bay, 600 units under it, is inside the hull's boxes. A craft is taken aboard there.
+    const auto run = [](int approach) {
+        auto n = recall_numbers();
+        n.scenery_bodies = 2;
+        arena a(n);
+        wide::scenery_spec spec;
+        spec.at = {};
+        spec.radius = 3000, spec.hull_unit = 1;
+        spec.model = 4;
+        spec.hull = {box_of(-3000, -3000, -3000, 6000, 6000, 6000)};
+        wide::dock_spec dock;
+        dock.at = {0, 0, 0};
+        dock.tolerance = 40, dock.approach = approach, dock.speed = 2, dock.lined = 2048;
+        dock.hold = 15;
+        spec.dock = dock;
+        EXPECT_GE(a.w.add_scenery(spec), 0);
+        const auto done = recall_run(a, 2, {0, 0, -1200}, false, false, 1500);
+        return std::pair{done.frames >= 0, a.failed};
+    };
+    const auto cradle = run(120);
+    EXPECT_TRUE(cradle.first) << "the craft arrived and was taken aboard";
+    EXPECT_EQ(cradle.second, 0);
+}

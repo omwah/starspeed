@@ -455,10 +455,13 @@ void wide_world::keep_out_of_hull(int i, int s, const shape& hull) {
     auto& o = bodies[static_cast<std::size_t>(i)];
     const auto& ark = bodies[static_cast<std::size_t>(s)];
     const auto& mine = shape_of_body(i);
-    if (i == 0)
+    // (A craft being recalled goes with the ship: while the ship is in the final approach, its way
+    // to the bay and into it is as free of the hull as the ship's own.)
+    if (i == 0 || (o.recall != 0 && !(o.owner & 0x80)))
         if (const auto& dock = extras_.at(s).dock) {
             const vec64 mark = dock_mark(ark, *dock);
-            const vec64 d{mark.x - o.at.x, mark.y - o.at.y, mark.z - o.at.z};
+            const auto& ship = bodies[0];
+            const vec64 d{mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z};
             if (length(d) < (i64{dock->approach} << fine_shift))
                 return;
         }
