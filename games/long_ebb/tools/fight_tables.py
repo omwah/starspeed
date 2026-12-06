@@ -54,7 +54,7 @@ PLAYER_SIDE = [
 
 # What the ship viewer shows besides (content/viewer.json): Harbour's ark, which is a body of scenery in a fight
 # (the set `bodies`) and not a thing of the player's side, and after her the three stations (tools/stations.py), which
-# are listed as she is: at a scale of 1,000, far under their own size (a unit of the forge's model is 125,000 units
+# are listed as she is: at a scale of 1,000, far under their own size (a unit of the forge's model is 47,000 units
 # of the fight). Her mesh comes after the others in the player's set. A
 # set's list takes a scale of at most 1,000 and a unit of her model is 17,000 units of the fight (tools/ark.py), so
 # she is listed at a seventeenth of her size, and her radius is how far she reaches from her middle at that. The

@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "741f6916a890efa9bd7c34bcf75048f220a1c0387cb0014a8e91a059e7eb5cf8"
+sha256 = "0d439d961aa4195e280efe53f0d17656c947a97583832cce914a3919671dbe3b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -141,7 +141,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "8be987858cf305364a5675da34d85c5cd8ceb55c3d2bec0388454a7879d9fb58"
+sha256 = "31bb6d810a75224ae33f5ccc23bcd7e49f35f0746e1c3cbc8509e9c7a1cc8854"
 licence = "CC0-1.0"
 
 [[file]]
@@ -185,13 +185,13 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "a85ccc0bfbc4353559170776fbdf1fec8c6d2c9a01b20837abd0e4f24a2f536f"
+sha256 = "14bb89d89c34f09f4c7ca6c56ca06f3ea73dbde631aef5b3b0056339d055fffe"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/viewer.json"
 generator = "hand-written"
-sha256 = "d8556572ffe422d312bdebf4f4ca703651f960c5e529c9ce28619aca2b9c8b9c"
+sha256 = "0d054372aa5d73725114bb56e8f4e88ebd5a97f42dcd025eed3b9106238e3e62"
 licence = "CC0-1.0"
 
 [[file]]
@@ -417,7 +417,7 @@ licence = "CC0-1.0"
 path = "ledger/models.toml"
 generator = "tools/models_ledger.py"
 command = "python3 tools/models_ledger.py"
-sha256 = "b7d5ba568a58c0483d24930a8f0bc04658b5c0971fdca0f81288acb090695224"
+sha256 = "4cf16b2d01ee99cff37d8278d969ac3e45bdcc4d86bfab0fce9c98c285a6cb9e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -552,7 +552,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "e40d755980229e9905ac9a781aac94d5a88870fe924d384e2a191a81d29c03ab"
+sha256 = "ce971f871569288816a712526a915871f3b24ce6caa3627bb298736b24b369fc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -696,7 +696,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "eb0e0d8138e496549b761b946e1a214b7f5cadc5f8477bf1aa55798e8a58e839"
+sha256 = "fcb46e79e0958288e404d812da190dee89e825d1296e2087d00ef48594ff2798"
 licence = "CC0-1.0"
 
 [[file]]
@@ -768,7 +768,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
-sha256 = "7b9ca5ed911dde1ad74652a2bd69dd190dfe0ee4b626210573d0f78e5e398f74"
+sha256 = "899360831d2b7151ae1dd0cddaa582cdc4813ee2abaa6789bf5eda1ab643509f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1672,7 +1672,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "92b5eb9535425ecc3106e92053f68fc1b6175d3773d39f2d9caf66ecda71cb3d"
+sha256 = "f164c0e9f05bf5470a0643c4294a83ecfcfcaab82558078b47e651708661c1ab"
 licence = "MIT"
 
 [[file]]
@@ -1966,7 +1966,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_models.py"
 generator = "hand-written"
-sha256 = "d73dcbc5a56d6901f8ee5d7a8b2db3f2b5a333a441a94346e0fa733b1fcc63e1"
+sha256 = "665f5fbc078f6e6668ae37bd1c285581f4fe04cf405b124dd9c1ea707de1a549"
 licence = "MIT"
 
 [[file]]
@@ -2056,7 +2056,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fight_tables.py"
 generator = "hand-written"
-sha256 = "b992e55f7ca920c944681109ebc33d0a58349551b394ec759e957fb4ddbbb72e"
+sha256 = "78360f5886b9f1e8d640bb3caee5e4a38155953fecc44fb11e907424d5653f9e"
 licence = "MIT"
 
 [[file]]
@@ -2214,7 +2214,7 @@ licence = "MIT"
 path = "tools/scenery_next.json"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
-sha256 = "0b0cfea575550b1e35692db81c977d5c32059c7059fd3b452168c4f8d6001fb6"
+sha256 = "5e240d14f65273e64b3e5fa010ec0c3f3ee23ba2d3291b81223e1f470ace8240"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2264,13 +2264,13 @@ licence = "MIT"
 [[file]]
 path = "tools/stations.md"
 generator = "hand-written"
-sha256 = "f8c683e2838d78518e8619ed333dd952308713185856e7bb03dbdb259667851d"
+sha256 = "d031e16b3c1c756a8381977a5f8c7f7116e528c5b9cc41f07fff6855a39608f3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/stations.py"
 generator = "hand-written"
-sha256 = "3495aba64384a4357f856524fe94fdef3998404ddbeef16126003539cf6e2198"
+sha256 = "16023028d50ab07e30e3e616681c10c69a60de76ebcfdf5e069d9d8516f6f8d6"
 licence = "MIT"
 
 [[file]]

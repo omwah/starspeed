@@ -3081,20 +3081,20 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
         std::array<int, 3> chord_end, open;
     };
     for (const auto& s :
-         {station{"lectern", "lectern_station", 180000, 61, {-3109, 469, 204}, {-2264, 469, 607}},
-          station{"anvil", "anvil_station", 240000, 55, {-3907, -273, 979}, {-2743, -273, 1136}},
+         {station{"lectern", "lectern_station", 64320, 61, {-1111, 168, 73}, {-809, 168, 217}},
+          station{"anvil", "anvil_station", 90240, 55, {-1469, -103, 368}, {-1031, -103, 427}},
           station{
-              "shepherd", "shepherd_station", 109560, 63, {-3169, 525, 208}, {-2536, 525, 679}}}) {
+              "shepherd", "shepherd_station", 45650, 63, {-1320, 219, 87}, {-1057, 219, 283}}}) {
         ASSERT_TRUE(record.contains(s.system)) << s.system;
         const auto& body = record.at(s.system);
         EXPECT_EQ(body.at("model"), s.model);
         EXPECT_TRUE(
             std::ranges::any_of(set, [&](const json& m) { return m.at("name") == s.model; }))
             << s.model << " is a mesh of the set of bodies";
-        // Larger than the ark (31,050 units long): from 100,000 to 400,000 units at its longest.
+        // Larger than the ark (31,050 units long): from 40,000 to 400,000 units at its longest.
         const auto size = body.at("size").get<std::array<int, 3>>();
         EXPECT_EQ(std::ranges::max(size), s.longest) << s.system;
-        EXPECT_GE(std::ranges::max(size), 100000) << s.system;
+        EXPECT_GE(std::ranges::max(size), 40000) << s.system;
         EXPECT_LE(std::ranges::max(size), 400000) << s.system;
         EXPECT_LE(std::ranges::max(size), 2 * body.at("body_radius").get<int>()) << s.system;
         // Its boxes are whole numbers of sixteen units, and read as any model's boxes do.
@@ -4003,9 +4003,9 @@ struct station_look {
 };
 
 const station_look stations[] = {
-    {"lectern", "lectern_station", 93750, 280000, -31.4, 3.0, 306400000},
-    {"anvil", "anvil_station", 125000, 260000, 22.8, 0.2, 264200000},
-    {"shepherd", "shepherd_station", 60000, 240000, 29.4, -1.8, 225100000},
+    {"lectern", "lectern_station", 33500, 100000, -31.4, 3.0, 39080000},
+    {"anvil", "anvil_station", 47000, 100000, 22.8, 0.2, 39080000},
+    {"shepherd", "shepherd_station", 25000, 100000, 29.4, -1.8, 39080000},
 };
 
 /// The station among a fight's bodies of scenery (the one of its radius), or null.
@@ -4168,8 +4168,8 @@ TEST(long_ebb_cockpit,
         const auto hull = hull_of_the_place(place);
         EXPECT_LT(hull.bound, std::int64_t{s.radius} * 12 / 10 * 256);
         EXPECT_GT(static_cast<std::int64_t>(units_away(station->at) * 256),
-                  hull.bound + 100000 * 256)
-            << "(at least a hundred thousand units of room)";
+                  hull.bound + 40000 * 256)
+            << "(at least forty thousand units of room)";
         game.run.session->screens().pop();
     }
     // Harbour keeps the ark and has no station; the others of the pack have nothing of the kind.
@@ -4202,12 +4202,11 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
     ASSERT_TRUE(tug_boxes.has_value());
     const auto tug = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
     for (const auto& p :
-         {probe_places{
-              "lectern", {-3109 * 16, 469 * 16, 204 * 16}, {-2264 * 16, 469 * 16, 607 * 16}},
+         {probe_places{"lectern", {-1111 * 16, 168 * 16, 73 * 16}, {-809 * 16, 168 * 16, 217 * 16}},
           probe_places{
-              "anvil", {-3907 * 16, -273 * 16, 979 * 16}, {-2743 * 16, -273 * 16, 1136 * 16}},
+              "anvil", {-1469 * 16, -103 * 16, 368 * 16}, {-1031 * 16, -103 * 16, 427 * 16}},
           probe_places{
-              "shepherd", {-3169 * 16, 525 * 16, 208 * 16}, {-2536 * 16, 525 * 16, 679 * 16}}}) {
+              "shepherd", {-1320 * 16, 219 * 16, 87 * 16}, {-1057 * 16, 219 * 16, 283 * 16}}}) {
         SCOPED_TRACE(p.system);
         const auto place = second_body_of(p.system);
         const auto hull = hull_of_the_place(place);

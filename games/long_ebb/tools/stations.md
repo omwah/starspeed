@@ -13,17 +13,20 @@ is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `seco
 | People | Vellid | Orrow | Sesh |
 | What | the great lantern, an archive | the forge | the riding station, on the comet |
 | Model | `models/lectern_station.glb` | `models/anvil_station.glb` | `models/shepherd_station.glb` |
-| `body_radius` (the model's unit) | 93,750 | 125,000 | 60,000 |
-| Size across, high, along the spine | 110,625 x 110,625 x 180,000 | 134,844 x 141,264 x 240,000 | 109,522 x 107,520 x 109,560 |
-| Longest, in tug lengths (1,040) and at 24 units a metre | 173; 7.5 km | 231; 10 km | 105; 4.6 km |
+| `body_radius` (the model's unit) | 33,500 | 47,000 | 25,000 |
+| Size across, high, along the spine | 40,456 x 39,530 x 64,320 | 50,701 x 53,115 x 90,240 | 45,634 x 44,800 x 45,650 |
+| Longest, in tug lengths (1,040) and at 24 units a metre | 62; 2.7 km | 87; 3.8 km | 44; 1.9 km |
 | Triangles, colours | 1,750, 13 | 1,564, 12 | 740, 18 |
 | Hit boxes | 61 | 55 | 63 |
 | Share of its surface in a box | 0.993 | 0.987 | 0.941 |
 | Lamps | 30 | 44 | 26 |
-| Dock mark (x, y, z) | 33,958, -17,336, -28 | 40,518, 87,496, -28 | 10,822, -600, -28 |
+| Dock mark (x, y, z) | 14,070, -6,200, -28 | 17,110, 32,904, -28 | 6,262, -248, -28 |
 
-The ark is 31,050 units long (thirty tugs), so the stations are 3.5 to 7.7 times her length. The sizes are this
-script's choice within what was asked (larger than the ark, a few to ten kilometres): the forge is the largest,
+The ark is 31,050 units long (thirty tugs), so the stations are 1.5 to 3 times her length. They were 3.5 to 7.7 times
+until 2026-12-06, when the owner asked for them about 100,000 units from where the tug arrives (they were 240,000
+to 280,000 off): each is the earlier station made smaller by the same ratio as its distance, so that it looks as large
+in the window as it did (the tug bay, the boom and the arms keep their size, which is the tug's). The sizes are this
+script's choice within what was asked (larger than the ark): the forge is the largest,
 since the Orrow's is the heavy industry of the three; the great lantern is tall and slight; the Sesh's station is
 the smallest and the lightest, "light and quick", and is mostly hoop and line.
 
@@ -115,7 +118,7 @@ console says on docking there ("Docked at the great lantern."); a dock without i
 ### Why `hull_unit`
 
 A hit box's numbers are held in 16 bits (`from` -32,768 to 32,767, `size` to 32,767), and the ark, 31,050 long,
-just fits. A station is up to 240,000 units long, so its boxes are written in units of sixteen: the largest number
+just fits. A station was up to 240,000 units long (90,240 now), so its boxes are written in units of sixteen: the largest number
 is then 12,344 and the list reads through the game's own reader of boxes as it stands. The game's `hull_unit` (an
 optional key of a second body, 1 to 64, 1 if left out: the ark's boxes are as they were) multiplies each box's
 corner and size when the shape is made (`shape_parts::unit` in `combat/wide/contact.h`, `scenery_spec::hull_unit`);
@@ -157,28 +160,30 @@ line, between the arms. The way in is clear of every box for 24,000 units out fr
 Chosen with pictures of the arrival (`EBB_COCKPIT_SHOTS` and the cockpit tests): the whole station inside the
 cockpit's window (which is 45 degrees to each side of the tug's heading and 22 above and below it, the way the
 bodies are drawn), clear of the system's world and sun, with its right side, where the boom and the bay are,
-turned toward the tug in part. A station is 3.5 to 7.7 times the ark's length, so it can only be whole in the window
-from far off; 250,000 units or so is the nearest a station fits whole. The tug's top speed is 9 units a frame and
-17.5 frames a second (157 units a second), so a flight to the middle is 26 to 30 minutes; the hull's near corner
-is 180,000 to 220,000 units off.
+turned toward the tug in part. A station's size is its distance times about 0.64 to 0.92 of the ark's ratio (the ark is
+31,050 long at 38,021 off), so each stays whole in the window; the three are 100,000 units off. The tug's top speed is 9
+units a frame and 17.5 frames a second (157 units a second), so a flight to the middle is about 11 minutes (it was 26
+to 30); the hull's near corner is 55,000 to 80,000 units off.
 
 | | Lectern | Anvil | Shepherd |
 |---|---|---|---|
-| Middle from where the tug arrives | 280,000 units | 260,000 | 240,000 |
+| Middle from where the tug arrives | 100,000 units | 100,000 | 100,000 |
 | Direction | 31.4 degrees left, 3.0 up | 22.8 right, 0.2 up | 29.4 right, 1.8 down |
-| `place` | -416238, 43585, -322083 | 345090, 12858, -338777 | 184040, -58779, -389402 |
+| `place` | -148657, 15566, -82887 | 132727, 4945, -99530 | 76683, -24491, -133084 |
 | `axis`, `turned` | -480 -572 665, 16657 | -80 436 -896, 14473 | -39 963 267, 3987 |
 | Light | the system's own (the world's) | | |
 
 `place` is worked out from the distance and direction by `second_body_at`'s rule backwards (the game halves it,
-`world_distance` over `resting`). `axis` is where the model's +y (the station's up) points as a level ship that faces
+`world_distance` over `resting`); the direction from the tug is the one the stations had before they were brought in
+(from 240,000 to 280,000 units off), so the yaw and pitch above are as they were. `axis` is where the model's +y (the station's up) points as a level ship that faces
 the world sees it, and `turned` turns the station about it (its spine faces the tug at 0).
 
 ### The mass
 
 `body_mass` gives the tug at its arrival the pull the ark gives it there, 0.0020 fine units a frame a frame: the
 ark's 5,650,000 times the square of how much farther the station's middle is from the arrival than hers (38,021).
-Lectern 306,400,000, Anvil 264,200,000, Shepherd 225,100,000. At each station's tug bay (a third of the radius from
+The same 39,080,000 for all three (the mass is as the square of the distance, and the three are the same distance
+off; it was 306,400,000, 264,200,000 and 225,100,000 at 280,000, 260,000 and 240,000). At each station's tug bay (a third of the radius from
 the middle) the pull is under what the ark pulls with at her hull (0.010), so a docked tug stays docked
 (a test holds both).
 

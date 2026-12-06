@@ -44,7 +44,7 @@ The main menu has an Extras page (`menus.json`) with a ship viewer and practice 
 turns each of the game's ten ship models, the ark and the three stations in turn (fourteen in all), the tug, the ark
 *Patient Hand*, the great lantern of Lectern, the forge of Anvil, the riding station of Shepherd, the Hornet, the Gnat, the
 Maul, the hail buoy, the heavy bolt, the Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name
-and a line about it (the ark is thirty tugs long and the stations 105 to 231; the viewer brings every model as near as it is large). Holding the left
+and a line about it (the ark is thirty tugs long and the stations 44 to 87; the viewer brings every model as near as it is large). Holding the left
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it so that the end nearest you lifts, from any heading); the
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers

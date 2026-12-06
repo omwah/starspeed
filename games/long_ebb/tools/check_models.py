@@ -76,8 +76,9 @@ def the_stations():
         boxes = stations.hull(made)
         bad = []
         longest = max(stations.size(made))
-        # (larger than the ark, which is 31,050 units long: from 100,000 to 400,000 units)
-        if not 100000 <= longest <= 400000:
+        # (larger than the ark, which is 31,050 units long, and not so large that the tug, 100,000 units off
+        # at its arrival, is near it: from 40,000 to 400,000 units)
+        if not 40000 <= longest <= 400000:
             bad.append("is %d units at its longest" % longest)
         if len(boxes) > 64:
             bad.append("%d boxes" % len(boxes))

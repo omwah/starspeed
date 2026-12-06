@@ -43,9 +43,9 @@ import ark as A
 # arrives than hers (38,021), which gives the tug at its arrival the pull she gives, 0.0020 fine units a frame
 # a frame (tools/stations.md).
 BODIES = {
-    "lectern": {"model": "lectern_station", "body_radius": 93750, "body_mass": 306400000},
-    "anvil": {"model": "anvil_station", "body_radius": 125000, "body_mass": 264200000},
-    "shepherd": {"model": "shepherd_station", "body_radius": 60000, "body_mass": 225100000},
+    "lectern": {"model": "lectern_station", "body_radius": 33500, "body_mass": 39080000},
+    "anvil": {"model": "anvil_station", "body_radius": 47000, "body_mass": 39080000},
+    "shepherd": {"model": "shepherd_station", "body_radius": 25000, "body_mass": 39080000},
 }
 # Where each station lies and how it is turned, as a place's second body has them (tools/bodies_pair.md): `place`
 # is [right, above, towards] from the world's middle in the units of the discs' distances (the game halves it),
@@ -53,16 +53,16 @@ BODIES = {
 # how far it is turned about that axis (65536 to a turn: its spine, which faces the ship at 0, goes to the ship's
 # right), `docked` what the console says on docking. Chosen with pictures of the arrival (tools/stations.md).
 PLACING = {
-    "lectern": {"place": [-416238, 43585, -322083], "axis": [-480, -572, 665], "turned": 16657,
+    "lectern": {"place": [-148657, 15566, -82887], "axis": [-480, -572, 665], "turned": 16657,
                 "docked": "Docked at the great lantern."},
-    "anvil": {"place": [345090, 12858, -338777], "axis": [-80, 436, -896], "turned": 14473,
+    "anvil": {"place": [132727, 4945, -99530], "axis": [-80, 436, -896], "turned": 14473,
               "docked": "Docked at the forge."},
-    "shepherd": {"place": [184040, -58779, -389402], "axis": [-39, 963, 267], "turned": 3987,
+    "shepherd": {"place": [76683, -24491, -133084], "axis": [-39, 963, 267], "turned": 3987,
                  "docked": "Docked at the riding station."},
 }
 NAMES = tuple(BODIES)
 # A hit box's numbers are whole numbers of this many units of the fight: the game's boxes hold numbers to 32,767
-# and a station is up to 240,000 units long.
+# and a station was up to 240,000 units long (90,240 now).
 HULL_UNIT = 16
 # The tug bay of a station's cradle, in the fight's units: how deep it goes in from the cradle's outer face, how
 # wide it is along the spine, how high, and how thick the cradle is under it, over it, behind it and at each end.
