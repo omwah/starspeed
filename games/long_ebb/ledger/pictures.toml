@@ -471,7 +471,7 @@ path = "pictures/craft_hornet_frame.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "04e24343e14186fb24a194c25444225541ac789f6815de85d99495c78a7cf41a"
+sha256 = "4d841c0edb01741c1f3514512e13c4059e5ce189aee915c7c0df0faeb6ef1586"
 licence = "CC0-1.0"
 
 [[file]]
@@ -479,7 +479,7 @@ path = "pictures/craft_maul.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "0f43afe5192155384d5bc92bac2eac16ab039b3f1174b85ab06668a861fd305f"
+sha256 = "21dd9f1bfe426cce8a064f238a97656fe846908d181add2c7f40422a49b89d6f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -487,7 +487,7 @@ path = "pictures/craft_maul_frame.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "95336e9d2298e02a414f36386299d326b50818abdd8a3fb098a514cd3a26354e"
+sha256 = "b20a0096da29191613ca03202b81e061647901de1e8f88f607b945d04fc0e49b"
 licence = "CC0-1.0"
 
 [[file]]
