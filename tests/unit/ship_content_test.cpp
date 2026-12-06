@@ -680,6 +680,22 @@ TEST(viewer_list, gives_each_place_its_ships_with_their_words) {
     EXPECT_EQ(read->species[2][0].model, 3);
 }
 
+TEST(viewer_list, loop_is_off_unless_the_list_asks_for_it) {
+    const auto plain = supply::read_viewer_json(R"({"ships": []})", "content/viewer.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->loop);
+    const auto looped = supply::read_viewer_json(R"({"loop": true})", "content/viewer.json");
+    ASSERT_TRUE(looped) << looped.error().message;
+    EXPECT_TRUE(looped->loop);
+    const auto off = supply::read_viewer_json(R"({"loop": false})", "content/viewer.json");
+    ASSERT_TRUE(off);
+    EXPECT_FALSE(off->loop);
+    const auto bad = supply::read_viewer_json(R"({"loop": 1})", "content/viewer.json");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("'loop' must be true or false"), std::string::npos)
+        << bad.error().message;
+}
+
 TEST(viewer_list, a_bad_list_stops_naming_the_file_and_the_place) {
     const auto ship = [](const std::string& body) { return R"({"ships": [[{)" + body + "}]]}"; };
     const std::string good = R"("model": 1, "name": "A", "about": "B")";

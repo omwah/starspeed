@@ -45,6 +45,7 @@ public:
     std::vector<std::vector<screens::ship_view_screen::shot>> viewer_species;
     std::uint16_t viewer_pitch = 0;
     core::layout_space viewer_space{};
+    bool viewer_loop = false;
 
 private:
     combat::ship_holder player_ship_; ///< the ship as the last fight left it

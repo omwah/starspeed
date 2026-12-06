@@ -131,7 +131,7 @@ TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_n
     std::vector<std::string> names;
     std::set<std::string> lines;
     int tug_lit = 0, ark_lit = 0;
-    for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
+    for (int shown = 0; shown < 11 && game.walk->screen_name() == "ship_view"; ++shown) {
         const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
             game.run.session->screens().top());
         ASSERT_NE(viewer, nullptr);
@@ -168,7 +168,16 @@ TEST(long_ebb_extras, the_viewer_shows_the_ten_ships_and_the_ark_each_with_its_n
     EXPECT_GT(tug_lit, 5000);
     EXPECT_GT(ark_lit, tug_lit / 4);
     EXPECT_LT(ark_lit, tug_lit * 4);
-    EXPECT_EQ(game.walk->screen_name(), "extras") << "after the last, back where it was opened";
+    EXPECT_EQ(game.walk->screen_name(), "ship_view") << "after the last, the first again";
+    const auto* const again =
+        dynamic_cast<const games::screens::ship_view_screen*>(game.run.session->screens().top());
+    ASSERT_NE(again, nullptr);
+    EXPECT_EQ(again->showing().name, "The Marrow, salvage tug");
+    EXPECT_EQ(again->zoom(), 16) << "square again";
+    ASSERT_TRUE(game.walk->run_ticks(240));
+    EXPECT_EQ(game.walk->screen_name(), "ship_view") << "it does not end by itself";
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape leaves, back where it was opened";
 }
 
 /// A fingerprint of a picture (FNV-1a over its pixels).

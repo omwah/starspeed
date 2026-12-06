@@ -1321,8 +1321,12 @@ screen_action ship_view_screen::update(screen_context& ctx) {
             return leave();
         if (++shot_ >= parade_.species_list[species_].size()) {
             ++species_;
-            if (!muster())
-                return leave();
+            if (!muster()) {
+                // (Round again to the first of all, if the list is asked to go round.)
+                species_ = 0;
+                if (!parade_.loop || !muster())
+                    return leave();
+            }
         }
         frame();
         return screen_action::none();

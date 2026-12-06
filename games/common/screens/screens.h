@@ -456,10 +456,11 @@ struct ship_palette {
     void restore(render::renderer& r);
 };
 
-/// The ships on show: the title menu's viewer. Species after species (the player's people first), each ship of a species in
-/// turn comes closer out of the distance, turning, with the stars streaming past; a key or a button brings the next,
-/// Escape leaves, and after the last it ends by itself. With the second fire button of a stick held as it opens, every
-/// species the table has is shown and not only the first seven.
+/// The ships on show: the title menu's viewer. Species after species (the player's people first),
+/// each ship of a species in turn comes closer out of the distance, turning, with the stars
+/// streaming past; a key or a button brings the next, Escape leaves, and after the last it ends by
+/// itself (or, with `loop`, goes back to the first). With the second fire button of a stick held as
+/// it opens, every species the table has is shown and not only the first seven.
 class ship_view_screen final : public screen {
 public:
     std::string_view name() const override { return "ship_view"; }
@@ -505,6 +506,9 @@ public:
         /// another has the picture above the ship's name and line, in that space.
         core::layout_space space{};
         bool closing_sound = true;            ///< whether a sound ends it
+        /// Whether the first ship comes again after the last, so that only Escape leaves (a pack's
+        /// viewer asks for it with `loop`); the original's ends by itself.
+        bool loop = false;
         /// The ships of the species at this place of `species`; nothing if its files are not there.
         std::function<std::optional<fleet>(std::size_t species)> load;
     };

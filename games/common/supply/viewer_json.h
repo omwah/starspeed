@@ -32,9 +32,10 @@ constexpr std::size_t viewer_longest_about = 200;
 /// far the eye looks down on the ships. `space` (two whole numbers from 16 to 4096, across and
 /// down) and `shape` ("tall" or "square" pixels) lay the page out in a space of its own, with each
 /// ship's name and line under its picture; left out, the page is the original's, the picture alone.
-/// Every key may be left out. A key not named, a value of the
-/// wrong kind or out of range, or more places, ships or letters than the bounds above are
-/// refused, naming `where` and the place.
+/// `loop` (true or false, false left out) has the first ship come again after the last, so that
+/// only Escape leaves the viewer. Every key may be left out. A key not named, a value of the wrong
+/// kind or out of range, or more places, ships or letters than the bounds above are refused, naming
+/// `where` and the place.
 core::result<viewer_list> read_viewer_json(std::string_view text, const std::string& where);
 
 } // namespace starspeed::games::supply

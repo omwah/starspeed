@@ -14,6 +14,7 @@
       "type": "array", "minItems": 2, "maxItems": 2,
       "items": {"type": "integer", "minimum": 16, "maximum": 4096}
     },
+    "loop": {"description": "Whether the first ship comes again after the last, so that only Escape leaves (default false).", "type": "boolean"},
     "shape": {"description": "The shape of a pixel of the space (default tall).", "enum": ["tall", "square"]},
     "ships": {
       "type": "array",

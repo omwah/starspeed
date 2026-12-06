@@ -1011,6 +1011,7 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     p.species_list = ship_part().viewer_species;
     p.pitch = ship_part().viewer_pitch;
     p.space = ship_part().viewer_space;
+    p.loop = ship_part().viewer_loop;
     p.closing_sound = !data().front.silent_viewer_end;
     for (const auto& s : data().species_list) { // (a species' place is the one before its number)
         if (s.number < player_species)

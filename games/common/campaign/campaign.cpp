@@ -466,6 +466,7 @@ void campaign::load_ship_assets() {
     ship_part().viewer_species = tables.viewer.species;
     ship_part().viewer_pitch = tables.viewer.pitch;
     ship_part().viewer_space = tables.viewer.space;
+    ship_part().viewer_loop = tables.viewer.loop;
     if (cockpit.stars)
         fights_part().star_tables = *cockpit.stars;
     fights_part().lights = cockpit.lights;

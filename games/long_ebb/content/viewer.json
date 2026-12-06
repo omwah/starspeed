@@ -2,6 +2,7 @@
   "space": [960, 540],
   "shape": "square",
   "pitch": 2400,
+  "loop": true,
   "ships": [
     [
       {"model": 1, "name": "The Marrow, salvage tug",

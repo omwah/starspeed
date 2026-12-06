@@ -113,6 +113,7 @@ so for every viewer and needs no key. Without this file the viewer is withheld. 
 |---|---|
 | `pitch` | how far the eye looks down on the ships, a whole turn being 65536 (default 0) |
 | `space`, `shape` | the space the page is laid out in, as a menu page's is (`[960, 540]`, `"square"`), with each ship's name and line under its picture; left out, the page is the original's, the picture alone, and the names are not shown |
+| `loop` | `true`: after the last ship the first comes again, and only Escape leaves the viewer; `false` (the default): the viewer ends by itself after the last, as the original's does |
 | `ships` | a list for each place: the first the player's own craft (models of the `ships` set), then one for each species from the second in the order of their numbers (models of the species' own `fleet.<name>` set; an empty list for one with nothing to show). At most 64 places of 64 ships |
 | a ship's `model` | its number in its set, 0 to 127 |
 | `name`, `about` | what it is called (at most 40 letters) and a line about it (at most 200), plain printable letters; the line is wrapped under the name |
