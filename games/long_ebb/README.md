@@ -104,8 +104,8 @@ cockpit by the system the tug is at (a fleet that was near, and had not turned o
 resumes), on the chart, or, from a system's page, on that page again.
 
 **Flying the craft.** The fighter (`H`) and the kamikaze craft (`M`) are flown from cockpits of their own, not the tug's
-(`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, drawn in code until
-they are painted, see `tools/pictures.md`). The **fighter** is flown from a canopy (struts and rails round the view) over
+(`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, painted in code by
+`tools/craft_art.py`, see `tools/pictures.md`). The **fighter** is flown from a canopy (struts and rails round the view) over
 a console with a bigger radar than the tug's (240 x 180 against 200 x 120) and three large instruments: the blasters'
 charge, the speed and the hull's integrity. It has **all the maneuvering thrusters** the tug has, on the same keys (`W` `S`
 heave, `A` `D` sway, `R` `F` surge, `Q` `E` roll), with the same ease-in and fade (`thruster_ramp`, `thruster_settle`) but

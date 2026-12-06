@@ -107,17 +107,24 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 The fighter (the hornet, kind 2 of `rules/fight_shape.json`'s `launch_types`) and the kamikaze craft (the maul, kind 0) each
 have a cockpit of their own, named by `crafts` of `layouts/cockpit.json` (written by `layouts.py` from `places.CRAFTS`;
 the engine's side is in `docs/modding/experimental/layouts-cockpit.md`, "What a craft is flown from"). The gnat and the
-turret keep the plain `hornet_panel`. Each has two pictures of 960 x 540, both **drawn in code** by `craft_art.py` from
-polygons and the palette alone (no Blender, no chance) as stand-ins until they are painted:
+turret keep the plain `hornet_panel`. Each has two pictures of 960 x 540, both **painted in code** by `craft_art.py` (no
+Blender, no chance: two runs give the same bytes on one machine). A picture is built as a relief, shapes raised and sunk
+on a field of heights, each with its metal or its paint; the field is lit from the upper left like the tug's cockpit,
+paint chips to the metal under it where a surface turns, grime gathers in the hollows, rust runs from the bolts, lamps
+add their glow, and the whole is put on the palette as the tug's cockpit is (a dither of 0.03), in the ramps each craft
+names (`HORNET_RAMPS`, `MAUL_RAMPS`: steady ones, and `go` only round a green lamp). The two are told apart from the tug
+(grey steel and orange paint) and from each other by their stuff: the fighter is **blue paint over bright metal** with a
+yellow line and cyan light, the kamikaze craft **bare iron**, welded, bolted and rusting, with red lamps and warning
+stripes.
 
 | Craft | Panel (below the view) | Frame (over the view, rows 0 to 329) |
 |---|---|---|
-| fighter | `craft_hornet.png`: a dash under the glass with a **bigger radar** than the tug's (240 x 180 at 360, 352; the tug's is 200 x 120), the three instruments' well at the left (the charge, the speed and the hull, 56 x 140 pieces), a plate of vents, switches and lamps at the right | `craft_hornet_frame.png`: a **fighter's canopy**: an arched top rail, two slanted struts, side rails, a short spine and a glare shield, steel, riveted; the rest is clear |
-| kamikaze craft | `craft_maul.png`: an **armoured console**: heavy plates, one well with the hull's integrity (left) and the speed (right), warning stripes; nothing else | `craft_maul_frame.png`: an **armoured shell**: plates all over the view but a narrow slit with slanted ends (y 120 to 210, x 130 to 830), a bevelled lip, warning stripes, bolts |
+| fighter | `craft_hornet.png`: a padded coaming; in the middle a hood over a **bigger radar** than the tug's (240 x 180 at 360, 352; the tug's is 200 x 120) with the name's strip above it and a lit cyan line round its field; at the left a blue plate with the three instruments' well in a bright ring (the charge, the speed and the hull, 56 x 140 pieces), a scale at its left and a lamp and a tag under each column; at the right a blue plate with a vent, a red guarded switch on a striped plate, six toggles between two rails with a lamp under each, two knobs, five keys (one lit) and a maker's plate; looms in the gaps | `craft_hornet_frame.png`: a **fighter's canopy**: an arched bow, side rails and two slanted tube struts in worn blue paint, riveted, a bright strip and a dark seal round the glass, a short spine with an amber lamp and a mirror, a striped release handle on each rail, and along the bottom a padded, stitched glare shield with the sight's box (a lit cyan lens, a green lamp and a dark red one); the rest is clear |
+| kamikaze craft | `craft_maul.png`: an **armoured console**: a heavy lip, a welded block with six big bolts round one deep well with the hull's integrity (left) and the speed (right), a lamp between two yellow marks under each; at the left a plate striped round its edge with a grab bar in a hollow, at the right one with the arming lever (a red handle) in its slot, three marks and its pin on a wire; rivets and rust; nothing else | `craft_maul_frame.png`: an **armoured shell**: iron all over the view but a narrow slit with slanted ends (y 120 to 210, x 130 to 830): a plate welded on between two bolted ribs, on it a heavy block cut back to the slit so that the light from outside lies on its lower face, six big bolts, warning stripes above and below, a red lamp at each upper corner, a grab bar under it, rivets, scratches and rust |
 
-**Where Fable repaints**: replace these four files with painted pictures of the same names and size (indexed, the game's
-palette; colour 0 clear in the frames), and nothing else has to change. A painted frame must leave the view clear
-where the pilot sees out (the sight is at 480, 165) and be clear below row 329; a painted panel must keep what the
+**What a repaint must keep**: the four files keep their names and size (indexed, the game's palette, steady entries
+only; colour 0 clear in the frames), and nothing else has to change. A frame must leave the view clear
+where the pilot sees out (the sight is at 480, 165) and be clear below row 329; a panel must keep what the
 game draws in clear of art that matters: the radar's field (the fighter's rectangle above), the room of the instruments
 (`gauges` in `places.CRAFTS`), and the name's strip (the fighter's), which the game clears each frame; the pieces of the
 instruments are cut from inside those cleared places (`cuts`, so that nothing shows them) and must be painted there

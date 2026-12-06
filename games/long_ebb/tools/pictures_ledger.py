@@ -72,7 +72,7 @@ def entries():
     # the fighter's and the kamikaze craft's cockpits (panel and frame each): drawn, not rendered, so no seed
     for n in ("craft_hornet", "craft_hornet_frame", "craft_maul", "craft_maul_frame"):
         out.append(("pictures/%s.png" % n, "tools/craft_art.py", "python3 tools/craft_art.py .",
-                    ["tools/places.py", "tools/quantise.py", "tools/palette.json"], None))
+                    ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"], None))
     # the Ebb over the star chart: drawn, not rendered, so no seed
     out.append(("pictures/chart_tide.png", "tools/tide_art.py", "python3 tools/tide_art.py .",
                 ["tools/places.py", "tools/quantise.py", "tools/palette.json"], None))
