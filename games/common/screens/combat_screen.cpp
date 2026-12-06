@@ -449,16 +449,25 @@ void combat_screen::recharge_weapons(int ticks) {
 }
 
 // The bodies of the system the fight is in, put in the fight's space (the pack's scenery_bodies
-// must allow them all; else none is placed and the discs are drawn). Not while the spindrive runs.
+// must allow them all; else none is placed and the discs are drawn), and the world and sun of its
+// sky in the fight's sky (sky_bodies the same). Not while the spindrive runs.
 void combat_screen::place_scenery_bodies() {
     const auto& set = assets_.scenery_bodies;
+    const auto& sky = assets_.scenery_sky;
     auto* const fight = sim_->wide();
     // (What is in the space is the pack's to say, not the renderer's: a game that draws no meshes
     // has the same bodies in the same places, and shows them as discs.)
-    if (!fight || set.items.empty() || assets_.drive_frames > 0 ||
-        assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()))
+    if (!fight || (set.items.empty() && sky.items.empty()) || assets_.drive_frames > 0 ||
+        assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()) ||
+        assets_.world_numbers.sky_bodies < static_cast<int>(sky.items.size()))
         return;
     auto& world = fight->world_ref();
+    const auto turn_of = [](int seconds) {
+        return seconds > 0 ? static_cast<combat::wide::angle>(
+                                 (std::int64_t{1} << 32) /
+                                 (std::int64_t{seconds} * std::max<int>(1, timing.rate)))
+                           : combat::wide::angle{0};
+    };
     for (const auto& item : set.items) {
         combat::wide::scenery_spec spec;
         spec.at = {item.at[0], item.at[1], item.at[2]};
@@ -466,20 +475,32 @@ void combat_screen::place_scenery_bodies() {
         spec.model = static_cast<std::uint16_t>(item.mesh);
         for (std::size_t i = 0; i < 9; ++i)
             spec.facing[i] = item.facing[i];
-        if (item.turn_seconds > 0)
-            spec.turn = static_cast<combat::wide::angle>(
-                (std::int64_t{1} << 32) /
-                (std::int64_t{item.turn_seconds} * std::max<int>(1, timing.rate)));
+        spec.turn = turn_of(item.turn_seconds);
         spec.solid = item.solid;
         spec.mass = item.mass;
         scenery_index_.push_back(world.add_scenery(spec));
     }
-    bodies_in_space_ = std::ranges::none_of(scenery_index_, [](int n) { return n < 0; });
+    for (const auto& item : sky.items) {
+        combat::wide::sky_spec spec;
+        spec.at = item.at;
+        spec.radius = item.radius;
+        spec.mass = item.mass;
+        spec.mass_shift = item.mass_shift;
+        spec.model = static_cast<std::uint16_t>(item.mesh);
+        for (std::size_t i = 0; i < 9; ++i)
+            spec.facing[i] = item.facing[i];
+        spec.turn = turn_of(item.turn_seconds);
+        sky_index_.push_back(world.add_sky(spec));
+    }
+    bodies_in_space_ = std::ranges::none_of(scenery_index_, [](int n) { return n < 0; }) &&
+                       std::ranges::none_of(sky_index_, [](int n) { return n < 0; });
     // (All or none: bodies that were placed before one that was refused would stay solid, unseen
     // as discs and drawn twice as meshes.)
     if (!bodies_in_space_) {
         world.clear_scenery();
+        world.clear_sky();
         scenery_index_.clear();
+        sky_index_.clear();
     }
 }
 

@@ -29,6 +29,11 @@ public:
         std::array<std::int16_t, 3> range{3800, 6400, 16384}; ///< levels 6..8
         std::array<std::int16_t, 7> box_width{0, 0, 0, 0, 1, 1, 1};
         std::array<std::int16_t, 7> box_height{0, 0, 0, 0, 0, 1, 1};
+        /// 1: the bodies of a system (its worlds, suns and second bodies, in the scenery) are
+        /// marked too, as dots, a body past the range at the rim of the field in its direction (see
+        /// `contact::dot`, `contact_wide::clamp`). 0 (the default, and the original games'): they
+        /// are not.
+        int mark_bodies = 0;
     };
 
     /// One thing the radar might show: where it is from the ship (the game's axes), what kind it is
@@ -37,13 +42,23 @@ public:
         std::int16_t dx = 0, dy = 0, dz = 0;
         int category = 0;
         bool chosen = false;
+        /// A colour of the cockpit's palette for its mark (-1: the kind's own).
+        int colour = -1;
+        /// A dot of two by two points in `colour`, with no line to the field below it (a world or a
+        /// sun); `category` is then not used.
+        bool dot = false;
     };
 
     /// A thing as a wide world places it: offsets of any 32-bit size, in whole units.
     struct contact_wide {
-        std::int32_t dx = 0, dy = 0, dz = 0;
+        std::int64_t dx = 0, dy = 0, dz = 0;
         int category = 0;
         bool chosen = false;
+        int colour = -1;  ///< as `contact::colour`
+        bool dot = false; ///< as `contact::dot`
+        /// A thing past the range is drawn at the rim of the field, in its direction, and not
+        /// left out (a sun, which is too far off for any range).
+        bool clamp = false;
     };
 
     radar() = default;
@@ -55,6 +70,8 @@ public:
     int field_width() const { return field_w_; }
     int field_height() const { return field_h_; }
     int level() const { return level_; }
+    /// Whether the radar marks the bodies of a system (`tables::mark_bodies`).
+    bool marks_bodies() const { return tables_.mark_bodies != 0; }
     /// How far the radar sees as a percent of its tables' ranges (100: as they are; more where the
     /// ship's fittings lengthen it). The field shows the longer range in the same size: a mark is
     /// that much nearer the middle, and a thing is out of sight past the longer range.
@@ -71,6 +88,9 @@ public:
     void draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
                       const contact& c) const;
 
+    /// Whether a thing with wide offsets is within the radar's range (as `draw_contact_wide` does
+    /// not leave it out); a thing to be clamped is drawn whether it is or not.
+    bool sees(const contact_wide& c) const;
     /// One thing with wide offsets: one beyond the radar's range on any axis is out of sight (it is
     /// not drawn); the others are narrowed and drawn as `draw_contact` does.
     void draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,

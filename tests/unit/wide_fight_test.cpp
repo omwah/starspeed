@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <gtest/gtest.h>
@@ -568,4 +569,53 @@ TEST(wide_fight, a_body_of_scenery_is_seen_with_the_ships_far_to_near_at_any_dis
     EXPECT_FALSE(seen[2].scenery);
     // What the target key finds is the ship.
     EXPECT_EQ(f.next_target(-1, {}, 2), 2);
+}
+
+TEST(wide_fight, a_body_of_the_sky_is_seen_behind_everything_by_its_direction_and_angular_size) {
+    rig r;
+    fight_world numbers;
+    numbers.sky_bodies = 2;
+    wide_fight f(r.env(), numbers);
+    wide::spawn_player(f.world_ref());
+    place(f, 2, 0, 3000, 0);
+    wide::sky_spec world, sun;
+    world.at = {0, 765000000, 0}, world.radius = 153000000, world.model = 7;
+    sun.at = {-90000000000ll, 200000000000ll, 60000000000ll}, sun.radius = 15300000000ll;
+    sun.model = 9;
+    ASSERT_GE(f.world_ref().add_sky(world), 0);
+    ASSERT_GE(f.world_ref().add_sky(sun), 0);
+    const auto seen = screens::look_from_wide(f, 0);
+    // The sun, the world, the ship: farthest first.
+    ASSERT_EQ(seen.size(), 3u);
+    EXPECT_TRUE(seen[0].sky);
+    EXPECT_FALSE(seen[0].scenery);
+    EXPECT_EQ(seen[0].model, 9);
+    EXPECT_EQ(seen[0].index, 1);
+    EXPECT_TRUE(seen[1].sky);
+    EXPECT_EQ(seen[1].model, 7);
+    EXPECT_FALSE(seen[2].sky);
+    // Each stands within the painter's reach, the nearer of the two nearer, and looks as large as
+    // it truly does (its radius over its distance) and where it truly is (its direction).
+    const auto length = [](const screens::seen_wide& s) {
+        return std::sqrt(double(s.x) * s.x + double(s.y) * s.y + double(s.z) * s.z);
+    };
+    EXPECT_LE(length(seen[0]), 60000.5);
+    EXPECT_LT(length(seen[1]), length(seen[0]));
+    EXPECT_NEAR(seen[1].radius / length(seen[1]), 153000000.0 / 765000000.0, 0.0005);
+    const double sun_off = std::sqrt(90e9 * 90e9 + 200e9 * 200e9 + 60e9 * 60e9);
+    EXPECT_NEAR(seen[0].radius / length(seen[0]), 15.3e9 / sun_off, 0.0005);
+    EXPECT_NEAR(seen[0].x / length(seen[0]), -90e9 / sun_off, 0.0005);
+    EXPECT_NEAR(seen[0].y / length(seen[0]), 200e9 / sun_off, 0.0005);
+    EXPECT_NEAR(seen[0].z / length(seen[0]), 60e9 / sun_off, 0.0005);
+    // A ship that has flown 3 million units toward the world sees it larger by the share it is
+    // nearer, and the ship's own place shows no parallax beyond that.
+    f.world_ref().bodies[0].at.y = 3000000 * 256;
+    const auto flown = screens::look_from_wide(f, 0);
+    ASSERT_EQ(flown.size(), 3u);
+    EXPECT_NEAR(flown[1].radius / length(flown[1]), 153000000.0 / 762000000.0, 0.0005);
+    // A body too small to draw is left out.
+    f.world_ref().clear_sky();
+    sun.radius = 1;
+    ASSERT_GE(f.world_ref().add_sky(sun), 0);
+    EXPECT_EQ(screens::look_from_wide(f, 0).size(), 1u);
 }

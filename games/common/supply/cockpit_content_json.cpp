@@ -358,7 +358,7 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return false;
         if (!r.keys(body,
                     {"picture", "model", "body_radius", "place", "axis", "light", "turn_seconds",
-                     "turned", "body_mass"},
+                     "turned", "body_mass", "radar_colour"},
                     where))
             return false;
         cockpit_content::scenery_look::second_look::place place;
@@ -418,6 +418,11 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             if (!r.whole(*a, 0, 65535, n, where + " 'turned'"))
                 return false;
             place.turned = static_cast<int>(n);
+        }
+        if (const auto* a = list_at(body, "radar_colour")) {
+            if (!r.whole(*a, 0, 255, n, where + " 'radar_colour'"))
+                return false;
+            place.radar_colour = static_cast<int>(n);
         }
         if (const auto* a = list_at(body, "body_mass")) {
             if (!r.whole(*a, 0, 2147483647, n, where + " 'body_mass'"))
@@ -491,6 +496,94 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
+/// The world and the sun at their true size, as bodies of the fight's sky: by a system's name, each
+/// body's `radius`, `mass`, `mass_shift` and `radar_colour`. It needs `bodies` (what places them)
+/// and keeps each body within the 2^40 units the sky reaches, at the distance that gives it the
+/// look `bodies` gives it.
+bool read_scenery_sky(reader& r, const json& v, cockpit_content& out) {
+    const auto* m = list_at(v, "sky");
+    if (!m)
+        return true;
+    auto& s = out.scenery;
+    const std::string top = "'scenery' 'sky'";
+    if (!r.keys(*m, {"places"}, top))
+        return false;
+    const auto* places = list_at(*m, "places");
+    if (!places)
+        return r.fail(top, "'places' is needed");
+    if (!s.bodies.present)
+        return r.fail(top, "needs 'bodies'");
+    if (!places->is_object() || places->empty() || places->size() > 64)
+        return r.fail(top + " 'places'", "must be an object of 1 to 64 systems");
+    constexpr long long reach = 1ll << 40;
+    // The apparent radius of the sun at `sun_distance` (as the bodies place it): the true radius
+    // and distance keep the ratio of the two.
+    const long long sun_seen =
+        s.sun.present ? std::max<long long>(1, std::int64_t{s.sun.body_radius} *
+                                                   s.bodies.sun_distance / s.bodies.world_distance)
+                      : 0;
+    for (const auto& [name, place_json] : places->items()) {
+        const auto where = top + " 'places' '" + name + "'";
+        std::string plain;
+        if (!r.plain_name(json(name), plain, where))
+            return false;
+        if (!r.keys(place_json, {"world", "sun"}, where))
+            return false;
+        cockpit_content::scenery_look::sky_look::place place;
+        for (const char* which : {"world", "sun"}) {
+            const auto* b = list_at(place_json, which);
+            if (!b)
+                continue;
+            const auto here = where + " '" + which + "'";
+            if (!r.keys(*b, {"radius", "mass", "mass_shift", "radar_colour"}, here))
+                return false;
+            cockpit_content::scenery_look::sky_look::body body;
+            long long n = 0;
+            const auto* radius = list_at(*b, "radius");
+            if (!radius)
+                return r.fail(here, "'radius' is needed");
+            if (!r.whole(*radius, 1, reach, n, here + " 'radius'"))
+                return false;
+            body.radius = n;
+            if (const auto* a = list_at(*b, "mass")) {
+                if (!r.whole(*a, 0, 1ll << 48, n, here + " 'mass'"))
+                    return false;
+                body.mass = static_cast<std::uint64_t>(n);
+            }
+            if (const auto* a = list_at(*b, "mass_shift")) {
+                if (!r.whole(*a, 0, 24, n, here + " 'mass_shift'"))
+                    return false;
+                body.mass_shift = static_cast<int>(n);
+            }
+            if (const auto* a = list_at(*b, "radar_colour")) {
+                if (!r.whole(*a, 0, 255, n, here + " 'radar_colour'"))
+                    return false;
+                body.radar_colour = static_cast<int>(n);
+            }
+            const bool is_world = std::string_view(which) == "world";
+            if (!is_world && !s.sun.present)
+                return r.fail(here, "needs the scenery's 'sun'");
+            // (How far off it stands: its radius over the look's radius, times the look's
+            // distance.)
+            const long long seen = is_world ? s.view.body_radius : sun_seen;
+            const long long distance_seen =
+                is_world ? s.bodies.world_distance : s.bodies.sun_distance;
+            if (seen <= 0 || body.radius > reach / distance_seen * seen + seen)
+                return r.fail(here + " 'radius'",
+                              "puts the body farther than 2^40 units off, as far as it must "
+                              "stand to look as large as it does");
+            (is_world ? place.world : place.sun) = body;
+            (is_world ? place.has_world : place.has_sun) = true;
+        }
+        if (!place.has_world && !place.has_sun)
+            return r.fail(where, "needs a 'world' or a 'sun'");
+        if (!s.sky.places.emplace(lower_case(name), std::move(place)).second)
+            return r.fail(where, "names a system twice (the case of a name does not count)");
+    }
+    s.sky.present = true;
+    return true;
+}
+
 bool read_stars(reader& r, const json& v, cockpit_content& out) {
     if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
         return false;
@@ -511,7 +604,7 @@ bool read_stars(reader& r, const json& v, cockpit_content& out) {
 }
 
 bool read_radar(reader& r, const json& v, cockpit_content& out) {
-    if (!r.keys(v, {"range", "box_width", "box_height"}, "'radar'"))
+    if (!r.keys(v, {"range", "box_width", "box_height", "mark_bodies"}, "'radar'"))
         return false;
     flight::radar::tables t;
     if (const auto* a = list_at(v, "range");
@@ -526,6 +619,12 @@ bool read_radar(reader& r, const json& v, cockpit_content& out) {
         return false;
     if (t.range[0] >= t.range[1] || t.range[1] >= t.range[2])
         return r.fail("'radar' 'range'", "must each be further than the last");
+    if (const auto* a = list_at(v, "mark_bodies")) {
+        long long n = 0;
+        if (!r.whole(*a, 0, 1, n, "'radar' 'mark_bodies'"))
+            return false;
+        t.mark_bodies = static_cast<int>(n);
+    }
     out.radar = t;
     return true;
 }
@@ -601,7 +700,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     if (const auto* v = list_at(in, "scenery")) {
         if (!r.keys(*v,
                     {"folder", "radius", "dx", "dy", "directions", "distances", "fade", "world",
-                     "sun", "models", "second", "bodies"},
+                     "sun", "models", "second", "bodies", "sky"},
                     "'scenery'"))
             return done();
         const auto* folder = list_at(*v, "folder");
@@ -628,7 +727,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
             out.scenery.radius = 64;
         if (!read_scenery_world(r, *v, out) || !read_scenery_pair(r, *v, out) ||
             !read_scenery_models(r, *v, out) || !read_scenery_second(r, *v, out) ||
-            !read_scenery_bodies(r, *v, out))
+            !read_scenery_bodies(r, *v, out) || !read_scenery_sky(r, *v, out))
             return done();
     }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))

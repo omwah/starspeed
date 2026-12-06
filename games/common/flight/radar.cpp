@@ -115,21 +115,42 @@ void radar::draw_rings(radar_canvas& out) const {
     out.plot(cx, cy, ring_colour);
 }
 
-void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,
-                              const contact_wide& c) const {
+bool radar::sees(const contact_wide& c) const {
     // A thing past the range on any axis is out of sight, whatever its distance (a distance is
     // never shorter than its longest side), so only offsets that fit are narrowed.
-    const std::int32_t reach_max = range();
+    const std::int64_t reach_max = range();
     if (std::abs(c.dx) > reach_max || std::abs(c.dy) > reach_max || std::abs(c.dz) > reach_max ||
         std::abs(c.dx) > 0x7FFF || std::abs(c.dy) > 0x7FFF || std::abs(c.dz) > 0x7FFF)
-        return;
+        return false;
     // (The distance is estimated as the original's radar does, without a 16-bit limit, so that a
     // longer range keeps the same cut.)
-    if (long_distance(c.dx, long_distance(c.dy, c.dz)) > reach_max)
+    return long_distance(c.dx, long_distance(c.dy, c.dz)) <= reach_max;
+}
+
+void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,
+                              const contact_wide& far_c) const {
+    contact_wide c = far_c;
+    if (c.clamp) {
+        // A thing that is out of the range is put at its edge on the line from the middle: the
+        // offsets are cut in the ratio of the range (as the marks estimate a distance) to the
+        // distance, and a little under it so that the rounding keeps it in. (A mark for the screen
+        // only, so the cut is not an exact one.)
+        const std::int64_t most = range();
+        const std::int64_t away = long_distance(c.dx, long_distance(c.dy, c.dz));
+        const std::int64_t rim = most - most / 64;
+        if (away > rim && away > 0) {
+            const auto cut = [&](std::int64_t v) {
+                return static_cast<std::int64_t>(static_cast<double>(v) * static_cast<double>(rim) /
+                                                 static_cast<double>(away));
+            };
+            c.dx = cut(c.dx), c.dy = cut(c.dy), c.dz = cut(c.dz);
+        }
+    }
+    if (!sees(c))
         return;
     place(out, math, camera,
           {static_cast<i16>(c.dx), static_cast<i16>(c.dy), static_cast<i16>(c.dz), c.category,
-           c.chosen});
+           c.chosen, c.colour, c.dot});
 }
 
 void radar::draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
@@ -180,6 +201,14 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
     };
     int colour = (-tipped) >> (((0 < tipped) + level_) & 0x1F) < 1 ? far_colour : near_colour;
     const int y1 = lower(tipped), y2 = lower(elevation);
+    if (c.dot) {
+        // (A body is a dot of two by two, in its own colour, with no line below it.)
+        const int own = c.colour >= 0 ? c.colour : bright;
+        for (int dy = 0; dy < 2; ++dy)
+            for (int dx = 0; dx < 2; ++dx)
+                out.plot(x + dx, y1 + dy, own);
+        return;
+    }
     bool mark = true;
     if (c.category == 1) {
         colour = friend_colour;
@@ -188,13 +217,15 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
         if (c.category == 2) {
             colour = shot_colour;
         } else if (c.category >= 3 && c.category <= 6) {
+            // (A thing of its own colour has the blip of its kind in it.)
+            const int blip = c.colour >= 0 ? c.colour : bright;
             if (c.category == 6)
-                out.plot(x + 1, y1 - 1, bright);
+                out.plot(x + 1, y1 - 1, blip);
             if (c.category >= 5)
-                out.plot(x, y1 - 1, bright);
+                out.plot(x, y1 - 1, blip);
             if (c.category >= 4)
-                out.plot(x + 1, y1, bright);
-            colour = bright;
+                out.plot(x + 1, y1, blip);
+            colour = blip;
         } else {
             mark = false; // nothing else is marked (but the box below)
         }

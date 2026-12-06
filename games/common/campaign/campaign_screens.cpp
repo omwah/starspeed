@@ -72,6 +72,64 @@ std::array<std::int32_t, 3> placed_along(const std::array<int, 3>& direction,
     return {at(n.x), at(n.y), at(n.z)};
 }
 
+/// A body `distance` units off along `direction` (any length), in whole units from the origin: the
+/// sky's bodies are farther than the fight's fine units reach, so the place is in units, in 64
+/// bits.
+std::array<std::int64_t, 3> sky_along(const std::array<int, 3>& direction, std::int64_t distance) {
+    const auto n = combat::wide::unit30({direction[0], direction[1], direction[2]});
+    return {combat::wide::mul30(n.x, distance), combat::wide::mul30(n.y, distance),
+            combat::wide::mul30(n.z, distance)};
+}
+
+/// The colour of a picture a body's dot on the radar takes (not 0, which is clear): of the colours
+/// the picture uses, the one nearest the mean of what is drawn (the colour that most of the pixels
+/// have is a shade at the dark edge of a ball, a poor one for a mark); the most used one for a
+/// picture that carries no palette. -1 for a picture that is not there or draws nothing.
+int dominant_colour(const std::shared_ptr<const content::image>& picture) {
+    if (!picture || picture->format != content::pixel_format::indexed8)
+        return -1;
+    std::array<std::int64_t, 256> count{};
+    for (const auto c : picture->pixels)
+        ++count[c];
+    int used = 0, most = -1;
+    std::int64_t drawn = 0;
+    for (int c = 1; c < 256; ++c)
+        if (count[static_cast<std::size_t>(c)] > 0) {
+            ++used;
+            drawn += count[static_cast<std::size_t>(c)];
+            if (most < 0 ||
+                count[static_cast<std::size_t>(c)] > count[static_cast<std::size_t>(most)])
+                most = c;
+        }
+    if (used == 0)
+        return -1;
+    if (!picture->pal)
+        return most;
+    std::array<std::int64_t, 3> sum{};
+    for (int c = 1; c < 256; ++c) {
+        const auto& colour = picture->pal->colors[static_cast<std::size_t>(c)];
+        sum[0] += count[static_cast<std::size_t>(c)] * colour.r;
+        sum[1] += count[static_cast<std::size_t>(c)] * colour.g;
+        sum[2] += count[static_cast<std::size_t>(c)] * colour.b;
+    }
+    int best = most;
+    std::int64_t nearest = std::numeric_limits<std::int64_t>::max();
+    for (int c = 1; c < 256; ++c) {
+        if (count[static_cast<std::size_t>(c)] == 0)
+            continue;
+        const auto& colour = picture->pal->colors[static_cast<std::size_t>(c)];
+        std::int64_t gap = 0;
+        const std::int64_t have[3] = {colour.r, colour.g, colour.b};
+        for (std::size_t k = 0; k < 3; ++k) {
+            const std::int64_t off = have[k] * drawn - sum[k];
+            gap += off / 16 * (off / 16); // (scaled down to stay inside 64 bits)
+        }
+        if (gap < nearest)
+            nearest = gap, best = c;
+    }
+    return best;
+}
+
 /// Where a second body's middle is in the fight's space (fine units): the world's middle, which is
 /// `world_distance` along `direction`, moved by the place's `[right, above, towards]` as a level
 /// ship that faces the world sees them. The place is given in the units the discs' distances are
@@ -126,6 +184,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
                          const supply::cockpit_content::scenery_look::second_look::place* ark,
+                         const supply::cockpit_content::scenery_look::sky_look::place* sky,
                          const std::array<int, 3>& direction) {
     using item = screens::combat_screen::assets::scenery_bodies_look::item;
     const auto list = content.mesh_names(look.models.set);
@@ -157,7 +216,36 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
         first.light = screens::world_direction(direction, place.light);
-    out.items.push_back(first);
+    // The sky's bodies: at their true size, as far off as makes them look as large as the look
+    // does (their radius over the look's, times the look's distance), by the same attitudes.
+    const auto skied = [&](const item& like, int mesh, std::int64_t radius, std::int64_t seen,
+                           std::int64_t seen_distance, const std::array<int, 3>& toward,
+                           const supply::cockpit_content::scenery_look::sky_look::body& body,
+                           const std::shared_ptr<const content::image>& picture) {
+        screens::combat_screen::assets::scenery_sky_look::item i;
+        i.mesh = mesh;
+        i.list_radius = list[static_cast<std::size_t>(mesh)].second;
+        i.radius = radius;
+        i.at = sky_along(toward, radius * seen_distance / std::max<std::int64_t>(1, seen));
+        i.facing = like.facing;
+        i.turn_seconds = like.turn_seconds;
+        i.mass = body.mass;
+        i.mass_shift = body.mass_shift;
+        i.eye_lit = like.eye_lit;
+        i.light = like.light;
+        i.radar_colour = body.radar_colour >= 0 ? body.radar_colour : dominant_colour(picture);
+        return i;
+    };
+    if (sky && sky->has_world) {
+        out.set = look.models.set;
+        a.scenery_sky.items.push_back(skied(first, world, sky->world.radius, look.view.body_radius,
+                                            bodies.world_distance, direction, sky->world,
+                                            a.scenery));
+    } else {
+        first.radar = 1;
+        first.radar_colour = dominant_colour(a.scenery);
+        out.items.push_back(first);
+    }
     if (const int still = mesh_number(list, place.still); still >= 0) {
         auto second =
             make(still, look.view.body_radius, placed_along(direction, bodies.world_distance),
@@ -165,7 +253,15 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         second.solid = false;
         second.mass = 0; // (the world's mass is its first body's)
         second.eye_lit = first.eye_lit, second.light = first.light;
-        out.items.push_back(second);
+        if (sky && sky->has_world) {
+            auto stood = skied(second, still, sky->world.radius, look.view.body_radius,
+                               bodies.world_distance, direction, sky->world, a.scenery);
+            stood.mass = 0;
+            stood.radar = false; // (the world's mark is its first body's)
+            a.scenery_sky.items.push_back(stood);
+        } else {
+            out.items.push_back(second);
+        }
     }
     // (A second body, solid as the world is: ships are kept out of a sphere of its radius.)
     if (ark)
@@ -175,6 +271,8 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                      second_body_at(direction, bodies.world_distance, look.view.distance, ark->at),
                      screens::axes_of_model(direction, ark->axis), ark->turned, ark->turn_seconds);
             body.mass = ark->body_mass;
+            body.radar = 2; // (a blip like a ship's)
+            body.radar_colour = ark->radar_colour;
             body.eye_lit = ark->lit_from_eye;
             if (!ark->lit_from_eye)
                 body.light = screens::world_direction(direction, ark->light);
@@ -188,7 +286,20 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                          screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0}), 0,
                          look.sun.turn_seconds);
         body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
-        out.items.push_back(body);
+        if (sky && sky->has_sun) {
+            // (The sun looks as large at its distance as `body_radius` at the world's.)
+            const std::int64_t seen =
+                std::max<std::int64_t>(1, std::int64_t{look.sun.body_radius} * bodies.sun_distance /
+                                              bodies.world_distance);
+            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance,
+                               a.scenery_sun_view.direction, sky->sun, a.scenery_sun);
+            stood.eye_lit = true;
+            a.scenery_sky.items.push_back(stood);
+        } else {
+            body.radar = 1;
+            body.radar_colour = dominant_colour(a.scenery_sun);
+            out.items.push_back(body);
+        }
     }
 }
 
@@ -536,8 +647,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (const auto place = look.models.places.find(name);
                 place != look.models.places.end()) {
                 const auto ark = look.second.places.find(name);
+                const auto sky = look.sky.places.find(name);
                 give_scenery_bodies(a, *content_, look, place->second,
                                     ark != look.second.places.end() ? &ark->second : nullptr,
+                                    sky != look.sky.places.end() ? &sky->second : nullptr,
                                     *direction);
             }
     }

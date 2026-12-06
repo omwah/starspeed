@@ -97,6 +97,50 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         s.lit = lit;
         seen.push_back(s);
     }
+    // The sky, behind everything, the farthest first (a body of it, the same size from its true
+    // distance as seen from the eye, is drawn nearer and smaller: no ship can tell).
+    struct far_off {
+        int index;
+        combat::wide::sky_sight sight;
+    };
+    std::vector<far_off> sky;
+    for (int i = 0; i < world.sky_count(); ++i)
+        sky.push_back({i, world.sky_from_eye(eye, i)});
+    std::stable_sort(sky.begin(), sky.end(), [](const far_off& a, const far_off& b) {
+        return a.sight.length > b.sight.length;
+    });
+    std::vector<seen_wide> behind;
+    for (std::size_t k = 0; k < sky.size(); ++k) {
+        const auto& f = sky[k];
+        if (f.sight.length <= 0)
+            continue;
+        const auto& body = world.sky_body(f.index);
+        // (The drawing distance is stepped by the place in the order, so that it never falls
+        // below the nearest ship's.)
+        const std::int64_t drawn = sky_draw_distance - sky_draw_step * static_cast<std::int64_t>(k);
+        const auto scaled = [&](std::int64_t part) {
+            const auto size = static_cast<std::uint64_t>(part < 0 ? -part : part);
+            const auto moved = static_cast<std::int64_t>(
+                combat::wide::mul_div(size, static_cast<std::uint64_t>(drawn),
+                                      static_cast<std::uint64_t>(f.sight.length)));
+            return static_cast<std::int32_t>(part < 0 ? -moved : moved);
+        };
+        const auto radius = combat::wide::mul_div(static_cast<std::uint64_t>(body.radius) << 8,
+                                                  static_cast<std::uint64_t>(drawn),
+                                                  static_cast<std::uint64_t>(f.sight.length));
+        if (radius == 0)
+            continue; // (smaller than anything that can be drawn)
+        seen_wide s;
+        s.sky = true;
+        s.index = f.index;
+        s.model = body.model;
+        s.x = scaled(f.sight.offset.x), s.y = scaled(f.sight.offset.y),
+        s.z = scaled(f.sight.offset.z);
+        s.radius = static_cast<std::int32_t>(std::min<std::uint64_t>(radius, 8388607));
+        s.orientation = combat::orientation_of(body.facing);
+        behind.push_back(s);
+    }
+    seen.insert(seen.begin(), behind.begin(), behind.end());
     return seen;
 }
 

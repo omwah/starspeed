@@ -686,3 +686,71 @@ TEST(scenery_models, a_place_may_give_its_own_masses_of_world_and_sun_for_gravit
                             R"(, "sun_mass": 2147483648)", R"(, "sun_mass": 1.5)"})
         EXPECT_FALSE(with(bad)) << bad;
 }
+
+TEST(scenery_models, the_pack_file_reads_the_sky_and_refuses_what_does_not_fit) {
+    const auto with = [](const std::string& sky) {
+        return supply::read_cockpit_content_json(
+            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
+                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
+                              "departure": 90000},
+                "world": {"body_radius": 5000},
+                "sun": {"folder": "t", "body_radius": 1700, "offset_degrees": 25},
+                "models": {"set": "b", "places": {"a": {"model": "m"}}},
+                "bodies": {"world_distance": 25000, "sun_distance": 1000000},
+                "sky": )" +
+                sky + "}}",
+            "content/cockpit.json");
+    };
+    const auto read = with(R"({"places": {"Harbour": {
+        "world": {"radius": 153000000, "mass": 685810546875, "mass_shift": 14, "radar_colour": 12},
+        "sun": {"radius": 15300000000}}, "slag": {"world": {"radius": 100000000}}}})");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& sky = read->scenery.sky;
+    EXPECT_TRUE(sky.present);
+    ASSERT_EQ(sky.places.size(), 2u);
+    const auto& harbour = sky.places.at("harbour");
+    EXPECT_TRUE(harbour.has_world);
+    EXPECT_TRUE(harbour.has_sun);
+    EXPECT_EQ(harbour.world.radius, 153000000);
+    EXPECT_EQ(harbour.world.mass, 685810546875u);
+    EXPECT_EQ(harbour.world.mass_shift, 14);
+    EXPECT_EQ(harbour.world.radar_colour, 12);
+    EXPECT_EQ(harbour.sun.radius, 15300000000ll);
+    EXPECT_EQ(harbour.sun.mass, 0u) << "(left out: it pulls nothing)";
+    EXPECT_EQ(harbour.sun.radar_colour, -1) << "(left out: the picture's)";
+    EXPECT_FALSE(sky.places.at("slag").has_sun);
+    // Absent: none.
+    const auto without =
+        supply::read_cockpit_content_json(R"({"scenery": {"folder": "s"}})", "c.json");
+    ASSERT_TRUE(without);
+    EXPECT_FALSE(without->scenery.sky.present);
+
+    const auto fails = [&](const std::string& body, const std::string& expect) {
+        const auto r = with(body);
+        ASSERT_FALSE(r) << body;
+        EXPECT_NE(r.error().message.find(expect), std::string::npos) << r.error().message;
+    };
+    const auto one = [](const std::string& body) { return R"({"places": {"a": {)" + body + "}}}"; };
+    fails(R"({})", "'scenery' 'sky': 'places' is needed");
+    fails(R"({"places": {}})", "must be an object of 1 to 64 systems");
+    fails(one(R"("moon": {"radius": 5})"), "'moon' is not a key here");
+    fails(one(""), "needs a 'world' or a 'sun'");
+    fails(one(R"("world": {})"), "'radius' is needed");
+    fails(one(R"("world": {"radius": 0})"), "'radius'");
+    fails(one(R"("world": {"radius": 1099511627777})"), "'radius'");
+    fails(one(R"("world": {"radius": 153000000, "mass": 281474976710657})"), "'mass'");
+    fails(one(R"("world": {"radius": 153000000, "mass": -1})"), "'mass'");
+    fails(one(R"("world": {"radius": 153000000, "mass_shift": 25})"), "'mass_shift'");
+    fails(one(R"("world": {"radius": 153000000, "radar_colour": 256})"), "'radar_colour'");
+    fails(one(R"("world": {"radius": 153000000, "size": 1})"), "'size' is not a key here");
+    // (A world of 500,000,000,000 units across its radius would stand five times as far off.)
+    fails(one(R"("world": {"radius": 500000000000})"), "farther than 2^40");
+    fails(R"({"places": {"a": {"world": {"radius": 1000}}, "A": {"world": {"radius": 1000}}}})",
+          "twice");
+    // It needs what places it: the bodies.
+    const auto no_bodies = supply::read_cockpit_content_json(
+        R"({"scenery": {"folder": "s", "sky": {"places": {"a": {"world": {"radius": 1000}}}}}})",
+        "c.json");
+    ASSERT_FALSE(no_bodies);
+    EXPECT_NE(no_bodies.error().message.find("needs 'bodies'"), std::string::npos);
+}

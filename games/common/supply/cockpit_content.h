@@ -95,6 +95,8 @@ struct cockpit_content {
                 int turn_seconds = 0, turned = 0;
                 /// What it weighs for the fight's gravity (mass units; 0: it pulls nothing).
                 std::int32_t body_mass = 0;
+                /// The colour of its blip on the radar (0 to 255; -1: a ship's).
+                int radar_colour = -1;
             };
             bool present = false;
             std::string folder;
@@ -112,6 +114,29 @@ struct cockpit_content {
             /// `rules/fight_world.json`), mass units, 0 to 2^31 - 1; 0: it pulls nothing.
             std::int32_t world_mass = 0, sun_mass = 0;
         } bodies;
+        /// The world and the sun of a system at their true size, as bodies of the fight's sky
+        /// (`rules/fight_world.json` must allow them with `sky_bodies`; needs `bodies`): by the
+        /// system's name in lower case, the world's and the sun's `radius` in whole units (1 to
+        /// 2^40), each standing as far off as makes it look as large as `bodies` makes it look (the
+        /// world's `radius` times `world_distance` over the distances' `body_radius`; the sun's the
+        /// same over its apparent radius at `sun_distance`), and not solid; with them a system's
+        /// world and sun are not scenery bodies of the fight's space. `mass` (0 to 2^48) times 2^
+        /// `mass_shift` (0 to 24) is what each weighs for the fight's gravity (0 or left out: it
+        /// pulls nothing), `radar_colour` (0 to 255) the colour of its dot on the radar (-1: that
+        /// most of its picture has).
+        struct sky_look {
+            struct body {
+                std::int64_t radius = 0;
+                std::uint64_t mass = 0;
+                int mass_shift = 0, radar_colour = -1;
+            };
+            struct place {
+                bool has_world = false, has_sun = false;
+                body world, sun;
+            };
+            bool present = false;
+            std::map<std::string, place> places;
+        } sky;
     } scenery;
 };
 

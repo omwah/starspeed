@@ -831,12 +831,39 @@ public:
                 std::array<std::int32_t, 9> facing{};
                 int turn_seconds = 0;
                 std::int32_t mass = 0; ///< what it weighs for gravity (mass units; 0: nothing)
+                /// Its mark on the radar where the radar marks bodies: 0 none, 1 a dot, 2 the blip
+                /// of a ship; in `radar_colour` (a colour of the palette; -1: the radar's own).
+                int radar = 0, radar_colour = -1;
                 bool solid = true, eye_lit = true;
                 std::array<double, 3> light{0, 0, 1};
             };
             std::string set;
             std::vector<item> items;
         } scenery_bodies;
+        /// The world and the sun of the system at their true size and distance, as bodies of the
+        /// fight's sky (`sky_bodies` of the fight's numbers must allow them, else they are not
+        /// placed and the bodies are as without): each by its mesh in the set `scenery_bodies.set`,
+        /// its size and place in whole units (the place from where the ship starts), its attitude
+        /// (as `scenery_bodies` has it), how long a turn takes (0: none), the way its light comes
+        /// from (unless `eye_lit`), what it weighs for gravity (`mass` times 2^`mass_shift`) and
+        /// the colour of its dot on the radar (a colour of the picture; -1: none). They are drawn
+        /// by their direction and angular size from the eye, in the ships' own pass, behind
+        /// everything.
+        struct scenery_sky_look {
+            struct item {
+                int mesh = 0, list_radius = 100;
+                std::int64_t radius = 0;
+                std::array<std::int64_t, 3> at{};
+                std::array<std::int32_t, 9> facing{};
+                int turn_seconds = 0;
+                std::uint64_t mass = 0;
+                int mass_shift = 0, radar_colour = -1;
+                bool radar = true; ///< marked on the radar where it marks bodies
+                bool eye_lit = true;
+                std::array<double, 3> light{0, 0, 1};
+            };
+            std::vector<item> items;
+        } scenery_sky;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1357,6 +1384,14 @@ private:
     void draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
                                 const flight::attitude& look, const space3d::view_window& window);
     void draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye);
+
+public:
+    /// What the radar marks in a wide fight seen from `eye` (the bodies of the fight's table but
+    /// the viewer's own, and where the radar marks bodies, those of the system), as `draw_radar`
+    /// puts them on the field.
+    std::vector<flight::radar::contact_wide> radar_marks(int eye) const;
+
+private:
     void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
     void draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left, int top, int w,
                        int h, int focal);
@@ -1390,8 +1425,11 @@ private:
     /// whether they are in the fight at all (then the discs and stage-one meshes are not drawn).
     std::vector<int> scenery_index_;
     bool bodies_in_space_ = false;
+    /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).
+    std::vector<int> sky_index_;
     void place_scenery_bodies();
     void draw_scenery_body(const seen_wide& item, const flight::matrix& camera);
+    void draw_sky_body(const seen_wide& item, const flight::matrix& camera);
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together

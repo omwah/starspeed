@@ -79,6 +79,13 @@
                         "minimum": 0,
                         "maximum": 255
                     }
+                },
+                "mark_bodies": {
+                    "description":
+                        "1: the bodies of a system are marked on the radar too: a second body (the ark) with the blip of a ship while in range (past it a dot at the rim), each world, sun and body of the sky as a dot of two by two in its own colour (a body past the range at the rim of the field, in its direction). 0 or left out: they are not.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1
                 }
             }
         },
@@ -511,6 +518,12 @@
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 2147483647
+                                            },
+                                            "radar_colour": {
+                                                "description": "The colour of its blip on the radar where the radar marks bodies (a colour of the palette; left out: the ships' own).",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 255
                                             }
                                         }
                                     }
@@ -548,6 +561,94 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 2147483647
+                                }
+                            }
+                        },
+                        "sky": {
+                            "description": "The world and the sun of a system at their true size, as bodies of the fight's sky (the pack's rules/fight_world.json must allow them with sky_bodies; needs bodies): each stands as far off in its direction as makes it look as large as `bodies` makes it look (the world's radius times world_distance over the distances' body_radius; the sun's the same over its apparent radius at sun_distance), is not solid, is drawn by its direction and angular size from the eye, and pulls by gravity from where it truly is. With them a system's world and sun are no bodies of the fight's own space.",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "places"
+                            ],
+                            "properties": {
+                                "places": {
+                                    "description": "By a system's name in lower case: its world's and its sun's.",
+                                    "type": "object",
+                                    "minProperties": 1,
+                                    "maxProperties": 64,
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "properties": {
+                                            "world": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "radius"
+                                                ],
+                                                "properties": {
+                                                    "radius": {
+                                                        "description": "Its true size in whole units (1 to 2^40): it stands as far off as makes it look as large as it does in `bodies`.",
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                        "maximum": 1099511627776
+                                                    },
+                                                    "mass": {
+                                                        "description": "What it weighs for the fight's gravity, times 2^mass_shift (mass units; 0 or left out: it pulls nothing).",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 281474976710656
+                                                    },
+                                                    "mass_shift": {
+                                                        "description": "Powers of two the mass is multiplied by.",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 24
+                                                    },
+                                                    "radar_colour": {
+                                                        "description": "The colour of its dot on the radar (a colour of the palette; left out: the colour most of its picture has).",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 255
+                                                    }
+                                                }
+                                            },
+                                            "sun": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "radius"
+                                                ],
+                                                "properties": {
+                                                    "radius": {
+                                                        "description": "Its true size in whole units (1 to 2^40): it stands as far off as makes it look as large as it does in `bodies`.",
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                        "maximum": 1099511627776
+                                                    },
+                                                    "mass": {
+                                                        "description": "What it weighs for the fight's gravity, times 2^mass_shift (mass units; 0 or left out: it pulls nothing).",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 281474976710656
+                                                    },
+                                                    "mass_shift": {
+                                                        "description": "Powers of two the mass is multiplied by.",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 24
+                                                    },
+                                                    "radar_colour": {
+                                                        "description": "The colour of its dot on the radar (a colour of the palette; left out: the colour most of its picture has).",
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 255
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

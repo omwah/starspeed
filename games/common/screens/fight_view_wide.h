@@ -17,6 +17,10 @@ struct seen_wide {
     /// What it is drawn as: `seen_object::as`, or a body of scenery (a mesh at a size of its own).
     seen_object::as how = seen_object::as::ship;
     bool scenery = false;
+    /// A body of the sky (`index` is its number in the sky; `x`, `y` and `z` are where it is drawn,
+    /// at the sky's drawing distance, and `radius` the size it has there: the same angle as the
+    /// true body has from the eye).
+    bool sky = false;
     int index = 0;
     std::uint16_t model = 0;
     std::int32_t x = 0, y = 0, z = 0; ///< units from the eye, along the world's axes
@@ -26,6 +30,11 @@ struct seen_wide {
     std::uint8_t light = 0;           ///< which of its optional surfaces show
     bool parts_shown = false;         ///< `light` counts (not for shots and craft)
 };
+
+/// How far off the farthest body of the sky is drawn, in units: the far clip of the painter is
+/// 65,538, and each nearer body is drawn `sky_draw_step` nearer, so that the nearer is over the
+/// farther where they overlap.
+constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 
 /// What is seen of the fight from body `eye` in a frame now being drawn, farthest first (the
 /// distances compared exactly). Parts that are only places to be hit are not seen. As

@@ -100,6 +100,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `recall_close_speed` | with `recall_frames`: the speed against the bay at its mark (speed units; the approach slows toward it, a unit of speed less for each four units of distance). Not above `recall_speed` | 1 to 255 | 8 |
 | `recall_tolerance` | with `recall_frames`: how near its bay's mark (whole units) the craft must be, and lined up with the ship, to be taken aboard | 1 to 2000 | 40 |
 | `recall_standoff` | with `recall_frames`: how far below the bay (whole units, ship's axes) the craft first flies to before it rises into the bay. 0: straight to the bay | 0 to 4000 | 600 |
+| `sky_bodies` | the most bodies of sky a fight may hold: a world or a sun at its true size and distance, kept outside the fight's integer space (see "Sky"). 0: none | 0 to 8 | 0 |
 | `scenery_bodies` | the most bodies of scenery a fight may hold (a world, a sun, a ring, a second body). A scenery body is placed by the game, has a size and a keep-out sphere that ships and craft slide along, and is never a target, a radar contact, struck by a shot or removed when the fight ends. 0: none | 0 to 16 | 0 |
 | `gyro_terms` | 1: a ship's or craft's spin precesses as a free rigid body's does (see "Gyroscopic terms"): a long hull spun about its middle axis flips over and over, and the energy and the angular momentum of a spin are kept. 0: a spin is the same every frame | 0 to 1 | 0 |
 | `contact_points` | with `rigid_contacts`: the most points a bump is worked out over, counting the deepest (see "Contact points"). 0 or 1: the one point of the deepest pair of boxes. 5 holds the middle and four corners of a rectangular patch | 0 to 8 | 0 |
@@ -528,6 +529,24 @@ inside it is put on the surface along the line from its middle and loses the dri
 it slides along the surface and is never stopped dead or caught. The nose speed is not touched. Shots pass through
 scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
 hash of a fight gains words only while bodies exist.
+
+## Sky
+
+The fight's space reaches about six million units, and a world as large as a world (a hundred and fifty million units
+across its radius) is farther off than that, and a sun farther still. With `sky_bodies` above 0 the game may place
+bodies of the sky: each has a place in whole units from where the fight's space starts (each part up to 2^40), a size
+in whole units (1 to 2^40), a mass (`mass` 0 to 2^48 times 2^`mass_shift`, a shift of 0 to 24, in mass units), a mesh
+number, an attitude and a turn. A body of the sky is not in the table: it is not solid (a ship flies through its
+place), no target, no contact of the fight's own radar and is not seen by the ships' thinking. It is drawn by its
+direction and its angular size from where the eye is: the direction is that of its true place from the eye, and its
+size the radius over the distance, as the true geometry gives them, so that a ship that has flown a million units in
+the fight sees a world a hundred million units off move by about a hundredth of its angle, as it truly would.
+With `gravity_constant` above 0 it pulls ships, craft and shots by the law of the scenery's, `G m / r^2` from where it
+truly is, worked out in 128 bits (`wide_gravity.cpp`: a body of the sky of a given mass pulls exactly as a body of
+scenery of that mass at the same distance does; the mass over the square of the distance sets the pull, so that a
+world a hundred times as far off of ten thousand times the mass pulls as before). `gravity_reach` limits it as it
+limits the others' pull. The hash of a fight gains words only while bodies of the sky exist (their place, size and
+mass; not their attitude).
 
 ## Shots, blasts and recoil
 

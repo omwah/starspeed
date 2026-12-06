@@ -203,6 +203,10 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     painter_->begin(scene_view_, target);
     const auto camera = sim_->wide()->projection(eye);
     for (auto item : view.wide_seen) {
+        if (item.sky) {
+            draw_sky_body(item, camera);
+            continue;
+        }
         if (item.scenery) {
             draw_scenery_body(item, camera);
             continue;
@@ -291,11 +295,39 @@ void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matri
     painter_->draw(o);
 }
 
+/// A body of the sky as a mesh behind everything: where and as large as the view gives it (the
+/// same angle as the true body has from the eye, nearer and smaller), lit as the scenery's are.
+void combat_screen::draw_sky_body(const seen_wide& item, const flight::matrix& camera) {
+    const auto& set = assets_.scenery_bodies;
+    const auto& sky = assets_.scenery_sky;
+    if (const auto* const drawing = assets_.player.presentation;
+        !drawing || !drawing->draws_meshes())
+        return;
+    if (item.index < 0 || static_cast<std::size_t>(item.index) >= sky.items.size())
+        return;
+    const auto& body = sky.items[static_cast<std::size_t>(item.index)];
+    const present::model_ref mesh{set.set, body.mesh};
+    if (!painter_->has_model(mesh))
+        return;
+    present::draw_object o;
+    o.model = mesh;
+    o.x = item.x;
+    o.y = item.z;
+    o.z = -item.y;
+    o.orientation = item.orientation;
+    o.size = static_cast<float>(item.radius) / static_cast<float>(std::max(1, body.list_radius));
+    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
+    painter_->draw(o);
+}
+
 /// The marks of the radar for a wide fight: every body but the viewer's own, the ship among them
 /// from a craft, at its exact offset from the eye (one beyond the radar's range is not drawn).
-void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {
+/// Where the radar marks bodies, the system's own are marked too: a body of the scenery (a second
+/// body like a ship's blip, a world or a sun as a dot) and each of the sky, a dot at the rim of the
+/// field in its direction when it is beyond the range, in its own colour.
+std::vector<flight::radar::contact_wide> combat_screen::radar_marks(int eye) const {
+    std::vector<flight::radar::contact_wide> marks;
     const auto& fight = *sim_->wide();
-    const auto camera = fight.projection(eye);
     for (int i = eye == 0 ? 1 : 0; i < sim_->count(); ++i) {
         const auto o = sim_->at(i);
         if (i == eye || o.state() == 0 || o.category == 7 || o.category == 8 || o.category == 0x80)
@@ -305,8 +337,45 @@ void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int e
         c.dx = d[0], c.dy = d[1], c.dz = d[2];
         c.category = o.category;
         c.chosen = i == target_;
-        radar_.draw_contact_wide(canvas, *assets_.math, camera, c);
+        marks.push_back(c);
     }
+    if (!radar_.marks_bodies())
+        return marks;
+    const auto& set = assets_.scenery_bodies;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < set.items.size(); ++k) {
+        const auto& item = set.items[k];
+        if (item.radar == 0 || scenery_index_[k] < 0)
+            continue;
+        const auto d = fight.from_eye(eye, scenery_index_[k]);
+        flight::radar::contact_wide c;
+        c.dx = d[0], c.dy = d[1], c.dz = d[2];
+        c.colour = item.radar_colour;
+        // (A second body, in range, is the blip of a ship; out of it, a dot at the rim as the
+        // others.)
+        if (item.radar == 2 && radar_.sees(c))
+            c.category = 5;
+        else
+            c.dot = true, c.clamp = true;
+        marks.push_back(c);
+    }
+    const auto& sky = assets_.scenery_sky;
+    for (std::size_t k = 0; k < sky_index_.size() && k < sky.items.size(); ++k) {
+        if (sky_index_[k] < 0 || !sky.items[k].radar)
+            continue;
+        const auto sight = fight.world_ref().sky_from_eye(eye, sky_index_[k]);
+        flight::radar::contact_wide c;
+        c.dx = sight.offset.x >> 8, c.dy = sight.offset.y >> 8, c.dz = sight.offset.z >> 8;
+        c.colour = sky.items[k].radar_colour;
+        c.dot = true, c.clamp = true;
+        marks.push_back(c);
+    }
+    return marks;
+}
+
+void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {
+    const auto camera = sim_->wide()->projection(eye);
+    for (const auto& c : radar_marks(eye))
+        radar_.draw_contact_wide(canvas, *assets_.math, camera, c);
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.

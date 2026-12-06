@@ -606,3 +606,141 @@ TEST(attitude, a_joystick_asks_in_proportion_outside_its_middle) {
     EXPECT_EQ(stick_asks(18, 0, true).roll, -0x100);
     EXPECT_EQ(stick_asks(18, 0, true).yaw, 0);
 }
+
+namespace {
+/// Where the marks of a radar are put and in what colour.
+struct coloured_canvas final : radar_canvas {
+    struct mark {
+        int x, y, colour;
+    };
+    std::vector<mark> plotted;
+    int lines = 0;
+    void plot(int x, int y, int colour) override { plotted.push_back({x, y, colour}); }
+    void line(int, int, int, int, int) override { ++lines; }
+};
+} // namespace
+
+TEST(radar, a_body_is_a_dot_of_two_by_two_in_its_own_colour_with_no_line_below_it) {
+    const auto math = sine_math();
+    radar r;
+    coloured_canvas canvas;
+    radar::contact_wide c;
+    c.dx = 1500, c.dy = 800, c.dz = 0, c.dot = true, c.colour = 12;
+    r.draw_contact_wide(canvas, math, identity(), c);
+    ASSERT_EQ(canvas.plotted.size(), 4u);
+    EXPECT_EQ(canvas.lines, 0);
+    int left = 999, top = 999;
+    for (const auto& m : canvas.plotted) {
+        EXPECT_EQ(m.colour, 12);
+        left = std::min(left, m.x), top = std::min(top, m.y);
+    }
+    for (const auto& m : canvas.plotted)
+        EXPECT_TRUE(m.x - left <= 1 && m.y - top <= 1);
+    // (Left without a colour a dot is the bright one.)
+    coloured_canvas plain;
+    c.colour = -1;
+    r.draw_contact_wide(plain, math, identity(), c);
+    ASSERT_EQ(plain.plotted.size(), 4u);
+    EXPECT_EQ(plain.plotted.front().colour, 0xF);
+    // A mark that is not a dot is as it was: a ship has its line and its blip in the bright colour,
+    // and in its own colour where it has one.
+    coloured_canvas ship;
+    radar::contact_wide s;
+    s.dx = 1500, s.dy = 800, s.category = 5;
+    r.draw_contact_wide(ship, math, identity(), s);
+    EXPECT_EQ(ship.lines, 1);
+    for (const auto& m : ship.plotted)
+        EXPECT_EQ(m.colour, 0xF);
+    coloured_canvas blip;
+    s.colour = 12;
+    r.draw_contact_wide(blip, math, identity(), s);
+    EXPECT_EQ(blip.lines, 1);
+    ASSERT_EQ(blip.plotted.size(), ship.plotted.size());
+    for (const auto& m : blip.plotted)
+        EXPECT_EQ(m.colour, 12);
+}
+
+TEST(radar, a_body_past_the_range_is_put_at_the_rim_in_its_direction_when_it_is_to_be_clamped) {
+    const auto math = sine_math();
+    radar r;
+    const int middle = (radar::width - 1) / 2;
+    const auto first = [&](radar::contact_wide c) {
+        coloured_canvas canvas;
+        r.draw_contact_wide(canvas, math, identity(), c);
+        return canvas.plotted;
+    };
+    radar::contact_wide sun;
+    sun.dx = 225000000000ll, sun.dy = 0, sun.dz = 0, sun.dot = true, sun.colour = 14;
+    // (Not clamped, it is out of sight like any other thing.)
+    EXPECT_TRUE(first(sun).empty());
+    sun.clamp = true;
+    const auto right = first(sun);
+    ASSERT_EQ(right.size(), 4u);
+    // It is at the rim on the right, level with the middle of the field, where a thing at the range
+    // along that axis is, and in its own colour (the colour does not change at the rim).
+    radar::contact_wide at_range;
+    at_range.dx = r.range() - r.range() / 64, at_range.dot = true, at_range.colour = 14;
+    const auto rim = first(at_range);
+    ASSERT_EQ(rim.size(), 4u);
+    for (std::size_t i = 0; i < 4; ++i) {
+        EXPECT_EQ(right[i].x, rim[i].x);
+        EXPECT_EQ(right[i].y, rim[i].y);
+        EXPECT_EQ(right[i].colour, 14);
+    }
+    EXPECT_GT(right.front().x, middle + 20);
+    // On the left, at the same distance from the middle.
+    sun.dx = -sun.dx;
+    const auto left = first(sun);
+    ASSERT_EQ(left.size(), 4u);
+    EXPECT_LT(left.front().x, middle - 20);
+    EXPECT_NEAR(middle - left.front().x, right.front().x - middle, 2);
+    // Along a direction between axes, the place is that of the edge in that direction: a sun to
+    // the right and ahead of the radar's plane is neither on the axis nor at the middle.
+    sun.dx = 100000000000ll, sun.dy = 100000000000ll;
+    const auto between = first(sun);
+    ASSERT_EQ(between.size(), 4u);
+    EXPECT_GT(between.front().x, middle + 5);
+    EXPECT_NE(between.front().y, right.front().y);
+    // A body in the range is where it is, clamped or not.
+    radar::contact_wide near_one;
+    near_one.dx = 1000, near_one.dot = true, near_one.colour = 3;
+    const auto plain = first(near_one);
+    near_one.clamp = true;
+    const auto clamped = first(near_one);
+    ASSERT_EQ(plain.size(), 4u);
+    for (std::size_t i = 0; i < 4; ++i)
+        EXPECT_EQ(plain[i].x, clamped[i].x);
+    // A longer reach moves the rim out and the mark stays at the edge of the field.
+    r.set_reach(200);
+    const auto longer =
+        first(sun = radar::contact_wide{300000000000ll, 0, 0, 0, false, 14, true, true});
+    ASSERT_EQ(longer.size(), 4u);
+    EXPECT_NEAR(longer.front().x, right.front().x, 2);
+}
+
+TEST(radar, a_pack_marks_bodies_only_where_its_radar_numbers_say_so) {
+    EXPECT_FALSE(radar{}.marks_bodies());
+    radar::tables t;
+    EXPECT_EQ(t.mark_bodies, 0);
+    t.mark_bodies = 1;
+    EXPECT_TRUE(radar{t}.marks_bodies());
+}
+
+TEST(radar, a_thing_is_seen_within_the_range_on_every_axis_and_by_the_distance_estimate) {
+    radar r;
+    ASSERT_EQ(r.range(), 6400);
+    radar::contact_wide c;
+    c.dx = 6400;
+    EXPECT_TRUE(r.sees(c));
+    c.dx = 6401;
+    EXPECT_FALSE(r.sees(c));
+    c.dx = 5000, c.dy = 5000, c.dz = 5000;
+    EXPECT_FALSE(r.sees(c)) << "(within each axis, but farther than the range)";
+    c.dx = 3000, c.dy = 3000, c.dz = 0;
+    EXPECT_TRUE(r.sees(c));
+    c.dx = 300000000000ll, c.dy = 0, c.dz = 0;
+    EXPECT_FALSE(r.sees(c));
+    r.zoom_out();
+    c.dx = 10000, c.dy = 0, c.dz = 0;
+    EXPECT_TRUE(r.sees(c));
+}
