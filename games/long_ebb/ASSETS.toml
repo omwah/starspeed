@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "2b2264041b1ea34e4fc0b10a95bab4897cb3f29d7aa7bb81d531b3cb29554193"
+sha256 = "ea8f04a58058954a6dda97e1be3de3a16a8dc063c8da0834e36647b25ee2906a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -364,7 +364,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "0e8e2b2cc175c23a5a676d24a61ed6d76f509b7df4bc45c2104e2e327d70b79a"
+sha256 = "c89dd90e13df2e7b9e23eacd9f4d170854bfbf0bcfae083b4ef328561c8cb66e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -397,7 +397,7 @@ licence = "CC0-1.0"
 path = "layouts/trade.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "a1863fe78d1e9fbed7c38b5b211c3fe87136b098f8d6f128869e7050203200ab"
+sha256 = "aad4179d21834b5a158edaa4875ea93e0f327eb5392e775e1f85148af3189c82"
 licence = "CC0-1.0"
 
 [[file]]
@@ -424,7 +424,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "004da348f0da1cdc5e149a5a1f663d38f46e8d2668278c347b722219b2a91a4e"
+sha256 = "7dac1fd2cc942f45532b7c53a90a23d0b782ea92c167ca2ef2c4bf77fbd8c46c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1016,7 +1016,7 @@ path = "pictures/craft_hornet.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "6fbddc0d988bdba98e6c38bd90c842b3b6a9ceab88a6e5e84c92485898dd6a31"
+sha256 = "3da8ed07ac1800d76d8608196ca6e5b35f9b44b2db335aa12679acb1071b3f7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1024,7 +1024,7 @@ path = "pictures/craft_hornet_frame.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "4d841c0edb01741c1f3514512e13c4059e5ce189aee915c7c0df0faeb6ef1586"
+sha256 = "87a228f617743a0da0b6a5b14a545f90171caeeeb50f9e15b221b88cb6bacf18"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1032,7 +1032,7 @@ path = "pictures/craft_maul.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "21dd9f1bfe426cce8a064f238a97656fe846908d181add2c7f40422a49b89d6f"
+sha256 = "83c628554cc61d6d2e066e032228d9d93f40cc7aa4f679817087901a2baa966a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1040,7 +1040,7 @@ path = "pictures/craft_maul_frame.png"
 generator = "tools/craft_art.py"
 command = "python3 tools/craft_art.py ."
 inputs = ["tools/places.py", "tools/quantise.py", "tools/tide_art.py", "tools/palette.json"]
-sha256 = "b20a0096da29191613ca03202b81e061647901de1e8f88f607b945d04fc0e49b"
+sha256 = "3c292df6828e05070859de35104fa7d0e9b6015eb78e3bea1d279993f5b04159"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1672,7 +1672,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "79fb7d559cc0c942621f891270b73fe757c6a897835752627cc8681a8413ad9f"
+sha256 = "92b5eb9535425ecc3106e92053f68fc1b6175d3773d39f2d9caf66ecda71cb3d"
 licence = "MIT"
 
 [[file]]
@@ -1756,7 +1756,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "01b46dbdcee96f122b180631177772d783a168eddda0de332f2b770c102f0abb"
+sha256 = "39705ba5bd9a971d382a19cc3df43791c93fd6ab2367ac08c0cf56d8a1bc17ed"
 licence = "MIT"
 
 [[file]]
@@ -1774,7 +1774,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "63319fa31a3f588bda3f244d997f4ae8f430257b54a20e3abc2ea46f90019489"
+sha256 = "8e5d3cacb4845a985bdc9dd43df9fecb5b6b84cff15e956acaf054042aa7181f"
 licence = "MIT"
 
 [[file]]
@@ -1984,7 +1984,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "0e8e2b2cc175c23a5a676d24a61ed6d76f509b7df4bc45c2104e2e327d70b79a"
+sha256 = "c89dd90e13df2e7b9e23eacd9f4d170854bfbf0bcfae083b4ef328561c8cb66e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2014,7 +2014,7 @@ licence = "MIT"
 [[file]]
 path = "tools/craft_art.py"
 generator = "hand-written"
-sha256 = "85e8570fcb5ee839b02ae8a9f72d7c5d59db38fb18e1c3d0bf1ce752151e51a9"
+sha256 = "b9f110307c120ed00bb461dde802e246212232f5d1119788e1159fa407619843"
 licence = "MIT"
 
 [[file]]
@@ -2098,7 +2098,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "406330b2fea9401e37b8e5ff4cf0e5f172228336baa0148cfdec24b94ec508a4"
+sha256 = "99a404de8d1a6a29b365ed8777d71162e9e8fcf8952355129d0173c534cfbbde"
 licence = "MIT"
 
 [[file]]
@@ -2147,7 +2147,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "aad50650f719269be4e92a1f392f36705f4d172c850e5e95b47b40dec029ee48"
+sha256 = "07d9cf73cdef6787bbf533ee2795283b8049362fe179190cba80daf171537924"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2165,7 +2165,7 @@ licence = "MIT"
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "a1158e121402dee89aec7c14cb60db0a5312da59694b03b4af6d84b1a41f7062"
+sha256 = "16b485506cebe20f46f4cb0c4e427871a4fea7ec389dfba07652207c3783c081"
 licence = "MIT"
 
 [[file]]
