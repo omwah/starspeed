@@ -147,6 +147,17 @@
         "paying. Is that your word?"
       ],
       "right": []
+    },
+    {
+      "name": "bounty_held",
+      "prose": [
+        "We heard the telling before you docked.",
+        "Two skiffs, broken clean. For that the",
+        "forge owes you, and it will not owe for",
+        "long. The weld we poured for you is",
+        "all the forge lends. Carry it gently."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

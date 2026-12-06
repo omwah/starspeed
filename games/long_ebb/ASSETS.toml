@@ -218,7 +218,7 @@ licence = "CC0-1.0"
 path = "dialog/orrow.json"
 generator = "hand-written"
 inputs = ["words/orrow.json"]
-sha256 = "0feb0de4419bc31273715d605cca4284de959ec41f8ee718095cdc1f319c6490"
+sha256 = "65c9962f3907489adf6ce9ed69a6591ab1dc0f1250a1107d760589fe19266b47"
 licence = "CC0-1.0"
 
 [[file]]
@@ -430,7 +430,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "05a4410e3253cdd71dccefa7bba1ae0652268deae25789377abc4e2645b3ea60"
+sha256 = "a0c05aee2ca691294672074f664fdc220b1b0864d804fafba6cd8a15cd555730"
 licence = "CC0-1.0"
 
 [[file]]
@@ -474,7 +474,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_gauntlet.cpp"
 generator = "hand-written"
-sha256 = "f2f4341207f0929e661b749eb53a6afcaf857b6840b1ec414fe0155dc0147691"
+sha256 = "47a1c2486e6416cb591c29b854c985300747f023bfd2e58b74dd20b922d1f3fb"
 licence = "MIT"
 
 [[file]]
@@ -1810,7 +1810,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "02def8c3facbb289bd8b3a51720d7ddcbbd48146f4757481cc1257fad35abddd"
+sha256 = "f6dbf2c12e7096df638a0c36be1b7d676e560de4971e6da5c5f99c483aa75444"
 licence = "MIT"
 
 [[file]]
@@ -2360,7 +2360,7 @@ licence = "MIT"
 [[file]]
 path = "words/orrow.json"
 generator = "hand-written"
-sha256 = "ff2fb6dec6cd7f4bbc46ba6488fde76cbf0ba3a8421d06440ac515392c76b2a2"
+sha256 = "755e4bafe4bf4c944c2bdc8be48d4c0855f860cd6cd43dfdfce7ef6d60b9942c"
 licence = "CC0-1.0"
 
 [[file]]

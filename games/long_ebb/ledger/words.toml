@@ -37,7 +37,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/orrow.json"]
-sha256 = "0feb0de4419bc31273715d605cca4284de959ec41f8ee718095cdc1f319c6490"
+sha256 = "65c9962f3907489adf6ce9ed69a6591ab1dc0f1250a1107d760589fe19266b47"
 licence = "CC0-1.0"
 
 [[file]]
@@ -73,7 +73,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "ff2fb6dec6cd7f4bbc46ba6488fde76cbf0ba3a8421d06440ac515392c76b2a2"
+sha256 = "755e4bafe4bf4c944c2bdc8be48d4c0855f860cd6cd43dfdfce7ef6d60b9942c"
 licence = "CC0-1.0"
 
 [[file]]

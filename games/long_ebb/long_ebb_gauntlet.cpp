@@ -26,8 +26,11 @@ void won(hooks::campaign_view& view, hooks::variable_map& vars, hooks::species_n
     const int wake_line = view.data().items->find("wake_line");
     if (wake_line < 0)
         return;
-    view.cargo().add(wake_line, 1);
-    story::note_loan(view, "wake_line");
+    // (The line is lent once: a tug that holds one already is not given a second.)
+    if (view.cargo().count(wake_line) < 1) {
+        view.cargo().add(wake_line, 1);
+        story::note_loan(view, "wake_line");
+    }
     vars["ebb.skiffs_beaten"] = 1;
 }
 

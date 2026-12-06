@@ -257,6 +257,42 @@ TEST(long_ebb_story,
     EXPECT_EQ(game.var("mod.long-ebb.loan_sesh"), 1);
 }
 
+TEST(long_ebb_story, the_bounty_does_not_lend_the_keel_weld_again_to_a_tug_that_was_lent_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_story_bounty_once");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(3));
+    ASSERT_TRUE(game.talk_with(3));
+    ASSERT_TRUE(game.say_all(
+        {"My ark is dying.", "We need a keel weld.", "I will swear.", "I swear.", "Go on"}));
+    EXPECT_EQ(game.held("keel_weld"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.loan_orrow"), 1);
+    // The skiffs are broken, and the tug (the weld held, or spent since) comes for the bounty.
+    game.vars()["ebb.skiffs_beaten"] = 1;
+    ASSERT_TRUE(game.say_all({"We need a keel weld.", "The bounty is done."}));
+    EXPECT_EQ(game.state(), "bounty_held") << "the weld is not poured again";
+    EXPECT_EQ(game.held("keel_weld"), 1);
+    EXPECT_EQ(game.var("ebb.bounty_paid"), 1);
+    ASSERT_TRUE(game.say("Go on"));
+    ASSERT_TRUE(game.say("We need a keel weld."));
+    EXPECT_EQ(game.option_for("The bounty is done."), -1) << "paid once";
+}
+
+TEST(long_ebb_story, the_gauntlets_wage_is_not_a_second_wake_line_to_a_tug_that_holds_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_story_wage_once");
+    ASSERT_TRUE(game.begin());
+    {
+        auto view = game.view();
+        view.cargo().add(game.item("wake_line"), 1);
+    }
+    game.vars()["ebb.gauntlet"] = 1;
+    auto view = game.view();
+    game.service<games::hooks::species_rules>().after_fight(view, view.vars(), 4, 2);
+    EXPECT_EQ(game.var("ebb.skiffs_beaten"), 1) << "the skiffs are beaten all the same";
+    EXPECT_EQ(game.held("wake_line"), 1) << "the line is lent once";
+}
+
 TEST(long_ebb_story, a_fight_won_against_a_people_whose_loan_is_held_is_a_wrong_to_that_people) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_story_fights");
