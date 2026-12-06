@@ -79,6 +79,12 @@ the pointer. A click on the chosen system goes (as Enter does); a click away fro
 pointer over no system leaves the choice as it was. The keys work as before (a click on a system after a key chose
 another chooses the system under the pointer and does not go), and the mouse no longer steers the view. Without
 `pointer` the map chooses by keys only, and the bar shows the name alone.
+With `"tide": {"colour": 200, "spacing": 8}` a game's rules may raise a tide over the map (see
+[the world events](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart)): the view is covered from its
+lower edge by lines `spacing` units apart in `colour`, as high as the percent the rules give (0 draws nothing). With
+`"picture": "<name>"` in `tide` (`pictures/<name>.png`, on the game's palette) the lower part of that picture is drawn in
+place of the lines, its bottom edge on the view's; this is where a game's own picture of the tide goes. The same rules
+may put marks by the systems: words under a system's name, a box round its place and another colour for its name.
 The map has no information page. A game whose picture is not there is told so once on its error output and is shown
 the chart as it would be without `map`.
 

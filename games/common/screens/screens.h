@@ -965,6 +965,9 @@ public:
         std::string arrival_banner;
         /// A line put up as the cockpit appears (the name of a system just reached).
         std::string greeting;
+        /// A line the console says again every twenty seconds while the cockpit stays, when it is
+        /// quiet (empty: none).
+        std::string reminder;
         std::shared_ptr<const content::image> doors;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
@@ -1301,6 +1304,7 @@ private:
     combat::ship_holder ship_;
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
+    int reminder_clock_ = 0; ///< frames since the reminder was last said
     int target_ = -1;      ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.

@@ -80,6 +80,23 @@ Lua mods have no override point for either step (their `world.*` rules cover `le
 only). A game with `own_rules = true` stops the program when a visit home or a pod trip reaches the original's step, so
 such a game needs a C++ module that replaces `world_events` and answers both.
 
+## Refusing a journey, warning at a system, marking the chart
+
+Three more steps of `world_events` are optional: the original games' answer to each is none, and a C++ module may give one.
+
+- `refuse_journey(view, from, to, legs)` is asked as the spindrive is asked for, from the chart and from the cockpit
+  (the plain and the emergency drive alike), after the refusals the program has of its own (the ship is where it was
+  told to go, a navigator that is out) and before the fuel is looked at. `from` is the system the ship is at (null in
+  open space), `to` the system chosen and `legs` the number of legs the journey has (`travel.legs`). The answer is the
+  line the chart puts in its bar or the cockpit's console says; empty lets the journey begin. It changes nothing.
+- `cockpit_warning(view, system)` is asked as a cockpit is made at `system`. A line it answers is the first the console
+  says and is said again every twenty seconds while the cockpit stays, when the console is quiet (it takes the place of
+  the system's greeting).
+- `chart_marks(view)` is asked each time a star chart drawn as a [map](layouts-chart.md#the-map) is drawn. It answers a
+  `chart_overlay` (`screens/chart_overlay.h`): a `chart_mark` for any of the systems, each with words set under the
+  system's name, a palette entry for the words and a ring round its place, a ring's half width, and a colour for the
+  system's name; and `tide`, 0 to 100, how high the tide stands over the view (drawn as the layout's `map.tide` says).
+
 ## Writing one
 
 A flow wraps the one beneath it, as the other services do:

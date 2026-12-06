@@ -432,6 +432,10 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             s.instruments.fuel = cargo.fuel;
         return s;
     });
+    chart->set_overlay([this] {
+        auto seen = view();
+        return world_event_service().chart_marks(seen);
+    });
     // A chart whose layout has a map is shown on the map's picture, not in the cockpit.
     if (const auto& look = content_->chart_layout().map; look && fights_part().flight_math) {
         if (auto picture = content_->picture(look->picture)) {
@@ -443,6 +447,12 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 map.fuel_required = words[0], map.fuel_onboard = words[1];
             if (words.size() >= 5 && !words[4].empty())
                 map.distance = words[4];
+            if (look->tide && !look->tide->picture.empty()) {
+                map.tide_picture = content_->picture(look->tide->picture);
+                if (!map.tide_picture && missing_pictures_.insert(look->tide->picture).second)
+                    std::fprintf(stderr, "the chart has no tide picture pictures/%s.png\n",
+                                 look->tide->picture.c_str());
+            }
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;
@@ -896,6 +906,10 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
             return nullptr;
         }
     }
+    if (auto why = rules_refuse_journey(to); !why.empty()) {
+        refusal = std::move(why);
+        return nullptr;
+    }
     if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
         refusal = travel_words(13);
         return nullptr;
@@ -931,7 +945,16 @@ void campaign::aim_at_chosen_system() {
         travelling().journey().to = systems[static_cast<std::size_t>(kept->second) - 1];
 }
 
-std::string campaign::emergency_refusal(const combat::ship_model& ship) const {
+std::string campaign::rules_refuse_journey(entt::entity to) {
+    entt::entity from = entt::null;
+    for (const auto p : world_.view<player_tag, location>())
+        from = world_.get<location>(p).system;
+    const int legs = static_cast<int>(travel_service().legs(journey_distance(to)).size());
+    auto seen = view();
+    return world_event_service().refuse_journey(seen, from, to, legs);
+}
+
+std::string campaign::emergency_refusal(const combat::ship_model& ship) {
     // (The ship says whether its navigator works and, if not, whether it has a spare for it.)
     if (const auto navigator = ship.navigator(); navigator != combat::navigator_state::ready)
         return travel_words(navigator == combat::navigator_state::none_spare ? 11 : 10);
@@ -942,6 +965,8 @@ std::string campaign::emergency_refusal(const combat::ship_model& ship) const {
     const auto& there = world_.get<star_system_info>(travelling().journey().to);
     if (there.x == here[0] && there.y == here[1] && there.z == here[2])
         return travel_words(12);
+    if (auto why = rules_refuse_journey(travelling().journey().to); !why.empty())
+        return why;
     for (const auto e : world_.view<trade::ship_cargo>())
         if (world_.get<trade::ship_cargo>(e).fuel <= 0)
             return travel_words(13);

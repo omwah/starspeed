@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/screens/chart_layout.h"
+#include "games/common/screens/chart_overlay.h"
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/file_keys.h"
@@ -65,6 +66,8 @@ public:
         std::string fuel_required, fuel_onboard; ///< what stands before the two fuel numbers
         std::string distance =
             "Distance: "; ///< what stands before the distance in the bar of a roaming pointer's map
+        /// The picture of the tide, drawn where the layout's `map.tide` names one (null: lines).
+        std::shared_ptr<const content::image> tide_picture;
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -75,6 +78,9 @@ public:
     /// arithmetic, or for a system that is not on the chart).
     std::optional<chart::point> shown_at(entt::entity system) const;
     void set_state(std::function<state()> source) { state_ = std::move(source); }
+    /// What a game's rules put over the chart (marks by systems, the tide), asked each time the
+    /// map is drawn; only a chart drawn as a map shows it.
+    void set_overlay(std::function<chart_overlay()> source) { overlay_ = std::move(source); }
     /// What the journey to a system costs in fuel.
     /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
     void move_eye(int by) { camera_.zoom = static_cast<std::int16_t>(camera_.zoom + by); }
@@ -159,6 +165,11 @@ private:
     /// The view's marks and lines, and the systems as points if `points`.
     void draw_view(screen_context& ctx, const flight::flight_math& math, bool points);
     void draw_map(screen_context& ctx);
+    /// The tide, `percent` of the view's height from its lower edge, where the layout has one.
+    void draw_tide(screen_context& ctx, int percent);
+    /// The marks of the overlay: a ring round the system's place and words under its name.
+    void draw_marks(screen_context& ctx, const flight::flight_math& math,
+                    const chart_overlay& overlay);
     /// Where the point (x, y, z) of the cluster is in the view, from the view's top left.
     chart::point place_in_view(const flight::flight_math& math, int x, int y, int z) const;
     void draw_below(screen_context& ctx);
@@ -190,6 +201,7 @@ private:
     std::function<std::unique_ptr<screen>()> leave_;
     file_keys file_keys_;
     std::function<state()> state_;
+    std::function<chart_overlay()> overlay_;
     std::function<int(entt::entity)> fuel_cost_;
     std::optional<assets> assets_;
     std::optional<map_assets> map_;

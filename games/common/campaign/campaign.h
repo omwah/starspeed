@@ -628,7 +628,9 @@ private:
     hooks::screen_args cockpit_resume(const screens::combat_screen& cockpit, int species, int level,
                                       bool approach, entt::entity system);
     void begin_journey(entt::entity to);
-    std::string emergency_refusal(const combat::ship_model& ship) const;
+    std::string emergency_refusal(const combat::ship_model& ship);
+    /// Why the game's rules will not let the ship set out for `to` (empty: they will).
+    std::string rules_refuse_journey(entt::entity to);
     /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,
     /// by the working parts of its drive.
     int fuel_for_leg(const combat::ship_model& ship, int length) const;

@@ -380,8 +380,10 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     if (const auto map = in.find("map"); map != in.end()) {
         const std::string w = "map";
         auto& m = l.map.emplace();
-        if (!r.keys(*map, {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer"},
-                    w) ||
+        if (!r.keys(
+                *map,
+                {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer", "tide"},
+                w) ||
             !r.words(*map, "picture", m.picture, w, true, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
             !r.number(*map, "y", 0, most - 1, m.at.y, w))
@@ -419,6 +421,16 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
                     return failed();
                 p.colour = entry;
             }
+        }
+        if (const auto tide = map->find("tide"); tide != map->end()) {
+            const std::string here = w + ".tide";
+            auto& t = m.tide.emplace();
+            if (!r.keys(*tide, {"colour", "spacing", "picture"}, here) ||
+                !r.number(*tide, "colour", 0, 255, t.colour, here, true) ||
+                !r.number(*tide, "spacing", 2, 256, t.spacing, here) ||
+                (tide->contains("picture") &&
+                 !r.words(*tide, "picture", t.picture, here, true, true)))
+                return failed();
         }
     }
     if (!check_places(l, r))

@@ -222,6 +222,29 @@ TEST(game_words, a_pack_gives_the_words_of_its_own_ending_pages_in_a_bounded_lis
     EXPECT_NE(result.error().message.find("1000"), std::string::npos);
 }
 
+TEST(game_words, a_pack_gives_the_words_of_its_own_rules_in_a_bounded_list) {
+    auto files = with_screen_words(R"({"rules": ["Ebb close", "Day %d"]})");
+    games::supply::screen_words words;
+    ASSERT_TRUE(games::supply::apply_word_changes(files, words));
+    EXPECT_EQ(words.rules, (std::vector<std::string>{"Ebb close", "Day %d"}));
+    EXPECT_TRUE(games::supply::screen_words{}.rules.empty()) << "the original games have none";
+    std::string many = R"({"rules": [)";
+    for (int i = 0; i < 65; ++i)
+        many += (i ? ", \"a\"" : "\"a\"");
+    many += "]}";
+    auto too_many = with_screen_words(many.c_str());
+    games::supply::screen_words other;
+    auto result = games::supply::apply_word_changes(too_many, other);
+    ASSERT_FALSE(result);
+    EXPECT_NE(result.error().message.find("rules"), std::string::npos);
+    const auto long_word = R"({"rules": [")" + std::string(201, 'a') + R"("]})";
+    auto too_long = with_screen_words(long_word.c_str());
+    games::supply::screen_words third;
+    result = games::supply::apply_word_changes(too_long, third);
+    ASSERT_FALSE(result);
+    EXPECT_NE(result.error().message.find("200"), std::string::npos);
+}
+
 TEST(game_words, the_system_page_has_places_for_so_many_words_and_no_more) {
     for (const char* text :
          {R"({"system_page": {"kinds": ["a", "b", "c", "d"]}})",

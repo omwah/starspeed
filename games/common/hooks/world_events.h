@@ -3,9 +3,11 @@
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/screens/chart_overlay.h"
 
 #include <entt/entt.hpp>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace starspeed::games::hooks {
@@ -49,6 +51,30 @@ public:
     virtual home_refit_state home_visit(campaign_view& view, home_refit_state arriving) = 0;
     /// What the pod's trip does, asked before `ship_lost` is told. Draws nothing.
     virtual pod_trip pod(campaign_view& view) = 0;
+
+    // (The three below are optional: the original games' answer is none.)
+
+    /// Why a journey cannot be set out on, in the words the chart or the cockpit gives as the drive
+    /// is asked for (empty: it can). `from` is the system the ship is at (null in open space), `to`
+    /// the one chosen and `legs` the number of legs the journey has. Draws nothing, changes
+    /// nothing.
+    virtual std::string refuse_journey(campaign_view& view, entt::entity from, entt::entity to,
+                                       int legs) {
+        (void)view, (void)from, (void)to, (void)legs;
+        return {};
+    }
+    /// A line the cockpit says as it is made at `system`, and again every twenty seconds while the
+    /// ship stays (empty: none). Draws nothing, changes nothing.
+    virtual std::string cockpit_warning(campaign_view& view, entt::entity system) {
+        (void)view, (void)system;
+        return {};
+    }
+    /// What is put over the star chart, asked each time round its loop. Draws nothing, changes
+    /// nothing.
+    virtual screens::chart_overlay chart_marks(campaign_view& view) {
+        (void)view;
+        return {};
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -75,6 +101,16 @@ public:
         return next_->home_visit(view, arriving);
     }
     pod_trip pod(campaign_view& view) override { return next_->pod(view); }
+    std::string refuse_journey(campaign_view& view, entt::entity from, entt::entity to,
+                               int legs) override {
+        return next_->refuse_journey(view, from, to, legs);
+    }
+    std::string cockpit_warning(campaign_view& view, entt::entity system) override {
+        return next_->cockpit_warning(view, system);
+    }
+    screens::chart_overlay chart_marks(campaign_view& view) override {
+        return next_->chart_marks(view);
+    }
 
 protected:
     /// The rules underneath.

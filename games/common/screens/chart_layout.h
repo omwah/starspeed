@@ -148,6 +148,16 @@ struct chart_layout {
             friend bool operator==(const free_pointer&, const free_pointer&) = default;
         };
         std::optional<free_pointer> pointer;
+        /// The tide a game's rules raise over the view from its lower edge (see `chart_overlay`):
+        /// lines `spacing` units apart, in `colour`, across the part of the view it covers; with
+        /// `picture` (pictures/<name>.png, on the game's palette) the picture's lower part is
+        /// drawn there instead. A map without it shows no tide.
+        struct tide_look {
+            int colour = 0, spacing = 8;
+            std::string picture;
+            friend bool operator==(const tide_look&, const tide_look&) = default;
+        };
+        std::optional<tide_look> tide;
         friend bool operator==(const map_look&, const map_look&) = default;
     };
     std::optional<map_look> map;

@@ -50,7 +50,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_page_words, owner, status, position, d
                                    nobody, kinds, deposit_kinds, mined_mark, menu, messages,
                                    descriptions, unvisited, unscanned)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit,
-                                   system_page, species_names, ending)
+                                   system_page, species_names, ending, rules)
 
 using nlohmann::json;
 
@@ -237,6 +237,13 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
             return core::fail(core::errc::invalid, "content/screen_words.json: 'ending' " +
                                                        std::to_string(i) +
                                                        " is longer than 1000 bytes");
+    if (auto ok = fits(words.rules, 64, "rules"); !ok)
+        return ok;
+    for (std::size_t i = 0; i < words.rules.size(); ++i)
+        if (words.rules[i].size() > 200)
+            return core::fail(core::errc::invalid, "content/screen_words.json: 'rules' " +
+                                                       std::to_string(i) +
+                                                       " is longer than 200 bytes");
     return {};
 }
 

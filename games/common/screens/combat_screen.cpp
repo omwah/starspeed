@@ -39,6 +39,7 @@ const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
 constexpr int trap_ticks = 0xB4; // how long the screen shakes when a tampered drive goes off
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
+constexpr int reminder_seconds = 20; // how often a reminder is said again
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
 }
@@ -955,6 +956,14 @@ void combat_screen::frame() {
     }
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
+    // A line the game wants said again and again while the ship stays: it comes up when the
+    // console is quiet and its time has come.
+    if (!assets_.reminder.empty() && ++reminder_clock_ >= reminder_seconds * 15 &&
+        banner_clock_ == 0) {
+        banner_ = assets_.reminder;
+        banner_clock_ = banner_seconds * 15;
+        reminder_clock_ = 0;
+    }
     }
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).

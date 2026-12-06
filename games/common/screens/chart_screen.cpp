@@ -709,6 +709,64 @@ void starmap_screen::draw_information(screen_context& ctx) {
     say(page.deposit.value, found);
 }
 
+void starmap_screen::draw_tide(screen_context& ctx, int percent) {
+    const auto& look = layout_.map->tide;
+    const auto& v = layout_.view;
+    const int height = v.height * std::clamp(percent, 0, 100) / 100;
+    if (!look || height <= 0)
+        return;
+    auto& r = ctx.renderer;
+    render::view band;
+    band.origin_x = v.x, band.origin_y = v.y + v.height - height, band.max_x = v.width - 1,
+    band.max_y = height - 1;
+    if (map_->tide_picture) {
+        // (The picture's lower part: its bottom edge stands on the view's.)
+        r.draw_sprite(band, 0, height - map_->tide_picture->height, *map_->tide_picture);
+        return;
+    }
+    for (int y = 0; y < height; y += look->spacing)
+        r.line(band, {static_cast<render::color_index>(look->colour), render::color_op::replace}, 0,
+               y, v.width - 1, y);
+}
+
+void starmap_screen::draw_marks(screen_context& ctx, const flight::flight_math& math,
+                                const chart_overlay& overlay) {
+    auto& r = ctx.renderer;
+    const auto& l = layout_;
+    render::view v;
+    v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
+    v.max_y = l.view.height - 1;
+    const int line = ctx.font.units(ctx.font.rows()) + 2;
+    for (const auto& mark : overlay.marks) {
+        if (!env_.world.valid(mark.system) || !env_.world.all_of<star_system_info>(mark.system))
+            continue;
+        const auto& s = env_.world.get<star_system_info>(mark.system);
+        const auto at = place_in_view(math, s.x, s.y, s.z);
+        if (!at.visible)
+            continue;
+        const auto colour = static_cast<render::color_index>(mark.colour);
+        if (mark.ring > 0) {
+            const int h = mark.ring;
+            const render::pen pen{colour, render::color_op::replace};
+            r.line(v, pen, at.x - h, at.y + h, at.x + h, at.y + h);
+            r.line(v, pen, at.x + h, at.y + h, at.x + h, at.y - h);
+            r.line(v, pen, at.x + h, at.y - h, at.x - h, at.y - h);
+            r.line(v, pen, at.x - h, at.y - h, at.x - h, at.y + h);
+        }
+        if (!mark.text.empty()) {
+            // (Under the name, which stands where the layout's `names` say, or under the place.)
+            const chart::point where = l.map->names ? chart::point{at.x + l.map->names->offset.x,
+                                                                   at.y + l.map->names->offset.y}
+                                                    : chart::point{at.x, at.y};
+            render::text_style style;
+            style.fg = colour;
+            const int w = r.text_width(ctx.font, mark.text);
+            r.draw_text({}, ctx.font, style, l.view.x + where.x - w / 2, l.view.y + where.y + line,
+                        mark.text);
+        }
+    }
+}
+
 void starmap_screen::draw_map(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *map_;
@@ -727,8 +785,12 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!plain.title_words.empty())
         text(plain.title.x, plain.title.y, plain.title_words,
              look.title_colour ? entry(*look.title_colour) : ctx.colors.highlight);
+    // What the game's rules put over the chart: the tide first (under the marks and the names).
+    const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
+    draw_tide(ctx, overlay.tide);
     // The marks, and each system's name by its place (the chosen one's in its own colour).
     draw_view(ctx, *m.math, false);
+    draw_marks(ctx, *m.math, overlay);
     if (look.names)
         for (std::size_t i = 0; i < systems_.size(); ++i) {
             const auto& s = env_.world.get<star_system_info>(systems_[i]);
@@ -736,9 +798,13 @@ void starmap_screen::draw_map(screen_context& ctx) {
             if (!at.visible)
                 continue;
             const int w = r.text_width(ctx.font, s.name);
+            int colour = i == selected_ ? look.names->chosen_colour : look.names->colour;
+            if (i != selected_)
+                for (const auto& mark : overlay.marks)
+                    if (mark.system == systems_[i] && mark.name_colour >= 0)
+                        colour = mark.name_colour;
             text(l.view.x + at.x + look.names->offset.x - w / 2,
-                 l.view.y + at.y + look.names->offset.y, s.name,
-                 entry(i == selected_ ? look.names->chosen_colour : look.names->colour));
+                 l.view.y + at.y + look.names->offset.y, s.name, entry(colour));
         }
     const auto st = current_state();
     text(l.fuel_required.at.x, l.fuel_required.at.y,

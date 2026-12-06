@@ -90,6 +90,10 @@ struct screen_words {
     /// The words of a game's own ending pages, as one list its rules read by place (at most 256
     /// words of at most 1000 bytes each). The original games have none.
     std::vector<std::string> ending;
+    /// The words a game's own rules say (the lines of its console, the marks of its chart), as one
+    /// list its rules read by place (at most 64 words of at most 200 bytes each). The original
+    /// games have none.
+    std::vector<std::string> rules;
 };
 
 } // namespace starspeed::games::supply

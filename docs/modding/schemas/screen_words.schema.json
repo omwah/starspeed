@@ -159,6 +159,12 @@
       "items": {"type": "string", "maxLength": 1000},
       "maxItems": 256
     },
+    "rules": {
+      "description": "The words a game's own rules say (the lines of its console, the marks of its chart), as one list its rules read by place (the rules say which place holds which words).",
+      "type": "array",
+      "items": {"type": "string", "maxLength": 200},
+      "maxItems": 64
+    },
     "system_page": {
       "type": "object",
       "description": "The words of the system page; a word left empty, or a list shorter than its places, is the original games' own.",

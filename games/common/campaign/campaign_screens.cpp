@@ -614,6 +614,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         travelling().drive_next().reset();
     }
     a.greeting = std::exchange(fights_part().greeting, {});
+    // (A game's rules may warn the ship as it stays at a system: the warning is the first line the
+    // cockpit says, and comes again while the ship stays.)
+    if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system)) {
+        auto seen = view();
+        if (auto warning = world_event_service().cockpit_warning(seen, system); !warning.empty()) {
+            a.greeting = warning;
+            a.reminder = std::move(warning);
+        }
+    }
     a.on_status = [this] { return make_status_page(); };
     // (A game with scenery shows the system it has come to as a far-off disc.)
     if (const auto& look = fights_part().scenery; !look.folder.empty() && system != entt::null &&

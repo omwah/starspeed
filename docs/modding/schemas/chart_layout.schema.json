@@ -184,6 +184,17 @@
             "size": {"type": "integer", "minimum": 1, "maximum": 4096}
           }
         },
+        "tide": {
+          "description": "The tide a game's rules raise over the view from its lower edge: lines spacing units apart in colour across the part it covers, or, with picture, the lower part of that picture.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["colour"],
+          "properties": {
+            "colour": {"$ref": "#/$defs/colour"},
+            "spacing": {"type": "integer", "minimum": 2, "maximum": 256},
+            "picture": {"description": "A picture's name: pictures/<name>.png, on the game's palette.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"}
+          }
+        },
         "title_colour": {"$ref": "#/$defs/colour"},
         "help_colour": {"$ref": "#/$defs/colour"}
       }

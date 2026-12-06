@@ -596,6 +596,32 @@ TEST(chart_layout, a_maps_pointer_is_read_with_its_defaults_and_refused_when_out
     }
 }
 
+TEST(chart_layout, a_maps_tide_is_read_with_its_defaults_and_refused_when_out_of_range) {
+    auto read = supply::read_chart_layout(
+        R"({"map": {"picture": "table", "tide": {"colour": 9, "spacing": 12, "picture": "water"}}})",
+        "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->map && read->map->tide);
+    EXPECT_EQ(read->map->tide->colour, 9);
+    EXPECT_EQ(read->map->tide->spacing, 12);
+    EXPECT_EQ(read->map->tide->picture, "water");
+    read = supply::read_chart_layout(R"({"map": {"picture": "table", "tide": {"colour": 4}}})",
+                                     "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->map->tide->spacing, 8) << "a spacing left out is the default";
+    EXPECT_TRUE(read->map->tide->picture.empty()) << "lines, not a picture";
+    read = supply::read_chart_layout(R"({"map": {"picture": "table"}})", "x.json");
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(read->map->tide) << "no tide key, no tide";
+    for (const char* bad : {R"({"colour": 300})", R"({"colour": 1, "spacing": 1})",
+                            R"({"colour": 1, "spacing": 300})", R"({"colour": 1, "depth": 3})",
+                            R"({"colour": 1, "picture": "a/b"})", R"({})"}) {
+        const auto refused = supply::read_chart_layout(
+            std::string(R"({"map": {"picture": "table", "tide": )") + bad + "}}", "x.json");
+        EXPECT_FALSE(refused) << bad;
+    }
+}
+
 TEST(chart_layout, a_file_with_an_unknown_key_a_wrong_kind_or_a_place_outside_is_refused_by_name) {
     for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
              {R"({"colour": 3})", "'colour'"},
@@ -924,6 +950,70 @@ int width_of(const content::font& font, std::string_view words) {
 }
 
 } // namespace
+
+TEST(chart_map, a_maps_overlay_draws_the_tide_the_rings_and_the_words_of_its_marks) {
+    auto l = map_layout();
+    l.map->tide = chart_layout::map_look::tide_look{0x73, 100, {}};
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    map->set_map(map_parts(rig));
+    const auto font = test::chart_font();
+    // With nothing put over it, the chart is what it was: no line of the tide, no mark.
+    const auto bare = record(*map, font);
+    EXPECT_EQ(std::ranges::count_if(bare, [](const call& c) { return c.colour == 0x73; }), 0);
+    // A tide half the view high and a mark by the second system.
+    screens::chart_overlay put;
+    put.tide = 50;
+    put.marks.push_back({rig.systems[1], "ABC", 0x74, 5, 0x75});
+    put.marks.push_back({entt::null, "NOWHERE", 0x76, 5, 0x76}); // (not a system: left out)
+    map->set_overlay([&put] { return put; });
+    const auto calls = record(*map, font);
+    // The tide: lines 100 units apart over the lower half of the view (400 units high), which
+    // is drawn from 200 units down.
+    std::vector<call> tide;
+    std::ranges::copy_if(calls, std::back_inserter(tide),
+                         [](const call& c) { return c.colour == 0x73; });
+    ASSERT_EQ(tide.size(), 2u);
+    EXPECT_EQ(tide[0], (call{"line", 40, 50 + 200, {0, 0, 599, 0}, 0x73, {}}));
+    EXPECT_EQ(tide[1], (call{"line", 40, 50 + 200, {0, 100, 599, 100}, 0x73, {}}));
+    // The ring: a box round the system's place, five units each way.
+    const auto at = *map->shown_at(rig.systems[1]);
+    std::vector<call> ring;
+    std::ranges::copy_if(calls, std::back_inserter(ring),
+                         [](const call& c) { return c.kind == "line" && c.colour == 0x74; });
+    ASSERT_EQ(ring.size(), 4u);
+    EXPECT_EQ(ring[0], (call{"line", 40, 50, {at.x - 5, at.y + 5, at.x + 5, at.y + 5}, 0x74, {}}));
+    EXPECT_EQ(ring[3], (call{"line", 40, 50, {at.x - 5, at.y - 5, at.x - 5, at.y + 5}, 0x74, {}}));
+    // The words stand under the system's name (which is where the layout puts it), and the name
+    // is in the mark's colour; the others' are the layout's.
+    const int line = font.units(font.rows()) + 2;
+    std::vector<call> texts;
+    std::ranges::copy_if(calls, std::back_inserter(texts),
+                         [](const call& c) { return c.kind == "text"; });
+    const auto words = std::ranges::find(texts, "ABC", &call::text);
+    ASSERT_NE(words, texts.end());
+    EXPECT_EQ(words->colour, 0x74);
+    EXPECT_EQ(words->at[0], 40 + at.x + 3 - width_of(font, "ABC") / 2);
+    EXPECT_EQ(words->at[1], 50 + at.y - 20 + line);
+    const auto& named = rig.world.get<star_system_info>(rig.systems[1]);
+    const auto name = std::ranges::find(texts, named.name, &call::text);
+    ASSERT_NE(name, texts.end());
+    EXPECT_EQ(name->colour, 0x75);
+    EXPECT_EQ(std::ranges::find(texts, "NOWHERE", &call::text), texts.end());
+    // A tide of nothing draws nothing, and a map whose layout has no tide shows none.
+    put.tide = 0;
+    EXPECT_EQ(
+        std::ranges::count_if(record(*map, font), [](const call& c) { return c.colour == 0x73; }),
+        0);
+    auto dry = map_layout();
+    auto second = rig.chart(dry, true);
+    second->set_map(map_parts(rig));
+    put.tide = 100;
+    second->set_overlay([&put] { return put; });
+    EXPECT_EQ(std::ranges::count_if(record(*second, font),
+                                    [](const call& c) { return c.colour == 0x73; }),
+              0);
+}
 
 TEST(chart_map, the_original_layout_spins_looks_from_the_originals_eye_and_has_no_map) {
     const auto& o = screens::original_chart_layout();
@@ -1274,7 +1364,8 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     const auto example = nlohmann::json::parse(
         R"({"picture": "m", "x": 1, "y": 2, "title_colour": 3, "help_colour": 4,
             "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4},
-            "pointer": {"colour": 5, "reach": 6, "size": 7}})");
+            "pointer": {"colour": 5, "reach": 6, "size": 7},
+            "tide": {"colour": 8, "spacing": 9, "picture": "t"}})");
     // (Every key the reader takes: the file above is read.)
     ASSERT_TRUE(supply::read_chart_layout(nlohmann::json{{"map", example}}.dump(), "x.json"));
     for (const auto& [key, value] : example.items())
@@ -1285,4 +1376,9 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     for (const auto& [key, value] : example.at("names").items())
         EXPECT_TRUE(names.at("properties").contains(key)) << key;
     EXPECT_EQ(names.at("properties").size(), example.at("names").size());
+    const auto& tide = map.at("properties").at("tide");
+    EXPECT_EQ(tide.at("additionalProperties"), false);
+    for (const auto& [key, value] : example.at("tide").items())
+        EXPECT_TRUE(tide.at("properties").contains(key)) << key;
+    EXPECT_EQ(tide.at("properties").size(), example.at("tide").size());
 }
