@@ -118,14 +118,14 @@ TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     EXPECT_EQ(aboard(*fight, game, "hornet"), 1);
     EXPECT_EQ(fight->instruments().missiles, 6) << "the craft the hold holds, in all";
     // The hornet is launched and flown: it is spent from the hold's count.
-    ASSERT_TRUE(press(*game.walk, "key:f"));
+    ASSERT_TRUE(press(*game.walk, "key:h"));
     game.walk->run_ticks(8);
     EXPECT_GE(fight->sim().viewpoint(), 2);
     EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
     EXPECT_EQ(aboard(*fight, game, "gnat"), 4);
     EXPECT_EQ(fight->instruments().missiles, 5);
     // Recalled, it flies itself into its bay and comes back aboard there (not at once).
-    ASSERT_TRUE(press(*game.walk, "key:r"));
+    ASSERT_TRUE(press_with(*game.walk, "key:left_ctrl", "key:r"));
     EXPECT_EQ(fight->banner(), "Craft recalled.");
     EXPECT_EQ(aboard(*fight, game, "hornet"), 0);
     for (int ticks = 0; ticks < 2000 && fight->sim().viewpoint() != 0; ticks += 4)
@@ -139,12 +139,12 @@ TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     auto* const bare = open_fight(game);
     ASSERT_NE(bare, nullptr);
     EXPECT_EQ(aboard(*bare, game, "maul"), 1);
-    ASSERT_TRUE(press(*game.walk, "key:f"));
+    ASSERT_TRUE(press(*game.walk, "key:h"));
     game.walk->run_ticks(8);
     EXPECT_EQ(bare->sim().viewpoint(), 0) << "no craft is flown";
     EXPECT_EQ(bare->instruments().missiles, 5);
     // The maul is another count: it still goes.
-    ASSERT_TRUE(press(*game.walk, "key:k"));
+    ASSERT_TRUE(press(*game.walk, "key:m"));
     game.walk->run_ticks(8);
     EXPECT_GE(bare->sim().viewpoint(), 2);
     EXPECT_EQ(aboard(*bare, game, "maul"), 0);

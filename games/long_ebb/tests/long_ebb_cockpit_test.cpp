@@ -506,7 +506,7 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
         auto* const screen = game.fight(species, 1, 4);
         ASSERT_NE(screen, nullptr) << species;
         auto& world = cockpit_game::world_of(*screen);
-        ASSERT_TRUE(press(*game.walk, "key:f"));
+        ASSERT_TRUE(press(*game.walk, "key:h"));
         game.walk->run_ticks(8);
         const int craft = world.viewpoint;
         ASSERT_GE(craft, 2) << "the launched craft is flown";

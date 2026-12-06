@@ -155,6 +155,18 @@ inline bool press(games::headless_run& walk, const char* code) {
     return walk.run_ticks(2);
 }
 
+/// Presses `code` for a tick with the key `held` (a modifier) down, lets both go, then runs one
+/// more tick.
+inline bool press_with(games::headless_run& walk, const char* held, const char* code) {
+    walk.feed(key(held, true));
+    walk.run_ticks(1); // (the modifier is held for a tick before the key, as a hand does it)
+    walk.feed(key(code, true));
+    walk.run_ticks(1);
+    walk.feed(key(code, false));
+    walk.feed(key(held, false));
+    return walk.run_ticks(2);
+}
+
 /// Presses a key at the title until its four frames are done and the menu is up.
 inline bool through_the_title(games::headless_run& walk) {
     for (int frame = 0; frame < 8 && walk.screen_name() != "main_menu"; ++frame)

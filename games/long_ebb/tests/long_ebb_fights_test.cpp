@@ -279,7 +279,7 @@ TEST(long_ebb_fights, a_launched_craft_that_looks_back_sees_the_tug) {
     ASSERT_EQ(screen->sim().at(0).heading, 0) << "a fight opens with the tug heading up the field";
     ASSERT_EQ(screen->sim().at(0).pitch, 0);
     // The flown craft is launched: the view goes to it.
-    ASSERT_TRUE(press(*game.walk, "key:f"));
+    ASSERT_TRUE(press(*game.walk, "key:h"));
     game.walk->run_ticks(8);
     const int craft = world.viewpoint;
     ASSERT_GE(craft, 2) << "the launched craft is flown";
@@ -404,7 +404,7 @@ TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_for
     // (The tug's axes as they were as the maul left: the launch kicks the tug, and it turns a
     // little on the kick, but the push is straight down in the frame it left in.)
     const auto tug_facing = world.bodies[0].facing;
-    ASSERT_TRUE(press(*game.walk, "key:k"));
+    ASSERT_TRUE(press(*game.walk, "key:m"));
     game.walk->run_ticks(1);
     const int made = world.viewpoint;
     ASSERT_GE(made, 2) << "the maul is flown from the moment it leaves";
@@ -490,7 +490,7 @@ TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_preview
     ASSERT_NE(screen, nullptr);
     auto& world = wide_world_of(*screen);
     // The flown craft leaves from the cradle and looks out of the tunnel's mouth.
-    ASSERT_TRUE(press(*game.walk, "key:f"));
+    ASSERT_TRUE(press(*game.walk, "key:h"));
     game.walk->run_ticks(1);
     ASSERT_GE(world.viewpoint, 2);
     EXPECT_GT(game.walk->picture().width, 0);

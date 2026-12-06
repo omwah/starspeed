@@ -77,6 +77,14 @@ inline void pin_pulse(games::headless_run& run, const char* code) {
     run.feed({input::input_event::kind::button, code, false, 0, 0});
 }
 
+/// The keys of the script's two launches where a game does not have the original games': the
+/// fighter's, and the recall's with the key held with it (empty: none).
+struct pin_keys {
+    const char* fighter = "key:f";
+    const char* recall = "key:r";
+    const char* recall_with = "";
+};
+
 /// Flies the fight of `cockpit`, which is on top of the session and drawn by `run`, for `frames`
 /// frames with a fixed script: turn to the left for forty frames, throttle up, fire for sixty,
 /// launch a craft and fly it for a hundred and twenty with its gun going, give it up, then steer
@@ -84,7 +92,7 @@ inline void pin_pulse(games::headless_run& run, const char* code) {
 /// way. Nothing in the script reads a random number or a clock.
 inline pinned_fight fly_pinned_fight(games::headless_run& run,
                                      std::weak_ptr<games::screens::combat_screen* const> cockpit,
-                                     int frames) {
+                                     int frames, const pin_keys& keys = {}) {
     pinned_fight out;
     const auto hold = [&](const char* code, bool down) {
         run.feed({input::input_event::kind::button, code, down, 0, 0});
@@ -114,12 +122,16 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
         if (frame == 110)
             hold("key:return", false);
         if (frame == 150) {
-            pin_pulse(run, "key:f");
+            pin_pulse(run, keys.fighter);
             hold("key:return", true);
         }
         if (frame == 270) {
             hold("key:return", false);
-            pin_pulse(run, "key:r");
+            if (*keys.recall_with != '\0')
+                hold(keys.recall_with, true);
+            pin_pulse(run, keys.recall);
+            if (*keys.recall_with != '\0')
+                hold(keys.recall_with, false);
         }
         if (frame >= 300) {
             // (Whatever is being flown turns at the nearest live ship and keeps firing.)

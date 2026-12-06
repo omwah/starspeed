@@ -57,7 +57,7 @@ bool flown(const std::string& saves, int species, int level, test::pinned_fight&
     const auto watching = cockpit->watch();
     run.session->screens().push(std::move(screen));
     walk.run_ticks(4);
-    out = test::fly_pinned_fight(walk, watching, frames);
+    out = test::fly_pinned_fight(walk, watching, frames, {"key:h", "key:r", "key:left_ctrl"});
     return true;
 }
 

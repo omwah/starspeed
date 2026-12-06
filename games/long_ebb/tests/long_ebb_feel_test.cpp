@@ -209,7 +209,7 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_launch");
     ASSERT_TRUE(game.begin());
-    const char* const keys[3] = {"key:k", "key:r", "key:f"};
+    const char* const keys[3] = {"key:m", "key:g", "key:h"};
     struct attitude {
         int heading, pitch, roll;
     };
@@ -1361,7 +1361,7 @@ TEST(long_ebb_feel,
             }
         return changed;
     };
-    for (const char* const key : {"key:k", "key:f"}) {
+    for (const char* const key : {"key:m", "key:h"}) {
         auto* const screen = game.fight(2, 1, 4);
         ASSERT_NE(screen, nullptr) << key;
         auto& world = wide_world_of(*screen);
@@ -1543,7 +1543,7 @@ TEST(long_ebb_feel, a_craft_recalled_with_the_key_flies_into_its_bay_and_is_take
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_recall");
     ASSERT_TRUE(game.begin());
-    for (const char* const key : {"key:k", "key:f"}) {
+    for (const char* const key : {"key:m", "key:h"}) {
         auto* const screen = game.fight(2, 0, 4);
         ASSERT_NE(screen, nullptr) << key;
         game.idle_engines();
@@ -1559,7 +1559,7 @@ TEST(long_ebb_feel, a_craft_recalled_with_the_key_flies_into_its_bay_and_is_take
             if (world.bodies[static_cast<std::size_t>(i)].category == 5)
                 put_body(world, i, -60000, -60000, 0);
         put_body(world, craft, 4000, 2500, 1500);
-        ASSERT_TRUE(press(*game.walk, "key:r"));
+        ASSERT_TRUE(press_with(*game.walk, "key:left_ctrl", "key:r"));
         EXPECT_EQ(screen->banner(), "Craft recalled.") << key;
         EXPECT_GE(screen->sim().viewpoint(), 2) << key << ": the view stays with it";
         EXPECT_EQ(screen->instruments().missiles, before - 1)
@@ -1587,7 +1587,7 @@ TEST(long_ebb_feel, a_craft_flown_out_of_range_is_told_so_on_the_console_once) {
     ASSERT_NE(screen, nullptr);
     game.idle_engines();
     auto& world = wide_world_of(*screen);
-    ASSERT_TRUE(press(*game.walk, "key:f"));
+    ASSERT_TRUE(press(*game.walk, "key:h"));
     const int craft = screen->sim().viewpoint();
     ASSERT_GE(craft, 2);
     put_body(world, craft, 20000, 0, 0);
