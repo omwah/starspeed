@@ -658,6 +658,11 @@ private:
     std::string emergency_refusal(const combat::ship_model& ship);
     /// Why the game's rules will not let the ship set out for `to` (empty: they will).
     std::string rules_refuse_journey(entt::entity to);
+    /// The game's warning for a journey to `to` that is let go (empty: none).
+    std::string rules_journey_note(entt::entity to);
+    /// `rush` (the drive's cockpit), saying `note` as it starts if there is one.
+    static std::unique_ptr<ui::screen> with_drive_note(std::unique_ptr<ui::screen> rush,
+                                                       const std::string& note);
     /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,
     /// by the working parts of its drive.
     int fuel_for_leg(const combat::ship_model& ship, int length) const;

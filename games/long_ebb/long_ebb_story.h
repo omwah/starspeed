@@ -63,6 +63,10 @@ void note_stage_here(hooks::campaign_view& view, entt::entity system);
 std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::entity to,
                            int legs);
 
+/// A warning for a journey that may begin (the drive does not refuse it): it ends on the last day
+/// of the run or after it, so that the Ebb will be there before the tug. Empty otherwise.
+std::string journey_note(hooks::campaign_view& view, entt::entity from, entt::entity to, int legs);
+
 /// The console's warning at `system`: the Ebb is close, or the tug is stranded by it (empty where
 /// neither is so).
 std::string warning_at(hooks::campaign_view& view, entt::entity system);

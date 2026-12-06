@@ -847,6 +847,8 @@ TEST(world_events, a_game_that_refuses_no_journey_is_not_asked_for_the_legs_of_o
         auto& rules = *ext::service_ref<games::hooks::world_events>(game.g.game->services());
         EXPECT_FALSE(rules.refuses_journeys()) << own;
         EXPECT_EQ(rules.refuse_journey(seen, entt::null, entt::null, 3), "");
+        EXPECT_FALSE(rules.notes_journeys()) << own;
+        EXPECT_EQ(rules.journey_note(seen, entt::null, entt::null, 3), "");
         // (A saved game loaded is told to the rules, which the originals' leave as it was.)
         const auto before = game.vars();
         rules.loaded(seen);

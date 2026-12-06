@@ -75,6 +75,17 @@ public:
         (void)view, (void)from, (void)to, (void)legs;
         return {};
     }
+    /// Whether `journey_note` ever says anything (a game that does not says false, so that the
+    /// legs of a journey are not worked out for it).
+    virtual bool notes_journeys() const { return false; }
+    /// A line of warning for a journey that may begin (empty: none), asked as the chart shows the
+    /// system chosen and as the drive starts: the journey is not refused by it. The arguments are
+    /// those of `refuse_journey`. Draws nothing, changes nothing.
+    virtual std::string journey_note(campaign_view& view, entt::entity from, entt::entity to,
+                                     int legs) {
+        (void)view, (void)from, (void)to, (void)legs;
+        return {};
+    }
     /// A line the cockpit says as it is made at `system`, and again every twenty seconds while the
     /// ship stays (empty: none). Draws nothing, changes nothing.
     virtual std::string cockpit_warning(campaign_view& view, entt::entity system) {
@@ -131,6 +142,11 @@ public:
     std::string refuse_journey(campaign_view& view, entt::entity from, entt::entity to,
                                int legs) override {
         return next_->refuse_journey(view, from, to, legs);
+    }
+    bool notes_journeys() const override { return next_->notes_journeys(); }
+    std::string journey_note(campaign_view& view, entt::entity from, entt::entity to,
+                             int legs) override {
+        return next_->journey_note(view, from, to, legs);
     }
     std::string cockpit_warning(campaign_view& view, entt::entity system) override {
         return next_->cockpit_warning(view, system);

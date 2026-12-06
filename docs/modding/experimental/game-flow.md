@@ -90,6 +90,9 @@ Three more steps of `world_events` are optional: the original games' answer to e
   told to go, a navigator that is out) and before the fuel is looked at. `from` is the system the ship is at (null in
   open space), `to` the system chosen and `legs` the number of legs the journey has (`travel.legs`). The answer is the
   line the chart puts in its bar or the cockpit's console says; empty lets the journey begin. It changes nothing.
+- `journey_note(view, from, to, legs)` (with `notes_journeys()`, which a game that says nothing leaves false) is asked with the
+  same arguments for a journey that is let go. A line it answers is a warning, not a refusal: the chart's bar says it in place
+  of the chosen system's name, and the cockpit says it as the drive starts. Empty: none (the original games). It changes nothing.
 - `cockpit_warning(view, system)` is asked as a cockpit is made at `system`. A line it answers is the first the console
   says and is said again every twenty seconds while the cockpit stays, when the console is quiet (it takes the place of
   the system's greeting).

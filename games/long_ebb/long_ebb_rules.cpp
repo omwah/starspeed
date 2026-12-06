@@ -322,6 +322,11 @@ public:
                                int legs) override {
         return story::refuse_journey(view, from, to, legs);
     }
+    bool notes_journeys() const override { return true; }
+    std::string journey_note(hooks::campaign_view& view, entt::entity from, entt::entity to,
+                             int legs) override {
+        return story::journey_note(view, from, to, legs);
+    }
     std::string cockpit_warning(hooks::campaign_view& view, entt::entity system) override {
         return story::warning_at(view, system);
     }

@@ -207,6 +207,15 @@ void starmap_screen::choose(std::size_t position) {
     body_ = 0;
 }
 
+std::string starmap_screen::bar_line() const {
+    if (!status_.empty())
+        return status_;
+    if (journey_note_ && !systems_.empty())
+        if (auto note = journey_note_(systems_[selected_]); !note.empty())
+            return note;
+    return roams() ? chosen_line() : name_of_selected();
+}
+
 int starmap_screen::cost_of_selected() const {
     return fuel_cost_ && !systems_.empty() ? fuel_cost_(systems_[selected_]) : 0;
 }
@@ -870,8 +879,7 @@ void starmap_screen::draw_map(screen_context& ctx) {
     text(l.fuel_onboard.at.x, l.fuel_onboard.at.y,
          m.fuel_onboard + std::to_string(st.instruments.fuel), entry(l.fuel_onboard.colour));
     // The bar: the chosen system's name, or why the ship cannot go there.
-    const std::string in_bar =
-        status_.empty() ? (roams() ? chosen_line() : name_of_selected()) : status_;
+    const std::string in_bar = bar_line();
     text(l.bar.x + (l.bar_width - r.text_width(ctx.font, in_bar)) / 2, l.bar.y, in_bar,
          entry(l.bar_colour));
     if (!plain.help_words.empty())
@@ -935,7 +943,7 @@ void starmap_screen::draw(screen_context& ctx) {
              a.fuel_onboard + std::to_string(st.instruments.fuel), l.fuel_onboard.colour);
     }
     draw_below(ctx);
-    centred_in_bar(status_.empty() ? name_of_selected() : status_, l.bar_colour);
+    centred_in_bar(bar_line(), l.bar_colour);
 }
 
 } // namespace starspeed::games::screens

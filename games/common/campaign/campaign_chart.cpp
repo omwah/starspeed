@@ -412,6 +412,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     }
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
+    chart->set_journey_note([this](entt::entity to) { return rules_journey_note(to); });
     chart->set_fuel_cost([this](entt::entity to) {
         const auto shown = instruments();
         return fuel_for_journey(shown.model ? *shown.model : *ships().player_model(), to);
@@ -932,9 +933,20 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
         refusal = travel_words(13);
         return nullptr;
     }
+    const auto note = rules_journey_note(to);
     begin_journey(to);
-    return drive_view(
-        fly_on(), 100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
+    return with_drive_note(
+        drive_view(fly_on(),
+                   100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
+        note);
+}
+
+std::unique_ptr<ui::screen> campaign::with_drive_note(std::unique_ptr<ui::screen> rush,
+                                                      const std::string& note) {
+    if (!note.empty())
+        if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(rush.get()))
+            cockpit->say(note);
+    return rush;
 }
 
 void campaign::begin_journey(entt::entity to) {
@@ -974,6 +986,20 @@ std::string campaign::rules_refuse_journey(entt::entity to) {
     const int legs = static_cast<int>(travel_service().legs(journey_distance(to)).size());
     auto seen = view();
     return world_event_service().refuse_journey(seen, from, to, legs);
+}
+
+std::string campaign::rules_journey_note(entt::entity to) {
+    if (!world_event_service().notes_journeys() || to == entt::null || !world_.valid(to) ||
+        !world_.all_of<star_system_info>(to))
+        return {};
+    entt::entity from = entt::null;
+    for (const auto p : world_.view<player_tag, location>())
+        from = world_.get<location>(p).system;
+    if (from == to)
+        return {}; // (nowhere to go)
+    const int legs = static_cast<int>(travel_service().legs(journey_distance(to)).size());
+    auto seen = view();
+    return world_event_service().journey_note(seen, from, to, legs);
 }
 
 std::string campaign::emergency_refusal(const combat::ship_model& ship) {
@@ -1057,9 +1083,12 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_model& 
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
+    const auto note = rules_journey_note(travelling().journey().to);
     begin_journey(travelling().journey().to);
-    return drive_view(
-        fly_on(), 100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
+    return with_drive_note(
+        drive_view(fly_on(),
+                   100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
+        note);
 }
 
 // On at a price: ten hits of one point each on the ship, then on to the chosen system.
@@ -1084,10 +1113,13 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto to = travelling().journey().to;
     cockpit.show_drive_hits(std::move(hits), [this, to] {
+        const auto note = rules_journey_note(to);
         begin_journey(to);
-        return drive_view(
-            fly_on(),
-            100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2));
+        return with_drive_note(
+            drive_view(
+                fly_on(),
+                100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
+            note);
     });
     return nullptr;
 }

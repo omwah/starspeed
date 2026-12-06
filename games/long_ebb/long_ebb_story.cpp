@@ -30,7 +30,7 @@ constexpr const char* fallback_drowned_name = "Drowned";
 /// The places of the words of the Ebb's stages in the `rules` list of `content/screen_words.json`.
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
-                      too_late = 5, loan_told = 10;
+                      too_late = 5, loan_told = 10, late_arrival = 13;
 // (Places 6 to 9 held the words the chart once wrote by a system; it writes none now, and the
 // places stay so that the loans' keep theirs.)
 } // namespace rule_word
@@ -129,6 +129,17 @@ std::string refuse_journey(hooks::campaign_view& view, entt::entity from, entt::
         return rule_text(view, rule_word::enveloped);
     if (day + static_cast<std::int64_t>(legs) * days_a_leg >= drowns)
         return rule_text(view, rule_word::too_late);
+    return {};
+}
+
+std::string journey_note(hooks::campaign_view& view, entt::entity from, entt::entity to, int legs) {
+    (void)from;
+    if (to == entt::null)
+        return {};
+    // (Where the journey ends on the last day or after it, whether the place drowns or not: Harbour
+    // never drowns, but the run ends on the day.)
+    if (day_in(view.world()) + static_cast<std::int64_t>(legs) * days_a_leg >= last_day)
+        return rule_text(view, rule_word::late_arrival);
     return {};
 }
 

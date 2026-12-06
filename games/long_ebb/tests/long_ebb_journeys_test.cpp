@@ -32,6 +32,7 @@
 #include <iostream>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -633,7 +634,7 @@ TEST(long_ebb_journeys, margin_cannot_send_the_tug_home_once_its_day_is_close) {
     EXPECT_EQ(tug_at(game), margin);
 }
 
-TEST(long_ebb_journeys, a_jump_home_that_ends_on_or_after_the_last_day_is_not_warned_of_today) {
+TEST(long_ebb_journeys, a_jump_home_that_ends_on_or_after_the_last_day_is_warned_of_and_goes) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_late_home");
     ASSERT_TRUE(game.begin());
@@ -644,6 +645,59 @@ TEST(long_ebb_journeys, a_jump_home_that_ends_on_or_after_the_last_day_is_not_wa
     // nothing to say, and the jump is let go: the run ends on the arrival.
     EXPECT_EQ(story::refuse_journey(view, game.system(shepherd), game.system(harbour), 2), "");
     EXPECT_EQ(story::warning_at(view, game.system(harbour)), "");
+    // It is warned of: the Ebb will be there first. The days of the arrival decide.
+    const std::string words = "WARNING: the Ebb will be here before you.";
+    for (const auto& [day, legs, warned] : {std::tuple{34, 2, false},
+                                            {35, 2, false},
+                                            {36, 2, true},
+                                            {37, 2, true},
+                                            {38, 2, true},
+                                            {37, 1, false},
+                                            {38, 1, true},
+                                            {39, 1, true},
+                                            {39, 3, true},
+                                            {0, 1, false}}) {
+        game.vars()["mod.long-ebb.day"] = day;
+        EXPECT_EQ(story::journey_note(view, game.system(shepherd), game.system(harbour), legs),
+                  warned ? words : "")
+            << "day " << day << ", " << legs << " legs: arrival on day " << day + 2 * legs;
+    }
+}
+
+TEST(long_ebb_journeys, the_chart_warns_of_a_late_arrival_in_its_bar_and_the_drive_goes_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_late_bar");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(legs_between(game, harbour, shepherd), 2);
+    const std::string words = "WARNING: the Ebb will be here before you.";
+    for (const auto& [day, warned] : {std::pair{34, false}, {35, false}, {36, true}, {38, true}}) {
+        game.vars()["mod.long-ebb.day"] = day;
+        auto chart = game.run.game->make_named("chart", {});
+        auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+        ASSERT_NE(map, nullptr);
+        game.run.session->screens().push(std::move(chart));
+        game.walk->run_ticks(2);
+        ASSERT_TRUE(map->select(game.system(shepherd)));
+        game.walk->run_ticks(2);
+        EXPECT_EQ(map->bar_line() == words, warned) << "day " << day << ": " << map->bar_line();
+        if (!warned)
+            EXPECT_TRUE(map->bar_line().starts_with("Shepherd")) << map->bar_line();
+        game.run.session->screens().pop();
+        game.walk->run_ticks(2);
+    }
+    // The jump still goes, and the cockpit's drive says it as it starts.
+    game.vars()["mod.long-ebb.day"] = 36;
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    ASSERT_NE(map, nullptr);
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    ASSERT_TRUE(map->select(game.system(shepherd)));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    game.walk->run_ticks(6);
+    ASSERT_NE(cockpit_of(game), nullptr) << "the drive starts: " << game.walk->screen_name();
+    EXPECT_TRUE(cockpit_of(game)->driving());
+    EXPECT_EQ(cockpit_of(game)->banner(), words);
 }
 
 TEST(long_ebb_journeys,

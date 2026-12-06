@@ -89,6 +89,14 @@ public:
     /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
     void move_eye(int by) { camera_.zoom = static_cast<std::int16_t>(camera_.zoom + by); }
     void set_fuel_cost(std::function<int(entt::entity)> cost) { fuel_cost_ = std::move(cost); }
+    /// A line of warning for the journey to a system that is let go (empty: none): the bar says it
+    /// while the system is chosen, in place of its name.
+    void set_journey_note(std::function<std::string(entt::entity)> note) {
+        journey_note_ = std::move(note);
+    }
+    /// What the bar says: a refusal or report if there is one, else the journey's warning, else the
+    /// chosen system's name (and, on a map with a roaming pointer, how far it is).
+    std::string bar_line() const;
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -211,6 +219,7 @@ private:
     std::function<state()> state_;
     std::function<chart_overlay()> overlay_;
     std::function<int(entt::entity)> fuel_cost_;
+    std::function<std::string(entt::entity)> journey_note_;
     std::optional<assets> assets_;
     std::optional<map_assets> map_;
     std::unique_ptr<cockpit_panel> panel_;
