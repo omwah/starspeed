@@ -643,6 +643,33 @@ def cockpit_content_text(content):
     return "{\n" + ",\n".join(lines) + "\n}\n"
 
 
+def craft_places(name, show=None):
+    """One `crafts` entry of the cockpit's layout: the kind of craft, its panel and frame (the pictures craft_art.py
+    draws), and the places of its view's instruments from places.CRAFTS. `show` names what the panel leaves out."""
+    c = places.CRAFTS[name]
+    gx, gy, gw, gh = c["gauges"]
+    xs = c["columns"]
+    cuts = c["cuts"]
+    missile = {
+        "view_h": c["view_h"],
+        "gauges": dict(zip("xywh", c["gauges"])), "gauges_max_y": c["gauges_max_y"],
+        "piece_base": c["base"], "piece_rise": c["rise"], "piece": list(c["piece"]),
+        "filler": {"x": gx + gw - 2, "y": gy, "w": 2, "h": gh}, "filler_colour": BLACK,
+        "charge": {"cut": list(cuts[0]), "x": xs[0]},
+        "speed": {"cut": list(cuts[1]), "x": xs[1]},
+        "hull": {"cut": list(cuts[2]), "x": xs[2]},
+    }
+    if "radar" in c:
+        rx, ry, rw, rh = c["radar"]
+        missile["radar"] = [rx, ry]
+        missile["radar_size"] = [rw, rh]
+    if "name" in c:
+        missile["system_name"] = dict(zip("xywh", c["name"]))
+    if show:
+        missile["show"] = show
+    return {"craft": c["craft"], "panel": c["panel"], "frame": c["frame"], "missile": missile}
+
+
 def cockpit(which=None):
     """The cockpit: the canopy picture's window, the lance's meter, the missiles' crosses, the speed slider and fuel
     gauge, the target's display and radar, and the hornet's panel (what is flown away from the tug). `which` is
@@ -720,6 +747,10 @@ def cockpit(which=None):
             "dark_bar": [[GO, BLACK], [STOP, BLACK]],
             "system_name": dict(zip("xywh", h["system_name"])), "name_colours": [TEXT, BLACK],
         },
+        # (The craft the tug carries have views of their own: the fighter's canopy with its bigger radar and
+        # instruments, and the kamikaze craft's armoured shell with its two readings and nothing else.)
+        "crafts": [craft_places("maul", {"radar": False, "charge": False, "bars": False, "name": False}),
+                   craft_places("hornet")],
     }
 
 

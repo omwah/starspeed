@@ -451,6 +451,38 @@ sha256 = "69f6bdf6022bf59cef9ace71ca0ddc0ed582d44ad1a2c81248f417631927289d"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/craft_hornet.png"
+generator = "tools/craft_art.py"
+command = "python3 tools/craft_art.py ."
+inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e34fd5b87aa10d55899b8b5b0781820325c3e0ea7b0f1728b4da0dba9fa70772"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/craft_hornet_frame.png"
+generator = "tools/craft_art.py"
+command = "python3 tools/craft_art.py ."
+inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "31dac978327ac069d0434b4dca24ba0680279350d5a280f92afff836e5adf061"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/craft_maul.png"
+generator = "tools/craft_art.py"
+command = "python3 tools/craft_art.py ."
+inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "21bee41904874ad3f02f3ed29ab93a295df3d975f2b4f355f568a8a15d8e723f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/craft_maul_frame.png"
+generator = "tools/craft_art.py"
+command = "python3 tools/craft_art.py ."
+inputs = ["tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "6e34a4c63d3ca658d20d10588d05b60d61b2471983034a622054645abc5fd428"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/lectern.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."

@@ -507,10 +507,14 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
         auto* const screen = game.fight(species, 1, 4);
         ASSERT_NE(screen, nullptr) << species;
         auto& world = cockpit_game::world_of(*screen);
-        ASSERT_TRUE(press(*game.walk, "key:h"));
-        game.walk->run_ticks(8);
-        const int craft = world.viewpoint;
+        // (The gnat, which has the plain panel: the hornet's canopy has steel of its own in the
+        // view.)
+        const int craft = world.launch_missile(1, -1);
         ASSERT_GE(craft, 2) << "the launched craft is flown";
+        world.bodies[static_cast<std::size_t>(craft)].eject = 0;
+        world.bodies[static_cast<std::size_t>(craft)].release_left = 0;
+        world.viewpoint = craft;
+        game.walk->run_ticks(8);
         // The tug, which the craft would see among the rest, is put out of its way.
         const auto me = screen->sim().at(craft);
         put_body(world, 0, me.x, me.y - 5000, me.z);
@@ -657,7 +661,9 @@ TEST(long_ebb_cockpit, nothing_the_cockpit_draws_is_in_a_colour_the_engine_anima
     for (const int entry : animated)
         EXPECT_GE(entry, 225) << "an entry of the game's own colours (1 to 224) is animated";
     // The pictures the cockpit shows hold none of them.
-    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png"}) {
+    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png",
+                                   "pictures/craft_hornet.png", "pictures/craft_hornet_frame.png",
+                                   "pictures/craft_maul.png", "pictures/craft_maul_frame.png"}) {
         const auto bytes = text_of(file);
         const auto picture = formats::decode_png(
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
@@ -695,7 +701,9 @@ TEST(long_ebb_cockpit, the_sky_and_the_dust_are_drawn_in_entries_nothing_else_us
         EXPECT_GE(entry, 234) << "an entry of the game's colours or the engine's animation";
         EXPECT_LE(entry, 239) << "an entry the toolkit keeps";
     }
-    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png"}) {
+    for (const char* const file : {"pictures/cockpit.png", "pictures/hornet_panel.png",
+                                   "pictures/craft_hornet.png", "pictures/craft_hornet_frame.png",
+                                   "pictures/craft_maul.png", "pictures/craft_maul_frame.png"}) {
         const auto bytes = text_of(file);
         const auto picture = formats::decode_png(
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
@@ -1134,7 +1142,8 @@ TEST(long_ebb_cockpit,
         << "it only falls: " << ::testing::PrintToString(falling);
     EXPECT_GE(*peak - falling.back(), 300) << "from well up the dial";
     EXPECT_GT(falling.size(), 3u);
-    // A craft flown: the tug's thrusters are not worked, and the needle rests.
+    // A craft flown: the tug's thrusters are not worked; the needle is the fighter's own (the tests
+    // of the craft's cockpits have it read), and falls to rest when the keys are let go.
     ASSERT_TRUE(press(*game.walk, "key:h"));
     game.walk->run_ticks(8);
     ASSERT_GE(screen->sim().viewpoint(), 2) << "the hornet is flown";
@@ -1142,6 +1151,10 @@ TEST(long_ebb_cockpit,
     for (int f = 0; f < 10; ++f)
         game.walk->run_ticks(2);
     game.walk->feed(key("key:w", false));
+    EXPECT_EQ(cockpit_game::world_of(*screen).player_thrusters.heave, 0)
+        << "the tug's thrusters are not asked while a craft is flown";
+    for (int f = 0; f < 120 && use() > 0; ++f)
+        game.walk->run_ticks(2);
     EXPECT_EQ(use(), 0);
 }
 
@@ -4902,4 +4915,402 @@ TEST(long_ebb_cockpit, a_window_changes_only_what_is_drawn_not_the_fight_or_the_
                                                 r.at("w").get<int>(), r.at("h").get<int>()};
         EXPECT_EQ(differing_pixels(plain.picture, windowed.picture, area), 0) << name;
     }
+}
+
+// ---- the cockpits of the craft ---------------------------------------------------------------
+
+namespace {
+
+/// What a flown craft's cockpit is made of: its place in the layout, the pictures it names, and the
+/// palette the pictures show in.
+struct craft_cockpit {
+    games::screens::cockpit_layout layout;
+    const games::screens::cockpit_layout::craft_place* place = nullptr;
+    content::image panel, frame;
+
+    explicit craft_cockpit(int kind) {
+        const auto read = games::screens::read_cockpit_layout(text_of("layouts/cockpit.json"),
+                                                              "layouts/cockpit.json");
+        EXPECT_TRUE(read) << (read ? "" : read.error().message);
+        if (!read)
+            return;
+        layout = *read;
+        place = layout.craft_of(kind);
+        EXPECT_NE(place, nullptr) << "kind " << kind << " has a cockpit of its own";
+        if (!place)
+            return;
+        panel = entries_of(("pictures/" + place->panel + ".png").c_str());
+        frame = entries_of(("pictures/" + place->frame + ".png").c_str());
+    }
+    int panel_at(int x, int y) const {
+        return panel.pixels[static_cast<std::size_t>(y * panel.width + x)];
+    }
+    int frame_at(int x, int y) const {
+        return frame.pixels[static_cast<std::size_t>(y * frame.width + x)];
+    }
+};
+
+/// The craft of `kind` launched in the fight, brought to rest in empty space with its nose along +y
+/// and flown, the fleet and the tug put out of its way. Returns its body's number.
+int fly_craft(games::screens::combat_screen& screen, cockpit_game& game, int kind) {
+    auto& world = cockpit_game::world_of(screen);
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5) {
+            put_body(world, i, 0, -200000, 0);
+            world.bodies[static_cast<std::size_t>(i)].speed = 0;
+        }
+    const int n = world.launch_missile(kind, -1);
+    EXPECT_GE(n, 2);
+    auto& b = world.bodies[static_cast<std::size_t>(n)];
+    b.eject = 0, b.release_left = 0, b.speed = 0;
+    put_body(world, 0, 0, -3000, 0);
+    turn_body(world, 0, 0, 0, 0);
+    world.bodies[0].speed = 0;
+    world.bodies[0].drift = {};
+    put_body(world, n, 0, 0, 0);
+    turn_body(world, n, 0, 0, 0);
+    world.viewpoint = n;
+    game.walk->run_ticks(8);
+    return n;
+}
+
+/// The kind of craft the rules number `item`.
+int kind_of(const char* item) {
+    const auto kinds = json_of("rules/fight_shape.json").at("launch_types");
+    for (std::size_t k = 0; k < kinds.size(); ++k)
+        if (kinds.at(k).value("item", "") == item)
+            return static_cast<int>(k);
+    return -1;
+}
+
+/// How many pixels of the part of the space (x, y, w, h) are not `clear`.
+int not_clear(const content::image& picture, int x, int y, int w, int h, const rgb& clear) {
+    int found = 0;
+    for (int j = 2 * y; j < 2 * (y + h); ++j)
+        for (int i = 2 * x; i < 2 * (x + w); ++i)
+            found += !(at(picture, i, j) == clear);
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_fighter_and_the_kamikaze_craft_each_have_a_cockpit_laid_out_for_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const int hornet = kind_of("hornet"), maul = kind_of("maul");
+    ASSERT_GE(hornet, 0);
+    ASSERT_GE(maul, 0);
+    const craft_cockpit fighter(hornet), shell(maul);
+    ASSERT_NE(fighter.place, nullptr);
+    ASSERT_NE(shell.place, nullptr);
+    EXPECT_EQ(fighter.layout.craft_of(kind_of("gnat")), nullptr) << "the gnat has the plain panel";
+    EXPECT_NE(fighter.place->panel, shell.place->panel);
+    EXPECT_NE(fighter.place->frame, shell.place->frame);
+    // The fighter's radar is bigger than the tug's, and the pieces of its instruments are bigger
+    // than the plain panel's.
+    const auto& radar = fighter.layout.radar;
+    EXPECT_GT(fighter.place->place.radar_w, radar.w);
+    EXPECT_GT(fighter.place->place.radar_h, radar.h);
+    EXPECT_TRUE(fighter.place->place.show_radar);
+    EXPECT_TRUE(fighter.place->place.show_charge);
+    EXPECT_TRUE(fighter.place->place.show_speed);
+    EXPECT_TRUE(fighter.place->place.show_hull);
+    EXPECT_GT(fighter.place->place.piece_h, fighter.layout.missile.piece_h);
+    EXPECT_GT(fighter.place->place.piece_w, fighter.layout.missile.piece_w);
+    // The kamikaze craft shows its speed and its integrity, and nothing else.
+    const auto& m = shell.place->place;
+    EXPECT_TRUE(m.show_speed);
+    EXPECT_TRUE(m.show_hull);
+    EXPECT_FALSE(m.show_radar);
+    EXPECT_FALSE(m.show_charge);
+    EXPECT_FALSE(m.show_bars);
+    EXPECT_FALSE(m.show_name);
+    // Their pictures are of the space's size and are drawn in the game's own colours; a frame lets
+    // the view show where the pilot sees out, and leaves the sight's place clear.
+    for (const auto* c : {&fighter, &shell}) {
+        for (const auto* picture : {&c->panel, &c->frame}) {
+            EXPECT_EQ(picture->width, c->layout.space.width);
+            EXPECT_EQ(picture->height, c->layout.space.height);
+            const std::set<int> used(picture->pixels.begin(), picture->pixels.end());
+            for (int entry = 225; entry < 240; ++entry)
+                EXPECT_EQ(used.count(entry), 0u) << "animated or toolkit entry " << entry;
+            for (const int entry : {234, 235, 236, 237, 238})
+                EXPECT_EQ(used.count(entry), 0u) << "the sky's entry " << entry;
+        }
+        const int view_h = c->place->place.view_h;
+        EXPECT_EQ(c->frame_at(480, (view_h + 1) / 2), 0) << "the sight's place is clear";
+        int solid = 0;
+        for (int y = 0; y < view_h; ++y)
+            for (int x = 0; x < 960; ++x)
+                solid += c->frame_at(x, y) != 0;
+        if (c == &fighter)
+            EXPECT_LT(solid, view_h * 960 / 3) << "the canopy leaves most of the view";
+        else
+            EXPECT_GT(solid, view_h * 960 / 2) << "the shell covers most of the view";
+        for (int y = view_h; y < 540; ++y)
+            for (int x = 0; x < 960; ++x)
+                ASSERT_EQ(c->frame_at(x, y), 0) << "the frame is of the view alone";
+    }
+    // The pieces the instruments are cut from lie where the game clears (the radar's field, the
+    // room of the instruments), so that nothing of them shows.
+    for (const auto* c : {&fighter, &shell}) {
+        const auto& p = c->place->place;
+        const std::array<const games::screens::cockpit_cut*, 3> cuts{&p.charge, &p.speed, &p.hull};
+        for (const auto* cut : cuts) {
+            const bool in_gauges = cut->cut_x >= p.gauges.x && cut->cut_y >= p.gauges.y &&
+                                   cut->cut_x + p.piece_w <= p.gauges.x + p.gauges.w &&
+                                   cut->cut_y + p.piece_h <= p.gauges.y + p.gauges.h;
+            const int rw = p.radar_w > 0 ? p.radar_w : 100, rh = p.radar_h > 0 ? p.radar_h : 75;
+            const bool in_radar = p.show_radar && cut->cut_x >= p.radar_x &&
+                                  cut->cut_y >= p.radar_y &&
+                                  cut->cut_x + p.piece_w <= p.radar_x + rw &&
+                                  cut->cut_y + p.piece_h <= p.radar_y + rh;
+            EXPECT_TRUE(in_gauges || in_radar) << c->place->panel;
+        }
+    }
+}
+
+TEST(long_ebb_cockpit, the_fighter_is_flown_from_a_canopy_with_a_big_radar_and_three_instruments) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const places p;
+    cockpit_game game("starspeed_long_ebb_craft_hornet");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    const int hornet = kind_of("hornet");
+    const craft_cockpit c(hornet);
+    ASSERT_NE(c.place, nullptr);
+    fly_craft(*screen, game, hornet);
+    // A foe off to the side of the craft, for the radar to show.
+    auto& world = cockpit_game::world_of(*screen);
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 5 &&
+            world.bodies[static_cast<std::size_t>(i)].owner != 1) {
+            put_body(world, i, 2200, 1800, -600);
+            break;
+        }
+    game.walk->run_ticks(12);
+    const auto picture = game.walk->picture();
+    shoot(picture, "hornet_cockpit.png");
+    // The canopy's frame is laid over the view: its pixels are the frame's entries.
+    int checked = 0, wrong = 0;
+    for (int y = 0; y < c.place->place.view_h; y += 3)
+        for (int x = 0; x < 960; x += 3)
+            if (const int entry = c.frame_at(x, y); entry != 0) {
+                ++checked;
+                wrong += !(at(picture, 2 * x, 2 * y) == p.entry(entry));
+            }
+    EXPECT_GT(checked, 2000);
+    EXPECT_LT(wrong, checked / 50) << "the frame is over the view";
+    // The panel is the craft's own: outside what the game draws in, it is the picture.
+    const auto& m = c.place->place;
+    int panel_wrong = 0, panel_checked = 0;
+    for (int y = m.view_h + 14; y < 540; y += 3)
+        for (int x = 0; x < 960; x += 3) {
+            const bool in_radar = x >= m.radar_x - 1 && x < m.radar_x + m.radar_w + 1 &&
+                                  y >= m.radar_y - 1 && y < m.radar_y + m.radar_h + 1;
+            const bool in_gauges = x >= m.gauges.x - 1 && x < m.gauges.x + m.gauges.w + 1 &&
+                                   y >= m.gauges.y - 1 && y < m.gauges.y + m.gauges.h + 1;
+            const bool in_name =
+                x >= m.system_name.x - 1 && x < m.system_name.x + m.system_name.w + 1 &&
+                y >= m.system_name.y - 1 && y < m.system_name.y + m.system_name.h + 1;
+            if (in_radar || in_gauges || in_name)
+                continue;
+            ++panel_checked;
+            panel_wrong += !(at(picture, 2 * x, 2 * y) == p.entry(c.panel_at(x, y)));
+        }
+    EXPECT_GT(panel_checked, 8000);
+    EXPECT_EQ(panel_wrong, 0) << "the panel is the hornet's own picture";
+    // The radar is bigger than the tug's and has marks all over its field: the part of it beyond
+    // the radar's drawing (100 x 75) is used.
+    const rgb clear = at(picture, 2 * (m.radar_x + 2), 2 * (m.radar_y + 2));
+    EXPECT_GT(not_clear(picture, m.radar_x + 130, m.radar_y, m.radar_w - 130, m.radar_h, clear),
+              20);
+    EXPECT_GT(not_clear(picture, m.radar_x, m.radar_y + 95, m.radar_w, m.radar_h - 95, clear), 20);
+    EXPECT_GT(m.radar_w, p.layout.at("radar").at("w").get<int>());
+    EXPECT_GT(m.radar_h, p.layout.at("radar").at("h").get<int>());
+    // The three instruments' pieces are laid at their columns (the room round them is cleared).
+    const std::array<const games::screens::cockpit_cut*, 3> cuts{&m.charge, &m.speed, &m.hull};
+    for (const auto* cut : cuts)
+        EXPECT_GT(not_clear(picture, cut->x, m.gauges.y, m.piece_w, m.gauges.h, clear), 400)
+            << "the piece at " << cut->x;
+    // The hull's piece stands as high as it is whole: the picture's own piece from its top.
+    EXPECT_TRUE(at(picture, 2 * (m.hull.x + 10), 2 * (m.piece_base - m.piece_rise + 20)) ==
+                p.entry(c.panel_at(m.hull.cut_x + 10, m.hull.cut_y + 20)))
+        << "the hull is whole: the piece is at its full height";
+}
+
+TEST(long_ebb_cockpit,
+     the_kamikaze_craft_is_flown_from_a_shell_that_shows_its_speed_and_its_integrity) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const places p;
+    cockpit_game game("starspeed_long_ebb_craft_maul");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    const int maul = kind_of("maul");
+    const craft_cockpit c(maul);
+    ASSERT_NE(c.place, nullptr);
+    fly_craft(*screen, game, maul);
+    game.walk->run_ticks(12);
+    const auto picture = game.walk->picture();
+    shoot(picture, "maul_cockpit.png");
+    const auto& m = c.place->place;
+    int checked = 0, wrong = 0;
+    for (int y = 0; y < m.view_h; y += 3)
+        for (int x = 0; x < 960; x += 3)
+            if (const int entry = c.frame_at(x, y); entry != 0) {
+                ++checked;
+                wrong += !(at(picture, 2 * x, 2 * y) == p.entry(entry));
+            }
+    EXPECT_GT(checked, 10000);
+    EXPECT_LT(wrong, checked / 50) << "the shell is over the view";
+    // Below the view the panel is its own picture except in the room of the instruments, where
+    // there is only the two readings' pieces and the black the game clears to.
+    int panel_wrong = 0;
+    for (int y = m.view_h + 14; y < 540; y += 2)
+        for (int x = 0; x < 960; x += 2) {
+            const bool in_gauges = x >= m.gauges.x - 1 && x < m.gauges.x + m.gauges.w + 1 &&
+                                   y >= m.gauges.y - 1 && y < m.gauges.y + m.gauges.h + 1;
+            if (!in_gauges)
+                panel_wrong += !(at(picture, 2 * x, 2 * y) == p.entry(c.panel_at(x, y)));
+        }
+    EXPECT_EQ(panel_wrong, 0) << "no radar, no lights, no charge: the panel is its picture";
+    const rgb clear = at(picture, 2 * (m.gauges.x + m.gauges.w / 2), 2 * (m.gauges.y + 4));
+    const int middle_gap = not_clear(picture, m.hull.x + m.piece_w + 8, m.gauges.y,
+                                     m.speed.x - m.hull.x - m.piece_w - 16, m.gauges.h, clear);
+    EXPECT_EQ(middle_gap, 0) << "nothing between the two readings (no radar's marks, no charge)";
+    // The speed's piece is at the rest of a craft that goes nowhere: its top rows at the base; the
+    // hull's is whole, at its full height.
+    EXPECT_GT(not_clear(picture, m.speed.x, m.gauges.y, m.piece_w, m.gauges.h, clear), 100);
+    EXPECT_GT(not_clear(picture, m.hull.x, m.gauges.y, m.piece_w, m.gauges.h, clear), 4000);
+    EXPECT_TRUE(at(picture, 2 * (m.hull.x + 10), 2 * (m.piece_base - m.piece_rise + 20)) ==
+                p.entry(c.panel_at(m.hull.cut_x + 10, m.hull.cut_y + 20)));
+}
+
+namespace {
+
+/// How a craft flown from rest moves when `keys` are held for `ticks`: where it ends (whole units
+/// from where it began, along the world's axes), its spin about its nose, the dial's reading at the
+/// end of the hold and the fight's hash.
+struct thrust_run {
+    int dx = 0, dy = 0, dz = 0, spin = 0, dial = 0, roll = 0;
+    std::uint64_t hash = 0;
+};
+
+thrust_run thrust_craft_with(const std::string& saves, int kind,
+                             const std::vector<const char*>& keys, int ticks) {
+    thrust_run out;
+    cockpit_game game(saves.c_str());
+    EXPECT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    EXPECT_NE(screen, nullptr);
+    if (!screen)
+        return out;
+    const int n = fly_craft(*screen, game, kind);
+    auto& world = cockpit_game::world_of(*screen);
+    const auto before = screen->sim().at(n);
+    for (const char* k : keys)
+        game.walk->feed(key(k, true));
+    for (int f = 0; f < ticks / 2; ++f)
+        game.walk->run_ticks(2);
+    out.dial = screen->instruments().thrust_use;
+    for (const char* k : keys)
+        game.walk->feed(key(k, false));
+    game.walk->run_ticks(2);
+    const auto after = screen->sim().at(n);
+    out.dx = after.x - before.x, out.dy = after.y - before.y, out.dz = after.z - before.z;
+    out.spin = world.bodies[static_cast<std::size_t>(n)].spin.y;
+    out.roll = world.bodies[static_cast<std::size_t>(n)].roll16();
+    out.hash = world.hash();
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit,
+     the_thruster_keys_move_the_fighter_along_its_own_axes_and_the_dial_reads_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const int hornet = kind_of("hornet");
+    const auto rest = thrust_craft_with("starspeed_long_ebb_thr_rest", hornet, {}, 160);
+    EXPECT_EQ(rest.dx, 0);
+    EXPECT_EQ(rest.dy, 0);
+    EXPECT_EQ(rest.dz, 0);
+    EXPECT_EQ(rest.dial, 0);
+    const auto right = thrust_craft_with("starspeed_long_ebb_thr_right", hornet, {"key:d"}, 160);
+    EXPECT_GT(right.dx, 30) << "D sways the fighter to its right";
+    EXPECT_LT(std::abs(right.dy), right.dx / 4);
+    EXPECT_LT(std::abs(right.dz), right.dx / 4);
+    EXPECT_GT(right.dial, 100) << "the dial reads the fighter's thrusters while it is flown";
+    const auto left = thrust_craft_with("starspeed_long_ebb_thr_left", hornet, {"key:a"}, 160);
+    EXPECT_LT(left.dx, -30);
+    const auto up = thrust_craft_with("starspeed_long_ebb_thr_up", hornet, {"key:w"}, 160);
+    EXPECT_GT(up.dz, 30) << "W heaves it up";
+    const auto ahead = thrust_craft_with("starspeed_long_ebb_thr_ahead", hornet, {"key:r"}, 160);
+    EXPECT_GT(ahead.dy, 30) << "R is a burst along the nose";
+    const auto roll = thrust_craft_with("starspeed_long_ebb_thr_roll", hornet, {"key:e"}, 160);
+    EXPECT_NE(roll.spin, 0) << "E spins it about its nose";
+    EXPECT_NE(roll.roll, 0);
+    // The same hold twice is the same fight.
+    const auto again =
+        thrust_craft_with("starspeed_long_ebb_thr_right_again", hornet, {"key:d"}, 160);
+    EXPECT_EQ(again.hash, right.hash);
+    EXPECT_EQ(again.dx, right.dx);
+    // Momentum: let go, the fighter keeps drifting for a while and comes to rest.
+    cockpit_game game("starspeed_long_ebb_thr_coast");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    const int n = fly_craft(*screen, game, hornet);
+    game.walk->feed(key("key:d", true));
+    game.walk->run_ticks(90);
+    game.walk->feed(key("key:d", false));
+    game.walk->run_ticks(2);
+    const int x0 = screen->sim().at(n).x;
+    game.walk->run_ticks(20);
+    const int x1 = screen->sim().at(n).x;
+    EXPECT_GT(x1, x0 + 2) << "it keeps its momentum when the key is let go";
+    game.walk->run_ticks(400);
+    const int x2 = screen->sim().at(n).x;
+    game.walk->run_ticks(40);
+    EXPECT_EQ(screen->sim().at(n).x, x2) << "and comes to rest";
+    EXPECT_EQ(screen->instruments().thrust_use, 0);
+}
+
+TEST(long_ebb_cockpit, the_kamikaze_craft_has_no_thrusters_and_the_tug_keeps_its_own) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const int maul = kind_of("maul");
+    for (const char* key_name : {"key:d", "key:w", "key:r", "key:e"}) {
+        const auto held = thrust_craft_with(std::string("starspeed_long_ebb_thr_maul_") + key_name,
+                                            maul, {key_name}, 160);
+        EXPECT_EQ(held.dx, 0) << key_name;
+        EXPECT_EQ(held.dz, 0) << key_name;
+        EXPECT_EQ(held.dial, 0) << key_name;
+        EXPECT_EQ(held.spin, 0) << key_name;
+    }
+    // The tug's thrusters still push the tug, with no craft out.
+    cockpit_game game("starspeed_long_ebb_thr_tug");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    const int before = screen->sim().at(0).x;
+    game.walk->feed(key("key:d", true));
+    game.walk->run_ticks(40);
+    game.walk->feed(key("key:d", false));
+    EXPECT_NE(screen->sim().at(0).x, before);
+    EXPECT_GT(screen->instruments().thrust_use, 0);
+}
+
+TEST(long_ebb_cockpit, the_fighter_thrusters_are_the_packs_own_numbers_and_quicker_than_the_tugs) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto n = json_of("rules/fight_world.json");
+    for (const char* k : {"craft_thruster_sway", "craft_thruster_heave", "craft_thruster_surge",
+                          "craft_thruster_roll", "craft_thruster_top"})
+        EXPECT_GT(n.value(k, 0), 0) << k;
+    // The tug's push is a force over its mass in fine units a frame; the fighter's own number is
+    // the push.
+    EXPECT_GT(n.at("craft_thruster_sway").get<int>(),
+              n.at("thruster_sway").get<int>() / n.at("player_mass").get<int>())
+        << "smaller and quicker";
+    EXPECT_GT(n.at("craft_thruster_roll").get<int>(), n.at("thruster_roll").get<int>());
+    EXPECT_GT(n.at("craft_thruster_top").get<int>(), n.at("thruster_top").get<int>());
 }

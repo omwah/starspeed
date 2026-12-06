@@ -17,6 +17,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
     python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
+    python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
     python3 tools/check_ledger_pictures.py pictures            # the hashes; and the system page's seven by size and palette
     python3 tools/check_fit.py fonts                           # the long labels against their places
@@ -80,6 +81,8 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 |---|---|---|
 | `pictures/cockpit.png` | 960 x 540 | cockpit and chart, 960 x 540 units: the tug's cockpit from the seat |
 | `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel, from its seat |
+| `pictures/craft_hornet.png`, `craft_maul.png` | 960 x 540 | the panels the fighter and the kamikaze craft are flown from (below the view; see "The craft's cockpits") |
+| `pictures/craft_hornet_frame.png`, `craft_maul_frame.png` | 960 x 540 | what is laid over the craft's view: the fighter's canopy, the kamikaze craft's armoured shell (colour 0 shows the view) |
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
@@ -94,6 +97,28 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
 | `scenes/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
+
+## The craft's cockpits (`tools/craft_art.py`, `places.CRAFTS`)
+
+The fighter (the hornet, kind 2 of `rules/fight_shape.json`'s `launch_types`) and the kamikaze craft (the maul, kind 0) each
+have a cockpit of their own, named by `crafts` of `layouts/cockpit.json` (written by `layouts.py` from `places.CRAFTS`;
+the engine's side is in `docs/modding/experimental/layouts-cockpit.md`, "What a craft is flown from"). The gnat and the
+turret keep the plain `hornet_panel`. Each has two pictures of 960 x 540, both **drawn in code** by `craft_art.py` from
+polygons and the palette alone (no Blender, no chance) as stand-ins until they are painted:
+
+| Craft | Panel (below the view) | Frame (over the view, rows 0 to 329) |
+|---|---|---|
+| fighter | `craft_hornet.png`: a dash under the glass with a **bigger radar** than the tug's (240 x 180 at 360, 352; the tug's is 200 x 120), the three instruments' well at the left (the charge, the speed and the hull, 56 x 140 pieces), a plate of vents, switches and lamps at the right | `craft_hornet_frame.png`: a **fighter's canopy**: an arched top rail, two slanted struts, side rails, a short spine and a glare shield, steel, riveted; the rest is clear |
+| kamikaze craft | `craft_maul.png`: an **armoured console**: heavy plates, one well with the hull's integrity (left) and the speed (right), warning stripes; nothing else | `craft_maul_frame.png`: an **armoured shell**: plates all over the view but a narrow slit with slanted ends (y 120 to 210, x 130 to 830), a bevelled lip, warning stripes, bolts |
+
+**Where Fable repaints**: replace these four files with painted pictures of the same names and size (indexed, the game's
+palette; colour 0 clear in the frames), and nothing else has to change. A painted frame must leave the view clear
+where the pilot sees out (the sight is at 480, 165) and be clear below row 329; a painted panel must keep what the
+game draws in clear of art that matters: the radar's field (the fighter's rectangle above), the room of the instruments
+(`gauges` in `places.CRAFTS`), and the name's strip (the fighter's), which the game clears each frame; the pieces of the
+instruments are cut from inside those cleared places (`cuts`, so that nothing shows them) and must be painted there
+in the three ramps (`signal` the charge, `go` the speed, `stop` the hull), the size of `piece`, brightest at the top.
+If the places must move, change `places.CRAFTS` and run `layouts.py` and `craft_art.py`.
 
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 

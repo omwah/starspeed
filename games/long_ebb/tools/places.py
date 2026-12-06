@@ -139,6 +139,37 @@ HORNET = {
     "piece_base": 496,
 }
 
+# What the craft the tug carries are flown from (craft_art.py draws the pictures, layouts.py writes the places into the
+# cockpit's layout as `crafts`). `craft` is the kind: the number of its entry in rules/fight_shape.json's launch_types
+# (0 the maul, 2 the hornet). Both have the view across the top, 330 rows, with a frame laid over it, and a panel
+# under it. `radar` is the radar's rectangle (the drawing of 100 x 75 is put on it), `gauges` the room of the
+# instruments (cleared each frame), `columns` the x of the charge's, the speed's and the hull's piece, `cuts` where
+# the three pieces are cut from in the panel's picture (inside a place the game clears, so nothing shows them),
+# `rise` how many rows a piece rises at a full reading, `base` the row they rise from and `gauges_max_y` the row
+# they stop at.
+CRAFTS = {
+    # The fighter: a bigger radar than the tug's (240 x 180 against 200 x 120), and bigger instruments for the speed,
+    # the hull and the blasters' charge.
+    "hornet": {
+        "craft": 2, "view_h": 330,
+        "radar": (360, 352, 240, 180), "name": (360, 334, 240, 16),
+        "gauges": (40, 352, 256, 160), "gauges_max_y": 512, "piece": (56, 140), "rise": 140, "base": 506,
+        "columns": (48, 126, 204), "cuts": ((372, 360), (438, 360), (504, 360)),
+        "panel": "craft_hornet", "frame": "craft_hornet_frame",
+    },
+    # The kamikaze craft: a shell with a slit to see through, and two readings, the speed and the hull's integrity;
+    # no radar, no blasters, no part lights and no name of a system hit.
+    "maul": {
+        "craft": 0, "view_h": 330,
+        "gauges": (300, 352, 360, 160), "gauges_max_y": 512, "piece": (72, 140), "rise": 140, "base": 506,
+        "columns": (324, 564, 324), "cuts": ((324, 366), (564, 366), (324, 366)), "skip": "signal",
+        "slit": ((130, 165), (170, 120), (790, 120), (830, 165), (790, 210), (170, 210)),
+        "seams_x": (60, 900), "seams_y": (40, 292), "hazard_x": (190, 770), "hazard_y": ((50, 74), (258, 282)),
+        "bolts": ((100, 165), (860, 165), (140, 96), (820, 96), (140, 234), (820, 234)),
+        "panel": "craft_maul", "frame": "craft_maul_frame",
+    },
+}
+
 TRADE = {
     "title": (280, 14, 400, 56),
     "left_list": (40, 96, 260, 306),

@@ -558,5 +558,125 @@
    14,
    1
   ]
- }
+ },
+ "crafts": [
+  {
+   "craft": 0,
+   "panel": "craft_maul",
+   "frame": "craft_maul_frame",
+   "missile": {
+    "view_h": 330,
+    "gauges": {
+     "x": 300,
+     "y": 352,
+     "w": 360,
+     "h": 160
+    },
+    "gauges_max_y": 512,
+    "piece_base": 506,
+    "piece_rise": 140,
+    "piece": [
+     72,
+     140
+    ],
+    "filler": {
+     "x": 658,
+     "y": 352,
+     "w": 2,
+     "h": 160
+    },
+    "filler_colour": 1,
+    "charge": {
+     "cut": [
+      324,
+      366
+     ],
+     "x": 324
+    },
+    "speed": {
+     "cut": [
+      564,
+      366
+     ],
+     "x": 564
+    },
+    "hull": {
+     "cut": [
+      324,
+      366
+     ],
+     "x": 324
+    },
+    "show": {
+     "radar": false,
+     "charge": false,
+     "bars": false,
+     "name": false
+    }
+   }
+  },
+  {
+   "craft": 2,
+   "panel": "craft_hornet",
+   "frame": "craft_hornet_frame",
+   "missile": {
+    "view_h": 330,
+    "gauges": {
+     "x": 40,
+     "y": 352,
+     "w": 256,
+     "h": 160
+    },
+    "gauges_max_y": 512,
+    "piece_base": 506,
+    "piece_rise": 140,
+    "piece": [
+     56,
+     140
+    ],
+    "filler": {
+     "x": 294,
+     "y": 352,
+     "w": 2,
+     "h": 160
+    },
+    "filler_colour": 1,
+    "charge": {
+     "cut": [
+      372,
+      360
+     ],
+     "x": 48
+    },
+    "speed": {
+     "cut": [
+      438,
+      360
+     ],
+     "x": 126
+    },
+    "hull": {
+     "cut": [
+      504,
+      360
+     ],
+     "x": 204
+    },
+    "radar": [
+     360,
+     352
+    ],
+    "radar_size": [
+     240,
+     180
+    ],
+    "system_name": {
+     "x": 360,
+     "y": 334,
+     "w": 240,
+     "h": 16
+    }
+   }
+  }
+ ]
 }

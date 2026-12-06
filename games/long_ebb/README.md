@@ -98,6 +98,18 @@ where the tug is, the system the chart's cursor is on, and what the Log says. It
 cockpit by the system the tug is at (a fleet that was near, and had not turned on the tug, is not there when it
 resumes), on the chart, or, from a system's page, on that page again.
 
+**Flying the craft.** The fighter (`H`) and the kamikaze craft (`M`) are flown from cockpits of their own, not the tug's
+(`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, drawn in code until
+they are painted, see `tools/pictures.md`). The **fighter** is flown from a canopy (struts and rails round the view) over
+a console with a bigger radar than the tug's (240 x 180 against 200 x 120) and three large instruments: the blasters'
+charge, the speed and the hull's integrity. It has **all the maneuvering thrusters** the tug has, on the same keys (`W` `S`
+heave, `A` `D` sway, `R` `F` surge, `Q` `E` roll), with the same ease-in and fade (`thruster_ramp`, `thruster_settle`) but
+numbers of its own, smaller and quicker (`craft_thruster_sway` 36, `_heave` 36, `_surge` 48, `_roll` 240, `_top` 30 in
+`rules/fight_world.json`, against the tug's 24 a frame, 160 and 20), and the thrusters' dial reads them while it is flown. The
+**kamikaze craft** is flown from an armoured shell (heavy plates and a narrow slit to see through) over a console that
+shows only its speed and its integrity: no radar, no charge, no part lights, no thrusters. The gnat and the turret keep
+the plain panel.
+
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
 `rules/fight_world.json`): `W` and `S` push it up and down along its own up axis, `A` and `D` left and right, `Q` and `E`
@@ -109,7 +121,7 @@ attitude hold. With the flight assist on it leaves the axis you push alone and l
 only way to push astern (Alt-B and a turn against the velocity also brake). The engines follow the throttle gently too:
 raised, the thrust spools up over 6 frames (`throttle_spool`); lowered, even to nothing, the tug keeps its momentum while
 the retro thrusters catch up at one unit of speed a frame (`throttle_catch_up` 32), so a stop from full takes a few seconds. The console's dials: the round dial left of the working-parts dial shows how much the thrusters are used (the needle
-rises with the keys and eases back after them; all four axes at their whole force is full, and a craft you fly reads
+rises with the keys and eases back after them; all four axes at their whole force is full; while you fly the fighter it reads the fighter's thrusters, and with the kamikaze craft it reads
 nothing), and the big dial on the left is the *Ebb clock*, a part in the eyes' bay: while one works its needle shows how far the
 forty days have run, its plate says `DAY n/40` and its lamp lights when a system is close to drowning; with none fitted the
 dial is an empty seat. (The part was the star compass; its id `star_compass` is kept for saves.) The speed is the slider's. `V` looks out of the four windows of the tug's cabin in turn (ahead, left, right, astern, then ahead again; Alt-V is still the sound switch): only the picture changes, the tug, its sights and the radar do not, and one of four lamps over the console's keys lights to say which window you are at. To make room, some keys moved from the original games':
