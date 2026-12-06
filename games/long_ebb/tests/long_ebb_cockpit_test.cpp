@@ -291,6 +291,18 @@ void shoot(const content::image& picture, const std::string& name) {
                    static_cast<std::streamsize>(png->size()));
 }
 
+/// Writes the picture now, whole (1920 x 1080), as `shoot` does.
+void shoot_full(const content::image& picture, const std::string& name) {
+    const char* const folder = std::getenv("EBB_COCKPIT_SHOTS");
+    if (!folder || picture.format != content::pixel_format::rgba8)
+        return;
+    std::filesystem::create_directories(folder);
+    if (const auto png = formats::encode_png(picture))
+        std::ofstream(std::filesystem::path(folder) / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+}
+
 /// The prefix of the colours the models of a fleet's ships are made of.
 const char* fleet_prefix(int species) {
     return species == 2 ? "vellid_" : species == 3 ? "orrow_" : "sesh_";
@@ -4891,6 +4903,33 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
         for (std::size_t b = a + 1; b < 4; ++b)
             EXPECT_GT(differing_pixels(frames[a], frames[b], view), 500)
                 << names[a] << " and " << names[b] << " see different things";
+}
+
+TEST(long_ebb_cockpit, a_yawing_tug_at_speed_is_seen_out_of_the_aft_window_as_that_window_sees_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_window_motion");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = game.fight(2, 0, 4);
+    ASSERT_NE(fight, nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:+")); // (full throttle)
+    game.walk->run_ticks(60);
+    game.walk->feed(key("key:right", true));
+    game.walk->run_ticks(10);
+    game.walk->feed(key("key:right", false));
+    game.walk->run_ticks(2);
+    const auto fore = game.walk->picture();
+    shoot_full(fore, "motion_fore_after_yaw.png");
+    // The astern window is the fourth press of V.
+    for (int k = 0; k < 4; ++k)
+        ASSERT_TRUE(press(*game.walk, "key:v"));
+    game.walk->run_ticks(4);
+    const auto aft = game.walk->picture();
+    shoot_full(aft, "motion_aft_after_yaw.png");
+    EXPECT_GT(differing_pixels(fore, aft, cockpit_window()), 500);
+    const auto& world = wide_world_of(*fight);
+    EXPECT_GT(world.bodies[0].speed, 0) << "the tug is going";
+    ASSERT_TRUE(world.window.has_value());
+    EXPECT_EQ(world.window->yaw, 32768) << "the astern window";
 }
 
 TEST(long_ebb_cockpit, a_window_changes_only_what_is_drawn_not_the_fight_or_the_readings) {

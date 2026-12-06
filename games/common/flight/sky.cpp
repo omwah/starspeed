@@ -108,7 +108,39 @@ void sky::scatter(const options& o) {
     }
 }
 
-void sky::project(const matrix& camera, int focal, std::vector<mark>& out) const {
+namespace {
+/// The whole part of the square root of `n`.
+std::int64_t root_of(std::int64_t n) {
+    std::int64_t lo = 0, hi = std::int64_t{1} << 31;
+    while (lo < hi) {
+        const std::int64_t mid = (lo + hi + 1) / 2;
+        if (mid * mid <= n)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    return lo;
+}
+} // namespace
+
+void sky::project(const matrix& camera, int focal, std::vector<mark>& out,
+                  const streak* going) const {
+    // The way the ship goes in the camera's own axes (right, up, ahead), brought down to a size
+    // whose squares fit.
+    camera_point way;
+    std::int64_t length = 0;
+    if (going) {
+        const std::int64_t most =
+            std::max({std::int64_t{std::abs(going->x)}, std::int64_t{std::abs(going->y)},
+                      std::int64_t{std::abs(going->z)}, std::int64_t{1}});
+        const auto part = [&](std::int32_t n) {
+            return static_cast<std::int32_t>(std::int64_t{n} * magnitude / most);
+        };
+        way = camera_vector(camera, part(going->x), part(going->y), part(going->z));
+        length = root_of(way.right * way.right + way.up * way.up + way.ahead * way.ahead);
+        if (going->x == 0 && going->y == 0 && going->z == 0)
+            length = 0;
+    }
     // A star more than about 69 degrees off the line of sight is outside any picture this wide
     // (the picture plane shows 90 degrees across); it is left out before the divide.
     const std::int64_t least = std::int64_t{magnitude} * 36 / 100;
@@ -118,7 +150,23 @@ void sky::project(const matrix& camera, int focal, std::vector<mark>& out) const
         const auto p = project_point(camera, s.x, s.y, s.z, 0, 0, focal);
         if (!p.in_front)
             continue;
-        out.push_back({p.x, p.y, s.level, s.plus});
+        mark m{p.x, p.y, s.level, s.plus};
+        if (going) {
+            m.tail = true;
+            m.tx = p.x, m.ty = p.y;
+            if (length > 0) {
+                // Toward the point the ship goes for (where the picture plane takes it: the middle
+                // of the plane, half the focal length across for each unit of tangent, and three
+                // eighths down), by the share of the cosine of how far the way is off the line
+                // of sight, so that the vanishing point may be anywhere, behind or beside the view.
+                const std::int64_t share = going->share;
+                const std::int64_t across = std::int64_t{focal} * way.right / 2 - p.x * way.ahead;
+                const std::int64_t down = -std::int64_t{focal} * way.up * 3 / 8 - p.y * way.ahead;
+                m.tx = p.x + static_cast<int>(across * share / (length * 10000));
+                m.ty = p.y + static_cast<int>(down * share / (length * 10000));
+            }
+        }
+        out.push_back(m);
     }
 }
 

@@ -2880,10 +2880,14 @@ void combat_screen::show_strikes() {
     const int flown_body = sim_->viewpoint() == 1 ? 0 : sim_->viewpoint();
     for (const auto& blow : sim_->strikes()) {
         const auto& victim = world.bodies[static_cast<std::size_t>(blow.victim)];
+        // (The glass and the shake are the view's: a blow comes from the side of the view it comes
+        // from, which out of another window is not the side of the ship.)
+        auto in_view = blow;
+        in_view.direction = felt_in_view(blow.direction);
         if (shows) {
             blow_view_.add(blow, {victim.at.x, victim.at.y, victim.at.z});
             if (sim_->viewpoint() == 0)
-                blow_view_.mark_window(blow);
+                blow_view_.mark_window(in_view);
         }
         // A blow that did harm to what is flown shakes the picture by its damage (a ram has its
         // own shake from the bump).
@@ -2892,7 +2896,7 @@ void combat_screen::show_strikes() {
             blow.how != combat::strike::weapon::ram && blow.damage > 0)
             start_shake(n.shake_least + (n.shake_most - n.shake_least) *
                                             std::min(blow.damage, n.hit_shake) / n.hit_shake,
-                        blow.direction[0] > 0 ? -1 : 1, blow.direction[2] > 0 ? 1 : -1);
+                        in_view.direction[0] > 0 ? -1 : 1, in_view.direction[2] > 0 ? 1 : -1);
     }
 }
 
@@ -2928,8 +2932,18 @@ void combat_screen::take_impact(int bits, const combat::impact* blow) {
         return;
     // The first jolt goes away from the blow: a blow from the right throws the view to the left,
     // one from above throws it down (with no side to it the pattern starts one way).
+    // (In the view's own axes: out of the aft window a blow from the ship's right comes from the
+    // view's left.)
+    const auto from = blow ? felt_in_view(blow->direction) : std::array<std::int32_t, 3>{};
     start_shake(n.shake_least + (n.shake_most - n.shake_least) * strength / 255,
-                blow && blow->direction[0] > 0 ? -1 : 1, blow && blow->direction[2] > 0 ? 1 : -1);
+                blow && from[0] > 0 ? -1 : 1, blow && from[2] > 0 ? 1 : -1);
+}
+
+std::array<std::int32_t, 3>
+combat_screen::felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
+    if (sim_->wide() && sim_->viewpoint() == 0)
+        return sim_->wide()->in_view(ship_axes);
+    return ship_axes;
 }
 
 void combat_screen::start_shake(int amplitude, int sign_x, int sign_y) {

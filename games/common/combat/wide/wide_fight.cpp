@@ -199,6 +199,17 @@ flight::matrix wide_fight::view_projection(int eye) const {
     return projection_of(w_.view_facing(0));
 }
 
+std::array<std::int32_t, 3>
+wide_fight::in_view(const std::array<std::int32_t, 3>& ship_axes) const {
+    if (!w_.window)
+        return ship_axes;
+    const auto turn = wide::from_angles(static_cast<wide::angle>(w_.window->yaw) << 16,
+                                        static_cast<wide::angle>(w_.window->pitch) << 16, 0);
+    const auto v = wide::unrotate(turn, {ship_axes[0], ship_axes[1], ship_axes[2]});
+    return {static_cast<std::int32_t>(v.x), static_cast<std::int32_t>(v.y),
+            static_cast<std::int32_t>(v.z)};
+}
+
 std::array<std::int32_t, 3> wide_fight::view_from_eye(int eye, int to) const {
     return from_place(w_.view_eye_at(eye), to);
 }

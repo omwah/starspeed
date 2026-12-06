@@ -118,8 +118,16 @@ struct flown {
 
     explicit flown(std::vector<place> places, int sky_stars = 300, int dust = 64,
                    int drive_frames = 0, bool is_wide = true, bool models = true,
-                   const fight_world& numbers = {}) {
+                   const fight_world& numbers = {}, bool windows = false) {
         layout = screens::original_cockpit_layout();
+        if (windows) {
+            // (The windows of the tug's cabin: ahead, left, right, astern.)
+            layout.window_count = 4;
+            const std::array<int, 4> yaws{0, 0xC000, 0x4000, 0x8000};
+            for (std::size_t k = 0; k < 4; ++k)
+                layout.windows[k].yaw = yaws[k];
+            bindings.set("flight.window_next", {"key:v"});
+        }
         layout.sky.stars = sky_stars;
         layout.sky.seed = 7;
         layout.sky.colours.count = 5;
@@ -754,4 +762,49 @@ std::uint64_t picture_after(bool rammed, int viewpoint) {
 
 TEST(fight_world_picture, a_ram_on_the_ship_seen_from_the_craft_shakes_the_rows_as_it_always_did) {
     EXPECT_NE(picture_after(true, 2), picture_after(false, 2));
+}
+
+namespace {
+/// Looks out of the next window of a flown cockpit that has the four, `n` times over (a press of
+/// the key for each).
+void look_out_of_next(flown& f, int n) {
+    for (int k = 0; k < n; ++k) {
+        f.key("key:v", true);
+        f.frames(1);
+        f.key("key:v", false);
+        f.frames(1);
+    }
+}
+
+} // namespace
+
+TEST(fight_world_picture, a_blow_shakes_the_view_by_the_side_of_the_view_it_comes_from) {
+    // A blow from the ship's right throws the view to the left out of the window that looks ahead,
+    // and to the right out of the one that looks astern (the ship's right is its left).
+    struct row {
+        int presses, side;
+        bool thrown_left;
+    };
+    for (const auto& [presses, side, thrown_left] :
+         {row{1, 1, true}, row{1, -1, false}, row{4, 1, false}, row{4, -1, true}}) {
+        flown f({}, 60, 0, 0, true, true, shaking_numbers(), true);
+        f.frames(2);
+        look_out_of_next(f, presses);
+        blow_from(f, 255 | 0x400, side * 100, 0);
+        one_frame(f);
+        const auto [x, y] = f.screen->impact_shake_offset();
+        EXPECT_NE(x, 0);
+        EXPECT_EQ(x < 0, thrown_left) << presses << " presses, a blow from " << side;
+    }
+    // Out of the window that looks to the ship's right, the ship's nose is the view's left: a blow
+    // from ahead is thrown to the view's right, and one from astern to its left.
+    for (const auto [ahead, thrown_left] : {std::pair{1, false}, std::pair{-1, true}}) {
+        flown f({}, 60, 0, 0, true, true, shaking_numbers(), true);
+        f.frames(2);
+        look_out_of_next(f, 3);
+        blow_from(f, 255 | 0x400, 0, 0);
+        f.world().impacts.back().direction = {0, ahead * 100, 0};
+        one_frame(f);
+        EXPECT_EQ(f.screen->impact_shake_offset().first < 0, thrown_left) << ahead;
+    }
 }

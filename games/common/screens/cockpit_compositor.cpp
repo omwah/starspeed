@@ -360,8 +360,9 @@ void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
             continue;
         const auto colour = entry(m.level);
         if (drawn_out > 0) {
-            const int x0 = mx + m.x - (m.x - from_x) * drawn_out / 10000,
-                      y0 = my + m.y - (m.y - from_y) * drawn_out / 10000;
+            // (A star that has its line's start from the sky has it already: the share is in it.)
+            const int x0 = m.tail ? mx + m.tx : mx + m.x - (m.x - from_x) * drawn_out / 10000,
+                      y0 = m.tail ? my + m.ty : my + m.y - (m.y - from_y) * drawn_out / 10000;
             walk_line(x0, y0, x1, y1, [&](int x, int y) { plot(x, y, colour); });
         }
         plot(x1, y1, colour);

@@ -3,6 +3,7 @@
 // `fight_sim` alone.
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
+#include "games/common/flight/sky.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
@@ -713,4 +714,140 @@ TEST(wide_fight, a_window_turns_with_the_ship_and_one_looking_up_has_up_above_it
     EXPECT_TRUE(seen.in_front);
     EXPECT_NEAR(seen.x, 160, 2);
     EXPECT_NEAR(seen.y, 100, 2);
+}
+
+// ---- what moves in the window of the view -----------------------------------------------------
+
+namespace {
+/// The windows of the tug's cabin, as the Long Ebb's layout turns them: ahead, left, right, astern.
+constexpr std::array<std::uint16_t, 4> window_yaws{0, 0xC000, 0x4000, 0x8000};
+
+/// Where a body 2,000 units out along the way the window looks (and a little to its right and
+/// above) shows on the view of the ship after the ship has been turned from rest by `heading`,
+/// `pitch` and `roll` (whole 32-bit angles).
+std::array<int, 2> seen_after(std::uint16_t yaw, std::uint32_t heading, std::uint32_t pitch,
+                              std::uint32_t roll) {
+    rig r;
+    wide_fight f(r.env(), {});
+    wide::view_window w;
+    w.yaw = yaw;
+    f.set_view_window(w);
+    // The way the window looks in the ship's axes: (sin yaw, cos yaw, 0), and its right.
+    const int look_x = yaw == 0x4000 ? 1 : yaw == 0xC000 ? -1 : 0;
+    const int look_y = yaw == 0 ? 1 : yaw == 0x8000 ? -1 : 0;
+    const int right_x = look_y, right_y = -look_x;
+    place(f, 2, 2000 * look_x + 300 * right_x, 2000 * look_y + 300 * right_y, 300);
+    f.world_ref().bodies[0].set_angles(heading, pitch, roll);
+    const auto d = f.view_from_eye(0, 2);
+    const auto p = flight::project_point_wide(f.view_projection(0), d[0], d[1], d[2], 0, 0);
+    EXPECT_TRUE(p.in_front);
+    return {p.x, p.y};
+}
+} // namespace
+
+TEST(wide_fight, a_turn_of_the_ship_sweeps_the_sky_the_same_way_out_of_every_window) {
+    // A turn to the right is a turn about the ship's up, which is up in every window: the sky goes
+    // left in all of them (out of the aft window the ship's right is that window's left); a nose
+    // that goes up sends the sky ahead down and the sky astern up.
+    for (const auto yaw : window_yaws) {
+        const auto still = seen_after(yaw, 0, 0, 0);
+        const auto turned = seen_after(yaw, 0x02000000u, 0, 0);
+        EXPECT_LT(turned[0], still[0]) << "yaw right, window " << yaw;
+        EXPECT_EQ(turned[1], still[1]) << "yaw right, window " << yaw;
+    }
+    const auto still_ahead = seen_after(window_yaws[0], 0, 0, 0);
+    EXPECT_GT(seen_after(window_yaws[0], 0, 0x02000000u, 0)[1], still_ahead[1])
+        << "the nose up sends the sky ahead down";
+    const auto still_astern = seen_after(window_yaws[3], 0, 0, 0);
+    EXPECT_LT(seen_after(window_yaws[3], 0, 0x02000000u, 0)[1], still_astern[1])
+        << "and the sky astern up (the tail goes down)";
+}
+
+TEST(wide_fight, a_roll_of_the_ship_turns_the_sky_against_it_in_front_and_with_it_behind) {
+    // Rolling is turning about the nose: seen along the nose the sky goes round one way, seen
+    // from the other side (the aft window) it goes the other way round.
+    const auto fore0 = seen_after(window_yaws[0], 0, 0, 0);
+    const auto fore = seen_after(window_yaws[0], 0, 0, 0x02000000u);
+    const auto aft0 = seen_after(window_yaws[3], 0, 0, 0);
+    const auto aft = seen_after(window_yaws[3], 0, 0, 0x02000000u);
+    // (The bodies are above and to the right of each view's middle.)
+    EXPECT_NE(fore[1], fore0[1]);
+    EXPECT_NE(aft[1], aft0[1]);
+    EXPECT_EQ(fore[1] < fore0[1], !(aft[1] < aft0[1]))
+        << "a roll lifts what is at one side of the fore view and lowers what is at the aft view's";
+}
+
+TEST(wide_fight, a_ships_axes_are_given_in_the_windows_by_its_turn) {
+    rig r;
+    wide_fight f(r.env(), {});
+    const std::array<std::int32_t, 3> right{100, 0, 0}, ahead{0, 100, 0}, up{0, 0, 100};
+    EXPECT_EQ(f.in_view(right), right) << "without a window the axes are the ship's";
+    wide::view_window w;
+    w.yaw = 0x8000;
+    f.set_view_window(w);
+    const auto near = [](const std::array<std::int32_t, 3>& a,
+                         const std::array<std::int32_t, 3>& b) {
+        for (std::size_t k = 0; k < 3; ++k)
+            if (std::abs(a[k] - b[k]) > 1)
+                return false;
+        return true;
+    };
+    EXPECT_TRUE(near(f.in_view(right), {-100, 0, 0})) << "the ship's right is the aft view's left";
+    EXPECT_TRUE(near(f.in_view(ahead), {0, -100, 0}));
+    EXPECT_TRUE(near(f.in_view(up), up));
+    w.yaw = 0x4000; // looking to the ship's right
+    f.set_view_window(w);
+    EXPECT_TRUE(near(f.in_view(ahead), {-100, 0, 0})) << "what is ahead is at the view's left";
+    EXPECT_TRUE(near(f.in_view(right), {0, 100, 0})) << "what is to the right is ahead of it";
+}
+
+TEST(wide_fight, the_stars_streak_from_the_way_the_ship_goes_as_every_window_sees_it) {
+    // The ship goes ahead: in the window that looks ahead the stars stream away from the middle
+    // (the line of a star starts nearer it); out of the aft window they stream toward the middle
+    // (it starts farther off); out of the side windows they go past, backward, so that the line of
+    // each star starts on the side of the nose.
+    flight::sky sky;
+    sky.scatter({300, 11, 4, 0, 5});
+    const flight::sky::streak going{0, 8192, 0, 5000}; // half way to the vanishing point
+    struct run {
+        int toward = 0, away = 0, left = 0, right = 0, marks = 0;
+    };
+    const auto lines = [&](std::uint16_t yaw) {
+        rig r;
+        wide_fight f(r.env(), {});
+        wide::view_window w;
+        w.yaw = yaw;
+        f.set_view_window(w);
+        std::vector<flight::sky::mark> marks;
+        sky.project(f.view_projection(0), 256, marks, &going);
+        run out;
+        for (const auto& m : marks) {
+            EXPECT_TRUE(m.tail);
+            if (std::abs(m.x) < 30 && std::abs(m.y) < 20)
+                continue;
+            ++out.marks;
+            const auto before = m.x * m.x + m.y * m.y, was = m.tx * m.tx + m.ty * m.ty;
+            out.toward += was<before, out.away += was> before;
+            out.left += m.tx<m.x, out.right += m.tx> m.x;
+        }
+        return out;
+    };
+    const auto fore = lines(window_yaws[0]);
+    ASSERT_GT(fore.marks, 20);
+    EXPECT_EQ(fore.away, 0) << "ahead the lines start nearer the middle";
+    EXPECT_GT(fore.toward, fore.marks * 9 / 10);
+    const auto aft = lines(window_yaws[3]);
+    ASSERT_GT(aft.marks, 20);
+    EXPECT_EQ(aft.toward, 0) << "astern the lines start farther from the middle";
+    EXPECT_GT(aft.away, aft.marks * 9 / 10);
+    const auto port = lines(window_yaws[1]);
+    ASSERT_GT(port.marks, 20);
+    EXPECT_EQ(port.left, 0)
+        << "to the left, ahead is the view's right: the lines start at its right";
+    EXPECT_GT(port.right, port.marks * 9 / 10);
+    const auto starboard = lines(window_yaws[2]);
+    ASSERT_GT(starboard.marks, 20);
+    EXPECT_EQ(starboard.right, 0)
+        << "to the right, ahead is the view's left: the lines start there";
+    EXPECT_GT(starboard.left, starboard.marks * 9 / 10);
 }

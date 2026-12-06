@@ -1296,6 +1296,8 @@ private:
     /// Starts a shake of `amplitude` pixels whose first jolt goes the way the signs say, unless
     /// what is left of the one under way is as large.
     void start_shake(int amplitude, int sign_x, int sign_y);
+    /// A direction felt in the ship's own axes, in the axes of the view that is looked out of.
+    std::array<std::int32_t, 3> felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const;
     /// What is left of the shake a blow in the wide world gave: `left` frames of `total`, from
     /// an amplitude of `amplitude` pixels; the signs follow the side the blow came from and `step`
     /// counts the frames so that the pattern moves on without any random number.

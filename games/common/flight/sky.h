@@ -27,6 +27,22 @@ public:
         int x = 0, y = 0;
         int level = 0;     ///< 0 (dim) to `levels - 1`
         bool plus = false; ///< drawn as a plus
+        /// Where the star's line starts (from the view's middle), when the sky was told which
+        /// way the ship goes (`streak`); `tail` says it is set.
+        int tx = 0, ty = 0;
+        bool tail = false;
+    };
+    /// Which way the ship goes in the sky's own axes (any length, 16-bit numbers or less; none is
+    /// no motion) and how much of the way from each star to the point it streams from the lines
+    /// are drawn, in ten thousandths. With it a star's line starts where the star was before the
+    /// ship's last move, whichever way the camera looks: the lines of the stars of a view that
+    /// looks ahead start nearer its middle (as a line from the vanishing point does), those of a
+    /// view that looks astern start farther from it, and those of a view across the way the ship
+    /// goes are all along the same way. Looking straight ahead it is the line a star has from the
+    /// middle of the view.
+    struct streak {
+        std::int32_t x = 0, y = 0, z = 0;
+        int share = 0;
     };
 
     /// Puts the stars in their places: an even lattice over the sphere, each moved a little by
@@ -36,7 +52,9 @@ public:
     /// The stars that are in front of `camera` (the rotation the ships are drawn through), as they
     /// are seen through a picture plane `focal` away, relative to the view's middle. They are
     /// appended to `out`.
-    void project(const matrix& camera, int focal, std::vector<mark>& out) const;
+    /// With `going`, each mark also has its line's start (`mark::tail`).
+    void project(const matrix& camera, int focal, std::vector<mark>& out,
+                 const streak* going = nullptr) const;
 
     /// Where a star is, a direction as three numbers of magnitude about `magnitude` (the game's
     /// axes: z up), and how bright it is.

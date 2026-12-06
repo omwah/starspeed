@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace starspeed::games::screens {
@@ -154,7 +155,20 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     const auto& l = assets_.layout;
     if (sky_on()) {
         sky_marks_.clear();
-        sky_.project(camera, focal, sky_marks_);
+        // (Out of a window the lines are drawn from the way the ship goes as that window sees
+        // it: a window that looks astern has the stars stream toward its middle. Without one the
+        // lines run from the point below, as they always did.)
+        std::optional<flight::sky::streak> going;
+        if (eye == 0 && sim_->wide()->view_window()) {
+            const auto& world = sim_->wide()->world_ref();
+            const auto& body = world.bodies[0];
+            auto way = l.sky.streak_from_motion
+                           ? world.velocity_of(body)
+                           : combat::wide::vec{body.facing[1], body.facing[4], body.facing[7]};
+            going = flight::sky::streak{way.x, way.y, way.z,
+                                        std::max(0, streak_percent()) * l.sky.stretch};
+        }
+        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr);
         // (The streaks run away from the point the body really goes toward, whatever pushes it: its
         // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
         int from_x = 0, from_y = 0;

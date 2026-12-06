@@ -120,6 +120,11 @@ public:
     space3d::mat3 view_camera(int eye) const;
     flight::matrix view_projection(int eye) const;
     std::array<std::int32_t, 3> view_from_eye(int eye, int to) const;
+    /// A direction in the ship's own axes (right, ahead, up), given in the axes of the window the
+    /// view looks out of (the same where there is none): what is to the ship's right is at the left
+    /// of the view out of the aft window, and ahead of it out of the one that looks right. For
+    /// what the view feels of a blow, which is felt in the ship's axes and shown in the view's.
+    std::array<std::int32_t, 3> in_view(const std::array<std::int32_t, 3>& ship_axes) const;
     /// The offset from `from` to `to` in whole units (exact; no wrap).
     std::array<std::int32_t, 3> offset(int from, int to) const { return w_.offset(from, to); }
     /// The units the body moved in the last frame, per axis (what the dust follows).
