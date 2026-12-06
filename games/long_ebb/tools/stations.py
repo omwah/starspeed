@@ -63,8 +63,9 @@ ARM = {"out": 5600, "down": 2400, "half": 160}
 # by the sun and shines by itself where it is turned from it (paper or cloth with a lamp inside), its fourth
 # number the place on the ramp `glow`.
 DOCK_LAMP = ("lamp", "glow", 0.95)
-DOCK_WALL = ("lit", "grey", 0.3)
-DOCK_DARK = ("lit", "grey", 0.08)
+# What each station's cradle is made of, and the dark of its bay (of its own place's colours).
+DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)), "anvil": (("lit", "grey", 0.3), ("lit", "grey", 0.08)),
+         "shepherd": (("lit", "ice", 0.42), ("lit", "ice", 0.08))}
 
 IRON = ("lit", "grey", 0.36)
 IRON_DARK = ("lit", "grey", 0.24)
@@ -121,6 +122,7 @@ class Station(A.Parts):
         self.slabs = []          # boxes square to the station given as whole units: (low corner, size)
         self.vents = []          # (place, way): where smoke leaves it, in the model's axes
         self.bay = None          # the tug bay: ((x0, x1), (y0, y1), (z0, z1)) in the body's frame, the fight's units
+        self.dock = DOCKS[name]  # what its cradle is made of, and the dark of the bay
 
     # -- hit boxes ---------------------------------------------------------------------------------
     def hbox(self, along, out, angle, half_round, half_along, half_out):
@@ -248,19 +250,19 @@ class Station(A.Parts):
             self.quad(c[0], c[1], c[2], c[3], np.array([-way[0], way[2], way[1]], dtype=np.float64), mat)
 
         # the cradle's outside, its outer face round the mouth, and the bay's five walls
-        face((x0, y0, z0), (x0, y1, z1), (-1, 0, 0), DOCK_WALL)
-        face((x0, y0, z0), (x1, y0, z1), (0, -1, 0), DOCK_WALL)
-        face((x0, y1, z0), (x1, y1, z1), (0, 1, 0), DOCK_WALL)
-        face((x0, y0, z0), (x1, y1, z0), (0, 0, -1), DOCK_WALL)
-        face((x0, y0, z1), (x1, y1, z1), (0, 0, 1), DOCK_WALL)
+        face((x0, y0, z0), (x0, y1, z1), (-1, 0, 0), self.dock[0])
+        face((x0, y0, z0), (x1, y0, z1), (0, -1, 0), self.dock[0])
+        face((x0, y1, z0), (x1, y1, z1), (0, 1, 0), self.dock[0])
+        face((x0, y0, z0), (x1, y1, z0), (0, 0, -1), self.dock[0])
+        face((x0, y0, z1), (x1, y1, z1), (0, 0, 1), self.dock[0])
         for lo, hi in (((x1, y0, z0), (x1, by[0], z1)), ((x1, by[1], z0), (x1, y1, z1)),
                        ((x1, by[0], z0), (x1, by[1], bz[0])), ((x1, by[0], bz[1]), (x1, by[1], z1))):
-            face(lo, hi, (1, 0, 0), DOCK_WALL)
-        face((bx[0], by[0], bz[0]), (bx[1], by[1], bz[0]), (0, 0, 1), DOCK_WALL)
-        face((bx[0], by[0], bz[1]), (bx[1], by[1], bz[1]), (0, 0, -1), DOCK_DARK)
-        face((bx[0], by[0], bz[0]), (bx[1], by[0], bz[1]), (0, 1, 0), DOCK_DARK)
-        face((bx[0], by[1], bz[0]), (bx[1], by[1], bz[1]), (0, -1, 0), DOCK_DARK)
-        face((bx[0], by[0], bz[0]), (bx[0], by[1], bz[1]), (1, 0, 0), DOCK_DARK)
+            face(lo, hi, (1, 0, 0), self.dock[0])
+        face((bx[0], by[0], bz[0]), (bx[1], by[1], bz[0]), (0, 0, 1), self.dock[0])
+        face((bx[0], by[0], bz[1]), (bx[1], by[1], bz[1]), (0, 0, -1), self.dock[1])
+        face((bx[0], by[0], bz[0]), (bx[1], by[0], bz[1]), (0, 1, 0), self.dock[1])
+        face((bx[0], by[1], bz[0]), (bx[1], by[1], bz[1]), (0, -1, 0), self.dock[1])
+        face((bx[0], by[0], bz[0]), (bx[0], by[1], bz[1]), (1, 0, 0), self.dock[1])
         self.slabs += [((x0, y0, z0), (x1 - x0, y1 - y0, bz[0] - z0)),                        # its floor
                        ((x0, y0, bz[1]), (x1 - x0, y1 - y0, z1 - bz[1])),                     # its roof
                        ((x0, y0, bz[0]), (bx[0] - x0, y1 - y0, bz[1] - bz[0])),               # the bay's back wall
@@ -269,7 +271,7 @@ class Station(A.Parts):
         # the boom
         s0 = h * int(spine * k / h)
         ym = h * int(round((y0 + y1) / 2 / h))
-        A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, DOCK_WALL)
+        A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
         self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
         # the lamps: the mouth's four corners, the back wall's two, the beacon over the mouth
         along_y, up, outward = self.body(0, 1, 0) * k, self.body(0, 0, 1) * k, np.array([-1.0, 0.0, 0.0])
@@ -282,7 +284,7 @@ class Station(A.Parts):
         # the arms: from the outer face's lower corners outward and down, a lamp at each one's root and tip
         for y in (y0 + ARM["half"], y1 - ARM["half"]):
             p, q = (x1 - 160, z0 + 240), (x1 + ARM["out"], z0 - ARM["down"])
-            A.bar(self, self.body(p[0], y, p[1]), self.body(q[0], y, q[1]), ARM["half"] / k, 3, DOCK_WALL, ends=True)
+            A.bar(self, self.body(p[0], y, p[1]), self.body(q[0], y, q[1]), ARM["half"] / k, 3, self.dock[0], ends=True)
             long = float(np.hypot(q[0] - p[0], q[1] - p[1]))
             # (a rolled box's own right is (cos roll, -sin roll) in (x, z): it is laid along the arm)
             self.boxes.append((((p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2), (long / 2, ARM["half"], ARM["half"]),

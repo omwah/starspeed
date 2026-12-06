@@ -37,6 +37,7 @@ sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
 import ark  # noqa: E402
 import bodies3d  # noqa: E402
+import stations  # noqa: E402
 
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
 NEAR = 2e-4
@@ -61,6 +62,50 @@ def normals_of(data, doc):
         start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
         out.append(np.frombuffer(blob, dtype="<f4", count=a["count"] * 3, offset=start).reshape(-1, 3))
     return out
+
+
+def the_stations():
+    """The three stations (tools/stations.py): what is wrong with their record, their boxes and their docks."""
+    failures = []
+    path = os.path.join(ROOT, "content", "stations.json")
+    with open(path, encoding="utf-8", newline="") as f:
+        if f.read() != stations.record_text(bodies3d.B.LIGHTS):
+            failures.append("content/stations.json is not what bodies3d.py writes")
+    for name in stations.NAMES:
+        made = stations.build(name)
+        boxes = stations.hull(made)
+        bad = []
+        longest = max(stations.size(made))
+        # (larger than the ark, which is 31,050 units long: from 100,000 to 400,000 units)
+        if not 100000 <= longest <= 400000:
+            bad.append("is %d units at its longest" % longest)
+        if len(boxes) > 64:
+            bad.append("%d boxes" % len(boxes))
+        # (a box's numbers are the game's: a corner from -32,768 to 32,767, a size to 32,767)
+        if any(not -32768 <= v <= 32767 for b in boxes for v in b["from"]) or \
+                any(not 1 <= v <= 32767 for b in boxes for v in b["size"]):
+            bad.append("a box's numbers are out of range")
+        if any(b.get("turn", [0, 0, 0])[:2] != [0, 0] for b in boxes):
+            bad.append("a box is turned otherwise than rolled")
+        covered = stations.coverage(made, boxes)
+        if covered < 0.9:
+            bad.append("%.3f of its surface is in a box" % covered)
+        if not stations.way_in_is_clear(made, boxes):
+            bad.append("a box stands in the tug bay or in the way into it")
+        # (the tug, 1,040 long, 430 wide and 373 high, lies in the bay nose inward with room on every side)
+        (x0, x1), (y0, y1), (z0, z1) = made.bay
+        if x1 - x0 < 1040 + 600 or y1 - y0 < 430 + 300 or z1 - z0 < 373 + 300:
+            bad.append("the bay is %d x %d x %d" % (x1 - x0, y1 - y0, z1 - z0))
+        at = stations.dock(made)["at"]
+        if not (x0 < at[0] < x1 and y0 < at[1] < y1 and z0 < at[2] < z1) or max(abs(v) for v in at) > 1 << 20:
+            bad.append("the dock's mark %s is not in the bay" % at)
+        if not made.lamps:
+            bad.append("no lamps")
+        print("%-14s %6d units long  %2d boxes  %.3f covered  %2d lamps  dock %s  %s" % (
+            stations.BODIES[name]["model"], longest, len(boxes), covered, len(made.lamps), at,
+            "FAIL: " + "; ".join(bad) if bad else "ok"))
+        failures += [stations.BODIES[name]["model"] + ": " + b for b in bad]
+    return failures
 
 
 def bodies():
@@ -158,6 +203,8 @@ def bodies():
         failures.append("scenery_next.json does not name the seven places in order")
     named = [m for look in places.values() for m in (look["model"], look.get("still"), look.get("sun")) if m]
     named += [look["model"] for look in seconds.values()]
+    # (the three stations are models of the set that no place is given yet: content/stations.json has them)
+    named += [stations.BODIES[name]["model"] for name in stations.NAMES]
     if sorted(named) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
     # (a second body: of a place there is, lit as its world is, not behind the resting ship, and clear of the
@@ -252,6 +299,7 @@ def main():
             "yes" if mesh.is_watertight else "no", "FAIL: " + "; ".join(bad) if bad else "ok"))
         failures += [name + ": " + b for b in bad]
     failures += bodies()
+    failures += the_stations()
     for f in failures:
         print("FAIL", f)
     sys.exit(1 if failures else 0)

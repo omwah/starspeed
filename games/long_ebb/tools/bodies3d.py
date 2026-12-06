@@ -3,18 +3,20 @@ its window in place of the two flat discs, the world turning and lit from its su
 
     bodies3d.py <game dir> [name ...]
 
-Writes <game dir>/models/<name>.glb for the sixteen models of the seven places (or the named ones):
+Writes <game dir>/models/<name>.glb for the nineteen models of the seven places (or the named ones):
 each place's world (Harbour's is `harbour_world`; Shepherd's has its tails as a second model), its
-sun (`<place>_sun`), and the ark (`ark`), which lies at Harbour's world as a second body of that
-place; <game dir>/models/bodies.json (the list of the set `bodies`); and
+sun (`<place>_sun`), the ark (`ark`), which lies at Harbour's world as a second body of that
+place, and the stations of Lectern, Anvil and Shepherd (`<place>_station`: tools/stations.py);
+<game dir>/models/bodies.json (the list of the set `bodies`);
 <game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` takes for a world and a sun in
-every system, and the staged ones for a place's second body: tools/bodies_pair.md). The game draws
+every system, and the staged ones for a place's second body: tools/bodies_pair.md); and
+<game dir>/content/stations.json (the stations' record: tools/stations.md). The game draws
 the models only where a pack's `scenery` has `models`; a second body is placed only in the fight's own space. How the models are
 made, what they hold and what draws them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved
 (craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it; the ark's shape
-comes from ark.py. A world's ball is cut fine (some fifteen thousand faces), so that its ground,
+comes from ark.py and the stations' from stations.py. A world's ball is cut fine (some fifteen thousand faces), so that its ground,
 its cloud, its seams and the lamps of its night side are drawn by its faces. Every face is given
 its colours from the palette by the same noise as the pictures (bodies.py, with a seed for each
 place): a colour run, which the game steps through as the face turns to the light, the first entry
@@ -31,16 +33,18 @@ import numpy as np
 
 import ark as A
 import bodies as B
+import stations as T
 import suns as S
 
 P = B.P
 PLACES = B.PLACES
 # The models, in the order of the set's list: the ark (Harbour's second body), each other place's
 # world (Shepherd's comet has its tails as a second model, which does not turn with it), each
-# place's sun, and last Harbour's world (added after the others, so that their numbers in the set
-# stay what they were).
+# place's sun, Harbour's world (added after the others, so that their numbers in the set stay what
+# they were), and last the three stations (tools/stations.py), one a people.
 MODELS = ("ark", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
-    tuple(place + "_sun" for place in PLACES) + ("harbour_world",)
+    tuple(place + "_sun" for place in PLACES) + ("harbour_world",) + \
+    tuple(T.BODIES[place]["model"] for place in T.NAMES)
 # The model of each place's world.
 WORLDS = {place: "harbour_world" if place == "harbour" else place for place in PLACES}
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
@@ -449,7 +453,7 @@ def harbour(frame, seed):
     parts = A.build(1)
     mesh = Mesh()
     tris = np.array(parts.tris)
-    mats = [lantern(mesh, name, tone) if kind == "lamp" else lit(name, tone) for kind, name, tone in parts.mats]
+    mats = [colours_of(mesh, mat) for mat in parts.mats]
     mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
     return {"harbour_world": world, "ark": mesh}
 
@@ -745,6 +749,28 @@ def lowwater(frame, seed):
     return {"lowwater": mesh}
 
 
+def colours_of(mesh, mat):
+    """The colour run of a material as ark.py and stations.py give one: `lit` by the place's sun, a
+    `lamp` that gives light of its own, or `night`: lit by the sun, and a lamp's colour where it is
+    turned from it."""
+    if mat[0] == "lamp":
+        return lantern(mesh, mat[1], mat[2])
+    if mat[0] == "night":
+        return lamp(mat[3], lit(mat[1], mat[2]))
+    return lit(mat[1], mat[2])
+
+
+def station(place):
+    """A place's station (stations.py has its shape): a face of it is lit by the place's sun, a lamp
+    shows one colour however it is lit, and paper or cloth with a lamp inside shows the lamp by night."""
+    parts = T.build(place)
+    mesh = Mesh()
+    tris = np.array(parts.tris)
+    mesh.add(tris, [colours_of(mesh, mat) for mat in parts.mats],
+             facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
+    return mesh
+
+
 MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anvil, "slag": slag,
           "shepherd": shepherd, "lowwater": lowwater}
 
@@ -889,6 +915,8 @@ def build(place):
     """The models of a place, by name: its world's and its sun's."""
     made = MAKERS[place](Frame(LOOKS[place]["axis"]), SEEDS[place])
     made[place + "_sun"] = a_sun(place)
+    if place in T.BODIES:
+        made[T.BODIES[place]["model"]] = station(place)
     return made
 
 
@@ -903,7 +931,8 @@ def main():
                 f.write(glb(name, mesh))
             print("%-14s %4d triangles, %2d colours" % (name, len(mesh.tris), len(set(mesh.mats))))
     for path, text in ((os.path.join(game, "models", "bodies.json"), set_list()),
-                       (os.path.join(game, "tools", "scenery_next.json"), looks())):
+                       (os.path.join(game, "tools", "scenery_next.json"), looks()),
+                       (os.path.join(game, "content", "stations.json"), T.record_text(B.LIGHTS))):
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 

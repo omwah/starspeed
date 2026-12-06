@@ -1750,10 +1750,10 @@ TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_l
     }
 }
 
-TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_reader_within_budget) {
+TEST(long_ebb_cockpit, the_packs_nineteen_bodies_load_through_the_games_glTF_reader_within_budget) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto list = json_of("models/bodies.json").at("meshes");
-    ASSERT_EQ(list.size(), 16u);
+    ASSERT_EQ(list.size(), 19u);
     std::map<std::string, int> triangles;
     for (const auto& entry : list) {
         const std::string file = entry.at("file").get<std::string>();
@@ -1771,11 +1771,12 @@ TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_read
                                                         double{p[2]} * p[2]));
         }
         triangles[entry.at("name").get<std::string>()] = count;
-        // (The pack's rule: a sun, the ark and the comet's tails under 2,000 triangles, a world
-        // under 20,000, and at most 64 colours a file; no point further than the list's radius,
-        // which is what the body's size on the picture is worked from.)
+        // (The pack's rule: a sun, the ark, a station and the comet's tails under 2,000 triangles,
+        // a world under 20,000, and at most 64 colours a file; no point further than the list's
+        // radius, which is what the body's size on the picture is worked from.)
         const std::string body = entry.at("name").get<std::string>();
-        const bool world = body != "ark" && body != "shepherd_tail" && !body.ends_with("_sun");
+        const bool world = body != "ark" && body != "shepherd_tail" && !body.ends_with("_sun") &&
+                           !body.ends_with("_station");
         EXPECT_LT(count, world ? 20000 : 2000) << file;
         EXPECT_LE(model->meshes.size(), 64u) << file;
         EXPECT_GT(count, 100) << file;
@@ -1805,9 +1806,9 @@ TEST(long_ebb_cockpit, the_packs_sixteen_bodies_load_through_the_games_glTF_read
     const auto set = game.run.game->content_of_game().meshes("bodies");
     ASSERT_TRUE(set) << set.error().message;
     ASSERT_TRUE(*set);
-    EXPECT_EQ((*set)->models.size(), 16u);
+    EXPECT_EQ((*set)->models.size(), 19u);
     const auto names = game.run.game->content_of_game().mesh_names("bodies");
-    ASSERT_EQ(names.size(), 16u);
+    ASSERT_EQ(names.size(), 19u);
     const auto places = json_of("tools/scenery_next.json").at("scenery").at("models").at("places");
     std::set<std::string> systems;
     for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
@@ -2943,6 +2944,113 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
                 EXPECT_FALSE(wide::touch(tug, at, hull, wide::pose{}).hit)
                     << yaw << " " << pitch << " " << side;
             }
+}
+
+TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_boxes_and_a_bay) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    const auto record = json_of("content/stations.json");
+    const auto set = json_of("models/bodies.json").at("meshes");
+    ASSERT_EQ(record.size(), 3u);
+    // A probe's places are in hit box units (16 of the fight's), in the station's frame: x to its
+    // right, y along its spine, z up. `chord_end` is on a hoop near the end of one of its straight
+    // pieces (a box rolled the wrong way would not hold it), `open` inside that hoop, between its
+    // spokes.
+    struct station {
+        const char* system;
+        const char* model;
+        int longest;
+        std::size_t boxes;
+        std::array<int, 3> chord_end, open;
+    };
+    for (const auto& s :
+         {station{"lectern", "lectern_station", 180000, 61, {-3109, 469, 204}, {-2264, 469, 607}},
+          station{"anvil", "anvil_station", 240000, 55, {-3907, -273, 979}, {-2743, -273, 1136}},
+          station{
+              "shepherd", "shepherd_station", 109560, 63, {-3169, 525, 208}, {-2536, 525, 679}}}) {
+        ASSERT_TRUE(record.contains(s.system)) << s.system;
+        const auto& body = record.at(s.system);
+        EXPECT_EQ(body.at("model"), s.model);
+        EXPECT_TRUE(
+            std::ranges::any_of(set, [&](const json& m) { return m.at("name") == s.model; }))
+            << s.model << " is a mesh of the set of bodies";
+        // Larger than the ark (31,050 units long): from 100,000 to 400,000 units at its longest.
+        const auto size = body.at("size").get<std::array<int, 3>>();
+        EXPECT_EQ(std::ranges::max(size), s.longest) << s.system;
+        EXPECT_GE(std::ranges::max(size), 100000) << s.system;
+        EXPECT_LE(std::ranges::max(size), 400000) << s.system;
+        EXPECT_LE(std::ranges::max(size), 2 * body.at("body_radius").get<int>()) << s.system;
+        // Its boxes are whole numbers of sixteen units, and read as any model's boxes do.
+        ASSERT_EQ(body.at("hull_unit"), 16) << s.system;
+        const auto boxes =
+            games::supply::read_hit_box_list(body.at("hull"), "stations.json", "'hull'");
+        ASSERT_TRUE(boxes.has_value()) << s.system << ": " << boxes.error().message;
+        EXPECT_EQ(boxes->size(), s.boxes) << s.system;
+        EXPECT_LE(boxes->size(), 64u) << s.system;
+        const int radius = body.at("body_radius").get<int>() / 16;
+        const auto hull = wide::shape_of(std::span<const games::combat::hit_box>(*boxes), radius);
+        // (The bound is counted from each box's middle and half diagonal, so it is a little over.)
+        EXPECT_LT(hull.bound, std::int64_t{radius} * 12 / 10 * 256) << s.system;
+        const auto probe = wide::shape_of({}, 2);
+        const auto touched = [&](int x, int y, int z) {
+            wide::pose at;
+            at.at = {x * 256, y * 256, z * 256};
+            return wide::touch(probe, at, hull, wide::pose{}).hit;
+        };
+        EXPECT_TRUE(touched(0, 0, 0)) << s.system << ": its spine";
+        EXPECT_TRUE(touched(s.chord_end[0], s.chord_end[1], s.chord_end[2])) << s.system;
+        EXPECT_FALSE(touched(s.open[0], s.open[1], s.open[2])) << s.system;
+        // The bay is the ark's and more: 2,000 deep, 912 wide and 800 high, open to the right.
+        const auto bay = body.at("bay").get<std::array<std::array<int, 2>, 3>>();
+        EXPECT_EQ(bay[0][1] - bay[0][0], 2000) << s.system;
+        EXPECT_EQ(bay[1][1] - bay[1][0], 912) << s.system;
+        EXPECT_EQ(bay[2][1] - bay[2][0], 800) << s.system;
+        const auto& dock = body.at("dock");
+        const auto mark = dock.at("at").get<std::array<int, 3>>();
+        for (std::size_t k = 0; k < 3; ++k) {
+            EXPECT_GT(mark[k], bay[k][0]) << s.system;
+            EXPECT_LT(mark[k], bay[k][1]) << s.system;
+            EXPECT_LE(std::abs(mark[k]), 1 << 20) << s.system << ": a dock's mark is within this";
+        }
+        EXPECT_EQ(dock.at("turn"), (json{-16384, 0, 0})) << s.system;
+        // The boom that carries the cradle is to the station's right, and nothing is to its left
+        // there.
+        EXPECT_TRUE(touched(mark[0] / 32, mark[1] / 16, 0)) << s.system << ": the boom";
+        EXPECT_FALSE(touched(-mark[0] / 32, mark[1] / 16, 0)) << s.system;
+        // The tug as it lies at the mark, as one box of its own size in hit box units (rounded
+        // outward: 448 wide, 1,056 long and 384 high), touches none of the station's boxes; moved
+        // by more than the room it has it is in a wall; and the way out of the mouth, to the
+        // station's right, is clear all along.
+        const std::array<games::combat::hit_box, 1> tug_box{
+            games::combat::hit_box{-14, -32, -10, 28, 66, 24}};
+        const auto tug = wide::shape_of(tug_box, 1);
+        wide::pose docked;
+        docked.at = {mark[0] * 16, mark[1] * 16, mark[2] * 16};
+        docked.facing = wide::from_angles(
+            static_cast<wide::angle>(static_cast<std::uint16_t>(-16384)) << 16, 0, 0);
+        const auto moved = [&](int x, int y, int z) {
+            auto at = docked;
+            at.at.x += x * 16, at.at.y += y * 16, at.at.z += z * 16;
+            return wide::touch(tug, at, hull, wide::pose{}).hit;
+        };
+        EXPECT_FALSE(moved(0, 0, 0)) << s.system;
+        struct shift {
+            const char* what;
+            int x, y, z, room;
+        };
+        for (const auto& m :
+             {shift{"the back wall", -1, 0, 0, 480}, shift{"the forward end", 0, 1, 0, 241},
+              shift{"the after end", 0, -1, 0, 241}, shift{"the roof", 0, 0, 1, 213},
+              shift{"the floor", 0, 0, -1, 213}}) {
+            EXPECT_FALSE(moved(m.x * (m.room - 60), m.y * (m.room - 60), m.z * (m.room - 60)))
+                << s.system << " " << m.what;
+            EXPECT_TRUE(moved(m.x * (m.room + 40), m.y * (m.room + 40), m.z * (m.room + 40)))
+                << s.system << " " << m.what;
+        }
+        for (int out = 0; out <= 24000; out += 500)
+            EXPECT_FALSE(moved(out, 0, 0)) << s.system << " " << out << " units out of the mark";
+        EXPECT_FALSE(body.at("lamps").empty()) << s.system;
+    }
 }
 
 TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_arks_cradle) {

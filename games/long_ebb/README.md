@@ -146,6 +146,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | Files | How | Notes |
 |---|---|---|
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
+| `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
 | `audio/*.wav`, `music/*` | `tools/sfx.py`, `tools/bank.py`, `tools/tune.py` | [sound](tools/audio.md) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |

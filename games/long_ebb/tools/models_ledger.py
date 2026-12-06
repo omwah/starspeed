@@ -1,6 +1,6 @@
 """Writes ledger/models.toml: every shipped model file with its generator and SHA-256: the ships'
 (tools/ships.py), their sets' lists (tools/fight_tables.py), and the systems' worlds' and suns' with their set's list
-(tools/bodies3d.py).
+(tools/bodies3d.py), the three stations' among them, with the stations' record (content/stations.json).
 
     python3 tools/models_ledger.py
 """
@@ -18,6 +18,8 @@ BODIES = [("ark", "harbour", 211), ("margin", "margin", 252), ("lectern", "lecte
           ("slag", "slag", 375), ("shepherd", "shepherd", 416), ("shepherd_tail", "shepherd", 416),
           ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)] + \
     [("harbour_world", "harbour", 101)]  # (Harbour's world has its picture's ground, and so its picture's seed)
+# The three stations (tools/stations.py: nothing of theirs is random), each made with its place.
+BODIES += [(place + "_station", place, 0) for place in ("lectern", "anvil", "shepherd")]
 
 
 def digest(path):
@@ -48,12 +50,14 @@ def main():
                   ""]
     made = [("models/%s.glb" % model, "python3 tools/bodies3d.py . %s" % place, seed) for model, place, seed in BODIES]
     made.append(("models/bodies.json", "python3 tools/bodies3d.py .", 0))
+    made.append(("content/stations.json", "python3 tools/bodies3d.py .", 0))
     for path, command, seed in made:
         lines += ["[[file]]",
                   "path = \"%s\"" % path,
                   "generator = \"tools/bodies3d.py\"",
                   "command = \"%s\"" % command,
-                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/palette.json\"]",
+                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/stations.py\", "
+                  "\"tools/palette.json\"]",
                   "seed = %d" % seed,
                   "sha256 = \"%s\"" % digest(path),
                   "licence = \"CC0-1.0\"",

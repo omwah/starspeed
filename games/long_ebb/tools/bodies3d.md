@@ -2,8 +2,8 @@
 
 The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
 `tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
-the system's sun: what the game can draw today, sixteen models (a world and a sun for each system, and the ark,
-which lies at Harbour's world as a second body) and the pack's data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
+the system's sun: what the game can draw today, nineteen models (a world and a sun for each system, the ark,
+which lies at Harbour's world as a second body, and the three stations of `tools/stations.md`) and the pack's data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
 key `scenery.models` of `content/cockpit.json` (written out in `tools/scenery_next.json`, which is the staged form)
 makes the cockpit and a flown craft's view draw each system's world and sun as these meshes in place of the discs,
 at the discs' places and sizes (stage 1 below, with no change to a painter or a shader; `tests/unit/
@@ -20,7 +20,7 @@ is in `tools/bodies_pair.md`, with Harbour's second body, the ark, which the gam
 
 From `games/long_ebb/` (no Blender):
 
-    python3 tools/bodies3d.py .                    # models/<the sixteen>.glb, models/bodies.json, tools/scenery_next.json
+    python3 tools/bodies3d.py .                    # models/<the nineteen>.glb, models/bodies.json, tools/scenery_next.json, content/stations.json
     python3 tools/bodies3d.py . lectern            # one place's models (and the two lists)
     python3 tools/check_models.py                  # the ships' checks, then the bodies'
     python3 tools/models_ledger.py                 # ledger/models.toml
@@ -94,8 +94,8 @@ the next list.
 
 ## 2. The models
 
-Sixteen files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`
-(`harbour_world` is the last in the list, so that the others keep the numbers they had). No
+Nineteen files in `models/`, in the set `bodies` (`models/bodies.json`), all written by `tools/bodies3d.py`
+(`harbour_world` and after it the three stations are the last in the list, so that the others keep the numbers they had). No
 world's model has a sun in it, and every world is built with its night side (its lamps, its forge) to the ship's
 right, as its picture has it:
 
@@ -111,6 +111,7 @@ right, as its picture has it:
 | `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun (to the ship's right): nine streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 764 | 17 |
 | `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker leads between them and finer cracks across them), the broken ring round its middle (two bands with a gap between, each in two rows of pieces, a third of it gone) and five bergs; no lamp | 17,090 | 32 |
 | `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb | 1,280 each | 4 to 11 |
+| `lectern_station.glb`, `anvil_station.glb`, `shepherd_station.glb` | Lectern, Anvil, Shepherd | the three stations, one a people: the Vellid's great lantern, the Orrow's forge, the Sesh's riding station (`tools/stations.py`; `tools/stations.md` has what each is, its size, its boxes and its dock). No place is given them yet | 1,750, 1,564, 740 | 13, 12, 18 |
 
 ### The ark (`ark.glb`, `tools/ark.py`)
 
@@ -149,7 +150,7 @@ material has an `emissiveFactor` of that colour, which makes the game lay a soft
 `bodies3d.py`; the worlds' lanterns and fires have it too). What
 was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md`.
 
-### Conventions (the same for all sixteen)
+### Conventions (the same for all nineteen)
 
 - **Scale:** 1 unit is the radius of the picture's circle, the one `body_radius` stands for. No point is further
   than 1 from the origin, as nothing in a picture is outside its circle, so the model takes the room the disc takes.
@@ -349,8 +350,8 @@ The ships have no `extras` and are drawn as they are.
 
 ### What it costs
 
-- **Reading:** sixteen files, 9.03 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 112,446 triangles, 337,338 points). One place draws at most 18,370 triangles (Lowwater's world and its
+- **Reading:** nineteen files, 9.39 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 116,500 triangles, 349,500 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
   sun); Harbour, with its second body, 18,408 (its world, its sun and the ark). The cockpit's tests, which draw the
   arrivals in software, take as long as they did with the worlds of under 2,000 triangles (62 seconds for the 54 in
   a release build).
@@ -371,7 +372,7 @@ The ships have no `extras` and are drawn as they are.
   the window's edge, the fade, the turn); the GPU painter was not run on them, and with a GPU the far limit
   (65,538 units: a body is placed at most 41,600 off at 832 of focal and 2 pixels, and given up to its disc beyond
   65,535) was read from `place_mesh` and not run.
-- The game's glTF reader (`decode_gltf`) now reads all sixteen files (`long_ebb_cockpit.the_packs_sixteen_bodies...`),
+- The game's glTF reader (`decode_gltf`) now reads all nineteen files (`long_ebb_cockpit.the_packs_nineteen_bodies...`),
   the pack's content source reads the set whole, and each file is within its budget of triangles, within the list's radius,
   and has normals; `check_models.py` (the validator and trimesh) reads them too.
 - The files were built on one machine only.

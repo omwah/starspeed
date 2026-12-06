@@ -26,6 +26,7 @@ change.
 | The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
 | The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
 | The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark.py`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
+| The three stations | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `tools/bodies3d.py` (their shapes: `tools/stations.py`) | each as a second body would be given, with its hit boxes and its dock; **not placed by the game yet**: `tools/stations.md` |
 | The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
 | The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them (Harbour's with the ark), and the ark's model through a turn; not shipped |
@@ -296,7 +297,7 @@ a ten-thousandth of her world across, and is large in the window because she is 
   `...turns_with_the_stars` (after a turn and a roll her middle is where `way` projects; she is dropped while
   behind the ship), `...a_place_without_one_is_drawn_as_before` (pixel for pixel).
 - `cockpit_content.reads_the_second_bodies` and `...refuses_a_bad_second_body` (each wrong key, kind and range).
-- `long_ebb.every_second_body_has_a_picture_and_a_mesh` (the cockpit test of the sixteen models holds the staged
+- `long_ebb.every_second_body_has_a_picture_and_a_mesh` (the cockpit test of the nineteen models holds the staged
   keys to this already).
 
 ## What the code has to change
@@ -340,7 +341,7 @@ Tests to write:
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
 - **Models, if they are drawn:** a second pass for the sun (1,280 triangles, at most 11 colours, a disc of 57
-  pixels), over the world's pass; the sixteen files are 9.03 MB and 112,446 triangles together, read with the set
+  pixels), over the world's pass; the nineteen files are 9.39 MB and 116,500 triangles together, read with the set
   (`tools/bodies3d.md` says why a world's ball is cut so fine).
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
   rest: 6,889 pixels looked at), or as a model a third pass of 1,448 triangles, which makes Harbour 18,408.
