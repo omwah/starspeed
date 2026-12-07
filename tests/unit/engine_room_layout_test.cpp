@@ -784,6 +784,8 @@ nlohmann::json to_json(const layout& l) {
                 slot["picture"] = k.picture;
             if (k.count)
                 slot["count"] = true;
+            if (k.tile)
+                slot["tile"] = true;
             slots.push_back(slot);
         }
         out["keepsakes"] = {{"frame", l.keepsakes.frame},
@@ -792,6 +794,8 @@ nlohmann::json to_json(const layout& l) {
                             {"text", l.keepsakes.text},
                             {"slots", slots}};
     }
+    if (l.spare_count.present)
+        out["spare_count"] = {{"colour", l.spare_count.colour}, {"fill", l.spare_count.fill}};
     if (!l.leave_actions.empty())
         out["leave_actions"] = l.leave_actions;
     out["key_step"] = l.key_step;
@@ -817,6 +821,8 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     with.keepsakes.slots.push_back({"token", {10, 10, 60, 30}, -1, "chart", "A token", "Words."});
     with.keepsakes.slots.push_back({"seal", {10, 40, 60, 60}, 0, "", "A seal", ""});
     with.keepsakes.slots.push_back({"ice", {10, 70, 60, 90}, -1, "ice", "Ice", "", true});
+    with.keepsakes.slots.push_back({"drum", {10, 100, 60, 120}, 0, "", "A drum", "", true, true});
+    with.spare_count = {true, 7, 8};
     with.leave_actions = {"flight.engine_room"};
     const auto read = sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json");
     ASSERT_TRUE(read) << read.error().message;
@@ -825,6 +831,7 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     const auto none = sc::read_engine_room_layout(to_json(plain_layout()).dump(), "x.json");
     ASSERT_TRUE(none);
     EXPECT_TRUE(none->keepsakes.slots.empty());
+    EXPECT_FALSE(none->spare_count.present);
     struct bad_case {
         std::function<void(nlohmann::json&)> change;
         const char* said;
@@ -844,6 +851,9 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
         {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["item"] = "a b"; },
          "'item' must be a plain name"},
         {[](nlohmann::json& j) { j["keepsakes"]["slots"][2]["count"] = 3; }, "'count'"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][3]["tile"] = 3; }, "'tile'"},
+        {[](nlohmann::json& j) { j["spare_count"].erase("fill"); }, "'fill'"},
+        {[](nlohmann::json& j) { j["spare_count"]["size"] = 1; }, "there is nothing called 'size'"},
         {[](nlohmann::json& j) { j["leave_actions"] = {"a b"}; }, "plain name"},
         {[](nlohmann::json& j) { j["leave_actions"] = {"a", "b", "c", "d", "e"}; },
          "'leave_actions'"},
@@ -1119,6 +1129,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.columns[0].about = "words";
     with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
     with_tip.keepsakes.slots.back().count = true;
+    with_tip.keepsakes.slots.back().tile = true;
+    with_tip.spare_count = {true, 1, 2};
     with_tip.leave_actions = {"a"};
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");

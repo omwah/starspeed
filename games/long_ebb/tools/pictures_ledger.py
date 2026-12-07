@@ -10,7 +10,7 @@ ROOMS = BLENDER + "tools/rooms.py -- all tools/build && python3 tools/pictures.p
 ICONS = BLENDER + "tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py",
                "tools/quantise.py", "tools/palette.json"]
-SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py",
+SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py",
                 "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]

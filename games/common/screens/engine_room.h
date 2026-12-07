@@ -112,10 +112,13 @@ public:
 private:
     void turn_view(const ship_view& ship, animation& a) const;
     /// Writes what the pointer is on as the record's tip: the name, then the part's words wrapped.
-    void draw_tip(render::renderer& r, const ship_view& ship, const target& here, int pointer_x,
-                  int pointer_y, int width) const;
+    void draw_tip(render::renderer& r, const ship_view& ship, const animation& a,
+                  const target& here, int pointer_x, int pointer_y, int width) const;
     /// The keepsakes that are held, each in its box.
     void draw_keepsakes(render::renderer& r, const animation& a) const;
+    /// A count over the bottom right corner of a box, on a patch of `fill`.
+    void draw_count(render::renderer& r, const engine_room_layout::box& at, int count, int colour,
+                    int fill) const;
     /// The room's own picture of a keepsake, drawn in a square of `side` units at `x`, `y`.
     void draw_glyph(render::renderer& r, const std::string& glyph, int x, int y, int side,
                     int colour) const;
@@ -146,6 +149,8 @@ public:
     /// of each keepsake of the record by its item id, before each drawing (without it none is
     /// shown).
     void set_keepsakes(std::function<int(const std::string&)> held) { held_ = std::move(held); }
+    /// The room the screen shows.
+    const engine_room& room() const { return *room_; }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));

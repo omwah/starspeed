@@ -251,7 +251,7 @@
   "room_parts": {
    "size": [
     800,
-    336
+    400
    ],
    "cuts": {
     "spin_coil.still": [
@@ -487,6 +487,72 @@
      304,
      28,
      28
+    ],
+    "held.gnat": [
+     0,
+     336,
+     64,
+     64
+    ],
+    "held.hornet": [
+     64,
+     336,
+     64,
+     64
+    ],
+    "held.maul": [
+     128,
+     336,
+     64,
+     64
+    ],
+    "held.scoop_pod": [
+     192,
+     336,
+     64,
+     64
+    ],
+    "held.hail_buoy": [
+     256,
+     336,
+     64,
+     64
+    ],
+    "held.seed_case": [
+     320,
+     336,
+     64,
+     64
+    ],
+    "held.fuel": [
+     384,
+     336,
+     64,
+     64
+    ],
+    "held.tide_chart": [
+     448,
+     336,
+     64,
+     64
+    ],
+    "held.keel_weld": [
+     512,
+     336,
+     64,
+     64
+    ],
+    "held.wake_line": [
+     576,
+     336,
+     64,
+     64
+    ],
+    "held.ballast_ice": [
+     640,
+     336,
+     64,
+     64
     ]
    },
    "order": [
@@ -528,7 +594,18 @@
     "light_on",
     "keepsake.tide_chart",
     "keepsake.keel_weld",
-    "keepsake.wake_line"
+    "keepsake.wake_line",
+    "held.gnat",
+    "held.hornet",
+    "held.maul",
+    "held.scoop_pod",
+    "held.hail_buoy",
+    "held.seed_case",
+    "held.fuel",
+    "held.tide_chart",
+    "held.keel_weld",
+    "held.wake_line",
+    "held.ballast_ice"
    ],
    "lists": {
     "spin_coil": {

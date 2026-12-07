@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import binary_dilation, binary_erosion
 
+import held_art
 import keepsake_art
 import places
 import quantise as Q
@@ -272,7 +273,7 @@ def trade_sheet(src):
 
 
 def room_parts(src):
-    s = Sheet(800, 336)
+    s = Sheet(800, held_art.HEIGHT)
     n = 0
     lists = {}
     board = {}
@@ -293,6 +294,11 @@ def room_parts(src):
     # the three loans as the room shows them while they are aboard: drawn by keepsake_art.py, last of all
     for name, piece in keepsake_art.pieces().items():
         s.put(name, keepsake_art.PLACES[name][0], keepsake_art.PLACES[name][1], piece)
+    # the tiles of what is held that has no socket and no cell of spares, from the trade page's pictures
+    # (held_art.py), after them
+    trade, traded = trade_sheet(src)
+    for name, piece in held_art.pieces(trade.a, traded["cuts"]).items():
+        s.put(name, held_art.PLACES[name][0], held_art.PLACES[name][1], piece)
     rec = s.record()
     rec["order"] = list(s.cuts)
     rec["lists"] = lists

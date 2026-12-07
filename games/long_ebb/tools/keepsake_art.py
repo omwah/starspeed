@@ -45,36 +45,40 @@ def e(name, step):
 
 
 class Canvas:
-    """A square drawn in the picture's own units (0 to 28) at eight times the size, in palette entries."""
+    """A square drawn in the picture's own units (0 to 28) at eight times the size, in palette entries.
+    `grow` makes the picture that many times 28 pixels (held_art.py draws the loans at twice the size)."""
 
-    def __init__(self):
-        self.im = Image.new("L", (SIDE * UP, SIDE * UP), 0)
+    def __init__(self, grow=1):
+        self.grow, self.up = grow, UP * grow
+        self.im = Image.new("L", (SIDE * self.up, SIDE * self.up), 0)
         self.d = ImageDraw.Draw(self.im)
 
     def poly(self, points, entry):
-        self.d.polygon([(x * UP, y * UP) for x, y in points], fill=entry)
+        self.d.polygon([(x * self.up, y * self.up) for x, y in points], fill=entry)
 
     def disc(self, x, y, rx, entry, ry=None):
         ry = rx if ry is None else ry
-        self.d.ellipse([(x - rx) * UP, (y - ry) * UP, (x + rx) * UP, (y + ry) * UP], fill=entry)
+        u = self.up
+        self.d.ellipse([(x - rx) * u, (y - ry) * u, (x + rx) * u, (y + ry) * u], fill=entry)
 
     def line(self, points, width, entry):
-        pts = [(x * UP, y * UP) for x, y in points]
-        self.d.line(pts, fill=entry, width=int(round(width * UP)), joint="curve")
+        pts = [(x * self.up, y * self.up) for x, y in points]
+        self.d.line(pts, fill=entry, width=int(round(width * self.up)), joint="curve")
         for x, y in (points[0], points[-1]):
             self.disc(x, y, width / 2.0, entry)
 
     def reduced(self):
         big = np.array(self.im)
-        out = np.zeros((SIDE, SIDE), dtype=np.uint8)
-        for y in range(SIDE):
-            for x in range(SIDE):
+        side = SIDE * self.grow
+        out = np.zeros((side, side), dtype=np.uint8)
+        for y in range(side):
+            for x in range(side):
                 out[y, x] = np.bincount(big[y * UP:(y + 1) * UP, x * UP:(x + 1) * UP].ravel()).argmax()
         return out
 
 
-def tide_chart():
-    c = Canvas()
+def tide_chart(grow=1):
+    c = Canvas(grow)
     # the sheet, unrolled to the right, its lower edge in shade and its far corner curled
     c.poly([(6.0, 6.2), (25.0, 4.2), (26.2, 20.6), (8.0, 23.6)], e("grey", 12))
     c.poly([(7.6, 21.6), (26.0, 18.6), (26.2, 20.6), (8.0, 23.6)], e("grey", 9))
@@ -96,8 +100,8 @@ def tide_chart():
     return c.reduced()
 
 
-def keel_weld():
-    c = Canvas()
+def keel_weld(grow=1):
+    c = Canvas(grow)
     # two plates of the keel with the seam open between them, each with its lit upper edge and its thickness in
     # rust below
     for plate, lit, face, under in (
@@ -127,8 +131,8 @@ def keel_weld():
     return c.reduced()
 
 
-def wake_line():
-    c = Canvas()
+def wake_line(grow=1):
+    c = Canvas(grow)
     green = lambda s: e("sesh", s)  # noqa: E731
     # the end of the line, run up behind the coil to its float
     c.line([(20.0, 13.0), (23.6, 10.6), (23.4, 7.2), (21.4, 5.6)], 1.5, green(8))
@@ -176,7 +180,9 @@ def laid(sheet, record):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    assert record["order"][-len(NAMES):] == list(NAMES), "the three come last, in their order"
+    # (held_art.py's tiles, "held.*", come after them)
+    own = [n for n in record["order"] if not n.startswith("held.")]
+    assert own[-len(NAMES):] == list(NAMES), "the three come last of the room's own, in their order"
     return sheet, record
 
 

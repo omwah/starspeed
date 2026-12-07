@@ -248,6 +248,72 @@
    304,
    28,
    28
+  ],
+  [
+   0,
+   336,
+   64,
+   64
+  ],
+  [
+   64,
+   336,
+   64,
+   64
+  ],
+  [
+   128,
+   336,
+   64,
+   64
+  ],
+  [
+   192,
+   336,
+   64,
+   64
+  ],
+  [
+   256,
+   336,
+   64,
+   64
+  ],
+  [
+   320,
+   336,
+   64,
+   64
+  ],
+  [
+   384,
+   336,
+   64,
+   64
+  ],
+  [
+   448,
+   336,
+   64,
+   64
+  ],
+  [
+   512,
+   336,
+   64,
+   64
+  ],
+  [
+   576,
+   336,
+   64,
+   64
+  ],
+  [
+   640,
+   336,
+   64,
+   64
   ]
  ],
  "cuts_b": [
@@ -1507,58 +1573,175 @@
   "text": 224,
   "slots": [
    {
+    "item": "gnat",
+    "area": [
+     648,
+     812,
+     743,
+     887
+    ],
+    "picture": 39,
+    "glyph": "plain",
+    "name": "Gnat",
+    "about": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. The Sesh sell them and the Orrow buy them. Each one sold is one fewer to launch.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "hornet",
+    "area": [
+     752,
+     812,
+     847,
+     887
+    ],
+    "picture": 40,
+    "glyph": "plain",
+    "name": "Hornet",
+    "about": "A craft you launch and fly yourself, with two blasters; ramming does nothing. One still flying when the fight is won comes back aboard. Each one sold is one fewer to launch.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "maul",
+    "area": [
+     856,
+     812,
+     951,
+     887
+    ],
+    "picture": 41,
+    "glyph": "plain",
+    "name": "Maul",
+    "about": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage, and it is spent when it strikes. The Orrow sell them. Each one sold is one fewer to launch.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "scoop_pod",
+    "area": [
+     960,
+     812,
+     1055,
+     887
+    ],
+    "picture": 42,
+    "glyph": "plain",
+    "name": "Scoop pod",
+    "about": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining. The Vellid sell them.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "hail_buoy",
+    "area": [
+     1064,
+     812,
+     1159,
+     887
+    ],
+    "picture": 43,
+    "glyph": "plain",
+    "name": "Hail buoy",
+    "about": "A probe you launch from the cockpit. In a system's reach it reads the place onto the chart, or calls its people; between systems it hails only a fleet the cockpit warns of. Each launch spends one.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "seed_case",
+    "area": [
+     1168,
+     812,
+     1263,
+     887
+    ],
+    "picture": 44,
+    "glyph": "plain",
+    "name": "Seed case",
+    "about": "Living seed from the ark's old gardens, sealed to last a hundred years. We cannot make more while she is crippled.",
+    "count": true,
+    "tile": true
+   },
+   {
+    "item": "fuel",
+    "area": [
+     1272,
+     812,
+     1367,
+     887
+    ],
+    "picture": 45,
+    "glyph": "plain",
+    "name": "Fuel",
+    "about": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360; the Warden fills it free.",
+    "count": true,
+    "tile": true
+   },
+   {
     "item": "tide_chart",
     "area": [
-     1500,
-     936,
-     1779,
-     971
+     1376,
+     812,
+     1471,
+     887
     ],
-    "picture": 36,
+    "picture": 46,
     "glyph": "chart",
     "name": "Tide chart",
-    "about": "On loan from the Vellid, the way out of the Shoal. The Warden needs it with the keel weld and the wake line."
+    "about": "The Vellid's loan, the way out of the Shoal; the Warden needs it, with a keel weld and a wake line, to move the ark. Shown to the Sesh it buys a wake line, and wrongs the Vellid.",
+    "count": true,
+    "tile": true
    },
    {
     "item": "keel_weld",
     "area": [
-     1500,
-     976,
-     1779,
-     1011
+     1480,
+     812,
+     1575,
+     887
     ],
-    "picture": 37,
+    "picture": 47,
     "glyph": "weld",
     "name": "Keel weld",
-    "about": "On loan from the Orrow, to hold the ark's spine. The Warden needs it with the tide chart and the wake line."
+    "about": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark. A weld bought from the Sesh is stolen, and the ending remembers it.",
+    "count": true,
+    "tile": true
    },
    {
     "item": "wake_line",
     "area": [
-     1500,
-     1016,
-     1779,
-     1051
+     1584,
+     812,
+     1679,
+     887
     ],
-    "picture": 38,
+    "picture": 48,
     "glyph": "line",
     "name": "Wake line",
-    "about": "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with the other two loans."
+    "about": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark. Win the Sesh's gauntlet and one is put aboard.",
+    "count": true,
+    "tile": true
    },
    {
     "item": "ballast_ice",
     "area": [
-     1500,
-     896,
-     1779,
-     931
+     1688,
+     812,
+     1783,
+     887
     ],
+    "picture": 49,
     "glyph": "ice",
     "name": "Ballast ice",
+    "about": "Ice from a mined deposit, one lump to a scoop pod. Only a trade good: each of the three peoples buys it, and one lump pays the Sesh's toll on the road.",
     "count": true,
-    "about": "Ice from a mined deposit, one lump to a scoop pod. Each of the three peoples buys it, and one lump pays the Sesh's toll on the road."
+    "tile": true
    }
   ]
+ },
+ "spare_count": {
+  "colour": 224,
+  "fill": 1
  },
  "leave_actions": [
   "flight.engine_room"

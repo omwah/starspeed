@@ -723,12 +723,25 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
     auto room =
         std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship, on_leave);
-    // (What the record shows as kept is what the hold holds of those items.)
+    // (What the record shows as kept is what the ship holds of those items: a loose part of a ship
+    // of the game's own shape is in its spares, which the hold may lag behind in a fight, and the
+    // tank's item is the fuel aboard.)
     if (!ship_part().engine_room->data().keepsakes.slots.empty())
-        room->set_keepsakes([this](const std::string& id) {
+        room->set_keepsakes([this, &ship](const std::string& id) {
             const int item = data().items ? data().items->find(id) : -1;
             if (item < 0)
                 return 0;
+            const auto& items = *data().items;
+            if (items.is_tank(item)) {
+                for (const auto p : world_.view<player_tag>())
+                    if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
+                        return static_cast<int>(std::clamp<long long>(cargo->fuel, 0, 999999));
+                return 0;
+            }
+            if (const auto* const declared = ship.declared();
+                declared && items.at(item).kind == trade::item_kind::fitted &&
+                item != items.currency_item())
+                return declared->spares[static_cast<std::size_t>(item)];
             auto seen = view();
             return static_cast<int>(std::min<long long>(seen.cargo().count(item), 999999));
         });

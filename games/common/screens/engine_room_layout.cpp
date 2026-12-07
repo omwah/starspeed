@@ -115,12 +115,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(in, {"space",        "shape",         "pictures",       "font",      "clear",
-                     "backdrop_at",  "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
-                     "lists",        "board",         "flash_pictures", "lights",    "columns",
-                     "picks",        "pick_order",    "zones",          "zone_name", "listing",
-                     "key_step",     "pointer_start", "rows",           "tip",       "keepsakes",
-                     "leave_actions"},
+    if (!r.keys(in, {"space",         "shape",         "pictures",       "font",      "clear",
+                     "backdrop_at",   "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
+                     "lists",         "board",         "flash_pictures", "lights",    "columns",
+                     "picks",         "pick_order",    "zones",          "zone_name", "listing",
+                     "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
+                     "leave_actions", "spare_count"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -434,9 +434,11 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      [&](const json& s, const std::string& at) {
                          layout::keepsake made;
                          if (!r.keys(s,
-                                     {"item", "area", "picture", "glyph", "name", "about", "count"},
+                                     {"item", "area", "picture", "glyph", "name", "about", "count",
+                                      "tile"},
                                      at) ||
                              !r.flag(s, "count", made.count, at) ||
+                             !r.flag(s, "tile", made.tile, at) ||
                              !r.words(s, "item", made.item, at, true, true) ||
                              !rd.box(s, "area", made.area, at) ||
                              !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
@@ -459,6 +461,15 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                          k.slots.push_back(std::move(made));
                          return true;
                      }))
+            return failed();
+    }
+    // The counts on the cells of spares, when the record has them.
+    if (const auto counted = in.find("spare_count"); counted != in.end()) {
+        auto& n = out.spare_count;
+        n.present = true;
+        if (!r.keys(*counted, {"colour", "fill"}, "spare_count") ||
+            !r.number(*counted, "colour", 0, 255, n.colour, "spare_count", true) ||
+            !r.number(*counted, "fill", 0, 255, n.fill, "spare_count", true))
             return failed();
     }
     // The actions that leave the room as the back key does.

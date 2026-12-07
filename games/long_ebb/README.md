@@ -37,7 +37,7 @@ is not yet surveyed. Both the visit and the scan are kept in the saved game. Not
 change hands only in a conversation (a talk's offers open the trade screen over it). Leaving the page, or ending a
 talk begun from it, goes back to the cockpit; Escape on the chart goes to the cockpit too (its own menu, `Escape`,
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
-with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a box above the loans' ("Ballast ice x3"). Tab opens the engine room from the cockpit and leaves it again (so does Escape).
+with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape).
 
 A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines take about the frames the old flight took to reach it or to stop, whichever way the tug is moving; Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
 
@@ -77,10 +77,12 @@ seams a drowned system glimmers. The navigator's dial under the fuel on the char
 (`map.dial` of `layouts/chart.json`, frames from `pictures/chart_dial.png`, `tools/chart_dial.py`) turns from straight up
 on day 0 to nearly a whole turn on day 40, over a face with a tick for each day and a red zone over the last ten.
 
-The three loans (the tide chart, the keel weld, the wake line) show once they are aboard: the engine room puts a box for
-each beside its tip (`keepsakes` of `layouts/engine_room.json`; pointing at one tells whose loan it is and what the Warden
-needs it for), and the cockpit's console says once that it is aboard, on loan from whom, however it came (a gift in a talk, a
-deal, the Sesh's gauntlet). The boxes are for show: they are no part, and the room cannot fit, sell or drop them.
+The engine room shows everything the tug holds. A part is in its socket or in its cell of spares down the right, with how
+many; whatever has neither (gnats, the hornet, the maul, scoop pods, hail buoys, seed cases, fuel, the three loans, ballast
+ice) has a tile with its picture and how many in a strip under the machines (`keepsakes` of `layouts/engine_room.json`),
+gone when none is held. Pointing at any of them tells what it is, in the words of `words/screens.json`. The tiles are for
+show: the room cannot fit, sell or drop what is in them. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
+gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.

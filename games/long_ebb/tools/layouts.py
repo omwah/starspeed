@@ -270,7 +270,8 @@ def engine_room():
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
                 "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
-        "keepsakes": keepsakes(tip, index_a),
+        "keepsakes": keepsakes(index_a, about),
+        "spare_count": {"colour": MARK, "fill": BLACK},
         # (Tab opens the room from the cockpit, and leaves it again.)
         "leave_actions": ["flight.engine_room"],
         "key_step": 32,
@@ -278,40 +279,25 @@ def engine_room():
     }
 
 
-# What the tug holds that is no part of it and is shown in the engine room while it is held: the three loans,
-# each in a box at the right of the tip's bar (one under another, in the order the Warden names them). The
-# room draws each box and a small picture of its own ("glyph"); a picture of the first sheet may take the
-# glyph's place by naming its cut as "picture" (tools/pictures.md, "Engine room keepsakes").
-KEEPSAKES = (
-    ("tide_chart", "chart", "On loan from the Vellid, the way out of the Shoal. The Warden needs it with the "
-                            "keel weld and the wake line."),
-    ("keel_weld", "weld", "On loan from the Orrow, to hold the ark's spine. The Warden needs it with the "
-                          "tide chart and the wake line."),
-    ("wake_line", "line", "On loan from the Sesh, to pull the ark clear of the dust. The Warden needs it with "
-                          "the other two loans."),
-)
+# What the tug holds that has no socket and no cell of spares, each in a tile of its own while it is held, in a
+# strip under the machines, in the order of rules/items.json: its picture (a cut of the first sheet, made by
+# held_art.py) and how many; the tip tells what it is in the words of words/screens.json. The glyph is what
+# the room draws for a tile without a picture.
+HELD = (("gnat", "plain"), ("hornet", "plain"), ("maul", "plain"), ("scoop_pod", "plain"), ("hail_buoy", "plain"),
+        ("seed_case", "plain"), ("fuel", "plain"), ("tide_chart", "chart"), ("keel_weld", "weld"),
+        ("wake_line", "line"), ("ballast_ice", "ice"))
+# The strip: the first tile's corner, a tile's size and the gap to the next.
+HELD_AT, HELD_SIZE, HELD_GAP = (648, 812), (96, 76), 8
 
 
-ICE_ABOUT = ("Ice from a mined deposit, one lump to a scoop pod. Each of the three peoples buys it, and "
-             "one lump pays the Sesh's toll on the road.")
-
-
-def keepsakes(tip, index_a):
+def keepsakes(index_a, about):
     names = {i["id"]: i["name"] for i in ITEMS}
-    box_x, box_w, box_h = 1500, 280, 36
+    (x0, y), (w, h) = HELD_AT, HELD_SIZE
     slots = []
-    for k, (item, glyph, about) in enumerate(KEEPSAKES):
-        y = tip["y"] + tip["step"] * k
-        # (the loan's own picture, a cut of the first sheet; the glyph is what the room draws without one)
-        slots.append({"item": item, "area": [box_x, y, box_x + box_w - 1, y + box_h - 1],
-                      "picture": index_a["keepsake." + item], "glyph": glyph,
-                      "name": names[item], "about": about})
-    # The ballast ice mined from the deposits, in a box of its own above the loans' (the tip's words keep
-    # to the left of the leftmost box, so it is as far left as theirs), with how many lumps are aboard.
-    slots.append({"item": "ballast_ice", "area": [box_x, tip["y"] - tip["step"], box_x + box_w - 1,
-                                                   tip["y"] - tip["step"] + box_h - 1],
-                  "glyph": "ice", "name": names["ballast_ice"], "count": True,
-                  "about": ICE_ABOUT})
+    for k, (item, glyph) in enumerate(HELD):
+        x = x0 + k * (w + HELD_GAP)
+        slots.append({"item": item, "area": [x, y, x + w - 1, y + h - 1], "picture": index_a["held." + item],
+                      "glyph": glyph, "name": names[item], "about": about[item], "count": True, "tile": True})
     return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 
 

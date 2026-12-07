@@ -100,8 +100,17 @@ list of at most 16: the `item` (its id in the game's items; each once), the `are
 the box's left square, which is either the room's own drawing named by `glyph` (`plain`, `chart`, `weld`, `line` or `ice`) or, when
 `picture` names a cut of `cuts_a`, that picture (drawn 4 units in from the box's corner, as the sheet's offset places a picture). A slot with `count` true writes how many the hold has after the name ("Ballast ice x3"). A box is drawn only while the hold has at least
 one of the item; a box that is not shown is not pointed at. Keepsakes are for show: a click on one does nothing, and the room
-never fits, sells or drops what it shows. While any is shown the tip's words are wrapped no wider than the leftmost shown box
-allows (so put the boxes where `tip.width` can spare the room). A record without `keepsakes` is drawn as it always was.
+never fits, sells or drops what it shows. While a box that reaches down to the tip's rows is shown the tip's words are wrapped no wider
+than it allows (so put such boxes where `tip.width` can spare the room). A record without `keepsakes` is drawn as it always was.
+
+A slot with `tile` true is drawn as a tile instead of a named box: its picture in the middle, and with `count` the number held
+in the bottom right corner; the name, with the number, is in the tip. An item that is a loose part of a ship of the game's own shape is counted in the ship's spares, and the tank's item
+is the fuel aboard.
+
+## Counts on the spares
+
+With `spare_count` (`colour` and `fill`, palette entries) each column of spares that has something also says how many, over its
+bottom right corner. A record without it shows only the pictures.
 
 ## A ship of the game's own shape
 

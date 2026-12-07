@@ -156,6 +156,9 @@ struct engine_room_layout {
         std::string glyph; ///< "plain", "chart", "weld", "line" or "ice" (empty: plain)
         std::string name, about;
         bool count = false; ///< the name is followed by how many are held ("Ice x3")
+        /// A tile: the picture alone in the middle of the box, with the count (when `count`) in its
+        /// bottom right corner; the name is only in the tip, followed there by the count.
+        bool tile = false;
         friend bool operator==(const keepsake&, const keepsake&) = default;
     };
     /// The keepsakes and the colours they are drawn in (palette entries): the box's `frame` and
@@ -164,6 +167,13 @@ struct engine_room_layout {
         std::vector<keepsake> slots;
         int frame = 0, fill = 0, glyph = 0, text = 0;
         friend bool operator==(const keepsakes_layout&, const keepsakes_layout&) = default;
+    };
+    /// How many spares a cell holds, written over its bottom right corner in `colour` on `fill`
+    /// (`present` false: a cell shows only its picture, as the original games' rooms do).
+    struct spare_count_text {
+        bool present = false;
+        int colour = 0, fill = 0;
+        friend bool operator==(const spare_count_text&, const spare_count_text&) = default;
     };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
@@ -198,6 +208,7 @@ struct engine_room_layout {
     listing_text listing;
     tip_text tip;
     keepsakes_layout keepsakes; ///< none in a record that has none
+    spare_count_text spare_count;
     /// Actions that leave the room as the back key does (none in the originals' records).
     std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer
