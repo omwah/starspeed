@@ -18,7 +18,16 @@ blow in the middle of each, entry 0 clear round what is drawn:
                  steel and the cold light of ice
   dealt.glance   a shot turned aside by armour: a grey flash, chips off to one side and the scuff
 
-`rules/fight_effects.json` may name a strip as a look's `picture`;
+and the pieces a destroyed ship breaks into, sixteen frames of 32 x 32 each (the game draws a burst's flash,
+its shell of gas and its sparks itself, in the colours rules/fight_effects.json names):
+
+  burst.plate.a, .b, .c   a piece of hull plating turning over once about an axis of its own, lit from the
+                 upper left: bare steel outside, dark inside, a bright line when it is edge on
+  burst.spar     a length of frame turning end over end
+  burst.ember    a piece that glows: white hot with a halo, then gold, orange and a dull red (not a loop:
+                 its frames are its cooling)
+
+`rules/fight_effects.json` may name a strip as a look's `picture`, or as a burst's pieces;
 tools/pictures.md, "The sprites of a blow", says which strip is meant for which look, and what a repaint
 must keep. Needs numpy and Pillow.
 """
@@ -35,8 +44,9 @@ from PIL import Image, ImageDraw
 import quantise as Q
 
 P = Q.pal()
-SHEET_W, SHEET_H = 1024, 576
+SHEET_W, SHEET_H = 1024, 672
 FRAMES = 8
+TURN_FRAMES = 16  # the frames of a piece of a destroyed ship
 BAYER = (Q.BAYER8 + 0.5) / 64.0
 
 
@@ -62,6 +72,12 @@ SOOT = run("grey", (0, 1, 2))
 SMOKE = run("grey", (9, 8, 7, 6, 5, 4))
 PAINT = run("paint", (4, 7, 10, 13))  # a chip of the tug's paint: its shade, its face, its lit edge, its glint
 STEEL = run("steel", (3, 7, 11, 14))
+# A piece of a destroyed ship: its plating from the darkest it shows to the brightest, the inside of it, the rib
+# drawn across it, and a glowing piece from white heat down to a dull red.
+PLATE = run("steel", (4, 5, 6, 7, 8, 9, 10, 11, 12))
+INSIDE = run("grey", (2, 3, 4, 5, 6))
+EDGE = ramp("steel", 14)
+EMBER = [WHITE] + run("glow", (31, 29, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 8, 7, 6))
 
 
 def grid(n):
@@ -353,6 +369,72 @@ def glance_strip(seed):
     return out
 
 
+def turned(axis, angle):
+    """The rotation by `angle` about `axis` (a matrix; Rodrigues' formula)."""
+    u = np.array(axis, dtype=float)
+    u /= np.linalg.norm(u)
+    k = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]])
+    return np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * (k @ k)
+
+
+LIGHT = np.array([-0.55, -0.6, 0.58])  # from the upper left, in front
+
+
+def plate_strip(outline, rib, axis, lean):
+    """A flat piece turning over once about `axis`, 32 x 32, a loop: `outline` is its corners and `rib` a line
+    across it, in pixels from its middle; `lean` is how it lies before it turns (an angle about x)."""
+    n, out = 32, []
+    c = (n - 1) / 2.0
+    lie = turned((1, 0, 0), lean)
+    for t in range(TURN_FRAMES):
+        m = turned(axis, t * 2 * math.pi / TURN_FRAMES) @ lie
+        at = [m @ np.array([x, y, 0.0]) for x, y in outline]
+        normal = m @ np.array([0.0, 0.0, 1.0])
+        img = Image.new("L", (n, n), 0)
+        ImageDraw.Draw(img).polygon([(c + p[0], c + p[1]) for p in at], fill=255)
+        face = np.array(img) > 0
+        a = np.zeros((n, n), dtype=np.uint8)
+        lit = float(np.dot(normal, LIGHT)) * (1 if normal[2] >= 0 else -1)
+        outside = normal[2] >= 0
+        shades = PLATE if outside else INSIDE
+        a[face] = shades[max(0, min(len(shades) - 1, int((0.25 + 0.75 * max(0.0, lit)) * len(shades))))]
+        if abs(normal[2]) > 0.3:  # the rib across it, and the edge the light catches
+            line = Image.new("L", (n, n), 0)
+            ends = [m @ np.array([x, y, 0.0]) for x, y in rib]
+            ImageDraw.Draw(line).line([(c + p[0], c + p[1]) for p in ends], fill=255)
+            a[face & (np.array(line) > 0)] = shades[0]
+            up = np.zeros_like(face)
+            up[1:, 1:] = face[:-1, :-1]
+            if outside:
+                a[face & ~up] = EDGE
+        if face.sum() < 14:  # edge on: the thickness of it, a bright line
+            line = Image.new("L", (n, n), 0)
+            far = sorted(at, key=lambda p: p[0] * p[0] + p[1] * p[1])[-1]
+            other = sorted(at, key=lambda p: (p[0] - far[0]) ** 2 + (p[1] - far[1]) ** 2)[-1]
+            ImageDraw.Draw(line).line([(c + far[0], c + far[1]), (c + other[0], c + other[1])], fill=255)
+            a[np.array(line) > 0] = EDGE
+        out.append(frame_clear(a))
+    return out
+
+
+def ember_strip(seed):
+    """A glowing piece cooling, 32 x 32: a ragged lump, white hot with a halo at first, a dull red at the last."""
+    n, out = 32, []
+    x, y = grid(n)
+    r = np.hypot(x, y)
+    lump = blot(n, np.random.default_rng(seed), 5.2, (3, 5))
+    for t in range(TURN_FRAMES):
+        heat = 1.0 - 0.9 * (t / float(TURN_FRAMES - 1)) ** 0.75
+        a = np.zeros((n, n), dtype=np.uint8)
+        if heat > 0.45:  # the light round it while it is hot enough to give any
+            halo = np.clip(1.0 - r / (5.0 + 9.0 * heat), 0, 1) * heat * heat * 0.8
+            put_heat(a, halo, EMBER, soft=1.0, least=0.06)
+        put_heat(a, np.where(lump > 0, heat * (0.72 + 0.28 * np.clip(lump * 2.5, 0, 1)), 0.0), EMBER, soft=0.0,
+                 least=0.01)
+        out.append(frame_clear(a))
+    return out
+
+
 # name, the frames' side, where the strip starts on the sheet, how it is made, whether it turns round
 STRIPS = (
     ("taken.spark", 64, (0, 0), lambda: spark_strip(HOT_TAKEN, 11), False),
@@ -363,6 +445,16 @@ STRIPS = (
     ("dealt.shield", 96, (0, 224), lambda: shield_strip(SCREEN_DEALT, 8), False),
     ("taken.breach", 128, (0, 320), lambda: breach_strip(HOT_TAKEN, PAINT, 57), False),
     ("dealt.breach", 128, (0, 448), lambda: breach_strip(HOT_DEALT, STEEL, 71), False),
+    ("burst.plate.a", 32, (0, 576), lambda: plate_strip(
+        ((-11, -6), (2, -10), (12, -3), (9, 8), (-4, 10), (-12, 3)), ((-8, 1), (9, 2)), (0.8, 0.35, 0.5), 0.3), True),
+    ("burst.plate.b", 32, (512, 576), lambda: plate_strip(
+        ((-10, 8), (-3, -11), (11, 5), (2, 4)), ((-4, -2), (5, 4)), (0.3, 0.85, 0.42), -0.5), True),
+    ("burst.plate.c", 32, (0, 608), lambda: plate_strip(
+        ((-12, -9), (4, -11), (6, -2), (12, 0), (11, 9), (-2, 7), (-5, -1), (-11, 0)), ((-9, -5), (3, -6)),
+        (0.55, -0.6, 0.58), 0.9), True),
+    ("burst.spar", 32, (512, 608), lambda: plate_strip(
+        ((-13, -2), (13, -3), (13, 1), (3, 2), (-13, 2)), ((-10, 0), (10, -1)), (0.25, 0.3, 0.92), 0.7), True),
+    ("burst.ember", 32, (0, 640), lambda: ember_strip(83), False),
 )
 # Which strip is meant for which look of rules/fight_effects.json (side.weapon.result), for the game to take up.
 LOOKS = {
@@ -392,11 +484,12 @@ def make():
 
     for name, side, (x, y), maker, loops in STRIPS:
         frames = maker()
-        assert len(frames) == FRAMES and all(f.shape == (side, side) for f in frames), name
+        count = TURN_FRAMES if name.startswith("burst.") else FRAMES
+        assert len(frames) == count and all(f.shape == (side, side) for f in frames), name
         for k, f in enumerate(frames):
             assert f.any(), "%s.%d is empty" % (name, k)
             put("%s.%d" % (name, k), x + k * side, y, f)
-        strips[name] = {"frames": ["%s.%d" % (name, k) for k in range(FRAMES)], "frame": [side, side],
+        strips[name] = {"frames": ["%s.%d" % (name, k) for k in range(count)], "frame": [side, side],
                         "centre": [side // 2, side // 2], "loops": loops}
     cycled = [e for n in P["cycled"] for e in range(P["ramps"][n][0], P["ramps"][n][0] + P["ramps"][n][1])]
     assert not np.isin(sheet, cycled).any(), "a cycled entry is named"

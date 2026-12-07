@@ -3,7 +3,7 @@
  "sheet": "hit_effects",
  "size": [
   1024,
-  576
+  672
  ],
  "cuts": {
   "taken.spark.0": [
@@ -389,6 +389,486 @@
    448,
    128,
    128
+  ],
+  "burst.plate.a.0": [
+   0,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.1": [
+   32,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.2": [
+   64,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.3": [
+   96,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.4": [
+   128,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.5": [
+   160,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.6": [
+   192,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.7": [
+   224,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.8": [
+   256,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.9": [
+   288,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.10": [
+   320,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.11": [
+   352,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.12": [
+   384,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.13": [
+   416,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.14": [
+   448,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.a.15": [
+   480,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.0": [
+   512,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.1": [
+   544,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.2": [
+   576,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.3": [
+   608,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.4": [
+   640,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.5": [
+   672,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.6": [
+   704,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.7": [
+   736,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.8": [
+   768,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.9": [
+   800,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.10": [
+   832,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.11": [
+   864,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.12": [
+   896,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.13": [
+   928,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.14": [
+   960,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.b.15": [
+   992,
+   576,
+   32,
+   32
+  ],
+  "burst.plate.c.0": [
+   0,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.1": [
+   32,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.2": [
+   64,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.3": [
+   96,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.4": [
+   128,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.5": [
+   160,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.6": [
+   192,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.7": [
+   224,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.8": [
+   256,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.9": [
+   288,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.10": [
+   320,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.11": [
+   352,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.12": [
+   384,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.13": [
+   416,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.14": [
+   448,
+   608,
+   32,
+   32
+  ],
+  "burst.plate.c.15": [
+   480,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.0": [
+   512,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.1": [
+   544,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.2": [
+   576,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.3": [
+   608,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.4": [
+   640,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.5": [
+   672,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.6": [
+   704,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.7": [
+   736,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.8": [
+   768,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.9": [
+   800,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.10": [
+   832,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.11": [
+   864,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.12": [
+   896,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.13": [
+   928,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.14": [
+   960,
+   608,
+   32,
+   32
+  ],
+  "burst.spar.15": [
+   992,
+   608,
+   32,
+   32
+  ],
+  "burst.ember.0": [
+   0,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.1": [
+   32,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.2": [
+   64,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.3": [
+   96,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.4": [
+   128,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.5": [
+   160,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.6": [
+   192,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.7": [
+   224,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.8": [
+   256,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.9": [
+   288,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.10": [
+   320,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.11": [
+   352,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.12": [
+   384,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.13": [
+   416,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.14": [
+   448,
+   640,
+   32,
+   32
+  ],
+  "burst.ember.15": [
+   480,
+   640,
+   32,
+   32
   ]
  },
  "order": [
@@ -455,7 +935,87 @@
   "dealt.breach.4",
   "dealt.breach.5",
   "dealt.breach.6",
-  "dealt.breach.7"
+  "dealt.breach.7",
+  "burst.plate.a.0",
+  "burst.plate.a.1",
+  "burst.plate.a.2",
+  "burst.plate.a.3",
+  "burst.plate.a.4",
+  "burst.plate.a.5",
+  "burst.plate.a.6",
+  "burst.plate.a.7",
+  "burst.plate.a.8",
+  "burst.plate.a.9",
+  "burst.plate.a.10",
+  "burst.plate.a.11",
+  "burst.plate.a.12",
+  "burst.plate.a.13",
+  "burst.plate.a.14",
+  "burst.plate.a.15",
+  "burst.plate.b.0",
+  "burst.plate.b.1",
+  "burst.plate.b.2",
+  "burst.plate.b.3",
+  "burst.plate.b.4",
+  "burst.plate.b.5",
+  "burst.plate.b.6",
+  "burst.plate.b.7",
+  "burst.plate.b.8",
+  "burst.plate.b.9",
+  "burst.plate.b.10",
+  "burst.plate.b.11",
+  "burst.plate.b.12",
+  "burst.plate.b.13",
+  "burst.plate.b.14",
+  "burst.plate.b.15",
+  "burst.plate.c.0",
+  "burst.plate.c.1",
+  "burst.plate.c.2",
+  "burst.plate.c.3",
+  "burst.plate.c.4",
+  "burst.plate.c.5",
+  "burst.plate.c.6",
+  "burst.plate.c.7",
+  "burst.plate.c.8",
+  "burst.plate.c.9",
+  "burst.plate.c.10",
+  "burst.plate.c.11",
+  "burst.plate.c.12",
+  "burst.plate.c.13",
+  "burst.plate.c.14",
+  "burst.plate.c.15",
+  "burst.spar.0",
+  "burst.spar.1",
+  "burst.spar.2",
+  "burst.spar.3",
+  "burst.spar.4",
+  "burst.spar.5",
+  "burst.spar.6",
+  "burst.spar.7",
+  "burst.spar.8",
+  "burst.spar.9",
+  "burst.spar.10",
+  "burst.spar.11",
+  "burst.spar.12",
+  "burst.spar.13",
+  "burst.spar.14",
+  "burst.spar.15",
+  "burst.ember.0",
+  "burst.ember.1",
+  "burst.ember.2",
+  "burst.ember.3",
+  "burst.ember.4",
+  "burst.ember.5",
+  "burst.ember.6",
+  "burst.ember.7",
+  "burst.ember.8",
+  "burst.ember.9",
+  "burst.ember.10",
+  "burst.ember.11",
+  "burst.ember.12",
+  "burst.ember.13",
+  "burst.ember.14",
+  "burst.ember.15"
  ],
  "strips": {
   "taken.spark": {
@@ -625,6 +1185,151 @@
     64
    ],
    "loops": false
+  },
+  "burst.plate.a": {
+   "frames": [
+    "burst.plate.a.0",
+    "burst.plate.a.1",
+    "burst.plate.a.2",
+    "burst.plate.a.3",
+    "burst.plate.a.4",
+    "burst.plate.a.5",
+    "burst.plate.a.6",
+    "burst.plate.a.7",
+    "burst.plate.a.8",
+    "burst.plate.a.9",
+    "burst.plate.a.10",
+    "burst.plate.a.11",
+    "burst.plate.a.12",
+    "burst.plate.a.13",
+    "burst.plate.a.14",
+    "burst.plate.a.15"
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "centre": [
+    16,
+    16
+   ],
+   "loops": true
+  },
+  "burst.plate.b": {
+   "frames": [
+    "burst.plate.b.0",
+    "burst.plate.b.1",
+    "burst.plate.b.2",
+    "burst.plate.b.3",
+    "burst.plate.b.4",
+    "burst.plate.b.5",
+    "burst.plate.b.6",
+    "burst.plate.b.7",
+    "burst.plate.b.8",
+    "burst.plate.b.9",
+    "burst.plate.b.10",
+    "burst.plate.b.11",
+    "burst.plate.b.12",
+    "burst.plate.b.13",
+    "burst.plate.b.14",
+    "burst.plate.b.15"
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "centre": [
+    16,
+    16
+   ],
+   "loops": true
+  },
+  "burst.plate.c": {
+   "frames": [
+    "burst.plate.c.0",
+    "burst.plate.c.1",
+    "burst.plate.c.2",
+    "burst.plate.c.3",
+    "burst.plate.c.4",
+    "burst.plate.c.5",
+    "burst.plate.c.6",
+    "burst.plate.c.7",
+    "burst.plate.c.8",
+    "burst.plate.c.9",
+    "burst.plate.c.10",
+    "burst.plate.c.11",
+    "burst.plate.c.12",
+    "burst.plate.c.13",
+    "burst.plate.c.14",
+    "burst.plate.c.15"
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "centre": [
+    16,
+    16
+   ],
+   "loops": true
+  },
+  "burst.spar": {
+   "frames": [
+    "burst.spar.0",
+    "burst.spar.1",
+    "burst.spar.2",
+    "burst.spar.3",
+    "burst.spar.4",
+    "burst.spar.5",
+    "burst.spar.6",
+    "burst.spar.7",
+    "burst.spar.8",
+    "burst.spar.9",
+    "burst.spar.10",
+    "burst.spar.11",
+    "burst.spar.12",
+    "burst.spar.13",
+    "burst.spar.14",
+    "burst.spar.15"
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "centre": [
+    16,
+    16
+   ],
+   "loops": true
+  },
+  "burst.ember": {
+   "frames": [
+    "burst.ember.0",
+    "burst.ember.1",
+    "burst.ember.2",
+    "burst.ember.3",
+    "burst.ember.4",
+    "burst.ember.5",
+    "burst.ember.6",
+    "burst.ember.7",
+    "burst.ember.8",
+    "burst.ember.9",
+    "burst.ember.10",
+    "burst.ember.11",
+    "burst.ember.12",
+    "burst.ember.13",
+    "burst.ember.14",
+    "burst.ember.15"
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "centre": [
+    16,
+    16
+   ],
+   "loops": false
   }
  },
  "looks": {
@@ -674,6 +1379,7 @@
   1,
   2,
   3,
+  4,
   5,
   6,
   7,
@@ -687,21 +1393,32 @@
   15,
   16,
   20,
+  21,
+  23,
   24,
+  25,
+  26,
+  27,
   28,
+  29,
   31,
   37,
   40,
   43,
   46,
+  70,
   71,
+  72,
   73,
   75,
   77,
   79,
+  81,
   82,
+  83,
   85,
   86,
+  87,
   88,
   89,
   91,

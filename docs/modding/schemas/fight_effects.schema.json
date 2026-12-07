@@ -26,10 +26,104 @@
         "picture": {"description": "Non-empty (any name; \"marks\" by custom): each mark also lays a soot sprite and a crack sprite, cut as the cuts file's \"marks\" says from the file's \"sheet\", over the window and the drawn soot and cracks, scaled to the mark's size and fading with it. Needs \"sheet\". Empty or left out: the drawn marks only.", "type": "string"}
       },
       "additionalProperties": false
+    },
+    "destroyed": {
+      "description": "What a destroyed body shows in place of the models of a blast: a burst for each size of body, from the smallest \"radius_to\" to the largest (one without it, last, takes every body). A body takes the first that holds it; one that none holds, and every body of a file without this, shows the models. Only drawn: the fight is the same with and without it. The settings' switch does not turn it off.",
+      "type": "array",
+      "maxItems": 8,
+      "items": {"$ref": "#/$defs/burst"}
     }
   },
   "additionalProperties": false,
   "$defs": {
+    "colours": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 1, "maxItems": 8},
+    "burst": {
+      "description": "Lengths and speeds are thousandths of the destroyed body's radius; times are frames of the fight; colours are palette entries. A part left out is not drawn. Every piece keeps the velocity it left with, added to the blast's own.",
+      "type": "object",
+      "required": ["life"],
+      "properties": {
+        "radius_to": {"description": "The largest radius of a body (units) the burst is for. Left out: any.", "type": "integer", "minimum": 1, "maximum": 1073741824},
+        "life": {"description": "Frames from the body's end to the last of the burst.", "type": "integer", "minimum": 1, "maximum": 600},
+        "before": {"description": "Frames before the flash in which only the early flashes of \"pops\" show. Under \"life\".", "type": "integer", "minimum": 0, "maximum": 60, "default": 0},
+        "flash": {
+          "description": "The flash: the first colour over its middle, the others in rings that thin to the rim.",
+          "type": "object",
+          "required": ["colours", "size", "frames", "least"],
+          "properties": {
+            "colours": {"$ref": "#/$defs/colours"},
+            "size": {"description": "Its radius in its first frame.", "type": "integer", "minimum": 0, "maximum": 20000},
+            "frames": {"description": "The frames it shrinks away in.", "type": "integer", "minimum": 0, "maximum": 60},
+            "least": {"description": "The least radius it has, in pixels (so that a burst far off is seen).", "type": "integer", "minimum": 0, "maximum": 32}
+          },
+          "additionalProperties": false
+        },
+        "shell": {
+          "description": "A thin shell of gas: short strokes round a ring that grows, fewer every frame.",
+          "type": "object",
+          "required": ["colours", "start", "speed", "frames", "dots"],
+          "properties": {
+            "colours": {"description": "One after another over the frames.", "$ref": "#/$defs/colours"},
+            "start": {"description": "The ring's radius at the flash.", "type": "integer", "minimum": 0, "maximum": 20000},
+            "speed": {"description": "What it grows by in a frame.", "type": "integer", "minimum": 0, "maximum": 5000},
+            "frames": {"description": "The frames it thins away in.", "type": "integer", "minimum": 0, "maximum": 600},
+            "dots": {"description": "The strokes it begins with.", "type": "integer", "minimum": 0, "maximum": 512}
+          },
+          "additionalProperties": false
+        },
+        "pieces": {
+          "description": "Pieces of the hull, each turning as it flies.",
+          "type": "object",
+          "required": ["pictures", "count", "speed", "size", "colour"],
+          "properties": {
+            "pictures": {"description": "Strips of the file's \"sheet\" that turn round; each piece is one of them.", "type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_.]*$"}, "minItems": 1, "maxItems": 8},
+            "count": {"type": "integer", "minimum": 0, "maximum": 64},
+            "speed": {"description": "About what a piece flies in a frame (0.4 to 1.6 of it).", "type": "integer", "minimum": 0, "maximum": 5000},
+            "size": {"description": "About how far across a piece is (half to one and a half of it).", "type": "integer", "minimum": 1, "maximum": 20000},
+            "colour": {"description": "The dot a piece under four pixels is drawn as.", "type": "integer", "minimum": 0, "maximum": 255}
+          },
+          "additionalProperties": false
+        },
+        "embers": {
+          "description": "Glowing pieces that cool.",
+          "type": "object",
+          "required": ["picture", "colours", "count", "speed", "size", "frames"],
+          "properties": {
+            "picture": {"description": "A strip of the file's \"sheet\" whose frames run from the hottest to the coolest. Empty: dots only.", "type": "string", "pattern": "^([a-z][a-z0-9_.]*)?$"},
+            "colours": {"description": "The dot an ember under four pixels is drawn as, from the hottest to the coolest.", "$ref": "#/$defs/colours"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 64},
+            "speed": {"type": "integer", "minimum": 0, "maximum": 5000},
+            "size": {"type": "integer", "minimum": 1, "maximum": 20000},
+            "frames": {"description": "The frames it cools in (it keeps its last frame after).", "type": "integer", "minimum": 1, "maximum": 600}
+          },
+          "additionalProperties": false
+        },
+        "sparks": {
+          "description": "Thin streaks along their flight.",
+          "type": "object",
+          "required": ["colours", "count", "speed", "frames"],
+          "properties": {
+            "colours": {"description": "In turn over a spark's life.", "$ref": "#/$defs/colours"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 64},
+            "speed": {"type": "integer", "minimum": 0, "maximum": 5000},
+            "frames": {"description": "The longest a spark lasts (each lasts half of it at least).", "type": "integer", "minimum": 0, "maximum": 600}
+          },
+          "additionalProperties": false
+        },
+        "pops": {
+          "description": "Small flashes in the colours of \"flash\", which they need.",
+          "type": "object",
+          "required": ["count", "early", "size", "frames"],
+          "properties": {
+            "count": {"description": "How many flash at pieces of the hull on their way (no more than there are pieces).", "type": "integer", "minimum": 0, "maximum": 16},
+            "early": {"description": "How many flash where the hull was in the frames of \"before\".", "type": "integer", "minimum": 0, "maximum": 16},
+            "size": {"description": "Their radius.", "type": "integer", "minimum": 0, "maximum": 20000},
+            "frames": {"description": "The frames after the flash within which the later ones come.", "type": "integer", "minimum": 0, "maximum": 600}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "by_weapon": {
       "type": "object",
       "properties": {

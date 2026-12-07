@@ -102,6 +102,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
     blow_view_.set_effects(assets_.effects);
     blow_view_.set_art(assets_.sprites);
+    burst_view_.set_effects(assets_.effects);
+    burst_view_.set_art(assets_.sprites);
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -2901,6 +2903,19 @@ void combat_screen::show_strikes() {
         return;
     const auto& n = assets_.world_numbers;
     const auto& world = wide->world_ref();
+    // The blasts of the frame, for the bursts the pack's effects show in their place (they are
+    // only read: where each is, how it moves and how large its body was).
+    if (assets_.effects && assets_.effects->given && !assets_.effects->destroyed.empty()) {
+        std::vector<burst_effects::blast> blasts;
+        for (int i = 0; i < world.count; ++i) {
+            const auto& b = world.bodies[static_cast<std::size_t>(i)];
+            if (b.state() != 0x8000)
+                continue;
+            const auto v = world.velocity_of(b);
+            blasts.push_back({i, b.timer, {b.at.x, b.at.y, b.at.z}, {v.x, v.y, v.z}, b.radius});
+        }
+        burst_view_.step(blasts);
+    }
     const bool shows = hit_effects_shown();
     if (!shows)
         blow_view_.clear();
@@ -2939,11 +2954,16 @@ void combat_screen::show_strikes() {
 
 void combat_screen::draw_hit_effects(render::renderer& r, int eye,
                                      const space3d::view_window& window) {
-    if (!hit_effects_shown() || !sim_->wide())
+    if (!sim_->wide())
         return;
     const auto& wide = *sim_->wide();
     // (Looking out of a window, the ships are drawn from its place and way, and so is the flash.)
     const auto at = wide.world_ref().view_eye_at(eye);
+    // (A destroyed body's burst is how the fight shows its end, not a blow's mark: the player's
+    // switch does not take it away.)
+    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window);
+    if (!hit_effects_shown())
+        return;
     blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window);
     // The window's own marks are on the ship's window only.
     if (eye == 0)

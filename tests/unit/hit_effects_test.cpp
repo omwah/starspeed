@@ -89,7 +89,32 @@ struct options {
     std::shared_ptr<const screens::blow_art> art; ///< the sprites a look's picture is cut from
     bool pictures = false;                        ///< the looks and the viewport name pictures
     int picture_size = 0; ///< the looks' size when they name a picture (0: drawn as it is)
+    /// What a destroyed body shows (none: the models of a blast), and whether a blast goes on
+    /// with its body's velocity.
+    std::vector<combat::burst_look> bursts;
+    bool blast_keeps_velocity = false;
 };
+
+/// The colours of the test's burst.
+constexpr int burst_flash = 0xB0, burst_shell = 0xB1, burst_spark = 0xB2, burst_ember = 0xB3,
+              burst_piece = 0xB4;
+
+/// A burst for a body of any size: twelve frames, the flash in the first two.
+combat::burst_look test_burst() {
+    combat::burst_look b;
+    b.life = 12;
+    b.flash_colours = {burst_flash};
+    b.flash_size = 5000, b.flash_frames = 2, b.flash_least = 2;
+    b.shell_colours = {burst_shell};
+    b.shell_start = 1000, b.shell_speed = 1500, b.shell_frames = 6, b.shell_dots = 60;
+    b.pieces = {"spark"};
+    b.piece_count = 6, b.piece_speed = 600, b.piece_size = 800, b.piece_colour = burst_piece;
+    b.ember_colours = {burst_ember};
+    b.ember_count = 4, b.ember_speed = 500, b.ember_size = 800, b.ember_frames = 8;
+    b.spark_colours = {burst_spark};
+    b.spark_count = 8, b.spark_speed = 1500, b.spark_frames = 6;
+    return b;
+}
 
 constexpr int strip_colour = 0xD8; ///< frame k of the test's strip is all of colour 0xD8 + k
 constexpr int scorch_sprite = 0xDE, crack_sprite = 0xDF;
@@ -135,6 +160,7 @@ struct flown {
     std::unique_ptr<input::input_state> input;
     std::unique_ptr<ui::screen_context> ctx;
     std::shared_ptr<bool> on = std::make_shared<bool>(true);
+    core::shared_rng chance{5}; ///< the fight's random numbers (the screen holds the same stream)
 
     explicit flown(const options& o = {}) {
         layout = screens::original_cockpit_layout();
@@ -164,12 +190,14 @@ struct flown {
                     }
                 e->viewport.picture = "marks";
             }
+            e->destroyed = o.bursts;
             a.effects = e;
         }
+        a.world_numbers.explosion_keeps_velocity = o.blast_keeps_velocity ? 1 : 0;
         a.sprites = o.art;
         *on = o.switched_on;
         a.hit_effects_on = on;
-        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screen = std::make_unique<screens::combat_screen>(std::move(a), chance);
         r = std::make_unique<render::indexed_renderer>(layout.space);
         input = std::make_unique<input::input_state>(bindings);
         ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);
@@ -206,6 +234,15 @@ struct flown {
         s.offset = {offset[0], offset[1], offset[2]};
         s.direction = {direction[0], direction[1], direction[2]};
         world().strikes.push_back(s);
+    }
+    /// Destroys the body at `victim` as a blow that took the last of its hull does, while it
+    /// moves across the view at `drift` units a frame.
+    void destroy(int victim, int drift = 0) {
+        auto& b = world().bodies[static_cast<std::size_t>(victim)];
+        b.speed = 0;
+        b.drift = {drift * 256, 0, 0};
+        world().explode(victim);
+        world().remove(victim);
     }
     /// `n` more frames of the fight (not of the screen: it may draw more often than it steps).
     void fight_frames(int n) {
@@ -748,4 +785,238 @@ TEST(hit_effects, the_cuts_are_read_and_a_bad_file_or_a_missing_strip_is_told) {
     EXPECT_EQ(art.lacks(fx), std::vector<std::string>{"strip nothere"});
     fx.dealt[0][0].picture = "x.y";
     EXPECT_TRUE(art.lacks(fx).empty());
+}
+
+// A destroyed body: the burst the pack's effects give for its size, in place of the blast's models.
+
+TEST(hit_effects, a_destroyed_body_shows_the_packs_burst_where_it_was_and_the_burst_ends) {
+    options o;
+    o.bursts = {test_burst()};
+    flown f(o), plain;
+    const auto& win = f.layout.window;
+    for (auto* each : {&f, &plain}) {
+        each->frames(3);
+        each->destroy(ship_body);
+        each->one_frame();
+    }
+    // The flash, at the middle of the window where the ship stood.
+    const auto first = find(f.picture(), win, burst_flash, burst_flash);
+    EXPECT_GT(first.count, 300);
+    EXPECT_NEAR(first.mean_x, win.x + win.w / 2, 4);
+    EXPECT_NEAR(first.mean_y, win.y + win.h / 2, 6);
+    // (A pack without bursts shows none of it.)
+    EXPECT_EQ(find(plain.picture(), win, burst_flash, burst_piece).count, 0);
+    // The flash shrinks and is gone in its two frames; the shell, the sparks and the pieces go on.
+    f.one_frame();
+    const int second = find(f.picture(), win, burst_flash, burst_flash).count;
+    EXPECT_GT(second, 0);
+    EXPECT_LT(second, first.count / 2);
+    f.one_frame();
+    auto pic = f.picture();
+    EXPECT_EQ(find(pic, win, burst_flash, burst_flash).count, 0);
+    EXPECT_GT(find(pic, win, burst_shell, burst_shell).count, 10);
+    EXPECT_GT(find(pic, win, burst_spark, burst_spark).count, 8);
+    EXPECT_GT(find(pic, win, burst_ember, burst_ember).count, 2);
+    EXPECT_GT(find(pic, win, burst_piece, burst_piece).count, 2);
+    // The shell runs out and thins away, and the pieces fly on: farther from the middle later.
+    const auto spread = [&](const content::image& p) {
+        long sum = 0;
+        int count = 0;
+        for (int y = win.y; y < win.y + win.h; ++y)
+            for (int x = win.x; x < win.x + win.w; ++x) {
+                const int c = p.pixels[static_cast<std::size_t>(y * p.width + x)];
+                if (c == burst_ember || c == burst_piece)
+                    sum += std::abs(x - (win.x + win.w / 2)) + std::abs(y - (win.y + win.h / 2)),
+                        ++count;
+            }
+        return count ? static_cast<int>(sum / count) : 0;
+    };
+    const int near = spread(pic);
+    f.fight_frames(4);
+    pic = f.picture();
+    EXPECT_GT(spread(pic), near);
+    EXPECT_EQ(find(pic, win, burst_shell, burst_shell).count, 0);
+    // After its life nothing of it is left.
+    f.fight_frames(8);
+    EXPECT_EQ(find(f.picture(), win, burst_flash, burst_piece).count, 0);
+}
+
+TEST(hit_effects, a_bursts_pieces_are_the_strips_of_the_sheet_and_turn) {
+    options o;
+    o.bursts = {test_burst()};
+    o.bursts[0].piece_size = 6000;
+    o.art = test_art();
+    flown f(o);
+    const auto& win = f.layout.window;
+    f.frames(3);
+    f.destroy(ship_body);
+    f.fight_frames(3);
+    const auto pic = f.picture();
+    // (Each piece shows the frame it has turned to: more than one of the strip's colours.)
+    int shown = 0;
+    for (int k = 0; k < 6; ++k)
+        shown += find(pic, win, strip_colour + k, strip_colour + k).count > 0;
+    EXPECT_GE(shown, 2);
+    EXPECT_GT(find(pic, win, strip_colour, strip_colour + 5).count, 60);
+    // Without the sheet they are dots of the look's colour.
+    o.art = nullptr;
+    flown bare(o);
+    bare.frames(3);
+    bare.destroy(ship_body);
+    bare.fight_frames(3);
+    EXPECT_EQ(find(bare.picture(), win, strip_colour, strip_colour + 5).count, 0);
+    EXPECT_GT(find(bare.picture(), win, burst_piece, burst_piece).count, 4);
+}
+
+TEST(hit_effects, a_burst_is_drawn_only_the_fight_and_its_chance_are_the_same_with_or_without) {
+    options o;
+    o.bursts = {test_burst()};
+    flown with(o), without;
+    for (auto* f : {&with, &without}) {
+        f->frames(3);
+        f->destroy(ship_body);
+    }
+    for (int frame = 0; frame < 16; ++frame) {
+        with.one_frame();
+        without.one_frame();
+        ASSERT_EQ(with.screen->sim().hash(), without.screen->sim().hash()) << frame;
+        ASSERT_EQ(with.chance.state(), without.chance.state()) << frame;
+        if (frame == 2)
+            EXPECT_NE(hash_of(with.picture()), hash_of(without.picture()));
+    }
+}
+
+TEST(hit_effects, the_same_end_draws_the_same_burst) {
+    std::vector<std::uint64_t> pictures[2];
+    for (auto& run : pictures) {
+        options o;
+        o.bursts = {test_burst()};
+        flown f(o);
+        f.frames(3);
+        f.destroy(ship_body);
+        for (int i = 0; i < 14; ++i) {
+            f.one_frame();
+            run.push_back(hash_of(f.picture()));
+        }
+    }
+    EXPECT_EQ(pictures[0], pictures[1]);
+}
+
+TEST(hit_effects, a_burst_goes_on_with_the_velocity_its_blast_keeps) {
+    options o;
+    o.bursts = {test_burst()};
+    o.blast_keeps_velocity = true;
+    flown still(o), moving(o);
+    const auto& win = still.layout.window;
+    still.frames(3);
+    moving.frames(3);
+    still.destroy(ship_body);
+    moving.destroy(ship_body, 30);
+    still.fight_frames(7);
+    moving.fight_frames(7);
+    const auto at_rest = find(still.picture(), win, burst_ember, burst_piece);
+    const auto carried = find(moving.picture(), win, burst_ember, burst_piece);
+    ASSERT_GT(at_rest.count, 4);
+    ASSERT_GT(carried.count, 4);
+    // (Thirty units a frame for six frames, 1400 units off: some sixteen pixels.)
+    EXPECT_NEAR(std::abs(carried.mean_x - at_rest.mean_x), 16, 6);
+    EXPECT_NEAR(carried.mean_y, at_rest.mean_y, 3);
+}
+
+TEST(hit_effects, a_body_takes_the_burst_of_its_size_and_one_too_large_for_any_keeps_the_blast) {
+    // (The ship's radius is 40.)
+    options o;
+    o.bursts = {test_burst(), test_burst()};
+    o.bursts[0].radius_to = 30;
+    o.bursts[0].flash_colours = {burst_shell};
+    flown f(o);
+    const auto& win = f.layout.window;
+    f.frames(3);
+    f.destroy(ship_body);
+    f.one_frame();
+    EXPECT_GT(find(f.picture(), win, burst_flash, burst_flash).count, 300);
+    o.bursts.pop_back();
+    flown small_only(o);
+    small_only.frames(3);
+    small_only.destroy(ship_body);
+    small_only.one_frame();
+    EXPECT_EQ(find(small_only.picture(), win, burst_flash, burst_piece).count, 0);
+}
+
+TEST(hit_effects, a_burst_may_begin_with_small_flashes_before_its_flash) {
+    options o;
+    o.bursts = {test_burst()};
+    o.bursts[0].before = 2, o.bursts[0].pops_before = 2, o.bursts[0].pop_size = 1000;
+    flown f(o);
+    const auto& win = f.layout.window;
+    f.frames(3);
+    f.destroy(ship_body);
+    f.one_frame();
+    const int early = find(f.picture(), win, burst_flash, burst_flash).count;
+    EXPECT_GT(early, 0);
+    EXPECT_EQ(find(f.picture(), win, burst_shell, burst_piece).count, 0);
+    f.fight_frames(2);
+    EXPECT_GT(find(f.picture(), win, burst_flash, burst_flash).count, 4 * early);
+}
+
+TEST(hit_effects, the_bursts_of_the_pack_file_are_read_and_bad_ones_refused) {
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, R"({"sheet": "blows", "destroyed": [
+        {"radius_to": 300, "life": 20,
+         "flash": {"colours": [16, 95], "size": 2000, "frames": 3, "least": 2},
+         "sparks": {"colours": [95, 80], "count": 12, "speed": 400, "frames": 9}},
+        {"life": 40, "before": 3,
+         "flash": {"colours": [16], "size": 1500, "frames": 3, "least": 4},
+         "shell": {"colours": [207, 200], "start": 500, "speed": 450, "frames": 10, "dots": 200},
+         "pieces": {"pictures": ["plate.a", "plate.b"], "count": 20, "speed": 85, "size": 340,
+                    "colour": 24},
+         "embers": {"picture": "ember", "colours": [16, 80, 70], "count": 6, "speed": 70,
+                    "size": 300, "frames": 24},
+         "pops": {"count": 4, "early": 3, "size": 180, "frames": 8}}]})"),
+              "");
+    const auto& e = data.fight_effects;
+    ASSERT_EQ(e.destroyed.size(), 2u);
+    EXPECT_EQ(e.burst_for(300), &e.destroyed[0]);
+    EXPECT_EQ(e.burst_for(301), &e.destroyed[1]);
+    EXPECT_EQ(e.destroyed[0].spark_count, 12);
+    EXPECT_EQ(e.destroyed[0].piece_count, 0);
+    const auto& large = e.destroyed[1];
+    EXPECT_EQ(large.life, 40);
+    EXPECT_EQ(large.before, 3);
+    EXPECT_EQ(large.pops_before, 3);
+    EXPECT_EQ(large.shell_dots, 200);
+    EXPECT_EQ(large.pieces, (std::vector<std::string>{"plate.a", "plate.b"}));
+    EXPECT_EQ(large.embers, "ember");
+    EXPECT_EQ(large.ember_colours, (std::vector<int>{16, 80, 70}));
+    EXPECT_EQ(large.pop_frames, 8);
+    // A file without them shows the blast's models, as it always did.
+    hooks::game_data none;
+    ASSERT_EQ(read_says(none, R"({"sheet": "blows"})"), "");
+    EXPECT_EQ(none.fight_effects.burst_for(100), nullptr);
+    for (
+        const char* bad :
+        {R"({"destroyed": {}})", R"({"destroyed": [{}]})", R"({"destroyed": [{"life": 0}]})",
+         R"({"destroyed": [{"life": 10, "mystery": 1}]})",
+         R"({"destroyed": [{"life": 10, "before": 10}]})",
+         R"({"destroyed": [{"life": 10}, {"life": 10}]})",
+         R"({"destroyed": [{"life": 10, "radius_to": 50}, {"life": 10, "radius_to": 50}]})",
+         R"({"destroyed": [{"life": 10, "flash": {"colours": [16], "size": 100}}]})",
+         R"({"destroyed": [{"life": 10, "sparks": {"colours": [], "count": 1, "speed": 1, "frames": 1}}]})",
+         R"({"destroyed": [{"life": 10, "pops": {"count": 1, "early": 0, "size": 100, "frames": 4}}]})",
+         R"({"destroyed": [{"life": 10, "embers": {"picture": "ember", "colours": [16], "count": 1, "speed": 1, "size": 1, "frames": 1}}]})"}) {
+        hooks::game_data other;
+        EXPECT_NE(read_says(other, bad), "") << bad;
+        EXPECT_FALSE(other.fight_effects.given) << bad;
+    }
+    // The art says which of a burst's strips it lacks.
+    content::image sheet;
+    sheet.width = 8, sheet.height = 8;
+    sheet.pixels.assign(64, 5);
+    screens::blow_art art;
+    ASSERT_EQ(
+        screens::blow_art::read(
+            R"({"cuts": {"a": [0,0,8,8]}, "strips": {"plate.a": {"frames": ["a"], "centre": [4,4]}}})",
+            sheet, art),
+        "");
+    EXPECT_EQ(art.lacks(e), (std::vector<std::string>{"strip plate.b", "strip ember"}));
 }

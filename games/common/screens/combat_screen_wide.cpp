@@ -250,8 +250,12 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
             continue;
         }
         item.y += back;
-        if (item.how == seen_object::as::explosion)
+        if (item.how == seen_object::as::explosion) {
+            // (A body whose end the pack's effects show as a burst has no models of a blast.)
+            if (burst_view_.covers(item.radius))
+                continue;
             shrink_explosion_wide(item);
+        }
         if (item.how == seen_object::as::shield) {
             if (!assets_.shield_box || !assets_.boxes)
                 continue;

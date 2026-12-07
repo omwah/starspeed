@@ -26,6 +26,7 @@
 #include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/blow_art.h"
+#include "games/common/screens/burst_effects.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
@@ -1320,6 +1321,9 @@ private:
     /// What the blows of the frame show (wide fights with `hit_effects` and a pack's
     /// `rules/fight_effects.json`) and the shake they give.
     hit_effects blow_view_;
+    /// What the bodies destroyed show where they were, when the pack's effects say so
+    /// (`destroyed`): drawn in place of the models of a blast, and only drawn.
+    burst_effects burst_view_;
     /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
     /// player has not switched them off in the settings.
     bool hit_effects_shown() const;

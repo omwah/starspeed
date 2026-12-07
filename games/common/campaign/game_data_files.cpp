@@ -816,10 +816,94 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     return look;
 }
 
+/// Reads what a destroyed body of one size shows (an entry of `destroyed` in
+/// `rules/fight_effects.json`).
+combat::burst_look read_burst_look(const json& entry, const std::string& where) {
+    fields_of(entry, where.c_str(), {"life"},
+              {"radius_to", "before", "flash", "shell", "pieces", "embers", "sparks", "pops"});
+    combat::burst_look look;
+    look.life = whole(entry.at("life"), "life", 1, 600);
+    if (entry.contains("radius_to"))
+        look.radius_to = whole(entry.at("radius_to"), "radius_to", 1, 1 << 30);
+    if (entry.contains("before"))
+        look.before = whole(entry.at("before"), "before", 0, 60);
+    if (look.before >= look.life)
+        throw std::runtime_error(where + ": \"before\" must be under \"life\"");
+    const auto colours_of = [&](const json& part, const std::string& of) {
+        const auto& list = part.at("colours");
+        if (!list.is_array() || list.empty() || list.size() > 8)
+            throw std::runtime_error(
+                of + ": \"colours\" must be a list of one to eight palette entries");
+        std::vector<int> out;
+        for (const auto& c : list)
+            out.push_back(whole(c, "colours", 0, 255));
+        return out;
+    };
+    const auto part_of = [&](const char* name,
+                             std::initializer_list<const char*> fields) -> const json* {
+        if (!entry.contains(name))
+            return nullptr;
+        fields_of(entry.at(name), (where + "." + name).c_str(), fields);
+        return &entry.at(name);
+    };
+    if (const auto* p = part_of("flash", {"colours", "size", "frames", "least"})) {
+        look.flash_colours = colours_of(*p, where + ".flash");
+        look.flash_size = whole(p->at("size"), "size", 0, 20000);
+        look.flash_frames = whole(p->at("frames"), "frames", 0, 60);
+        look.flash_least = whole(p->at("least"), "least", 0, 32);
+    }
+    if (const auto* p = part_of("shell", {"colours", "start", "speed", "frames", "dots"})) {
+        look.shell_colours = colours_of(*p, where + ".shell");
+        look.shell_start = whole(p->at("start"), "start", 0, 20000);
+        look.shell_speed = whole(p->at("speed"), "speed", 0, 5000);
+        look.shell_frames = whole(p->at("frames"), "frames", 0, 600);
+        look.shell_dots = whole(p->at("dots"), "dots", 0, 512);
+    }
+    if (const auto* p = part_of("pieces", {"pictures", "count", "speed", "size", "colour"})) {
+        const auto& names = p->at("pictures");
+        if (!names.is_array() || names.empty() || names.size() > 8)
+            throw std::runtime_error(where +
+                                     ".pieces: \"pictures\" must be a list of one to eight strips");
+        for (const auto& name : names) {
+            look.pieces.push_back(strip_name(name, "pictures"));
+            if (look.pieces.back().empty())
+                throw std::runtime_error(where + ".pieces: a strip of \"pictures\" has no name");
+        }
+        look.piece_count = whole(p->at("count"), "count", 0, 64);
+        look.piece_speed = whole(p->at("speed"), "speed", 0, 5000);
+        look.piece_size = whole(p->at("size"), "size", 1, 20000);
+        look.piece_colour = whole(p->at("colour"), "colour", 0, 255);
+    }
+    if (const auto* p =
+            part_of("embers", {"picture", "colours", "count", "speed", "size", "frames"})) {
+        look.embers = strip_name(p->at("picture"), "picture");
+        look.ember_colours = colours_of(*p, where + ".embers");
+        look.ember_count = whole(p->at("count"), "count", 0, 64);
+        look.ember_speed = whole(p->at("speed"), "speed", 0, 5000);
+        look.ember_size = whole(p->at("size"), "size", 1, 20000);
+        look.ember_frames = whole(p->at("frames"), "frames", 1, 600);
+    }
+    if (const auto* p = part_of("sparks", {"colours", "count", "speed", "frames"})) {
+        look.spark_colours = colours_of(*p, where + ".sparks");
+        look.spark_count = whole(p->at("count"), "count", 0, 64);
+        look.spark_speed = whole(p->at("speed"), "speed", 0, 5000);
+        look.spark_frames = whole(p->at("frames"), "frames", 0, 600);
+    }
+    if (const auto* p = part_of("pops", {"count", "early", "size", "frames"})) {
+        look.pop_count = whole(p->at("count"), "count", 0, 16);
+        look.pops_before = whole(p->at("early"), "early", 0, 16);
+        look.pop_size = whole(p->at("size"), "size", 0, 20000);
+        look.pop_frames = whole(p->at("frames"), "frames", 0, 600);
+        if (look.flash_colours.empty())
+            throw std::runtime_error(where + ": \"pops\" are drawn in the colours of \"flash\"");
+    }
+    return look;
+}
+
 /// Sets what the wide fights show where a blow strikes and on the window
 /// (`rules/fight_effects.json`).
 void read_fight_effects(const json& entry, combat::fight_effects& effects) {
-    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport", "sheet"});
+    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport", "destroyed", "sheet"});
     static constexpr const char* weapons[] = {"bolt", "missile", "ram", "beam", "ray"};
     static constexpr const char* results[] = {"hull", "shield", "turned"};
     combat::fight_effects made;
@@ -866,10 +950,27 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
         if (v.contains("picture"))
             out.picture = name_or_none(v.at("picture"), "picture");
     }
+    if (entry.contains("destroyed")) {
+        const auto& list = entry.at("destroyed");
+        if (!list.is_array() || list.size() > 8)
+            throw std::runtime_error("\"destroyed\" must be a list of at most eight bursts");
+        for (std::size_t k = 0; k < list.size(); ++k) {
+            made.destroyed.push_back(read_burst_look(list[k], "destroyed " + std::to_string(k)));
+            // (A body takes the first that holds it: the list runs from the smallest.)
+            if (k > 0 && (made.destroyed[k - 1].radius_to == 0 ||
+                          (made.destroyed[k].radius_to != 0 &&
+                           made.destroyed[k].radius_to <= made.destroyed[k - 1].radius_to)))
+                throw std::runtime_error(
+                    "\"destroyed\" must run from the smallest \"radius_to\" to "
+                    "the largest, one without it last");
+        }
+    }
     if (entry.contains("sheet"))
         made.sheet = name_or_none(entry.at("sheet"), "sheet");
     if (made.sheet.empty()) {
         bool named = !made.viewport.picture.empty();
+        for (const auto& burst : made.destroyed)
+            named = named || !burst.pieces.empty() || !burst.embers.empty();
         for (const auto* table : {&made.dealt, &made.taken})
             for (const auto& by_weapon : *table)
                 for (const auto& look : by_weapon)

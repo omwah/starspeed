@@ -4,7 +4,8 @@
 /// hull is struck. A game gives them in `rules/fight_effects.json`; a game that gives none shows
 /// nothing, as it always did. The colours are entries of the picture's palette, so a pack needs no
 /// new art; a look may also name a `picture` (a strip of the file's `sheet`), drawn frame by frame
-/// at the place over the flash. Every number is a whole number.
+/// at the place over the flash. The file may also say what a destroyed body shows in place of the
+/// models of a blast (`destroyed`, a burst for each size of body). Every number is a whole number.
 #include <array>
 #include <string>
 #include <vector>
@@ -49,6 +50,57 @@ struct viewport_look {
     bool shown() const { return damage_per_mark > 0 && (holds_marks() || flash_frames > 0); }
 };
 
+/// What a destroyed body shows where it was, in place of the models of a blast: a short flash, a
+/// thin shell of gas running out, pieces of the hull and glowing pieces flying off in straight
+/// lines at the speed they left with, sparks, and small flashes among them. It goes on with the
+/// velocity the blast has (the body's own, where the fight's numbers keep it). Lengths and speeds
+/// are thousandths of the body's radius, so a larger body gives a larger burst; a time is frames.
+/// A part with a count, or frames, of 0 is not drawn.
+struct burst_look {
+    /// The largest radius of a body (units) the look is for; 0: any. A body takes the first look
+    /// of the list that holds it.
+    int radius_to = 0;
+    int life = 0; ///< frames from the body's end to the last of the burst
+    /// Frames before the flash in which only small flashes show where the hull was, and how many.
+    int before = 0, pops_before = 0;
+
+    /// The flash: discs of the colours, the first in the middle, thinner toward the rim; its
+    /// radius at the start, the frames it shrinks away in, and the least radius it has in pixels
+    /// (so that a burst far off is still seen).
+    std::vector<int> flash_colours;
+    int flash_size = 0, flash_frames = 0, flash_least = 0;
+
+    /// The shell of gas: a ring of `shell_dots` short strokes that begins at `shell_start` and
+    /// grows by `shell_speed` a frame, in the colours one after another, thinning to nothing over
+    /// `shell_frames`.
+    std::vector<int> shell_colours;
+    int shell_start = 0, shell_speed = 0, shell_frames = 0, shell_dots = 0;
+
+    /// The pieces of hull: each a strip of the sheet that turns round (one of `pieces`), about
+    /// `piece_size` across, flying at about `piece_speed` a frame; one too small to draw is a dot
+    /// of `piece_colour`.
+    std::vector<std::string> pieces;
+    int piece_count = 0, piece_speed = 0, piece_size = 0, piece_colour = 0;
+
+    /// The glowing pieces: a strip whose frames run from the hottest to the coolest over
+    /// `ember_frames` (it keeps its last after), or a dot of the colours in turn when it is small.
+    std::string embers;
+    std::vector<int> ember_colours;
+    int ember_count = 0, ember_speed = 0, ember_size = 0, ember_frames = 0;
+
+    /// The sparks: thin streaks along their flight, in the colours in turn, each gone within
+    /// `spark_frames`.
+    std::vector<int> spark_colours;
+    int spark_count = 0, spark_speed = 0, spark_frames = 0;
+
+    /// Small flashes (in the flash's colours) at pieces of the hull on their way, within
+    /// `pop_frames` after the flash.
+    int pop_count = 0, pop_size = 0, pop_frames = 0;
+
+    bool shown() const { return life > 0; }
+    friend bool operator==(const burst_look&, const burst_look&) = default;
+};
+
 struct fight_effects {
     static constexpr int weapons = 5; ///< bolt, missile, ram, beam, ray
     static constexpr int results = 3; ///< hull, shield, turned
@@ -56,6 +108,8 @@ struct fight_effects {
     table dealt; ///< blows the player's side does (its lance, missiles, craft; on the enemy)
     table taken; ///< blows done to the player's ship and its craft
     viewport_look viewport;
+    /// What a destroyed body shows, by its size (empty: the models of a blast, as it always was).
+    std::vector<burst_look> destroyed;
     /// The picture (`pictures/<sheet>.png`, with `<sheet>.cuts.json` beside it) the looks' and the
     /// viewport's `picture` are cut from; empty: the pack has none.
     std::string sheet;
@@ -64,6 +118,13 @@ struct fight_effects {
     const hit_look& look(int weapon, int result, bool ours) const {
         return (ours ? taken
                      : dealt)[static_cast<std::size_t>(weapon)][static_cast<std::size_t>(result)];
+    }
+    /// The burst for a destroyed body of `radius` (null: none is given for it).
+    const burst_look* burst_for(int radius) const {
+        for (const auto& look : destroyed)
+            if (look.radius_to == 0 || radius <= look.radius_to)
+                return look.shown() ? &look : nullptr;
+        return nullptr;
     }
     friend bool operator==(const fight_effects&, const fight_effects&) = default;
 };

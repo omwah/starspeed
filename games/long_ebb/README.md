@@ -170,6 +170,15 @@ are `hit_effects`, `hit_shake` and `hit_nudge` in `rules/fight_world.json` and t
 looks are drawn shapes in palette entries with the sprites of `pictures/hit_effects.png` over them: each look names the
 strip meant for it as its `picture`.
 
+**A ship destroyed.** A ship that is destroyed ends as it would where there is no air: a white flash gone in a fifth
+of a second, a thin shell of gas that runs out and thins away, pieces of its hull that fly off in straight lines,
+turning, and do not slow down, a few glowing pieces that cool from white to a dull red, and sparks. A hammer's hull
+flashes in three places before it goes, and its burst is the largest and the longest (2.8 s; a kite's 2.1 s, a skiff's
+1.7 s). All of it goes on with the velocity the ship had. It is `destroyed` in `rules/fight_effects.json`
+([what each number is](../../docs/modding/experimental/fight-world.md#what-a-destroyed-body-shows)), and the pieces are
+strips of `pictures/hit_effects.png` (`tools/pictures.md`, "The pieces of a destroyed ship"). It is only drawn: the
+fight goes as it did.
+
 **Meeting a fleet.** A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
 in `game.json`). The stars keep rushing, the console says who is near (the `warning` hail lines of
 `content/fight_words.json`, written in `words/screens.json` under `fight.warnings`) and the klaxon sounds once a second

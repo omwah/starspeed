@@ -263,5 +263,307 @@
   "flash_colour": 223,
   "flash_frames": 5
  },
+ "destroyed": [
+  {
+   "radius_to": 150,
+   "life": 10,
+   "flash": {
+    "colours": [
+     16,
+     95,
+     92,
+     88,
+     84
+    ],
+    "size": 6000,
+    "frames": 2,
+    "least": 2
+   },
+   "shell": {
+    "colours": [
+     207,
+     205,
+     203,
+     201,
+     199,
+     197,
+     195,
+     194
+    ],
+    "start": 1500,
+    "speed": 2500,
+    "frames": 5,
+    "dots": 28
+   },
+   "embers": {
+    "picture": "burst.ember",
+    "colours": [
+     16,
+     95,
+     90,
+     86,
+     82,
+     78,
+     74,
+     71
+    ],
+    "count": 2,
+    "speed": 900,
+    "size": 1600,
+    "frames": 8
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 7,
+    "speed": 3000,
+    "frames": 6
+   }
+  },
+  {
+   "radius_to": 600,
+   "life": 26,
+   "flash": {
+    "colours": [
+     16,
+     95,
+     92,
+     88,
+     84
+    ],
+    "size": 1800,
+    "frames": 3,
+    "least": 3
+   },
+   "shell": {
+    "colours": [
+     207,
+     205,
+     203,
+     201,
+     199,
+     197,
+     195,
+     194
+    ],
+    "start": 600,
+    "speed": 520,
+    "frames": 8,
+    "dots": 150
+   },
+   "pieces": {
+    "pictures": [
+     "burst.plate.a",
+     "burst.plate.b",
+     "burst.plate.c",
+     "burst.spar"
+    ],
+    "count": 9,
+    "speed": 110,
+    "size": 420,
+    "colour": 24
+   },
+   "embers": {
+    "picture": "burst.ember",
+    "colours": [
+     16,
+     95,
+     90,
+     86,
+     82,
+     78,
+     74,
+     71
+    ],
+    "count": 3,
+    "speed": 90,
+    "size": 360,
+    "frames": 18
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 14,
+    "speed": 420,
+    "frames": 9
+   }
+  },
+  {
+   "radius_to": 1200,
+   "life": 32,
+   "flash": {
+    "colours": [
+     16,
+     95,
+     92,
+     88,
+     84
+    ],
+    "size": 1700,
+    "frames": 3,
+    "least": 4
+   },
+   "shell": {
+    "colours": [
+     207,
+     205,
+     203,
+     201,
+     199,
+     197,
+     195,
+     194
+    ],
+    "start": 500,
+    "speed": 480,
+    "frames": 9,
+    "dots": 220
+   },
+   "pieces": {
+    "pictures": [
+     "burst.plate.a",
+     "burst.plate.b",
+     "burst.plate.c",
+     "burst.spar"
+    ],
+    "count": 13,
+    "speed": 100,
+    "size": 380,
+    "colour": 24
+   },
+   "embers": {
+    "picture": "burst.ember",
+    "colours": [
+     16,
+     95,
+     90,
+     86,
+     82,
+     78,
+     74,
+     71
+    ],
+    "count": 4,
+    "speed": 80,
+    "size": 330,
+    "frames": 20
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 20,
+    "speed": 400,
+    "frames": 10
+   },
+   "pops": {
+    "count": 2,
+    "early": 0,
+    "size": 200,
+    "frames": 6
+   }
+  },
+  {
+   "life": 42,
+   "before": 3,
+   "flash": {
+    "colours": [
+     16,
+     95,
+     92,
+     88,
+     84
+    ],
+    "size": 1500,
+    "frames": 3,
+    "least": 5
+   },
+   "shell": {
+    "colours": [
+     207,
+     205,
+     203,
+     201,
+     199,
+     197,
+     195,
+     194
+    ],
+    "start": 500,
+    "speed": 450,
+    "frames": 10,
+    "dots": 320
+   },
+   "pieces": {
+    "pictures": [
+     "burst.plate.a",
+     "burst.plate.b",
+     "burst.plate.c",
+     "burst.spar"
+    ],
+    "count": 20,
+    "speed": 85,
+    "size": 340,
+    "colour": 24
+   },
+   "embers": {
+    "picture": "burst.ember",
+    "colours": [
+     16,
+     95,
+     90,
+     86,
+     82,
+     78,
+     74,
+     71
+    ],
+    "count": 6,
+    "speed": 70,
+    "size": 300,
+    "frames": 24
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 30,
+    "speed": 380,
+    "frames": 12
+   },
+   "pops": {
+    "count": 4,
+    "early": 3,
+    "size": 180,
+    "frames": 8
+   }
+  }
+ ],
  "sheet": "hit_effects"
 }

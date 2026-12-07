@@ -93,6 +93,15 @@ std::vector<std::string> blow_art::lacks(const combat::fight_effects& effects) c
                 need(look);
     if (!effects.viewport.picture.empty() && (scorch.empty() || crack.empty()))
         out.push_back("the marks");
+    const auto need_strip = [&](const std::string& name) {
+        if (!name.empty() && !strips.contains(name))
+            out.push_back("strip " + name);
+    };
+    for (const auto& burst : effects.destroyed) {
+        for (const auto& piece : burst.pieces)
+            need_strip(piece);
+        need_strip(burst.embers);
+    }
     return out;
 }
 

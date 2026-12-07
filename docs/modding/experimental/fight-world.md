@@ -705,10 +705,46 @@ The screen shows what a pack's `rules/fight_effects.json` says
   picked by the mark's place; they fade with it, pixel by pixel, as the drawn ones do. A picture or strip the pack
   lacks is told of once on stderr and not drawn; the rest of the effect is drawn as ever. Drawn only, never part of the
   fight. A game whose file names no `picture` draws as it always did.
+- `destroyed` says what a destroyed body shows in place of the models of a blast (see "What a destroyed body shows"
+  below). A file without it shows the models, as it always did.
 
 The player can turn all of it off (Settings, Display, Hit effects; `hit_effects = false` under `[video]` in the settings
-file); the shake and the nudge below are part of the fight's feel and stay. A pack that gives the file without
-`hit_effects` 1 is refused.
+file) but the bursts of `destroyed`, which are how the fight shows a body's end; the shake and the nudge below are part
+of the fight's feel and stay. A pack that gives the file without `hit_effects` 1 is refused.
+
+### What a destroyed body shows
+
+A destroyed body (a ship, a craft, a missile that bursts) is replaced in the fight by a blast: a body that counts down
+`explosion_life` frames and is drawn as the models 6 to 12 of the player's side, one after another, each scaled by the
+destroyed body's radius. With `destroyed` in `rules/fight_effects.json` the screen draws a burst in its place and
+leaves the models undrawn. The blast itself is as it was (its life, its sound, its push on the bodies near it): the
+burst is only drawn, it reads where the blast is and how it moves when it appears and nothing after, and its
+scatter comes from a count of the bursts shown, never from the fight's random numbers. The fight's hash is the same
+with and without it.
+
+`destroyed` is a list of at most eight bursts, from the smallest body to the largest: a body takes the first whose
+`radius_to` (units) is not under its own radius, and the last may leave `radius_to` out to take every body. A body
+that no entry holds shows the models. Lengths and speeds are thousandths of the destroyed body's radius (so a larger
+body gives a larger burst), times are fight frames (15 a second), colours are palette entries.
+
+| Field | What it is | Range |
+|---|---|---|
+| `radius_to` | the largest radius the burst is for; left out: any | 1 to 2^30 |
+| `life` | frames from the body's end to the last of the burst | 1 to 600 |
+| `before` | frames before the flash in which only the early small flashes of `pops` show where the hull was | 0 to 60, under `life` |
+| `flash` | `colours` (the first in the middle, the rest in rings that thin to the rim), `size` (its radius in its first frame), `frames` (it shrinks away in them, by the square of what is left), `least` (the least radius in pixels, so that a far burst is seen). It is never wider than two thirds of the window | size to 20000, frames to 60, least to 32 |
+| `shell` | a thin shell of gas: `dots` short strokes round a ring that begins at `start` and grows by `speed` a frame, in the `colours` one after another, fewer every frame until none are left after `frames`; one stroke in four is gas left behind inside the ring | speed to 5000, frames to 600, dots to 512 |
+| `pieces` | pieces of hull: `count` of them, each one of the strips `pictures` of the file's `sheet` (a strip that turns: its frames are stepped every one to three frames, either way), about `size` across (half to one and a half), leaving at about `speed` a frame (0.4 to 1.6 of it), each on its own way; one under four pixels is a dot of `colour` | count to 64 |
+| `embers` | glowing pieces: `count`, the strip `picture` whose frames run from the hottest to the coolest over `frames` (the last is kept after), `size`, `speed`; one under four pixels is a dot of the `colours` in turn | count to 64 |
+| `sparks` | `count` thin streaks along their flight (three quarters of a frame's flight long), at about `speed` a frame, in the `colours` in turn, each gone within `frames` | count to 64 |
+| `pops` | small flashes in the flash's colours: `early` of them in the frames of `before`, on the hull; `count` at pieces of the hull on their way, within `frames` after the flash; `size` is their radius | count and early to 16 |
+
+Every part is optional and a part left out is not drawn. Each piece, ember and spark flies in a straight line at the
+speed it left with, added to the velocity the blast has (the destroyed body's own with `explosion_keeps_velocity` 1,
+none without): nothing slows down, and the pieces are placed in the world, so a piece that flies toward the eye grows
+and the whole burst is seen from the side as the eye moves. A piece ends between 0.65 and 1 of the burst's life, its
+picture thinning over its last three frames. The bursts are drawn over the ships (as the looks of a blow are), from
+the cockpit and from a flown craft; the screen holds at most 32 at once.
 
 `hit_shake` makes a blow that harms what is flown shake the picture, by the same machinery as a bump
 (`shake_least`, `shake_most`, `shake_frames`): from `shake_least` for a light blow up to `shake_most` at `hit_shake`

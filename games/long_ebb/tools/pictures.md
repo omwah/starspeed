@@ -91,7 +91,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
-| `pictures/hit_effects.png` | 1024 x 576 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), colour 0 clear (see "The sprites of a blow") |
+| `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), and under them the pieces of a destroyed ship: strips of sixteen frames of 32 x 32; colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
@@ -174,8 +174,40 @@ The tug's side is told from the other by its colours, as the drawn looks are: wh
 `stop` reds (entries 217 to 223) and throws off the tug's own `paint`; what the tug strikes burns in the `glow` run alone and
 throws off `steel`. A screen is `signal` for the tug's and `ice` for another's.
 
+### The pieces of a destroyed ship
+
+A ship that is destroyed (a craft, a missile that bursts) shows a burst, which `destroyed` of
+`rules/fight_effects.json` gives for four sizes of body: up to a radius of 150 (a missile), up to 600 (a skiff, a
+spark, a craft), up to 1200 (a kite) and anything larger (a hammer). It is what a ship's end looks like where there is
+no air: a white flash that is gone in three frames (a fifth of a second), a thin shell of gas that runs out to four or
+five times the ship's radius and thins to nothing in well under a second, pieces of the hull that fly out in straight
+lines, turning, at the speed they left with, a few glowing pieces that cool from white through gold and orange to a
+dull red, and sparks as thin streaks. Nothing billows, rises or hangs: there is no fireball and no smoke. A kite's
+burst has two small flashes among its pieces just after the flash; a hammer's has three on its hull in the fifth of a
+second before the flash and four among its pieces after. All of it goes on with the velocity the ship had. A skiff's
+lasts 26 frames (1.7 s), a kite's 32 (2.1 s), a hammer's 42 (2.8 s), a missile's 10.
+
+The game draws the flash, the shell and the sparks itself, at the size of the screen, in the palette entries the file
+names (the flash white and the `glow` golds, the shell the `ice` run from its brightest down, the sparks white down
+the `glow` run); so they are as sharp near as far, and a burst a long way off is still a flash of a few pixels, a ring
+and a few bright dots. The pieces are strips of this sheet, sixteen frames of 32 x 32 each, drawn as large as the
+piece is at its distance (a piece under four pixels across is a dot):
+
+| Strip | What it is |
+|---|---|
+| `burst.plate.a`, `.b`, `.c` | a piece of plating (six-sided, a shard, a torn L) turning over once about an axis of its own, lit from the upper left: `steel` outside with a bright edge and a dark rib, dark `grey` inside, a bright line when it is edge on. A loop |
+| `burst.spar` | a length of frame turning end over end. A loop |
+| `burst.ember` | a glowing lump cooling: white hot with a halo, then gold, orange and a dull red. Not a loop: its sixteen frames are its cooling, which the file's `embers.frames` spreads over a time |
+
+Each piece of a burst is one of the four turning strips, picked by the burst's own count, stepped a frame every one
+to three fight frames, forward or backward. The numbers (how many pieces, how fast, how large, the colours) are in
+`rules/fight_effects.json` and are thousandths of the destroyed ship's radius, so a hammer's burst is a kite's made
+larger and richer; `docs/modding/experimental/fight-world.md`, "What a destroyed body shows", says what each is.
+`tests/long_ebb_burst_test.cpp` writes the frames of a burst as pictures into the directory `EBB_BURST_FRAMES` names
+(a hammer, a skiff and a kite near and far, a kite that is moving, a missile), for looking at a change.
+
 **What a repaint must keep**: the file's name and size, every cut where it is (or `hit_effects.cuts.json` written anew
-by the same script), eight frames to a strip with the place of the blow at the middle of each, entry 0 clear wherever
+by the same script), eight frames to a strip of a blow and sixteen to a strip of a burst's pieces, with the place of the blow (the middle of the piece) at the middle of each, entry 0 clear wherever
 nothing is drawn and along the outermost row and column of every frame (so that a frame drawn larger shows no edge of
 its neighbour), only the palette's steady entries (never 176 to 191: a fight is shown over the cockpit, whose colours
 may be turned) and none past 224. The script checks all of this as it draws.
