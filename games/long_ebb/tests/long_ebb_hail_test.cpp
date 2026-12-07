@@ -414,6 +414,54 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     EXPECT_TRUE(game.arrives(3));
 }
 
+TEST(long_ebb_hail, a_probe_in_a_warning_spends_one_hail_buoy) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_buoy_spent");
+    ASSERT_TRUE(game.begin());
+    EXPECT_TRUE(game.run.game->data().rules.warning_probe_spends) << "the pack asks for it";
+    ASSERT_EQ(game.held("hail_buoy"), 3);
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.warned());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    ASSERT_NE(game.talk(), nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 2);
+    ASSERT_TRUE(game.say("vellid", "Go on"));
+    ASSERT_TRUE(game.say("vellid", "Leave"));
+    ASSERT_TRUE(game.arrives(3));
+    EXPECT_EQ(game.held("hail_buoy"), 2) << "and the journey does not give it back";
+}
+
+TEST(long_ebb_hail, with_no_hail_buoy_the_probe_in_a_warning_is_refused_and_the_warning_goes_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_buoy_none");
+    ASSERT_TRUE(game.begin());
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("hail_buoy"), -3);
+    ASSERT_EQ(game.held("hail_buoy"), 0);
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.warned());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(2);
+    EXPECT_EQ(game.talk(), nullptr) << "nothing is hailed";
+    ASSERT_NE(game.warning(), nullptr) << "the warning carries on";
+    EXPECT_EQ(game.warning()->banner(), "No hail buoy aboard.");
+    EXPECT_EQ(game.held("hail_buoy"), 0);
+    EXPECT_TRUE(game.arrives(3)) << "the kites are passed";
+}
+
+TEST(long_ebb_hail, a_game_without_the_rule_hails_from_a_warning_for_nothing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_buoy_free");
+    ASSERT_TRUE(game.begin());
+    const_cast<games::hooks::game_data&>(game.run.game->data()).rules.warning_probe_spends = false;
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.warned());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    ASSERT_NE(game.talk(), nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 3);
+}
+
 TEST(long_ebb_hail, the_hornet_launches_while_the_vellid_hail_and_the_lance_stays_cold) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_hornet");

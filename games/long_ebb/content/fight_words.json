@@ -20,6 +20,7 @@
   "pod_needs_home": "The pod has nowhere to go.",
   "probe_launched": "Hail buoy away.",
   "probe_no_reply": "No reply to the hail buoy.",
+  "probe_none": "No hail buoy aboard.",
   "hold_on": "Spin hold on.",
   "hold_off": "Spin hold off.",
   "assist_on": "Flight assist on.",

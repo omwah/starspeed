@@ -80,6 +80,10 @@
     "probe_no_reply": {
       "type": "string"
     },
+    "probe_none": {
+      "type": "string",
+      "description": "What the cockpit says when the probe of a warning in the drive is refused because the hold has none to spend (the rule warning_probe_spends in game.json). Nothing is said if absent."
+    },
     "hold_on": {
       "type": "string"
     },

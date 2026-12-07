@@ -178,7 +178,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "c56389bda8de13317d0d48fc2e6547282d5b821ab0a8cfe7c47408edeba7bc72"
+sha256 = "d9799d939c49aa9d8191f656dd591185ecedd9b3cc2b0b3f3152edccec331606"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "8fb5ba7f772aad6577de1fc35238553809a3b27d811b9d38a5cc7d8d4993da88"
+sha256 = "edc92d8f0b661244370e92f812a662634f943f58fa6081ce7dec8ae46d5e9024"
 licence = "CC0-1.0"
 
 [[file]]
@@ -461,7 +461,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "1c7ff87af78e1b60caa7a5953897ccfc5bdcb8d82a2d309b0110728dcae7b737"
+sha256 = "b83a07eec7f305a16d8ae0bbb205f21ecd9dca90d0b8796ab081b3a760a4332b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1739,7 +1739,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "137b118a36ca0038941f83cf17288b373b04ca87679d433da7f14bd175554ae6"
+sha256 = "458d8cc2303810d28621aa8810b2774205fa88f05432a235d5edc8b3f16e1a54"
 licence = "MIT"
 
 [[file]]
@@ -1751,13 +1751,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "745d8acbe9f44f9c6eb95d01f0cc8e58a55fc13fd7715223900c126a00ab8b11"
+sha256 = "68a3f4d36146797b31c710e7b555457826a4e8e0353414c99775e587a827bd32"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_journeys_test.cpp"
 generator = "hand-written"
-sha256 = "f122a7e4b3597522440b3841593743a6db92333b68a4056506e47fc584caf0e7"
+sha256 = "f2290a5d54908718c808bba1ac0cdaa069aee1ee386d573e7c5819328c7867fb"
 licence = "MIT"
 
 [[file]]
@@ -2397,7 +2397,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "e828851ae9d0e42ccee39d5baac5081de949861070ae1d8cc55c21701bf91055"
+sha256 = "2cee434fbfb24465c0202c6fdb3e7a828678af7bd500175813698edf69cc6682"
 licence = "CC0-1.0"
 
 [[file]]

@@ -54,7 +54,7 @@
       "hornet": "A craft you launch and fly yourself, with two blasters; ramming does nothing. One still flying when the fight is won comes back aboard. Each one sold is one fewer to launch.",
       "maul": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage, and it is spent when it strikes. The Orrow sell them. Each one sold is one fewer to launch.",
       "scoop_pod": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining. The Vellid sell them.",
-      "hail_buoy": "A probe you launch from the cockpit. In a system's reach it reads the place onto the chart, or calls the people who live there; between systems no one answers. Each launch spends one.",
+      "hail_buoy": "A probe you launch from the cockpit. In a system's reach it reads the place onto the chart, or calls its people; between systems it hails only a fleet the cockpit warns of. Each launch spends one.",
       "plating": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack. The Orrow take it to mend a grievance.",
       "berth_chit": "A berth aboard the Patient Hand, on paper. Give the Vellid two and their archive rides out with you, and they lend the tide chart with their friendship; in flight it does nothing.",
       "fuel": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360; the Warden fills it free.",
@@ -95,6 +95,7 @@
     "pod_needs_home": "The pod has nowhere to go.",
     "probe_launched": "Hail buoy away.",
     "probe_no_reply": "No reply to the hail buoy.",
+    "probe_none": "No hail buoy aboard.",
     "windows": ["Looking ahead.", "Looking left.", "Looking right.", "Looking astern."],
     "warnings": {
       "vellid": "Vellid kites are near. Press P to hail them.",

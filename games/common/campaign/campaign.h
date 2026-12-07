@@ -686,6 +686,7 @@ private:
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
+    std::string probe_none_text_; ///< the warning's probe refused: there is none to spend
     std::string hold_on_text_, hold_off_text_;              ///< the attitude hold key's lines
     std::string assist_on_text_, assist_off_text_;          ///< the flight assist key's lines
     std::string leash_text_, recall_on_text_, recall_off_text_,

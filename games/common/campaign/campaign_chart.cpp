@@ -1339,6 +1339,22 @@ std::unique_ptr<ui::screen> campaign::warning_in_drive(int species, int level, i
     plan.on_probe = [this, species, level, announce] {
         return hail_fleet(species, level, announce);
     };
+    // (A game whose rules ask a price for it: one of the probe's item, from the hold.)
+    const int probe_item =
+        data().rules.warning_probe_spends && data().items && !data().fight_shape.probe_item.empty()
+            ? data().items->find(data().fight_shape.probe_item)
+            : -1;
+    if (probe_item >= 0) {
+        plan.spend_probe = [this, probe_item] {
+            auto& cargo = world_.get_or_emplace<trade::ship_cargo>(ensure_player(world_));
+            if (cargo.goods.count(probe_item) <= 0)
+                return false;
+            cargo.goods.add(probe_item, -1);
+            hold_into_spares(); // (the ship's own count of its loose things follows the hold)
+            return true;
+        };
+        plan.no_probe_line = probe_none_text_;
+    }
     plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {
         if (auto held = flown_meeting(species, level, true))
             return held;

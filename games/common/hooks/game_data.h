@@ -51,6 +51,10 @@ struct rule_options {
     /// (`fight_numbers::meeting_warn_frames`), and the ship drops out only when the fleet engages
     /// or the probe is fired.
     bool meetings_warn_first = false;
+    /// The probe fired in such a warning spends one of the item the fight's shape names as the
+    /// probe's (`probe_item`) from the hold, and with none it is refused (the fight words'
+    /// `probe_none`) and the warning goes on. Off, it costs nothing, as a hail in a flown meeting.
+    bool warning_probe_spends = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

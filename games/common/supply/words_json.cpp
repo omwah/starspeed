@@ -31,8 +31,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_hal
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(hail_lines, closing, passing, approach, warning)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
-                                   frame_rate, probe_launched, probe_no_reply, hold_on, hold_off,
-                                   assist_on, assist_off, leash, recall_on, recall_off,
+                                   frame_rate, probe_launched, probe_no_reply, probe_none, hold_on,
+                                   hold_off, assist_on, assist_off, leash, recall_on, recall_off,
                                    recall_failed, docked, window_views, hails, former_name,
                                    new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)

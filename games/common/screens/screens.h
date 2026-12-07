@@ -1094,6 +1094,11 @@ public:
     /// What a warning of a fleet near, given in the drive, leads to (see `warn`).
     struct warning_plan {
         next_fn on_probe;  ///< the probe key: the ship drops out of the drive and hails the fleet
+        /// Asked as the probe key is pressed, before `on_probe`: pays for the probe, and answers
+        /// false where it cannot, when `no_probe_line` is said (if there are words) and the
+        /// warning goes on. Empty: the probe costs nothing.
+        std::function<bool()> spend_probe;
+        std::string no_probe_line;
         next_fn on_engage; ///< the fleet engages: the ship drops out of the drive into the meeting
         next_fn on_passed; ///< the warning has run its time: the journey goes on
         /// The frame of the warning the fleet engages at (-1: it does not, and is passed).

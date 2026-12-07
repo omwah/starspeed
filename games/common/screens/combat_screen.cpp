@@ -853,7 +853,16 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         banner_clock_ = banner_seconds * 15;
     }
     next_fn* next = nullptr;
-    if (asked.probe)
+    // (A probe that cannot be paid for is not fired, and the warning goes on as if unasked.)
+    bool probe = asked.probe;
+    if (probe && warning_plan_.spend_probe && !warning_plan_.spend_probe()) {
+        probe = false;
+        if (!warning_plan_.no_probe_line.empty()) {
+            banner_ = warning_plan_.no_probe_line;
+            banner_clock_ = banner_seconds * 15;
+        }
+    }
+    if (probe)
         next = &warning_plan_.on_probe;
     else if (warning_plan_.engage_at >= 0 && warning_frames_ >= warning_plan_.engage_at)
         next = &warning_plan_.on_engage;
