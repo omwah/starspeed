@@ -26,6 +26,7 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `words` | the page's words: titles, the buttons' words, the values view's words (not for a page without it), the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names, one for each item |
 | `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`) |
 | `values_view` | optional, default `true`: `false` for a page without the values view (below) |
+| `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
@@ -54,6 +55,14 @@ must be exactly 6 + 2 x `resources.rows` of them (5 + 2 x `resources.rows` witho
 The player's lists are of what the ship's hold counts: the loose parts (the spares of the engine room) and the goods
 carried. A part fitted in one of the ship's sockets is not in that count, so it is never listed or offered; taken off in
 the engine room, it is loose and listed. The tank's contents are never offered.
+
+On the components page the list leaves out what the species does not buy (the resources page's list holds it, and a
+click on it is refused). With `unwanted` both lists hold everything the ship holds: what the species buys first, then
+the rest, each in the order of the game's items. The rest is drawn greyed (its picture's colours go by their lightness
+to the entries of `unwanted.ramp`, its words to the colour `unwanted.text`) and a click or the keys do not put it on
+the table. `words.unwanted_count` is the format of such a row's words (the count; without it, the list's own format)
+and `words.not_bought` is said in the caption's place when one is chosen. A species with no goods for the second
+table has no button to the resources page, greyed or not.
 
 ## Blinking
 
@@ -94,7 +103,8 @@ and the way out.
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `pieces.blinked_button`, a font's `index`
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `unwanted` (and its words), `words.refusals`,
+`pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 
 A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack cannot give

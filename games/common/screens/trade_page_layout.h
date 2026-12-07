@@ -99,6 +99,15 @@ struct trade_page_layout {
     /// How far from the middle place the value marker goes: the places of the marker are an odd
     /// number (13 in the original games' page, down to 3), the middle one for what is even.
     std::size_t marker_reach() const { return value_bar.marker_places.size() / 2; }
+    /// How the player's lists show what the species does not buy: every item held is listed, the
+    /// ones it buys first; the others are drawn greyed and cannot be offered. A picture's colours
+    /// go, dark to light, to the entries of `ramp`; `text` is the colour of the row's words.
+    /// Without it (the original games) the components' list leaves them out.
+    struct unwanted_look {
+        std::vector<int> ramp;
+        int text = 0;
+    };
+    std::optional<unwanted_look> unwanted;
 
     // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet

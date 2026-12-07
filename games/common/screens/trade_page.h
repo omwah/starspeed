@@ -112,6 +112,9 @@ public:
             std::string no_use;          ///< the people buy nothing the ship holds
         };
         std::optional<refusal_words> refusals;
+        /// With the layout's `unwanted`: the format of a greyed row's words (the count; empty:
+        /// the list's own, whose price is then 0), and what is said when one is chosen.
+        std::string unwanted_count_format, not_bought;
     };
     /// What a species pays and asks for, for the values view.
     struct values_view {
@@ -141,10 +144,18 @@ public:
     /// The items the lists show, in order.
     static std::vector<int> left_items(const trade::session& s);
     static std::vector<int> right_items(const trade::session& s);
+    /// The rows of the player's list on this page, of the components or of the resources: what is
+    /// held and can be put on the table; with the layout's `unwanted`, everything held, what the
+    /// species buys first.
+    std::vector<int> player_items(const trade::session& s, bool resources) const;
 
 private:
     assets assets_;
     std::vector<content::image> pictures_;
+    std::vector<content::image> greyed_pictures_; ///< (only with the layout's `unwanted`)
+    /// A row of a player's list: the item's picture and its words, greyed where it is not bought.
+    void draw_held(render::renderer& r, const state& s, int item, int x, int y,
+                   const trade_page_place& words, const std::string& format) const;
     content::image button_, marked_button_, blinked_button_, marker_, bar_;
     const content::image& marked(const state& s) const { return s.box_alternate ? blinked_button_ : marked_button_; }
     void draw_lists(render::renderer& r, const state& s) const;
@@ -184,6 +195,10 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
     const trade::session& session() const { return session_; }
+    /// The rows of the player's list, of the components or of the resources.
+    std::vector<int> player_rows(bool resources) const {
+        return page_->player_items(session_, resources);
+    }
     /// What the page says of a refused deal, in place of the name of the item marked (until
     /// something else is done); empty when it says nothing.
     const std::string& said() const { return said_; }

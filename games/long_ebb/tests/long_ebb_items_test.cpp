@@ -397,10 +397,9 @@ TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a
             ADD_FAILURE() << "no trade page for the species " << species;
             return out;
         }
-        for (const int i : games::screens::trade_page::left_items(page->session()))
-            out.insert(items.at(i).id);
-        for (const int i : games::screens::trade_page::resource_items(page->session(), false))
-            out.insert(items.at(i).id);
+        for (const bool goods : {false, true})
+            for (const int i : page->player_rows(goods))
+                out.insert(items.at(i).id);
         return out;
     };
     // A new tug has parts of all nine kinds in its sockets and none loose: no page lists one.
@@ -424,4 +423,25 @@ TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a
     ASSERT_NE(page, nullptr);
     EXPECT_EQ(page->session().available(game.item("cell_stack")), 1)
         << "the other two stay fitted and are not counted";
+}
+
+TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bought_last) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_trade_greyed");
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.numbers["species"] =
+        2; // the Vellid, who buy hornets and berth chits of the starting stores
+    auto screen = game.run.game->make_named("trade", args);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+    ASSERT_NE(page, nullptr);
+    std::vector<std::string> rows;
+    for (const int i : page->player_rows(false))
+        rows.push_back(game.run.host->data().items->at(i).id);
+    EXPECT_EQ(rows, (std::vector<std::string>{"hornet", "berth_chit", "gnat", "maul", "scoop_pod",
+                                              "hail_buoy", "plating"}));
+    auto& session = const_cast<games::trade::session&>(page->session());
+    EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
+    const auto words = json_of("layouts/trade.json").at("words");
+    EXPECT_EQ(words.at("not_bought"), "They do not buy that.");
 }

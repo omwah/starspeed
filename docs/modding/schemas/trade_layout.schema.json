@@ -11,6 +11,14 @@
   "properties": {
     "values_view": {"description": "Whether the page has the values view (default true, as in the original games). Without it the page has five buttons, not six, and no \"values\" record or \"value_*\" words: leave them out.", "type": "boolean"},
     "tables": {"description": "The tables of a deal, each named for the family of the items on it: the components page's family, then the resources page's (default [\"components\", \"resources\"]). One family leaves the page without the resources page. The parts and the tank's contents of the game's list of items must be of the first family and the carried goods of the second.", "type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/name"}},
+    "unwanted": {
+      "description": "Optional. With it the player's lists hold everything the ship holds, what the species buys first; the rest is drawn greyed and cannot be offered. Without it (the original games) the components' list leaves it out.",
+      "type": "object", "additionalProperties": false, "required": ["ramp", "text"],
+      "properties": {
+        "ramp": {"description": "Palette entries, dark to light, that a greyed item's picture is drawn in. (A picture of RGBA art is greyed by itself.)", "type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/colour"}},
+        "text": {"description": "The colour of a greyed row's words.", "$ref": "#/$defs/colour"}
+      }
+    },
     "space": {
       "description": "The page's size in units: [across, down].",
       "type": "array", "minItems": 2, "maxItems": 2,
@@ -171,6 +179,8 @@
         "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad, to at most 32 places).", "$ref": "#/$defs/words"},
         "price": {"description": "A row of the species' list: %d the price.", "$ref": "#/$defs/words"},
         "resource_count": {"$ref": "#/$defs/words"},
+        "unwanted_count": {"description": "Only with \"unwanted\". A greyed row's words: %d the count. Without it, the list's own format (whose price is then 0).", "$ref": "#/$defs/words"},
+        "not_bought": {"description": "Only with \"unwanted\". Said in the caption's place when a greyed row is chosen.", "$ref": "#/$defs/words"},
         "refusals": {
           "description": "Optional. What the page says in place of the caption when a deal is refused, until the pointer or the keys move. Without it a refused deal says nothing.",
           "type": "object", "additionalProperties": false,

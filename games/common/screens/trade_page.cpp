@@ -32,6 +32,33 @@ content::image slice(const content::image& from, const render::rect& r) {
     return slice_of(from, r.x, r.y, r.w, r.h);
 }
 
+/// How light a colour is, 0 to 255.
+int lightness(int r, int g, int b) {
+    return (299 * r + 587 * g + 114 * b) / 1000;
+}
+
+/// A picture greyed: its entries go by their lightness to the entries of `ramp` (the clear entry
+/// stays clear); a picture of RGBA art loses its colour and half of its lightness.
+content::image greyed(content::image picture, const content::palette& palette,
+                      const std::vector<int>& ramp) {
+    if (picture.format == content::pixel_format::indexed8) {
+        const int last = static_cast<int>(ramp.size()) - 1;
+        for (auto& p : picture.pixels)
+            if (p != 0 && last >= 0) {
+                const auto& c = palette.colors[p];
+                const int at = (lightness(c.r, c.g, c.b) * last + 127) / 255;
+                p = static_cast<std::uint8_t>(ramp[static_cast<std::size_t>(at)]);
+            }
+    } else {
+        for (std::size_t i = 0; i + 3 < picture.pixels.size(); i += 4) {
+            const auto level = static_cast<std::uint8_t>(
+                lightness(picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2]) / 2);
+            picture.pixels[i] = picture.pixels[i + 1] = picture.pixels[i + 2] = level;
+        }
+    }
+    return picture;
+}
+
 } // namespace
 
 trade_page::trade_page(assets a) : assets_(std::move(a)) {
@@ -64,6 +91,9 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
                         p = from;
                 }
     }
+    if (l.unwanted)
+        for (const auto& p : pictures_)
+            greyed_pictures_.push_back(greyed(p, assets_.palette, l.unwanted->ramp));
     marker_ = slice(sheet, l.pieces.marker);
     bar_ = slice(sheet, l.pieces.bar);
 }
@@ -82,6 +112,36 @@ std::vector<int> trade_page::right_items(const trade::session& s) {
         if (s.species_sells(i))
             out.push_back(i);
     return out;
+}
+
+std::vector<int> trade_page::player_items(const trade::session& s, bool resources) const {
+    if (!assets_.layout.unwanted)
+        return resources ? resource_items(s, false) : left_items(s);
+    std::vector<int> out;
+    for (const int i : s.committed().items().on_table(resources ? trade::category::resources
+                                                                : trade::category::components))
+        if (s.available(i) != 0)
+            out.push_back(i);
+    std::ranges::stable_partition(out, [&](int i) { return s.species_buys(i); });
+    return out;
+}
+
+void trade_page::draw_held(render::renderer& r, const state& s, int item, int x, int y,
+                           const trade_page_place& words, const std::string& format) const {
+    const auto& l = assets_.layout;
+    const auto v = whole_screen(l.space);
+    const bool grey = l.unwanted && !s.session->species_buys(item);
+    const auto at = static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(item)]);
+    r.draw_sprite(v, x, y, grey ? greyed_pictures_[at] : pictures_[at]);
+    render::text_style st;
+    st.fg = static_cast<render::color_index>(grey ? l.unwanted->text : l.colours.text);
+    // (the original shows a price as a signed byte)
+    const int price =
+        static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(item)]);
+    const bool own = grey && !assets_.unwanted_count_format.empty();
+    r.draw_text(v, assets_.label_font, st, x + words.x, y + words.y,
+                fill_trade_format(own ? assets_.unwanted_count_format : format,
+                                  s.session->available(item), price));
 }
 
 void trade_page::draw_lists(render::renderer& r, const state& s) const {
@@ -106,7 +166,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
     const auto picture = [&](int item) -> const content::image& {
         return pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(item)])];
     };
-    const auto left = left_items(*s.session);
+    const auto left = player_items(*s.session, false);
     r.fill_rect(v, clear, l.left_list.clear);
     bar(l.left_list, static_cast<int>(left.size()), s.left_offset);
     int shown = 0;
@@ -114,14 +174,8 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
          i < left.size() && shown < l.list_rows &&
          static_cast<std::size_t>(shown) < l.left_slots.size();
          ++i, ++shown) {
-        const int item = left[i];
         const auto& slot = l.left_slots[static_cast<std::size_t>(shown)];
-        r.draw_sprite(v, slot.x0, slot.y0, picture(item));
-        put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-                 fill_trade_format(
-                     assets_.count_format, s.session->available(item),
-                     static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
-                         item)]))); // (the original shows a price as a signed byte)
+        draw_held(r, s, left[i], slot.x0, slot.y0, l.list_text, assets_.count_format);
     }
     const auto right = right_items(*s.session);
     r.fill_rect(v, clear, l.right_list.clear);
@@ -281,19 +335,11 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     r.fill_rect(v, black, page.left_clear);
     std::size_t n = 0;
     const auto resource_items = s.session->committed().items().on_table(trade::category::resources);
-    for (const int item : resource_items) {
-        const int have = s.session->available(item);
-        if (have == 0 || n >= page.left_slots.size())
-            continue;
+    for (const int item : player_items(*s.session, true)) {
+        if (n >= page.left_slots.size())
+            break;
         const auto& at = page.left_slots[n++];
-        r.draw_sprite(v, at.x, at.y, picture(l.item_picture[static_cast<std::size_t>(item)]));
-        render::text_style t;
-        t.fg = static_cast<render::color_index>(l.colours.text);
-        r.draw_text(v, assets_.label_font, t, at.x + page.text.x, at.y + page.text.y,
-                    fill_trade_format(
-                        assets_.resource_count_format, have,
-                        static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(
-                            item)]))); // (the original shows a price as a signed byte)
+        draw_held(r, s, item, at.x, at.y, page.text, assets_.resource_count_format);
     }
     r.fill_rect(v, black, page.right_clear);
     n = 0;
@@ -649,9 +695,9 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         engine_open_ = false;
         session_.set_holdings(cargo_->goods);
     }
-    auto resource_items = [&](bool selling) { return trade_page::resource_items(session_, selling); };
-    const auto left = resources_ ? resource_items(false) : trade_page::left_items(session_);
-    const auto right = resources_ ? resource_items(true) : trade_page::right_items(session_);
+    const auto left = page_->player_items(session_, resources_);
+    const auto right =
+        resources_ ? trade_page::resource_items(session_, true) : trade_page::right_items(session_);
     const auto& layout = page_->data().layout;
     const int list_rows = layout.list_rows;
     auto clamp_offset = [list_rows](int& offset, std::size_t count) {
@@ -804,9 +850,15 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                 return;
             }
             const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
-            said_ = result == trade::status::not_traded && !asking && page_->data().refusals
-                        ? page_->data().refusals->no_use
-                        : std::string{};
+            said_.clear();
+            if (result == trade::status::not_traded && !asking) {
+                // (A greyed row has words of its own; without greying, the page can only say
+                // that they have no use for what is held.)
+                if (page_->data().layout.unwanted)
+                    said_ = page_->data().not_bought;
+                else if (page_->data().refusals)
+                    said_ = page_->data().refusals->no_use;
+            }
             ctx.play(result == trade::status::ok ? cues::confirm : cues::refused);
         };
         if (!keyed_ && hover_left_ >= 0)
@@ -831,7 +883,7 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
         trade_page::trades_resources(session_.prices(), session_.committed().items());
     st.left_offset = left_offset_;
     st.right_offset = right_offset_;
-    const auto left = resources_ ? trade_page::resource_items(session_, false) : trade_page::left_items(session_);
+    const auto left = page_->player_items(session_, resources_);
     const auto right = resources_ ? trade_page::resource_items(session_, true) : trade_page::right_items(session_);
     int shown_item = -1;
     if (keyed_) {

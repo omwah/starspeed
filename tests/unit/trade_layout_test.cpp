@@ -235,6 +235,8 @@ trade_page::assets test_assets(trade_page_layout layout) {
     a.count_format = "%d", a.price_format = "%d", a.resource_count_format = "%2d";
     for (std::size_t i = 0; i < a.layout.item_picture.size(); ++i)
         a.item_names.push_back("ITEM" + std::to_string(i));
+    if (a.layout.unwanted)
+        a.unwanted_count_format = "%d no", a.not_bought = "NOT BOUGHT";
     return a;
 }
 
@@ -379,6 +381,11 @@ json record_json(const trade_page::assets& a) {
         out["pieces"]["blinked_button"] = rect(*l.pieces.blinked_button);
     if (l.tables != std::vector<std::string>{"components", "resources"})
         out["tables"] = l.tables;
+    if (l.unwanted) {
+        out["unwanted"] = {{"ramp", l.unwanted->ramp}, {"text", l.unwanted->text}};
+        out["words"]["unwanted_count"] = a.unwanted_count_format;
+        out["words"]["not_bought"] = a.not_bought;
+    }
     if (!l.values_view) {
         out["values_view"] = false;
         out.erase("values");
@@ -605,6 +612,8 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
     const auto schema = json::parse(file);
     auto a = test_assets(test_layout());
     a.layout.pieces.blinked_button = render::rect{0, 40, 34, 18};
+    a.layout.unwanted = trade_page_layout::unwanted_look{{200, 201}, 9};
+    a.unwanted_count_format = "%d", a.not_bought = "NO";
     expect_schema_names(schema, schema, record_json(a), "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
     const auto good = record_json(a);
@@ -1115,6 +1124,8 @@ public:
     }
     bool up() { return session_->screens().top() == screen_; }
     const games::trade::session& trade() const { return screen_->session(); }
+    const std::string& said() const { return screen_->said(); }
+    std::vector<int> rows(bool resources = false) const { return screen_->player_rows(resources); }
     const trade_page& page() const { return *page_; }
     games::session& session() { return *session_; }
     int deals = 0;
@@ -1692,4 +1703,114 @@ TEST(trade_page_record, the_tables_of_the_page_must_fit_the_families_of_the_item
         games::trade::item_table::make({{"a", "one", "", games::trade::item_kind::fitted, false}});
     ASSERT_TRUE(parts_only);
     EXPECT_EQ(problem(one_table, *parts_only), "");
+}
+
+// ---- Goods a species does not buy, greyed ------------------------------------------------------
+
+namespace {
+
+/// Everything sold, and of what the ship holds only the items 2 and 4 (and the first resource)
+/// bought.
+games::trade::price_row few_bought() {
+    auto p = everything();
+    std::fill(p.buys.begin(), p.buys.end(), 0);
+    p.buys[2] = p.buys[4] = 1;
+    p.buys[games::trade::first_resource] = 1;
+    return p;
+}
+
+trade_page_layout greying_layout() {
+    auto l = test_layout();
+    l.unwanted = trade_page_layout::unwanted_look{{200, 201, 202}, 9};
+    return l;
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_grey_what_is_not_bought_and_otherwise_leaves_it_out) {
+    const auto plain = record_json(test_assets(test_layout()));
+    const auto without = games::screens::read_trade_page_record(plain.dump(), "t");
+    ASSERT_TRUE(without) << without.error().message;
+    EXPECT_FALSE(without->layout.unwanted);
+    const auto with = record_json(test_assets(greying_layout()));
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->layout.unwanted);
+    EXPECT_EQ(read->layout.unwanted->ramp, (std::vector<int>{200, 201, 202}));
+    EXPECT_EQ(read->layout.unwanted->text, 9);
+    EXPECT_EQ(read->not_bought, "NOT BOUGHT");
+    EXPECT_EQ(record_json(*read), with);
+    // The two words may be left out; the look needs its keys, and its words need the look.
+    auto bare = with;
+    bare["words"].erase("unwanted_count");
+    bare["words"].erase("not_bought");
+    EXPECT_TRUE(games::screens::read_trade_page_record(bare.dump(), "t"));
+    for (const auto& change : std::vector<std::function<void(json&)>>{
+             [](json& j) { j["unwanted"].erase("ramp"); },
+             [](json& j) { j["unwanted"].erase("text"); },
+             [](json& j) { j["unwanted"]["ramp"] = json::array(); },
+             [](json& j) { j["unwanted"]["ramp"] = {300}; },
+             [](json& j) { j["unwanted"]["rude"] = 1; }, [](json& j) { j.erase("unwanted"); }}) {
+        auto j = with;
+        change(j);
+        EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t")) << j["unwanted"];
+    }
+}
+
+TEST(trade_layout, with_greying_what_is_not_bought_is_listed_after_what_is_and_is_not_offered) {
+    const auto c = games::trade::category::components;
+    {
+        trade_run plain(test_layout(), few_bought());
+        EXPECT_EQ(plain.rows(), (std::vector<int>{2, 4})) << "left out without the record's key";
+    }
+    const auto l = greying_layout();
+    trade_run run(l, few_bought());
+    const auto rows = run.rows();
+    ASSERT_EQ(rows.size(), 18u) << "every item held";
+    EXPECT_EQ(rows[0], 2);
+    EXPECT_EQ(rows[1], 4);
+    EXPECT_EQ(rows[2], 0);
+    EXPECT_EQ(rows[3], 1);
+    EXPECT_EQ(rows[4], 3);
+    run.click(middle(l.left_slots[2]));
+    EXPECT_TRUE(run.trade().offered(c).empty()) << "a greyed row is not offered by a click";
+    EXPECT_EQ(run.said(), "NOT BOUGHT");
+    run.click(middle(l.left_slots[1]));
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{4}));
+    EXPECT_EQ(run.said(), "");
+    // Nor by the keys.
+    run.key("key:down");
+    run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{4}));
+    EXPECT_EQ(run.said(), "NOT BOUGHT");
+    // The resources' list is in the same order.
+    const int first = games::trade::first_resource;
+    EXPECT_EQ(run.rows(true), (std::vector<int>{first, first + 1, first + 2, first + 3}));
+}
+
+TEST(trade_layout, a_greyed_row_is_drawn_in_the_grey_entries_with_its_own_words) {
+    const auto l = greying_layout();
+    auto a = test_assets(l);
+    a.palette.colors[200] = {10, 10, 10};
+    a.palette.colors[40 + 0] = {0, 0, 0};       // (the first item's picture, dark)
+    a.palette.colors[40 + 1] = {255, 255, 255}; // (the second's, light)
+    const trade_page page(std::move(a));
+    games::trade::session session(few_bought(), lots(), 100);
+    trade_page::state st;
+    st.session = &session;
+    st.species_name = "SPECIES";
+    render::indexed_renderer r(l.space);
+    page.draw(r, st);
+    const auto at = [&](int x, int y) {
+        return r.pixels(0)[static_cast<std::size_t>(y * l.space.width + x)];
+    };
+    const auto& wanted = l.left_slots[0];
+    EXPECT_EQ(at(wanted.x0 + 2, wanted.y0 + 2), 40 + 2) << "what is bought is drawn as it is";
+    EXPECT_EQ(at(wanted.x0 + l.list_text.x, wanted.y0 + l.list_text.y), l.colours.text);
+    const auto& dark = l.left_slots[2];
+    const auto& light = l.left_slots[3];
+    EXPECT_EQ(at(dark.x0 + 2, dark.y0 + 2), 200) << "the dark picture takes the first grey";
+    EXPECT_EQ(at(light.x0 + 2, light.y0 + 2), 202) << "the light one the last";
+    EXPECT_EQ(at(dark.x0 + l.list_text.x, dark.y0 + l.list_text.y), 9);
 }

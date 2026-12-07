@@ -442,19 +442,29 @@ void read_values(record_reader& r, const json& in, trade_page_layout& l) {
 
 void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     const auto& w = in.at("words");
+    // (The words of a greyed row are only for a page that greys.)
+    const bool greys = in.contains("unwanted");
+    auto rest = w;
+    if (greys && rest.is_object())
+        for (const char* key : {"unwanted_count", "not_bought"})
+            rest.erase(key);
     const bool good =
         r.values_view
-            ? r.object(w, "words",
+            ? r.object(rest, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
                         "value_trade", "value_resources", "value_other", "value_valued",
                         "value_offered", "count", "price", "resource_count", "items"},
                        {"refusals"})
-            : r.object(w, "words",
+            : r.object(rest, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "count", "price",
                         "resource_count", "items"},
                        {"refusals"});
     if (!good)
         return;
+    if (w.contains("unwanted_count"))
+        a.unwanted_count_format = r.format(w.at("unwanted_count"), "words.unwanted_count");
+    if (w.contains("not_bought"))
+        a.not_bought = r.words(w.at("not_bought"), "words.not_bought");
     a.title = r.words(w.at("title"), "words.title");
     a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
     a.labels = r.word_list(w.at("buttons"), "words.buttons", 2 * r.buttons());
@@ -533,11 +543,11 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                           ? r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "values", "words"},
-                                     {"shape", "values_view", "tables"})
+                                     {"shape", "values_view", "tables", "unwanted"})
                           : r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "words"},
-                                     {"shape", "values_view", "tables"});
+                                     {"shape", "values_view", "tables", "unwanted"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     auto& l = out.layout;
@@ -551,6 +561,17 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                 if (l.tables[k] == l.tables[i])
                     r.refuse("tables[" + std::to_string(i) + "]",
                              "names the family of the table before it");
+    }
+    if (in.contains("unwanted")) {
+        const auto& u = in.at("unwanted");
+        if (r.object(u, "unwanted", {"ramp", "text"})) {
+            trade_page_layout::unwanted_look look;
+            look.ramp =
+                r.list<int>(u.at("ramp"), "unwanted.ramp", 1, 16,
+                            [&](const json& v, const std::string& at) { return r.colour(v, at); });
+            look.text = r.colour(u.at("text"), "unwanted.text");
+            l.unwanted = std::move(look);
+        }
     }
     read_space(r, in, l);
     read_fonts_and_colours(r, in, l);
