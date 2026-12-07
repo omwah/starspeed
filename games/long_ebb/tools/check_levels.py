@@ -8,7 +8,7 @@ ear weighs it (A-weighted), the loudest 50 ms, frames at full scale, silence at 
 and at the end (below -60 dB), the centre of its spectrum, and its first and last frames.
 It fails if a file is not 22,050 Hz mono 16 bit, is clipped, starts or ends off zero (a
 click), has silence around it, is not of the length its job allows (the drive's sounds, the
-bumps, the klaxon and the guns), or sits at the wrong level: effects peak at -6 dB, the tune
+bumps, the blow on the tug, the klaxon and the guns), or sits at the wrong level: effects peak at -6 dB, the tune
 at -12 dB, and no effect is quieter in its loudest moment than the tune is in its. (The
 drive's four sounds share one gain: the loudest of them peaks at -6 dB and none of the
 others more than 3 dB below it.)
@@ -20,7 +20,9 @@ if the step across it, and the change of step, are no larger than the largest in
 loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
 spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
 where the loop starts in it. The klaxon's cue must play the klaxon, and the klaxon must be one low buzz
-that climbs and then holds its pitch, most of it above the drive's hum: not two notes.
+that climbs and then holds its pitch, most of it above the drive's hum: not two notes. The
+blow on the tug must be dull (next to nothing above 700 Hz, so nothing in it rings), shorter
+than the lighter bump, and no thud too low to hear.
 
 `--table` prints the table of the notes file. Needs numpy (a run without it exits 77, which
 ctest reads as skipped, and so does a run on Git LFS pointers that have not been fetched).
@@ -64,6 +66,7 @@ OPEN_START = {LOOP, DOWN}
 OPEN_END = {UP, LOOP, RUN}
 LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2),
+           "hit_taken.wav": (0.2, 0.45),
            "klaxon.wav": (0.4, 0.8),   # (sounded again every second: the rest is the gap)
            "lance.wav": (0.3, 0.7),    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
            "blaster.wav": (0.15, 0.4)}  # (a craft's blasters fire again after 12 frames: 0.8 s)
@@ -82,6 +85,16 @@ DULL_HZ = 500.0
 GUNS = {"lance.wav": ((250.0, 0.20), (2000.0, 0.08)), "blaster.wav": ((250.0, 0.20), (2000.0, 0.05))}
 # A craft's gun is lighter than the tug's: shorter, and with less of its energy below this.
 DEEP_HZ = 150.0
+
+# A blow on the tug is a dull heavy impact with nothing ringing in it: no more than HIT_BRIGHT of
+# its energy lies above HIT_BRIGHT_HZ. It must still be heard, on small speakers too: at least
+# HIT_BODY of its energy lies above HIT_BODY_HZ, and as the ear weighs it (A-weighted) it is no
+# quieter than the lighter bump. It is shorter than that bump, so a shot and a ram read apart.
+HIT = "hit_taken.wav"
+HIT_BRIGHT_HZ = 700.0
+HIT_BRIGHT = 0.04
+HIT_BODY_HZ = 150.0
+HIT_BODY = 0.25
 
 # The klaxon is one buzz that whoops up and then holds, not a siren of two notes. Its pitch is low
 # (a buzz, under KLAXON_MOST_HZ), climbs by between these numbers of semitones from its start to
@@ -218,6 +231,14 @@ def faults_of(name, m):
                       f"more than {100.0 * DULL[name]:.0f}")
     if name == KLAXON:
         faults += klaxon_faults(name, m)
+    if name == HIT:
+        bright, body = 1.0 - m["below"](HIT_BRIGHT_HZ), 1.0 - m["below"](HIT_BODY_HZ)
+        if bright > HIT_BRIGHT:
+            faults.append(f"{name}: {100.0 * bright:.1f} per cent of it is above {HIT_BRIGHT_HZ:.0f} "
+                          f"Hz, more than {100.0 * HIT_BRIGHT:.0f}: it rings")
+        if body < HIT_BODY:
+            faults.append(f"{name}: {100.0 * body:.0f} per cent of it is above {HIT_BODY_HZ:.0f} Hz, "
+                          f"less than {100.0 * HIT_BODY:.0f}: a thud too low to hear")
     if name in GUNS:
         (low_hz, low), (high_hz, high) = GUNS[name]
         if m["below"](low_hz) < low:
@@ -324,6 +345,12 @@ def main(argv):
     if "seconds" in measured.get("bump.wav", {}) and "seconds" in measured.get("bump_heavy.wav", {}) \
             and measured["bump_heavy.wav"]["seconds"] <= measured["bump.wav"]["seconds"]:
         faults.append("bump_heavy.wav: is not longer than bump.wav")
+    if "seconds" in measured.get(HIT, {}) and "seconds" in measured.get("bump.wav", {}):
+        hit, bump = measured[HIT], measured["bump.wav"]
+        if hit["seconds"] >= bump["seconds"]:
+            faults.append(f"{HIT}: is not shorter than bump.wav")
+        if hit["weighed_db"] < bump["weighed_db"]:
+            faults.append(f"{HIT}: is quieter as the ear weighs it than bump.wav")
     if "below" in measured.get("lance.wav", {}) and "below" in measured.get("blaster.wav", {}):
         tug, craft = measured["lance.wav"], measured["blaster.wav"]
         if craft["seconds"] >= tug["seconds"] or craft["below"](DEEP_HZ) >= tug["below"](DEEP_HZ):

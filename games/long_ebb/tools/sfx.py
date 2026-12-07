@@ -147,14 +147,18 @@ def bump_heavy():
 
 
 def hit_taken():
-    """A blow on the tug's own hull: a thud, a rattle of plate, and noise."""
-    t = seconds(0.46)
-    thud = sweep(t, 110.0, 42.0, 2.0) * decay(t, 0.35)
-    plate = sum(a * np.sin(2.0 * np.pi * f * t) * decay(t, d)
-                for f, a, d in ((317.0, 0.5, 0.30), (523.0, 0.35, 0.22), (811.0, 0.25, 0.16),
-                                (1289.0, 0.15, 0.10)))
-    crunch = filtered(noise(len(t), 23), 1500.0, 0.8, "low") * decay(t, 0.14)
-    return 0.8 * thud + 1.0 * plate + 0.9 * crunch
+    """A blow on the tug's own hull: a dull heavy thud, a knock and a short crunch of dark noise.
+    Nothing in it rings."""
+    t = seconds(0.32)
+    thud = sweep(t, 104.0, 44.0, 2.2) * decay(t, 0.34)
+    knock = sweep(t, 320.0, 140.0, 3.0) * decay(t, 0.10)
+    cutoff = 500.0 * np.exp(-t / 0.05) + 240.0
+    crunch = filtered(filtered(noise(len(t), 23), cutoff, 0.7, "low"), cutoff, 0.7, "low") \
+        * decay(t, 0.14)
+    body = filtered(filtered(noise(len(t), 29), 330.0, 1.6, "band"), 520.0, 0.7, "low") \
+        * decay(t, 0.11)
+    return shaped(0.7 * thud + 1.2 * knock + 4.0 * crunch + 6.0 * body, 1.8) \
+        * (1.0 - np.exp(-t / 0.002))
 
 
 def hit_given():

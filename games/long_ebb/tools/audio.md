@@ -30,7 +30,7 @@ runs `check_levels.py`.
 |---|---|---|
 | `lance.wav` | the tug's gun | a thump falling from 150 to 42 Hz, a crack of bright noise (above 3000 Hz, seed 11, gone in 0.05 s) with a band of noise about 1800 Hz (seed 13), a body of three partials falling from 1200 to 140 Hz, a tail of noise that darkens from 2050 to 250 Hz (seed 17), all pressed hard against a soft limit |
 | `blaster.wav` | a craft's blasters (the hornet's) | a zap of three odd partials falling from 1700 to 380 Hz, a knock falling from 190 to 75 Hz, a tick of bright noise (above 3500 Hz, seed 71), pressed lightly against the soft limit |
-| `hit_taken.wav` | a blow on the tug | a thud falling from 110 Hz, four plate tones, low noise (seed 23) |
+| `hit_taken.wav` | a blow on the tug | a dull heavy impact of 0.32 s with nothing ringing in it: a thud falling from 104 to 44 Hz, a knock falling from 320 to 140 Hz and gone in 0.1 s, a crunch of noise (seed 23) through a low-pass that closes from 740 to 240 Hz, a body of noise about 330 Hz (seed 29), all pressed against a soft limit |
 | `bump.wav` | two hulls touching | a boom falling from 74 to 40 Hz, a knock falling from 120 Hz, six dull plate tones from 137 to 443 Hz (two of them 2.5 Hz apart, so they beat), a rumble of noise that darkens from 880 to 180 Hz (seed 73), all pressed against a soft limit |
 | `bump_heavy.wav` | two massive hulls ramming | a boom falling from 66 to 30 Hz that takes a second to die, a knock falling from 105 Hz, a second blow 0.11 s after the first, eight dull plate tones from 97 to 478 Hz (two pairs beating), a crunch of noise that darkens from 1470 to 170 Hz (seed 79), pressed harder against the limit |
 | `hit_given.wav` | a shot landing on another ship | bright noise (seed 37) and a ping at 1480 Hz |
@@ -175,7 +175,7 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 | explosion.wav | 1.600 | -6.00 | -23.9 | -26.5 | -13.9 | 0 | 0.4 | 7.1 | 1677 | 0.0000 | 0.0000 |
 | hail.wav | 0.420 | -6.00 | -18.2 | -17.9 | -12.3 | 0 | 0.1 | 13.4 | 1174 | 0.0000 | 0.0000 |
 | hit_given.wav | 0.220 | -6.00 | -24.2 | -23.5 | -18.1 | 0 | 0.0 | 8.0 | 2541 | 0.0000 | 0.0000 |
-| hit_taken.wav | 0.460 | -6.00 | -24.7 | -32.7 | -15.6 | 0 | 0.0 | 10.4 | 256 | 0.0000 | 0.0000 |
+| hit_taken.wav | 0.320 | -6.00 | -19.8 | -29.4 | -12.3 | 0 | 0.1 | 25.8 | 188 | 0.0000 | 0.0000 |
 | klaxon.wav | 0.620 | -6.00 | -17.8 | -17.8 | -16.9 | 0 | 0.2 | 30.4 | 1264 | 0.0000 | 0.0000 |
 | lance.wav | 0.500 | -6.00 | -22.4 | -24.1 | -13.5 | 0 | 0.1 | 6.5 | 1537 | 0.0000 | 0.0000 |
 | launch.wav | 0.800 | -6.00 | -20.3 | -20.5 | -15.4 | 0 | 0.9 | 5.7 | 2026 | 0.0000 | 0.0000 |
@@ -230,6 +230,12 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
   `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths and lets no more
   than a tenth of either's energy lie above 500 Hz, so that neither can be a clink.
+- The blow on the tug: `effect.cockpit.system_damaged` at full volume and `effect.cockpit.hit` at 0.6 (asked for
+  by name when a shot lands on the tug, and on top of a bump that costs something) both play `hit_taken.wav`.
+  It has no tones in it, so that neither a shot nor a ram clinks. `check_levels.py` holds its length (0.2 to
+  0.45 s, and shorter than the lighter bump), lets no more than a twenty-fifth of its energy lie above 700 Hz,
+  wants a quarter of it above 150 Hz (so that it is not a thud too low to hear), and wants it no quieter as the
+  ear weighs it than the lighter bump.
 - The klaxon: `effect.cockpit.klaxon` (`klaxon.wav`, at 0.7 with priority 5), the program's own name: the
   cockpit sounds it once a second while a fleet is near in the drive, over the drive's hum, so six tenths of
   each second are the alarm and the rest the hum alone. It is in the manner of the alarms of the synthesiser
@@ -264,14 +270,17 @@ None of this has been heard. A listener should check: that the three instruments
 buzzing, and that the glass does not click at each note's start; that the tune holds interest over 70 seconds and
 its join is not felt as a stumble; that the middle voice's off-beat figure does not turn it into a waltz; that the
 lance is big and not a thud with a hiss on it, and that its tail is not a smear (it is 0.5 s long and the gun
-fires again after 1.6 s at the soonest: `gun_delay` less 12 frames an emitter, at 15 frames a second); that the blow on the tug can be heard on small speakers (most
-of its energy is below 300 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
+fires again after 1.6 s at the soonest: `gun_delay` less 12 frames an emitter, at 15 frames a second); that the blow on the tug can be heard on small speakers (nearly
+all of it is below 700 Hz and three fifths of it below 150 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
 Of the blasters: that they are a small craft's guns, lighter than the lance and not puny, that the two cannot be
 mistaken for one another, and that 0.8 beside the lance's full volume is the right balance.
 Of the bumps: that they sound like two massive things striking and not like a drum, that the light one can be
 heard at all on small speakers (nearly all of both is below 500 Hz), and that a ram that costs something, which
 the program also answers with the blow on the tug (`effect.cockpit.hit`, `hit_taken.wav`, asked for by name),
-is not made a clink again by that sound's plate tones.
+is heavier for that sound and not muddied by it.
+Of the blow on the tug: that it is a dull heavy impact and nothing in it clinks or rings, that a shot landing
+and a ram can be told apart (the blow is half the bump's length and has no plate in it), and that it is not
+too loud at its cues' volumes: at the same peak its mean level is 5 dB over the sound it replaced.
 Of the klaxon: that it reads as a ship's electronic alarm and neither as a siren nor as a fault in the sound,
 that the whoop at its start can be heard as a climb, that ten of them a second apart over the hum are urgent
 and not tiring, and that 0.7 is the right volume.

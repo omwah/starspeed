@@ -25,7 +25,7 @@ generator = "tools/sfx.py"
 command = "python3 tools/sfx.py hit_taken"
 inputs = []
 seed = 23
-sha256 = "d824ce9ac47a59da503b3b9e0a415fb76620a90b2172926e6d1f2d862c64019e"
+sha256 = "2eaab1ae33ee7caf0d03737f2a2e02248c16750222877b67ad4e4fe0fe7e0896"
 licence = "CC0-1.0"
 
 [[file]]

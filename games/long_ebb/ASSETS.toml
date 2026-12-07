@@ -117,7 +117,7 @@ path = "audio/hit_taken.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py hit_taken"
 seed = 23
-sha256 = "d824ce9ac47a59da503b3b9e0a415fb76620a90b2172926e6d1f2d862c64019e"
+sha256 = "2eaab1ae33ee7caf0d03737f2a2e02248c16750222877b67ad4e4fe0fe7e0896"
 licence = "CC0-1.0"
 
 [[file]]
@@ -441,7 +441,7 @@ licence = "CC0-1.0"
 path = "ledger/audio.toml"
 generator = "tools/check_ledger_audio.py"
 command = "python3 tools/check_ledger_audio.py --update"
-sha256 = "c3121852e9d6ed38757839a3b10aa309267dbf69558aba2eaab22a58a9225798"
+sha256 = "f13a7fd6250df7462acccbff719875647353408ac785024ef4041fa9a35336f2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1901,7 +1901,7 @@ licence = "MIT"
 [[file]]
 path = "tools/audio.md"
 generator = "hand-written"
-sha256 = "b57d6afb7390d5f4834ccd3649a6f0bd513256b033da7c37c3a456892f4c31b8"
+sha256 = "ceef303335f2c397c49ab76dbb2bc949fa9c2ddf2166ebafe71558b23dccbef6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1997,7 +1997,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_levels.py"
 generator = "hand-written"
-sha256 = "847eda3723d609ed5f3da78e9eab96e7ce53530d6921ac23104f4ba74ac83385"
+sha256 = "0fbe15f29ada30068f37c2e6221ad84daab4d5e24207821c6a161b2718a513d2"
 licence = "MIT"
 
 [[file]]
@@ -2269,7 +2269,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sfx.py"
 generator = "hand-written"
-sha256 = "68ae20d3c0ea2d25f407a6c04b149bcf4462486e97a1750dff218f1042e9eb57"
+sha256 = "0a869e541f8b1308b69c17358bfc8bb5613f05ab2bd58edd83b7e2bffb9148be"
 licence = "MIT"
 
 [[file]]
