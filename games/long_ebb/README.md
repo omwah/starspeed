@@ -160,6 +160,16 @@ the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, th
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). `L` opens the Log (a page of the game's own, listed with its key under Mods in the Settings, Controls). The table is in
 [docs/controls.md](../../docs/controls.md#the-long-ebb).
 
+**The blaster turret.** `Space` goes from the cockpit to the turret (the whole screen, its own aim, the tug holding its
+course). Its barrels are the first four sockets of the lance's bay (`turret` of `rules/ship.json`): a working part there is a
+working barrel. `Return` fires them two at a time; a barrel holds three shots, none as a fight begins, and takes one back
+every eighth beat. A bolt does 20, with the sound of the blasters, and reaches as far as the lance does
+(`cannon_life_extra` of `rules/fight.json`); the sight's box shows within 2400 (`turret_sight_range`). The turret has the
+chosen target's red corners and edge arrow, `T` chooses the next target, the radar is at the bottom, and `G` lets a gnat go
+at the target (`turret_guided_launch`): the gnat leaves the tug and the view stays the turret's. What the tug says (a
+treaty, a refusal) is put up at the foot of the view. There is no target display there. No hull of the three fleets turns a
+small bolt aside (`armour_hull`), so the turret's bolts and the fighter's blasters wear every ship down.
+
 **Where a blow struck.** A hit that does harm shows where it struck: a flash and sparks at the place (warm for what
 your lance, missiles and craft do to a ship, cool where its shields took it, grey where its armour turned the bolt aside,
 red for what is done to the tug and its craft, pale blue where the tug's shields took it), seen from the cockpit and from

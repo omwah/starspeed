@@ -433,9 +433,9 @@ void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int e
 
 /// Where the view has the chosen target, from the eye along the world's axes: as its model is
 /// drawn, which coming out of the drive is further along the way in.
-std::array<std::int32_t, 3> combat_screen::target_from_view_wide() const {
-    auto d = sim_->wide()->view_from_eye(0, target_);
-    if (coming_in_ > 0)
+std::array<std::int32_t, 3> combat_screen::target_from_view_wide(int eye) const {
+    auto d = sim_->wide()->view_from_eye(eye, target_);
+    if (eye == 0 && coming_in_ > 0)
         d[1] += coming_in_distance(coming_in_);
     return d;
 }
@@ -443,7 +443,8 @@ std::array<std::int32_t, 3> combat_screen::target_from_view_wide() const {
 /// What the chosen target's mesh covers of the view, from the view's top left corner: placed as
 /// `draw_objects_wide_into` places it, from the world as it is (the shield's boxes in its place for
 /// a moment do not move the answer). None for one that has no mesh or is a blast.
-std::optional<present::seen_extent> combat_screen::target_extent_wide() const {
+std::optional<present::seen_extent>
+combat_screen::target_extent_wide(int eye, const space3d::view_window& scene) const {
     const auto& fight = *sim_->wide();
     const auto& body = fight.world_ref().bodies[static_cast<std::size_t>(target_)];
     if (body.state() == 0x8000)
@@ -453,17 +454,31 @@ std::optional<present::seen_extent> combat_screen::target_extent_wide() const {
     if (!catalog || object >= catalog->objects.size() || catalog->objects[object].detail.empty())
         return std::nullopt;
     auto model = present::object_of(*catalog, object);
-    const auto d = target_from_view_wide();
+    const auto d = target_from_view_wide(eye);
     model.x = d[0], model.y = d[2], model.z = -d[1];
     model.orientation = combat::orientation_of(
         drawn_facing(body, {species_number_of(assets_), assets_.traits.view_tipped}));
     auto view = scene_view_;
-    view.camera = sim_->wide()->view_camera(0);
-    view.window = scene_window();
+    view.camera = sim_->wide()->view_camera(eye);
+    view.window = scene;
     auto extent = painter_->extent_of(view, model);
     if (extent)
         extent->x -= view.window.left, extent->y -= view.window.top;
     return extent;
+}
+
+void combat_screen::draw_target_mark_wide(render::renderer& r, const render::view& window, int eye,
+                                          const space3d::view_window& scene, int focal) {
+    if (target_ < 0 || !assets_.math)
+        return;
+    const auto& mark = assets_.layout.target_mark;
+    const auto d = target_from_view_wide(eye);
+    const auto seen = flight::camera_vector(sim_->wide()->view_projection(eye), d[0], d[1], d[2]);
+    draw_target_mark(r, window,
+                     place_target_mark(seen, sim_->at(target_).radius,
+                                       target_extent_wide(eye, scene), window.max_x + 1,
+                                       window.max_y + 1, focal, assets_.layout.square_models, mark),
+                     mark.colour, mark.arrow);
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.
@@ -474,14 +489,8 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
     const auto& fight = *sim_->wide();
     // The layout's own mark, where it has one: at any range, from the view that is drawn, with an
     // arrow toward a target out of it.
-    if (const auto& mark = assets_.layout.target_mark; mark.shown) {
-        const auto d = target_from_view_wide();
-        const auto seen = flight::camera_vector(fight.view_projection(0), d[0], d[1], d[2]);
-        draw_target_mark(r, window,
-                         place_target_mark(seen, sim_->at(target_).radius, target_extent_wide(),
-                                           window.max_x + 1, window.max_y + 1, view_focal(),
-                                           assets_.layout.square_models, mark),
-                         mark.colour, mark.arrow);
+    if (assets_.layout.target_mark.shown) {
+        draw_target_mark_wide(r, window, 0, scene_window(), view_focal());
         return;
     }
     if (!assets_.bracket)

@@ -132,6 +132,13 @@ struct fight_numbers {
     /// missiles); 0, the originals': every weapon is refused.
     int fighter_launch_in_hail = 0;
 
+    /// 1: a guided missile (weapon 1) may also be launched, at the chosen target, from the view of
+    /// the ship's blaster turret; 0, the originals': only from the ship's own view.
+    int turret_guided_launch = 0;
+    /// How near what is ahead must be for the sight's box in the turret's view; 0, the originals':
+    /// `bolt_range`.
+    int turret_sight_range = 0;
+
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 
     /// Which numbers the game gave in a file, in the order of `fight_number_fields()`.

@@ -2766,8 +2766,10 @@ int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, s
     const i64 ox = (side & 2) == 0 ? lateral : 0, oz = (side & 2) == 0 ? 0 : lateral;
     s.at = s.previous = placed(p, ox, 0, oz);
     s.set_facing(p.facing);
+    // (The turret, the second body, has no way of its own: it goes as the ship does, whichever
+    // way it looks.)
     if (numbers_.shots_inherit_velocity != 0)
-        s.drift = velocity_of(p);
+        s.drift = velocity_of(index == 1 ? bodies[0] : p);
     range = std::min(range, env_.numbers.bolt_range);
     // The way from the barrel to the point `range` ahead, in the craft's axes.
     const i64 tx = -ox, ty = range, tz = -oz;

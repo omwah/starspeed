@@ -539,6 +539,8 @@ BAR_BACK, BAR_FRAME = 2, 8
 # the delay of its lance with no emitter working (gun_delay), the wait that darkens the whole of its meter.
 FULL_POWER = 24 * 4
 FULL_GUN_WAIT = 60
+# The row of the line put up in the view from the blaster turret, under the radar it has there.
+TURRET_LINE_Y = 512
 
 
 def panel_bars(upright_power=None, vent=None, craft=None):
@@ -767,7 +769,7 @@ def cockpit(which=None):
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
                      "whole_colour": GO, "left_colour": MARK_ALT},
         "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],
-                    "colour": TEXT},
+                    "colour": TEXT, "turret": [c["message"][0] + 4, TURRET_LINE_Y]},
         "meter": dict(zip("xywh", c["meter"]), full=FULL_GUN_WAIT),
         "crosses": dict(zip("xywh", c["crosses"])),
         "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
@@ -791,7 +793,7 @@ def cockpit(which=None):
         # view's edge: unlike the sight's yellow box, which says the lance reaches what is ahead. The least size is
         # outside that box; the most is a sixth of the view's height, so that a near ship is not hidden.)
         "target_mark": {"colour": STOP + 1, "least": 16, "most": 26, "stroke": 5, "padding": 5,
-                        "arrow": 16},
+                        "arrow": 16, "turret": True},
         "glare_colour": TEXT,
         "doors": [0, 0],
         "missile": {

@@ -716,9 +716,14 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         l.square_models = square->get<bool>();
     }
     if (const auto mark = at.find("target_mark"); mark != at.end()) {
-        if (!in.keys(*mark, {"colour", "least", "arrow", "most", "stroke", "padding"},
+        if (!in.keys(*mark, {"colour", "least", "arrow", "most", "stroke", "padding", "turret"},
                      "target_mark"))
             return false;
+        if (const auto turret = mark->find("turret"); turret != mark->end()) {
+            if (!turret->is_boolean())
+                return in.fail("target_mark", "'turret' must be true or false");
+            l.target_mark.turret = turret->get<bool>();
+        }
         if (!mark->contains("colour"))
             return in.fail("target_mark", "'colour' is needed");
         if (!in.colour(*mark, "colour", l.target_mark.colour, "target_mark") ||
@@ -782,7 +787,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto m = at.find("message"); m != at.end()) {
         auto& b = l.message;
-        if (!in.keys(*m, {"clear", "text", "colour"}, "message") ||
+        b.in_turret = b.in_turret || m->contains("turret");
+        if (!in.keys(*m, {"clear", "text", "colour", "turret"}, "message") ||
+            !in.pair(*m, "turret", 0, most_units, b.turret_x, b.turret_y, "message") ||
             !in.rect(*m, "clear", b.clear, "message") ||
             !in.pair(*m, "text", 0, most_units, b.text_x, b.text_y, "message") ||
             !in.colour(*m, "colour", b.colour, "message"))
@@ -1059,6 +1066,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["message"] = {{"clear", rect_json(l.message.clear)},
                       {"text", {l.message.text_x, l.message.text_y}},
                       {"colour", l.message.colour}};
+    if (l.message.in_turret)
+        out["message"]["turret"] = {l.message.turret_x, l.message.turret_y};
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)
         out["meter"]["full"] = l.meter_full;
@@ -1077,6 +1086,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         out["target_mark"] = {{"colour", l.target_mark.colour}, {"least", l.target_mark.least},
                               {"arrow", l.target_mark.arrow},   {"most", l.target_mark.most},
                               {"stroke", l.target_mark.stroke}, {"padding", l.target_mark.padding}};
+    if (l.target_mark.shown && l.target_mark.turret)
+        out["target_mark"]["turret"] = true;
     if (!(l.eye == cockpit_layout::eye_place{}))
         out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {

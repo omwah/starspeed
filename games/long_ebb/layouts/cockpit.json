@@ -148,7 +148,11 @@
    154,
    356
   ],
-  "colour": 14
+  "colour": 14,
+  "turret": [
+   154,
+   512
+  ]
  },
  "meter": {
   "x": 888,
@@ -636,7 +640,8 @@
   "most": 26,
   "stroke": 5,
   "padding": 5,
-  "arrow": 16
+  "arrow": 16,
+  "turret": true
  },
  "glare_colour": 14,
  "doors": [

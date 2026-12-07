@@ -1558,8 +1558,13 @@ public:
 
 private:
     void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
-    std::array<std::int32_t, 3> target_from_view_wide() const;
-    std::optional<present::seen_extent> target_extent_wide() const;
+    /// The layout's own mark (or arrow) on the chosen target, as the view of `eye` through
+    /// `scene` with the focal length `focal` has it, drawn in `window`.
+    void draw_target_mark_wide(render::renderer& r, const render::view& window, int eye,
+                               const space3d::view_window& scene, int focal);
+    std::array<std::int32_t, 3> target_from_view_wide(int eye) const;
+    std::optional<present::seen_extent> target_extent_wide(int eye,
+                                                           const space3d::view_window& scene) const;
     void draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left, int top, int w,
                        int h, int focal);
     /// The chosen target as the display shows it; `settled` says the fight itself may change doing

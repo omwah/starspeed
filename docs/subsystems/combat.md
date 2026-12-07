@@ -435,6 +435,11 @@ the game's clock gives every barrel one back; a shot costs one unless the barrel
 is what a new ship has. The delay between volleys is twelve ticks, as for a craft's blasters, and the key
 must be let go after the view changes.
 
+A game may add to the view (all off in the original games): the chosen target's mark and arrow (the cockpit layout's
+`target_mark.turret`), the ship's lines (`message.turret`), the guided missile launched from the turret at the chosen
+target (`turret_guided_launch` of the fight's numbers; the view stays) and its own distance for the sight's box
+(`turret_sight_range`). In the wide world a turret's bolt that takes its shooter's velocity takes the ship's.
+
 Under the `quick` control layer the turret keeps its aim, in space, while another view is used; under the
 original's it starts straight ahead each time it is looked from (see [flight](flight.md#control-layers)).
 

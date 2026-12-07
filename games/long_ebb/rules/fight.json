@@ -28,7 +28,7 @@
  "gun_alarm_ticks": 3,
  "cannon_damage": 20,
  "heavy_cannon_damage": 80,
- "cannon_life_extra": 1,
+ "cannon_life_extra": 16,
  "blaster_damage": 10,
  "bolt_speed": 1000,
  "bolt_turn_rate": 16384,
@@ -50,7 +50,7 @@
  "launch_grace_frames": 60,
  "player_struck_radius": 320,
  "heavy_hit": 80,
- "armour_hull": 201,
+ "armour_hull": 32767,
  "spark_life": 11,
  "spark_speed": 200,
  "explosion_life": 8,
@@ -81,5 +81,7 @@
  "meeting_max_frames": 900,
  "meeting_warn_frames": 150,
  "meeting_engage_frames": 45,
- "fighter_launch_in_hail": 1
+ "fighter_launch_in_hail": 1,
+ "turret_guided_launch": 1,
+ "turret_sight_range": 2400
 }

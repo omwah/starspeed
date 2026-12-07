@@ -2092,10 +2092,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
         // (The weapons are only launched from the ship, one for each press of the key: the original
         // takes its keys from the keyboard's buffer and has no wait of its own, only the cap on
-        // how many are in flight.)
+        // how many are in flight. A game's numbers may let the guided missile go from the turret
+        // too; it follows its target and the view stays the turret's.)
         if (flown == 0 && asked.kamikaze)
             launch(0);
-        if (flown == 0 && asked.guided_missile)
+        if ((flown == 0 || (flown == 1 && assets_.numbers.turret_guided_launch != 0)) &&
+            asked.guided_missile)
             launch(1);
         if (flown == 0 && asked.fighter)
             launch(2);
@@ -2784,13 +2786,35 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
                          assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
                          assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], place);
     if (flying) {
-        if (!leaving)
+        // The layout may have the chosen target marked in the turret's view too, under the sight
+        // as in the cockpit.
+        if (!leaving && turret && sim_->wide() && l.target_mark.shown && l.target_mark.turret) {
+            render::view window;
+            window.max_x = across - 1, window.max_y = view_h - 1;
+            draw_target_mark_wide(
+                r, window, 1,
+                {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal}, focal);
+        }
+        if (!leaving) {
+            const int turret_range = assets_.numbers.turret_sight_range;
             draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, sim_->viewpoint(),
-                               assets_.numbers.bolt_range);
-        // (The target's brackets are drawn from the ship's own view only.)
+                               turret && turret_range > 0 ? turret_range
+                                                          : assets_.numbers.bolt_range);
+        }
+        // (The original games' bracket is drawn from the ship's own view only.)
         if (place.show_radar)
             draw_radar(r, sim_->viewpoint(), place.radar_x, place.radar_y, false, place.radar_w,
                        place.radar_h);
+        // What the ship says is put up in the turret's view where the layout says so.
+        if (turret && !leaving && l.message.in_turret && banner_clock_ > 0 && !banner_.empty()) {
+            const auto& font =
+                assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
+            render::text_style st;
+            st.fg = l.message.colour;
+            const int width = r.text_width(font, banner_);
+            r.draw_text({}, font, st, l.message.turret_x + (l.message.clear.w - width) / 2,
+                        l.message.turret_y, banner_);
+        }
     } else {
         // The missile has hit: the view is white-out.
         r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},

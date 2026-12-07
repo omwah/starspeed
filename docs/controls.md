@@ -130,6 +130,10 @@ looks out of the window ahead, then the one to the right, the one astern and the
 Only the picture changes: the ship, its sights and guns, the radar, the compass and the thrusters keep the tug's own nose. A lamp on the console under the
 view shows which window is in use. The view from a craft that is flown, and from the blaster turret, is as it was.
 
+In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
+gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
+the guided missile have no button there, in the turret as in the cockpit.
+
 The tug's console shows the use of the thrusters on a round dial: its needle rises with the held keys (all four axes
 at their whole force is full), eases back after them; while the fighter is flown it reads the fighter's thrusters, and with any other craft it rests.
 

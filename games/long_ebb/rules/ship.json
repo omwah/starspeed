@@ -109,6 +109,11 @@
       "screens",
       "power",
       "eyes"
-    ]
+    ],
+    "turret": {
+      "bay": "lance",
+      "volley": 2,
+      "cooled": false
+    }
   }
 }

@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "bf3aaceaad6eb1ca20b6af065399d1b955ef25e603ed1d9d2e18870052748c76"
+sha256 = "6c71b33c6f93867122e270d0f1182f64a4ddd7a44e338bb3a964348a38a86aee"
 licence = "CC0-1.0"
 
 [[file]]
@@ -395,7 +395,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "e47b53d326bc2e19df465903614dade5edb166809ec38a7dd1d095974bb8eb9c"
+sha256 = "8af35bfc56afcae0fdf2b899a83e9bb1d579a085e3c3feac1a518d8c58352384"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1364,7 +1364,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "bc085885e8355b96812273af1f35afe1fdb57153e0a1d3f3b57675cd58886157"
+sha256 = "2ac48ee334abde87a4876a9002873f3c233f9f0eca3c99dde37fec0117c3b62f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1406,7 +1406,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/ship.json"
 generator = "hand-written"
-sha256 = "3c8e0a104fad305beab5e6df81b5b1054407d325c43e4ba60740dc073357b656"
+sha256 = "6c419a567dd0e7ed16430f4092c9896807d54ca22c3d868c5e71d0877c59b0b7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1881,6 +1881,12 @@ sha256 = "8f009acbf26e3e57c0e8791015a7c64e309aec186f87f3f3b96716079f2f96a6"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_turret_test.cpp"
+generator = "hand-written"
+sha256 = "48dc682efffd088a4a2a482cb2a3342abbf7d25cfc6e3612be9132b1e457a356"
+licence = "MIT"
+
+[[file]]
 path = "tools/.gitignore"
 generator = "hand-written"
 sha256 = "c7cd0fc55d4b88bc4ed87b1cdc33670d9046174ab762188a0f2ce10290bb56e0"
@@ -2027,7 +2033,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "e47b53d326bc2e19df465903614dade5edb166809ec38a7dd1d095974bb8eb9c"
+sha256 = "8af35bfc56afcae0fdf2b899a83e9bb1d579a085e3c3feac1a518d8c58352384"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2135,7 +2141,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "888c8216f26f752a522db47b4588de3ec62732f498f9700e6b07215aeea77890"
+sha256 = "fc9d9d6224c7be0d256af3e72628a9314bc0e460fca576135d8c53cddc2dd441"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2147,7 +2153,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "9797b53eb66e5481ab40a04c59513720c6652c49be4d60926f1b3af47e89e84c"
+sha256 = "b93d6f03c4fcf2ba3b071acae244c0d3164ffa1b79ccf087ed639019e825b35d"
 licence = "MIT"
 
 [[file]]

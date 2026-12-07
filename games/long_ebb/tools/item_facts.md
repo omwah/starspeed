@@ -36,7 +36,7 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 |---|---|---|---|---|---|
 | `spin_coil` | Spin coil | one half of a drive pair (with a thrust bell): the drive works as far as the pairs of working coil and bell go | no working pair, no flight: "No working coil and bell. The Marrow cannot leave." | nobody | Orrow 2, Sesh 6 |
 | `thrust_bell` | Thrust bell | the other half of a drive pair | same | nobody | Orrow 2, Sesh 6 |
-| `lance_emitter` | Lance emitter | each working emitter (up to three) makes the lance fire sooner: the wait between shots is 60 less 12 for each emitter | the lance still fires, but at its slowest (wait 60, against 24 with three) | Sesh 9 | Orrow 8 |
+| `lance_emitter` | Lance emitter | each working emitter (up to three) makes the lance fire sooner: the wait between shots is 60 less 12 for each emitter; a working part in one of the lance bay's first four sockets is also one of the turret's four barrels | the lance still fires, but at its slowest (wait 60, against 24 with three) | Sesh 9 | Orrow 8 |
 | `lance_lens` | Lance lens | each working lens adds 30 to the lance's damage, over a base of 90 | the lance still fires, for 90 only (with two lenses, 150) | Orrow 7 | Vellid 2, Orrow 6, Sesh 3 |
 | `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |
 | `aft_screen` | Aft screen | the same against hits from astern | no shield astern | Vellid 6 | Vellid 3, Sesh 5 |

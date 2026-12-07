@@ -503,6 +503,18 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 1
+    },
+    "turret_guided_launch": {
+      "description": "1: the key of the guided missile (launch weapon 1) also works in the view from the ship's blaster turret: the missile leaves the ship as it does from the cockpit and follows the chosen target, and the view stays the turret's; 0: it is launched from the ship's own view only (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "turret_sight_range": {
+      "description": "How near (units, to the edge of what is ahead) a thing must be for the sight's box in the blaster turret's view; 0: bolt_range, as for a craft that is flown (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
     }
   },
   "additionalProperties": false

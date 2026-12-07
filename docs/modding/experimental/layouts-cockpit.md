@@ -240,6 +240,9 @@ instead, in a fight of the wide world:
 - The target is the one the target's display shows and a guided missile follows. The sight's box, which says that what
   is ahead is within `hull_sight_range`, is as it was.
 - The bracket's picture is then not drawn. The craft's views have no mark, but their radar has the box in its colour.
+- With `"turret": true` (default false) the view from the ship's blaster turret has the mark and the arrow as well, from
+  the turret's own aim. A game may also have the lines the ship says put up there (`message.turret`, where a line starts
+  before it is centred; default none).
 
 ## A sky and dust
 

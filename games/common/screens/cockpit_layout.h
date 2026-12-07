@@ -248,6 +248,7 @@ struct cockpit_layout {
         int most = 26;  ///< the most of that distance (never under `least`)
         int stroke = 5; ///< how far each arm of a corner reaches back from it
         int padding = 5; ///< what is left between the ship as seen and the corners
+        bool turret = false; ///< also in the view from the ship's blaster turret
         friend constexpr bool operator==(const target_mark_style&,
                                          const target_mark_style&) = default;
     } target_mark;
@@ -317,6 +318,10 @@ struct cockpit_layout {
         cockpit_rect clear{73, 108, 174, 7};
         int text_x = 74, text_y = 109;
         std::uint8_t colour = 2;
+        /// Where a line starts, before it is centred over `clear.w`, in the view from the ship's
+        /// blaster turret; none (`in_turret` false, the original games') puts none up there.
+        bool in_turret = false;
+        int turret_x = 0, turret_y = 0;
         friend constexpr bool operator==(const message_place&, const message_place&) = default;
     } message;
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top

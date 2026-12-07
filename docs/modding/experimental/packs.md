@@ -180,7 +180,9 @@ counts and clocks, the score and salvage a fight gives, the length of the slow b
 are 0, 0, 0, 30 and 0, which leave the fixed hold; see [the species' `hailable` and `warrior`](README.md); and
 `meeting_warn_frames` and `meeting_engage_frames`, 150 and 45, read only by a game with the rule `meetings_warn_first`: how long the
 warning in the drive lasts and the frame of it a fleet that attacks engages at), and `fighter_launch_in_hail` (0 or 1, original games 0: 1 lets the
-fighter craft be launched and flown while a fleet hails the ship or a treaty holds, where the lance and the missiles are still refused). A number the file leaves out is the
+fighter craft be launched and flown while a fleet hails the ship or a treaty holds, where the lance and the missiles are still refused), and the two of the
+blaster turret, `turret_guided_launch` (0 or 1, original games 0: 1 lets a guided missile be launched at the chosen target from the turret's view) and
+`turret_sight_range` (original games 0, which is `bolt_range`: how near a thing ahead must be for the sight's box in that view). A number the file leaves out is the
 original games'; the schema lists every key with its range and the original games' value. A number counted in ticks is
 multiplied by the ticks of a frame, as the program does.
 

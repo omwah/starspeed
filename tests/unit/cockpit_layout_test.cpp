@@ -213,6 +213,8 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.field_of_view_setting = true;            // (and the field of view setting)
     moved.square_models = true;                    // (and the square pixels of the models)
     moved.target_mark.shown = true;                // (and the mark on the target)
+    moved.target_mark.turret = true;               // (in the turret's view too, with its line)
+    moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
