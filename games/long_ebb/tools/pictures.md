@@ -602,7 +602,7 @@ model's colours:
 | Scene | The ship | What is seen |
 |---|---|---|
 | `vellid_ship` | the kite, a folded-paper moth | the cabin in the body: dark ribs with folded paper between them in the body's alternating bands, pale veins along it, a planked deck with a runner; at the end a bulkhead with a round port ribbed like a lantern, the dust and stars through it and its cold light behind the keeper; the archive's red seal (the one on the sail) each side of the port; a courier's load in pigeonholes down both sides (scrolls end on, some sealed, books, slips), chart tubes and books on top; paper lanterns on cords, strings of sealed slips along the veins, an instrument of brass rings, a tub of rolled charts; the reading desk in front |
-| `orrow_ship` | the hammer, forged and eight-sided | the citadel on the head: upright sides of riveted plate that lean in to a flat crown, iron frames with gussets, a plated deck; at the end the bulkhead with the citadel's slit under its hood, barred, the dust through it and its cold light; at the left the fire, an iron face with slit eyes and a grated mouth, and its stack up through the crown, sparks, a tub of slag; at the right dials, a rack of tools, pigs of iron; caged embers on the frames, pipes along the crown with a horn to speak into and a valve wheel, a hatch with its wheel, chains with hooks; the anvil in front |
+| `orrow_ship` | the hammer, forged and eight-sided | the citadel on the head: upright sides of riveted plate that lean in to a flat crown, iron frames with gussets, a plated deck; at the end the bulkhead with the citadel's slit under its hood, barred, the dust through it and its cold light; at the left the fire, an iron face with a grated mouth (no eyes are cut in it), and its stack up through the crown, sparks, a tub of slag; at the right dials, a rack of tools, pigs of iron; caged embers on the frames, pipes along the crown with a horn to speak into and a valve wheel, a hatch with its wheel, chains with hooks; the anvil in front |
 | `sesh_ship` | the skiff, a canoe under two sails | the open well of the canoe, looking aft: lapped strakes on ribs of comet-bone, the gold strake at the gunwale, bottom boards with a rug; the two masts stepped either side and the foot of each battened sail, raked back and leaning out in a V, with the dust and stars between and above; the lump of comet ice lashed down aft under its strap of kelp; a float on arched struts with a web of sailcloth each side, over the gunwales; a line of pennants from mast to mast with two nets of ice, crates of toll, cushions, a lantern on a crook, coiled wake lines, kelp over the gunwales and from the booms; the gaming drum in front. No cabin and no wall: the riders' air is held by the field, a faint dome over their place from gunwale to gunwale across the keel and no further (the masts, the ice and the stern lie outside it), seen from inside as a thin sheen and its ribs of light, a hoop where it comes down across the keel behind the rider, a hoop by the rider and a ridge along the top, which run in the cool cycled colours |
 
 Remade with `rooms.py -- vellid_ship,orrow_ship,sesh_ship tools/build` and `pictures.py tools/build . vellid_ship
@@ -610,6 +610,12 @@ orrow_ship sesh_ship`, then `pictures_ledger.py`. `rooms.py` gives each scene th
 name's bytes, and each builder draws its random numbers from a seed of its own. `preview_pictures.py` writes
 `contact_ships.png`: each people aboard its ship beside the same people in its hall. The test `long_ebb_talk`
 holds each ship's terrain to its hall's size, place and turned colours.
+
+Two renders of one scene are not the same to the pixel (some two thousand of a ship's pixels fall on the other
+side of the dither), so a small change to a ship is laid into the picture that is kept and the rest of that
+picture is left as it was. The hammer's fire had two slit eyes of fire over its mouth; they were taken out of
+`citadel_fire`, and `scenes/orrow_ship.png` is the picture as it was with the new render laid in over the two eyes
+and the left eye's glint on the strut beside it (x 271 to 541, y 257 to 352; 3638 pixels differ).
 
 ## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)
 

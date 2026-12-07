@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "e7b8b896effdd5aa709df404450fa3e67dd7e4500831a317bf0c611357b4ba9b"
+sha256 = "75d7c33e1e456d8642a094d33ecdf0fa0d39b2b8299360d6b0a7cba073f07e2b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1559,7 +1559,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- orrow_ship tools/build && python3 tools/pictures.py tools/build . orrow_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/orrow.py"]
 seed = 1100
-sha256 = "020c1507438cd0af343171bf2b152d19eb3b319da79fd0f86f96b8a2812a7ead"
+sha256 = "8a7018ec18f761ebc9bf5f6e0a0780c56524345add645f6f14707697a5ff104f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1943,7 +1943,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cabins.py"
 generator = "hand-written"
-sha256 = "185a9b6cb13598dbf2c496503782d9afea5d0af248d3b420cd8c64e678c89245"
+sha256 = "f02a4e2db30c8c4b0014f77823dfa93fdcfa6fbad37f591afac82b3b96ec9d7a"
 licence = "MIT"
 
 [[file]]
@@ -2178,7 +2178,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "8967e89caeb6b27fc04545607a53f9c37a98e53a33235fd4c72c795062b415ee"
+sha256 = "fccd68d7432eea0c66578d0a49f2402f769a3f61bb2e2de199f11111af0c722a"
 licence = "CC0-1.0"
 
 [[file]]

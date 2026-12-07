@@ -690,7 +690,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- orrow_ship tools/build && python3 tools/pictures.py tools/build . orrow_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/orrow.py"]
 seed = 1100
-sha256 = "020c1507438cd0af343171bf2b152d19eb3b319da79fd0f86f96b8a2812a7ead"
+sha256 = "8a7018ec18f761ebc9bf5f6e0a0780c56524345add645f6f14707697a5ff104f"
 licence = "CC0-1.0"
 
 [[file]]

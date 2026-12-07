@@ -16,7 +16,7 @@ What each shows is what its ship's model shows (ships.py, models.md), from insid
 - the kite: a folded-paper moth's body in bands, dark ribs and pale veins, lanterns on cords, a
   courier's pigeonholes of scrolls and sealed slips, the dust through a round port;
 - the hammer: forged, riveted plate in eight sides, the citadel's lit slit under its hood, a
-  grated fire with slit eyes and a stack, chains, pipes, pigs of iron;
+  grated fire and its stack, chains, pipes, pigs of iron;
 - the skiff: an open canoe looking aft, its gold strake, the two battened sails raked back in a
   V, the lump of comet ice lashed down aft under its strap of kelp, a float on arched struts each
   side, nets of ice, crates of toll; no cabin and no wall, but the field that holds the riders'
@@ -400,8 +400,8 @@ def citadel_slit(M, rnd):
 
 
 def citadel_fire(M, rnd):
-    """The fire, against the side at the viewer's left: an iron face with slit eyes and a grated
-    mouth, as the Orrow build them, and its stack up through the crown."""
+    """The fire, against the side at the viewer's left: an iron face with a grated mouth, as
+    the Orrow build them (no eyes are cut in it), and its stack up through the crown."""
     fx, fy = -2.75, -0.9
     stove = B.box((fx, fy, 1.05), (1.3, 1.5, 2.1), M["iron"], 0.06)
     B.cut(stove, (fx + 0.1, fy - 0.6, 0.75), (0.8, 0.8, 0.8))
@@ -411,9 +411,6 @@ def citadel_fire(M, rnd):
         B.cyl((fx - 0.22 + i * 0.16, fy - 0.77, 0.75), 0.03, 0.86, M["iron_dark"], verts=8)
     for z in (0.3, 1.2):
         B.box((fx + 0.1, fy - 0.77, z), (1.0, 0.07, 0.1), M["iron_worn"], 0.01)
-    for sx in (-0.2, 0.42):  # the eyes
-        o = B.box((fx + sx, fy - 0.755, 1.62), (0.36, 0.03, 0.07), M["fire"], rot=(0, R(8 if sx < 0 else -8), 0))
-        B.shimmer(o, "warm", 0, 2.5, 0.6)
     riv = Clay()
     for z in (0.12, 1.95):
         studs(riv, (fx - 0.55, fy - 0.76, z), (fx + 0.55, fy - 0.76, z), 0.2, 0.04)
