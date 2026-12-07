@@ -543,11 +543,11 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                           ? r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "values", "words"},
-                                     {"shape", "values_view", "tables", "unwanted"})
+                                     {"shape", "values_view", "tables", "unwanted", "take_back"})
                           : r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "words"},
-                                     {"shape", "values_view", "tables", "unwanted"});
+                                     {"shape", "values_view", "tables", "unwanted", "take_back"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     auto& l = out.layout;
@@ -561,6 +561,13 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                 if (l.tables[k] == l.tables[i])
                     r.refuse("tables[" + std::to_string(i) + "]",
                              "names the family of the table before it");
+    }
+    if (in.contains("take_back")) {
+        const auto& flag = in.at("take_back");
+        if (!flag.is_boolean())
+            r.refuse("take_back", "must be true or false");
+        else
+            l.table_takes_back = flag.get<bool>();
     }
     if (in.contains("unwanted")) {
         const auto& u = in.at("unwanted");

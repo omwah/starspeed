@@ -21,6 +21,7 @@
   ],
   "text": 9
  },
+ "take_back": true,
  "pictures": {
   "sheet": "trade_sheet",
   "backdrop": "trade_back"

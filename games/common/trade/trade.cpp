@@ -154,6 +154,14 @@ status session::request(int item) {
     return status::ok;
 }
 
+bool session::take_back(category c, bool requested, std::size_t at) {
+    auto& list = requested ? table(c).requested : table(c).offered;
+    if (at >= list.size())
+        return false;
+    list.erase(list.begin() + static_cast<std::ptrdiff_t>(at));
+    return true;
+}
+
 int session::offered_value(category c) const {
     int total = 0;
     for (const side* t : {&table(c), &table(other(c))}) {

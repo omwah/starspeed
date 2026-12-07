@@ -428,7 +428,7 @@ licence = "CC0-1.0"
 path = "layouts/trade.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "5e0aff729c78f9dd20a147bdd5d3abbd78511c25bed881a7598fc2be228eb611"
+sha256 = "3bc971c5127b8c3345da765aa5ddcf49fdec5009db96041e8765861c38f59e7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1751,7 +1751,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "2b3a483c0e0c22269245fb5f271c7e74cf524af21479d80249ce7bfab4d1620e"
+sha256 = "543e53c76576aaf7c13720bb8dfe2f5a729de62ca4cbe0db5b45f9e53a32d5cf"
 licence = "MIT"
 
 [[file]]
@@ -2129,7 +2129,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "f1913298f3704a758ac7ad996227cc237522018ae901b79f655bb47d4fea1b8d"
+sha256 = "be0fc5b9514a09f2e9c083d998b78a7f45aae67d36eb41492f848f4625ca3a2b"
 licence = "MIT"
 
 [[file]]

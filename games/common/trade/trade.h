@@ -152,6 +152,9 @@ public:
 
     status offer(int item);
     status request(int item);
+    /// Takes one entry back off the table of `c`: the one at `at` of what is requested
+    /// (`requested`) or of what is offered; false if there is none there.
+    bool take_back(category c, bool requested, std::size_t at);
 
     const std::vector<int>& offered(category c) const { return table(c).offered; }
     const std::vector<int>& requested(category c) const { return table(c).requested; }

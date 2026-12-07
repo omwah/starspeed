@@ -27,6 +27,7 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`) |
 | `values_view` | optional, default `true`: `false` for a page without the values view (below) |
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
+| `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
@@ -63,6 +64,18 @@ to the entries of `unwanted.ramp`, its words to the colour `unwanted.text`) and 
 the table. `words.unwanted_count` is the format of such a row's words (the count; without it, the list's own format)
 and `words.not_bought` is said in the caption's place when one is chosen. A species with no goods for the second
 table has no button to the resources page, greyed or not.
+
+## Taking an entry back
+
+Without `take_back` only the clear button takes things off the table. With `"take_back": true` a click on an entry's
+picture on either side of the table takes that one unit back: one of the player's off the offer, or one of the
+species' off what is asked, and the value bar follows. A click is on an entry when it is on its picture, from its
+place and of the picture's size. The pointer resting on an entry draws a box round it (`colours.mark`, blinking) and
+names it in the caption.
+
+With the keys or a pad, left and right then pass over four columns: the player's list, what is offered, what is
+asked and the species' list, passing over what is empty. On the table up and down walk the side's entries and select
+takes the marked one back; when a side is emptied the keys are at that side's list again.
 
 ## Blinking
 
@@ -103,7 +116,7 @@ and the way out.
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `unwanted` (and its words), `words.refusals`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `unwanted` (and its words), `words.refusals`,
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 

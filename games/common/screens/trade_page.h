@@ -133,6 +133,7 @@ public:
         int selected_button = -1;                  ///< the button marked (the keys move it)
         std::string caption;                       ///< what is said under the value bar
         bool box_alternate = false;                ///< the mark on the resting row is in its other colour (it blinks)
+        int marked_offer = -1, marked_request = -1; ///< the entry of the table marked, if any
     };
 
     explicit trade_page(assets a);
@@ -148,6 +149,9 @@ public:
     /// held and can be put on the table; with the layout's `unwanted`, everything held, what the
     /// species buys first.
     std::vector<int> player_items(const trade::session& s, bool resources) const;
+    /// The place of the table, on the side asked for (`requested`), whose entry's picture the
+    /// point is on, of the table of the components or of the resources; -1 for none.
+    int table_hit(const trade::session& s, bool resources, bool requested, int x, int y) const;
 
 private:
     assets assets_;
@@ -163,6 +167,8 @@ private:
     void draw_resources(render::renderer& r, const state& s) const;
     void draw_values(render::renderer& r, const state& s) const;
     void draw_table(render::renderer& r, const state& s) const;
+    /// The box round the marked entry of the table of `c`.
+    void draw_table_mark(render::renderer& r, const state& s, trade::category c) const;
     void draw_mark(render::renderer& r, const cut& at, bool alternate) const;
     void draw_caption(render::renderer& r, const std::string& caption) const;
     /// A button's picture and its words (in their shadow, then over it).
@@ -246,6 +252,17 @@ private:
     /// The keys' cursor one entry up or down a list of `count`; the list scrolls to keep it among the rows shown.
     void walk_list(int by, int count);
     void follow_cursor();
+    /// The entry of the table that is marked, by the pointer or the keys (only a page whose table
+    /// gives entries back): the side (0 none, 1 what is offered, 2 what is requested) and the
+    /// place on it.
+    int table_side_ = 0, table_at_ = 0;
+    /// The entries of the table's side on the page that is up.
+    const std::vector<int>& table_side(int side) const;
+    /// Takes the entry at `at` of a side back off the table.
+    void take_back(ui::screen_context& ctx, int side, int at);
+    /// The keys one column left or right among the player's list, the offer, the request and the
+    /// species' list, passing over what is empty.
+    void walk_columns(int by, bool left_filled, bool right_filled);
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int other_cursor_ = 0;      ///< the cursor of the list the keys are not on

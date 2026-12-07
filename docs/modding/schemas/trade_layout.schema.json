@@ -19,6 +19,7 @@
         "text": {"description": "The colour of a greyed row's words.", "$ref": "#/$defs/colour"}
       }
     },
+    "take_back": {"description": "Whether an entry of the table can be taken back off it, by a click on its picture or by the keys walked onto it (default false, as in the original games).", "type": "boolean"},
     "space": {
       "description": "The page's size in units: [across, down].",
       "type": "array", "minItems": 2, "maxItems": 2,

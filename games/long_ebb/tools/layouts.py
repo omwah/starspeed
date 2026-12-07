@@ -105,6 +105,8 @@ def trade():
         # (Everything aboard that is loose is listed; what these people do not buy is greyed: its
         # picture in the dark half of the grey ramp, its words dim.)
         "unwanted": {"ramp": [3, 4, 5, 6, 7, 8, 9], "text": DIM},
+        # (A click on an entry of the table, or the keys walked onto it, takes it back off.)
+        "take_back": True,
         "pictures": {"sheet": "trade_sheet", "backdrop": "trade_back"},
         "fonts": {"labels": {"name": "body", "index": 1}, "buttons": {"name": "body", "index": 1}},
         "colours": {"background": BLACK, "text": TEXT, "scroll_bar": SIGNAL, "shadow": BLACK,

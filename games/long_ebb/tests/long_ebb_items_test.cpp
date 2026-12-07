@@ -444,4 +444,5 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
     EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
     const auto words = json_of("layouts/trade.json").at("words");
     EXPECT_EQ(words.at("not_bought"), "They do not buy that.");
+    EXPECT_TRUE(json_of("layouts/trade.json").at("take_back").get<bool>());
 }

@@ -108,6 +108,10 @@ struct trade_page_layout {
         int text = 0;
     };
     std::optional<unwanted_look> unwanted;
+    /// Whether an entry of the table can be taken back: a click on its picture, or the keys walked
+    /// onto it, takes that one unit off its side. Without it (the original games) only the clear
+    /// button takes things off.
+    bool table_takes_back = false;
 
     // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet

@@ -386,6 +386,8 @@ json record_json(const trade_page::assets& a) {
         out["words"]["unwanted_count"] = a.unwanted_count_format;
         out["words"]["not_bought"] = a.not_bought;
     }
+    if (l.table_takes_back)
+        out["take_back"] = true;
     if (!l.values_view) {
         out["values_view"] = false;
         out.erase("values");
@@ -614,6 +616,7 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
     a.layout.pieces.blinked_button = render::rect{0, 40, 34, 18};
     a.layout.unwanted = trade_page_layout::unwanted_look{{200, 201}, 9};
     a.unwanted_count_format = "%d", a.not_bought = "NO";
+    a.layout.table_takes_back = true;
     expect_schema_names(schema, schema, record_json(a), "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
     const auto good = record_json(a);
@@ -1813,4 +1816,113 @@ TEST(trade_layout, a_greyed_row_is_drawn_in_the_grey_entries_with_its_own_words)
     EXPECT_EQ(at(dark.x0 + 2, dark.y0 + 2), 200) << "the dark picture takes the first grey";
     EXPECT_EQ(at(light.x0 + 2, light.y0 + 2), 202) << "the light one the last";
     EXPECT_EQ(at(dark.x0 + l.list_text.x, dark.y0 + l.list_text.y), 9);
+}
+
+// ---- Taking an entry back off the table --------------------------------------------------------
+
+namespace {
+
+trade_page_layout taking_layout() {
+    auto l = test_layout();
+    l.table_takes_back = true;
+    return l;
+}
+
+/// The middle of the item's picture (16 by 16 on the test's sheet) at a place of the table.
+std::pair<int, int> on_table(const games::screens::trade_page_place& p) {
+    return {p.x + 8, p.y + 8};
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_let_the_table_give_entries_back) {
+    const auto with = record_json(test_assets(taking_layout()));
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->layout.table_takes_back);
+    EXPECT_EQ(record_json(*read), with);
+    const auto plain =
+        games::screens::read_trade_page_record(record_json(test_assets(test_layout())).dump(), "t");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->layout.table_takes_back);
+    auto bad = with;
+    bad["take_back"] = 1;
+    EXPECT_FALSE(games::screens::read_trade_page_record(bad.dump(), "t"));
+}
+
+TEST(trade_layout, a_click_on_an_entry_of_the_table_takes_one_unit_back) {
+    const auto l = taking_layout();
+    trade_run run(l, everything());
+    const auto c = games::trade::category::components;
+    run.click(middle(l.left_slots[0]));
+    run.click(middle(l.left_slots[0]));
+    run.click(middle(l.left_slots[1]));
+    run.click(middle(l.right_slots[2]));
+    run.click(middle(l.right_slots[3]));
+    ASSERT_EQ(run.trade().offered(c), (std::vector<int>{0, 0, 1}));
+    ASSERT_EQ(run.trade().requested(c), (std::vector<int>{2, 3}));
+    run.click(on_table(l.offer_slots[1]));
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1})) << "one unit of the two";
+    EXPECT_EQ(run.trade().offered_value(c), 2);
+    EXPECT_EQ(run.trade().available(0), 19) << "and it is held again";
+    run.click(on_table(l.offer_slots[2]));
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1})) << "an empty place has nothing";
+    run.click(on_table(l.request_slots[0]));
+    EXPECT_EQ(run.trade().requested(c), (std::vector<int>{3})) << "the species' side too";
+    EXPECT_EQ(run.trade().requested_value(c), 1);
+    // The resources page's table.
+    run.click(middle(l.buttons[2].area));
+    const auto r = games::trade::category::resources;
+    const auto first_row = l.page_buttons();
+    run.click(middle(l.resources.hits[first_row].area));
+    run.click(
+        middle(l.resources.hits[first_row + static_cast<std::size_t>(l.resources.rows)].area));
+    ASSERT_EQ(run.trade().offered(r).size(), 1u);
+    ASSERT_EQ(run.trade().requested(r).size(), 1u);
+    run.click(on_table(l.resources.offer_slots[0]));
+    EXPECT_TRUE(run.trade().offered(r).empty());
+    run.click(on_table(l.resources.request_slots[0]));
+    EXPECT_TRUE(run.trade().requested(r).empty());
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1})) << "the other table is left alone";
+}
+
+TEST(trade_layout, without_the_key_a_click_on_the_table_takes_nothing_back) {
+    const auto l = test_layout();
+    trade_run run(l, everything());
+    const auto c = games::trade::category::components;
+    run.click(middle(l.left_slots[0]));
+    run.click(middle(l.right_slots[2]));
+    run.click(on_table(l.offer_slots[0]));
+    run.click(on_table(l.request_slots[0]));
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0}));
+    EXPECT_EQ(run.trade().requested(c), (std::vector<int>{2}));
+}
+
+TEST(trade_layout, the_keys_walk_from_a_list_onto_the_table_and_take_entries_back) {
+    const auto l = taking_layout();
+    trade_run run(l, everything());
+    const auto c = games::trade::category::components;
+    run.key("key:return"); // the first item
+    run.key("key:down");
+    run.key("key:return"); // and the second
+    ASSERT_EQ(run.trade().offered(c), (std::vector<int>{0, 1}));
+    run.key("key:right"); // onto the offer
+    run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0})) << "the second entry came off";
+    run.key("key:return");
+    EXPECT_TRUE(run.trade().offered(c).empty());
+    // With the offer empty the keys are at the player's list again, where they were.
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{1}));
+    run.key("key:right"); // the offer
+    run.key("key:right"); // nothing asked: on to the species' list
+    run.key("key:return");
+    ASSERT_EQ(run.trade().requested(c), (std::vector<int>{0}));
+    run.key("key:left"); // the request
+    run.key("key:return");
+    EXPECT_TRUE(run.trade().requested(c).empty());
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{1}));
+    run.key("key:return"); // back at the species' list
+    EXPECT_EQ(run.trade().requested(c), (std::vector<int>{0}));
 }
