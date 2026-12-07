@@ -1358,7 +1358,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "prices.json"
 generator = "hand-written"
-sha256 = "97d3d4934d914513c7b5dcb9894f8c5f1ce77e4198ef935635f44733cafcc88f"
+sha256 = "dfb112e54b514aee602ac9faef935e72d7fb8c216e9e82053c5c71872be6037b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1751,7 +1751,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "282048addc1be2f64c1d192266d01533c5baea2c6226ae0e6c7028bee96c53a1"
+sha256 = "745d8acbe9f44f9c6eb95d01f0cc8e58a55fc13fd7715223900c126a00ab8b11"
 licence = "MIT"
 
 [[file]]
@@ -1805,7 +1805,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "8e5d3cacb4845a985bdc9dd43df9fecb5b6b84cff15e956acaf054042aa7181f"
+sha256 = "789b90a8c8716500556cd0a056293971b29b691c273ecb43b9dd46a4605504eb"
 licence = "MIT"
 
 [[file]]
@@ -2117,7 +2117,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "2864ebaa42b1c9f55d3666468dc88a6f4311c239a9f90430ae0576e522ac85d7"
+sha256 = "db1afdddbc0c2e0a0b20f48bccab8a5a1f85c3d6e09e0c23735fa3842b59b6eb"
 licence = "CC0-1.0"
 
 [[file]]

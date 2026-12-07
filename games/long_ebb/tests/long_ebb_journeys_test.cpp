@@ -462,7 +462,7 @@ TEST(long_ebb_journeys, the_sesh_tent_opens_the_trade_page_and_a_player_buys_and
     EXPECT_TRUE(game.deal(4, "", {"berth_chit"}, {"gnat"})) << "a sale to the Sesh";
     EXPECT_EQ(game.held("berth_chit"), chits - 1);
     EXPECT_EQ(game.held("gnat"), gnats + 1);
-    EXPECT_TRUE(game.deal(4, "", {"hornet"}, {"gnat", "gnat"})) << "a purchase from the Sesh";
+    EXPECT_TRUE(game.deal(4, "", {"fore_screen"}, {"gnat", "gnat"})) << "a purchase from the Sesh";
     EXPECT_EQ(game.held("gnat"), gnats + 3);
 }
 

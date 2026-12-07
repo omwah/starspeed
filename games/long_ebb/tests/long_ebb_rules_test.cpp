@@ -209,15 +209,15 @@ TEST(long_ebb_rules, its_prices_are_the_games_table) {
     EXPECT_EQ(orrow.buys[at("lance_emitter")], 8);
     EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
     EXPECT_EQ(sesh.sells[at("fuel")], 2);
-    // Selling everything the Vellid buy raises 85, thirty of it the six berth chits, and the chart
-    // costs fourteen: no way is free.
+    // Selling everything the Vellid buy raises 115, thirty of it the six berth chits and
+    // thirty-two the hornet, and the chart costs fourteen: no way is free.
     int total = 0;
     const std::map<std::string, int> have{{"lance_lens", 2}, {"fore_screen", 2},  {"aft_screen", 2},
                                           {"cell_stack", 3}, {"star_compass", 2}, {"range_eye", 2},
                                           {"hornet", 1},     {"berth_chit", 6}};
     for (const auto& [item, count] : have)
         total += count * vellid.buys[at(item.c_str())];
-    EXPECT_EQ(total, 4 + 6 + 6 + 9 + 16 + 12 + 2 + 30);
+    EXPECT_EQ(total, 4 + 6 + 6 + 9 + 16 + 12 + 32 + 30);
     // Nothing is sold that the page has no picture for, and no row is longer than the list.
     for (const auto* row : {&vellid, &orrow, &sesh}) {
         EXPECT_EQ(row->sells.size(), 21u);

@@ -145,6 +145,38 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
     EXPECT_EQ(game.held("tide_chart"), 1);
 }
 
+TEST(long_ebb_items, the_hornet_sells_for_more_than_a_keel_weld_and_buys_a_deals_worth) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_hornet_price");
+    ASSERT_TRUE(game.begin());
+    const auto& data = game.run.host->data();
+    const auto at = static_cast<std::size_t>(game.item("hornet"));
+    const auto weld = static_cast<std::size_t>(game.item("keel_weld"));
+    // A whole ship: more than either people asks for a keel weld, and within the signed byte a
+    // price is added up as.
+    const int dearest_weld =
+        std::max(data.prices.at("orrow").sells[weld], data.prices.at("sesh").sells[weld]);
+    EXPECT_EQ(data.prices.at("vellid").buys[at], 32);
+    EXPECT_EQ(data.prices.at("orrow").buys[at], 36);
+    EXPECT_EQ(data.prices.at("sesh").buys[at], 34);
+    for (const char* people : {"vellid", "orrow", "sesh"}) {
+        EXPECT_GT(data.prices.at(people).buys[at], dearest_weld) << people;
+        EXPECT_LE(data.prices.at(people).buys[at], 127) << people;
+    }
+    // Sold to each of the three for as much as the six places of the table hold.
+    set_held(game, "hornet", 3);
+    EXPECT_FALSE(game.deal(2, "", {"hornet"}, {"fore_screen"})) << "too much for one screen";
+    EXPECT_TRUE(game.deal(
+        2, "", {"hornet"},
+        {"fore_screen", "fore_screen", "fore_screen", "aft_screen", "aft_screen", "hail_buoy"}));
+    EXPECT_TRUE(game.deal(3, "", {"hornet"},
+                          {"lance_lens", "lance_lens", "lance_lens", "lance_lens", "lance_lens"}));
+    EXPECT_TRUE(
+        game.deal(4, "", {"hornet"},
+                  {"lance_emitter", "lance_emitter", "lance_emitter", "gnat", "gnat", "gnat"}));
+    EXPECT_EQ(game.held("hornet"), 0);
+}
+
 TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_launch");

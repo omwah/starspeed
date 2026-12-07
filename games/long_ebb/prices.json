@@ -16,7 +16,7 @@
     "cell_stack": 3,
     "star_compass": 8,
     "range_eye": 6,
-    "hornet": 2,
+    "hornet": 32,
     "berth_chit": 5,
     "ballast_ice": 2
    }
@@ -38,7 +38,7 @@
     "cell_stack": 2,
     "range_eye": 1,
     "gnat": 3,
-    "hornet": 4,
+    "hornet": 36,
     "maul": 4,
     "plating": 2,
     "ballast_ice": 3
@@ -61,7 +61,7 @@
     "cell_stack": 3,
     "star_compass": 2,
     "range_eye": 2,
-    "hornet": 4,
+    "hornet": 34,
     "scoop_pod": 1,
     "plating": 1,
     "berth_chit": 2,
