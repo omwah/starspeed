@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a4a3a6df77409366371288605c078920f4da256149f2046ec3b9a55d682d7297"
+sha256 = "9509f13f871091be7da0a17157f9f0994bf9304ce584afe76d31277183500c1d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -207,7 +207,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/starting_goods.json"
 generator = "hand-written"
-sha256 = "d2a5978c1a0d02f784929eef63fac871153899db0da88252a967c38de3d33dd9"
+sha256 = "cfc07ba9500024711b47145ef3ad709fbc756d6ebf75c789a4850d9e70de01ac"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1751,7 +1751,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "68a3f4d36146797b31c710e7b555457826a4e8e0353414c99775e587a827bd32"
+sha256 = "078eeaa20658ca92656dd4853a75a4879861ace0bbb2c7d678b1acc2500a3c9f"
 licence = "MIT"
 
 [[file]]
@@ -1805,7 +1805,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "789b90a8c8716500556cd0a056293971b29b691c273ecb43b9dd46a4605504eb"
+sha256 = "6594ab6f1d7c45e3f459851dcf80615a5becba1052be03a24719a28522dfaa7c"
 licence = "MIT"
 
 [[file]]
@@ -1817,7 +1817,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "e75dc9384a1d44e6ac747e5c11e2fe692e8db98aea73750aecde6ea139d22b71"
+sha256 = "541f60ca9e5cea3c4223f175cd526cd6712450a0337b0b51d776361fb106dbec"
 licence = "MIT"
 
 [[file]]
@@ -1847,7 +1847,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_talk_test.cpp"
 generator = "hand-written"
-sha256 = "6e9f8d57dce6f056b63e2023e30106cf6f05ff1810cd04da711b620f94756b7f"
+sha256 = "8db3cc9e5f40566a0965ec87641e31f13961fab61a39da30a4395e57baebc1f6"
 licence = "MIT"
 
 [[file]]
@@ -2117,7 +2117,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "db1afdddbc0c2e0a0b20f48bccab8a5a1f85c3d6e09e0c23735fa3842b59b6eb"
+sha256 = "dae273c938ba9ebd2c8f669b4716557dda3a0f932a7512f2e3b03ea47839f05b"
 licence = "CC0-1.0"
 
 [[file]]

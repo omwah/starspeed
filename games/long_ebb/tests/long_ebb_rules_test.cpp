@@ -169,7 +169,7 @@ TEST(long_ebb_rules,
     (void)cargo;
     const std::map<std::string, long long> holds{
         {"gnat", 4},      {"hornet", 1},     {"maul", 1},       {"hail_buoy", 3},
-        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 1},  {"tide_chart", 0},
+        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 2},  {"tide_chart", 0},
         {"keel_weld", 0}, {"wake_line", 0},  {"ballast_ice", 0}};
     for (const auto& [item, count] : holds)
         EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
@@ -513,13 +513,13 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     ASSERT_LT(chit_row, 6);
     ASSERT_LT(chart_row, 6);
     ASSERT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(6));
-    ASSERT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(1));
+    ASSERT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(2));
     // A chit (five) for a pod (three): within the three the game gives away.
     click(*game.walk, middle_of(layout.at("page").at("left_rows")[chit_row]));
     click(*game.walk, middle_of(layout.at("page").at("right_rows")[chart_row]));
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
     EXPECT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(5));
-    EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(2));
+    EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(3));
 }
 
 TEST(long_ebb_rules, a_refused_deal_at_the_sesh_says_why_and_spends_nothing) {

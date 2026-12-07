@@ -65,12 +65,12 @@ int probes_flying(const games::screens::combat_screen& screen) {
 
 } // namespace
 
-TEST(long_ebb_items, a_new_game_starts_with_one_scoop_pod_in_the_hold_and_in_the_ships_spares) {
+TEST(long_ebb_items, a_new_game_starts_with_two_scoop_pods_in_the_hold_and_in_the_ships_spares) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_start_pod");
     ASSERT_TRUE(game.begin());
-    EXPECT_EQ(game.held("scoop_pod"), 1);
-    EXPECT_EQ(spares_of(game, "scoop_pod"), 1);
+    EXPECT_EQ(game.held("scoop_pod"), 2);
+    EXPECT_EQ(spares_of(game, "scoop_pod"), 2);
     auto& world = game.run.game->world();
     world.get<games::location>(game.player()).system = game.system(6);
     world.get<games::star_system_info>(game.system(6)).trailer[1] = 1;
@@ -87,13 +87,17 @@ TEST(long_ebb_items, a_new_game_starts_with_one_scoop_pod_in_the_hold_and_in_the
         ASSERT_TRUE(press(*game.walk, "key:return"));
     };
     mine();
-    EXPECT_EQ(page->message(), "One ballast ice aboard.") << "mined once without buying";
+    EXPECT_EQ(page->message(), "One ballast ice aboard.") << "mined without buying";
     EXPECT_EQ(game.held("ballast_ice"), 1);
+    EXPECT_EQ(game.held("scoop_pod"), 1);
+    EXPECT_EQ(spares_of(game, "scoop_pod"), 1);
+    mine();
+    EXPECT_EQ(game.held("ballast_ice"), 2) << "and again with the second pod";
     EXPECT_EQ(game.held("scoop_pod"), 0);
     EXPECT_EQ(spares_of(game, "scoop_pod"), 0);
     mine();
     EXPECT_EQ(page->message(), "No scoop pod to mine with.");
-    EXPECT_EQ(game.held("ballast_ice"), 1);
+    EXPECT_EQ(game.held("ballast_ice"), 2);
 }
 
 TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_again) {
@@ -105,7 +109,8 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
     world.get<games::location>(game.player()).system = game.system(6);
     world.get<games::star_system_info>(game.system(6)).trailer[1] = 1;
     world.get<games::star_system_info>(game.system(6)).trailer[2] = 1; // (a probe has scanned it)
-    EXPECT_EQ(game.held("scoop_pod"), 1) << "the tug starts with one pod";
+    EXPECT_EQ(game.held("scoop_pod"), 2) << "the tug starts with two pods";
+    set_held(game, "scoop_pod", 1); // (one of them already spent)
     // A second pod is bought with a cell stack (three each way).
     ASSERT_TRUE(game.deal(2, "", {"cell_stack"}, {"scoop_pod"}));
     EXPECT_EQ(game.held("scoop_pod"), 2);
