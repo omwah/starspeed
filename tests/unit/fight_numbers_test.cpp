@@ -645,6 +645,39 @@ TEST(fight_shape, a_kind_of_craft_and_the_probe_may_name_the_item_each_launch_sp
     EXPECT_FALSE(common::add_game_data(plain, common::fight_shape_file, R"({"probe_item": 4})"));
 }
 
+TEST(fight_shape, a_kind_of_craft_may_give_its_drive_and_steering) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(
+        data, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 3, "parts": 0, "guidance": 1, "speed": 90, "top_speed": 900,
+                              "accel": 40, "turn_rate": 32768, "turn_gain": 15,
+                              "steer_after": 8},
+                             {"damage": 3, "parts": 0, "guidance": 1, "speed": 90}]})"));
+    const combat::weapon_stats weapons(data.fight_shape.launch_types);
+    EXPECT_EQ(weapons.speed[0], 90);
+    EXPECT_EQ(weapons.top_speed[0], 900);
+    EXPECT_EQ(weapons.accel[0], 40);
+    EXPECT_EQ(weapons.turn_rate[0], 32768);
+    EXPECT_EQ(weapons.turn_gain[0], 15);
+    EXPECT_EQ(weapons.steer_after[0], 8);
+    // A kind that gives none flies as it did.
+    EXPECT_EQ(weapons.top_speed[1], 0);
+    EXPECT_EQ(weapons.accel[1], 0);
+    EXPECT_EQ(weapons.turn_rate[1], 0);
+    EXPECT_EQ(weapons.turn_gain[1], 1);
+    EXPECT_EQ(weapons.steer_after[1], 0);
+    for (const char* const wrong :
+         {R"("top_speed": 900)", R"("accel": 4)", R"("top_speed": 80, "accel": 4)",
+          R"("top_speed": 2001, "accel": 4)", R"("turn_gain": 0)", R"("turn_rate": 65536)",
+          R"("steer_after": 1001)", R"("top_speed": 900, "accel": 4, "eject_frames": 2)"}) {
+        hooks::game_data refused;
+        const std::string text =
+            std::string(R"({"launch_types": [{"damage": 3, "parts": 0, "guidance": 1, )") +
+            R"("speed": 90, )" + wrong + "}]}";
+        EXPECT_FALSE(common::add_game_data(refused, common::fight_shape_file, text)) << wrong;
+    }
+}
+
 TEST(fight_shape, unguided_craft_taken_back_are_counted_by_their_kind) {
     const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
     const combat::weapon_stats weapons(kinds);

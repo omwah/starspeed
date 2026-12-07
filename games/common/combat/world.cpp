@@ -41,6 +41,11 @@ weapon_stats::weapon_stats(std::span<const launch_type> given) {
         eject_frames[n] = given[n].eject_frames;
         eject_release_frames[n] = given[n].eject_release_frames;
         model[n] = given[n].model;
+        top_speed[n] = given[n].top_speed;
+        accel[n] = given[n].accel;
+        turn_rate[n] = given[n].turn_rate;
+        turn_gain[n] = given[n].turn_gain;
+        steer_after[n] = given[n].steer_after;
     }
 }
 

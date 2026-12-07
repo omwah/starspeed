@@ -2467,7 +2467,13 @@ int wide_world::launch_missile(int type, int target) {
         }
     }
     m.target = target;
-    m.turn_rate = env_.numbers.missile_turn_rate;
+    m.turn_rate = ws.turn_rate[t] > 0 ? ws.turn_rate[t] : env_.numbers.missile_turn_rate;
+    if (ws.top_speed[t] > 0) {
+        // (It leaves at `speed`, which is what the ship's recoil is of, and its drive does the
+        // rest.)
+        m.top_speed = m.want_speed = ws.top_speed[t];
+        m.accel = ws.accel[t];
+    }
     m.timer = -1;
     if (m.kind == 0)
         unguided.push_back(n);
@@ -2803,9 +2809,17 @@ int wide_world::take_back_unguided(std::array<int, weapon_stats::types>* by_type
 void wide_world::shot_step(int index) {
     auto& self = bodies[static_cast<std::size_t>(index)];
     if (self.kind != 0 && self.recall == 0) {
-        const auto a = aim_at(index, std::max<int>(self.target, 0));
-        self.want_pitch = a.pitch_error;
-        self.want_yaw = a.yaw_error;
+        const bool of_a_kind =
+            env_.weapons && self.launch_type >= 0 && self.launch_type < env_.weapons->count;
+        const auto kind = of_a_kind ? static_cast<std::size_t>(self.launch_type) : std::size_t{0};
+        // (A launched craft's timer starts at -1 and goes down a frame at a time: what is below
+        // that is how long it has flown.)
+        if (!of_a_kind || -1 - self.timer >= env_.weapons->steer_after[kind]) {
+            const auto a = aim_at(index, std::max<int>(self.target, 0));
+            const int gain = of_a_kind ? env_.weapons->turn_gain[kind] : 1;
+            self.want_pitch = a.pitch_error * gain;
+            self.want_yaw = a.yaw_error * gain;
+        }
     }
     bool stop = false, pushed = false;
     for (int i = 0; i < count && !stop; ++i) {

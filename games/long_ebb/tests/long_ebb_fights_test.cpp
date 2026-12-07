@@ -396,7 +396,13 @@ TEST(long_ebb_fights, the_maul_is_pushed_down_out_of_its_bay_before_it_flies_for
         ASSERT_GE(made, 2);
         const auto& craft = world.bodies[static_cast<std::size_t>(made)];
         EXPECT_EQ(craft.eject, 0) << kind;
-        EXPECT_EQ(craft.speed, craft.top_speed) << kind;
+        // (The gnat leaves at its launch speed and its drive takes it on up from there.)
+        if (kind == 1) {
+            EXPECT_GT(craft.speed, 0);
+            EXPECT_LT(craft.speed, craft.top_speed);
+        } else {
+            EXPECT_EQ(craft.speed, craft.top_speed) << kind;
+        }
         world.remove(made);
     }
     const auto tug_boxes = player_boxes(1);

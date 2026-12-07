@@ -108,6 +108,25 @@ another file is named:
 as soon as it opens. The 24 of a cell stack is the game's code (`power_per_cell` in `long_ebb_rules.h`). Enemy ships'
 speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`.
 
+## Tuning the gnat
+
+The gnat is faster than every ship it can be sent at and hard to shake off. Its numbers are on its line of
+`rules/fight_shape.json`; a speed of 900 is about 82 metres a second (a skiff's top speed is 575, a hammer's 280 and a
+spark's 225), and there are 17.5 frames a second.
+
+| Key | Now | What it does |
+|---|---|---|
+| `speed` | 255 | The speed it leaves the magazine at, which is what the tug's recoil is of. |
+| `top_speed`, `accel` | 900, 40 | **Speed**: its own drive adds `accel` a frame up to `top_speed`, reached in 17 frames (about a second). |
+| `steer_after` | 4 | The frames it flies straight out of the magazine before it steers, so that it does not turn back through the tug. |
+| `turn_rate` | 32768 | **Turning**: at most a fifteenth of this in a frame, 12 degrees (a skiff turns 4.5). At its top speed it turns in a circle of about 540 units (22 m) radius. |
+| `turn_gain` | 15 | **Steering**: each frame it turns all that is left to turn, as far as `turn_rate` allows. At 1 it closed a fifteenth of it a frame and trailed behind. |
+
+It has no fuel limit: it flies until it strikes a ship, or its ship is gone, or a bolt strikes it (any bolt destroys
+it; no ship of the three fleets has a turret). `tests/long_ebb_gnat_test.cpp` launches it from 700 to 9000 units with
+the tug facing the ship, abeam of it and away from it, and asks that 95 in 100 reach the ship they were sent at; set
+`EBB_GNAT_REPORT` to see each fleet's counts and `EBB_GNAT_TRIALS` to fly more. The maul and the hornet are not changed.
+
 ## Running it
 
 From the root of the repository, with the program built:

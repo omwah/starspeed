@@ -45,6 +45,20 @@ struct launch_type {
     /// boxes are those of (the player's side's list of models). -1: the fight's own choice, as
     /// before (model 2 for a craft that does damage, model 0 for one that does none).
     int model = -1;
+    /// The wide fight only: a craft whose own drive takes it past the speed it leaves at. From the
+    /// launch it gains `accel` speed units a frame up to `top_speed`; it leaves its bay, and the
+    /// ship takes its recoil, at `speed`. 0: it keeps `speed`.
+    int top_speed = 0;
+    int accel = 0;
+    /// The wide fight only: the most this craft turns, as the fight number `missile_turn_rate` is
+    /// read. 0: that number.
+    int turn_rate = 0;
+    /// The wide fight only, a craft that homes: how many times what is left to turn it asks for
+    /// each frame, within its turn rate. 1: what is left, of which a frame takes its share.
+    int turn_gain = 1;
+    /// The wide fight only, a craft that homes: the frames it flies straight on, as it left, before
+    /// it starts to steer, so that it is clear of the ship it left. 0: it steers from the first.
+    int steer_after = 0;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 

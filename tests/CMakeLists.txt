@@ -27,6 +27,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rul
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gnat_test.cpp) # its gnat: it reaches the ship it is sent at in every fleet
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_feel_test.cpp) # how its fights feel: launches clear the tug, bumps rebound, ships are far
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hold_test.cpp) # how its ships come out of a ram: the attitude hold ends the tumble in a time the torque gives, and the tug's goes with its power and its switch
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_controls_test.cpp) # the Long Ebb's fight keys: thrusters, the throttle's second pair, the moved actions told apart by Alt or Ctrl, the originals' keys unchanged

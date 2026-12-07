@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "6c71b33c6f93867122e270d0f1182f64a4ddd7a44e338bb3a964348a38a86aee"
+sha256 = "80a138e7ab5e4b29aa878fbc34697b96c79404edda2d946288359fc9f50f68d8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1376,7 +1376,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
-sha256 = "3f3b68be1823f89522efb97c015acac378b1d59f8dce80f06a61128b5642cbc8"
+sha256 = "47e3111c41aa759ee8c806ca36ba2bf2843153f15a90d4609aa3835e7ddbd697"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1709,7 +1709,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "7c2e37570a20b11c4c663f49a9340ff59da6aea8d789d12fee04cda61ffca981"
+sha256 = "ea86f111497c883990d42423a27cbf256511c11b287ba55be68f96a452338676"
 licence = "MIT"
 
 [[file]]
@@ -1727,19 +1727,25 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "766d90d1c78777632d265e680638658c9a20a0ce78a9b2ffa63cb257bdad7c8c"
+sha256 = "57b3d65d1c8e293e1725077e261c7b1aa6eeb2079425660239bc079a26567ed7"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_fights_test.cpp"
 generator = "hand-written"
-sha256 = "07228f6c8b245aedc838e32d15e877d55d9933faedc77dcba32c0f8b335694e4"
+sha256 = "d761b6252c765d9ebc00424416b0bf811001f18273ae5ad3edc100916c8abc40"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
 sha256 = "0b78371359a0e36823b8962c414e5543614174ced8bc8936fed7e1121ce2fa0a"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_gnat_test.cpp"
+generator = "hand-written"
+sha256 = "7371c288d9aa4ab475de3bc54287417e46eb2639322d4314ea219cf9c12ae6f9"
 licence = "MIT"
 
 [[file]]
@@ -2045,7 +2051,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "30435993dbbf7bc21a6e76fe07f95dc9982c0cb96be3954500d98dabe1ed159a"
+sha256 = "6175671389a4d4fdb3a8cc05b96e921d7d5a0cbc91fef4838e2f813b52f7be61"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2141,7 +2147,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "fc9d9d6224c7be0d256af3e72628a9314bc0e460fca576135d8c53cddc2dd441"
+sha256 = "0eb41f699850e0ce877f5a06c0dbc42b2989b3c318acd40f7693a7ed08307112"
 licence = "CC0-1.0"
 
 [[file]]

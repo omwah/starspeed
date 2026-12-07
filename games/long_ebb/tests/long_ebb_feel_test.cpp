@@ -255,7 +255,9 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
                     ASSERT_EQ(craft.owner & 0x80, 0) << "kind " << kind << " speed " << speed
                                                      << " frame " << frame << ": it is blown up";
                     const double now = world.distance(made, 0);
-                    if (last < 700) {
+                    // (The gnat turns for its ship as soon as it is clear and may pass by the
+                    // tug on the way: `long_ebb_gnat` asks that it never goes through it.)
+                    if (last < 700 && kind != 1) {
                         EXPECT_GE(now, last - 1)
                             << "kind " << kind << " speed " << speed << " frame " << frame;
                     }

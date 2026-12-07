@@ -77,6 +77,9 @@ struct weapon_stats {
     std::array<int, types> eject_speed{}, eject_frames{}, eject_release_frames{};
     /// The model each launched craft is, in the wide fight (-1: the fight's own choice).
     std::array<int, types> model{-1, -1, -1};
+    /// The wide fight's drive and steering of each kind (see `launch_type`).
+    std::array<int, types> top_speed{}, accel{}, turn_rate{}, steer_after{};
+    std::array<int, types> turn_gain{1, 1, 1};
     explicit weapon_stats(core::byte_view data);
     /// The kinds a game gives (at most three).
     explicit weapon_stats(std::span<const launch_type> given);

@@ -55,7 +55,7 @@ one when it is given.
 
 | id | name | what it is and does | start | sold by | bought by |
 |---|---|---|---|---|---|
-| `gnat` | Gnat | a small homing craft launched from the tug: 240 damage when it hits, speed 110, steers itself on its target. Each launch spends one gnat from the hold, and with none the key launches nothing (gnats, hornet and maul are counted each by itself) | 4 | Sesh 2 | Orrow 3 |
+| `gnat` | Gnat | a small homing craft launched from the tug: 240 damage when it hits, leaves at speed 255 and drives itself up to 900, steers itself on its target. Each launch spends one gnat from the hold, and with none the key launches nothing (gnats, hornet and maul are counted each by itself) | 4 | Sesh 2 | Orrow 3 |
 | `hornet` | Hornet | the flown craft: you launch it and fly it yourself, with two blasters; it does no damage by ramming. Each launch spends one from the hold; one still flying when a fight is won (or given up with the return key) comes back aboard | 1 | nobody | Vellid 32, Orrow 36, Sesh 34 |
 | `maul` | Maul | the ram: the pilot steers it (it does not home) at speed 90 and it does 500 damage when it hits. Each launch spends one from the hold | 1 | Orrow 5 | Orrow 4 |
 | `scoop_pod` | Scoop pod | mining: the page of a system lets you mine a deposit, which uses up one scoop pod item of the hold and one deposit to give one ballast ice. Without a pod: "No scoop pod to mine with." The tug starts with two (hold and ship's spares). | 2 | Vellid 3 | Sesh 1 |

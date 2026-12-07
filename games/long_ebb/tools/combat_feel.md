@@ -71,7 +71,7 @@ flying at, which with a fleet dead ahead 3300 units off was a few seconds of fli
 run it should be. The ram is pushed out of its bay first: for 20 frames (`eject_frames`) its drive is off and its steering locked and it
 goes on with the tug's way plus 80 speed units (`eject_speed`, about 10 units a frame) straight down in the tug's frame;
 then the drive lights and it accelerates forward under the pilot's throttle from a standstill. The push's drift is taken back over the next 15 frames (`eject_release_frames`, in equal steps), so that after that the ram flies where its nose and crosshairs point, as the hornet does, and not about 18 degrees below them (the angle of 80 against 250); it still leaves downward and then goes forward. It stays clear of the
-tug's boxes throughout (a test flies it). Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60.
+tug's boxes throughout (a test flies it). Launch speeds are now 250 (maul), 255 (gnat) and 150 (hornet), up from 90, 110 and 60. The gnat's own drive then takes it to 900 (see the README, "Tuning the gnat").
 
 ## The wide world
 
@@ -188,10 +188,9 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   where it died. `shots_inherit_velocity` is 1: a bolt or a missile moves at the shooter's velocity plus its own, which is what a shot does.
   With it the skiffs' first hit came at 5.2 to 5.4 seconds, under the 5.5 second bound, and the skiffs were
   retuned by their starts alone (see `fights.md`). The enemy bolts of a ship flying along its nose go along
-  its nose, so the sights stay true; the tug's own shots deviate when it drifts sideways, as they should, and a guided
-  craft launched from a tug drifting sideways at 60 or less keeps its homing (measured: 15 to 17 of 18 launches reach a pinned
-  kite either way) but one launched from a tug thrown sideways at 250 does not (3 of 18), as its engine does not cancel the
-  drift it was given.
+  its nose, so the sights stay true; the tug's own shots deviate when it drifts sideways, as they should, and the gnat's
+  drive takes the tug's sideways way off it, and it reaches its mark from a tug thrown sideways at 250 too
+  (`long_ebb_gnat` flies it).
 
 What the feel test measures: the hammer coasting into the still tug head on at 67 m/s throws the tug back at 74 m/s, 19
 m/s away from the hammer, which is slowed by 12; a glance at 20 degrees keeps 91 percent of the tug's way along its path while the tug turns away (the velocity of its centre

@@ -2,7 +2,7 @@
  "objects": 64,
  "launch_types": [
   {"damage": 500, "parts": 0, "guidance": 0, "speed": 250, "item": "maul", "model": 14, "launch_at": [0, 0, -102], "eject_speed": 80, "eject_frames": 20, "eject_release_frames": 15},
-  {"damage": 240, "parts": 0, "guidance": 1, "speed": 255, "item": "gnat", "model": 15, "launch_at": [156, 399, -102]},
+  {"damage": 240, "parts": 0, "guidance": 1, "speed": 255, "item": "gnat", "model": 15, "launch_at": [156, 399, -102], "top_speed": 900, "accel": 40, "turn_rate": 32768, "turn_gain": 15, "steer_after": 4},
   {"damage": 0, "parts": 2, "guidance": 0, "speed": 150, "item": "hornet", "launch_at": [0, 0, -100]}
  ],
  "probe_item": "hail_buoy"

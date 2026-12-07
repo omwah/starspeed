@@ -1003,7 +1003,7 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
         for (const auto& kind : list) {
             fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
                       {"item", "launch_at", "eject_speed", "eject_frames", "eject_release_frames",
-                       "model"});
+                       "model", "top_speed", "accel", "turn_rate", "turn_gain", "steer_after"});
             combat::launch_type made{whole(kind.at("damage"), "damage", 0, 32767),
                                      whole(kind.at("parts"), "parts", 0, 255),
                                      whole(kind.at("guidance"), "guidance", 0, 255),
@@ -1029,6 +1029,22 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
                     whole(kind.at("eject_release_frames"), "eject_release_frames", 0, 1000);
             if (kind.contains("model"))
                 made.model = whole(kind.at("model"), "model", 0, 127);
+            if (kind.contains("top_speed"))
+                made.top_speed = whole(kind.at("top_speed"), "top_speed", 1, 2000);
+            if (kind.contains("accel"))
+                made.accel = whole(kind.at("accel"), "accel", 1, 2000);
+            if (kind.contains("top_speed") != kind.contains("accel"))
+                throw std::runtime_error("\"top_speed\" and \"accel\" are given together");
+            if (made.top_speed > 0 && made.top_speed < made.speed)
+                throw std::runtime_error("\"top_speed\" must not be below \"speed\"");
+            if (made.top_speed > 0 && made.eject_frames > 0)
+                throw std::runtime_error("\"top_speed\" is not for a craft with \"eject_frames\"");
+            if (kind.contains("turn_rate"))
+                made.turn_rate = whole(kind.at("turn_rate"), "turn_rate", 1, 65535);
+            if (kind.contains("turn_gain"))
+                made.turn_gain = whole(kind.at("turn_gain"), "turn_gain", 1, 64);
+            if (kind.contains("steer_after"))
+                made.steer_after = whole(kind.at("steer_after"), "steer_after", 0, 1000);
             kinds.push_back(std::move(made));
         }
         shape.launch_types = std::move(kinds);

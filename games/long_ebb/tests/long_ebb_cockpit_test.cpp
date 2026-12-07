@@ -529,6 +529,8 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
         world.bodies[static_cast<std::size_t>(craft)].eject = 0;
         world.bodies[static_cast<std::size_t>(craft)].release_left = 0;
         world.viewpoint = craft;
+        // (It is held to looking ahead: a gnat with no ship to go for turns for the tug.)
+        world.bodies[static_cast<std::size_t>(craft)].turn_rate = 0;
         game.walk->run_ticks(8);
         // The tug, which the craft would see among the rest, is put out of its way.
         const auto me = screen->sim().at(craft);
