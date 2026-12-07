@@ -265,10 +265,12 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                     sprite_b(r, assets_.flash_hit, s.at.x, s.at.y);
             } else if (hit && (s.how != engine_room_layout::style::kinds || kind == 0)) {
                 // (The fitting broken, where the record has a picture of it: of the kind that
-                // was lost, or of the first when that is not known.)
+                // was lost, or of the first when that is not known or has none of its own.)
                 const int lost = ship.lost_kind(s.group, s.slot);
-                const int wreck =
+                int wreck =
                     s.broken[static_cast<std::size_t>(lost >= 1 && lost <= 3 ? lost - 1 : 0)];
+                if (wreck < 0)
+                    wreck = s.broken[0];
                 if (wreck >= 0)
                     sprite_a(r, wreck, s.at.x, s.at.y);
                 else

@@ -2229,6 +2229,21 @@ TEST(engine_room_layout, a_part_knocked_out_shows_its_broken_picture_where_the_r
     EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 9)));
     EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 10)));
     EXPECT_FALSE(has(seen, ghost0));
+    // A record with a broken picture of the first kind only draws it for a part of another kind
+    // lost too, and not the outline.
+    auto first_only = l;
+    first_only.board[0].broken = {9, -1, -1};
+    const sc::engine_room sparse(loaded(first_only));
+    ship.bays[0][0].part = -1;
+    ship.bays[0][0].hit = true;
+    for (const int lost : {1, 2}) {
+        ship.bays[0][0].lost = static_cast<std::int8_t>(lost);
+        auto shown = sparse.start();
+        recording_renderer r;
+        sparse.draw(r, ship, shown, -100, -100);
+        EXPECT_TRUE(has(r.seen, picture_a(first_only, first_only.board[0].at, 9))) << lost;
+        EXPECT_FALSE(has(r.seen, ghost0)) << lost;
+    }
     // A broken picture that is none of the first sheet's is refused, and so are more than three.
     auto bad = to_json(l);
     bad["board"][0]["broken"] = {9, 4000};
