@@ -48,7 +48,8 @@
       "choices": [{"target": "$end"}]
     },
     "needs": {"node": 1, "continue": "$previous"},
-    "pay": {"node": 2, "continue": "$previous"},
+    "pay": {"node": 2, "continue": "pay_room"},
+    "pay_room": {"node": 8, "continue": "$previous"},
     "status": {
       "node": 3,
       "remember": true,

@@ -18,13 +18,13 @@ trade screen a talk opens and in talks. The tip shows the item's name and its de
 How the rules count parts: only a part that is fitted and working counts. A hit of 40 points knocks out one working part
 (in the order of the sockets) of one bay drawn at random; what the struck bay has no working part left to give passes to
 the plating item, then to the other spares. A fleet's demand for parts takes plating first, then the other spares, then
-fitted parts. A hit or a demand never takes a berth chit. The tug is never lost to damage: only by taking the escape pod
+fitted parts. A hit or a demand never takes a seed case. The tug is never lost to damage: only by taking the escape pod
 is it lost (and the run ends). A part
 that has been knocked out is lost (its socket stays empty, marked, until a spare is fitted by a click). The tug's drive is
 the pairs of one working coil and one working bell; it cannot leave a system with no working pair.
 
-Prices are in the game's one trade unit (no money): `sells` is what a people charges for one, `buys` what it pays. A people
-that is not listed does not sell (or buy) it. Nobody sells coils, bells, Ebb clocks, range eyes, hornets or berth chits.
+Prices are in the game's one trade unit (the peoples barter: no coin is good between them): `sells` is what a people charges for one, `buys` what it pays. A people
+that is not listed does not sell (or buy) it. Nobody sells coils, bells, Ebb clocks, range eyes, hornets or seed cases.
 
 Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for an Ebb clock or a range eye against a
 tide chart at 9, and a friend of the Vellid has a second chart at 6 (Ebb clock or range eye 6 each); the Orrow pay 4 for an
@@ -61,7 +61,7 @@ one when it is given.
 | `scoop_pod` | Scoop pod | mining: the page of a system lets you mine a deposit, which uses up one scoop pod item of the hold and one deposit to give one ballast ice. Without a pod: "No scoop pod to mine with." The tug starts with two (hold and ship's spares). | 2 | Vellid 3 | Sesh 1 |
 | `hail_buoy` | Hail buoy | a probe launched in the cockpit; each launch spends one buoy, and with none no probe goes. Out in a system's reach it reads the place (the chart) or calls a people who live there; in a fight or adrift: "No reply to the hail buoy." | 3 | Vellid 2 | nobody |
 | `plating` | Plating | the tug's spare armour, not a part: it has no socket. A hit that finds no working part left in the bay it fell on is taken by the plating item before any other spare; a fleet's demand takes plating first. The Orrow take it as payment of a grievance ("Plating for your pardon": two plating buy back "I spoke badly"; three, in a feud, reset the grievance to 13) | 6 | Orrow 2 | Orrow 2, Sesh 1 |
-| `berth_chit` | Berth chit | a place on the ark Patient Hand, which the Vellid want: two chits given to the Vellid put two cases of their archive aboard, and they lend the tide chart with their friendship. Has no use in flight | 6 | nobody | Vellid 5, Sesh 2 |
+| `seed_case` | Seed case | living seed from the ark's old gardens, sealed to last a hundred years. The Vellid carry no seed: one case left with them, and their archive carried out, and they lend the tide chart with their friendship. In flight it does nothing. | 6 | nobody | Vellid 5, Sesh 2 |
 | `fuel` | Fuel | what the drive burns: a leg of the journey costs 40 with three working pairs, 55 with two, 80 with one. The tank holds 360. The Warden refills it ("Fuel") | full tank | Vellid 1, Orrow 1, Sesh 2 | nobody |
 | `ballast_ice` | Ballast ice | what a deposit gives (mined at a system with a scoop pod). The peoples buy it. The Sesh's toll is one lump of ice (or a part, or a wager) | 0 | nobody | Vellid 2, Orrow 3, Sesh 4 |
 | `tide_chart` | Tide chart | a Vellid loan: the way out of the Shoal. One of the three loans the Warden needs (with the keel weld and the wake line) to leave. Lent, not given: the Vellid sell it at 14; the Sesh pay 20 for one, but a chart shown to the Sesh wrongs the Vellid | 0 | Vellid 14 | Sesh 20 |
@@ -75,8 +75,9 @@ one of each loan from the tug.
 
 From the Warden (`words/warden.json`):
 
-> Nobody out here uses money. The one thing we own that they want is the Marrow herself. So you pay in parts: coils,
-> lenses, screens, whatever a deal takes out of her. The tug is all we have to pay with.
+> There is no money between peoples. A coin is only as good as whoever stands behind it, and nobody stands behind one
+> across the whole Shoal. We hardly deal with each other. So it is goods for goods: the Marrow's parts, and the last of
+> our garden seed. Coils, lenses, screens, a case of seed. Spend it carefully.
 
 From the Orrow (`words/orrow.json`):
 

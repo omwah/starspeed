@@ -20,6 +20,7 @@ must give the file.
 | `kind` | `fitted` (a part of the ship: the ship's components), `carried` (goods in the hold: its resources) or `tank` (the contents of the fuel tank) |
 | `name` | optional: the words the item is shown with (up to 64 characters) |
 | `currency` | optional, default false: every species buys it, so it is in effect the money |
+| `formerly` | optional: ids the item had before (at most 4). A saved game that names one is read as naming this item, so a renamed item keeps its counts |
 
 **The number of an item** is its place in the list, counted from 0. A price row has one price for each item and a
 holding one count for each `fitted` item and each `carried` one, in the order of the list. The list has 1 to 64 items,

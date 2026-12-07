@@ -64,7 +64,7 @@ The engine's: `species.<n>.standing` (grievance), `species.<n>.treaty` (read as 
 never write it), `species.<n>.met` (read only).
 
 What the tug has, set by the game's code as a talk opens and after each of its actions (read only in the graphs):
-`have.<item>` for the items `tide_chart`, `keel_weld`, `wake_line`, `ballast_ice`, `berth_chit`, `plating` and
+`have.<item>` for the items `tide_chart`, `keel_weld`, `wake_line`, `ballast_ice`, `seed_case`, `plating` and
 `star_compass` (the fitted ones and the spares together), `have.working.<item>` for the same (only the fitted parts that
 work, as the console's dials count them), `have.giveable.<item>` (how many of it can be given and still leave one that
 works: the loose ones and the working ones but one; 0 where none works), and `have.spares`, the count of all spare parts. Item names
@@ -86,7 +86,7 @@ Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.res
 | `ebb.saw_brief` | the Warden has said what there is to pay with |
 | `ebb.knows_days` | the Vellid have told when each system drowns (the Log then shows it) |
 | `ebb.knows_debt`, `ebb.knows_name` | the Vellid have told how to answer the Orrow, and whose name the Sesh honour |
-| `ebb.archive_aboard` | two berth chits were given for the Vellid archive |
+| `ebb.archive_aboard` | a seed case was left with the Vellid, whose archive was carried |
 | `ebb.saw_herd`, `ebb.sold_herd` | the Sesh said where the herd is; the player told the Vellid |
 | `ebb.showed_chart`, `ebb.betrayal_told` | the Sesh read a tide chart; the Vellid have since said what they think of it |
 | `ebb.oath`, `ebb.oath_broken` | the Oath of Cold Barrels is sworn; it is broken |
@@ -119,7 +119,7 @@ the name `ebb` with the rest as the argument (`give:plating:2`); the Lua action 
 |---|---|---|
 | `ebb:where` | none | set `ebb.place`, `ebb.drowned`, `ebb.day` and the `have.` variables before the start rules are read |
 | `ebb:settle` | none | mark the species spoken to as met, keep its grievance in 0 to 24 |
-| `ebb:give:<item>:<count>` | `berth_chit:2`, `star_compass:1`, `plating:2`, `plating:3`, `ballast_ice:1` | take them from the tug (a fitted Ebb clock if there is no spare). The line is offered only when `have.<item>` is enough |
+| `ebb:give:<item>:<count>` | `seed_case:1`, `star_compass:1`, `plating:2`, `plating:3`, `ballast_ice:1` | take them from the tug (a fitted Ebb clock if there is no spare). The line is offered only when `have.<item>` is enough |
 | `ebb:gift:<item>:<count>` | `tide_chart:1`, `keel_weld:1`, `wake_line:1` | put them in the hold |
 | `ebb:treaty:<species>:<1 or 0>` | `2:1`, `2:0`, `3:1`, `3:0`, `4:1` | make or end the treaty with that species (`3:0` is run from the Sesh talk when a toll breaks the oath) |
 | `ebb:toll_part` | none | take one spare of the lowest-priced kind. Offered only when `have.spares` is 1 or more |

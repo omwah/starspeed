@@ -19,7 +19,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/warden.json"]
-sha256 = "916807ec57a238a3998894feec39c57ac71b7c5e41c08869f9c943005123ef72"
+sha256 = "00a9701d2905857ef65e8deb874a24441425204966bae4d337e20389d5625b9d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -28,7 +28,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/vellid.json"]
-sha256 = "120d3d8ff5640cf2abbc7b9db0162de5a5e59f515e5e4c939e3964db27ff476e"
+sha256 = "4603f7877a8825b71b9ce6458b8a4824b11f713d790c199a443de7266b2d4b14"
 licence = "CC0-1.0"
 
 [[file]]
@@ -55,7 +55,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "618073fd16deb6344964491dc3dc0b81115ceff83d4b3d2eb8b5e108cce013f3"
+sha256 = "13028ab7b30192262edbf2faeb0cda36c0af3b86e1b4862d1033587934d91dac"
 licence = "CC0-1.0"
 
 [[file]]
@@ -64,7 +64,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "042b1b8fff07430556b3170e165d97715bee0cc7bbadd698c591cb996b573b80"
+sha256 = "0888967bf14b8212a7be5669f717d1d90d7304e47f77affc526803240c2b8978"
 licence = "CC0-1.0"
 
 [[file]]
@@ -91,5 +91,5 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "2cee434fbfb24465c0202c6fdb3e7a828678af7bd500175813698edf69cc6682"
+sha256 = "f4fb62b9b09b124563dc487980d413cd412558bf1910a43faf26ba4fd760ed81"
 licence = "CC0-1.0"

@@ -97,7 +97,7 @@
      96,
      96
     ],
-    "berth_chit": [
+    "seed_case": [
      672,
      96,
      96,
@@ -204,7 +204,7 @@
     "scoop_pod",
     "hail_buoy",
     "plating",
-    "berth_chit",
+    "seed_case",
     "fuel",
     "tide_chart",
     "keel_weld",
@@ -227,7 +227,7 @@
     "Scoop pod",
     "Hail buoy",
     "Plating",
-    "Berth chit",
+    "Seed case",
     "Fuel",
     "Tide chart",
     "Keel weld",

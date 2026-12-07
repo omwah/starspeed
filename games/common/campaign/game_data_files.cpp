@@ -416,7 +416,7 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
                                  std::to_string(trade::item_table::largest) + " items");
     std::vector<trade::item> items;
     for (const auto& one : list) {
-        fields_of(one, "an item", {"id", "family", "kind"}, {"name", "currency"});
+        fields_of(one, "an item", {"id", "family", "kind"}, {"name", "currency", "formerly"});
         trade::item it;
         const auto text = [&](const char* key, std::size_t longest) {
             const auto& v = one.at(key);
@@ -441,8 +441,28 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
         it.kind = one_of(one.at("kind"), "kind", kinds);
         if (one.contains("currency"))
             it.currency = true_or_false(one.at("currency"), "currency");
+        if (one.contains("formerly")) {
+            const auto& former = one.at("formerly");
+            if (!former.is_array() || former.size() > 4 ||
+                !std::all_of(former.begin(), former.end(), [](const json& v) {
+                    return v.is_string() && !v.get<std::string>().empty() &&
+                           v.get<std::string>().size() <= trade::item_table::longest_id;
+                }))
+                throw std::runtime_error("\"formerly\" of an item must be a list of at most 4 ids");
+            it.formerly = former.get<std::vector<std::string>>();
+        }
         items.push_back(std::move(it));
     }
+    // (A former id names one item, and no item that is in the list now.)
+    std::vector<std::string> taken;
+    for (const auto& one : items)
+        taken.push_back(one.id);
+    for (const auto& one : items)
+        for (const auto& former : one.formerly) {
+            if (std::find(taken.begin(), taken.end(), former) != taken.end())
+                throw std::runtime_error("the former id \"" + former + "\" is another item's");
+            taken.push_back(former);
+        }
     auto made = trade::item_table::make(std::move(items));
     if (!made)
         throw std::runtime_error(made.error().message);

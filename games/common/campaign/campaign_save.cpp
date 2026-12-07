@@ -250,6 +250,32 @@ void campaign::drop_left_out_components() {
 
 core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }
 
+namespace {
+
+/// Gives a saved game the present ids of items that had others: every key and every word of it
+/// that is exactly a former id becomes the item's id (a key already there under the id is kept).
+void name_former_items(nlohmann::json& at, const std::map<std::string, std::string>& now) {
+    if (at.is_string()) {
+        if (const auto found = now.find(at.get<std::string>()); found != now.end())
+            at = found->second;
+    } else if (at.is_array()) {
+        for (auto& value : at)
+            name_former_items(value, now);
+    } else if (at.is_object()) {
+        auto out = nlohmann::json::object();
+        for (auto& [key, value] : at.items()) {
+            name_former_items(value, now);
+            const auto found = now.find(key);
+            const auto& named =
+                found != now.end() && !at.contains(found->second) ? found->second : key;
+            out[named] = std::move(value);
+        }
+        at = std::move(out);
+    }
+}
+
+} // namespace
+
 core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesystem::path& file) {
     if (auto ext = file.extension().string(); ext == ".SAV" || ext == ".sav")
         return import_original_save(file);
@@ -262,6 +288,14 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         return std::unexpected(doc.error());
     if (doc->is_object() && doc->value("version", 0) == 1)
         old_names::convert_version_1_save(*doc);
+    if (data().items) {
+        std::map<std::string, std::string> now;
+        for (const auto& item : data().items->items())
+            for (const auto& former : item.formerly)
+                now.emplace(former, item.id);
+        if (!now.empty())
+            name_former_items(*doc, now);
+    }
     // What the game was saved for must be what this game is.
     if (doc->is_object() && doc->contains("game") && doc->at("game").is_string() &&
         doc->at("game").get<std::string>() != build_id_)

@@ -72,7 +72,7 @@
         {
           "text": 7,
           "when": [
-            {"var": "have.berth_chit", "op": ">=", "value": 2},
+            {"var": "have.seed_case", "op": ">=", "value": 1},
             {"var": "ebb.archive_aboard", "op": "==", "value": 0}
           ],
           "target": "archive",
@@ -80,7 +80,7 @@
             {"var": "species.2.standing", "add": -4},
             {"var": "ebb.archive_aboard", "set": 1}
           ],
-          "actions": ["ebb:give:berth_chit:2", "ebb:gift:tide_chart:1", "ebb:treaty:2:1"]
+          "actions": ["ebb:give:seed_case:1", "ebb:gift:tide_chart:1", "ebb:treaty:2:1"]
         },
         {
           "text": 8,

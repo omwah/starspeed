@@ -637,14 +637,14 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     EXPECT_EQ(game.var("ebb.knows_debt"), 1);
     EXPECT_EQ(game.var("ebb.knows_name"), 1);
     EXPECT_TRUE(says(game.log_lines(), "Lowwater drowns on day 16"));
-    // Lectern, one leg: two berths for the archive, and the tide chart with a treaty.
+    // Lectern, one leg: the archive carried and a seed case left, and the tide chart with a treaty.
     ASSERT_TRUE(game.fly_to(2));
     EXPECT_EQ(game.var("mod.long-ebb.day"), 4);
     ASSERT_TRUE(game.talk_with(2));
     ASSERT_TRUE(
         game.say_all({"We need a tide chart.", "Carry your archive out.", "Go on", "Leave"}));
     EXPECT_EQ(game.held("tide_chart"), 1);
-    EXPECT_EQ(game.held("berth_chit"), 4);
+    EXPECT_EQ(game.held("seed_case"), 5);
     EXPECT_EQ(game.var("mod.long-ebb.loan_vellid"), 1);
     EXPECT_EQ(game.var("species.2.treaty"), 1);
     EXPECT_EQ(game.var("species.2.standing"), 0) << "four, less the four the archive is worth";

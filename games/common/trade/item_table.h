@@ -29,6 +29,9 @@ struct item {
         name; ///< the words the item is shown with (may be empty: the page's own words are used)
     item_kind kind = item_kind::fitted;
     bool currency = false; ///< whether every species buys it, so it is in effect the money
+    /// The ids the item had before: a saved game that names one of them is read as naming this
+    /// item.
+    std::vector<std::string> formerly = {};
 
     friend bool operator==(const item&, const item&) = default;
 };

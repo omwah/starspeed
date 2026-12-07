@@ -187,6 +187,25 @@ TEST(item_table, the_file_is_read_strictly_naming_the_place_and_changing_nothing
     EXPECT_NE(mod.error().message.find("items"), std::string::npos);
 }
 
+TEST(item_table, a_former_id_is_read_and_may_name_no_other_item) {
+    const auto read = [](const std::string& list) {
+        games::hooks::game_data data;
+        const auto added = games::common::add_game_data(data, games::common::items_file,
+                                                        R"({"items": [)" + list + "]}");
+        return added ? data.items->at(0).formerly : std::vector<std::string>{"refused"};
+    };
+    const std::string a = R"({"id": "a", "family": "f", "kind": "fitted")";
+    const std::string b = R"({"id": "b", "family": "f", "kind": "fitted")";
+    EXPECT_TRUE(read(a + "}").empty());
+    EXPECT_EQ(read(a + R"(, "formerly": ["old"]})"), std::vector<std::string>{"old"});
+    for (const auto& bad :
+         {a + R"(, "formerly": "old"})", a + R"(, "formerly": [""]})", a + R"(, "formerly": [1]})",
+          a + R"(, "formerly": ["a"]})", a + R"(, "formerly": ["b"]},)" + b + "}",
+          a + R"(, "formerly": ["old"]},)" + b + R"(, "formerly": ["old"]})",
+          a + R"(, "formerly": ["v", "w", "x", "y", "z"]})"})
+        EXPECT_EQ(read(bad), std::vector<std::string>{"refused"}) << bad;
+}
+
 TEST(item_table, the_schema_names_the_keys_the_reader_has) {
     std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/items.schema.json");
     ASSERT_TRUE(in);
@@ -198,7 +217,8 @@ TEST(item_table, the_schema_names_the_keys_the_reader_has) {
     for (const auto& [key, rule] : one.at("properties").items())
         keys.push_back(key);
     std::sort(keys.begin(), keys.end());
-    EXPECT_EQ(keys, (std::vector<std::string>{"currency", "family", "id", "kind", "name"}));
+    EXPECT_EQ(keys,
+              (std::vector<std::string>{"currency", "family", "formerly", "id", "kind", "name"}));
     EXPECT_EQ(schema.at("properties").at("items").at("maxItems").get<std::size_t>(),
               trade::item_table::largest);
     // Every kind the schema lists is read, and no other.

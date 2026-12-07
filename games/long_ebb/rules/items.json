@@ -91,10 +91,13 @@
       "name": "Plating"
     },
     {
-      "id": "berth_chit",
+      "id": "seed_case",
       "family": "ship",
       "kind": "fitted",
-      "name": "Berth chit"
+      "name": "Seed case",
+      "formerly": [
+        "berth_chit"
+      ]
     },
     {
       "id": "fuel",

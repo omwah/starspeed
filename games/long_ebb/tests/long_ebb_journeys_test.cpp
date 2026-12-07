@@ -140,8 +140,8 @@ games::screens::combat_screen* cockpit_of(play& game) {
                                : ::testing::AssertionFailure() << "the tank holds " << game.fuel();
 }
 
-/// What the Vellid say at Lectern as a first talk: the tide chart for two berths of their archive,
-/// and their treaty with it.
+/// What the Vellid say at Lectern as a first talk: the tide chart for their archive carried and a
+/// seed case, and their treaty with it.
 ::testing::AssertionResult take_the_chart_for_the_archive(play& game) {
     if (!game.talk_with(2))
         return ::testing::AssertionFailure() << "the Vellid's talk does not open";
@@ -314,8 +314,8 @@ TEST(
     tour log(game);
     EXPECT_EQ(game.fuel(), tank);
     EXPECT_EQ(game.var("mod.long-ebb.day"), 0);
-    // Lectern: the Vellid's tide chart, for two berths of their archive (two of the six the tug
-    // starts with), and their treaty.
+    // Lectern: the Vellid's tide chart, for their archive carried and a seed case (one of the six
+    // the tug starts with), and their treaty.
     ASSERT_TRUE(log.go(lectern));
     ASSERT_TRUE(take_the_chart_for_the_archive(game));
     ASSERT_TRUE(game.say("Leave"));
@@ -455,12 +455,12 @@ TEST(long_ebb_journeys, the_sesh_tent_opens_the_trade_page_and_a_player_buys_and
     ASSERT_NE(page, nullptr) << "Trade opens the page; the top is " << game.walk->screen_name();
     game.run.session->screens().pop();
     game.walk->run_ticks(2);
-    // The Sesh buy a berth chit (2) and sell a gnat (2): a chit for a gnat is a fair deal; the
+    // The Sesh buy a seed case (2) and sell a gnat (2): a case for a gnat is a fair deal; the
     // page is opened as the tent opens it, by the species.
-    const int chits = game.held("berth_chit"), gnats = game.held("gnat");
-    ASSERT_GE(chits, 1);
-    EXPECT_TRUE(game.deal(4, "", {"berth_chit"}, {"gnat"})) << "a sale to the Sesh";
-    EXPECT_EQ(game.held("berth_chit"), chits - 1);
+    const int cases = game.held("seed_case"), gnats = game.held("gnat");
+    ASSERT_GE(cases, 1);
+    EXPECT_TRUE(game.deal(4, "", {"seed_case"}, {"gnat"})) << "a sale to the Sesh";
+    EXPECT_EQ(game.held("seed_case"), cases - 1);
     EXPECT_EQ(game.held("gnat"), gnats + 1);
     EXPECT_TRUE(game.deal(4, "", {"fore_screen"}, {"gnat", "gnat"})) << "a purchase from the Sesh";
     EXPECT_EQ(game.held("gnat"), gnats + 3);

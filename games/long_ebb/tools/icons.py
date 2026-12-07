@@ -183,11 +183,19 @@ def plating(M, st):
         B.cyl((x + 0.1, y - 0.1, 0.34), 0.06, 0.06, M["brass"])
 
 
-def berth_chit(M, st):
-    tag = B.box((0, 0, 0), (1.5, 0.12, 0.9), M["brass"], 0.05, rot=(R(-25), 0, R(-12)))
-    B.cut(tag, (-0.52, 0, 0.0), (0.2, 1.0, 1.0), round_radius=None)
-    for k in range(3):
-        B.box((0.2, -0.12, 0.2 - k * 0.2), (0.75, 0.05, 0.07), B.mat("ink", pal("warden", 4), 0.6), rot=(R(-25), 0, R(-12)))
+def seed_case(M, st):
+    """A sealed, durable chest: a rounded body and lid with a gasket between them, two steel straps with their
+    catches, a carrying handle, and a little round window with the green of the seed behind it."""
+    body = B.mat("casing", pal("paint", 8), 0.55, wear=pal("steel", 6), wscale=5, wamount=0.62)
+    B.box((0, 0, -0.2), (1.5, 1.0, 0.7), body, 0.14)
+    B.box((0, 0, 0.36), (1.5, 1.0, 0.3), body, 0.12)
+    B.box((0, 0, 0.18), (1.46, 0.96, 0.1), M["rubber"], 0.02)
+    for x in (-0.5, 0.5):
+        B.box((x, 0, 0.0), (0.16, 1.07, 1.1), M["steel"], 0.03)
+        B.box((x, -0.56, 0.18), (0.24, 0.08, 0.26), M["brass"], 0.02)
+    B.torus((0, 0, 0.55), 0.26, 0.055, M["dark"], rot=(R(90), 0, 0))
+    B.cyl((0, -0.51, -0.18), 0.25, 0.08, M["brass"], rot=(R(90), 0, 0), bevel=0.02)
+    B.cyl((0, -0.55, -0.18), 0.18, 0.05, B.glow("seed", pal("sesh", 12), 1.6), rot=(R(90), 0, 0))
 
 
 def fuel(M, st):
@@ -248,7 +256,7 @@ ITEMS = [("spin_coil", spin_coil), ("thrust_bell", thrust_bell), ("lance_emitter
          ("lance_lens", lance_lens), ("fore_screen", lambda M, st: screen(M, True)),
          ("aft_screen", lambda M, st: screen(M, False)), ("cell_stack", cell_stack), ("star_compass", star_compass),
          ("range_eye", range_eye), ("gnat", gnat), ("hornet", hornet), ("maul", maul), ("scoop_pod", scoop_pod),
-         ("hail_buoy", hail_buoy), ("plating", plating), ("berth_chit", berth_chit), ("fuel", fuel),
+         ("hail_buoy", hail_buoy), ("plating", plating), ("seed_case", seed_case), ("fuel", fuel),
          ("tide_chart", tide_chart), ("keel_weld", keel_weld), ("wake_line", wake_line), ("ballast_ice", ballast_ice)]
 
 # The seven suns of the Shoal, in the cluster's order: two colours of its face, how busy it is.

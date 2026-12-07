@@ -1,6 +1,6 @@
 // What the items of The Long Ebb do in play: a scoop pod is what mining spends, a gnat, hornet or
 // maul is what a launch spends, a hail buoy is what a probe spends, and a hit or a demand takes
-// the plating before any other spare and never a berth chit.
+// the plating before any other spare and never a seed case.
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/game_data.h"
@@ -334,7 +334,7 @@ TEST(long_ebb_items, a_craft_let_go_is_home_in_the_hold_when_the_tug_sets_out_on
     EXPECT_EQ(game.held("hornet"), 1) << "the craft is home, not lost with the cockpit it flew in";
 }
 
-TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_berth_chit) {
+TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_seed_case) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_plating");
     ASSERT_TRUE(game.begin());
@@ -344,24 +344,24 @@ TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_berth
     auto* const declared = ship.declared();
     ASSERT_NE(declared, nullptr);
     const auto plating = static_cast<std::size_t>(game.item("plating"));
-    const auto chits = static_cast<std::size_t>(game.item("berth_chit"));
+    const auto cases = static_cast<std::size_t>(game.item("seed_case"));
     const auto gnats = static_cast<std::size_t>(game.item("gnat"));
     std::fill(declared->spares.begin(), declared->spares.end(), 0);
     declared->spares[plating] = 6;
-    declared->spares[chits] = 6;
+    declared->spares[cases] = 6;
     declared->spares[gnats] = 4;
     // A demand of four takes four plating and nothing else.
     EXPECT_EQ(ship.jettison(4, rng), 0);
     EXPECT_EQ(declared->spares[plating], 2);
     EXPECT_EQ(declared->spares[gnats], 4);
-    EXPECT_EQ(declared->spares[chits], 6);
+    EXPECT_EQ(declared->spares[cases], 6);
     const int fitted = ship.fitted_count();
-    // A demand for more takes the last plating, then the other spares, never the chits, and
+    // A demand for more takes the last plating, then the other spares, never the seed cases, and
     // then parts of the ship.
     EXPECT_EQ(ship.jettison(2 + 4 + 3, rng), 0);
     EXPECT_EQ(declared->spares[plating], 0);
     EXPECT_EQ(declared->spares[gnats], 0);
-    EXPECT_EQ(declared->spares[chits], 6);
+    EXPECT_EQ(declared->spares[cases], 6);
     EXPECT_EQ(ship.fitted_count(), fitted - 3);
     // A hit that finds the bay without a working part passes to the plating before the rest.
     for (int bay = 0; bay < declared->bay_count(); ++bay)
@@ -376,5 +376,5 @@ TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_berth
     EXPECT_EQ(declared->spares[gnats], 4);
     EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 20, rng), 40 * 16);
     EXPECT_EQ(declared->spares[gnats], 0);
-    EXPECT_EQ(declared->spares[chits], 6) << "a berth chit is never taken by a hit";
+    EXPECT_EQ(declared->spares[cases], 6) << "a seed case is never taken by a hit";
 }

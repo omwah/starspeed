@@ -4,7 +4,8 @@ A short game on the Starspeed engine, made of files. Seven suns sit in a fold of
 centuries a tide of cold dust, the Ebb, crosses it and stills every drive for a hundred years. It arrives in forty days.
 The human ark *Patient Hand* lies crippled at Harbour, and you fly its last working tug, the *Marrow*. The ark can
 leave only if the three peoples of the Shoal, the Vellid, the Orrow and the Sesh, each lend the one thing only they
-make, and nobody there uses money: every agreement is paid for with parts taken out of your own engine room.
+make, and with peoples so far apart, nothing is bought. It is bartered: every agreement is paid for with parts
+taken out of your own engine room, or with the last of the ark's garden seed.
 
 It is a [pack](../../docs/modding/experimental/packs.md) (`game.toml`) that runs on its own built-in module
 (`long_ebb_module.cpp`, named in `game.toml` as `starspeed.long_ebb`). It uses no file of Lightspeed or Hyperspeed.

@@ -45,12 +45,13 @@
     {
       "name": "pay",
       "prose": [
-        "Nobody out here uses money. The one thing we",
-        "own that they want is the Marrow herself. So",
-        "you pay in parts: coils, lenses, screens,",
-        "whatever a deal takes out of her. The tug is",
-        "all we have to pay with. Go and look over",
-        "your engine room before you fly. Key Tab."
+        "There is no money between peoples. A coin is",
+        "only as good as whoever stands behind it, and",
+        "nobody stands behind one across the whole",
+        "Shoal. We hardly deal with each other. So it",
+        "is goods for goods: the Marrow's parts, and",
+        "the last of our garden seed. Coils, lenses,",
+        "screens, a case of seed. Spend it carefully."
       ],
       "right": ["Go on"]
     },
@@ -103,6 +104,14 @@
         "Shall I send the word?"
       ],
       "right": []
+    },
+    {
+      "name": "pay_room",
+      "prose": [
+        "Go and look over your engine room before you",
+        "fly. Key Tab."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

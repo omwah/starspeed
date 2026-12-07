@@ -123,7 +123,7 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     const std::vector<std::string> ids{
         "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
         "cell_stack", "star_compass", "range_eye",     "gnat",       "hornet",      "maul",
-        "scoop_pod",  "hail_buoy",    "plating",       "berth_chit", "fuel",        "tide_chart",
+        "scoop_pod",  "hail_buoy",    "plating",       "seed_case",  "fuel",        "tide_chart",
         "keel_weld",  "wake_line",    "ballast_ice"};
     for (std::size_t i = 0; i < ids.size(); ++i)
         EXPECT_EQ(data.items->at(static_cast<int>(i)).id, ids[i]) << i;
@@ -168,9 +168,9 @@ TEST(long_ebb_rules,
     const auto& cargo = view.cargo();
     (void)cargo;
     const std::map<std::string, long long> holds{
-        {"gnat", 4},      {"hornet", 1},     {"maul", 1},       {"hail_buoy", 3},
-        {"plating", 6},   {"berth_chit", 6}, {"scoop_pod", 2},  {"tide_chart", 0},
-        {"keel_weld", 0}, {"wake_line", 0},  {"ballast_ice", 0}};
+        {"gnat", 4},      {"hornet", 1},    {"maul", 1},       {"hail_buoy", 3},
+        {"plating", 6},   {"seed_case", 6}, {"scoop_pod", 2},  {"tide_chart", 0},
+        {"keel_weld", 0}, {"wake_line", 0}, {"ballast_ice", 0}};
     for (const auto& [item, count] : holds)
         EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
     // The speakers: the three peoples and the ark, each with its standing from its entry.
@@ -209,12 +209,12 @@ TEST(long_ebb_rules, its_prices_are_the_games_table) {
     EXPECT_EQ(orrow.buys[at("lance_emitter")], 8);
     EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
     EXPECT_EQ(sesh.sells[at("fuel")], 2);
-    // Selling everything the Vellid buy raises 115, thirty of it the six berth chits and
+    // Selling everything the Vellid buy raises 115, thirty of it the six seed cases and
     // thirty-two the hornet, and the chart costs fourteen: no way is free.
     int total = 0;
     const std::map<std::string, int> have{{"lance_lens", 2}, {"fore_screen", 2},  {"aft_screen", 2},
                                           {"cell_stack", 3}, {"star_compass", 2}, {"range_eye", 2},
-                                          {"hornet", 1},     {"berth_chit", 6}};
+                                          {"hornet", 1},     {"seed_case", 6}};
     for (const auto& [item, count] : have)
         total += count * vellid.buys[at(item.c_str())];
     EXPECT_EQ(total, 4 + 6 + 6 + 9 + 16 + 12 + 32 + 30);
@@ -495,30 +495,30 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     EXPECT_EQ(game.run.session->screens().top()->layout().width, 1920);
     const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     EXPECT_EQ(layout.at("words").at("title"), "Trade with");
-    // The Vellid sell the scoop pod and buy the berth chits; the page lists what each side has, a
+    // The Vellid sell the scoop pod and buy the seed cases; the page lists what each side has, a
     // row to each item.
     const auto& data = game.run.host->data();
-    const int chit = data.items->find("berth_chit"), chart = data.items->find("scoop_pod");
+    const int seeds = data.items->find("seed_case"), chart = data.items->find("scoop_pod");
     EXPECT_TRUE(page->session().species_sells(chart));
-    EXPECT_TRUE(page->session().species_buys(chit));
+    EXPECT_TRUE(page->session().species_buys(seeds));
     const auto left = games::screens::trade_page::left_items(page->session());
     const auto right = games::screens::trade_page::right_items(page->session());
     const auto row_of = [](const std::vector<int>& list, int item) {
         const auto at = std::ranges::find(list, item);
         return at == list.end() ? -1 : static_cast<int>(at - list.begin());
     };
-    const int chit_row = row_of(left, chit), chart_row = row_of(right, chart);
-    ASSERT_GE(chit_row, 0);
+    const int case_row = row_of(left, seeds), chart_row = row_of(right, chart);
+    ASSERT_GE(case_row, 0);
     ASSERT_GE(chart_row, 0);
-    ASSERT_LT(chit_row, 6);
+    ASSERT_LT(case_row, 6);
     ASSERT_LT(chart_row, 6);
-    ASSERT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(6));
+    ASSERT_EQ(game.run.game->hold_count_of("seed_case"), std::optional<long long>(6));
     ASSERT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(2));
-    // A chit (five) for a pod (three): within the three the game gives away.
-    click(*game.walk, middle_of(layout.at("page").at("left_rows")[chit_row]));
+    // A seed case (five) for a pod (three): within the three the game gives away.
+    click(*game.walk, middle_of(layout.at("page").at("left_rows")[case_row]));
     click(*game.walk, middle_of(layout.at("page").at("right_rows")[chart_row]));
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
-    EXPECT_EQ(game.run.game->hold_count_of("berth_chit"), std::optional<long long>(5));
+    EXPECT_EQ(game.run.game->hold_count_of("seed_case"), std::optional<long long>(5));
     EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(3));
 }
 
@@ -595,7 +595,7 @@ TEST(long_ebb_rules, the_sesh_have_no_use_for_a_hold_with_nothing_they_buy) {
     auto view = game.view();
     for (const char* id : {"spin_coil", "thrust_bell", "lance_lens", "fore_screen", "aft_screen",
                            "cell_stack", "star_compass", "range_eye", "hornet", "scoop_pod",
-                           "plating", "berth_chit", "tide_chart", "ballast_ice"}) {
+                           "plating", "seed_case", "tide_chart", "ballast_ice"}) {
         const auto held = game.run.game->hold_count_of(id).value_or(0);
         view.cargo().add(data.items->find(id), -static_cast<int>(held));
     }
@@ -619,8 +619,8 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     EXPECT_EQ(data.numbers.resource_places, 8);
     for (const char* id : {"tide_chart", "keel_weld", "wake_line", "ballast_ice"})
         EXPECT_EQ(data.items->category_of(item(id)), games::trade::category::resources) << id;
-    EXPECT_EQ(data.items->category_of(item("berth_chit")), games::trade::category::components);
-    // On an ordinary page a part or a chit does not pay for a loan, and ice does.
+    EXPECT_EQ(data.items->category_of(item("seed_case")), games::trade::category::components);
+    // On an ordinary page a part or a seed case does not pay for a loan, and ice does.
     auto view = game.view();
     view.cargo().add(item("star_compass"), 2);
     view.cargo().add(item("ballast_ice"), 7);
@@ -628,7 +628,7 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     ASSERT_NE(page, nullptr);
     auto& session = const_cast<games::trade::session&>(page->session());
     EXPECT_FALSE(session.one_table());
-    EXPECT_EQ(session.offer(item("berth_chit")), games::trade::status::ok);
+    EXPECT_EQ(session.offer(item("seed_case")), games::trade::status::ok);
     EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
     EXPECT_FALSE(session.acceptable(games::trade::category::resources));
     EXPECT_FALSE(session.acceptable(games::trade::category::components));
@@ -666,13 +666,13 @@ TEST(long_ebb_rules, a_conversations_offer_trades_at_its_own_row_of_the_species)
     ASSERT_EQ(data.talk_prices.size(), 4u);
     EXPECT_EQ(data.one_table_offers.size(), 4u);
     const auto chart = data.items->find("tide_chart"), compass = data.items->find("star_compass"),
-               chit = data.items->find("berth_chit");
+               seeds = data.items->find("seed_case");
     // The offer is a whole row: the Vellid's chart at nine, and nothing else of theirs.
     auto* const page = open_trade(game, 2, "vellid_chart");
     ASSERT_NE(page, nullptr) << "the offer's trade page does not open";
     EXPECT_TRUE(page->session().species_sells(chart));
     EXPECT_TRUE(page->session().species_buys(compass));
-    EXPECT_FALSE(page->session().species_buys(chit)) << "the offer replaces the whole row";
+    EXPECT_FALSE(page->session().species_buys(seeds)) << "the offer replaces the whole row";
     game.run.session->screens().pop();
     // An offer that does not exist opens no page.
     EXPECT_EQ(open_trade(game, 2, "no_such_offer"), nullptr);
@@ -691,7 +691,7 @@ TEST(long_ebb_rules, the_conversations_see_the_day_the_place_and_what_the_tug_ho
     EXPECT_EQ(vars["ebb.day"], 14);
     EXPECT_EQ(vars["ebb.place"], 1) << "a new game starts at Harbour, the system numbered 0";
     EXPECT_EQ(vars["ebb.drowned"], 0);
-    EXPECT_EQ(vars["have.berth_chit"], 6);
+    EXPECT_EQ(vars["have.seed_case"], 6);
     EXPECT_EQ(vars["have.tide_chart"], 0);
     // And the action the graphs start with answers the same, from the day it is then.
     vars["mod.long-ebb.day"] = 16;

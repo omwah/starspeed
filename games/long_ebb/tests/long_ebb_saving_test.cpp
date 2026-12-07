@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -610,4 +611,33 @@ TEST(long_ebb_saving, a_name_keeps_the_case_typed_and_is_found_whatever_the_case
     ASSERT_TRUE(load_from_the_title(game, "mYgAmE"));
     EXPECT_EQ(game.walk->screen_name(), "cockpit");
     EXPECT_EQ(take(game), saved);
+}
+
+TEST(long_ebb_saving, a_game_saved_with_berth_chits_loads_with_as_many_seed_cases) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_former_item");
+    ASSERT_TRUE(game.begin());
+    game.view().cargo().add(game.item("seed_case"), -2);
+    ASSERT_EQ(game.held("seed_case"), 4);
+    const auto file = game.run.game->save_file_named("chits");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    // The file as the game wrote it while the item was a berth chit: the same but for the id.
+    std::ostringstream text;
+    text << std::ifstream(file).rdbuf();
+    auto old = text.str();
+    int renamed = 0;
+    const std::string now = "seed_case", then = "berth_chit";
+    for (auto at = old.find(now); at != std::string::npos; at = old.find(now, at + then.size())) {
+        old.replace(at, now.size(), then);
+        ++renamed;
+    }
+    ASSERT_GE(renamed, 3) << "the hold, the ship's spares and the prices name it";
+    std::ofstream(file) << old;
+    game.view().cargo().add(game.item("seed_case"), -4);
+    const auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(game.held("seed_case"), 4);
+    const auto& declared = *game.view().player_model().declared();
+    EXPECT_EQ(declared.spares[static_cast<std::size_t>(game.item("seed_case"))], 4);
+    std::filesystem::remove(file);
 }

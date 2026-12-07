@@ -26,10 +26,10 @@ import quantise as Q
 P = Q.pal()
 
 ITEMS = ["spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "fore_screen", "aft_screen", "cell_stack",
-         "star_compass", "range_eye", "gnat", "hornet", "maul", "scoop_pod", "hail_buoy", "plating", "berth_chit",
+         "star_compass", "range_eye", "gnat", "hornet", "maul", "scoop_pod", "hail_buoy", "plating", "seed_case",
          "fuel", "tide_chart", "keel_weld", "wake_line", "ballast_ice"]
 NAMES = ["Spin coil", "Thrust bell", "Lance emitter", "Lance lens", "Fore screen", "Aft screen", "Cell stack",
-         "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Berth chit",
+         "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Seed case",
          "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice"]
 PARTS = ITEMS[:9]
 MOVING = ("spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "cell_stack")

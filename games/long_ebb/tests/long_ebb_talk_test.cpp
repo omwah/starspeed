@@ -161,7 +161,7 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
                        {"species.3.standing", 16},
                        {"species.4.standing", 10}};
             for (const char* item : {"ballast_ice", "tide_chart", "keel_weld", "wake_line",
-                                     "berth_chit", "plating", "star_compass"}) {
+                                     "seed_case", "plating", "star_compass"}) {
                 v[std::string("have.") + item] = rich;
                 v[std::string("have.working.") + item] = rich;
             }
@@ -700,7 +700,7 @@ TEST(long_ebb_talk, where_says_where_the_talk_is_the_day_and_what_the_tug_holds)
     EXPECT_EQ(vars["ebb.day"], 40);
     EXPECT_EQ(vars["have.tide_chart"], 0);
     EXPECT_EQ(vars["have.spares"], 23) << "the starting hold: four gnats, a hornet, a maul, three "
-                                          "buoys, six plating, six chits and two pods";
+                                          "buoys, six plating, six seed cases and two pods";
     EXPECT_FALSE(vars.contains("have.fuel")) << "the tank is not a thing held";
 }
 

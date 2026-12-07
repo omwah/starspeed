@@ -64,18 +64,18 @@ int* spares_of(declared_ship& ship, std::string_view id) {
 }
 
 /// Runs `deal` (a hit's or a demand's taking from the reserves) with the plating item counted as
-/// the ship's plating, which is spent before any other spare, and with the berth chits put aside,
+/// the ship's plating, which is spent before any other spare, and with the seed cases put aside,
 /// which a hit or a demand never takes. What is left of both is put back after.
 template <class Deal> int with_plating_first(declared_ship& ship, Deal&& deal) {
     int* const plating = spares_of(ship, "plating");
-    int* const chits = spares_of(ship, "berth_chit");
+    int* const cases = spares_of(ship, "seed_case");
     const int own = ship.plating;
     const int armour = plating ? *plating : 0;
-    const int aside = chits ? *chits : 0;
+    const int aside = cases ? *cases : 0;
     if (plating)
         *plating = 0;
-    if (chits)
-        *chits = 0;
+    if (cases)
+        *cases = 0;
     ship.plating += armour;
     const int result = deal();
     // (The item's plating is spent first: the ship's own, if it has any, is kept until it is gone.)
@@ -83,8 +83,8 @@ template <class Deal> int with_plating_first(declared_ship& ship, Deal&& deal) {
     ship.plating = std::min(own, left);
     if (plating)
         *plating += left - ship.plating;
-    if (chits)
-        *chits += aside;
+    if (cases)
+        *cases += aside;
     return result;
 }
 

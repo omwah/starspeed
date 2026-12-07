@@ -17,7 +17,7 @@
     "star_compass": 8,
     "range_eye": 6,
     "hornet": 32,
-    "berth_chit": 5,
+    "seed_case": 5,
     "ballast_ice": 2
    }
   },
@@ -64,7 +64,7 @@
     "hornet": 34,
     "scoop_pod": 1,
     "plating": 1,
-    "berth_chit": 2,
+    "seed_case": 2,
     "tide_chart": 20,
     "ballast_ice": 4
    }

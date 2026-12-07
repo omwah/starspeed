@@ -28,6 +28,11 @@
             "description": "The words the item is shown with (up to 64 characters, no control characters). Optional: the trading page's own words are used otherwise.",
             "type": "string", "maxLength": 64
           },
+          "formerly": {
+            "description": "Ids the item had before, at most 4, none of them an id or a former id of another item. A saved game that names one is read as naming this item, so that an item can be renamed and its counts kept.",
+            "type": "array", "maxItems": 4,
+            "items": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" }
+          },
           "currency": {
             "description": "Whether every species buys the item, so that it is in effect the money (default false). At most one item is, and not the tank's.",
             "type": "boolean"

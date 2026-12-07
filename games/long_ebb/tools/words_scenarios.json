@@ -25,29 +25,29 @@
   "vellid": [
     {
       "name": "the first meeting, at Margin",
-      "vars": {"ebb.place": 2, "species.2.standing": 4, "have.berth_chit": 6, "have.star_compass": 2}
+      "vars": {"ebb.place": 2, "species.2.standing": 4, "have.seed_case": 6, "have.star_compass": 2}
     },
     {
       "name": "the first meeting, at Lectern",
-      "vars": {"ebb.place": 3, "species.2.standing": 4, "have.berth_chit": 6, "have.star_compass": 2}
+      "vars": {"ebb.place": 3, "species.2.standing": 4, "have.seed_case": 6, "have.star_compass": 2}
     },
     {
       "name": "at Lectern, met, knowing where the herd is",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "species.4.standing": 10,
-        "have.berth_chit": 6, "have.star_compass": 2, "ebb.saw_herd": 1
+        "have.seed_case": 6, "have.star_compass": 2, "ebb.saw_herd": 1
       }
     },
     {
-      "name": "at Lectern, met, with one berth chit and no Ebb clock",
-      "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "have.berth_chit": 1}
+      "name": "at Lectern, met, with one seed case and no Ebb clock",
+      "vars": {"ebb.place": 3, "species.2.met": 1, "species.2.standing": 4, "have.seed_case": 1}
     },
     {"name": "kites met on a journey", "vars": {"ebb.place": 0, "species.2.standing": 4, "have.star_compass": 2}},
     {
       "name": "a friend, at Lectern, with the chart",
       "vars": {
         "ebb.place": 3, "species.2.met": 1, "species.2.treaty": 1, "ebb.archive_aboard": 1,
-        "have.tide_chart": 1, "have.berth_chit": 4
+        "have.tide_chart": 1, "have.seed_case": 4
       }
     },
     {

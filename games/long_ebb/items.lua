@@ -17,7 +17,7 @@ return {
   "scoop_pod",
   "hail_buoy",
   "plating",
-  "berth_chit",
+  "seed_case",
   "fuel",
   "tide_chart",
   "keel_weld",

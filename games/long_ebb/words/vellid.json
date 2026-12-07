@@ -112,12 +112,12 @@
     {
       "name": "terms",
       "prose": [
-        "The council's terms. Clause one: a tide chart is",
-        "a loan, and a loan has a price. Clause two: we",
-        "take instruments gladly, and ask less of those",
-        "who bring them. Clause three: carry two berths of",
-        "our archive out of the Shoal, and the chart is",
-        "lent with our friendship."
+        "The council's terms. Clause one: a tide chart is a",
+        "loan, and a loan has a price. Clause two: we take",
+        "instruments gladly, and ask less of those who bring",
+        "them. Clause three: carry our archive out of the",
+        "Shoal, and leave one case of your seed in its place,",
+        "and the chart is lent with our friendship."
       ],
       "right": ["Leave"]
     },
@@ -125,10 +125,11 @@
       "name": "archive",
       "prose": [
         "Entered. Clause one: two cases of the archive go",
-        "aboard your ark, in the berths you gave. Clause",
-        "two: the chart is lent. Clause three: the Vellid",
-        "and the humans are friends, and it is written so.",
-        "Do not show our chart to anyone who wagers."
+        "aboard your ark, and one case of your seed stays",
+        "with us in their place. Clause two: the chart is",
+        "lent. Clause three: the Vellid and the humans are",
+        "friends, and it is written so. Do not show our",
+        "chart to anyone who wagers."
       ],
       "right": ["Go on"]
     },

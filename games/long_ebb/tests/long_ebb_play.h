@@ -65,7 +65,7 @@ struct play {
         // (The briefing is read through: the needs, the pay, and the lines between.)
         ++spent.talks;
         spent.talk_chars += node_chars();
-        for (const std::size_t at : {0, 0, 1, 0}) {
+        for (const std::size_t at : {0, 0, 1, 0, 0}) {
             auto* const t = talk();
             const auto* const state = t ? t->runner().current() : nullptr;
             if (!state)
