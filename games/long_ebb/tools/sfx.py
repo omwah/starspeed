@@ -27,6 +27,7 @@ FADE_IN = 0.002      # seconds
 FADE_OUT = 0.012
 
 # Pitches of D dorian, so the effects sit with the tune.
+E4, A4 = 329.628, 440.0
 D5, E5, F5, A5, D6, E6 = 587.330, 659.255, 698.456, 880.0, 1174.659, 1318.510
 
 
@@ -187,6 +188,22 @@ def hail():
     return chirp(t, 0.00, A5, 0.14) + chirp(t, 0.09, D6, 0.14) + chirp(t, 0.18, E6, 0.24)
 
 
+def klaxon():
+    """The alarm of a fleet near: two reedy tones, the higher and then the lower, each rough
+    with a quick beat, and a gap after them (it is sounded again every second)."""
+    t = seconds(0.50)
+    out = np.zeros(len(t))
+    for start, hz in ((0.0, A4), (0.25, E4)):
+        local = t - start
+        on = (local >= 0.0) & (local < 0.23)
+        reed = sum(np.sin(2.0 * np.pi * k * hz * local) / k for k in range(1, 9))
+        rough = 1.0 - 0.35 * (0.5 - 0.5 * np.cos(2.0 * np.pi * 34.0 * local))
+        shape = (1.0 - np.exp(-np.maximum(local, 0.0) / 0.006)) \
+            * np.minimum(1.0, np.maximum(0.23 - local, 0.0) / 0.03)
+        out += np.where(on, reed * rough * shape, 0.0)
+    return filtered(out, 2600.0, 0.7, "low")
+
+
 def menu_move():
     """Moving along a menu: one soft tick."""
     t = seconds(0.07)
@@ -332,6 +349,7 @@ EFFECTS = {
     "explosion": explosion,
     "launch": launch,
     "hail": hail,
+    "klaxon": klaxon,
     "bump": bump,
     "bump_heavy": bump_heavy,
     "menu_move": menu_move,

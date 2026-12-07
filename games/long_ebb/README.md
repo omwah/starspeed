@@ -222,7 +222,7 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
 | `hit_taken.wav` | `effect.cockpit.system_damaged` | the same, and also `effect.cockpit.hit` (a little quieter) |
 | `bump.wav`, `bump_heavy.wav` | `effect.fight.bump`, `effect.fight.bump_heavy` | the same: the fight asks for them by the numbers 10 and 15 (two hulls bumping, and bumping hard) |
-| `hail.wav` | `effect.fight.hail` | the same, and also `effect.cockpit.klaxon` (the alarm of a fleet near in the drive, until the game has a sound of its own for it) |
+| `klaxon.wav` | `effect.cockpit.klaxon` | the same (the alarm of a fleet near in the drive) |
 | `launch.wav`, `menu_confirm.wav` | `effect.cockpit.launch`, `effect.ui.confirm` | the same |
 | `drive_run.wav`, `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav` | `effect.drive.run`, `effect.drive.spin_up`, `effect.drive.loop`, `effect.drive.spin_down` | the same: the program does not ask for them yet (see *The drive* in the [sound notes](tools/audio.md)) |
 | `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |

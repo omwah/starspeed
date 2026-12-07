@@ -1038,7 +1038,14 @@ TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_kla
     games::hooks::game_data data;
     std::vector<std::string> warnings;
     ASSERT_TRUE(games::pack::read_pack_cues(files, data, warnings));
-    EXPECT_TRUE(data.cues.find("effect.cockpit.klaxon"));
+    const auto* klaxon = data.cues.find("effect.cockpit.klaxon");
+    ASSERT_TRUE(klaxon);
+    // It is an alarm of its own, not the hail's chirp, and its file is among the game's.
+    ASSERT_EQ(klaxon->sources.size(), 1u);
+    const auto* recording = std::get_if<audio::recording_source>(&klaxon->sources.front());
+    ASSERT_TRUE(recording);
+    EXPECT_EQ(recording->file, "audio/klaxon.wav");
+    EXPECT_TRUE(files.exists(recording->file));
 }
 
 TEST(long_ebb_hail,

@@ -73,6 +73,14 @@ sha256 = "ae4c2a978019667329c2d081607d7197dfc7c0bb0e7ef5300253b8241f1a1abf"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/klaxon.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py klaxon"
+inputs = []
+sha256 = "47b7edeb728524fdc4d56d759622904a4dcd1c7f29bc3e58dabb9f5d7e60da86"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/menu_move.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py menu_move"

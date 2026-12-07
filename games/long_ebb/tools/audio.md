@@ -36,6 +36,7 @@ runs `check_levels.py`.
 | `explosion.wav` | a ship breaking up | noise that darkens (seeds 41, 43, 47) over a boom falling from 85 Hz |
 | `launch.wav` | a craft or a hail buoy leaving | a band of noise rising from 350 to 2800 Hz (seed 53), a rising tone |
 | `hail.wav` | the hail's chirp | three quick notes, A5 D6 E6 |
+| `klaxon.wav` | the alarm of a fleet near in the drive | two reedy tones of 0.23 s, A4 (440 Hz) and then E4 (330 Hz), each of eight partials (the k-th at 1/k) made rough by a beat of 34 a second, through a low-pass at 2600 Hz; the last 0.02 s is silent |
 | `menu_move.wav` | moving along a menu | one tick on E5 |
 | `menu_confirm.wav` | choosing | D5 then A5 |
 | `deal.wav` | a deal struck | D5 F5 A5 D6, struck in turn and left to ring |
@@ -173,6 +174,7 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 | hail.wav | 0.420 | -6.00 | -18.2 | -17.9 | -12.3 | 0 | 0.1 | 13.4 | 1174 | 0.0000 | 0.0000 |
 | hit_given.wav | 0.220 | -6.00 | -24.2 | -23.5 | -18.1 | 0 | 0.0 | 8.0 | 2541 | 0.0000 | 0.0000 |
 | hit_taken.wav | 0.460 | -6.00 | -24.7 | -32.7 | -15.6 | 0 | 0.0 | 10.4 | 256 | 0.0000 | 0.0000 |
+| klaxon.wav | 0.500 | -6.00 | -14.0 | -16.9 | -12.6 | 0 | 0.2 | 20.0 | 609 | 0.0000 | 0.0000 |
 | lance.wav | 0.340 | -6.00 | -21.4 | -20.5 | -14.1 | 0 | 0.2 | 5.2 | 1936 | 0.0000 | 0.0000 |
 | launch.wav | 0.800 | -6.00 | -20.3 | -20.5 | -15.4 | 0 | 0.9 | 5.7 | 2026 | 0.0000 | 0.0000 |
 | menu_confirm.wav | 0.220 | -6.00 | -18.7 | -19.6 | -14.2 | 0 | 0.1 | 10.4 | 797 | 0.0000 | 0.0000 |
@@ -216,6 +218,11 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
   `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths and lets no more
   than a tenth of either's energy lie above 500 Hz, so that neither can be a clink.
+- The klaxon: `effect.cockpit.klaxon` (`klaxon.wav`, at 0.7 with priority 5), the program's own name: the
+  cockpit sounds it once a second while a fleet is near in the drive, over the drive's hum, so half of each
+  second is the alarm and half the hum alone. Its tones are the fifth and the ninth of the hum's note (D3), two
+  octaves below the hail's chirp, and reedy where the chirp is plain. Its mean level is the highest of the
+  effects (it is two held tones), which is why its cue is turned down.
 - The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`,
   `effect.drive.loop` (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
 - `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
@@ -223,7 +230,7 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
 
 ## Choices made here
 
-- Effect file names: `lance`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `menu_move`, `menu_confirm`,
+- Effect file names: `lance`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `klaxon`, `menu_move`, `menu_confirm`,
   `deal`, and `drive_spin_up`, `drive_loop`, `drive_spin_down`, `drive_run`.
 - The drive's note is 147 Hz, not D3's 146.83 Hz (1.9 cents sharp), so that a cycle is 150 whole frames and the
   loop needs no cross-fade.
@@ -245,6 +252,8 @@ Of the bumps: that they sound like two massive things striking and not like a dr
 heard at all on small speakers (nearly all of both is below 500 Hz), and that a ram that costs something, which
 the program also answers with the blow on the tug (`effect.cockpit.hit`, `hit_taken.wav`, asked for by name),
 is not made a clink again by that sound's plate tones.
+Of the klaxon: that it reads as a ship's alarm and not as a toy horn, that ten of them a second apart over the
+hum are urgent and not tiring, and that 0.7 is the right volume.
 Of the drive: that it is warm and not a buzz, that its rise reads as a drive spinning up and the drum stroke at
 its start is not a thump too many, that the loop's slow swell (once in 1.6 s) is not felt as a repeat over a long
 journey, that it can be heard on small speakers (most of it is below 300 Hz), and that 0.5 is the right volume

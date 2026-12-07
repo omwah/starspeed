@@ -17,6 +17,7 @@
     "effect.cockpit.explosion": {"priority": 6, "sources": [{"recording": "audio/explosion.wav"}]},
     "effect.cockpit.launch": {"priority": 4, "volume": 0.8, "sources": [{"recording": "audio/launch.wav"}]},
     "effect.fight.hail": {"priority": 4, "volume": 0.7, "sources": [{"recording": "audio/hail.wav"}]},
+    "effect.cockpit.klaxon": {"priority": 5, "volume": 0.7, "sources": [{"recording": "audio/klaxon.wav"}]},
     "effect.ui.move": {"priority": 1, "volume": 0.4, "sources": [{"recording": "audio/menu_move.wav"}]},
     "effect.ui.confirm": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/menu_confirm.wav"}]},
     "effect.trade.deal": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/deal.wav"}]},
@@ -24,8 +25,7 @@
     "effect.drive.spin_up": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_spin_up.wav"}]},
     "effect.drive.loop": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_loop.wav", "loop": true}]},
     "effect.drive.spin_down": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_spin_down.wav"}]},
-    "effect.cockpit.hit": {"priority": 4, "volume": 0.6, "sources": [{"recording": "audio/hit_taken.wav"}]},
-    "effect.cockpit.klaxon": {"priority": 5, "volume": 0.8, "sources": [{"recording": "audio/hail.wav"}]}
+    "effect.cockpit.hit": {"priority": 4, "volume": 0.6, "sources": [{"recording": "audio/hit_taken.wav"}]}
   },
   "numbers": {
     "5": "effect.cockpit.launch",

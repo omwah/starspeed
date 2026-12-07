@@ -19,7 +19,7 @@ end against the loop's start, the loop's end against the spin-down's start). A j
 if the step across it, and the change of step, are no larger than the largest inside the
 loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
 spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
-where the loop starts in it.
+where the loop starts in it. The klaxon's cue must play the klaxon.
 
 `--table` prints the table of the notes file. Needs numpy (a run without it exits 77, which
 ctest reads as skipped, and so does a run on Git LFS pointers that have not been fetched).
@@ -62,7 +62,8 @@ UP, LOOP, DOWN, RUN = ("drive_spin_up.wav", "drive_loop.wav", "drive_spin_down.w
 OPEN_START = {LOOP, DOWN}
 OPEN_END = {UP, LOOP, RUN}
 LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
-           "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2)}
+           "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2),
+           "klaxon.wav": (0.4, 0.6)}   # (sounded again every second: half of it is the gap)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
 SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
@@ -72,6 +73,9 @@ SHARED_BELOW_DB = 3.0                 # and none of the others more than this be
 # lie above DULL_HZ, and the heavy bump is the longer of the two.
 DULL = {"bump.wav": 0.10, "bump_heavy.wav": 0.10}
 DULL_HZ = 500.0
+
+# Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
+PLAYS = {"effect.cockpit.klaxon": "klaxon.wav"}
 
 
 def db(value):
@@ -170,6 +174,18 @@ def join_of(before, after, loop):
     return step, bend
 
 
+def cue_faults(cues_path):
+    """The cues that must play their own recordings."""
+    with open(cues_path, encoding="utf-8") as f:
+        cues = json.load(f)["cues"]
+    faults = []
+    for name, wanted in PLAYS.items():
+        sources = cues.get(name, {}).get("sources", [])
+        if [source.get("recording") for source in sources] != ["audio/" + wanted]:
+            faults.append(f"cues: {name} does not play audio/{wanted}")
+    return faults
+
+
 def drive_faults(measured, cues_path):
     """The joins of the drive's sounds, the file that holds two of them, and its cue."""
     faults = []
@@ -235,6 +251,8 @@ def main(argv):
         faults.append("bump_heavy.wav: is not longer than bump.wav")
     more, joins = drive_faults(measured, None if arguments else CUES)
     faults += more
+    if not arguments:
+        faults += cue_faults(CUES)
     if table:
         print("| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | "
               "Silence before ms | Silence after ms | Centre Hz | First | Last |")
