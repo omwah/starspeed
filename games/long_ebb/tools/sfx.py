@@ -27,7 +27,7 @@ FADE_IN = 0.002      # seconds
 FADE_OUT = 0.012
 
 # Pitches of D dorian, so the effects sit with the tune.
-E4, A4 = 329.628, 440.0
+F2, A2 = 87.307, 110.0
 D5, E5, F5, A5, D6, E6 = 587.330, 659.255, 698.456, 880.0, 1174.659, 1318.510
 
 
@@ -204,19 +204,22 @@ def hail():
 
 
 def klaxon():
-    """The alarm of a fleet near: two reedy tones, the higher and then the lower, each rough
-    with a quick beat, and a gap after them (it is sounded again every second)."""
-    t = seconds(0.50)
+    """The alarm of a fleet near: one low electric buzz that whoops up a third and holds, cut
+    off short, and a gap after it (it is sounded again every second). The buzz is a pulse wave
+    built from its harmonics, each weighed by where it lies among three fixed bands, so the
+    colour sweeps as the pitch climbs."""
+    t = seconds(0.62)
+    place = 1.0 - (1.0 - np.minimum(t / 0.20, 1.0)) ** 2
+    hz = F2 * (A2 / F2) ** place
+    turn = 2.0 * np.pi * np.cumsum(hz) / RATE
     out = np.zeros(len(t))
-    for start, hz in ((0.0, A4), (0.25, E4)):
-        local = t - start
-        on = (local >= 0.0) & (local < 0.23)
-        reed = sum(np.sin(2.0 * np.pi * k * hz * local) / k for k in range(1, 9))
-        rough = 1.0 - 0.35 * (0.5 - 0.5 * np.cos(2.0 * np.pi * 34.0 * local))
-        shape = (1.0 - np.exp(-np.maximum(local, 0.0) / 0.006)) \
-            * np.minimum(1.0, np.maximum(0.23 - local, 0.0) / 0.03)
-        out += np.where(on, reed * rough * shape, 0.0)
-    return filtered(out, 2600.0, 0.7, "low")
+    for k in range(1, int(5200.0 / A2) + 1):
+        f = k * hz
+        weight = 0.15 / (1.0 + f / 400.0)
+        for centre, width, much in ((880.0, 140.0, 1.0), (1540.0, 220.0, 2.0), (2500.0, 400.0, 1.2)):
+            weight = weight + much * np.exp(-0.5 * ((f - centre) / width) ** 2)
+        out += np.sin(np.pi * k * 0.30) / k * weight * np.cos(k * turn)
+    return out * (1.0 - np.exp(-t / 0.003)) * np.minimum(1.0, np.maximum(0.59 - t, 0.0) / 0.02)
 
 
 def menu_move():

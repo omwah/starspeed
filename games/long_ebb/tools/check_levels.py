@@ -19,7 +19,8 @@ end against the loop's start, the loop's end against the spin-down's start). A j
 if the step across it, and the change of step, are no larger than the largest inside the
 loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
 spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
-where the loop starts in it. The klaxon's cue must play the klaxon.
+where the loop starts in it. The klaxon's cue must play the klaxon, and the klaxon must be one low buzz
+that climbs and then holds its pitch, most of it above the drive's hum: not two notes.
 
 `--table` prints the table of the notes file. Needs numpy (a run without it exits 77, which
 ctest reads as skipped, and so does a run on Git LFS pointers that have not been fetched).
@@ -63,7 +64,7 @@ OPEN_START = {LOOP, DOWN}
 OPEN_END = {UP, LOOP, RUN}
 LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2),
-           "klaxon.wav": (0.4, 0.6),   # (sounded again every second: half of it is the gap)
+           "klaxon.wav": (0.4, 0.8),   # (sounded again every second: the rest is the gap)
            "lance.wav": (0.3, 0.7),    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
            "blaster.wav": (0.15, 0.4)}  # (a craft's blasters fire again after 12 frames: 0.8 s)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
@@ -82,6 +83,19 @@ GUNS = {"lance.wav": ((250.0, 0.20), (2000.0, 0.08)), "blaster.wav": ((250.0, 0.
 # A craft's gun is lighter than the tug's: shorter, and with less of its energy below this.
 DEEP_HZ = 150.0
 
+# The klaxon is one buzz that whoops up and then holds, not a siren of two notes. Its pitch is low
+# (a buzz, under KLAXON_MOST_HZ), climbs by between these numbers of semitones from its start to
+# its middle, and is the same (within KLAXON_HELD, a share) at its middle and near its end; no 50 ms
+# of it between its start and its cut-off is more than KLAXON_EVEN_DB under its loudest (no gap
+# inside it); and at least KLAXON_OVER_HUM of its energy lies above DULL_HZ, clear of the drive's hum.
+KLAXON = "klaxon.wav"
+KLAXON_MOST_HZ = 200.0
+KLAXON_CLIMB = (1.5, 12.0)
+KLAXON_HELD = 0.02
+KLAXON_EVEN_DB = 4.0
+KLAXON_OVER_HUM = 0.5
+KLAXON_TAIL = 0.08            # seconds before the end that the cut-off and the fade may take
+
 # Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
 PLAYS = {"effect.cockpit.klaxon": "klaxon.wav"}
 
@@ -96,6 +110,48 @@ def a_weight(frequencies):
     gain = (12194.0 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2))
                                        * (f2 + 12194.0 ** 2))
     return (gain * 10.0 ** (2.0 / 20.0)) ** 2
+
+
+def pitch_of(x, rate, at, length=0.06, lowest=60.0, highest=400.0):
+    """The pitch (Hz) of `length` seconds of `x` from `at` seconds: the shortest period at which
+    the sound is nearly as like itself as at any."""
+    part = x[int(at * rate):int((at + length) * rate)]
+    part = part - np.mean(part)
+    like = np.correlate(part, part, "full")[len(part) - 1:]
+    first, last = int(rate / highest), min(int(rate / lowest), len(like) - 1)
+    best = float(np.max(like[first:last + 1]))
+    for lag in range(first + 1, last):
+        if like[lag] >= 0.9 * best and like[lag] >= like[lag - 1] and like[lag] >= like[lag + 1]:
+            return rate / lag
+    return rate / (first + int(np.argmax(like[first:last + 1])))
+
+
+def klaxon_faults(name, m):
+    """What makes the klaxon a siren of two notes, or a sound lost under the hum."""
+    x, length = m["frames"], m["seconds"]
+    faults = []
+    start = pitch_of(x, RATE, 0.01)
+    middle = pitch_of(x, RATE, 0.5 * length - 0.03)
+    late = pitch_of(x, RATE, length - KLAXON_TAIL - 0.06)
+    climb = 12.0 * math.log2(middle / start)
+    if middle > KLAXON_MOST_HZ:
+        faults.append(f"{name}: its pitch is {middle:.0f} Hz, above {KLAXON_MOST_HZ:.0f}: not a buzz")
+    if not KLAXON_CLIMB[0] <= climb <= KLAXON_CLIMB[1]:
+        faults.append(f"{name}: its pitch goes from {start:.0f} to {middle:.0f} Hz, {climb:.1f} "
+                      f"semitones, not a climb of {KLAXON_CLIMB[0]} to {KLAXON_CLIMB[1]}")
+    if abs(late / middle - 1.0) > KLAXON_HELD:
+        faults.append(f"{name}: its pitch is {middle:.0f} Hz at its middle and {late:.0f} near its "
+                      f"end: a second note, not one held")
+    window = RATE // 20
+    levels = [db(math.sqrt(float(np.mean(x[i:i + window] ** 2))))
+              for i in range(window, int((length - KLAXON_TAIL) * RATE) - window, window // 2)]
+    if max(levels) - min(levels) > KLAXON_EVEN_DB:
+        faults.append(f"{name}: its level falls {max(levels) - min(levels):.1f} dB inside it, more "
+                      f"than {KLAXON_EVEN_DB:.0f}: a gap, or more than one sounding")
+    if m["bright"] < KLAXON_OVER_HUM:
+        faults.append(f"{name}: {100.0 * m['bright']:.0f} per cent of it is above {DULL_HZ:.0f} Hz, "
+                      f"less than {100.0 * KLAXON_OVER_HUM:.0f}: the hum would cover it")
+    return faults
 
 
 def measure(path):
@@ -160,6 +216,8 @@ def faults_of(name, m):
     if name in DULL and m["bright"] > DULL[name]:
         faults.append(f"{name}: {100.0 * m['bright']:.0f} per cent of it is above {DULL_HZ:.0f} Hz, "
                       f"more than {100.0 * DULL[name]:.0f}")
+    if name == KLAXON:
+        faults += klaxon_faults(name, m)
     if name in GUNS:
         (low_hz, low), (high_hz, high) = GUNS[name]
         if m["below"](low_hz) < low:

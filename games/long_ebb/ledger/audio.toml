@@ -86,7 +86,7 @@ path = "audio/klaxon.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py klaxon"
 inputs = []
-sha256 = "47b7edeb728524fdc4d56d759622904a4dcd1c7f29bc3e58dabb9f5d7e60da86"
+sha256 = "00d593020c4aa79b2662831c582390c8a40d4b55f8505a1c72ab01c7cbcc7a11"
 licence = "CC0-1.0"
 
 [[file]]
