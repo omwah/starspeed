@@ -126,7 +126,7 @@ drive cannot go astern); they do not move the throttle, which keeps `=` and `-`.
 off again; Shift with the turn keys still rolls as it did.
 
 The tug's cabin has four windows, and V looks out of each in turn (see [the cockpit's layout](modding/experimental/layouts-cockpit.md#the-windows-of-the-ship)): the first press
-looks out of the window ahead, then the one to the left, the one to the right and the one astern, and the press after that goes back to the first.
+looks out of the window ahead, then the one to the right, the one astern and the one to the left (clockwise), and the press after that goes back to the first.
 Only the picture changes: the ship, its sights and guns, the radar, the compass and the thrusters keep the tug's own nose. A lamp on the console under the
 view shows which window is in use. The view from a craft that is flown, and from the blaster turret, is as it was.
 

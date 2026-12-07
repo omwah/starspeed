@@ -596,12 +596,12 @@ def panel_dials(c):
     return out
 
 
-# The windows of the tug's cabin the view can look out of, in the order V takes them. The glass of the wheelhouse
+# The windows of the tug's cabin the view can look out of, in the order V takes them: clockwise seen from above. The glass of the wheelhouse
 # (the material tug_cabin of models/tug.glb) is a box with a sloped bow; its four vertical faces that look nearest
-# ahead, left, right and astern are the windows (the two bow faces between ahead and the sides are glass too, and are
+# ahead, right, astern and left are the windows (the two bow faces between ahead and the sides are glass too, and are
 # not used). The eye stands in the middle of the face and a quarter of a metre inside it, looking along the face's
 # outward normal. Metres are 24 units, as in models/ships.json.
-WINDOW_FACES = (("ahead", (0.0, 1.0)), ("left", (-1.0, 0.0)), ("right", (1.0, 0.0)), ("astern", (0.0, -1.0)))
+WINDOW_FACES = (("ahead", (0.0, 1.0)), ("right", (1.0, 0.0)), ("astern", (0.0, -1.0)), ("left", (-1.0, 0.0)))
 WINDOW_INSET = 0.25
 UNITS_PER_METRE = 24
 

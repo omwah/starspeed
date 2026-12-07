@@ -186,7 +186,7 @@ listed in `LOOSE` in the tool with the most air they now have: they may not get 
 would do better; the fights have none. The fights reject more than 64 boxes to a model; a model has between 3 and 14.
 The tug's five boxes are not cut: its cabin box holds the eye of the view (`eye` of `layouts/cockpit.json`).
 The wheelhouse's glass (the material `tug_cabin`) is a box with a sloped bow. Its four upright faces that look nearest ahead,
-left, right and astern are the four windows the view can look out of (`windows` of `layouts/cockpit.json`, taken in that order
+right, astern and left are the four windows the view can look out of (`windows` of `layouts/cockpit.json`, taken in that order
 by V); `layouts.py` reads them from `tug.glb` and puts the eye in the middle of each face, a quarter of a metre inside it, looking
 along its outward normal (the side faces are tilted 4 degrees toward the bow, so left is 49846 of 65536 round and right 15690). The two
 slanted faces of the bow are glass too and are not windows.

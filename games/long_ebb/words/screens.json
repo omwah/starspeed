@@ -96,7 +96,7 @@
     "probe_launched": "Hail buoy away.",
     "probe_no_reply": "No reply to the hail buoy.",
     "probe_none": "No hail buoy aboard.",
-    "windows": ["Looking ahead.", "Looking left.", "Looking right.", "Looking astern."],
+    "windows": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
     "warnings": {
       "vellid": "Vellid kites are near. Press P to hail them.",
       "orrow": "An Orrow patrol is near. Press P to hail it.",

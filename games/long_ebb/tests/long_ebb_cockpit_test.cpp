@@ -10,6 +10,8 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/wide/contact.h"
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/flight/projection.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/replay.h"
 #include "games/common/screens/cockpit_compositor.h"
@@ -4792,8 +4794,8 @@ TEST(long_ebb_cockpit, the_cabins_four_windows_are_four_faces_of_the_glass_in_th
     ASSERT_EQ(faces.size(), 6u) << "the glass has six upright faces: four walls and two at the bow";
     const json windows = json_of("layouts/cockpit.json").at("windows");
     ASSERT_EQ(windows.size(), 4u);
-    // Ahead, left, right and astern, in the order V takes them.
-    const std::array<std::array<double, 2>, 4> wanted{{{0, 1}, {-1, 0}, {1, 0}, {0, -1}}};
+    // Ahead, right, astern and left (clockwise seen from above), in the order V takes them.
+    const std::array<std::array<double, 2>, 4> wanted{{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}};
     const double scale = json_of("models/ships.json").at("meshes").at(1).at("scale").get<double>();
     EXPECT_EQ(json_of("models/ships.json").at("meshes").at(1).at("name"), "tug");
     std::set<const glass_face*> used;
@@ -4823,14 +4825,14 @@ TEST(long_ebb_cockpit, the_cabins_four_windows_are_four_faces_of_the_glass_in_th
         EXPECT_NEAR(turned * 65536, 0, 1.01);
         EXPECT_EQ(w.at("pitch").get<int>(), 0) << "an upright face looks level";
     }
-    // The four look ahead, to the left, to the right and astern as their names say, and stand in
+    // The four look ahead, to the right, astern and to the left as their names say, and stand in
     // the cabin (x within the glass, ahead of the cabin's back wall, below its roof).
     const auto yaw = [&](std::size_t i) { return windows.at(i).at("yaw").get<int>(); };
     EXPECT_EQ(yaw(0), 0);
-    EXPECT_NEAR(yaw(1), 49152, 800)
-        << "left is 270 degrees round, within the 4 degrees the glass is tilted";
-    EXPECT_NEAR(yaw(2), 16384, 800);
-    EXPECT_EQ(yaw(3), 32768);
+    EXPECT_NEAR(yaw(1), 16384, 800)
+        << "right is 90 degrees round, within the 4 degrees the glass is tilted";
+    EXPECT_EQ(yaw(2), 32768);
+    EXPECT_NEAR(yaw(3), 49152, 800);
     for (std::size_t i = 0; i < 4; ++i) {
         const auto& w = windows.at(i);
         EXPECT_LT(std::abs(w.at("x").get<int>()), 108);
@@ -4886,12 +4888,14 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
     lit(game.walk->picture(), -1); // (before the first press the view is from the eye, all dark)
     EXPECT_EQ(wide_world_of(*fight).window, std::nullopt);
     std::vector<content::image> frames;
-    const char* const names[] = {"ahead", "left", "right", "astern"};
+    const char* const names[] = {"ahead", "right", "astern", "left"};
     // The words the cockpit says as the view goes to each window are the pack's, and it says
     // nothing before the first press.
     const auto said = json_of("content/fight_words.json").at("window_views");
     ASSERT_EQ(said.size(), 4u);
     EXPECT_EQ(json_of("words/screens.json").at("fight").at("windows"), said);
+    EXPECT_EQ(said, json::array(
+                        {"Looking ahead.", "Looking right.", "Looking astern.", "Looking left."}));
     EXPECT_TRUE(fight->message_line().empty());
     for (int press_number = 0; press_number < 6; ++press_number) {
         const int window = press_number % 4;
@@ -4918,6 +4922,61 @@ TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_s
                 << names[a] << " and " << names[b] << " see different things";
 }
 
+TEST(long_ebb_cockpit, v_turns_the_view_clockwise_and_a_ship_on_a_side_is_in_that_sides_window) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_windows_clockwise");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = game.fight(2, 0, 4);
+    ASSERT_NE(fight, nullptr);
+    // A side of the tug in its own axes: x to its right, y ahead.
+    struct side {
+        const char* words;
+        int x, y;
+    };
+    const std::array<side, 4> sides{{{"Looking ahead.", 0, 1},
+                                     {"Looking right.", 1, 0},
+                                     {"Looking astern.", 0, -1},
+                                     {"Looking left.", -1, 0}}};
+    // Where a point (the tug's axes, whole units from its centre) is seen in the view as it is.
+    const auto seen = [&](int x, int y) {
+        auto& world = wide_world_of(*fight);
+        const auto& tug = world.bodies[0];
+        const auto off = games::combat::wide::rotate(
+            tug.facing, {std::int64_t{x} * fine_units, std::int64_t{y} * fine_units, 0});
+        put_body(world, 2, static_cast<int>((tug.at.x + off.x) / fine_units),
+                 static_cast<int>((tug.at.y + off.y) / fine_units),
+                 static_cast<int>(tug.at.z / fine_units));
+        const auto* const wide = fight->sim().wide();
+        const auto d = wide->view_from_eye(0, 2);
+        return games::flight::project_point_wide(wide->view_projection(0), d[0], d[1], d[2], 160,
+                                                 100);
+    };
+    for (std::size_t press_number = 0; press_number < 5; ++press_number) {
+        const std::size_t window = press_number % 4;
+        SCOPED_TRACE(sides[window].words);
+        ASSERT_TRUE(press(*game.walk, "key:v"));
+        game.walk->run_ticks(4);
+        EXPECT_EQ(fight->message_line(), sides[window].words);
+        // A ship far off on that side is near the middle of the view, and on no other side.
+        for (std::size_t other = 0; other < 4; ++other) {
+            const auto at = seen(20000 * sides[other].x, 20000 * sides[other].y);
+            if (other == window) {
+                EXPECT_TRUE(at.in_front);
+                EXPECT_NEAR(at.x, 160, 40);
+            } else {
+                EXPECT_TRUE(!at.in_front || std::abs(at.x - 160) > 160)
+                    << "seen from " << sides[other].words;
+            }
+        }
+        // And clockwise: what is toward the next side round is to the right in this view.
+        const side& next = sides[(window + 1) % 4];
+        const auto at =
+            seen(20000 * sides[window].x + 5000 * next.x, 20000 * sides[window].y + 5000 * next.y);
+        EXPECT_TRUE(at.in_front);
+        EXPECT_GT(at.x, 170);
+    }
+}
+
 TEST(long_ebb_cockpit, a_yawing_tug_at_speed_is_seen_out_of_the_aft_window_as_that_window_sees_it) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_window_motion");
@@ -4932,8 +4991,8 @@ TEST(long_ebb_cockpit, a_yawing_tug_at_speed_is_seen_out_of_the_aft_window_as_th
     game.walk->run_ticks(2);
     const auto fore = game.walk->picture();
     shoot_full(fore, "motion_fore_after_yaw.png");
-    // The astern window is the fourth press of V.
-    for (int k = 0; k < 4; ++k)
+    // The astern window is the third press of V.
+    for (int k = 0; k < 3; ++k)
         ASSERT_TRUE(press(*game.walk, "key:v"));
     game.walk->run_ticks(4);
     const auto aft = game.walk->picture();
