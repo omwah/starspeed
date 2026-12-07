@@ -102,6 +102,9 @@ public:
         std::vector<std::string> resource_labels; ///< the resources page's four buttons
         std::string title, resource_title, count_format, price_format, resource_count_format;
         std::vector<std::string> item_names; ///< what is said of each item below the table
+        /// A line about each item, said below the table in its name's place (empty, or an item's
+        /// line empty: the name).
+        std::vector<std::string> item_about;
         /// What the page says under the value bar when a deal is refused (none: it says nothing).
         struct refusal_words {
             std::string nothing;         ///< nothing is on the table
@@ -208,6 +211,10 @@ public:
     /// What the page says of a refused deal, in place of the name of the item marked (until
     /// something else is done); empty when it says nothing.
     const std::string& said() const { return said_; }
+    /// The words below the table now: what is said, or else those of the item marked.
+    std::string caption() const { return shown_state().caption; }
+    /// What the page is drawn from.
+    const trade_page::assets& page_assets() const { return page_->data(); }
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// Whether both tables are one deal (see `trade::session::set_one_table`).
@@ -256,6 +263,8 @@ private:
     /// gives entries back): the side (0 none, 1 what is offered, 2 what is requested) and the
     /// place on it.
     int table_side_ = 0, table_at_ = 0;
+    /// What the page shows now.
+    trade_page::state shown_state() const;
     /// The entries of the table's side on the page that is up.
     const std::vector<int>& table_side(int side) const;
     /// Takes the entry at `at` of a side back off the table.

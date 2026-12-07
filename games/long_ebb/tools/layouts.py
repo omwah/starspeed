@@ -97,6 +97,8 @@ def trade():
                               "number": 5 + resource_places + i})
     title = t["title"]
     caption = t["caption"]
+    with open(os.path.join(ROOT, "words", "screens.json")) as f:
+        trade_about = json.load(f)["trade"]["about"]
     record = {
         "space": [1920, 1080],
         "shape": "square",
@@ -181,6 +183,9 @@ def trade():
             "unwanted_count": "%2d held  --",
             "not_bought": "They do not buy that.",
             "items": [i["name"] for i in ITEMS],
+            # A line about the item marked, in the place of its name (words/screens.json, trade.about,
+            # keyed by the item's id).
+            "about": [trade_about[i["id"]] for i in ITEMS],
             # What the page says when a deal is refused, in the place of the item's name.
             "refusals": {
                 "nothing": "The table is bare.",

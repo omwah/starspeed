@@ -14,6 +14,7 @@
 #include "games/common/world/components.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "render/indexed_renderer.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -445,4 +446,39 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
     const auto words = json_of("layouts/trade.json").at("words");
     EXPECT_EQ(words.at("not_bought"), "They do not buy that.");
     EXPECT_TRUE(json_of("layouts/trade.json").at("take_back").get<bool>());
+}
+
+TEST(long_ebb_items, every_item_has_a_line_on_the_trade_page_that_fits_the_message_area) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_trade_lines");
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.numbers["species"] = 2;
+    auto screen = game.run.game->make_named("trade", args);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+    ASSERT_NE(page, nullptr);
+    const auto& assets = page->page_assets();
+    const auto& items = *game.run.host->data().items;
+    ASSERT_EQ(assets.item_about.size(), items.size());
+    render::indexed_renderer measure;
+    const auto words = json_of("words/screens.json").at("trade").at("about");
+    EXPECT_EQ(words.size(), items.size());
+    int seed_cases = 0;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& item = items.at(static_cast<int>(i));
+        const auto& line = assets.item_about[i];
+        SCOPED_TRACE(item.id + ": " + line);
+        ASSERT_FALSE(line.empty());
+        EXPECT_EQ(line, words.at(item.id).get<std::string>());
+        EXPECT_EQ(line.back(), '.');
+        // (A margin of a letter's width at each end of the area.)
+        EXPECT_LE(measure.text_width(assets.label_font, line), assets.layout.caption.width - 32);
+        if (line == "Seed case: living seed from the ark's gardens.") {
+            ++seed_cases;
+            EXPECT_TRUE(item.id == "berth_chit" || item.id == "seed_case");
+        } else {
+            EXPECT_TRUE(line.starts_with(item.name + ": "));
+        }
+    }
+    EXPECT_EQ(seed_cases, 1);
 }

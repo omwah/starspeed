@@ -51,6 +51,13 @@ buttons' areas (as many as the page has buttons: six, or five), then each row of
 must be exactly 6 + 2 x `resources.rows` of them (5 + 2 x `resources.rows` without the values view). A click on the resources page is taken by these areas, and the mark is drawn round a row's area. (`hit`, a
 `[width, height]` from a row's place, must be given as well, but the rows are hit by their areas in `hits`.)
 
+## A line about an item
+
+The caption names the item the mark rests on: in either list, or on the table of a page with `take_back`. With
+`words.about` (a line for each item of the game's list) it shows the item's line instead, so a line that should keep
+the name begins with it. The line is drawn once, centred in the caption's width, and is not wrapped or cut: keep it
+short enough to fit. What the page says of a refusal goes before it, as before the name.
+
 ## What the player's list holds
 
 The player's lists are of what the ship's hold counts: the loose parts (the spares of the engine room) and the goods
@@ -116,7 +123,7 @@ and the way out.
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `unwanted` (and its words), `words.refusals`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 

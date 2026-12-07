@@ -987,6 +987,10 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
 
 void original_trade_screen::draw(ui::screen_context& ctx) {
     ctx.renderer.set_palette(0, page_->palette().colors);
+    page_->draw(ctx.renderer, shown_state());
+}
+
+trade_page::state original_trade_screen::shown_state() const {
     trade_page::state st;
     st.session = &session_;
     st.resources = resources_;
@@ -1022,15 +1026,21 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
         st.hovered_right = rest_right_;
         shown_item = right[static_cast<std::size_t>(right_offset_ + rest_right_)];
     }
-    if (shown_item >= 0 && static_cast<std::size_t>(shown_item) < page_->data().item_names.size())
-        st.caption = page_->data().item_names[static_cast<std::size_t>(shown_item)];
+    if (shown_item >= 0) {
+        const auto at = static_cast<std::size_t>(shown_item);
+        const auto& about = page_->data().item_about;
+        if (at < about.size() && !about[at].empty())
+            st.caption = about[at];
+        else if (at < page_->data().item_names.size())
+            st.caption = page_->data().item_names[at];
+    }
     if (!said_.empty())
         st.caption = said_;
     if (viewing_) // (no entry of the lists is marked under the values view)
         st.hovered_left = st.hovered_right = st.marked_offer = st.marked_request = -1;
     if (viewing_ && *viewing_ < shown_.size())
         st.values = trade_page::values_view{shown_[*viewing_].name, &shown_[*viewing_].prices, values_of_resources_};
-    page_->draw(ctx.renderer, st);
+    return st;
 }
 
 // The formats take up to two numbers: "%d", "%2d", "%02d" among other words. (A width past the

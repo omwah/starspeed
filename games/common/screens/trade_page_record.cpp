@@ -454,11 +454,11 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
                        {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
                         "value_trade", "value_resources", "value_other", "value_valued",
                         "value_offered", "count", "price", "resource_count", "items"},
-                       {"refusals"})
+                       {"refusals", "about"})
             : r.object(rest, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "count", "price",
                         "resource_count", "items"},
-                       {"refusals"});
+                       {"refusals", "about"});
     if (!good)
         return;
     if (w.contains("unwanted_count"))
@@ -482,6 +482,8 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     a.price_format = r.format(w.at("price"), "words.price");
     a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
     a.item_names = r.word_list(w.at("items"), "words.items", r.items);
+    if (w.contains("about"))
+        a.item_about = r.word_list(w.at("about"), "words.about", r.items);
     if (w.contains("refusals")) {
         const auto& in_refusals = w.at("refusals");
         if (!r.object(in_refusals, "words.refusals",

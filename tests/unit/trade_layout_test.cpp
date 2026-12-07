@@ -388,6 +388,8 @@ json record_json(const trade_page::assets& a) {
     }
     if (l.table_takes_back)
         out["take_back"] = true;
+    if (!a.item_about.empty())
+        out["words"]["about"] = a.item_about;
     if (!l.values_view) {
         out["values_view"] = false;
         out.erase("values");
@@ -617,6 +619,7 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
     a.layout.unwanted = trade_page_layout::unwanted_look{{200, 201}, 9};
     a.unwanted_count_format = "%d", a.not_bought = "NO";
     a.layout.table_takes_back = true;
+    a.item_about.assign(a.item_names.size(), "ABOUT");
     expect_schema_names(schema, schema, record_json(a), "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
     const auto good = record_json(a);
@@ -1099,9 +1102,13 @@ bool inside(const games::screens::trade_page_cut& c, std::pair<int, int> p) {
 class trade_run {
 public:
     trade_run(trade_page_layout layout, const games::trade::price_row& prices, int k = 1,
-              games::trade::holdings goods = lots())
+              games::trade::holdings goods = lots(),
+              const std::function<void(trade_page::assets&)>& change = {})
         : drawing_(k), cargo_{std::move(goods), 100, 10} {
-        page_ = std::make_shared<const trade_page>(test_assets(std::move(layout)));
+        auto assets = test_assets(std::move(layout));
+        if (change)
+            change(assets);
+        page_ = std::make_shared<const trade_page>(std::move(assets));
         session_ = std::make_unique<games::session>(block_font(), games::ui::default_bindings(),
                                                     content::font{}, k > 1 ? &drawing_ : nullptr);
         auto screen = std::make_unique<games::screens::original_trade_screen>(
@@ -1125,6 +1132,17 @@ public:
         session_->tick();
         session_->draw();
     }
+    /// The pointer moved to `at` (in units) from somewhere else.
+    void point(std::pair<int, int> at) {
+        const int k = drawing_.k;
+        for (const auto& to : {std::pair{1, 1}, at}) {
+            session_->feed(
+                {input::input_event::kind::pointer, {}, false, to.first * k, to.second * k});
+            session_->tick();
+        }
+        session_->draw();
+    }
+    std::string caption() const { return screen_->caption(); }
     bool up() { return session_->screens().top() == screen_; }
     const games::trade::session& trade() const { return screen_->session(); }
     const std::string& said() const { return screen_->said(); }
@@ -1925,4 +1943,65 @@ TEST(trade_layout, the_keys_walk_from_a_list_onto_the_table_and_take_entries_bac
     EXPECT_EQ(run.trade().offered(c), (std::vector<int>{1}));
     run.key("key:return"); // back at the species' list
     EXPECT_EQ(run.trade().requested(c), (std::vector<int>{0}));
+}
+
+// ---- A line about the item marked --------------------------------------------------------------
+
+namespace {
+
+/// A line for each item but the fourth, which has none.
+void with_lines(trade_page::assets& a) {
+    for (std::size_t i = 0; i < a.item_names.size(); ++i)
+        a.item_about.push_back(i == 3 ? "" : "ABOUT" + std::to_string(i));
+    a.refusals = trade_page::assets::refusal_words{"BARE", "ASK", "GIVE", "MORE", "LESS", "NONE"};
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_give_a_line_about_each_item) {
+    auto a = test_assets(test_layout());
+    const auto plain = games::screens::read_trade_page_record(record_json(a).dump(), "t");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_TRUE(plain->item_about.empty());
+    a.item_about.assign(a.item_names.size(), "A line.");
+    const auto with = record_json(a);
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->item_about, a.item_about);
+    auto bad = with;
+    bad["words"]["about"].erase(0);
+    const auto refused = games::screens::read_trade_page_record(bad.dump(), "t");
+    ASSERT_FALSE(refused) << "a line for each item";
+    EXPECT_NE(refused.error().message.find("words.about"), std::string::npos);
+}
+
+TEST(trade_layout, the_item_marked_is_told_of_by_its_line_and_what_is_said_goes_before_it) {
+    auto l = taking_layout();
+    l.unwanted = trade_page_layout::unwanted_look{{200}, 9};
+    auto prices = everything();
+    prices.buys[5] = 0; // (listed last, greyed)
+    games::trade::holdings few;
+    few.components[0] = few.components[1] = few.components[3] = few.components[5] = 2;
+    few.resources[0] = 2;
+    trade_run run(l, prices, 1, few, with_lines);
+    run.point(middle(l.left_slots[1]));
+    EXPECT_EQ(run.caption(), "ABOUT1") << "pointed at in the player's list";
+    run.point(middle(l.left_slots[2]));
+    EXPECT_EQ(run.caption(), "ITEM3") << "an item with no line is named";
+    run.point(middle(l.right_slots[2]));
+    EXPECT_EQ(run.caption(), "ABOUT2") << "in the species' list";
+    run.key("key:down");
+    EXPECT_EQ(run.caption(), "ABOUT1") << "selected by the keys";
+    run.click(middle(l.left_slots[0]));
+    run.point(on_table(l.offer_slots[0]));
+    EXPECT_EQ(run.caption(), "ABOUT0") << "on the table";
+    run.click(middle(l.buttons[0].area)); // a deal with nothing asked
+    EXPECT_EQ(run.caption(), "ASK");
+    run.point(middle(l.left_slots[3]));
+    EXPECT_EQ(run.caption(), "ABOUT5") << "a greyed item is told of too";
+    run.click(middle(l.left_slots[3]));
+    EXPECT_EQ(run.caption(), "NOT BOUGHT");
+    run.click(middle(l.buttons[2].area)); // the resources
+    run.point(middle(l.resources.hits[l.page_buttons()].area));
+    EXPECT_EQ(run.caption(), "ABOUT" + std::to_string(games::trade::first_resource));
 }
