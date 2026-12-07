@@ -761,6 +761,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"craft_thruster_roll", &fight_world::craft_thruster_roll, 0, 100000},
         {"craft_thruster_top", &fight_world::craft_thruster_top, 0, 32767},
         {"craft_recoil_centre", &fight_world::craft_recoil_centre, 0, 1},
+        {"player_speed_percent", &fight_world::player_speed_percent, 1, 1000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),

@@ -139,9 +139,29 @@ TEST(long_ebb_thrust, the_pack_gives_the_tug_thrust_scaled_by_its_power_cells) {
     EXPECT_EQ(numbers.reverse_fraction, 0);
     const int top = game.world().bodies[0].top_speed;
     ASSERT_GT(top, 0);
-    EXPECT_EQ(game.world().thrust_of_player(), numbers.thrust_accel *
-                                                   std::min(top, numbers.thrust_power_ref) /
-                                                   numbers.thrust_power_ref);
+    const int full = numbers.thrust_power_ref * numbers.player_speed_percent / 100;
+    EXPECT_EQ(game.world().thrust_of_player(), numbers.thrust_accel * std::min(top, full) / full);
+}
+
+TEST(long_ebb_thrust, the_tug_is_a_quarter_faster_than_its_power_and_slow_to_get_there) {
+    SKIP_WITHOUT_LARGE_FILES();
+    thrust_game game;
+    ASSERT_TRUE(game.open(2, 1));
+    const auto& n = game.world().numbers();
+    EXPECT_EQ(n.player_speed_percent, 125);
+    EXPECT_EQ(n.thrust_accel, 64);
+    // Three cells (a power of 72): 90, with the whole of the thrust.
+    EXPECT_EQ(game.world().bodies[0].top_speed, 90);
+    EXPECT_EQ(game.world().thrust_of_player(), 64);
+    // From rest to the top: about 48 frames, 3.2 seconds at 15 frames a second (it was 26 frames,
+    // 1.7 seconds, to a top of 72).
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    int up = 0;
+    while (game.pace() < 90 * 32 - 1 && up < 200) {
+        game.frame();
+        ++up;
+    }
+    EXPECT_NEAR(up * 6 / 7, 48, 3);
 }
 
 TEST(
@@ -151,11 +171,12 @@ TEST(
     thrust_game game;
     ASSERT_TRUE(game.open(2, 1));
     const int top = game.world().bodies[0].top_speed;
-    // The speed-set flight went to a throttle by `top * 4 / 128` (rounded up) a frame: 24 frames
-    // at the tug's three cells (its top speed of 72). (The game's clock misses one tick in
-    // seven, so a run of four ticks is six sevenths of a frame, counted below.)
-    const int step = (top * 4 + 127) >> 7;
-    const int old_frames = (top + step - 1) / step;
+    // The thrust takes the tug to its speed in `top * 32 / thrust` frames (a speed of 1 is 32 fine
+    // units). (The game's clock misses one tick in seven, so a run of four ticks is six sevenths
+    // of a frame, counted below.)
+    const int thrust = game.world().thrust_of_player();
+    ASSERT_GT(thrust, 0);
+    const int thrust_frames = (top * 32 + thrust - 1) / thrust;
     ASSERT_TRUE(press(*game.walk, "key:+"));
     int up = 0;
     while (game.pace() < top * 32 - 1 && up < 200) {
@@ -167,7 +188,7 @@ TEST(
     ASSERT_GT(numbers.throttle_spool, 0);
     ASSERT_GT(numbers.throttle_catch_up, 0);
     // (The spool-up starts the thrust at a share of it, and adds about half its frames.)
-    EXPECT_NEAR(up, old_frames + numbers.throttle_spool / 2, 3) << "frames to full speed";
+    EXPECT_NEAR(up, thrust_frames + numbers.throttle_spool / 2, 3) << "frames to full speed";
     // The throttle shut at once (Shift with the down key is a stop).
     game.walk->feed(key("key:left_shift", true));
     ASSERT_TRUE(press(*game.walk, "key:_"));
@@ -182,10 +203,9 @@ TEST(
     // The retro thrusters catch up at `throttle_catch_up` fine units of speed a frame: the tug
     // keeps its momentum and comes to rest, without the thrust's sudden stop.
     EXPECT_NEAR(down, top * 32 / numbers.throttle_catch_up, 3) << "frames to stop from full speed";
-    EXPECT_GT(down, 2 * old_frames);
+    EXPECT_GT(down, thrust_frames);
     if (std::getenv("EBB_THRUST_REPORT"))
-        std::fprintf(stderr, "THRUST top %d: up %d frames, stop %d frames (speed-set: %d)\n", top,
-                     up, down, old_frames);
+        std::fprintf(stderr, "THRUST top %d: up %d frames, stop %d frames\n", top, up, down);
 }
 
 TEST(long_ebb_thrust, with_the_assist_off_the_tug_coasts_through_a_turn_and_stays_at_its_speed) {
@@ -269,14 +289,14 @@ TEST(long_ebb_thrust, a_ram_at_full_speed_slows_the_tug_and_the_engines_take_it_
             }
         }
         ASSERT_GE(met, 0) << "the tug runs into the kite";
-        // (The figures combat_feel.md gives: slowed to 16 of 72, never thrown astern, and back at
-        // its top speed 46 frames on, whether the assist is on or off.)
+        // (The figures combat_feel.md gives: slowed to 16 of 90, never thrown astern, and back at
+        // its top speed about 90 frames on, whether the assist is on or off.)
         EXPECT_GE(slowest / 32, 8) << "assist " << assist;
         EXPECT_LE(slowest / 32, 28) << "the ram slows the tug a great deal, assist " << assist;
         EXPECT_GE(backward, -32.0) << "it is slowed, not thrown astern, assist " << assist;
         ASSERT_GE(again, 0) << "the engines take it up to speed again, assist " << assist;
-        EXPECT_GE(again, 35) << "assist " << assist;
-        EXPECT_LE(again, 60) << "assist " << assist;
+        EXPECT_GE(again, 75) << "assist " << assist;
+        EXPECT_LE(again, 105) << "assist " << assist;
         if (report)
             std::fprintf(stderr,
                          "RAM assist %d: met at frame %d, slowest %.0f of %d, fastest backward "
@@ -362,7 +382,7 @@ TEST(long_ebb_thrust, losing_a_power_cell_at_speed_leaves_the_tug_its_velocity_t
         thrust_game game;
         ASSERT_TRUE(game.open(2, 1));
         const int top = game.world().bodies[0].top_speed;
-        ASSERT_EQ(top, 72);
+        ASSERT_EQ(top, 90);
         ASSERT_TRUE(press(*game.walk, "key:+"));
         while (game.pace() < top * 32 - 1)
             game.frame();
@@ -372,16 +392,16 @@ TEST(long_ebb_thrust, losing_a_power_cell_at_speed_leaves_the_tug_its_velocity_t
         game.lose_a_cell();
         game.frame();
         game.frame();
-        // (A cell is a third of the speed, 768 fine units a frame: all that is lost in a frame is
+        // (A cell is a third of the speed, 960 fine units a frame: all that is lost in a frame is
         // what the thrust takes, and the throttle is brought down to what the cells give.)
         EXPECT_GT(game.pace(), before - 3 * game.world().thrust_of_player() - 1)
             << "assist " << assist;
-        EXPECT_EQ(game.world().bodies[0].top_speed, 48);
-        EXPECT_EQ(game.cockpit->throttle(), 48);
-        for (int f = 0; f < 120; ++f)
+        EXPECT_EQ(game.world().bodies[0].top_speed, 60);
+        EXPECT_EQ(game.cockpit->throttle(), 60);
+        for (int f = 0; f < 200; ++f)
             game.frame();
         if (assist)
-            EXPECT_NEAR(game.pace(), 48 * 32, 2) << "the engines bring it down to what they give";
+            EXPECT_NEAR(game.pace(), 60 * 32, 2) << "the engines bring it down to what they give";
         else
             EXPECT_NEAR(game.pace(), before, 2) << "with the assist off it coasts for ever";
     }

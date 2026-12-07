@@ -94,6 +94,24 @@ TEST(wide_thrust, the_thrust_goes_with_the_working_power_cells_and_the_pack_give
     EXPECT_EQ(plain.w.thrust_of_player(), 96) << "without a reference the thrust is the pack's";
 }
 
+TEST(wide_thrust, a_speed_percent_leaves_each_share_of_the_cells_its_thrust) {
+    EXPECT_EQ(fight_world{}.player_speed_percent, 100);
+    auto n = thrust_numbers(96, 72);
+    n.player_speed_percent = 125;
+    // The reference is in the ship's power: at 125 percent three cells' power of 72 is a top speed
+    // of 90, which has the whole thrust, and one cell's (30) a third of it.
+    sortie f(n, 90);
+    EXPECT_EQ(f.w.thrust_of_player(), 96);
+    f.ship().top_speed = 30;
+    EXPECT_EQ(f.w.thrust_of_player(), 32);
+    f.ship().top_speed = 72;
+    EXPECT_EQ(f.w.thrust_of_player(), 76);
+    f.ship().top_speed = 120;
+    EXPECT_EQ(f.w.thrust_of_player(), 96) << "more than the reference gives no more";
+    f.ship().top_speed = 0;
+    EXPECT_EQ(f.w.thrust_of_player(), 0);
+}
+
 TEST(wide_thrust, with_the_assist_on_the_ship_speeds_up_and_stops_in_the_frames_the_thrust_gives) {
     sortie f(thrust_numbers(96, 80), 80);
     const std::int64_t full = 80 * f.fps();

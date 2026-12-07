@@ -73,7 +73,7 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 (Five seeds of each, as the table's runs flew them: the numbers are not a promise of any one fight.)
 
 A ram costs a good deal now (`damage_ref_speed` 330: a hammer at its top speed on a still tug costs 58 points, on a tug
-flying at it at its top speed of 72, 91: one and a half to two and a half parts) and a struck ship that cannot thrust (a kite, or the tug once its power cells
+flying at it at its top speed of 90, 101: one and a half to two and a half parts) and a struck ship that cannot thrust (a kite, or the tug once its power cells
 are gone) drifts on for ever at the speed it was thrown, as it should: there is no timeout and no automatic brake. The
 pacing pilot, which keeps the hammer's passes clear of the tug, has almost no contact (0 to 0.2 bumps a fight), so the
 lengths, parts lost and first hits of the table above did not move at all (the hammer fleet 36.2 to 56 seconds, 8.2 parts

@@ -879,8 +879,8 @@ TEST(long_ebb_cockpit, the_lances_meter_drains_in_proportion_whatever_the_guns_d
 TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     const composed_panel p;
-    // Four cells give the tug 96 (24 each): the slider's column ends at that, as its power bar
-    // does.
+    // Four cells give the tug a power of 96 (24 each): the slider's column ends at that, as its
+    // power bar does (the speed it is given is the tug's less the pack's speed percent).
     ASSERT_EQ(p.layout.slider.full, 96);
     EXPECT_EQ(p.layout.slider.full, p.layout.bars.at(0).full);
     auto top = p.compose({.speed = 96});
@@ -892,25 +892,32 @@ TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_sp
 }
 
 TEST(long_ebb_cockpit,
-     the_tugs_top_speed_is_twenty_four_for_each_working_cell_and_the_slider_shows_it) {
+     the_tugs_top_speed_is_thirty_for_each_working_cell_and_the_slider_shows_its_share) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_top_speed");
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(3, 1, 30);
     ASSERT_NE(screen, nullptr);
     auto& declared = *cockpit_game::tug(*screen).declared();
-    // Three cells of the four, as the game gives the tug.
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 72);
-    // The fourth cell, fitted and working, takes the top speed to what the slider's column ends at.
+    // Three cells of the four, as the game gives the tug: a power of 72 and, at the pack's 125
+    // percent, a top speed of 90.
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 90);
+    // The slider stands by the share of the best engines: at three cells' top speed, three
+    // quarters of its column.
+    cockpit_game::world_of(*screen).bodies[0].speed = 90;
+    EXPECT_EQ(screen->instruments().speed, 72);
+    // The fourth cell, fitted and working: the best the tug can have.
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 96);
-    // A cell lost: 24 the less.
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 120);
+    cockpit_game::world_of(*screen).bodies[0].speed = 120;
+    EXPECT_EQ(screen->instruments().speed, 96) << "full at the best engines' top speed";
+    // A cell lost: 30 the less.
     declared.bays[3][0].part = -1;
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 72);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 90);
 }
 
 TEST(long_ebb_cockpit, the_clock_dial_works_only_while_an_ebb_clock_is_fitted_and_working) {

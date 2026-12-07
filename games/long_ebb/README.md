@@ -39,7 +39,7 @@ talk begun from it, goes back to the cockpit; Escape on the chart goes to the co
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape).
 
-A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines take about the frames the old flight took to reach it or to stop, whichever way the tug is moving; Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
+A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines work the tug toward it, whichever way it is moving (a tug is slow to get under way: about 3 seconds from rest to full speed and 6 to stop; see "Tuning the tug"); Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
 
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
 turns each of the game's ten ship models, the ark and the three stations in turn (fourteen in all), the tug, the ark
@@ -86,6 +86,25 @@ gauntlet) the cockpit's console also says once that it is aboard, on loan from w
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
+
+## Tuning the tug
+
+The tug is built to pull ships: a high top speed and slow acceleration. In the cockpit a speed unit is about an
+eleventh of a metre a second, and the game runs 15 frames a second. The numbers, all in `rules/fight_world.json` unless
+another file is named:
+
+| Key | Now | What it does |
+|---|---|---|
+| `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (24 for each working cell stack). Three stacks, as a new tug has: 90; four: 120. The speed slider follows by itself. |
+| `thrust_accel` | 64 | **Acceleration**: the most the engines change the velocity in a frame, 32 being a speed of 1. At 64, 0 to 90 takes about 48 frames (3.2 s). It also bends the tug's path in a turn and burns off the drift of a ram. |
+| `throttle_spool` | 6 | Frames over which the thrust builds up when more speed is asked. |
+| `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (6 s). |
+| `thrust_power_ref` | 72 | The power at which the engines have the whole thrust; with less the thrust is less in proportion. Leave it at three stacks' power. |
+| `thruster_sway`, `thruster_heave`, `thruster_surge`, `thruster_top` | 12288, 12288, 12288, 20 | The maneuvering thrusters (WASD, QE, Space and Ctrl) and the most speed they give. The numbers above do not change them. |
+
+`player_top_speed` in `rules/fight.json` does not set the tug's speed: the cockpit puts the power's speed in its place
+as soon as it opens. The 24 of a cell stack is the game's code (`power_per_cell` in `long_ebb_rules.h`). Enemy ships'
+speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`.
 
 ## Running it
 

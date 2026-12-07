@@ -1272,6 +1272,7 @@ private:
     void fire_turret();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
+    int speed_percent() const; ///< the game's top speed as a percent of the engines' power
     void recharge_weapons(int ticks);
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting

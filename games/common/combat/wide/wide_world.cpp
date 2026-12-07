@@ -869,6 +869,12 @@ contact_numbers wide_world::contact_numbers_of() const {
     return n;
 }
 
+/// A reference the pack gives in the player ship's power (`thrust_power_ref`, `hold_power_ref`)
+/// as the top speed that power makes (`player_speed_percent`), which is what the body holds.
+std::int64_t wide_world::as_top_speed(std::int32_t power) const {
+    return std::max<i64>(1, i64{power} * numbers_.player_speed_percent / 100);
+}
+
 /// The most the attitude hold changes the spin of the body at `index` about one axis in a frame.
 /// The pack's torque (in sixteenths of a 16-bit angle unit) is made an angle's units, scaled by the
 /// ship's mass (and, for the player's ship, by its power), and cut down to whole angle units.
@@ -882,22 +888,24 @@ std::int32_t wide_world::hold_torque_of(int index) const {
     if (index == 0) {
         if (!hold_player)
             return 0;
-        if (numbers_.hold_power_ref > 0)
-            torque = torque * std::clamp(o.top_speed, 0, numbers_.hold_power_ref) /
-                     numbers_.hold_power_ref;
+        if (numbers_.hold_power_ref > 0) {
+            const i64 full = as_top_speed(numbers_.hold_power_ref);
+            torque = torque * std::clamp<i64>(o.top_speed, 0, full) / full;
+        }
     }
     return narrow(std::min<i64>(torque, 0x7FFFFFFF));
 }
 
 /// The most the engines change the player's velocity in a frame (fine units). The pack's number is
-/// scaled by the working power (the player's top speed) against `thrust_power_ref`.
+/// scaled by the working power (read off the player's top speed) against `thrust_power_ref`.
 std::int32_t wide_world::thrust_of_player() const {
     if (numbers_.thrust_accel <= 0 || count <= 0)
         return 0;
     i64 thrust = numbers_.thrust_accel;
-    if (numbers_.thrust_power_ref > 0)
-        thrust = thrust * std::clamp(bodies[0].top_speed, 0, numbers_.thrust_power_ref) /
-                 numbers_.thrust_power_ref;
+    if (numbers_.thrust_power_ref > 0) {
+        const i64 full = as_top_speed(numbers_.thrust_power_ref);
+        thrust = thrust * std::clamp<i64>(bodies[0].top_speed, 0, full) / full;
+    }
     return narrow(thrust);
 }
 
@@ -907,9 +915,10 @@ std::int32_t wide_world::thruster_accel_of(std::int32_t force) const {
     if (force <= 0 || count <= 0)
         return 0;
     i64 f = force;
-    if (numbers_.thrust_power_ref > 0)
-        f = f * std::clamp(bodies[0].top_speed, 0, numbers_.thrust_power_ref) /
-            numbers_.thrust_power_ref;
+    if (numbers_.thrust_power_ref > 0) {
+        const i64 full = as_top_speed(numbers_.thrust_power_ref);
+        f = f * std::clamp<i64>(bodies[0].top_speed, 0, full) / full;
+    }
     return narrow(f / mass_of(0));
 }
 
@@ -1707,9 +1716,10 @@ void wide_world::move_all() {
         if (i == 0 && numbers_.thruster_roll > 0 && player_throttle >= 0 && thrust_ship &&
             thruster_share(3, player_thrusters.roll) != 0) {
             i64 torque = static_cast<i64>(numbers_.thruster_roll) << 12;
-            if (numbers_.thrust_power_ref > 0)
-                torque = torque * std::clamp(o.top_speed, 0, numbers_.thrust_power_ref) /
-                         numbers_.thrust_power_ref;
+            if (numbers_.thrust_power_ref > 0) {
+                const i64 full = as_top_speed(numbers_.thrust_power_ref);
+                torque = torque * std::clamp<i64>(o.top_speed, 0, full) / full;
+            }
             const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
             const i64 now = o.spin.y;
             const i64 push = thruster_share(3, player_thrusters.roll) * torque /

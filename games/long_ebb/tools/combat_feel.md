@@ -111,32 +111,35 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   is the volume of the box that no box before it holds, so that the boxes that lie inside the hull's do not count twice), which
   moves the tug's centre of mass and its radii of gyration to the ship's real solid; a ship can lose a part (`lose_part`),
   though no rule of the game takes one off yet.
-  The tug flies by thrust (`thrust_accel` 96 fine units a frame, `thrust_power_ref` 72, the top speed of its three working
-  cells: `96 * min(top speed, 72) / 72`, so the thrust goes with the cells and `thrust_cancel` no longer acts on the tug,
+  The tug flies by thrust (`thrust_accel` 64 fine units a frame; `thrust_power_ref` 72, the power of its three working
+  cells; `player_speed_percent` 125, which makes the top speed a quarter more than the power, 90 with three cells: the
+  thrust is `64 * min(power, 72) / 72`, so it goes with the cells, and `thrust_cancel` no longer acts on the tug,
   only on the other ships). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.
   With the flight assist on (the start of every fight; Alt-B) the throttle is a speed along the nose and the engines push
   the velocity toward it by at most the thrust, in any direction, so a speed change, a stop and the burning off of a ram's
   drift take `distance / thrust` frames. With the assist off the throttle is a share of the thrust along the nose, nothing
   brakes (`reverse_fraction` is 0), the speed is held at the top speed by the engines, and the tug coasts for ever until it
-  is turned against its velocity and burned. The values were chosen so that the assist feels as the speed-set flight did:
+  is turned against its velocity and burned. A tug is built to pull (the owner, 2026-12-06): a high top speed, slow to
+  get under way (the thrust was 96 and the top speed the power's 72, 26 frames from rest). Frames at 15 a second
+  (three cells measured, the others by the arithmetic):
 
-  | Working cells (top speed) | Thrust (fine units a frame) | Frames to stop from top, assist | Speed-set flight (frames) |
+  | Working cells (top speed) | Thrust (fine units a frame) | Frames from rest to top, assist | Frames to stop from top, assist |
   |---|---|---|---|
-  | 1 (20) | 26 | 25 | 20 |
-  | 2 (40) | 53 | 25 | 20 |
-  | 3 (72, the new tug) | 96 | 24 | 24 |
-  | 60 | 80 | 24 | 30 |
-  | 80 or more | 96 | 27 | 27 |
+  | 1 (30) | 21 | 49 | 46 |
+  | 2 (60) | 42 | 49 | 60 |
+  | 3 (90, the new tug) | 64 | 48 (3.2 s) | 90 (6 s) |
+  | 4 (120) | 64 | 63 | 120 |
 
-  At top speed (9 units a frame) the thrust bends the velocity at most 0.375 units a frame a frame: a turn of the velocity
-  has a radius of at least 216 units (9 m; the speed-set flight turned at once, in about 46 units), and takes about 38 frames
-  (2.2 s) for 90 degrees. A ram of a still kite at top speed slows the tug to 16 of 72 and it is back at its top speed 46 frames
+  (A stop is at `throttle_catch_up` 32 a frame, or the thrust where that is less.) At the top speed of three cells (11
+  units a frame) the thrust bends the velocity at most 0.25 units a frame a frame: a turn of the velocity has a radius of
+  at least 506 units (20 m), and takes about 70 frames (4.7 s) for 90 degrees. A ram of a still kite at top speed slows
+  the tug to 16 of 90 and it is back at its top speed about 90 frames
   on, under full throttle in either setting. Other values were tried against
   `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds), which is sensitive to what the tug does after a ram:
-  of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed (the test is chaotic); with the reference at 72
-  96 passes, and is exactly the speed-set flight's pace at the tug's own top speed.
+  of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed at the old top speed (the test is
+  chaotic); it holds with 64 and the top speed of 90.
   The tug's bolts carry its velocity (`shots_inherit_velocity` 1), and with the velocity its own this is true in the air:
-  a tug sliding sideways at its top speed fires bolts that stray by about 4 degrees from where its nose points (some 290
+  a tug sliding sideways at its top speed fires bolts that stray by about 5 degrees from where its nose points (some 360
   units at 4,000 range, more than the radius of a skiff or a spark), and with the assist off the slide lasts for ever.
   This is the physics and is left as it is. A pilot turns the nose into the slide (the sights are on the nose, not on the
   way the tug goes) or switches the assist on, which burns the slide off at the thrust, and fires then.
@@ -165,7 +168,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   reference ram (a reduced mass of 441 at 330) takes out, and a head-on ram through the centres costs what it did by speed
   and reduced mass, to a point; one that turns the ship or strikes slanted takes less out and costs less (a skiff at 400 that
   meets the tug 350 units off its line costs 72 where 105 was paid for a square one). The hammer's rams stay in the band
-  decided for them: 57 at its top speed (280) on a still tug, 84 at 340 and 90 at 352 on a tug flying at it
+  decided for them: 57 at its top speed (280) on a still tug, and about 100 at 370 on a tug flying at it
   (`long_ebb_feel.in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_says` prints the table with `EBB_FEEL_REPORT`).
 - The bodies of a system pull ships and craft by formula (`gravity_constant` 2, thousandths; `gravity_feel` 3 and
   `gravity_between` 0, as the defaults have them: ships and craft feel it, only the sky pulls). The masses are in
@@ -199,10 +202,10 @@ throttle meets it and every bump sends the two apart, and no frame leaves two hu
 bolt across the tug's nose or stern, 480 units from its middle, hits it.
 
 The hammer's own speed is 280 (25 metres a second). A thrusting hammer that meets the still tug at that speed closes at 280
-(25.5 m/s) and the ram costs 58 points; against a tug at its top speed of 72 (three working cells of 24 each; it was 60, with 20 a
-cell, until the owner raised it on 2026-12-04) flying at it, at 352 (32 m/s), 91: one and a half and two and a half parts (40
-each). The tug's top speed is 24 a working cell (0, 24, 48, 72 and 96); a hammer's ram at the closing speed of each costs 58, 68, 79, 91
-and 104 points (the cap is 120). The owner chose this on 2026-12-04: `damage_ref_speed` was 740, at which the same two rams cost
+(25.5 m/s) and the ram costs 58 points; against a tug at its top speed of 90 (three working cells of 24 power each, at 125 percent) flying
+at it, at 370 (34 m/s), 101: one and a half and two and a half parts (40
+each). The tug's top speed is 30 a working cell (0, 30, 60, 90 and 120); a hammer's ram at the closing speed of each costs 58, 71, 85, 101
+and 118 points (the cap is 120). The owner chose this on 2026-12-04: `damage_ref_speed` was 740, at which the same two rams cost
 11 and 17, a shove and a fright; at 330 a ram is a wound that matters. The shake of a bump goes with the closing speed over
 twice `damage_ref_speed`, so with 330 `shake_most` was brought down from 52 to 26 to keep a hammer's ram at about 1.4
 percent of the layout's width (13 pixels of 960; 1.6 percent against a tug flying at it), and `heavy_impulse` is left

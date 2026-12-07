@@ -442,6 +442,11 @@ void combat_screen::probe_arrives() {
         }
 }
 
+int combat_screen::speed_percent() const {
+    const auto* const wide = sim_->wide();
+    return wide ? wide->world_ref().numbers().player_speed_percent : 100;
+}
+
 bool combat_screen::thrust_fight() const {
     const auto* const wide = sim_->wide();
     return wide && wide->world_ref().numbers().thrust_accel > 0;
@@ -454,16 +459,18 @@ void combat_screen::apply_engines() {
     if (power == engines_)
         return;
     engines_ = power;
-    sim_->set_top_speed(0, power);
+    // (A game can give its ship a top speed above or below what its power is.)
+    const int engines_top = std::min(power * speed_percent() / 100, 32767);
+    sim_->set_top_speed(0, engines_top);
     // A ship that flies by thrust keeps the velocity it has (it coasts, and the engines work it
     // toward the new top speed); only the throttle is brought down to what the engines can give.
     if (thrust_fight()) {
         throttle_.target =
-            std::min<std::int16_t>(throttle_.target, static_cast<std::int16_t>(power));
+            std::min<std::int16_t>(throttle_.target, static_cast<std::int16_t>(engines_top));
         return;
     }
     // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
-    if (static_cast<std::uint16_t>(sim_->at(0).speed) > static_cast<std::uint16_t>(power)) {
+    if (static_cast<std::uint16_t>(sim_->at(0).speed) > static_cast<std::uint16_t>(engines_top)) {
         const auto top = sim_->at(0).top_speed;
         sim_->set_speed(0, top);
         if (sim_->viewpoint() == 0)
@@ -2788,7 +2795,9 @@ int combat_screen::slider_speed() const {
     // (The slider's column ends at the layout's best speed, where it says one.)
     const int best = assets_.layout.slider.full > 0 ? assets_.layout.slider.full
                                                     : cockpit_compositor::speed_range;
-    return surging ? 0 : std::clamp<int>(sim_->at(0).speed, 0, best);
+    // (The column's best is in the engines' power: a speed is shown at the share of it that the
+    // game's speed percent makes, so the slider reads full at the best engines' top speed.)
+    return surging ? 0 : std::clamp<int>(sim_->at(0).speed * 100 / speed_percent(), 0, best);
 }
 
 // Where the chosen destination lies from the ship, as the compass reads it: its direction in the

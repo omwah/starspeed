@@ -188,6 +188,17 @@ TEST(wide_hold, a_torque_of_nothing_changes_nothing) {
     EXPECT_EQ(d.hold_power_ref, 0);
 }
 
+TEST(wide_hold, a_speed_percent_does_not_give_the_players_hold_more_torque) {
+    auto n = hold_numbers(160);
+    n.hold_mass_ref = 512, n.hold_power_ref = 80, n.player_speed_percent = 125;
+    hold_world h(n);
+    h.at(0).top_speed = 100; // (a power of 80 at 125 percent)
+    const int full = h.w.hold_torque_of(0);
+    EXPECT_EQ(full, (160 << 12) * 512 / h.w.mass_of(0));
+    h.at(0).top_speed = 50;
+    EXPECT_EQ(h.w.hold_torque_of(0), full / 2);
+}
+
 TEST(wide_hold, the_torque_goes_with_the_ships_mass_and_the_players_power_and_switch) {
     auto n = hold_numbers(160);
     n.hold_mass_ref = 512, n.hold_power_ref = 80;

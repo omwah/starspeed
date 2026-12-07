@@ -144,6 +144,12 @@ struct fight_world {
     /// forward along its nose; it takes that motion off and no more. 0: no reverse thrust (the
     /// default: the ship is braked only by being turned against its velocity).
     int reverse_fraction = 0;
+    /// The player's top speed in a fight, as a percent of the power its ship's working parts give
+    /// (the ship's rules say that power). Only the player's ship: a craft it launches and the other
+    /// ships keep their own speeds. `thrust_power_ref` and `hold_power_ref` stay in the ship's
+    /// power (they are read at this percent too), so this changes the top speed and not the thrust
+    /// or the torque, and the cockpit's speed slider shows the speed at the same share.
+    int player_speed_percent = 100;
 
     // Scenery: bodies that are in the fight's space and not part of its fighting.
     /// The most bodies of scenery a fight may hold: a world, a sun, a ring that does not turn with

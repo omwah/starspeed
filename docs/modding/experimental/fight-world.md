@@ -81,7 +81,8 @@ Rigid bumps (see "Rigid bumps" below):
 | `hold_mass_ref` | with `hold_torque`: the mass at which a ship has the whole torque; a ship of mass `m` has `hold_torque * hold_mass_ref / m`. 0: every ship has the whole torque | 0 to 65535 | 0 |
 | `hold_power_ref` | with `hold_torque`: the power capacity (the player's top speed) at which the player's ship has the whole torque; with power `p` it has `hold_torque * min(p, hold_power_ref) / hold_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
-| `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
+| `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed before `player_speed_percent`) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
+| `player_speed_percent` | the player's top speed in a fight as a percent of its ship's power (the power the working parts give). Only the player's ship has it: a launched craft and the other ships keep their own speeds. `thrust_power_ref` and `hold_power_ref` stay in the ship's power, so this changes the top speed and not the thrust or the torque; the cockpit's speed slider shows the speed at the same share, so its `full` stays in power too | 1 to 1000 | 100 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
 | `missile_mass` | the same for a missile a ship launches (its strike and its recoil), and the mass the launched body has from then on, in whole units (rounded, at least 1): its recoil, a bump and a blast of its own all use that one mass, so momentum is kept through them. A pod or a probe is put out, not fired: it gives no recoil, its strike gives nothing and it has its own mass as it was. 0: none | 0 to 1000000 | 0 |
@@ -391,7 +392,7 @@ moves and bumps, and at the end of the frame the engines act on it, and it is pu
 (forward, to the whole speed) and a drift (the rest).
 
 The engines' thrust is `thrust_accel` fine units a frame, times `min(power, thrust_power_ref) / thrust_power_ref` when
-`thrust_power_ref` is above 0 (the power is the player's top speed, which the working power cells give): with the cells
+`thrust_power_ref` is above 0 (the power is what the working power cells give; the player's top speed is that at `player_speed_percent`): with the cells
 gone there is no thrust and the ship coasts for ever (the decays of `drift_decay` and `unpowered_drift_decay` still act
 on it). In the assist's two settings the throttle (a speed, 0 to the top speed, which the cockpit passes in each frame
 as `wide_world::player_throttle`; -1 when another craft is flown, and the ship then coasts) means:

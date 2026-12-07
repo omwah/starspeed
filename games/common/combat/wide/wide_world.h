@@ -582,6 +582,8 @@ private:
     std::int32_t to_fine_speed(std::int32_t speed) const;
     bool thrust_flown() const;
     void thrust_player();
+    /// A power the pack names for the player's ship as the top speed it makes.
+    std::int64_t as_top_speed(std::int32_t power) const;
     /// Moves each thruster's ease-in level (`thruster_ramp`) a step toward its order, or to 0.
     void advance_thruster_levels(bool flown);
     /// The share of a thruster's whole force it has this frame, signed, in the ramp's frames (the

@@ -180,6 +180,9 @@ TEST(fight_world_file, what_it_cannot_read_is_refused_naming_the_file_and_the_ke
         {R"({"world": "wide", "hold_power_ref": 32768})", "hold_power_ref"},
         {R"({"world": "wide", "thrust_accel": -1})", "thrust_accel"},
         {R"({"world": "wide", "thrust_power_ref": 32768})", "thrust_power_ref"},
+        {R"({"world": "wide", "player_speed_percent": 0})", "player_speed_percent"},
+        {R"({"world": "wide", "player_speed_percent": 1001})", "player_speed_percent"},
+        {R"({"world": "narrow", "player_speed_percent": 125})", "wide"},
         {R"({"world": "wide", "reverse_fraction": 1001})", "reverse_fraction"},
         {R"({"world": "wide", "scenery_bodies": 17})", "scenery_bodies"},
         {R"({"world": "wide", "scenery_bodies": -1})", "scenery_bodies"},
@@ -283,6 +286,14 @@ TEST(fight_world_file, every_number_of_the_struct_can_be_given_and_every_default
     EXPECT_EQ(data.fight_world, expected);
     EXPECT_EQ(data.fight_world.given, ~0ull);   // (the first 64 numbers, each noted where it was)
     EXPECT_EQ(data.fight_world.given_more, 0u); // (the mask's second word: no number beyond 64 yet)
+}
+
+TEST(fight_world_pack, the_players_speed_percent_is_read_and_is_a_hundred_when_not_given) {
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, R"({"world": "wide"})"), "");
+    EXPECT_EQ(data.fight_world.player_speed_percent, 100);
+    ASSERT_EQ(read_says(data, R"({"world": "wide", "player_speed_percent": 125})"), "");
+    EXPECT_EQ(data.fight_world.player_speed_percent, 125);
 }
 
 TEST(fight_world_pack, the_hit_numbers_are_read_and_land_in_the_masks_second_word) {

@@ -244,7 +244,9 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
                 // craft's way is then across the tug's.)
                 turn_body(world, 0, 0, 0, 0);
                 double last = world.distance(made, 0);
-                for (int frame = 0; frame < 60; ++frame) {
+                // (A tug at its top speed is not much slower than a hornet, which takes longer
+                // to draw clear of it; once clear a craft may come round past the tug again.)
+                for (int frame = 0; frame < 90; ++frame) {
                     world.bodies[0].speed = speed;
                     game.walk->run_ticks(4);
                     const auto& craft = world.bodies[static_cast<std::size_t>(made)];
@@ -253,8 +255,10 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
                     ASSERT_EQ(craft.owner & 0x80, 0) << "kind " << kind << " speed " << speed
                                                      << " frame " << frame << ": it is blown up";
                     const double now = world.distance(made, 0);
-                    EXPECT_GE(now, last - 1)
-                        << "kind " << kind << " speed " << speed << " frame " << frame;
+                    if (last < 700) {
+                        EXPECT_GE(now, last - 1)
+                            << "kind " << kind << " speed " << speed << " frame " << frame;
+                    }
                     last = now;
                 }
                 EXPECT_GT(last, 520)
@@ -930,13 +934,13 @@ TEST(
     EXPECT_NEAR(rams[0].closing, 280, 10);
     EXPECT_NEAR(rams[1].closing, 280 + tug_top, 10);
     // What it costs goes with the square of the closing speed: 80 * (280 / 330)^2 is 57.6 points
-    // against a still tug, and 80 * (352 / 330)^2 is 91.0 against one that flies at it at its
-    // top speed of 72: one and a half to two and a half parts (40 points each), under the 120 of
-    // the coasting charge. The tug's own shields are left out of both.
+    // against a still tug, and 80 * (370 / 330)^2 is 100.6 against one that flies at it at its
+    // top speed of 90: one and a half to a little over two and a half parts (40 points each),
+    // under the 120 of the coasting charge. The tug's own shields are left out of both.
     EXPECT_GE(rams[0].cost, 55);
     EXPECT_LE(rams[0].cost, 60);
-    EXPECT_GE(rams[1].cost, 90);
-    EXPECT_LE(rams[1].cost, 95);
+    EXPECT_GE(rams[1].cost, 98);
+    EXPECT_LE(rams[1].cost, 104);
     // The ram is heavy (the heavy sound, and the sparks that go with it) and shakes the picture
     // clearly: the strength is the closing speed over twice 330 (108 and 136 of 255), which with
     // shake_least 4 and shake_most 26 is 13.3 and 15.7 pixels, 1.4 and 1.6 percent of the 960
@@ -1037,7 +1041,7 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         int tug_bumps = 0, worst_after_bump = -(1 << 30);
         std::int64_t bumps = 0;
         const auto watch = screen->watch();
-        const auto flown = fly_cockpit(*game.walk, screen, f.species, f.level, 4, [&](int) {
+        const auto flown = fly_cockpit(*game.walk, screen, f.species, f.level, 2, [&](int) {
             if (watch.expired())
                 return;
             const auto& world = wide_world_of(*screen);
