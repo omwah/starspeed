@@ -28,14 +28,16 @@ RENAMES = {
 }
 
 # The sound numbers the program's fights and screens send, and the name each plays here. Only the
-# sounds the game has are given (the game's own `effect.fight.*` and `effect.trade.*` sounds are asked
-# for by name). Every number names a cue.
+# sounds the game has are given (the game's other `effect.fight.*` and `effect.trade.*` sounds are asked
+# for by name). Every number names a cue. In this game's fights the numbers 10 and 15 are sent only by
+# two hulls bumping (`bump_sound` and `heavy_sound` of rules/fight_world.json), so they play the bump
+# and the heavy bump; a shot that lands on the tug is asked for by name (`effect.cockpit.hit`).
 NUMBERS = {
     "5": "effect.cockpit.launch",
     "6": "effect.cockpit.main_gun",
     "9": "effect.cockpit.explosion",
-    "10": "effect.cockpit.hit",
-    "15": "effect.cockpit.system_damaged",
+    "10": "effect.fight.bump",
+    "15": "effect.fight.bump_heavy",
 }
 
 # Cues the program asks for that the fragment has no sound for under that name: the blow on the tug is

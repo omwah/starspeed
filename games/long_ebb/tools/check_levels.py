@@ -7,7 +7,8 @@ For each file: length, peak and mean level (RMS) in dB of full scale, the mean l
 ear weighs it (A-weighted), the loudest 50 ms, frames at full scale, silence at the start
 and at the end (below -60 dB), the centre of its spectrum, and its first and last frames.
 It fails if a file is not 22,050 Hz mono 16 bit, is clipped, starts or ends off zero (a
-click), has silence around it, or sits at the wrong level: effects peak at -6 dB, the tune
+click), has silence around it, is not of the length its job allows (the drive's sounds, the
+bumps, the klaxon and the guns), or sits at the wrong level: effects peak at -6 dB, the tune
 at -12 dB, and no effect is quieter in its loudest moment than the tune is in its. (The
 drive's four sounds share one gain: the loudest of them peaks at -6 dB and none of the
 others more than 3 dB below it.)
@@ -60,11 +61,17 @@ UP, LOOP, DOWN, RUN = ("drive_spin_up.wav", "drive_loop.wav", "drive_spin_down.w
                        "drive_run.wav")
 OPEN_START = {LOOP, DOWN}
 OPEN_END = {UP, LOOP, RUN}
-LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0)}
+LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
+           "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2)}
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
 SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
 SHARED_BELOW_DB = 3.0                 # and none of the others more than this below it
+
+# Two hulls bumping are heavy and dull, not a clink: no more than this share of a bump's energy may
+# lie above DULL_HZ, and the heavy bump is the longer of the two.
+DULL = {"bump.wav": 0.10, "bump_heavy.wav": 0.10}
+DULL_HZ = 500.0
 
 
 def db(value):
@@ -108,6 +115,7 @@ def measure(path):
         "lead_ms": 1000.0 * (loud[0] if len(loud) else len(x)) / form[0],
         "trail_ms": 1000.0 * ((len(x) - 1 - loud[-1]) if len(loud) else len(x)) / form[0],
         "centroid_hz": float(np.sum(frequencies * spectrum) / np.sum(spectrum)),
+        "bright": float(np.sum(spectrum[frequencies > DULL_HZ]) / np.sum(spectrum)),
         "first": float(x[0]),
         "last": float(x[-1]),
         "mean": float(np.mean(x)),
@@ -136,6 +144,9 @@ def faults_of(name, m):
     if name in LENGTHS and not LENGTHS[name][0] <= m["seconds"] <= LENGTHS[name][1]:
         faults.append(f"{name}: lasts {m['seconds']:.3f} s, outside {LENGTHS[name][0]} to "
                       f"{LENGTHS[name][1]}")
+    if name in DULL and m["bright"] > DULL[name]:
+        faults.append(f"{name}: {100.0 * m['bright']:.0f} per cent of it is above {DULL_HZ:.0f} Hz, "
+                      f"more than {100.0 * DULL[name]:.0f}")
     if not tune:
         if m["lead_ms"] > MOST_LEAD_MS:
             faults.append(f"{name}: {m['lead_ms']:.1f} ms of silence before it")
@@ -219,6 +230,9 @@ def main(argv):
         for name in effects:
             if measured[name]["loudest_db"] < measured[tune]["loudest_db"]:
                 faults.append(f"{name}: quieter at its loudest than {tune} at its loudest")
+    if "seconds" in measured.get("bump.wav", {}) and "seconds" in measured.get("bump_heavy.wav", {}) \
+            and measured["bump_heavy.wav"]["seconds"] <= measured["bump.wav"]["seconds"]:
+        faults.append("bump_heavy.wav: is not longer than bump.wav")
     more, joins = drive_faults(measured, None if arguments else CUES)
     faults += more
     if table:

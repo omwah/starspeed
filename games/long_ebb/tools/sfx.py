@@ -78,12 +78,56 @@ def decay(t, time):
     return np.exp(-6.908 * t / time)
 
 
+def shaped(signal, drive):
+    """The sound pressed against a soft limit, so that its loud start is dense and not a spike
+    (`drive` is how far the largest frame is pushed into it)."""
+    return np.tanh(signal * (drive / np.max(np.abs(signal))))
+
+
 def lance():
     """The tug's gun: a falling beam with a hiss at its start."""
     t = seconds(0.34)
     beam = sweep(t, 2100.0, 260.0, 1.6) + 0.45 * sweep(t, 4200.0, 520.0, 1.6)
     hiss = filtered(noise(len(t), 11), 3200.0, 1.2, "band") * decay(t, 0.09)
     return (beam * decay(t, 0.44) + 0.5 * hiss) * (1.0 - np.exp(-t / 0.002))
+
+
+def struck(t, start, tones):
+    """Dull tones struck together at `start` seconds: each is (Hz, loudness, seconds to die)."""
+    local = np.maximum(t - start, 0.0)
+    on = t >= start
+    return sum(a * np.sin(2.0 * np.pi * f * local) * decay(local, d) for f, a, d in tones) * on
+
+
+def bump():
+    """Two hulls touching: a low knock, a dull ring of plate well below a clink, and a rumble."""
+    t = seconds(0.60)
+    boom = sweep(t, 74.0, 40.0, 1.8) * decay(t, 0.75)
+    knock = sweep(t, 120.0, 62.0, 2.5) * decay(t, 0.22)
+    clang = struck(t, 0.0, ((137.0, 0.5, 0.70), (139.5, 0.3, 0.70), (193.0, 0.4, 0.55),
+                            (271.0, 0.3, 0.42), (349.0, 0.2, 0.30), (443.0, 0.12, 0.20)))
+    rumble = filtered(noise(len(t), 73), 700.0 * np.exp(-t / 0.08) + 180.0, 0.7, "low") \
+        * decay(t, 0.50)
+    return shaped(1.0 * boom + 0.7 * knock + 0.8 * clang + 1.6 * rumble, 1.5) \
+        * (1.0 - np.exp(-t / 0.003))
+
+
+def bump_heavy():
+    """Two massive hulls ramming: a deep boom that falls, a second blow as they settle, a dull
+    groan of plate and a crunch that darkens."""
+    t = seconds(1.05)
+    boom = sweep(t, 66.0, 30.0, 1.6) * decay(t, 1.15)
+    knock = sweep(t, 105.0, 48.0, 2.5) * decay(t, 0.28)
+    local = np.maximum(t - 0.11, 0.0)
+    second = np.sin(2.0 * np.pi * np.cumsum(38.0 + 30.0 * np.exp(-local / 0.05)) / RATE) \
+        * decay(local, 0.5) * (1.0 - np.exp(-local / 0.004)) * (t >= 0.11)
+    clang = struck(t, 0.0, ((97.0, 0.5, 0.85), (99.2, 0.35, 0.85), (143.0, 0.45, 0.65),
+                            (146.5, 0.25, 0.65), (211.0, 0.35, 0.60), (289.0, 0.28, 0.45),
+                            (367.0, 0.2, 0.34), (478.0, 0.12, 0.24)))
+    crunch = filtered(noise(len(t), 79), 1300.0 * np.exp(-t / 0.14) + 170.0, 0.7, "low") \
+        * decay(t, 0.85)
+    return shaped(1.0 * boom + 0.8 * knock + 0.5 * second + 0.9 * clang + 2.0 * crunch, 2.0) \
+        * (1.0 - np.exp(-t / 0.003))
 
 
 def hit_taken():
@@ -288,6 +332,8 @@ EFFECTS = {
     "explosion": explosion,
     "launch": launch,
     "hail": hail,
+    "bump": bump,
+    "bump_heavy": bump_heavy,
     "menu_move": menu_move,
     "menu_confirm": menu_confirm,
     "deal": deal,

@@ -20,6 +20,24 @@ sha256 = "d824ce9ac47a59da503b3b9e0a415fb76620a90b2172926e6d1f2d862c64019e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/bump.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py bump"
+inputs = []
+seed = 73
+sha256 = "8af21ce77a557062cc5e1bd3bdf68f9b4b2973f8194031c9cbe066d37b744fa7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/bump_heavy.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py bump_heavy"
+inputs = []
+seed = 79
+sha256 = "b70d69a03a54c6057dac3160416dedd6453378723f469a15112667ca123f5242"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/hit_given.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py hit_given"

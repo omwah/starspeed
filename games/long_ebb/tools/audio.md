@@ -7,7 +7,7 @@ sampled or taken from elsewhere. All of it is CC0 1.0. The files and their hashe
 
 From this game's directory:
 
-    python3 tools/sfx.py                  # audio/<effect>.wav, the nine effects and the drive's four sounds
+    python3 tools/sfx.py                  # audio/<effect>.wav, the effects and the drive's four sounds
                                           # (or name the ones wanted)
     python3 tools/bank.py                 # music/ebb.sf2
     python3 tools/tune.py                 # music/ebb.mid
@@ -30,6 +30,8 @@ runs `check_levels.py`.
 |---|---|---|
 | `lance.wav` | the tug's gun | two sines falling from 2100 and 4200 Hz, a short hiss (seed 11) |
 | `hit_taken.wav` | a blow on the tug | a thud falling from 110 Hz, four plate tones, low noise (seed 23) |
+| `bump.wav` | two hulls touching | a boom falling from 74 to 40 Hz, a knock falling from 120 Hz, six dull plate tones from 137 to 443 Hz (two of them 2.5 Hz apart, so they beat), a rumble of noise that darkens from 880 to 180 Hz (seed 73), all pressed against a soft limit |
+| `bump_heavy.wav` | two massive hulls ramming | a boom falling from 66 to 30 Hz that takes a second to die, a knock falling from 105 Hz, a second blow 0.11 s after the first, eight dull plate tones from 97 to 478 Hz (two pairs beating), a crunch of noise that darkens from 1470 to 170 Hz (seed 79), pressed harder against the limit |
 | `hit_given.wav` | a shot landing on another ship | bright noise (seed 37) and a ping at 1480 Hz |
 | `explosion.wav` | a ship breaking up | noise that darkens (seeds 41, 43, 47) over a boom falling from 85 Hz |
 | `launch.wav` | a craft or a hail buoy leaving | a band of noise rising from 350 to 2800 Hz (seed 53), a rising tone |
@@ -159,6 +161,8 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 
 | File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| bump.wav | 0.600 | -6.00 | -20.4 | -34.4 | -11.9 | 0 | 0.2 | 4.6 | 117 | 0.0000 | 0.0000 |
+| bump_heavy.wav | 1.050 | -6.00 | -22.1 | -33.1 | -11.8 | 0 | 0.2 | 9.6 | 168 | 0.0000 | 0.0000 |
 | deal.wav | 1.000 | -6.00 | -19.5 | -20.2 | -13.8 | 0 | 0.2 | 11.9 | 888 | 0.0000 | 0.0000 |
 | drive_loop.wav | 1.633 | -6.00 | -12.9 | -22.3 | -11.5 | 0 | 0.0 | 0.0 | 208 | 0.0706 | 0.0107 |
 | drive_run.wav | 4.633 | -6.00 | -14.5 | -24.3 | -11.5 | 0 | 0.5 | 0.0 | 196 | 0.0000 | 0.0107 |
@@ -207,6 +211,11 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   the tug), `effect.fight.hit_given`, `effect.fight.explosion`, `effect.cockpit.launch`, `effect.fight.hail`,
   `effect.ui.move`, `effect.ui.confirm`, `effect.trade.deal`. The menu sounds are turned down (0.4 and 0.6) since
   they come often; the explosion and the blow on the tug have the highest priority.
+- The bumps: `effect.fight.bump` (`bump.wav`, at 0.7 with priority 4) and `effect.fight.bump_heavy`
+  (`bump_heavy.wav`, at full volume with priority 5). The fight says which by the blow's impulse
+  (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
+  `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths and lets no more
+  than a tenth of either's energy lie above 500 Hz, so that neither can be a clink.
 - The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`,
   `effect.drive.loop` (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
 - `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
@@ -214,7 +223,7 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
 
 ## Choices made here
 
-- Effect file names: `lance`, `hit_taken`, `hit_given`, `explosion`, `launch`, `hail`, `menu_move`, `menu_confirm`,
+- Effect file names: `lance`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `menu_move`, `menu_confirm`,
   `deal`, and `drive_spin_up`, `drive_loop`, `drive_spin_down`, `drive_run`.
 - The drive's note is 147 Hz, not D3's 146.83 Hz (1.9 cents sharp), so that a cycle is 150 whole frames and the
   loop needs no cross-fade.
@@ -232,6 +241,10 @@ buzzing, and that the glass does not click at each note's start; that the tune h
 its join is not felt as a stumble; that the middle voice's off-beat figure does not turn it into a waltz; that the
 lance is not shrill when fired many times a second; that the blow on the tug can be heard on small speakers (most
 of its energy is below 300 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
+Of the bumps: that they sound like two massive things striking and not like a drum, that the light one can be
+heard at all on small speakers (nearly all of both is below 500 Hz), and that a ram that costs something, which
+the program also answers with the blow on the tug (`effect.cockpit.hit`, `hit_taken.wav`, asked for by name),
+is not made a clink again by that sound's plate tones.
 Of the drive: that it is warm and not a buzz, that its rise reads as a drive spinning up and the drum stroke at
 its start is not a thump too many, that the loop's slow swell (once in 1.6 s) is not felt as a repeat over a long
 journey, that it can be heard on small speakers (most of it is below 300 Hz), and that 0.5 is the right volume

@@ -11,6 +11,8 @@
     "music.ending.outcome_3": {"closing": true, "volume": 0.9, "sources": [{"midi": "music/ebb.mid", "length_ticks": 2800}, {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
     "effect.cockpit.main_gun": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/lance.wav"}]},
     "effect.cockpit.system_damaged": {"priority": 5, "sources": [{"recording": "audio/hit_taken.wav"}]},
+    "effect.fight.bump": {"priority": 4, "volume": 0.7, "sources": [{"recording": "audio/bump.wav"}]},
+    "effect.fight.bump_heavy": {"priority": 5, "sources": [{"recording": "audio/bump_heavy.wav"}]},
     "effect.fight.hit_given": {"priority": 2, "volume": 0.9, "sources": [{"recording": "audio/hit_given.wav"}]},
     "effect.cockpit.explosion": {"priority": 6, "sources": [{"recording": "audio/explosion.wav"}]},
     "effect.cockpit.launch": {"priority": 4, "volume": 0.8, "sources": [{"recording": "audio/launch.wav"}]},
@@ -29,7 +31,7 @@
     "5": "effect.cockpit.launch",
     "6": "effect.cockpit.main_gun",
     "9": "effect.cockpit.explosion",
-    "10": "effect.cockpit.hit",
-    "15": "effect.cockpit.system_damaged"
+    "10": "effect.fight.bump",
+    "15": "effect.fight.bump_heavy"
   }
 }
