@@ -27,6 +27,7 @@
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -151,6 +152,18 @@ struct long_ebb_run {
 
     std::filesystem::path saves_;
 };
+
+/// Takes the mark on the target out of the cockpit's layout, before the game is started: for a
+/// test that counts what the view shows of the ships and what happens to them.
+inline void without_target_mark(long_ebb_run& run) {
+    const auto bytes = run.files.read("layouts/cockpit.json");
+    ASSERT_TRUE(bytes);
+    auto layout = nlohmann::json::parse(bytes->begin(), bytes->end());
+    ASSERT_EQ(layout.erase("target_mark"), 1u);
+    auto source = std::make_unique<vfs::memory_source>();
+    source->add("layouts/cockpit.json", layout.dump());
+    run.files.mount("unmarked", std::move(source));
+}
 
 /// Presses a key for a tick and lets it go, then runs one more tick.
 inline bool press(games::headless_run& walk, const char* code) {

@@ -379,6 +379,12 @@ std::vector<flight::radar::contact_wide> combat_screen::radar_marks(int eye) con
         c.dx = d[0], c.dy = d[1], c.dz = d[2];
         c.category = o.category;
         c.chosen = i == target_;
+        // (With the target mark the target's box is in its colour, and a target past the radar's
+        // range is kept at the rim.)
+        if (c.chosen && assets_.layout.target_mark.shown) {
+            c.box_colour = assets_.layout.target_mark.colour;
+            c.clamp = true;
+        }
         marks.push_back(c);
     }
     if (!radar_.marks_bodies())
@@ -416,16 +422,34 @@ std::vector<flight::radar::contact_wide> combat_screen::radar_marks(int eye) con
 
 void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {
     const auto camera = sim_->wide()->projection(eye);
-    for (const auto& c : radar_marks(eye))
+    auto marks = radar_marks(eye);
+    // (A box of its own colour is drawn last, so that no other mark is over it.)
+    std::stable_partition(marks.begin(), marks.end(),
+                          [](const auto& c) { return c.box_colour < 0; });
+    for (const auto& c : marks)
         radar_.draw_contact_wide(canvas, *assets_.math, camera, c);
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.
 void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::view& window,
                                              int cx, int cy) {
-    if (target_ < 0 || !assets_.bracket || !assets_.math)
+    if (target_ < 0 || !assets_.math)
         return;
     const auto& fight = *sim_->wide();
+    // The layout's own mark, where it has one: at any range, from the view that is drawn, with an
+    // arrow toward a target out of it.
+    if (const auto& mark = assets_.layout.target_mark; mark.shown) {
+        const auto d = fight.view_from_eye(0, target_);
+        const auto seen = flight::camera_vector(fight.view_projection(0), d[0], d[1], d[2]);
+        draw_target_mark(r, window,
+                         place_target_mark(seen, sim_->at(target_).radius, window.max_x + 1,
+                                           window.max_y + 1, view_focal(),
+                                           assets_.layout.square_models, mark.least),
+                         mark.colour, mark.arrow);
+        return;
+    }
+    if (!assets_.bracket)
+        return;
     // (Out of a window the bracket is where the target is in that view, and none for a target
     // behind it.)
     if (fight.view_window()) {

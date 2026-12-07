@@ -1,9 +1,12 @@
 #include "games/common/screens/cockpit_instruments.h"
 
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -51,6 +54,96 @@ void draw_hull_bar(render::renderer& r, int hull, int damage_taken,
     // (Both run from `whole` or `bar` before the middle to one short of as far after it.)
     line(place.middle - whole, place.middle + whole - 1, place.whole_colour);
     line(place.middle - bar, place.middle + bar - 1, place.left_colour);
+}
+
+target_mark_place place_target_mark(const flight::camera_point& seen, int radius, int width,
+                                    int height, int focal, bool square_pixels, int least) {
+    target_mark_place out;
+    const int cx = (width - 1) / 2, cy = (height - 1) / 2;
+    // The way to it across and down the view, in the picture's own proportions.
+    std::int64_t across = seen.right, down = -seen.up;
+    if (!square_pixels)
+        down = down * 3 / 4;
+    // (One unit ahead is 65536 of the camera's sums.)
+    if (seen.ahead >= 0x10000) {
+        const std::int64_t x = cx + across * focal / (2 * seen.ahead);
+        const std::int64_t y = cy + down * focal / (2 * seen.ahead);
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            const std::int64_t apparent =
+                std::int64_t{radius} * focal / (2 * (seen.ahead >> 16)) + 4;
+            out.in_view = true;
+            out.x = static_cast<int>(x), out.y = static_cast<int>(y);
+            out.half = static_cast<int>(std::clamp<std::int64_t>(
+                apparent, least, std::max(least, std::min(width, height) / 2 - 4)));
+            return out;
+        }
+    }
+    // (Only the proportion counts: brought down to numbers whose squares add up.)
+    const std::int64_t behind = seen.ahead < 0 ? -seen.ahead : 0;
+    std::int64_t most = std::max({std::abs(across), std::abs(down), behind});
+    while (most >= (std::int64_t{1} << 20))
+        across /= 2, down /= 2, most /= 2;
+    if (std::abs(across) <= most / 1024 && std::abs(down) <= most / 1024)
+        across = 1, down = 0; // (dead astern: either way will do, and it is always the same)
+    const std::int64_t inset_x = cx - 2, inset_y = cy - 2;
+    std::int64_t x = 0, y = 0;
+    if (std::abs(across) * inset_y >= std::abs(down) * inset_x) {
+        x = across > 0 ? inset_x : -inset_x;
+        y = down * inset_x / std::abs(across);
+    } else {
+        y = down > 0 ? inset_y : -inset_y;
+        x = across * inset_y / std::abs(down);
+    }
+    out.x = static_cast<int>(cx + x), out.y = static_cast<int>(cy + y);
+    // (In 1024ths of a unit's length, from the larger numbers so that the root is a fine one.)
+    const std::int64_t a = across * 1024, d = down * 1024;
+    const auto length = std::max<std::int64_t>(1, static_cast<std::int64_t>(combat::wide::isqrt64(
+                                                      static_cast<std::uint64_t>(a * a + d * d))));
+    out.way_x = static_cast<int>(a * 1024 / length);
+    out.way_y = static_cast<int>(d * 1024 / length);
+    return out;
+}
+
+void draw_target_mark(render::renderer& r, const render::view& window, const target_mark_place& at,
+                      std::uint8_t colour, int arrow) {
+    const render::pen pen{colour, render::color_op::replace};
+    // (A view's last column and row clip pictures but not points and lines: the mark is cut to the
+    // view here, so that nothing of it goes over the panel round it.)
+    const auto put = [&](int x, int y) {
+        if (x >= 0 && y >= 0 && x <= window.max_x && y <= window.max_y)
+            r.plot(window, pen, x, y);
+    };
+    if (at.in_view) {
+        // Four corners, two units thick (the second outside the first), open between.
+        const int leg = std::max(3, at.half / 2);
+        for (int thick = 0; thick < 2; ++thick)
+            for (const int sx : {-1, 1})
+                for (const int sy : {-1, 1}) {
+                    const int side_x = at.x + sx * (at.half + thick);
+                    const int side_y = at.y + sy * (at.half + thick);
+                    for (int back = 0; back <= leg + thick; ++back) {
+                        put(side_x - sx * back, side_y);
+                        put(side_x, side_y - sy * back);
+                    }
+                }
+        return;
+    }
+    // A filled arrow head with its tip at the place: every unit inside the three corners.
+    const int back_x = at.x - at.way_x * arrow / 1024, back_y = at.y - at.way_y * arrow / 1024;
+    const int wide_x = -at.way_y * arrow / 1536, wide_y = at.way_x * arrow / 1536;
+    const std::array<std::array<int, 2>, 3> corner{
+        {{at.x, at.y}, {back_x + wide_x, back_y + wide_y}, {back_x - wide_x, back_y - wide_y}}};
+    for (int y = at.y - 2 * arrow; y <= at.y + 2 * arrow; ++y)
+        for (int x = at.x - 2 * arrow; x <= at.x + 2 * arrow; ++x) {
+            int left = 0, right = 0;
+            for (std::size_t k = 0; k < 3; ++k) {
+                const auto &p = corner[k], &q = corner[(k + 1) % 3];
+                const int side = (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+                left += side > 0, right += side < 0;
+            }
+            if (left == 0 || right == 0)
+                put(x, y);
+        }
 }
 
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,

@@ -666,7 +666,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "dust",
                   "eye",
                   "windows",
-                  "indicators"},
+                  "indicators",
+                  "target_mark"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -713,6 +714,17 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         if (!square->is_boolean())
             return in.fail("", "'square_models' must be true or false");
         l.square_models = square->get<bool>();
+    }
+    if (const auto mark = at.find("target_mark"); mark != at.end()) {
+        if (!in.keys(*mark, {"colour", "least", "arrow"}, "target_mark"))
+            return false;
+        if (!mark->contains("colour"))
+            return in.fail("target_mark", "'colour' is needed");
+        if (!in.colour(*mark, "colour", l.target_mark.colour, "target_mark") ||
+            !in.number(*mark, "least", 4, 200, l.target_mark.least, "target_mark") ||
+            !in.number(*mark, "arrow", 4, 64, l.target_mark.arrow, "target_mark"))
+            return false;
+        l.target_mark.shown = true;
     }
     if (const auto streak = at.find("streak"); streak != at.end()) {
         if (!in.keys(*streak, {"sublight", "light"}, "streak") ||
@@ -1057,6 +1069,10 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         out["field_of_view_setting"] = true;
     if (l.square_models)
         out["square_models"] = true;
+    if (l.target_mark.shown)
+        out["target_mark"] = {{"colour", l.target_mark.colour},
+                              {"least", l.target_mark.least},
+                              {"arrow", l.target_mark.arrow}};
     if (!(l.eye == cockpit_layout::eye_place{}))
         out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {

@@ -11,6 +11,7 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_fight.h"
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/replay.h"
@@ -2004,6 +2005,7 @@ TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_as_wide_as_it_is_high_in_squa
               bottom = top + 2 * view.at("h").get<int>();
     for (const int species : {2, 4}) {
         cockpit_game game("starspeed_long_ebb_cockpit_shape");
+        without_target_mark(game.run); // (its corners are not the ship's width)
         ASSERT_TRUE(game.begin());
         auto* const screen = game.fight(species, 1, 4);
         ASSERT_NE(screen, nullptr) << species;
@@ -3360,6 +3362,7 @@ TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her
     const auto picture = [&](int where, bool ark) {
         cockpit_game game("starspeed_long_ebb_ark_ship", bodies::space,
                           ark ? std::function<void(json&)>{} : without_the_ark);
+        without_target_mark(game.run); // (a target behind her is still marked: the ship is not)
         if (!game.begin())
             return content::image{};
         entt::entity system = entt::null;
@@ -5754,4 +5757,228 @@ TEST(long_ebb_cockpit, the_fighter_launches_at_every_system_in_the_cockpit_and_i
             EXPECT_EQ(cockpit_game::tug(*cockpit).declared()->spares[hornet], 0) << where;
         }
     }
+}
+
+// ---- the mark on the chosen target ------------------------------------------------------------
+
+namespace {
+
+/// A fight whose first ships are stood at places from the tug, in units to its right, ahead and up.
+struct marked_fight {
+    explicit marked_fight(const char* saves) : game(saves, bodies::live) {}
+
+    ::testing::AssertionResult begin(const std::vector<std::array<int, 3>>& places) {
+        if (auto ok = game.begin(); !ok)
+            return ok;
+        screen = game.fight(2, 3, 120);
+        if (!screen)
+            return ::testing::AssertionFailure() << "no fight";
+        auto& world = wide_world_of(*screen);
+        for (int i = 2; i < world.count && ships.size() < places.size(); ++i) {
+            const auto& o = world.bodies[static_cast<std::size_t>(i)];
+            if (o.state() != 0 && o.owner == 2 && o.category >= 3 && o.category <= 6)
+                ships.push_back(i);
+        }
+        if (ships.size() != places.size())
+            return ::testing::AssertionFailure() << "the fleet has " << ships.size() << " ships";
+        stand(places);
+        return ::testing::AssertionSuccess();
+    }
+
+    /// Puts the ships at their places and stills them and the tug; every other ship of the fleet
+    /// goes far behind.
+    void stand(const std::vector<std::array<int, 3>>& places) {
+        auto& world = wide_world_of(*screen);
+        auto& tug = world.bodies[0];
+        tug.speed = tug.want_speed = 0;
+        tug.drift = {};
+        tug.spin = {};
+        const auto put = [&](int index, const std::array<int, 3>& at) {
+            auto& o = world.bodies[static_cast<std::size_t>(index)];
+            const auto d = games::combat::wide::rotate(
+                tug.facing,
+                {std::int64_t{at[0]} * 256, std::int64_t{at[1]} * 256, std::int64_t{at[2]} * 256});
+            o.at = {static_cast<std::int32_t>(tug.at.x + d.x),
+                    static_cast<std::int32_t>(tug.at.y + d.y),
+                    static_cast<std::int32_t>(tug.at.z + d.z)};
+            o.previous = o.at;
+            o.speed = o.want_speed = 0;
+            o.drift = {};
+            o.spin = {};
+        };
+        int behind = 0;
+        for (int i = 2; i < world.count; ++i) {
+            const auto& o = world.bodies[static_cast<std::size_t>(i)];
+            if (o.state() == 0 || o.owner != 2 || o.category < 3 || o.category > 6)
+                continue;
+            if (std::find(ships.begin(), ships.end(), i) == ships.end())
+                put(i, {0, -400000 - 20000 * ++behind, 0});
+        }
+        for (std::size_t k = 0; k < ships.size() && k < places.size(); ++k)
+            put(ships[k], places[k]);
+    }
+
+    /// Presses the target key until the target is `index`.
+    bool choose(int index) {
+        for (int i = 0; i < 40 && screen->target() != index; ++i) {
+            if (!press(*game.walk, "key:t"))
+                return false;
+            game.walk->run_ticks(4);
+        }
+        return screen->target() == index;
+    }
+
+    /// The picture, once the sight's box (which blinks) is lit if `with_box`.
+    content::image shot(bool with_box = false) {
+        const places at_;
+        content::image picture;
+        for (int i = 0; i < 60; ++i) {
+            game.walk->run_ticks(2);
+            picture = game.walk->picture();
+            // (The box's top left corner, two pixels to a unit.)
+            if (!with_box ||
+                at(picture, 2 * (middle_x + 1 - 11), 2 * (middle_y + 1 - 11)) == at_.entry(224))
+                break;
+        }
+        return picture;
+    }
+
+    /// The cockpit window of the layout and its middle.
+    static constexpr int left = 64, top = 12, width = 832, height = 330;
+    static constexpr int middle_x = left + (width - 1) / 2, middle_y = top + (height - 1) / 2;
+
+    /// The mark's red pixels in the view: how many, and their middle in units.
+    static std::array<int, 3> red(const content::image& picture) {
+        const places at_;
+        const rgb colour = at_.entry(221);
+        long count = 0, sx = 0, sy = 0;
+        for (int y = 2 * top; y < 2 * (top + height); ++y)
+            for (int x = 2 * left; x < 2 * (left + width); ++x)
+                if (at(picture, x, y) == colour)
+                    ++count, sx += x, sy += y;
+        if (count == 0)
+            return {0, 0, 0};
+        return {static_cast<int>(count), static_cast<int>(sx / count / 2),
+                static_cast<int>(sy / count / 2)};
+    }
+
+    /// Where the view has the ship `index`, in units, from the same sums the mark uses.
+    std::array<int, 2> seen(int index) const {
+        const auto& fight = *screen->sim().wide();
+        const auto d = fight.view_from_eye(0, index);
+        const auto v = games::flight::camera_vector(fight.view_projection(0), d[0], d[1], d[2]);
+        const int focal = screen->view_focal();
+        return {static_cast<int>(middle_x + v.right * focal / (2 * v.ahead)),
+                static_cast<int>(middle_y - v.up * focal / (2 * v.ahead))};
+    }
+
+    cockpit_game game;
+    games::screens::combat_screen* screen = nullptr;
+    std::vector<int> ships;
+};
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_chosen_target_has_red_corners_at_any_range_and_the_box_stays_its_own) {
+    SKIP_WITHOUT_LARGE_FILES();
+    marked_fight f("starspeed_long_ebb_cockpit_mark");
+    // Two ships: one far off to the right, one near, dead ahead of the eye.
+    const std::vector<std::array<int, 3>> split{{14000, 26000, 3000}, {0, 2700, 152}};
+    ASSERT_TRUE(f.begin(split));
+    const places at_;
+    ASSERT_TRUE(f.choose(f.ships[0]));
+    f.stand(split);
+    auto picture = f.shot(true);
+    shoot_full(picture, "target_and_range_apart.png");
+    auto red = marked_fight::red(picture);
+    ASSERT_GT(red[0], 0);
+    EXPECT_NEAR(red[1], f.seen(f.ships[0])[0], 3);
+    EXPECT_NEAR(red[2], f.seen(f.ships[0])[1], 3);
+    // The sight's box, in its own yellow, is at the middle where the near ship is.
+    EXPECT_GT(count_of(picture, marked_fight::middle_x - 12, marked_fight::middle_y - 12, 24, 24,
+                       at_.entry(224)),
+              100);
+    // The next target is the near ship: both on it.
+    ASSERT_TRUE(f.choose(f.ships[1]));
+    f.stand(split);
+    picture = f.shot(true);
+    shoot_full(picture, "target_and_range_on_one.png");
+    red = marked_fight::red(picture);
+    EXPECT_NEAR(red[1], f.seen(f.ships[1])[0], 3);
+    EXPECT_NEAR(red[2], f.seen(f.ships[1])[1], 3);
+    EXPECT_GT(count_of(picture, marked_fight::middle_x - 12, marked_fight::middle_y - 12, 24, 24,
+                       at_.entry(224)),
+              100);
+}
+
+TEST(long_ebb_cockpit, a_far_target_is_marked_and_one_out_of_the_view_has_an_arrow_toward_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    marked_fight f("starspeed_long_ebb_cockpit_arrow");
+    ASSERT_TRUE(f.begin({{-9000, 60000, -4000}}));
+    ASSERT_TRUE(f.choose(f.ships[0]));
+    f.stand({{-9000, 60000, -4000}});
+    auto picture = f.shot();
+    shoot_full(picture, "target_far.png");
+    auto red = marked_fight::red(picture);
+    ASSERT_GT(red[0], 0);
+    EXPECT_NEAR(red[1], f.seen(f.ships[0])[0], 3);
+    EXPECT_NEAR(red[2], f.seen(f.ships[0])[1], 3);
+    // Off to the right and behind: the arrow at the right edge.
+    f.stand({{20000, -6000, 0}});
+    picture = f.shot();
+    shoot_full(picture, "target_off_screen.png");
+    red = marked_fight::red(picture);
+    ASSERT_GT(red[0], 100);
+    EXPECT_GT(red[1], marked_fight::left + marked_fight::width - 24);
+    // And to the left.
+    f.stand({{-20000, 3000, 0}});
+    red = marked_fight::red(f.shot());
+    ASSERT_GT(red[0], 100);
+    EXPECT_LT(red[1], marked_fight::left + 24);
+    // The window astern has a ship behind in its middle.
+    f.stand({{0, -9000, 150}});
+    for (int i = 0; i < 3; ++i) { // (V: ahead, right, astern)
+        ASSERT_TRUE(press(*f.game.walk, "key:v"));
+        f.game.walk->run_ticks(4);
+    }
+    f.stand({{0, -9000, 150}});
+    picture = f.shot();
+    shoot_full(picture, "target_in_the_aft_window.png");
+    red = marked_fight::red(picture);
+    ASSERT_GT(red[0], 0);
+    EXPECT_NEAR(red[1], f.seen(f.ships[0])[0], 3);
+    EXPECT_NEAR(red[2], f.seen(f.ships[0])[1], 3);
+}
+
+TEST(long_ebb_cockpit, a_gnat_flies_to_the_marked_ship_and_not_to_a_nearer_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    marked_fight f("starspeed_long_ebb_cockpit_gnat");
+    const std::vector<std::array<int, 3>> two{{2500, 9000, 400}, {-700, 3000, 0}};
+    ASSERT_TRUE(f.begin(two));
+    ASSERT_TRUE(f.choose(f.ships[0]));
+    f.stand(two);
+    auto& world = wide_world_of(*f.screen);
+    ASSERT_TRUE(press(*f.game.walk, "key:g"));
+    f.game.walk->run_ticks(4);
+    int gnat = -1;
+    for (int i = 2; i < world.count; ++i) {
+        const auto& o = world.bodies[static_cast<std::size_t>(i)];
+        if (o.state() != 0 && o.owner == 1 && o.launch_type == 1)
+            gnat = i;
+    }
+    ASSERT_GE(gnat, 0) << "no gnat was launched";
+    EXPECT_EQ(world.bodies[static_cast<std::size_t>(gnat)].target, f.ships[0]);
+    EXPECT_EQ(f.screen->target(), f.ships[0]);
+    // It closes on that ship to within a hit of it.
+    std::int32_t nearest = world.distance(gnat, f.ships[0]);
+    const std::int32_t first = nearest;
+    for (int i = 0; i < 1200; ++i) {
+        f.game.walk->run_ticks(2);
+        const auto& o = world.bodies[static_cast<std::size_t>(gnat)];
+        if (o.state() == 0 || o.launch_type != 1 || o.target != f.ships[0])
+            break;
+        nearest = std::min(nearest, world.distance(gnat, f.ships[0]));
+    }
+    EXPECT_GT(first, 5000);
+    EXPECT_LT(nearest, 1500);
 }

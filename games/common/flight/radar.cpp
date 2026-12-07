@@ -153,7 +153,7 @@ void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const 
         return;
     place(out, math, camera,
           {static_cast<i16>(c.dx), static_cast<i16>(c.dy), static_cast<i16>(c.dz), c.category,
-           c.chosen, c.colour, c.dot});
+           c.chosen, c.colour, c.dot, c.box_colour});
 }
 
 void radar::draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
@@ -239,10 +239,11 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
         const auto cat = static_cast<std::size_t>(c.category);
         const int left = x - 2, right = tables_.box_width[cat % 7] + x + 2;
         const int bottom = y1 + 2, top = (y1 - tables_.box_height[cat % 7]) - 2;
-        out.line(left, top, right, top, bright);
-        out.line(right, top, right, bottom, bright);
-        out.line(right, bottom, left, bottom, bright);
-        out.line(left, bottom, left, top, bright);
+        const int box = c.box_colour >= 0 ? c.box_colour : bright;
+        out.line(left, top, right, top, box);
+        out.line(right, top, right, bottom, box);
+        out.line(right, bottom, left, bottom, box);
+        out.line(left, bottom, left, top, box);
     }
 }
 

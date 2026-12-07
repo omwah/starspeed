@@ -395,7 +395,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "5f5a58ce80cb92918f855a9560f269b29628e20053804151bd6ffd432faa7fde"
+sha256 = "772ccf165d83e2f4e5acc3ff37143b592aac67e34cfbbc1a2ccb161af37d804b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1703,13 +1703,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_burst_test.cpp"
 generator = "hand-written"
-sha256 = "081510de9a17376bd32033fa8942c8bd93a1015fa8d5c844162dde7409012230"
+sha256 = "1d8ceb61760178eada81c7fbb0e2dfdb0b3f3b8b54382606c65b8d4556a038e4"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "312fe27465909802a1713fa18b9e3d4eaa7fbde3dd4cb959e9b99bc7dd85ed3d"
+sha256 = "bce894c814dc7c854a6210653aeb473fcdddb3e0b90fe3ae61c0669c02745797"
 licence = "MIT"
 
 [[file]]
@@ -1793,7 +1793,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "5f42f99543e7e0cbdf83d0eb8ce3323856883ce988bf0cc3ea939d09443fbe54"
+sha256 = "dcc8bd2ce0a97ec9ee1c4212cdc6ffede4722121de81d76b99315c39658648e5"
 licence = "MIT"
 
 [[file]]
@@ -1817,7 +1817,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_run.h"
 generator = "hand-written"
-sha256 = "b794cd6a07247a79ee02c558f495bb1009d1f8d98a3fbecf1c42362b57c30526"
+sha256 = "c751d57bd2a46df3b585df6bc6dd7fb3d9616c122949862af4c34eb36727d760"
 licence = "MIT"
 
 [[file]]
@@ -2027,7 +2027,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "5f5a58ce80cb92918f855a9560f269b29628e20053804151bd6ffd432faa7fde"
+sha256 = "772ccf165d83e2f4e5acc3ff37143b592aac67e34cfbbc1a2ccb161af37d804b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2147,7 +2147,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "eece2d848c2bc3edcfe1968610e847ac03a0dd9f1bb10939775505258f12d743"
+sha256 = "442351f01d8ca3c693707cfbb431b396123402e85847fceef5c258e7cf26e1f5"
 licence = "MIT"
 
 [[file]]

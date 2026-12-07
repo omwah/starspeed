@@ -211,6 +211,26 @@ high as it is wide. With `square_models` the ships' meshes, the original models 
 as they are: a ball is round. It covers the cockpit's view, the craft's views and the target's display (the far-off
 bodies are drawn round already). Nothing of the fight depends on it.
 
+## A mark on the target
+
+The original games put the bracket cut from `bracket_picture` on the chosen target. A layout may have a mark of its own
+instead, in a fight of the wide world:
+
+```json
+"target_mark": {"colour": 221, "least": 18, "arrow": 16}
+```
+
+- Four corners go round the target at any range, as far from its middle as its radius shows, and never nearer than
+  `least` (default 18, which is outside the sight's box, so that both are read on one ship).
+- A target whose middle is not in the view has a filled arrow `arrow` long (default 14) at the view's edge, on the side
+  it is on: for one behind, the way to turn to it; for one dead astern, to the right. Out of a window both are as the
+  target lies in that window's view.
+- The radar's box round the target is in `colour` too, drawn over the other marks, and a target past the radar's range
+  is kept at its rim.
+- The target is the one the target's display shows and a guided missile follows. The sight's box, which says that what
+  is ahead is within `hull_sight_range`, is as it was.
+- The bracket's picture is then not drawn. The craft's views have no mark, but their radar has the box in its colour.
+
 ## A sky and dust
 
 Two optional keys replace the stars' field with something nearer to what a ship in space sees. A layout without them
@@ -277,7 +297,8 @@ without `windows` has no window key.
   gone to, in the line `window_views` of `fight_words.json` gives for it (nothing if the game has none), for a second and
   a half; the name is not put over a warning, and the line that was up is there again when it has gone.
 - Only what is drawn follows the window, in the view of the ship (not in the blaster turret's or a craft's): the ships, the
-  sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window).
+  sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window)
+  or the target's mark (`target_mark`, which has an arrow there).
   The fight's sights, the guns, what is in the sight, the radar, the compass, the cues and the controls keep the ship's own eye and
   nose, so a ship that is flown straight goes straight whichever window is looked out of, and the sight is at the middle of the
   view whichever way it looks.

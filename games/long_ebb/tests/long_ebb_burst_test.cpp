@@ -43,6 +43,8 @@ struct staged_fight {
     /// Opens the fight against `species` and stands its first ship `away` units ahead of the tug;
     /// the fleet's other ships are put far behind. @return what went wrong, or success.
     ::testing::AssertionResult begin(int species, int level, int away) {
+        // (What is counted is the burst: the mark moves to the next ship as one is destroyed.)
+        without_target_mark(run);
         if (auto ok = run.start(); !ok)
             return ok;
         walk = std::make_unique<games::headless_run>(*run.session);

@@ -630,6 +630,11 @@
  },
  "glow_first": 229,
  "sight_colour": 224,
+ "target_mark": {
+  "colour": 221,
+  "least": 18,
+  "arrow": 16
+ },
  "glare_colour": 14,
  "doors": [
   0,

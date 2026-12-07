@@ -232,6 +232,19 @@ struct cockpit_layout {
     /// that a ball is a little flat on a picture whose pixels are square; with this set a ball is
     /// round there. A layout of square pixels (`space.shape`) that draws its own meshes sets it.
     bool square_models = false;
+    /// The mark on the chosen target, in a wide fight (off in the original games, which put the
+    /// bracket of `cockpit_content::bracket_picture` on it): four corners round the ship at any
+    /// range, an arrow at the view's edge toward one that is not in the view, and the radar's box
+    /// round it in the same colour, at the rim for one past the radar's range. It is on where
+    /// `shown`, and then replaces the bracket's picture.
+    struct target_mark_style {
+        bool shown = false;
+        std::uint8_t colour = 0;
+        int least = 18; ///< the least distance from the ship's middle to a side of the corners
+        int arrow = 14; ///< the arrow's length
+        friend constexpr bool operator==(const target_mark_style&,
+                                         const target_mark_style&) = default;
+    } target_mark;
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).

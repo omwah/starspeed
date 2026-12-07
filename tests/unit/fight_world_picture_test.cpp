@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <gtest/gtest.h>
 #include <memory>
 #include <set>
@@ -119,7 +120,8 @@ struct flown {
     explicit flown(std::vector<place> places, int sky_stars = 300, int dust = 64,
                    int drive_frames = 0, bool is_wide = true, bool models = true,
                    const fight_world& numbers = {}, bool windows = false,
-                   std::vector<std::string> window_names = {}) {
+                   std::vector<std::string> window_names = {},
+                   const std::function<void(screens::cockpit_layout&)>& change = {}) {
         layout = screens::original_cockpit_layout();
         if (windows) {
             // (The windows of the tug's cabin: ahead, left, right, astern.)
@@ -136,6 +138,8 @@ struct flown {
         layout.dust.count = dust;
         layout.dust.colours.count = 1;
         layout.dust.colours.entries[0] = dust_colour;
+        if (change)
+            change(layout);
         auto a = test::cockpit_assets(layout);
         auto catalog = formats::parse_model_catalog(big_triangle());
         EXPECT_TRUE(catalog);
@@ -867,4 +871,238 @@ TEST(fight_world_picture, a_cockpit_without_words_for_its_windows_says_nothing_o
     f.frames(2);
     look_out_of_next(f, 2);
     EXPECT_TRUE(f.screen->message_line().empty());
+}
+
+// ---- the mark on the chosen target ------------------------------------------------------------
+
+namespace {
+
+constexpr int mark_colour = 0xE5, own_sight_colour = 0xE6;
+
+/// A cockpit whose layout puts the target mark on, with windows ahead, left, right and astern.
+flown marked(std::vector<place> places, bool square = false, bool on = true) {
+    return flown(std::move(places), 0, 0, 0, true, true, {}, true, {},
+                 [=](screens::cockpit_layout& l) {
+                     l.sight_colour = own_sight_colour;
+                     l.square_models = square;
+                     l.target_mark.shown = on;
+                     l.target_mark.colour = mark_colour;
+                     l.target_mark.least = 8;
+                     l.target_mark.arrow = 8;
+                 });
+}
+
+/// The middle of the view, as the meshes have it.
+std::pair<int, int> middle_of(const flown& f) {
+    const auto& w = f.layout.window;
+    return {w.x + (w.w - 1) / 2, w.y + (w.h - 1) / 2};
+}
+
+/// The mark's pixels in the view.
+marks mark_in_view(const flown& f, const content::image& pic) {
+    return find_marks(pic, f.layout.window, mark_colour, mark_colour);
+}
+
+/// Whether the lance's range box (the sight's, which blinks) shows in any of the next frames.
+bool range_box_shows(flown& f) {
+    const auto& w = f.layout.window;
+    const int mx = w.x + (w.w + 1) / 2, my = w.y + (w.h + 1) / 2;
+    bool seen = false;
+    for (int i = 0; i < 40; ++i) {
+        f.frames(1);
+        seen = seen || pixel(f.picture(), mx - 11, my - 11) == own_sight_colour;
+    }
+    return seen;
+}
+
+void press_once(flown& f, const char* code) {
+    f.key(code, true);
+    f.frames(1);
+    f.key(code, false);
+    f.frames(20);
+}
+
+} // namespace
+
+TEST(fight_target_mark, a_far_target_has_the_mark_round_it_and_no_range_box) {
+    auto f = marked({place{4000, 20000, 0}});
+    f.frames(3);
+    ASSERT_EQ(f.screen->target(), 2);
+    const auto m = mark_in_view(f, f.picture());
+    const auto [mx, my] = middle_of(f);
+    ASSERT_GT(m.count, 0);
+    EXPECT_NEAR(m.mean_x, mx + 4000 * 128 / 20000, 2);
+    EXPECT_NEAR(m.mean_y, my, 2);
+    // (Four corners at the least size: the sides' middles are open, so the ship is not covered.)
+    EXPECT_NE(pixel(f.picture(), mx + 4000 * 128 / 20000, my - 8), mark_colour);
+    EXPECT_FALSE(range_box_shows(f));
+}
+
+TEST(fight_target_mark, the_range_box_is_the_nearer_ships_and_the_mark_stays_on_the_target) {
+    // The target is the first ship; another is nearer, dead ahead.
+    auto f = marked({place{900, 1800, 0}, place{0, 700, 0}});
+    f.frames(3);
+    ASSERT_EQ(f.screen->target(), 2);
+    const auto [mx, my] = middle_of(f);
+    auto m = mark_in_view(f, f.picture());
+    EXPECT_NEAR(m.mean_x, mx + 900 * 128 / 1800, 2);
+    EXPECT_NEAR(m.mean_y, my, 2);
+    EXPECT_TRUE(range_box_shows(f));
+    // The next target is the nearer one: the mark goes to it, round the box.
+    press_once(f, "key:t");
+    ASSERT_EQ(f.screen->target(), 3);
+    m = mark_in_view(f, f.picture());
+    EXPECT_NEAR(m.mean_x, mx, 2);
+    EXPECT_NEAR(m.mean_y, my, 2);
+    EXPECT_TRUE(range_box_shows(f)) << "both show on the one ship";
+    EXPECT_GT(mark_in_view(f, f.picture()).count, 0);
+}
+
+TEST(fight_target_mark, the_corners_grow_with_the_ship_and_stay_outside_it) {
+    auto f = marked({place{0, 200, 0}});
+    f.world().bodies[2].radius = 40;
+    f.frames(3);
+    const auto pic = f.picture();
+    const auto [mx, my] = middle_of(f);
+    const int apparent = 40 * 128 / 200;
+    int nearest = 1000;
+    const auto& w = f.layout.window;
+    for (int y = w.y; y < w.y + w.h; ++y)
+        for (int x = w.x; x < w.x + w.w; ++x)
+            if (pixel(pic, x, y) == mark_colour)
+                nearest = std::min(nearest, std::max(std::abs(x - mx), std::abs(y - my)));
+    EXPECT_GE(nearest, apparent);
+    EXPECT_LT(nearest, apparent + 12);
+}
+
+TEST(fight_target_mark, a_target_out_of_the_view_has_an_arrow_at_the_edge_toward_it) {
+    struct way {
+        place at;
+        int x, y; ///< the edge the arrow is at: -1, 0 (the middle) or 1
+    };
+    const std::array<way, 7> ways{{{{5000, 1000, 0}, 1, 0},
+                                   {{-5000, 1000, 0}, -1, 0},
+                                   {{0, 1000, 5000}, 0, -1},
+                                   {{0, 1000, -5000}, 0, 1},
+                                   {{1500, -3000, 0}, 1, 0},
+                                   {{-1500, -3000, 0}, -1, 0},
+                                   {{0, -3000, 0}, 1, 0}}}; // (dead astern: turn right)
+    for (const auto& way : ways) {
+        auto f = marked({way.at});
+        f.frames(3);
+        const auto m = mark_in_view(f, f.picture());
+        const auto& w = f.layout.window;
+        const auto [mx, my] = middle_of(f);
+        const auto where = std::to_string(way.at.x) + " " + std::to_string(way.at.y) + " " +
+                           std::to_string(way.at.z);
+        ASSERT_GT(m.count, 10) << where;
+        if (way.x != 0) {
+            EXPECT_NEAR(m.mean_x, way.x > 0 ? w.x + w.w - 8 : w.x + 8, 6) << where;
+            EXPECT_NEAR(m.mean_y, my, 3) << where;
+        } else {
+            EXPECT_NEAR(m.mean_y, way.y > 0 ? w.y + w.h - 8 : w.y + 8, 6) << where;
+            EXPECT_NEAR(m.mean_x, mx, 3) << where;
+        }
+    }
+}
+
+TEST(fight_target_mark, each_window_has_the_mark_where_the_target_is_in_its_view) {
+    // (V looks ahead, left, right and astern in turn.)
+    auto right = marked({place{3000, 0, 0}});
+    auto astern = marked({place{0, -3000, 0}});
+    auto left = marked({place{-3000, 0, 0}});
+    right.frames(3), astern.frames(3), left.frames(3);
+    const auto [mx, my] = middle_of(right);
+    const auto at_middle = [&, mx = mx, my = my](flown& f, int window) {
+        const auto m = mark_in_view(f, f.picture());
+        EXPECT_NEAR(m.mean_x, mx, 3) << "window " << window;
+        EXPECT_NEAR(m.mean_y, my, 3) << "window " << window;
+    };
+    for (int i = 0; i < 2; ++i)
+        press_once(right, "key:v"), press_once(left, "key:v");
+    // The left window: the left ship in the middle; the right one behind it, an arrow.
+    at_middle(left, 2);
+    EXPECT_GT(std::abs(mark_in_view(right, right.picture()).mean_x - mx), 90);
+    press_once(right, "key:v");
+    at_middle(right, 3);
+    for (int i = 0; i < 4; ++i)
+        press_once(astern, "key:v");
+    at_middle(astern, 4);
+}
+
+TEST(fight_target_mark, on_square_pixels_the_mark_is_on_the_ship_that_is_drawn) {
+    for (const bool square : {false, true}) {
+        auto f = marked({place{300, 1500, 180}}, square);
+        f.frames(3);
+        const auto pic = f.picture();
+        const auto ship = find_marks(pic, f.layout.window, 2, 2);
+        const auto m = mark_in_view(f, pic);
+        ASSERT_GT(ship.count, 50);
+        EXPECT_NEAR(m.mean_x, ship.mean_x, 2) << square;
+        EXPECT_NEAR(m.mean_y, ship.mean_y, 2) << square;
+    }
+}
+
+TEST(fight_target_mark, the_radar_boxes_the_target_in_the_marks_colour_at_the_rim_when_far) {
+    for (const int depth : {1500, 3000000}) {
+        auto on = marked({place{depth / 3, depth, 0}});
+        auto off = marked({place{depth / 3, depth, 0}}, false, false);
+        on.frames(3), off.frames(3);
+        const auto with = on.picture(), without = off.picture();
+        // (The test cockpit's panel has every colour: only what the mark changed is counted.)
+        const auto& field = on.layout.radar;
+        int count = 0, sum = 0;
+        for (int y = field.y; y < field.y + field.h; ++y)
+            for (int x = field.x; x < field.x + field.w; ++x)
+                if (pixel(with, x, y) == mark_colour && pixel(without, x, y) != mark_colour)
+                    ++count, sum += x;
+        ASSERT_GT(count, 8) << depth;
+        EXPECT_GT(sum / count, field.x + field.w / 2) << depth;
+    }
+}
+
+TEST(fight_target_mark, without_it_in_the_layout_nothing_of_it_is_drawn) {
+    for (const place p : {place{0, 2000, 0}, place{5000, 1000, 0}}) {
+        // A mark that is not shown is no mark: the same picture as a layout that never had one.
+        auto off = marked({p}, false, false);
+        auto none = flown({p}, 0, 0, 0, true, true, {}, true, {},
+                          [](screens::cockpit_layout& l) { l.sight_colour = own_sight_colour; });
+        off.frames(3), none.frames(3);
+        const auto pic = off.picture();
+        EXPECT_EQ(pic.pixels, none.picture().pixels) << p.x;
+        const auto bracket = find_marks(pic, off.layout.window, bracket_colour, bracket_colour);
+        EXPECT_EQ(bracket.count > 0, p.x == 0) << "the bracket's picture, as before";
+        // With it, the bracket's picture is not drawn.
+        auto on = marked({p});
+        on.frames(3);
+        EXPECT_EQ(find_marks(on.picture(), on.layout.window, bracket_colour, bracket_colour).count,
+                  0);
+    }
+}
+
+TEST(fight_target_mark, nothing_of_it_is_drawn_over_the_panel_round_the_view) {
+    // Ships just inside each edge of the view, whose corners would reach past it.
+    for (const place p : {place{990, 1000, 0}, place{-990, 1000, 0}, place{0, 1000, 530},
+                          place{0, 1000, -530}, place{0, 100, 0}}) {
+        auto on = marked({p});
+        auto off = marked({p}, false, false);
+        on.world().bodies[2].radius = off.world().bodies[2].radius = 200;
+        on.frames(3), off.frames(3);
+        const auto with = on.picture(), without = off.picture();
+        const auto& w = on.layout.window;
+        const auto& radar = on.layout.radar;
+        const auto in = [](const screens::cockpit_rect& r, int x, int y) {
+            return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+        };
+        int outside = 0, inside = 0;
+        for (int y = 0; y < with.height; ++y)
+            for (int x = 0; x < with.width; ++x) {
+                if (pixel(with, x, y) != mark_colour || pixel(without, x, y) == mark_colour)
+                    continue;
+                inside += in(w, x, y);
+                outside += !in(w, x, y) && !in(radar, x, y);
+            }
+        EXPECT_EQ(outside, 0) << p.x << " " << p.z;
+        EXPECT_GT(inside, 0) << p.x << " " << p.z;
+    }
 }

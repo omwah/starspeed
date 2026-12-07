@@ -4,6 +4,7 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/flight_math.h"
+#include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/instruments.h"
@@ -30,6 +31,29 @@ void draw_sight(render::renderer& r, const render::view& window, int mx, int my,
 void draw_hull_bar(
     render::renderer& r, int hull, int damage_taken,
     const cockpit_layout::hull_bar_place& place = original_cockpit_layout().hull_bar);
+
+/// Where the mark on the chosen target goes in a view, in the view's own units from its top left
+/// corner (see `cockpit_layout::target_mark`).
+struct target_mark_place {
+    /// The target's middle is in the view: `x`, `y` is that middle and `half` the distance from it
+    /// to each side of the corners. Otherwise `x`, `y` is the tip of the arrow, at the view's edge,
+    /// and (`way_x`, `way_y`) the way it points, in 1024ths.
+    bool in_view = false;
+    int x = 0, y = 0, half = 0;
+    int way_x = 0, way_y = 0;
+};
+
+/// The mark's place for a target seen at `seen` (`flight::camera_vector`) with a radius of
+/// `radius` units, in a view `width` by `height` with a picture plane `focal` away, whose pixels
+/// are square or (as the original games') taller than wide. The corners are never nearer the
+/// middle than `least`. One behind the camera or out of the view has the arrow, which is on the
+/// side of the view the target is on; one dead astern, to the right.
+target_mark_place place_target_mark(const flight::camera_point& seen, int radius, int width,
+                                    int height, int focal, bool square_pixels, int least);
+
+/// The mark at `at`: four corners, or an arrow `arrow` long.
+void draw_target_mark(render::renderer& r, const render::view& window, const target_mark_place& at,
+                      std::uint8_t colour, int arrow);
 
 /// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view with its
 /// centre at (cx, cy).

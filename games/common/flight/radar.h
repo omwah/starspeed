@@ -47,6 +47,8 @@ public:
         /// A dot of two by two points in `colour`, with no line to the field below it (a world or a
         /// sun); `category` is then not used.
         bool dot = false;
+        /// A colour for the box round the chosen mark (-1: the radar's brightest).
+        int box_colour = -1;
     };
 
     /// A thing as a wide world places it: offsets of any 32-bit size, in whole units.
@@ -59,6 +61,7 @@ public:
         /// A thing past the range is drawn at the rim of the field, in its direction, and not
         /// left out (a sun, which is too far off for any range).
         bool clamp = false;
+        int box_colour = -1; ///< as `contact::box_colour`
     };
 
     radar() = default;

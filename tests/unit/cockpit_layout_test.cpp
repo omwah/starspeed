@@ -212,6 +212,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.eye = {1, 2, 3};      // (and so is the eye)
     moved.field_of_view_setting = true;            // (and the field of view setting)
     moved.square_models = true;                    // (and the square pixels of the models)
+    moved.target_mark.shown = true;                // (and the mark on the target)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
@@ -2360,6 +2361,24 @@ TEST(cockpit_layout, a_compass_of_no_ship_is_not_fitted_and_a_gauge_reads_nothin
     EXPECT_FALSE(states[0].fitted);
     EXPECT_TRUE(states[0].chosen);
     EXPECT_EQ(states[1].reading, 0);
+}
+
+TEST(cockpit_layout, the_target_mark_is_read_and_written_and_off_by_default) {
+    EXPECT_FALSE(games::screens::read_cockpit_layout("{}", "c.json")->target_mark.shown);
+    auto varied = games::screens::original_cockpit_layout();
+    EXPECT_EQ(games::screens::write_cockpit_layout(varied).find("target_mark"), std::string::npos);
+    varied.target_mark = {true, 221, 20, 12};
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back);
+    EXPECT_EQ(back->target_mark, varied.target_mark);
+    for (const char* bad : {R"({"target_mark": {}})", R"({"target_mark": {"colour": 256}})",
+                            R"({"target_mark": {"colour": 1, "least": 3}})",
+                            R"({"target_mark": {"colour": 1, "size": 3}})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("target_mark"), std::string::npos) << bad;
+    }
 }
 
 TEST(cockpit_layout, square_models_is_read_and_written_and_off_by_default) {
