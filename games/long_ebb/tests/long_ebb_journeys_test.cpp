@@ -196,6 +196,9 @@ struct skiffs {
     if (!fighting)
         return ::testing::AssertionFailure() << "the skiffs do not attack";
     auto* const fight = cockpit_of(game);
+    // (Pilot 2 keeps the drive whole. A pilot whose fight costs a coil or a bell, as pilot 1's
+    // does, leaves two pairs that burn 55 a leg and 40 in the tank on this route: the chart then
+    // refuses the rest of the way with its fuel line, and the journey does not go on.)
     const auto record = fly_cockpit(*game.walk, fight, 4, 0, 2);
     out.won = record.won, out.parts_lost = record.parts_lost, out.seconds = record.seconds();
     game.walk->run_ticks(240);

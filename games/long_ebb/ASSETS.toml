@@ -1727,7 +1727,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "3f64539257140d5e968d075e1f25772bbb3f1ce14b903744c16afeebf4075980"
+sha256 = "766d90d1c78777632d265e680638658c9a20a0ce78a9b2ffa63cb257bdad7c8c"
 licence = "MIT"
 
 [[file]]
@@ -1763,7 +1763,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_journeys_test.cpp"
 generator = "hand-written"
-sha256 = "ed0605d3cf0c978bb391337438c936e986d0766ff147e8f0d2bbb71069f6187c"
+sha256 = "de1d856e7b8c41c2a658a44f98efda3408015266829e9853ca05dcf294aaec97"
 licence = "MIT"
 
 [[file]]
