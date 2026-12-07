@@ -28,7 +28,7 @@ namespace starspeed::games::screens {
 struct engine_room_layout {
     static constexpr int groups = 5, spare_columns = 11, spare_rows = 3, flash_places = 8;
     /// What bounds a record laid out for a ship of the game's own shape (it is untrusted input).
-    static constexpr int most_groups = 16, most_slots = 64, most_columns = 64;
+    static constexpr int most_groups = 16, most_slots = 64, most_columns = 64, most_rack_cells = 32;
 
     struct point {
         int x = 0, y = 0;
@@ -156,9 +156,6 @@ struct engine_room_layout {
         std::string glyph; ///< "plain", "chart", "weld", "line" or "ice" (empty: plain)
         std::string name, about;
         bool count = false; ///< the name is followed by how many are held ("Ice x3")
-        /// A tile: the picture alone in the middle of the box, with the count (when `count`) in its
-        /// bottom right corner; the name is only in the tip, followed there by the count.
-        bool tile = false;
         friend bool operator==(const keepsake&, const keepsake&) = default;
     };
     /// The keepsakes and the colours they are drawn in (palette entries): the box's `frame` and
@@ -174,6 +171,22 @@ struct engine_room_layout {
         bool present = false;
         int colour = 0, fill = 0;
         friend bool operator==(const spare_count_text&, const spare_count_text&) = default;
+    };
+    /// The rack: one column of places that the loose things stand in, in place of places of their
+    /// own (`cells` empty: the record has none, as the original games' rooms do not). What stands
+    /// in it is every column of spares that has a cell and has something, in the columns' order,
+    /// and then every keepsake that is held, in theirs; each takes the next place from the top,
+    /// its picture in the middle and how many in its bottom right corner (for a column the
+    /// record's `spare_count` says that; for a keepsake its `count`). A column and a keepsake of
+    /// such a record have no `area`, and a column's cell no `at`. When more stand in it than it
+    /// has places it scrolls, a place at a time, and `up` and `down` are the boxes of its arrows,
+    /// drawn only then: in `arrow`, or in `dim` when it can go no further that way. The place the
+    /// pointer is on is outlined in `arrow`.
+    struct rack_layout {
+        std::vector<box> cells;
+        box up, down;
+        int arrow = 0, dim = 0;
+        friend bool operator==(const rack_layout&, const rack_layout&) = default;
     };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
@@ -209,6 +222,7 @@ struct engine_room_layout {
     tip_text tip;
     keepsakes_layout keepsakes; ///< none in a record that has none
     spare_count_text spare_count;
+    rack_layout rack; ///< no places in a record that has none
     /// Actions that leave the room as the back key does (none in the originals' records).
     std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer

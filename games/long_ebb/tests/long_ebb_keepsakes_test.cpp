@@ -1,8 +1,9 @@
-// The engine room shows everything the tug holds: a part in its socket or in its cell of spares
-// (with how many), and anything else in a tile of the strip under the machines, drawn only while it
-// is held and telling what it is while it is pointed at. The three loans the Warden asks for are
-// also told of on the console, once, as the cockpit is next made. EBB_SHOTS names a folder the
-// pictures of the room are written to.
+// The engine room shows everything the tug holds: a part in its socket, and whatever is loose in
+// the one column of cells down the right (the rack): each kind held has a cell with its picture and
+// how many, the spare parts first, filled from the top; when more kinds are held than there are
+// cells the column scrolls. Pointing at a cell tells what is in it. The three loans the Warden asks
+// for are also told of on the console, once, as the cockpit is next made. EBB_SHOTS names a folder
+// the pictures of the room are written to.
 #include "formats/modern/png.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/screens/engine_room.h"
@@ -18,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -48,13 +50,33 @@ json room_record() {
     return json_of("layouts/engine_room.json");
 }
 
-/// The box of the keepsake of an item, from the record.
-std::array<int, 4> box_of(const std::string& item) {
-    for (const auto& slot : room_record().at("keepsakes").at("slots"))
-        if (slot.at("item") == item)
-            return slot.at("area").get<std::array<int, 4>>();
-    return {};
+using box = std::array<int, 4>;
+
+/// Every kind the tug can hold, in the order the rack stands them: the nine parts and the plating
+/// as the spares always stood, then everything else.
+const std::vector<std::string> rack_order{
+    "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
+    "cell_stack", "star_compass", "range_eye",     "plating",    "gnat",        "hornet",
+    "maul",       "scoop_pod",    "hail_buoy",     "seed_case",  "fuel",        "tide_chart",
+    "keel_weld",  "wake_line",    "ballast_ice"};
+
+/// The rack's cells, from the record.
+std::vector<box> rack_cells() {
+    return room_record().at("rack").at("cells").get<std::vector<box>>();
 }
+
+box up_arrow() {
+    return room_record().at("rack").at("up").get<box>();
+}
+
+box down_arrow() {
+    return room_record().at("rack").at("down").get<box>();
+}
+
+/// Everything left of the rack and over the tip's bed: the machines.
+constexpr box machines{0, 0, 1783, 925};
+/// The rack with its frame and arrows.
+constexpr box whole_rack{1790, 90, 1915, 910};
 
 /// Opens the engine room over what is on top and lets it draw; the pointer is put at the corner
 /// of the screen, off every part.
@@ -72,75 +94,157 @@ void close_room(play& game) {
 }
 
 /// How many pixels of the box differ between two pictures.
-int differing(const content::image& a, const content::image& b, std::array<int, 4> box) {
+int differing(const content::image& a, const content::image& b, box at_a, box at_b) {
     int count = 0;
-    for (int y = box[1]; y <= box[3]; ++y)
-        for (int x = box[0]; x <= box[2]; ++x) {
-            const auto bytes = a.pixels.size() / (static_cast<std::size_t>(a.width) *
-                                                  static_cast<std::size_t>(a.height));
-            const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(a.width) +
-                             static_cast<std::size_t>(x)) *
-                            bytes;
+    const auto bytes =
+        a.pixels.size() / (static_cast<std::size_t>(a.width) * static_cast<std::size_t>(a.height));
+    const auto offset = [&](const content::image& image, int x, int y) {
+        return (static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                static_cast<std::size_t>(x)) *
+               bytes;
+    };
+    for (int y = 0; y <= at_a[3] - at_a[1]; ++y)
+        for (int x = 0; x <= at_a[2] - at_a[0]; ++x) {
+            const auto from = offset(a, at_a[0] + x, at_a[1] + y);
+            const auto to = offset(b, at_b[0] + x, at_b[1] + y);
             bool same = true;
             for (std::size_t k = 0; k < bytes; ++k)
-                same = same && a.pixels[at + k] == b.pixels[at + k];
+                same = same && a.pixels[from + k] == b.pixels[to + k];
             count += same ? 0 : 1;
         }
     return count;
 }
 
-/// Holds `count` of the item and nothing of any other, the fuel tank with the rest.
-void hold_only(play& game, const std::string& id, int count) {
+int differing(const content::image& a, const content::image& b, box at) {
+    return differing(a, b, at, at);
+}
+
+/// What is inside a cell, clear of its edge (where a cell pointed at is outlined).
+box inner(const box& cell) {
+    return {cell[0] + 3, cell[1] + 3, cell[2] - 3, cell[3] - 3};
+}
+
+/// Holds as many of each item as `wanted` says (none of one it does not name), the fuel tank with
+/// the rest.
+void hold(play& game, const std::map<std::string, int>& wanted) {
     auto& cargo = game.run.game->world().get<games::trade::ship_cargo>(game.player());
     for (const auto& item : json_of("rules/items.json").at("items")) {
         const auto name = item.at("id").get<std::string>();
         const int number = game.item(name.c_str());
-        const int wanted = name == id ? count : 0;
+        const auto found = wanted.find(name);
+        const int count = found == wanted.end() ? 0 : found->second;
         if (item.at("kind") == "tank")
-            cargo.fuel = static_cast<decltype(cargo.fuel)>(wanted);
+            cargo.fuel = static_cast<decltype(cargo.fuel)>(count);
         else
-            cargo.goods.add(number, wanted - cargo.goods.count(number));
+            cargo.goods.add(number, count - cargo.goods.count(number));
     }
 }
 
-/// Where the room shows an item that is held, and the words it tells of it: its column of spares,
-/// or its tile.
-struct shown_at {
-    std::array<int, 4> box{};
+/// Holds `count` of the item and nothing of any other.
+void hold_only(play& game, const std::string& id, int count) {
+    hold(game, {{id, count}});
+}
+
+void hold_everything(play& game, int count) {
+    std::map<std::string, int> all;
+    for (const auto& id : rack_order)
+        all[id] = count;
+    hold(game, all);
+}
+
+/// The words the record tells of an item with, and how many places of the record show it.
+struct told_of {
     std::string about;
-    int places = 0; ///< how many columns and tiles show it
+    int places = 0;
 };
 
-shown_at place_of(const std::string& id) {
+/// The items of the record's rack in its order: the columns of spares that have a cell, then the
+/// keepsakes.
+std::vector<std::pair<std::string, std::string>> record_rack() {
     const auto record = room_record();
     std::vector<std::string> fitted;
     for (const auto& item : json_of("rules/items.json").at("items"))
         if (item.at("kind") == "fitted")
             fitted.push_back(item.at("id").get<std::string>());
-    shown_at out;
+    std::vector<std::pair<std::string, std::string>> out;
     const auto& columns = record.at("columns");
     for (std::size_t c = 0; c < columns.size() && c < fitted.size(); ++c)
-        if (fitted[c] == id && columns[c].contains("area")) {
-            out.box = columns[c].at("area").get<std::array<int, 4>>();
-            out.about = columns[c].at("about").get<std::string>();
-            ++out.places;
-        }
+        if (columns[c].contains("cells"))
+            out.emplace_back(fitted[c], columns[c].at("about").get<std::string>());
     for (const auto& slot : record.at("keepsakes").at("slots"))
-        if (slot.at("item") == id) {
-            out.box = slot.at("area").get<std::array<int, 4>>();
-            out.about = slot.at("about").get<std::string>();
+        out.emplace_back(slot.at("item").get<std::string>(), slot.at("about").get<std::string>());
+    return out;
+}
+
+told_of place_of(const std::string& id) {
+    told_of out;
+    for (const auto& [item, about] : record_rack())
+        if (item == id) {
+            out.about = about;
             ++out.places;
         }
     return out;
 }
 
-std::array<int, 2> middle(const std::array<int, 4>& box) {
-    return {(box[0] + box[2]) / 2, (box[1] + box[3]) / 2};
+std::array<int, 2> middle(const box& at) {
+    return {(at[0] + at[2]) / 2, (at[1] + at[3]) / 2};
 }
 
 void point_at(play& game, std::array<int, 2> at) {
     game.walk->feed({input::input_event::kind::pointer, {}, false, at[0], at[1]});
     game.walk->run_ticks(3);
+}
+
+/// Puts the pointer off every part (the first place it is seen at is no movement).
+void point_away(play& game) {
+    point_at(game, {700, 500});
+    point_at(game, {900, 10});
+}
+
+/// A press of the left button where the pointer is put.
+void click_at(play& game, std::array<int, 2> at) {
+    point_at(game, {at[0] + 1, at[1]});
+    point_at(game, at);
+    game.walk->feed(key("mouse:left", true));
+    game.walk->run_ticks(1);
+    game.walk->feed(key("mouse:left", false));
+    game.walk->run_ticks(3);
+}
+
+/// One notch of the wheel.
+void notch(play& game, const char* code) {
+    game.walk->feed(key(code, true));
+    game.walk->feed(key(code, false));
+    game.walk->run_ticks(2);
+}
+
+games::screens::engine_room_screen* room_on_top(play& game) {
+    return dynamic_cast<games::screens::engine_room_screen*>(game.run.session->screens().top());
+}
+
+/// The inside of the rack's top cell with only `count` of each item held, for every item.
+std::map<std::string, content::image> cells_alone(play& game, int count) {
+    std::map<std::string, content::image> out;
+    for (const auto& id : rack_order) {
+        hold_only(game, id, count);
+        out[id] = open_room(game);
+        close_room(game);
+    }
+    return out;
+}
+
+/// That each of the rack's cells shows what `alone` has in the top cell for the item `scroll` and
+/// its place down the order.
+void expect_rack(const content::image& shown, const std::map<std::string, content::image>& alone,
+                 const std::vector<std::string>& order, int scroll) {
+    const auto cells = rack_cells();
+    for (std::size_t k = 0; k < cells.size(); ++k) {
+        const auto at = static_cast<std::size_t>(scroll) + k;
+        if (at >= order.size())
+            continue;
+        EXPECT_EQ(differing(shown, alone.at(order[at]), inner(cells[k]), inner(cells[0])), 0)
+            << "cell " << k << " has " << order[at] << " (scrolled " << scroll << ")";
+    }
 }
 
 std::vector<std::string> all_items() {
@@ -176,31 +280,44 @@ const std::vector<std::string>& rule_words() {
 
 } // namespace
 
-TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_room_with_the_words_of_the_screens) {
+TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_rack_with_the_words_of_the_screens) {
     const auto about = json_of("words/screens.json").at("names").at("about");
+    std::vector<std::string> order;
+    for (const auto& [id, words] : record_rack())
+        order.push_back(id);
+    EXPECT_EQ(order, rack_order);
     for (const auto& id : all_items()) {
-        const auto shown = place_of(id);
-        EXPECT_EQ(shown.places, 1) << id;
+        const auto told = place_of(id);
+        EXPECT_EQ(told.places, 1) << id;
         ASSERT_TRUE(about.contains(id)) << id;
-        EXPECT_EQ(shown.about, about.at(id).get<std::string>()) << id;
-        for (const unsigned char c : shown.about)
+        EXPECT_EQ(told.about, about.at(id).get<std::string>()) << id;
+        for (const unsigned char c : told.about)
             EXPECT_TRUE(c >= 32 && c < 127) << id;
     }
     EXPECT_NE(about.at("seed_case").get<std::string>().find("seed"), std::string::npos);
-    // The tiles stand under the machines and over the tip's bed, clear of each other.
+    // One column of ten cells down the right, an arrow over it and one under it, and nothing of
+    // its own anywhere else.
     const auto record = room_record();
-    const auto slots = record.at("keepsakes").at("slots");
-    for (std::size_t i = 0; i < slots.size(); ++i) {
-        const auto box = slots[i].at("area").get<std::array<int, 4>>();
-        EXPECT_TRUE(slots[i].value("tile", false)) << slots[i].at("item");
-        EXPECT_TRUE(slots[i].value("count", false)) << slots[i].at("item");
-        EXPECT_GT(box[1], 793) << "under the bays";
-        EXPECT_LT(box[3], record.at("tip").at("y").get<int>() - 20);
-        EXPECT_GE(box[0], 0);
-        EXPECT_LT(box[2], 1800) << "clear of the spares";
-        for (std::size_t k = 0; k < i; ++k)
-            EXPECT_GT(box[0], (slots[k].at("area").get<std::array<int, 4>>()[2]));
+    const auto cells = rack_cells();
+    ASSERT_EQ(cells.size(), 10u);
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        EXPECT_EQ(cells[i][0], cells[0][0]);
+        EXPECT_EQ(cells[i][2], cells[0][2]);
+        EXPECT_GT(cells[i][0], whole_rack[0]);
+        if (i > 0)
+            EXPECT_GT(cells[i][1], cells[i - 1][3]);
     }
+    EXPECT_LT(up_arrow()[3], cells.front()[1]);
+    EXPECT_GT(down_arrow()[1], cells.back()[3]);
+    EXPECT_GE(up_arrow()[1], whole_rack[1]);
+    EXPECT_LE(down_arrow()[3], whole_rack[3]);
+    for (const auto& slot : record.at("keepsakes").at("slots")) {
+        EXPECT_FALSE(slot.contains("area")) << slot.at("item");
+        EXPECT_FALSE(slot.contains("tile")) << slot.at("item");
+        EXPECT_TRUE(slot.value("count", false)) << slot.at("item");
+    }
+    for (const auto& column : record.at("columns"))
+        EXPECT_FALSE(column.contains("area"));
     EXPECT_TRUE(record.contains("spare_count"));
     // The three words of the console are in the rules' list, after the Ebb's.
     ASSERT_EQ(rule_words().size(), 14u);
@@ -210,27 +327,30 @@ TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_room_with_the_words_of_
     }
 }
 
-TEST(long_ebb_keepsakes, every_item_held_draws_its_picture_and_goes_when_none_is_held) {
+TEST(long_ebb_keepsakes, every_item_held_alone_stands_in_the_top_cell_and_goes_when_none_is_held) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_every");
     ASSERT_TRUE(game.begin());
     hold_only(game, "", 0);
     const auto nothing = open_room(game);
     close_room(game);
+    const auto cells = rack_cells();
     for (const auto& id : all_items()) {
-        const auto shown = place_of(id);
-        ASSERT_EQ(shown.places, 1) << id;
         hold_only(game, id, 1);
         const auto one = open_room(game);
-        EXPECT_GT(differing(nothing, one, shown.box), 100) << id << " has a picture";
+        EXPECT_GT(differing(nothing, one, inner(cells[0])), 100) << id << " has a picture";
+        EXPECT_EQ(differing(nothing, one, inner(cells[1])), 0) << id << " takes one cell";
+        EXPECT_EQ(differing(nothing, one, machines), 0) << id << " is only in the rack";
+        EXPECT_EQ(differing(nothing, one, up_arrow()), 0) << id;
+        EXPECT_EQ(differing(nothing, one, down_arrow()), 0) << id;
         close_room(game);
         hold_only(game, id, 3);
         const auto three = open_room(game);
-        EXPECT_GT(differing(one, three, shown.box), 0) << id << " shows how many";
+        EXPECT_GT(differing(one, three, inner(cells[0])), 0) << id << " shows how many";
         close_room(game);
         hold_only(game, id, 0);
         const auto none = open_room(game);
-        EXPECT_EQ(differing(nothing, none, shown.box), 0) << id << " goes";
+        EXPECT_EQ(differing(nothing, none, whole_rack), 0) << id << " goes";
         close_room(game);
     }
 }
@@ -240,21 +360,19 @@ TEST(long_ebb_keepsakes, pointing_at_any_item_held_tells_what_it_is_in_the_tips_
     play game("starspeed_long_ebb_keepsakes_every_tip");
     ASSERT_TRUE(game.begin());
     for (const auto& id : all_items()) {
-        const auto shown = place_of(id);
-        ASSERT_EQ(shown.places, 1) << id;
+        const auto told = place_of(id);
+        ASSERT_EQ(told.places, 1) << id;
         hold_only(game, id, 2);
         open_room(game);
-        auto* const screen =
-            dynamic_cast<games::screens::engine_room_screen*>(game.run.session->screens().top());
+        auto* const screen = room_on_top(game);
         ASSERT_NE(screen, nullptr);
         const auto& room = screen->room();
         render::indexed_renderer measure;
-        const auto lines = room.wrap(measure, shown.about, room.data().tip.width);
+        const auto lines = room.wrap(measure, told.about, room.data().tip.width);
         EXPECT_LE(static_cast<int>(lines.size()), room.data().tip.lines) << id;
-        point_at(game, {700, 500});
-        point_at(game, {900, 10});
+        point_away(game);
         const auto rest = game.walk->picture();
-        point_at(game, middle(shown.box));
+        point_at(game, middle(rack_cells()[0]));
         const auto& pointed = game.walk->picture();
         keep(pointed, "engine_room_tip_" + id);
         // Both lines of words are written (the second, if the words take two).
@@ -265,52 +383,220 @@ TEST(long_ebb_keepsakes, pointing_at_any_item_held_tells_what_it_is_in_the_tips_
     }
 }
 
-TEST(long_ebb_keepsakes, the_room_at_the_start_and_with_everything_aboard) {
+TEST(long_ebb_keepsakes, everything_held_stands_in_one_column_in_order_and_scrolls) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_whole");
     ASSERT_TRUE(game.begin());
     keep(open_room(game), "engine_room_start");
     close_room(game);
-    for (const auto& id : loans)
-        lend(game, id);
-    game.view().cargo().add(game.item("ballast_ice"), 3);
-    const auto& full = open_room(game);
-    keep(full, "engine_room_everything");
-    for (const auto& id : {"gnat", "hornet", "maul", "scoop_pod", "hail_buoy", "seed_case", "fuel"})
-        EXPECT_EQ(place_of(id).places, 1) << id;
+    const auto alone = cells_alone(game, 2);
+    hold_only(game, "", 0);
+    const auto nothing = open_room(game);
+    close_room(game);
+    const auto cells = rack_cells();
+    const int most = static_cast<int>(rack_order.size() - cells.size());
+    hold_everything(game, 2);
+    open_room(game);
+    auto* const screen = room_on_top(game);
+    ASSERT_NE(screen, nullptr);
+    point_away(game);
+    const auto top = game.walk->picture();
+    keep(top, "engine_room_everything_top");
+    EXPECT_EQ(screen->rack_scroll(), 0);
+    expect_rack(top, alone, rack_order, 0);
+    EXPECT_GT(differing(nothing, top, up_arrow()), 50) << "the arrows are shown";
+    EXPECT_GT(differing(nothing, top, down_arrow()), 50);
+    // The wheel scrolls it a cell a notch while the pointer is on it, and not elsewhere.
+    notch(game, "mouse:wheel_down");
+    EXPECT_EQ(screen->rack_scroll(), 0);
+    point_at(game, middle(cells[4]));
+    notch(game, "mouse:wheel_down");
+    EXPECT_EQ(screen->rack_scroll(), 1);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, rack_order, 1);
+    point_at(game, middle(cells[4]));
+    for (int i = 0; i < 30; ++i)
+        notch(game, "mouse:wheel_down");
+    EXPECT_EQ(screen->rack_scroll(), most);
+    point_away(game);
+    const auto bottom = game.walk->picture();
+    keep(bottom, "engine_room_everything_bottom");
+    expect_rack(bottom, alone, rack_order, most);
+    EXPECT_GT(differing(top, bottom, up_arrow()), 0) << "an arrow that cannot go on is dim";
+    EXPECT_GT(differing(top, bottom, down_arrow()), 0);
+    point_at(game, middle(cells[4]));
+    notch(game, "mouse:wheel_up");
+    EXPECT_EQ(screen->rack_scroll(), most - 1);
+    // A click on an arrow scrolls a cell its way.
+    click_at(game, middle(up_arrow()));
+    EXPECT_EQ(screen->rack_scroll(), most - 2);
+    click_at(game, middle(down_arrow()));
+    EXPECT_EQ(screen->rack_scroll(), most - 1);
+    close_room(game);
+    // It opens at the top again.
+    open_room(game);
+    ASSERT_NE(room_on_top(game), nullptr);
+    EXPECT_EQ(room_on_top(game)->rack_scroll(), 0);
     close_room(game);
 }
 
-TEST(long_ebb_keepsakes, the_room_shows_a_box_for_a_loan_only_once_it_is_aboard) {
+TEST(long_ebb_keepsakes, the_keys_move_down_the_rack_a_cell_at_a_time_and_it_follows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_keys");
+    ASSERT_TRUE(game.begin());
+    const auto alone = cells_alone(game, 2);
+    const auto cells = rack_cells();
+    const int most = static_cast<int>(rack_order.size() - cells.size());
+    hold_everything(game, 2);
+    open_room(game);
+    auto* const screen = room_on_top(game);
+    ASSERT_NE(screen, nullptr);
+    point_away(game);
+    point_at(game, middle(cells[0]));
+    // Nine steps reach the last cell with nothing scrolled; each more scrolls a cell.
+    for (int i = 0; i < 9; ++i) {
+        ASSERT_TRUE(press(*game.walk, "key:down"));
+        game.walk->run_ticks(1);
+    }
+    EXPECT_EQ(screen->rack_scroll(), 0);
+    for (int i = 1; i <= most; ++i) {
+        ASSERT_TRUE(press(*game.walk, "key:down"));
+        game.walk->run_ticks(1);
+        EXPECT_EQ(screen->rack_scroll(), i);
+    }
+    keep(game.walk->picture(), "engine_room_everything_keys_at_the_end");
+    // (The pointer is on the last cell: the others show what is left, in order.)
+    for (std::size_t k = 0; k + 1 < cells.size(); ++k)
+        EXPECT_EQ(differing(game.walk->picture(),
+                            alone.at(rack_order[static_cast<std::size_t>(most) + k]),
+                            inner(cells[k]), inner(cells[0])),
+                  0)
+            << k;
+    for (int i = 0; i < 9 + most; ++i) {
+        ASSERT_TRUE(press(*game.walk, "key:up"));
+        game.walk->run_ticks(1);
+    }
+    EXPECT_EQ(screen->rack_scroll(), 0);
+    close_room(game);
+}
+
+TEST(long_ebb_keepsakes, parts_move_between_the_sockets_and_the_rack_and_nothing_else_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_moving");
+    ASSERT_TRUE(game.begin());
+    const auto alone = cells_alone(game, 1);
+    const auto cells = rack_cells();
+    const auto picks = room_record().at("picks");
+    // The drive's first socket holds a spin coil, and its seventh is empty at the start.
+    const auto socket = middle(picks[0][0].at("area").get<box>());
+    const auto empty = middle(picks[0][6].at("area").get<box>());
+    hold_only(game, "gnat", 1);
+    open_room(game);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"gnat"}, 0);
+    // With only a gnat in the rack an empty socket takes nothing.
+    click_at(game, empty);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"gnat"}, 0);
+    // The coil comes out to the top of the rack, and the gnat moves down a cell.
+    click_at(game, socket);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"spin_coil", "gnat"}, 0);
+    // A click on what stands in the rack does nothing to it.
+    click_at(game, middle(cells[0]));
+    click_at(game, middle(cells[1]));
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"spin_coil", "gnat"}, 0);
+    // The empty socket takes the coil from the rack, which closes up; taking it out again puts
+    // it back, and the keys' select does as the click does.
+    click_at(game, empty);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"gnat"}, 0);
+    EXPECT_EQ(differing(game.walk->picture(), alone.at("gnat"), inner(cells[1])), 0)
+        << "the cell the gnat was in is empty again";
+    point_at(game, empty);
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    game.walk->run_ticks(2);
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, {"spin_coil", "gnat"}, 0);
+    // (Escape leaves the room, which puts what is loose in the hold.)
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(3);
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+    EXPECT_EQ(game.held("gnat"), 1);
+    // With the rack scrolled to the bottom a part taken out still goes to its place at the top,
+    // and the rack stays where it was. (The drive's third socket holds a spin coil too.)
+    const auto second = middle(picks[0][2].at("area").get<box>());
+    hold(game, [&] {
+        std::map<std::string, int> all;
+        for (const auto& id : rack_order)
+            all[id] = id == "spin_coil" ? 0 : 1;
+        return all;
+    }());
+    open_room(game);
+    auto* const screen = room_on_top(game);
+    ASSERT_NE(screen, nullptr);
+    point_away(game);
+    point_at(game, middle(cells[4]));
+    for (int i = 0; i < 30; ++i)
+        notch(game, "mouse:wheel_down");
+    const int most = screen->rack_scroll();
+    EXPECT_EQ(most, 10);
+    click_at(game, second);
+    EXPECT_EQ(screen->rack_scroll(), most);
+    point_at(game, middle(cells[4]));
+    for (int i = 0; i < 30; ++i)
+        notch(game, "mouse:wheel_up");
+    point_away(game);
+    expect_rack(game.walk->picture(), alone, rack_order, 0);
+    close_room(game);
+}
+
+TEST(long_ebb_keepsakes, everything_held_is_in_the_rack_again_after_a_save_is_loaded) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_keepsakes_saved_rack");
+    ASSERT_TRUE(game.begin());
+    hold_everything(game, 3);
+    const auto shot = [&](bool bottom) {
+        open_room(game);
+        point_away(game);
+        point_at(game, middle(rack_cells()[4]));
+        for (int i = 0; bottom && i < 30; ++i)
+            notch(game, "mouse:wheel_down");
+        point_away(game);
+        const auto out = game.walk->picture();
+        close_room(game);
+        return out;
+    };
+    const auto top = shot(false), bottom = shot(true);
+    const auto file = game.run.game->save_file_named("a_full_rack");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    hold_only(game, "gnat", 1);
+    EXPECT_GT(differing(top, shot(false), whole_rack), 1000);
+    ASSERT_TRUE(game.run.game->load_from(file));
+    EXPECT_EQ(differing(top, shot(false), whole_rack), 0);
+    EXPECT_EQ(differing(bottom, shot(true), whole_rack), 0);
+    std::filesystem::remove(file);
+}
+
+TEST(long_ebb_keepsakes, the_room_shows_a_loan_in_the_rack_only_once_it_is_aboard) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_room");
     ASSERT_TRUE(game.begin());
     const auto bare = open_room(game);
     keep(bare, "engine_room_no_loans");
-    for (const auto& id : loans)
-        EXPECT_EQ(differing(bare, bare, box_of(id)), 0);
     close_room(game);
-    content::image with_all;
-    std::vector<content::image> alone;
-    for (std::size_t i = 0; i < loans.size(); ++i) {
-        lend(game, loans[i]);
-        const auto& shown = open_room(game);
-        alone.push_back(shown);
-        keep(shown, "engine_room_" + loans[i]);
-        // The box of the loan held is drawn, and those of the others are as they were.
-        for (std::size_t k = 0; k < loans.size(); ++k) {
-            if (k <= i)
-                EXPECT_GT(differing(bare, shown, box_of(loans[k])), 200) << loans[k] << " " << i;
-            else
-                EXPECT_EQ(differing(bare, shown, box_of(loans[k])), 0) << loans[k] << " " << i;
-        }
-        with_all = shown;
+    content::image before = bare;
+    for (const auto& id : loans) {
+        lend(game, id);
+        const auto shown = open_room(game);
+        keep(shown, "engine_room_" + id);
+        EXPECT_GT(differing(before, shown, whole_rack), 200) << id;
+        EXPECT_EQ(differing(bare, shown, machines), 0) << id;
+        before = shown;
         close_room(game);
     }
-    keep(with_all, "engine_room_three_loans");
-    // Nothing outside the boxes changes: the machines and the spares are as they were.
-    EXPECT_EQ(differing(bare, with_all, {0, 0, 1919, box_of(loans[0])[1] - 1}), 0);
-    // Handing a loan over (the ending takes them) takes the box away again.
+    // Handing a loan over (the ending takes them) takes it out of the rack again.
     {
         auto view = game.view();
         for (const auto& id : loans)
@@ -329,7 +615,6 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_ice");
     ASSERT_TRUE(game.begin());
-    const auto box = box_of("ballast_ice");
     const auto bare = open_room(game);
     keep(bare, "engine_room_no_ice");
     close_room(game);
@@ -342,8 +627,8 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
     EXPECT_EQ(game.held("ballast_ice"), before + 1);
     const auto one = open_room(game);
     keep(one, "engine_room_one_ice");
-    EXPECT_GT(differing(bare, one, box), 200);
-    EXPECT_EQ(differing(bare, one, {0, 0, 1919, box[1] - 1}), 0);
+    EXPECT_GT(differing(bare, one, whole_rack), 200);
+    EXPECT_EQ(differing(bare, one, machines), 0);
     close_room(game);
     {
         auto view = game.view();
@@ -351,7 +636,7 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
     }
     const auto three = open_room(game);
     keep(three, "engine_room_three_ice");
-    EXPECT_GT(differing(one, three, box), 0) << "the count changes the box";
+    EXPECT_GT(differing(one, three, whole_rack), 0) << "the count changes the cell";
     close_room(game);
     const auto file = game.run.game->save_file_named("with_ice");
     ASSERT_TRUE(game.run.game->save_to(file));
@@ -397,24 +682,18 @@ TEST(long_ebb_keepsakes, pointing_at_a_loan_names_it_and_a_click_changes_nothing
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_tip");
     ASSERT_TRUE(game.begin());
-    lend(game, "tide_chart");
+    hold_only(game, "tide_chart", 1);
     const auto before_hold = game.held("tide_chart");
     auto room = game.run.game->make_named("engine_room", {});
     ASSERT_NE(room, nullptr);
     game.run.session->screens().push(std::move(room));
     game.walk->run_ticks(3);
     const auto still = game.walk->picture();
-    const auto box = box_of("tide_chart");
-    // Point at the box with the pointer (a move, then a frame), and click.
+    // Point at its cell with the pointer (a move, then a frame), and click.
     // (The first position the pointer is seen at is no movement: it is put somewhere first.)
     game.walk->feed({input::input_event::kind::pointer, {}, false, 700, 500});
     game.walk->run_ticks(2);
-    game.walk->feed({input::input_event::kind::pointer,
-                     {},
-                     false,
-                     (box[0] + box[2]) / 2,
-                     (box[1] + box[3]) / 2});
-    game.walk->run_ticks(3);
+    point_at(game, middle(rack_cells()[0]));
     const auto& pointed = game.walk->picture();
     keep(pointed, "engine_room_tide_chart_pointed");
     // The tip's lines come up in the bar, where nothing else is.
@@ -429,34 +708,16 @@ TEST(long_ebb_keepsakes, the_tips_of_the_spares_still_fit_two_lines_with_everyth
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_fit");
     ASSERT_TRUE(game.begin());
-    for (const auto& id : loans)
-        lend(game, id);
-    const auto record = room_record();
-    auto room = game.run.game->make_named("engine_room", {});
-    ASSERT_NE(room, nullptr);
-    game.run.session->screens().push(std::move(room));
-    game.walk->run_ticks(3);
-    game.walk->feed({input::input_event::kind::pointer, {}, false, 700, 500});
-    game.walk->run_ticks(2);
+    hold_everything(game, 2);
+    open_room(game);
+    point_away(game);
     const auto rest = game.walk->picture();
-    int pointed_at = 0;
-    for (const auto& column : record.at("columns")) {
-        if (!column.contains("area"))
-            continue;
-        const auto area = column.at("area").get<std::array<int, 4>>();
-        game.walk->feed({input::input_event::kind::pointer,
-                         {},
-                         false,
-                         (area[0] + area[2]) / 2,
-                         (area[1] + area[3]) / 2});
-        game.walk->run_ticks(3);
+    for (const auto& cell : rack_cells()) {
+        point_at(game, middle(cell));
         // The tip has its name line and two lines of words: nothing is written under them, where a
         // third line would go.
-        const auto& tip = game.walk->picture();
-        EXPECT_EQ(differing(rest, tip, {64, 1060, 1790, 1079}), 0) << column.at("about");
-        ++pointed_at;
+        EXPECT_EQ(differing(rest, game.walk->picture(), {64, 1060, 1783, 1079}), 0);
     }
-    EXPECT_EQ(pointed_at, 10);
     close_room(game);
 }
 

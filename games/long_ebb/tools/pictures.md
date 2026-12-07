@@ -20,7 +20,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
     python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
-    python3 tools/held_art.py .                                # the engine room's tiles, from the trade sheet and the loans' drawings (--check)
+    python3 tools/held_art.py .                                # the engine room rack's pictures, from the trade sheet and the loans' drawings (--check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
@@ -754,13 +754,13 @@ planets are in 960 x 540 units.
   gimbal's ring), so a fitted socket shows its mounting and an empty one only its well; a spare has no seat.
 - `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80).
-- Engine room tiles (what is held that has no socket and no cell of spares, in a strip under the machines while it is
-  held): eleven cuts of `room_parts`, 64 x 64 each, `held.<item>`, in a row of their own under the lamps' row, after
-  every other cut. `tools/held_art.py` makes them from pictures there already are: a traded thing has the trade sheet's
+- The engine room's pictures of what is held that has no socket and no spare part's picture (they stand in the rack
+  down the right, after the spares): eleven cuts of `room_parts`, 64 x 64 each, `held.<item>`, in a row of their own
+  under the lamps' row, after every other cut. `tools/held_art.py` makes them from pictures there already are: a traded thing has the trade sheet's
   picture of it brought down to fit, and the three loans have the drawings of `tools/keepsake_art.py` at twice their
   size. That tool also draws the loans' 28 x 28 cuts (`keepsake.<item>`), which the room does not show any more.
-  Each `HELD` entry of `tools/layouts.py` is a slot of `keepsakes` in `layouts/engine_room.json` with `tile` and
-  `count`, and `spare_count` there writes how many each cell of spares holds.
+  Each `HELD` entry of `tools/layouts.py` is a slot of `keepsakes` in `layouts/engine_room.json` with `count`, and
+  `rack` there places them with the spares; `spare_count` writes how many of a spare part its cell holds.
 - `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),
   `scroll_up`, `scroll_down` and their `_lit` (56 x 64); `colours` names the entries a lit place may flash.
 - `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60: a lens behind its

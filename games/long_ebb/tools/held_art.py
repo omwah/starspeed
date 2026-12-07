@@ -1,5 +1,5 @@
-"""Draws what the engine room shows for the things held that have no socket and no cell of spares:
-`held.<item>`, 64 x 64 each, one for each item of ITEMS, for the strip of tiles under the machines.
+"""Draws what the engine room shows for the things held that have no socket and no spare part's picture:
+`held.<item>`, 64 x 64 each, one for each item of ITEMS, for the cells of the rack down its right.
 
     held_art.py <game dir>           # lays them into pictures/room_parts.png and names them in sheets.cuts.json
     held_art.py <game dir> --check   # exits 1 if the sheet and its cuts do not hold what this would draw
@@ -26,7 +26,7 @@ P = Q.pal()
 SIDE, INSIDE = 64, 60
 LOANS = {"tide_chart": keepsake_art.tide_chart, "keel_weld": keepsake_art.keel_weld,
          "wake_line": keepsake_art.wake_line}
-# In the order of rules/items.json, which is the order the room's tiles stand in.
+# In the order of rules/items.json, which is the order they stand in the room's rack.
 ITEMS = ("gnat", "hornet", "maul", "scoop_pod", "hail_buoy", "seed_case", "fuel", "tide_chart", "keel_weld",
          "wake_line", "ballast_ice")
 # A row of its own under the lamps' row, eleven squares of 64.
@@ -75,7 +75,7 @@ def pieces(trade, trade_cuts):
 
 
 def laid(sheet, record, trade, trade_cuts):
-    """The sheet's entries and its record (`sheets.room_parts` of sheets.cuts.json) with the tiles laid in,
+    """The sheet's entries and its record (`sheets.room_parts` of sheets.cuts.json) with these laid in,
     the sheet made taller for their row if it was not."""
     grown = np.zeros((max(HEIGHT, sheet.shape[0]), sheet.shape[1]), dtype=np.uint8)
     grown[:sheet.shape[0]] = sheet
@@ -90,7 +90,7 @@ def laid(sheet, record, trade, trade_cuts):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    assert record["order"][-len(PLACES):] == list(PLACES), "the tiles come last, in their order"
+    assert record["order"][-len(PLACES):] == list(PLACES), "these come last, in their order"
     return grown, record
 
 

@@ -145,6 +145,71 @@ void engine_room::turn_view(const ship_view& ship, animation& an) const {
                     break;
             }
     }
+    fill_rack(ship, an);
+}
+
+void engine_room::fill_rack(const ship_view& ship, animation& an) const {
+    an.racked.clear();
+    if (assets_.rack.cells.empty()) {
+        an.scroll = 0;
+        return;
+    }
+    for (int c = 0; c < static_cast<int>(assets_.columns.size()); ++c) {
+        const auto& cells = assets_.columns[static_cast<std::size_t>(c)].cells;
+        if (!cells.empty() && cells.front() && ship.spare(c, 0) > 0)
+            an.racked.push_back({target::kind::spares, 0, 0, c});
+    }
+    for (int k = 0; k < static_cast<int>(assets_.keepsakes.slots.size()); ++k)
+        if (static_cast<std::size_t>(k) < an.kept.size() && an.kept[static_cast<std::size_t>(k)])
+            an.racked.push_back({target::kind::keepsake, 0, 0, k});
+    an.scroll = std::clamp(an.scroll, 0, rack_most(an));
+}
+
+int engine_room::rack_most(const animation& an) const {
+    return std::max(0, static_cast<int>(an.racked.size()) -
+                           static_cast<int>(assets_.rack.cells.size()));
+}
+
+int engine_room::rack_cell(int x, int y) const {
+    for (int i = 0; i < static_cast<int>(assets_.rack.cells.size()); ++i)
+        if (inside(assets_.rack.cells[static_cast<std::size_t>(i)], x, y))
+            return i;
+    return -1;
+}
+
+bool engine_room::over_rack(int x, int y) const {
+    const auto& rack = assets_.rack;
+    if (rack.cells.empty())
+        return false;
+    engine_room_layout::box all = rack.up;
+    const auto take = [&](const engine_room_layout::box& b) {
+        all = {std::min(all.x0, b.x0), std::min(all.y0, b.y0), std::max(all.x1, b.x1),
+               std::max(all.y1, b.y1)};
+    };
+    take(rack.down);
+    for (const auto& cell : rack.cells)
+        take(cell);
+    return inside(all, x, y);
+}
+
+bool engine_room::scroll_rack(animation& an, int by) const {
+    const int to = std::clamp(an.scroll + by, 0, rack_most(an));
+    if (to == an.scroll)
+        return false;
+    an.scroll = to;
+    return true;
+}
+
+bool engine_room::step_rack(animation& an, int x, int& y, int by) const {
+    const int cell = rack_cell(x, y);
+    if (cell < 0)
+        return false;
+    const int next = cell + by;
+    if (next < 0 || next >= static_cast<int>(assets_.rack.cells.size()))
+        return scroll_rack(an, by);
+    const auto& to = assets_.rack.cells[static_cast<std::size_t>(next)];
+    y = (to.y0 + to.y1) / 2;
+    return true;
 }
 
 void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, animation& an, int pointer_x,
@@ -212,9 +277,11 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     if (++an.lights >= lights.cycle)
         an.lights = 0;
     an.advance(assets_);
-    // The spares.
+    // The spares (a record with a rack shows them in it, below).
     an.row.resize(assets_.columns.size());
-    for (int c = 0; c < static_cast<int>(assets_.columns.size()); ++c) {
+    fill_rack(ship, an);
+    const bool racked = !assets_.rack.cells.empty();
+    for (int c = 0; !racked && c < static_cast<int>(assets_.columns.size()); ++c) {
         const int row = an.row[static_cast<std::size_t>(c)];
         if (ship.spare(c, row) == 0)
             continue;
@@ -235,8 +302,11 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
         style.fg = static_cast<render::color_index>(colour);
         r.draw_text(v, assets_.font, style, x, y, text);
     };
-    draw_keepsakes(r, an);
-    auto here = at(pointer_x, pointer_y);
+    if (racked)
+        draw_rack(r, ship, an, pointer_x, pointer_y);
+    else
+        draw_keepsakes(r, an);
+    auto here = at(pointer_x, pointer_y, an);
     const auto is_kept = [&](int slot) {
         return slot >= 0 && static_cast<std::size_t>(slot) < an.kept.size() &&
                an.kept[static_cast<std::size_t>(slot)];
@@ -245,7 +315,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
         here = {};
     // (The tip's words keep to the left of the keepsakes that are shown beside them.)
     int tip_width = assets_.tip.width;
-    for (std::size_t i = 0; i < assets_.keepsakes.slots.size(); ++i)
+    for (std::size_t i = 0; !racked && i < assets_.keepsakes.slots.size(); ++i)
         if (is_kept(static_cast<int>(i)) && assets_.keepsakes.slots[i].area.y1 >= assets_.tip.y)
             tip_width = std::min(tip_width, assets_.keepsakes.slots[i].area.x0 - assets_.tip.x -
                                                 assets_.font.units(8));
@@ -329,18 +399,6 @@ void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const
         const int w = s.area.x1 - s.area.x0 + 1, h = s.area.y1 - s.area.y0 + 1;
         r.fill_rect(v, pen_of(k.frame), {s.area.x0, s.area.y0, w, h});
         r.fill_rect(v, pen_of(k.fill), {s.area.x0 + 2, s.area.y0 + 2, w - 4, h - 4});
-        if (s.tile) {
-            if (s.picture >= 0 && static_cast<std::size_t>(s.picture) < a_.size()) {
-                const auto& image = a_[static_cast<std::size_t>(s.picture)];
-                sprite_a(r, s.picture, s.area.x0 + (w - image.width) / 2,
-                         s.area.y0 + (h - image.height) / 2);
-            } else {
-                draw_glyph(r, s.glyph, s.area.x0 + (w - h + 8) / 2, s.area.y0 + 4, h - 8, k.glyph);
-            }
-            if (s.count && i < an.counts.size())
-                draw_count(r, s.area, an.counts[i], k.text, k.fill);
-            continue;
-        }
         // The picture: the record's own, or the room's drawing of the glyph, in the left square.
         const int side = h - 8, gx = s.area.x0 + 4, gy = s.area.y0 + 4;
         if (s.picture >= 0)
@@ -355,6 +413,77 @@ void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const
             words += " x" + std::to_string(an.counts[i]);
         r.draw_text(v, assets_.font, style, gx + side + 10, s.area.y0 + (h - text_h) / 2, words);
     }
+}
+
+void engine_room::draw_kept_picture(render::renderer& r, const engine_room_layout::keepsake& s,
+                                    const engine_room_layout::box& at) const {
+    const int w = at.x1 - at.x0 + 1, h = at.y1 - at.y0 + 1;
+    if (s.picture >= 0 && static_cast<std::size_t>(s.picture) < a_.size()) {
+        const auto& image = a_[static_cast<std::size_t>(s.picture)];
+        sprite_a(r, s.picture, at.x0 + (w - image.width) / 2, at.y0 + (h - image.height) / 2);
+    } else {
+        const int side = std::max(1, std::min(w, h) - 8);
+        draw_glyph(r, s.glyph, at.x0 + (w - side) / 2, at.y0 + (h - side) / 2, side,
+                   assets_.keepsakes.glyph);
+    }
+}
+
+void engine_room::draw_rack(render::renderer& r, const ship_view& ship, const animation& an,
+                            int pointer_x, int pointer_y) const {
+    const auto& rack = assets_.rack;
+    const auto v = whole_screen();
+    const auto pen_of = [](int colour) {
+        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    };
+    for (std::size_t i = 0; i < rack.cells.size(); ++i) {
+        const auto at = static_cast<std::size_t>(an.scroll) + i;
+        if (at >= an.racked.size())
+            break;
+        const auto& cell = rack.cells[i];
+        const auto& entry = an.racked[at];
+        const auto index = static_cast<std::size_t>(entry.column);
+        if (entry.what == target::kind::spares) {
+            const int picture = assets_.columns[index].cells.front()->picture;
+            if (picture >= 0 && static_cast<std::size_t>(picture) < a_.size()) {
+                const auto& image = a_[static_cast<std::size_t>(picture)];
+                sprite_a(r, picture, cell.x0 + (cell.x1 - cell.x0 + 1 - image.width) / 2,
+                         cell.y0 + (cell.y1 - cell.y0 + 1 - image.height) / 2);
+            }
+            if (assets_.spare_count.present)
+                draw_count(r, cell, ship.spare(entry.column, 0), assets_.spare_count.colour,
+                           assets_.spare_count.fill);
+        } else {
+            const auto& s = assets_.keepsakes.slots[index];
+            draw_kept_picture(r, s, cell);
+            if (s.count && index < an.counts.size())
+                draw_count(r, cell, an.counts[index], assets_.keepsakes.text,
+                           assets_.keepsakes.fill);
+        }
+    }
+    // The place the pointer is on, so that the keys can be seen where they are.
+    if (const int on = rack_cell(pointer_x, pointer_y); on >= 0) {
+        const auto& c = rack.cells[static_cast<std::size_t>(on)];
+        const int w = c.x1 - c.x0 + 1, h = c.y1 - c.y0 + 1;
+        const auto pen = pen_of(rack.arrow);
+        r.fill_rect(v, pen, {c.x0, c.y0, w, 2});
+        r.fill_rect(v, pen, {c.x0, c.y1 - 1, w, 2});
+        r.fill_rect(v, pen, {c.x0, c.y0, 2, h});
+        r.fill_rect(v, pen, {c.x1 - 1, c.y0, 2, h});
+    }
+    if (rack_most(an) == 0)
+        return;
+    // An arrow: a head in the middle of its box, row by row from its point.
+    const auto arrow = [&](const engine_room_layout::box& b, bool up, bool live) {
+        const int tall = std::max(1, (b.y1 - b.y0 + 1) * 2 / 3);
+        const int top = b.y0 + (b.y1 - b.y0 + 1 - tall) / 2, mid = (b.x0 + b.x1 + 1) / 2;
+        const auto pen = pen_of(live ? rack.arrow : rack.dim);
+        for (int row = 0; row < tall; ++row) {
+            const int half = (up ? row : tall - 1 - row) * 3 / 2 + 1;
+            r.fill_rect(v, pen, {mid - half, top + row, 2 * half, 1});
+        }
+    };
+    arrow(rack.up, true, an.scroll > 0);
+    arrow(rack.down, false, an.scroll < rack_most(an));
 }
 
 void engine_room::draw_count(render::renderer& r, const engine_room_layout::box& at, int count,
@@ -450,7 +579,7 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
         const auto& s = assets_.keepsakes.slots[static_cast<std::size_t>(here.column)];
         const auto slot = static_cast<std::size_t>(here.column);
         write(0,
-              s.tile && s.count && slot < an.counts.size()
+              !assets_.rack.cells.empty() && s.count && slot < an.counts.size()
                   ? s.name + " x" + std::to_string(an.counts[slot])
                   : s.name,
               tip.name_colour);
@@ -484,9 +613,26 @@ engine_room::target engine_room::at(int x, int y) const {
         if (area && inside(*area, x, y))
             return {target::kind::spares, 0, 0, c};
     }
-    for (int k = 0; k < static_cast<int>(assets_.keepsakes.slots.size()); ++k)
+    // (In a record with a rack the keepsakes have no boxes of their own.)
+    for (int k = 0;
+         assets_.rack.cells.empty() && k < static_cast<int>(assets_.keepsakes.slots.size()); ++k)
         if (inside(assets_.keepsakes.slots[static_cast<std::size_t>(k)].area, x, y))
             return {target::kind::keepsake, 0, 0, k};
+    return {};
+}
+
+engine_room::target engine_room::at(int x, int y, const animation& an) const {
+    const auto found = at(x, y);
+    if (found.what != target::kind::none || assets_.rack.cells.empty())
+        return found;
+    if (const int cell = rack_cell(x, y); cell >= 0) {
+        const auto index = static_cast<std::size_t>(an.scroll + cell);
+        return index < an.racked.size() ? an.racked[index] : target{};
+    }
+    if (rack_most(an) > 0 && inside(assets_.rack.up, x, y))
+        return {target::kind::rack_up, 0, 0, 0};
+    if (rack_most(an) > 0 && inside(assets_.rack.down, x, y))
+        return {target::kind::rack_down, 0, 0, 0};
     return {};
 }
 
@@ -547,7 +693,11 @@ cues::name engine_room::click(combat::ship_systems& ship, animation& an, sources
 }
 
 cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x, int y) const {
-    const auto hit = at(x, y);
+    const auto hit = at(x, y, an);
+    if (hit.what == target::kind::rack_up || hit.what == target::kind::rack_down) {
+        scroll_rack(an, hit.what == target::kind::rack_up ? -1 : 1);
+        return {};
+    }
     if (hit.what == target::kind::slot) {
         if (hit.group >= ship.bay_count() ||
             hit.slot >= static_cast<int>(ship.bays[static_cast<std::size_t>(hit.group)].size()))
@@ -595,7 +745,6 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
         return cues::confirm;
     }
     // (A ship's parts have one row of spares: a column has nothing to turn to.)
-    (void)an;
     return {};
 }
 
@@ -643,23 +792,26 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
     const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
     if (moved || pointer_x_ < 0)
         pointer_x_ = ctx.input.pointer_x(), pointer_y_ = ctx.input.pointer_y();
-    // The keys move the pointer about the board.
+    // (The rack is looked at before the keys and the wheel move in it.)
+    read_held();
+    turn();
+    if (room_->over_rack(pointer_x_, pointer_y_)) {
+        if (ctx.input.code_pressed("mouse:wheel_up"))
+            room_->scroll_rack(animation_, -1);
+        if (ctx.input.code_pressed("mouse:wheel_down"))
+            room_->scroll_rack(animation_, 1);
+    }
+    // The keys move the pointer about the board (in the rack, a place at a time).
     const auto& space = room_->data().space;
     const int step = room_->data().key_step;
     if (ctx.input.pressed("ui.left"))
         pointer_x_ = std::max(pointer_x_ - step, 0);
     if (ctx.input.pressed("ui.right"))
         pointer_x_ = std::min(pointer_x_ + step, space.width - 1);
-    if (ctx.input.pressed("ui.up"))
+    if (ctx.input.pressed("ui.up") && !room_->step_rack(animation_, pointer_x_, pointer_y_, -1))
         pointer_y_ = std::max(pointer_y_ - step, 0);
-    if (ctx.input.pressed("ui.down"))
+    if (ctx.input.pressed("ui.down") && !room_->step_rack(animation_, pointer_x_, pointer_y_, 1))
         pointer_y_ = std::min(pointer_y_ + step, space.height - 1);
-    const auto turn = [&] {
-        if (ship_)
-            room_->turn_spares(*ship_, animation_);
-        else if (declared_)
-            room_->turn_spares(*declared_, animation_);
-    };
     turn();
     if (ctx.input.pressed("ui.select")) {
         const auto sound =
@@ -669,11 +821,19 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         if (!sound.empty())
             ctx.play(sound);
     }
+    read_held();
     turn();
     return ui::screen_action::none();
 }
 
-void engine_room_screen::draw(ui::screen_context& ctx) {
+void engine_room_screen::turn() {
+    if (ship_)
+        room_->turn_spares(*ship_, animation_);
+    else if (declared_)
+        room_->turn_spares(*declared_, animation_);
+}
+
+void engine_room_screen::read_held() {
     const auto& slots = room_->data().keepsakes.slots;
     animation_.kept.assign(slots.size(), false);
     animation_.counts.assign(slots.size(), 0);
@@ -682,6 +842,10 @@ void engine_room_screen::draw(ui::screen_context& ctx) {
             animation_.counts[i] = held_(slots[i].item);
             animation_.kept[i] = animation_.counts[i] >= 1;
         }
+}
+
+void engine_room_screen::draw(ui::screen_context& ctx) {
+    read_held();
     ctx.renderer.set_palette(0, room_->palette().colors);
     if (ship_)
         room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);

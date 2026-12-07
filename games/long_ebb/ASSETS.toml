@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "0972efddf5e052bf23afea7af9fa6545c030db5a6eaa9e40123852f26b6953cf"
+sha256 = "4df335049c989a689ea84f20561d39c6cc835d2983484a19b68610419de0ec7f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "cab502eea8df5fe43362e432bb412d3ae52b85fcf7ae54bdad2bed40a56713cf"
+sha256 = "dbf8cfdd6d956acab4e803dc4cbf2a057ae556f85edf4fa495d5714a0d401db5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "a2fea656aed1e35c8f82f73e565e826723a11acdae0d2b2fb8572a210161b2c2"
+sha256 = "5c051610639796e6c60ffbe4bc2e6751db347dc3c4d4bd18b9819cfcb585c88d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1112,7 +1112,7 @@ path = "pictures/hit_effects.cuts.json"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "fcc4d037afed9dbea084eb9464cd91d290d801422d9ebcf96ea21c66abc630dc"
+sha256 = "b33b08aa32b6fbca6158a99c85c4537a6aee04dc0951726eeeba58458182947c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1120,7 +1120,7 @@ path = "pictures/hit_effects.png"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "0c9719376a8f91ff8d901cc198a9f4b3394f23ce95dd0bc954e6b55c732ba058"
+sha256 = "7e7ded47ca3d76972520bce5666170adcc418883f0134b030e5ed02a0a4ad915"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1370,7 +1370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_effects.json"
 generator = "hand-written"
-sha256 = "ac804fca19202bd54eae24454a4675015c079a6ce663240b629c0614aa1f8e13"
+sha256 = "150544926407c44835f4b52614696bae7a1ec5ca2da6955e264d1caaca23b1dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1701,12 +1701,6 @@ sha256 = "bad448d0b255d5a7a655a0837514a9dddd150f09c79e895497d7823da37f71da"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tests/long_ebb_burst_test.cpp"
-generator = "hand-written"
-sha256 = "081510de9a17376bd32033fa8942c8bd93a1015fa8d5c844162dde7409012230"
-licence = "MIT"
-
-[[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
 sha256 = "312fe27465909802a1713fa18b9e3d4eaa7fbde3dd4cb959e9b99bc7dd85ed3d"
@@ -1769,7 +1763,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_keepsakes_test.cpp"
 generator = "hand-written"
-sha256 = "4efb9eac6a238ff50ec5e70a319c46bcbfe49355536a26c6942517d63ab0c2ae"
+sha256 = "cbb2c6d35fa5b6d7df7db480cf12882b030ea8b7cb01485108a29b042d638b26"
 licence = "MIT"
 
 [[file]]
@@ -1811,7 +1805,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "b55365c95696b77465a904dc8e91006d741a1ab33a6767be36824fe7cd347a0f"
+sha256 = "255000cfa701574a9872ee2b30aec94c1d6f06fc3bd41127bf01c59918a7b911"
 licence = "MIT"
 
 [[file]]
@@ -2069,7 +2063,7 @@ licence = "MIT"
 [[file]]
 path = "tools/damage_art.py"
 generator = "hand-written"
-sha256 = "3551b325ab3c2491498f5e056fd6c306f872fa4270ef23187c9e33c0f7eec1ce"
+sha256 = "a3a81f8b706a2092fdc3958747b2f241c20b5d17f286d16b51578851e264e60a"
 licence = "MIT"
 
 [[file]]
@@ -2117,7 +2111,7 @@ licence = "MIT"
 [[file]]
 path = "tools/held_art.py"
 generator = "hand-written"
-sha256 = "6e72f0e1e1e6e17a30ab55eb7d3c2aad06fc5f6ae17fca421e0d640ee05b29fe"
+sha256 = "8c17397c31626004910c749082255165eb73ad8419c712464a621167f7283933"
 licence = "MIT"
 
 [[file]]
@@ -2135,13 +2129,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/keepsake_art.py"
 generator = "hand-written"
-sha256 = "8085d4c81625f68672f9bf4d110daa6608581283b40e93541e8c54a4488f0360"
+sha256 = "e24baef182215f3749455837fb9162df0bea3e9cdb5bdf44ff9a176317d80dd1"
 licence = "MIT"
 
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "3d572f10b483a18ab031489b09f0685c68781bc56723fa53a7073e2867c13b9d"
+sha256 = "1a38b8a677382560defb1d51f6813f0402672b3d8c9e2c5529511d635d2fa16d"
 licence = "MIT"
 
 [[file]]
@@ -2190,7 +2184,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "ce9f4fd01fc92c663d37fadf74ec7aadafc1559e24c43cad9fb14ecd7c9fc47e"
+sha256 = "6a42a70b2ac329182e0c0d94b996fbf2aeea42f3fbe6c8d3bebf60c796edfd01"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2275,7 +2269,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sheets.py"
 generator = "hand-written"
-sha256 = "f06d20b434aea99791495c6ecc79af46ca59ee740127ea7b9664042dfc30c73f"
+sha256 = "3896f77763582a36e6c4f3e5f5f6669f45b9e32a5c2d092e6e18dbdc270bfff7"
 licence = "MIT"
 
 [[file]]

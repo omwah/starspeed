@@ -953,18 +953,8 @@
  },
  "columns": [
   {
-   "area": [
-    1809,
-    126,
-    1892,
-    192
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      127
-     ],
      "picture": 24
     }
    ],
@@ -977,18 +967,8 @@
    "about": "Half of a drive pair, with a thrust bell. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells coils."
   },
   {
-   "area": [
-    1809,
-    202,
-    1892,
-    268
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      203
-     ],
      "picture": 25
     }
    ],
@@ -1001,18 +981,8 @@
    "about": "Half of a drive pair, with a spin coil. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells bells."
   },
   {
-   "area": [
-    1809,
-    277,
-    1892,
-    343
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      278
-     ],
      "picture": 26
     }
    ],
@@ -1025,18 +995,8 @@
    "about": "Feeds the lance. Each working emitter, up to three, makes it fire faster; with none the lance still fires, at less than half the pace of three."
   },
   {
-   "area": [
-    1809,
-    353,
-    1892,
-    419
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      354
-     ],
      "picture": 27
     }
    ],
@@ -1049,18 +1009,8 @@
    "about": "Focuses the lance: a shot does 90, and 30 more for each working lens. Sold to the Sesh, a lens breaks the Oath of Cold Barrels, if you swore it."
   },
   {
-   "area": [
-    1809,
-    428,
-    1892,
-    494
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      429
-     ],
      "picture": 28
     }
    ],
@@ -1073,18 +1023,8 @@
    "about": "Each working fore screen turns aside one hit in four from ahead, and two turn aside one in two; a third adds nothing. With none, every shot from ahead gets through."
   },
   {
-   "area": [
-    1809,
-    504,
-    1892,
-    570
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      505
-     ],
      "picture": 29
     }
    ],
@@ -1097,18 +1037,8 @@
    "about": "Each working aft screen turns aside one hit in four from astern, and two turn aside one in two; a third adds nothing. With none, every shot from astern gets through."
   },
   {
-   "area": [
-    1809,
-    580,
-    1892,
-    646
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      581
-     ],
      "picture": 30
     }
    ],
@@ -1121,18 +1051,8 @@
    "about": "Power for a fight: each working stack gives 24 of power and 30 of top speed, so with none she cannot move. The drive between systems does not need them."
   },
   {
-   "area": [
-    1809,
-    655,
-    1892,
-    721
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      656
-     ],
      "picture": 31
     }
    ],
@@ -1145,18 +1065,8 @@
    "about": "While one works, the console's clock shows the Ebb's days. The Vellid prize it: they take it toward a tide chart, and one given freely softens their grievance."
   },
   {
-   "area": [
-    1809,
-    731,
-    1892,
-    797
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      732
-     ],
      "picture": 32
     }
    ],
@@ -1174,18 +1084,8 @@
   {},
   {},
   {
-   "area": [
-    1809,
-    806,
-    1892,
-    872
-   ],
    "cells": [
     {
-     "at": [
-      1811,
-      807
-     ],
      "picture": 33
     }
    ],
@@ -1574,174 +1474,175 @@
   "slots": [
    {
     "item": "gnat",
-    "area": [
-     648,
-     812,
-     743,
-     887
-    ],
     "picture": 39,
     "glyph": "plain",
     "name": "Gnat",
     "about": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. The Sesh sell them and the Orrow buy them. Each one sold is one fewer to launch.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "hornet",
-    "area": [
-     752,
-     812,
-     847,
-     887
-    ],
     "picture": 40,
     "glyph": "plain",
     "name": "Hornet",
     "about": "A craft you launch and fly yourself, with two blasters; ramming does nothing. One still flying when the fight is won comes back aboard. Each one sold is one fewer to launch.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "maul",
-    "area": [
-     856,
-     812,
-     951,
-     887
-    ],
     "picture": 41,
     "glyph": "plain",
     "name": "Maul",
     "about": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage, and it is spent when it strikes. The Orrow sell them. Each one sold is one fewer to launch.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "scoop_pod",
-    "area": [
-     960,
-     812,
-     1055,
-     887
-    ],
     "picture": 42,
     "glyph": "plain",
     "name": "Scoop pod",
     "about": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining. The Vellid sell them.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "hail_buoy",
-    "area": [
-     1064,
-     812,
-     1159,
-     887
-    ],
     "picture": 43,
     "glyph": "plain",
     "name": "Hail buoy",
     "about": "A probe you launch from the cockpit. In a system's reach it reads the place onto the chart, or calls its people; between systems it hails only a fleet the cockpit warns of. Each launch spends one.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "seed_case",
-    "area": [
-     1168,
-     812,
-     1263,
-     887
-    ],
     "picture": 44,
     "glyph": "plain",
     "name": "Seed case",
     "about": "Living seed from the ark's old gardens, sealed to last a hundred years. We cannot make more while she is crippled.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "fuel",
-    "area": [
-     1272,
-     812,
-     1367,
-     887
-    ],
     "picture": 45,
     "glyph": "plain",
     "name": "Fuel",
     "about": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360; the Warden fills it free.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "tide_chart",
-    "area": [
-     1376,
-     812,
-     1471,
-     887
-    ],
     "picture": 46,
     "glyph": "chart",
     "name": "Tide chart",
     "about": "The Vellid's loan, the way out of the Shoal; the Warden needs it, with a keel weld and a wake line, to move the ark. Shown to the Sesh it buys a wake line, and wrongs the Vellid.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "keel_weld",
-    "area": [
-     1480,
-     812,
-     1575,
-     887
-    ],
     "picture": 47,
     "glyph": "weld",
     "name": "Keel weld",
     "about": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark. A weld bought from the Sesh is stolen, and the ending remembers it.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "wake_line",
-    "area": [
-     1584,
-     812,
-     1679,
-     887
-    ],
     "picture": 48,
     "glyph": "line",
     "name": "Wake line",
     "about": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark. Win the Sesh's gauntlet and one is put aboard.",
-    "count": true,
-    "tile": true
+    "count": true
    },
    {
     "item": "ballast_ice",
-    "area": [
-     1688,
-     812,
-     1783,
-     887
-    ],
     "picture": 49,
     "glyph": "ice",
     "name": "Ballast ice",
     "about": "Ice from a mined deposit, one lump to a scoop pod. Only a trade good: each of the three peoples buys it, and one lump pays the Sesh's toll on the road.",
-    "count": true,
-    "tile": true
+    "count": true
    }
   ]
  },
  "spare_count": {
   "colour": 224,
   "fill": 1
+ },
+ "rack": {
+  "cells": [
+   [
+    1809,
+    126,
+    1892,
+    192
+   ],
+   [
+    1809,
+    202,
+    1892,
+    268
+   ],
+   [
+    1809,
+    277,
+    1892,
+    343
+   ],
+   [
+    1809,
+    353,
+    1892,
+    419
+   ],
+   [
+    1809,
+    428,
+    1892,
+    494
+   ],
+   [
+    1809,
+    504,
+    1892,
+    570
+   ],
+   [
+    1809,
+    580,
+    1892,
+    646
+   ],
+   [
+    1809,
+    655,
+    1892,
+    721
+   ],
+   [
+    1809,
+    731,
+    1892,
+    797
+   ],
+   [
+    1809,
+    806,
+    1892,
+    872
+   ]
+  ],
+  "up": [
+   1796,
+   100,
+   1906,
+   125
+  ],
+  "down": [
+   1796,
+   873,
+   1906,
+   898
+  ],
+  "arrow": 224,
+  "dim": 9
  },
  "leave_actions": [
   "flight.engine_room"

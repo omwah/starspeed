@@ -865,11 +865,11 @@ TEST(long_ebb_rules, the_engine_rooms_places_lie_in_the_wells_of_its_backdrop) {
         EXPECT_TRUE(black(x + 14, y + 14, x + 65, y + 65)) << "the socket at " << x << ", " << y;
     }
     // A spare's cell is black all over.
-    for (const auto& column : layout.at("columns")) {
-        if (!column.contains("cells"))
-            continue;
-        const auto& at = column.at("cells").at(0).at("at");
-        const int x = at.at(0).get<int>(), y = at.at(1).get<int>();
+    ASSERT_EQ(layout.at("rack").at("cells").size(), 10u);
+    for (const auto& cell : layout.at("rack").at("cells")) {
+        // (A spare's picture, 80 by 64, is set in the middle of its cell.)
+        const int x = (cell.at(0).get<int>() + cell.at(2).get<int>() + 1 - 80) / 2;
+        const int y = (cell.at(1).get<int>() + cell.at(3).get<int>() + 1 - 64) / 2;
         EXPECT_TRUE(black(x, y, x + 79, y + 63)) << "the spare at " << x << ", " << y;
     }
     // The bay's name and the spares' line are written on the black bed under the room.
@@ -1613,6 +1613,16 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
     const games::screens::engine_room room(*assets);
     const auto& l = room.data();
     ASSERT_TRUE(l.tip.present);
+    // One of each part that has a cell is loose, for the spares looked at below.
+    {
+        const auto* const parts = game.run.game->player_model().declared();
+        ASSERT_NE(parts, nullptr);
+        auto& world = game.run.game->world();
+        for (const auto p : world.view<games::player_tag>())
+            for (std::size_t c = 0; c < l.columns.size(); ++c)
+                if (l.columns[c].cells.front())
+                    world.get<games::trade::ship_cargo>(p).goods.add(parts->layout->parts[c], 1);
+    }
     auto screen = game.run.game->make_named("engine_room", {});
     ASSERT_NE(screen, nullptr);
     game.run.session->screens().push(std::move(screen));
@@ -1666,16 +1676,19 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
         }
     EXPECT_EQ(fitted, 22);
     EXPECT_EQ(empty, 6);
-    // Every spare in the rack (and the plating) by its column.
-    int spares = 0;
+    // Every spare in the rack (and the plating) by its column: with one of each loose they stand
+    // in its cells from the top, in the columns' order.
+    std::size_t spares = 0;
     for (const auto& column : l.columns) {
-        if (!column.area)
+        if (!column.cells.front())
             continue;
-        check((column.area->x0 + column.area->x1) / 2, (column.area->y0 + column.area->y1) / 2,
-              column.about, column.tiers.at(0).one);
+        ASSERT_LT(spares, l.rack.cells.size());
+        const auto& cell = l.rack.cells[spares];
+        check((cell.x0 + cell.x1) / 2, (cell.y0 + cell.y1) / 2, column.about,
+              column.tiers.at(0).one);
         ++spares;
     }
-    EXPECT_EQ(spares, 10);
+    EXPECT_EQ(spares, 10u);
     // With the pointer on nothing, nothing is written.
     game.walk->feed({input::input_event::kind::pointer, {}, false, 1900, 1070});
     game.walk->run_ticks(2);

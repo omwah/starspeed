@@ -77,11 +77,13 @@ seams a drowned system glimmers. The navigator's dial under the fuel on the char
 (`map.dial` of `layouts/chart.json`, frames from `pictures/chart_dial.png`, `tools/chart_dial.py`) turns from straight up
 on day 0 to nearly a whole turn on day 40, over a face with a tick for each day and a red zone over the last ten.
 
-The engine room shows everything the tug holds. A part is in its socket or in its cell of spares down the right, with how
-many; whatever has neither (gnats, the hornet, the maul, scoop pods, hail buoys, seed cases, fuel, the three loans, ballast
-ice) has a tile with its picture and how many in a strip under the machines (`keepsakes` of `layouts/engine_room.json`),
-gone when none is held. Pointing at any of them tells what it is, in the words of `words/screens.json`. The tiles are for
-show: the room cannot fit, sell or drop what is in them. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
+The engine room shows everything the tug holds. A fitted part is in its socket, and whatever is loose stands in the one
+column of ten cells down the right (`rack` of `layouts/engine_room.json`): a cell for each kind held, with its picture and
+how many (a loan says 1), the spare parts and the plating first, then gnats, the hornet, the maul, scoop pods, hail
+buoys, seed cases, fuel, the three loans and ballast ice, filled from the top with no gaps. With more kinds than cells the
+column scrolls: the arrows over and under it, the mouse's wheel over it, or the up and down keys moving along it. Pointing
+at a cell tells what is in it, in the words of `words/screens.json`. A click on a socket moves a part between it and the
+column; the column itself takes no click, and what is no part of a socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are

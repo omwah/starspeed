@@ -115,12 +115,13 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(in, {"space",         "shape",         "pictures",       "font",      "clear",
-                     "backdrop_at",   "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
-                     "lists",         "board",         "flash_pictures", "lights",    "columns",
-                     "picks",         "pick_order",    "zones",          "zone_name", "listing",
-                     "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
-                     "leave_actions", "spare_count"},
+    if (!r.keys(in, {"space",          "shape",         "pictures",    "font",
+                     "clear",          "backdrop_at",   "cuts_a",      "cuts_b",
+                     "offset_a",       "offset_b",      "lists",       "board",
+                     "flash_pictures", "lights",        "columns",     "picks",
+                     "pick_order",     "zones",         "zone_name",   "listing",
+                     "key_step",       "pointer_start", "rows",        "tip",
+                     "keepsakes",      "leave_actions", "spare_count", "rack"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -269,6 +270,38 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     out.rows = own_ship ? 1 : layout::spare_rows;
     if (!r.number(in, "rows", own_ship ? 1 : layout::spare_rows, layout::spare_rows, out.rows, ""))
         return failed();
+    // The rack, when the record has one: it places what stands in it, so the columns and the
+    // keepsakes give no places of their own.
+    if (const auto rack = in.find("rack"); rack != in.end()) {
+        auto& made = out.rack;
+        if (out.rows != 1)
+            return r.fail("rack", "a rack is for a record whose 'rows' is 1"), failed();
+        if (!r.keys(*rack, {"cells", "up", "down", "arrow", "dim"}, "rack"))
+            return failed();
+        const auto cells = rack->find("cells");
+        const auto most = static_cast<std::size_t>(layout::most_rack_cells);
+        if (cells == rack->end() || !cells->is_array() || cells->empty() || cells->size() > most)
+            return r.fail("rack", "'cells' must be a list of 1 to " +
+                                      std::to_string(layout::most_rack_cells) + " boxes"),
+                   failed();
+        for (std::size_t i = 0; i < cells->size(); ++i) {
+            const json holder{{"cell", (*cells)[i]}};
+            layout::box cell;
+            if (!rd.box(holder, "cell", cell, "rack cells " + std::to_string(i)))
+                return failed();
+            made.cells.push_back(cell);
+        }
+        if (!rd.box(*rack, "up", made.up, "rack") || !rd.box(*rack, "down", made.down, "rack") ||
+            !r.number(*rack, "arrow", 0, 255, made.arrow, "rack", true) ||
+            !r.number(*rack, "dim", 0, 255, made.dim, "rack", true))
+            return failed();
+    }
+    const bool racked = !out.rack.cells.empty();
+    const auto no_place = [&](const json& from, std::string_view key, const std::string& at) {
+        if (!racked || !from.contains(key))
+            return true;
+        return r.fail(at, "'" + std::string(key) + "' has no place here: the rack places it");
+    };
     const auto columns = in.find("columns");
     const std::size_t most_columns =
         static_cast<std::size_t>(own_ship ? layout::most_columns : layout::spare_columns);
@@ -286,7 +319,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         const auto& in_column = (*columns)[c];
         const std::string at = "columns " + std::to_string(c);
         auto& column = out.columns[c];
-        if (!r.keys(in_column, {"area", "cells", "tiers", "follows_row", "about"}, at))
+        if (!r.keys(in_column, {"area", "cells", "tiers", "follows_row", "about"}, at) ||
+            !no_place(in_column, "area", at))
             return failed();
         if (in_column.contains("area")) {
             layout::box area;
@@ -305,8 +339,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                     continue;
                 const std::string cell_at = at + " cell " + std::to_string(row);
                 layout::cell made;
-                if (!r.keys(cell, {"at", "picture"}, cell_at) ||
-                    !rd.point(cell, "at", made.at, cell_at) ||
+                if (!r.keys(cell, {"at", "picture"}, cell_at) || !no_place(cell, "at", cell_at) ||
+                    !rd.point(cell, "at", made.at, cell_at, !racked) ||
                     !r.number(cell, "picture", 0, most_pictures - 1, made.picture, cell_at, true))
                     return failed();
                 if (!picture_of(made.picture, a_count))
@@ -434,13 +468,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      [&](const json& s, const std::string& at) {
                          layout::keepsake made;
                          if (!r.keys(s,
-                                     {"item", "area", "picture", "glyph", "name", "about", "count",
-                                      "tile"},
+                                     {"item", "area", "picture", "glyph", "name", "about", "count"},
                                      at) ||
                              !r.flag(s, "count", made.count, at) ||
-                             !r.flag(s, "tile", made.tile, at) ||
                              !r.words(s, "item", made.item, at, true, true) ||
-                             !rd.box(s, "area", made.area, at) ||
+                             !no_place(s, "area", at) ||
+                             (!racked && !rd.box(s, "area", made.area, at)) ||
                              !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
                              !r.words(s, "glyph", made.glyph, at) ||
                              !r.words(s, "name", made.name, at, true) ||

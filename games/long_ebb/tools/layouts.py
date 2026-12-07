@@ -244,7 +244,7 @@ def engine_room():
             singular[item["id"]] = item["name"]
     screen_words = json.load(open(os.path.join(ROOT, "words", "screens.json")))["names"]
     plural, about = screen_words["items"], screen_words["about"]
-    columns = []
+    columns, rack_cells = [], []
     spare_names = [n for n in order_a if n.startswith("spare.")]
     for item in columns_of:
         cell = "spare." + item
@@ -253,8 +253,9 @@ def engine_room():
             at = list(places.room_px(wx, wy))
             at = [at[0] + (places.room_len(40) - 80) // 2, at[1] + (places.room_len(32) - 64) // 2]
             one, many = plural[item]
-            columns.append({"area": [at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65],
-                            "cells": [{"at": at, "picture": index_a[cell]}],
+            # (the cell of the rack this spare's drawing was made for; the rack says what stands in it)
+            rack_cells.append([at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65])
+            columns.append({"cells": [{"picture": index_a[cell]}],
                             "tiers": [{"one": one, "many": many}], "about": about[item]})
         else:
             columns.append({})
@@ -284,6 +285,7 @@ def engine_room():
                 "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
+        "rack": rack(rack_cells),
         # (Tab opens the room from the cockpit, and leaves it again.)
         "leave_actions": ["flight.engine_room"],
         "key_step": 32,
@@ -291,25 +293,35 @@ def engine_room():
     }
 
 
-# What the tug holds that has no socket and no cell of spares, each in a tile of its own while it is held, in a
-# strip under the machines, in the order of rules/items.json: its picture (a cut of the first sheet, made by
-# held_art.py) and how many; the tip tells what it is in the words of words/screens.json. The glyph is what
-# the room draws for a tile without a picture.
+# The rack: the one column of cells down the right of the room's picture, in which everything loose stands, the
+# spare parts first. An arrow goes in the rail over the first cell and one in the rail under the last; they are
+# shown when more is held than there are cells.
+ARROW_HEIGHT = 26
+
+
+def rack(cells):
+    cells = sorted(cells, key=lambda c: c[1])
+    left, right = cells[0][0] - 13, cells[0][2] + 14
+    top, bottom = cells[0][1] - 1, cells[-1][3] + 1
+    return {"cells": cells, "up": [left, top - ARROW_HEIGHT + 1, right, top],
+            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM}
+
+
+# What the tug holds that has no socket and no spare part's picture, in the order of rules/items.json, which is
+# the order they stand in the rack after the spares: its picture (a cut of the first sheet, made by held_art.py)
+# and how many; the tip tells what it is in the words of words/screens.json. The glyph is what the room draws
+# for one without a picture.
 HELD = (("gnat", "plain"), ("hornet", "plain"), ("maul", "plain"), ("scoop_pod", "plain"), ("hail_buoy", "plain"),
         ("seed_case", "plain"), ("fuel", "plain"), ("tide_chart", "chart"), ("keel_weld", "weld"),
         ("wake_line", "line"), ("ballast_ice", "ice"))
-# The strip: the first tile's corner, a tile's size and the gap to the next.
-HELD_AT, HELD_SIZE, HELD_GAP = (648, 812), (96, 76), 8
 
 
 def keepsakes(index_a, about):
     names = {i["id"]: i["name"] for i in ITEMS}
-    (x0, y), (w, h) = HELD_AT, HELD_SIZE
     slots = []
-    for k, (item, glyph) in enumerate(HELD):
-        x = x0 + k * (w + HELD_GAP)
-        slots.append({"item": item, "area": [x, y, x + w - 1, y + h - 1], "picture": index_a["held." + item],
-                      "glyph": glyph, "name": names[item], "about": about[item], "count": True, "tile": True})
+    for item, glyph in HELD:
+        slots.append({"item": item, "picture": index_a["held." + item], "glyph": glyph, "name": names[item],
+                      "about": about[item], "count": True})
     return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 
 

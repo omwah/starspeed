@@ -34,6 +34,15 @@ public:
     static constexpr int spare_columns = engine_room_layout::spare_columns,
                          spare_rows = engine_room_layout::spare_rows;
 
+    /// What is under the pointer: a place a fitting goes (the group, the slot and the column of
+    /// spares it takes from), a column of spares, a keepsake (its place in the record's list is
+    /// `column`; a click does nothing to it, and the drawing leaves it out while it is not held),
+    /// or an arrow of the rack.
+    struct target {
+        enum class kind { none, slot, spares, keepsake, rack_up, rack_down } what = kind::none;
+        int group = 0, slot = 0, column = 0;
+    };
+
     /// What moves from one frame to the next: where each list of frames has got to, the lights down the
     /// middle of the board, and which row of each spare column is shown.
     struct animation {
@@ -47,6 +56,10 @@ public:
         std::vector<bool> kept;
         /// How many of each are held, for the keepsakes that show a count (none: no count).
         std::vector<int> counts;
+        /// With a rack: what stands in it, in order (columns of spares and keepsakes), as the
+        /// ship and `kept` had it when last looked at, and how many places it is scrolled down.
+        std::vector<target> racked;
+        int scroll = 0;
         void advance(const assets& a);
     };
 
@@ -70,7 +83,8 @@ public:
     const content::palette& palette() const { return assets_.palette; }
     animation start() const;
 
-    /// Turns each column of spares whose row shown has nothing in it to its next row that has. A click takes the
+    /// Turns each column of spares whose row shown has nothing in it to its next row that has, and
+    /// looks again at what stands in the rack (set `kept` first). A click takes the
     /// row shown, so the screen turns the columns when it is made and before and after each click.
     void turn_spares(const combat::ship_systems& ship, animation& a) const;
     /// Draws the room for the ship (and steps the frames and lights on, as the original does after each drawing),
@@ -85,14 +99,19 @@ public:
     void draw(render::renderer& r, const combat::declared_ship& ship, animation& a,
               int pointer_x = -1, int pointer_y = -1) const;
 
-    /// What is under the pointer: a place a fitting goes (the group, the slot and the column of
-    /// spares it takes from), a column of spares, or a keepsake (its place in the record's list is
-    /// `column`; a click does nothing to it, and the drawing leaves it out while it is not held).
-    struct target {
-        enum class kind { none, slot, spares, keepsake } what = kind::none;
-        int group = 0, slot = 0, column = 0;
-    };
+    /// What the record has at a point. What stands in a rack is not found by this: see below.
     target at(int x, int y) const;
+    /// The same, with what stands in the rack as it is scrolled, and its arrows while it has more
+    /// than its places show.
+    target at(int x, int y, const animation& a) const;
+    /// Whether the point is on the rack: from its first arrow to its last, and as wide.
+    bool over_rack(int x, int y) const;
+    /// Scrolls the rack by places (down: more than none), as far as it goes. Whether it moved.
+    bool scroll_rack(animation& a, int by) const;
+    /// A step of the keys up (`by` -1) or down (1) from a point in a place of the rack: the point
+    /// goes to the middle of the next place, or, at the first or last place, the rack scrolls under
+    /// it. Whether it did either (if not, the keys move the pointer as they do elsewhere).
+    bool step_rack(animation& a, int x, int& y, int by) const;
     /// Where each fitting came from (the row of spares), so that taking it off puts it back.
     using sources = std::array<std::array<int, 13>, 5>;
     /// A click at a point: a place is filled from the spares (or emptied into them), or a column of spares is turned
@@ -111,6 +130,18 @@ public:
 
 private:
     void turn_view(const ship_view& ship, animation& a) const;
+    /// What stands in the rack now, and the scroll kept within it.
+    void fill_rack(const ship_view& ship, animation& a) const;
+    /// The place of the rack the point is in (-1: none).
+    int rack_cell(int x, int y) const;
+    /// How far the rack can be scrolled.
+    int rack_most(const animation& a) const;
+    /// The rack's places and arrows, the place the pointer is on outlined.
+    void draw_rack(render::renderer& r, const ship_view& ship, const animation& a, int pointer_x,
+                   int pointer_y) const;
+    /// A keepsake's picture alone, in the middle of a box.
+    void draw_kept_picture(render::renderer& r, const engine_room_layout::keepsake& s,
+                           const engine_room_layout::box& at) const;
     /// Writes what the pointer is on as the record's tip: the name, then the part's words wrapped.
     void draw_tip(render::renderer& r, const ship_view& ship, const animation& a,
                   const target& here, int pointer_x, int pointer_y, int width) const;
@@ -151,6 +182,8 @@ public:
     void set_keepsakes(std::function<int(const std::string&)> held) { held_ = std::move(held); }
     /// The room the screen shows.
     const engine_room& room() const { return *room_; }
+    /// How many places the rack is scrolled down.
+    int rack_scroll() const { return animation_.scroll; }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -167,6 +200,10 @@ private:
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
     int pointer_x_ = 0, pointer_y_ = 0;
     ui::screen_action leave();
+    /// Asks how many of each keepsake the ship holds.
+    void read_held();
+    /// Turns the columns of spares and looks again at the rack.
+    void turn();
 };
 
 } // namespace starspeed::games::screens

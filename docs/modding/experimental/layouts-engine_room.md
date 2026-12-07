@@ -103,14 +103,35 @@ one of the item; a box that is not shown is not pointed at. Keepsakes are for sh
 never fits, sells or drops what it shows. While a box that reaches down to the tip's rows is shown the tip's words are wrapped no wider
 than it allows (so put such boxes where `tip.width` can spare the room). A record without `keepsakes` is drawn as it always was.
 
-A slot with `tile` true is drawn as a tile instead of a named box: its picture in the middle, and with `count` the number held
-in the bottom right corner; the name, with the number, is in the tip. An item that is a loose part of a ship of the game's own shape is counted in the ship's spares, and the tank's item
+An item that is a loose part of a ship of the game's own shape is counted in the ship's spares, and the tank's item
 is the fuel aboard.
 
 ## Counts on the spares
 
 With `spare_count` (`colour` and `fill`, palette entries) each column of spares that has something also says how many, over its
 bottom right corner. A record without it shows only the pictures.
+
+## A rack
+
+With `rack` the room has one column of places for everything loose, in place of a place of its own for each:
+
+| Key | What it is |
+|---|---|
+| `cells` | the places, from the top: 1 to 32 boxes |
+| `up`, `down` | the boxes of the two arrows |
+| `arrow`, `dim` | palette entries: an arrow (and the outline of the place the pointer is on), and an arrow that can go no further |
+
+What stands in it is every column of spares that has a cell and has something, in the columns' order, and then every
+keepsake that is held, in theirs. Each takes the next place from the top, so there are no gaps, with its picture in the
+middle and how many in the bottom right corner (a column by `spare_count`, a keepsake by its `count`). Pointing at a
+place tells of what stands there as pointing at a column or a keepsake does. A record with a rack gives no `area` to a
+column or a keepsake and no `at` to a column's cell, and its `rows` is 1 (it is for a ship of the game's own shape).
+
+When more stand in the rack than it has places the arrows are drawn and it scrolls, a place at a time: a click on an
+arrow (or the select key with the pointer on it), a notch of the mouse's wheel with the pointer on the rack, or the up
+and down keys, which move from place to place in the rack and at its first and last place scroll it. It opens at the
+top. A click on what stands in it does nothing: parts are moved by clicking the sockets, which give a part back to the
+spares or take one from them.
 
 ## A ship of the game's own shape
 

@@ -180,7 +180,7 @@ def laid(sheet, record):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    # (held_art.py's tiles, "held.*", come after them)
+    # (held_art.py's pictures, "held.*", come after them)
     own = [n for n in record["order"] if not n.startswith("held.")]
     assert own[-len(NAMES):] == list(NAMES), "the three come last of the room's own, in their order"
     return sheet, record

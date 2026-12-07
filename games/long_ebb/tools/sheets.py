@@ -294,7 +294,7 @@ def room_parts(src):
     # the three loans as the room shows them while they are aboard: drawn by keepsake_art.py, last of all
     for name, piece in keepsake_art.pieces().items():
         s.put(name, keepsake_art.PLACES[name][0], keepsake_art.PLACES[name][1], piece)
-    # the tiles of what is held that has no socket and no cell of spares, from the trade page's pictures
+    # what is held that has no socket and no spare part's picture, from the trade page's pictures
     # (held_art.py), after them
     trade, traded = trade_sheet(src)
     for name, piece in held_art.pieces(trade.a, traded["cuts"]).items():

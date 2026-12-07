@@ -735,8 +735,10 @@ nlohmann::json to_json(const layout& l) {
             column["area"] = box_json(*c.area);
         json cells = json::array();
         for (const auto& cell : c.cells)
-            cells.push_back(cell ? json{{"at", point_json(cell->at)}, {"picture", cell->picture}}
-                                 : json(nullptr));
+            cells.push_back(!cell ? json(nullptr)
+                            : !l.rack.cells.empty()
+                                ? json{{"picture", cell->picture}}
+                                : json{{"at", point_json(cell->at)}, {"picture", cell->picture}});
         column["cells"] = cells;
         json tiers = json::array();
         for (const auto& t : c.tiers)
@@ -775,17 +777,13 @@ nlohmann::json to_json(const layout& l) {
     if (!l.keepsakes.slots.empty()) {
         json slots = json::array();
         for (const auto& k : l.keepsakes.slots) {
-            json slot{{"item", k.item},
-                      {"area", box_json(k.area)},
-                      {"glyph", k.glyph},
-                      {"name", k.name},
-                      {"about", k.about}};
+            json slot{{"item", k.item}, {"glyph", k.glyph}, {"name", k.name}, {"about", k.about}};
+            if (l.rack.cells.empty())
+                slot["area"] = box_json(k.area);
             if (k.picture >= 0)
                 slot["picture"] = k.picture;
             if (k.count)
                 slot["count"] = true;
-            if (k.tile)
-                slot["tile"] = true;
             slots.push_back(slot);
         }
         out["keepsakes"] = {{"frame", l.keepsakes.frame},
@@ -796,6 +794,16 @@ nlohmann::json to_json(const layout& l) {
     }
     if (l.spare_count.present)
         out["spare_count"] = {{"colour", l.spare_count.colour}, {"fill", l.spare_count.fill}};
+    if (!l.rack.cells.empty()) {
+        json cells = json::array();
+        for (const auto& cell : l.rack.cells)
+            cells.push_back(box_json(cell));
+        out["rack"] = {{"cells", cells},
+                       {"up", box_json(l.rack.up)},
+                       {"down", box_json(l.rack.down)},
+                       {"arrow", l.rack.arrow},
+                       {"dim", l.rack.dim}};
+    }
     if (!l.leave_actions.empty())
         out["leave_actions"] = l.leave_actions;
     out["key_step"] = l.key_step;
@@ -821,7 +829,6 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     with.keepsakes.slots.push_back({"token", {10, 10, 60, 30}, -1, "chart", "A token", "Words."});
     with.keepsakes.slots.push_back({"seal", {10, 40, 60, 60}, 0, "", "A seal", ""});
     with.keepsakes.slots.push_back({"ice", {10, 70, 60, 90}, -1, "ice", "Ice", "", true});
-    with.keepsakes.slots.push_back({"drum", {10, 100, 60, 120}, 0, "", "A drum", "", true, true});
     with.spare_count = {true, 7, 8};
     with.leave_actions = {"flight.engine_room"};
     const auto read = sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json");
@@ -851,7 +858,8 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
         {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["item"] = "a b"; },
          "'item' must be a plain name"},
         {[](nlohmann::json& j) { j["keepsakes"]["slots"][2]["count"] = 3; }, "'count'"},
-        {[](nlohmann::json& j) { j["keepsakes"]["slots"][3]["tile"] = 3; }, "'tile'"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][2]["tile"] = true; },
+         "there is nothing called 'tile'"},
         {[](nlohmann::json& j) { j["spare_count"].erase("fill"); }, "'fill'"},
         {[](nlohmann::json& j) { j["spare_count"]["size"] = 1; }, "there is nothing called 'size'"},
         {[](nlohmann::json& j) { j["leave_actions"] = {"a b"}; }, "plain name"},
@@ -1129,14 +1137,14 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.columns[0].about = "words";
     with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
     with_tip.keepsakes.slots.back().count = true;
-    with_tip.keepsakes.slots.back().tile = true;
     with_tip.spare_count = {true, 1, 2};
     with_tip.leave_actions = {"a"};
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
     for (const auto& [key, value] : record.items())
         EXPECT_TRUE(top.contains(key)) << key;
-    EXPECT_EQ(top.size(), record.size());
+    // (A rack is for a record of one row, which this is not: it is looked at below.)
+    EXPECT_EQ(top.size(), record.size() + 1);
     const auto has_all = [](const nlohmann::json& properties, const nlohmann::json& of,
                             const std::string& where) {
         for (const auto& [key, value] : of.items())
@@ -1150,6 +1158,10 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("picks").at("items").at("items").at("properties"), record.at("picks")[1][0],
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
+    auto racked_record = with_tip;
+    racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2};
+    ASSERT_TRUE(top.contains("rack"));
+    has_all(top.at("rack").at("properties"), to_json(racked_record).at("rack"), "rack");
     has_all(top.at("keepsakes").at("properties"), record.at("keepsakes"), "keepsakes");
     has_all(top.at("keepsakes").at("properties").at("slots").at("items").at("properties"),
             record.at("keepsakes").at("slots")[0], "keepsake");
@@ -1868,4 +1880,276 @@ TEST(engine_room_layout, a_pack_whose_room_does_not_fit_its_ship_stops) {
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("layouts/engine_room.json"), std::string::npos)
         << refused.error().message;
+}
+
+// --- A rack: one column that what is held stands in, and scrolls ---
+
+namespace {
+
+constexpr int rack_places = 3;
+
+/// The room of the ship of the game's own shape with a rack of three places down the right, in
+/// which stand the six columns of spares and two keepsakes (a token and a seal).
+layout rack_room_layout() {
+    auto l = ship_room_layout();
+    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing."};
+    for (std::size_t c = 0; c < l.columns.size(); ++c) {
+        auto& column = l.columns[c];
+        column.area.reset();
+        column.cells.assign(1, layout::cell{{}, static_cast<int>(c)});
+        column.tiers = {{"part" + std::to_string(c), "part" + std::to_string(c) + "s"}};
+    }
+    l.keepsakes.frame = 3, l.keepsakes.fill = 4, l.keepsakes.glyph = 5, l.keepsakes.text = 6;
+    l.keepsakes.slots.push_back({"token", {}, 6, "", "A token", "Words.", true});
+    l.keepsakes.slots.push_back({"seal", {}, -1, "chart", "A seal", "Wax.", true});
+    l.spare_count = {true, 12, 13};
+    for (int i = 0; i < rack_places; ++i)
+        l.rack.cells.push_back({280, 20 + 30 * i, 309, 20 + 30 * i + 23});
+    l.rack.up = {280, 8, 309, 17};
+    l.rack.down = {280, 110, 309, 119};
+    l.rack.arrow = 14, l.rack.dim = 9;
+    return l;
+}
+
+/// The name of a thing of the rack: "s2" the column 2 of spares, "k0" the keepsake 0, "-" none.
+std::string name_of(const sc::engine_room::target& t) {
+    if (t.what == sc::engine_room::target::kind::spares)
+        return "s" + std::to_string(t.column);
+    if (t.what == sc::engine_room::target::kind::keepsake)
+        return "k" + std::to_string(t.column);
+    return "-";
+}
+
+/// What stands in the rack, in order.
+std::vector<std::string> racked(const sc::engine_room::animation& an) {
+    std::vector<std::string> out;
+    for (const auto& t : an.racked)
+        out.push_back(name_of(t));
+    return out;
+}
+
+/// What the pointer finds in each place of the rack.
+std::vector<std::string> shown(const sc::engine_room& room, const layout& l,
+                               const sc::engine_room::animation& an) {
+    std::vector<std::string> out;
+    for (const auto& cell : l.rack.cells) {
+        const auto at = centre(cell);
+        out.push_back(name_of(room.at(at.x, at.y, an)));
+    }
+    return out;
+}
+
+std::vector<std::string> written(const recording_renderer& r) {
+    std::vector<std::string> words;
+    for (const auto& d : r.seen)
+        if (d.what == 't')
+            words.push_back(d.text);
+    return words;
+}
+
+struct rack_fixture {
+    games::hooks::game_data data = own_ship_data();
+    std::shared_ptr<ext::registry> services =
+        games::common::default_rules(nullptr, nullptr, nullptr, false);
+    games::combat::declared_ship_model model{
+        data.ship_layout, *ext::service_ref<games::hooks::ship_rules>(*services)};
+    games::combat::declared_ship& ship = *model.declared();
+    layout l = rack_room_layout();
+    sc::engine_room room{loaded(l)};
+    sc::engine_room::animation an = room.start();
+    void hold(int token, int seal) {
+        an.counts = {token, seal};
+        an.kept = {token > 0, seal > 0};
+        room.turn_spares(ship, an);
+    }
+};
+
+using strings = std::vector<std::string>;
+
+} // namespace
+
+TEST(engine_room_layout, the_reader_reads_a_rack_and_refuses_the_wrong_ones) {
+    const auto with = rack_room_layout();
+    const auto read =
+        sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json", true);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == with);
+    const auto none = sc::read_engine_room_layout(to_json(ship_room_layout()).dump(), "x", true);
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->rack.cells.empty());
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["rack"]["cells"] = nlohmann::json::array(); }, "'cells'"},
+        {[](nlohmann::json& j) {
+             for (int i = 0; i < 32; ++i)
+                 j["rack"]["cells"].push_back(j["rack"]["cells"][0]);
+         },
+         "'cells'"},
+        {[](nlohmann::json& j) { j["rack"]["cells"][0] = {5, 5, 1, 1}; },
+         "must not end before it starts"},
+        {[](nlohmann::json& j) { j["rack"].erase("up"); }, "'up'"},
+        {[](nlohmann::json& j) { j["rack"].erase("down"); }, "'down'"},
+        {[](nlohmann::json& j) { j["rack"].erase("arrow"); }, "'arrow'"},
+        {[](nlohmann::json& j) { j["rack"].erase("dim"); }, "'dim'"},
+        {[](nlohmann::json& j) { j["rack"]["size"] = 1; }, "there is nothing called 'size'"},
+        {[](nlohmann::json& j) { j["columns"][0]["area"] = {1, 1, 5, 5}; }, "the rack places it"},
+        {[](nlohmann::json& j) { j["columns"][0]["cells"][0]["at"] = {1, 1}; },
+         "the rack places it"},
+        {[](nlohmann::json& j) { j["keepsakes"]["slots"][0]["area"] = {1, 1, 5, 5}; },
+         "the rack places it"},
+    };
+    for (const auto& c : cases) {
+        auto j = to_json(with);
+        c.change(j);
+        const auto bad = sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", true);
+        ASSERT_FALSE(bad) << c.said;
+        EXPECT_NE(bad.error().message.find(c.said), std::string::npos) << bad.error().message;
+    }
+    // The original games' room has three rows to a column and no rack.
+    auto original = to_json(plain_layout());
+    original["rack"] = to_json(with)["rack"];
+    const auto refused = sc::read_engine_room_layout(original.dump(), "layouts/engine_room.json");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("'rows' is 1"), std::string::npos)
+        << refused.error().message;
+}
+
+TEST(engine_room_layout, a_rack_stacks_what_is_held_from_the_top_spares_first) {
+    rack_fixture f;
+    // Coils and a lens are loose: two places, and the third is empty.
+    f.hold(0, 0);
+    EXPECT_EQ(racked(f.an), (strings{"s0", "s2"}));
+    EXPECT_EQ(shown(f.room, f.l, f.an), (strings{"s0", "s2", "-"}));
+    // The keepsakes come after every column, in their order; a kind at none takes no place.
+    f.hold(0, 1);
+    EXPECT_EQ(racked(f.an), (strings{"s0", "s2", "k1"}));
+    f.ship.spares[0] = 0;
+    f.ship.spares[5] = 1;
+    f.hold(4, 1);
+    EXPECT_EQ(racked(f.an), (strings{"s2", "s5", "k0", "k1"}));
+    EXPECT_EQ(shown(f.room, f.l, f.an), (strings{"s2", "s5", "k0"}));
+    // Each place shows how many.
+    recording_renderer r;
+    f.room.draw(r, f.ship, f.an, 0, 0);
+    EXPECT_EQ(written(r), (strings{"1", "1", "4"}));
+}
+
+TEST(engine_room_layout, a_rack_scrolls_when_more_is_held_than_it_has_places) {
+    rack_fixture f;
+    f.hold(0, 0);
+    const auto up = centre(f.l.rack.up), down = centre(f.l.rack.down);
+    // Nothing to scroll to: no arrows.
+    EXPECT_EQ(f.room.at(down.x, down.y, f.an).what, sc::engine_room::target::kind::none);
+    EXPECT_FALSE(f.room.scroll_rack(f.an, 1));
+    for (int c = 0; c < 6; ++c)
+        f.ship.spares[static_cast<std::size_t>(c)] = c + 1;
+    f.hold(7, 8);
+    EXPECT_EQ(shown(f.room, f.l, f.an), (strings{"s0", "s1", "s2"}));
+    EXPECT_EQ(f.room.at(up.x, up.y, f.an).what, sc::engine_room::target::kind::rack_up);
+    EXPECT_EQ(f.room.at(down.x, down.y, f.an).what, sc::engine_room::target::kind::rack_down);
+    const auto before = games::combat::write_ship(f.ship);
+    EXPECT_TRUE(f.room.click(f.ship, f.an, up.x, up.y).empty());
+    EXPECT_EQ(f.an.scroll, 0);
+    f.room.click(f.ship, f.an, down.x, down.y);
+    EXPECT_EQ(f.an.scroll, 1);
+    EXPECT_EQ(shown(f.room, f.l, f.an), (strings{"s1", "s2", "s3"}));
+    f.room.click(f.ship, f.an, up.x, up.y);
+    EXPECT_EQ(f.an.scroll, 0);
+    for (int i = 0; i < 20; ++i)
+        f.room.click(f.ship, f.an, down.x, down.y);
+    EXPECT_EQ(f.an.scroll, 8 - rack_places);
+    EXPECT_EQ(shown(f.room, f.l, f.an), (strings{"s5", "k0", "k1"}));
+    EXPECT_EQ(games::combat::write_ship(f.ship), before);
+    // The listing is of what stands where the pointer is.
+    const auto first = centre(f.l.rack.cells[0]);
+    recording_renderer r;
+    f.room.draw(r, f.ship, f.an, first.x, first.y);
+    const auto words = written(r);
+    EXPECT_NE(std::ranges::find(words, "6 ... part5s"), words.end());
+    // What is held less than before is not scrolled past.
+    for (int c = 3; c < 6; ++c)
+        f.ship.spares[static_cast<std::size_t>(c)] = 0;
+    f.hold(7, 8);
+    EXPECT_EQ(f.an.scroll, 2);
+    f.hold(0, 0);
+    EXPECT_EQ(f.an.scroll, 0);
+    // The wheel scrolls it over its places and its arrows, not over the board.
+    EXPECT_TRUE(f.room.over_rack(first.x, first.y));
+    EXPECT_TRUE(f.room.over_rack(up.x, up.y));
+    EXPECT_TRUE(f.room.over_rack(down.x, down.y));
+    EXPECT_FALSE(f.room.over_rack(15, 155));
+}
+
+TEST(engine_room_layout, the_keys_step_a_place_at_a_time_in_a_rack_and_scroll_it_at_its_ends) {
+    rack_fixture f;
+    for (int c = 0; c < 6; ++c)
+        f.ship.spares[static_cast<std::size_t>(c)] = 1;
+    f.hold(1, 1);
+    const int x = centre(f.l.rack.cells[0]).x;
+    const auto middle = [&](int i) {
+        return centre(f.l.rack.cells[static_cast<std::size_t>(i)]).y;
+    };
+    int y = middle(0) + 3;
+    EXPECT_TRUE(f.room.step_rack(f.an, x, y, 1));
+    EXPECT_EQ(y, middle(1));
+    EXPECT_TRUE(f.room.step_rack(f.an, x, y, 1));
+    EXPECT_EQ(y, middle(2));
+    // At the last place the rack scrolls and the pointer stays.
+    for (int i = 1; i <= 8 - rack_places; ++i) {
+        EXPECT_TRUE(f.room.step_rack(f.an, x, y, 1));
+        EXPECT_EQ(y, middle(2));
+        EXPECT_EQ(f.an.scroll, i);
+    }
+    // At the end of what is held the pointer is free to leave.
+    EXPECT_FALSE(f.room.step_rack(f.an, x, y, 1));
+    EXPECT_TRUE(f.room.step_rack(f.an, x, y, -1));
+    EXPECT_TRUE(f.room.step_rack(f.an, x, y, -1));
+    EXPECT_EQ(y, middle(0));
+    EXPECT_TRUE(f.room.step_rack(f.an, x, y, -1));
+    EXPECT_EQ(f.an.scroll, 8 - rack_places - 1);
+    while (f.an.scroll > 0)
+        EXPECT_TRUE(f.room.step_rack(f.an, x, y, -1));
+    EXPECT_FALSE(f.room.step_rack(f.an, x, y, -1));
+    // Off the rack the keys are not its.
+    int off = 100;
+    EXPECT_FALSE(f.room.step_rack(f.an, 10, off, 1));
+    EXPECT_EQ(off, 100);
+}
+
+TEST(engine_room_layout, parts_move_between_the_sockets_and_a_rack_that_closes_up) {
+    rack_fixture f;
+    f.ship.spares[0] = 0;
+    f.ship.spares[2] = 1;
+    f.hold(1, 0);
+    EXPECT_EQ(racked(f.an), (strings{"s2", "k0"}));
+    // The drive's first coil comes out of its socket to the top of the rack ...
+    EXPECT_EQ(click_pick(f.room, f.l, f.ship, f.an, 0, 0), games::cues::confirm);
+    f.hold(1, 0);
+    EXPECT_EQ(racked(f.an), (strings{"s0", "s2", "k0"}));
+    // ... and goes back into it, leaving the rack closed up again.
+    EXPECT_EQ(click_pick(f.room, f.l, f.ship, f.an, 0, 0), games::cues::confirm);
+    f.hold(1, 0);
+    EXPECT_EQ(racked(f.an), (strings{"s2", "k0"}));
+    // The lens, the last of its kind, goes into the lance's empty socket.
+    EXPECT_EQ(click_pick(f.room, f.l, f.ship, f.an, 1, 2), games::cues::confirm);
+    f.hold(1, 0);
+    EXPECT_EQ(racked(f.an), (strings{"k0"}));
+    // What is no part of the ship goes into no socket: with only the token held, an empty socket
+    // is refused.
+    f.ship.bays[1][2].part = -1;
+    f.ship.refresh();
+    EXPECT_EQ(click_pick(f.room, f.l, f.ship, f.an, 1, 2), games::cues::refused);
+    EXPECT_EQ(f.ship.bays[1][2].part, -1);
+    // A click on a place of the rack changes nothing, whatever stands in it.
+    f.ship.spares[0] = 1;
+    f.hold(1, 1);
+    const auto before = games::combat::write_ship(f.ship);
+    for (const auto& cell : f.l.rack.cells) {
+        const auto at = centre(cell);
+        EXPECT_TRUE(f.room.click(f.ship, f.an, at.x, at.y).empty());
+    }
+    EXPECT_EQ(games::combat::write_ship(f.ship), before);
 }

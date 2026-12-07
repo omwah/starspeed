@@ -117,7 +117,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "area": {"description": "Where the column is clicked to turn it to its next row (none: it is not).", "$ref": "#/$defs/box"},
+          "area": {"description": "Where the column is clicked to turn it to its next row (none: it is not). Not given in a record with a 'rack'.", "$ref": "#/$defs/box"},
           "cells": {
             "description": "Where each of the three rows is shown, and with which picture (first sheet); null for a row not shown.",
             "type": "array",
@@ -129,8 +129,8 @@
                 {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["at", "picture"],
-                  "properties": {"at": {"$ref": "#/$defs/point"}, "picture": {"$ref": "#/$defs/picture"}}
+                  "required": ["picture"],
+                  "properties": {"at": {"description": "Needed, but not given in a record with a 'rack'.", "$ref": "#/$defs/point"}, "picture": {"$ref": "#/$defs/picture"}}
                 }
               ]
             }
@@ -242,14 +242,13 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["item", "area", "name"],
+            "required": ["item", "name"],
             "properties": {
               "item": {"description": "The item's id in the game's items; each item once.", "$ref": "#/$defs/name"},
-              "area": {"description": "The box it is drawn in and pointed at.", "$ref": "#/$defs/box"},
+              "area": {"description": "The box it is drawn in and pointed at: needed, but not given in a record with a 'rack', which places it.", "$ref": "#/$defs/box"},
               "picture": {"description": "A picture of 'cuts_a' drawn in the box's left square in place of the room's own glyph (default none).", "type": "integer", "minimum": -1, "maximum": 1023},
               "glyph": {"description": "The room's own small drawing, used while there is no 'picture' (default plain).", "enum": ["", "plain", "chart", "weld", "line", "ice"]},
-              "count": {"description": "Follow the name with how many of the item the hold has, as ' x3' (default false).", "type": "boolean"},
-              "tile": {"description": "Draw the box as a tile (default false): the picture alone in its middle, with the count (when 'count') in its bottom right corner; the name is only in the tip, followed there by the count.", "type": "boolean"},
+              "count": {"description": "Follow the name with how many of the item the hold has, as ' x3' (default false); in a rack the number is written in the corner of its place, and after the name in the tip.", "type": "boolean"},
               "name": {"type": "string", "maxLength": 1000},
               "about": {"description": "Written under its name in the tip while it is pointed at; the tip keeps to the left of the shown boxes that reach down to its rows.", "type": "string", "maxLength": 1000}
             }
@@ -263,6 +262,19 @@
       "additionalProperties": false,
       "required": ["colour", "fill"],
       "properties": {"colour": {"$ref": "#/$defs/colour"}, "fill": {"$ref": "#/$defs/colour"}}
+    },
+    "rack": {
+      "description": "One column of places that what is loose stands in: every column of spares that has a cell and something in it, in the columns' order, then every keepsake held, in theirs, each in the next place from the top. It scrolls when more stand in it than it has places: by its arrows, the mouse's wheel over it, and the keys, which move a place at a time in it. A record with a rack gives no 'area' to a column or a keepsake and no 'at' to a cell, and its 'rows' is 1. A record without one shows each where it says.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cells", "up", "down", "arrow", "dim"],
+      "properties": {
+        "cells": {"description": "The places, from the top.", "type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/box"}},
+        "up": {"description": "Where the arrow that scrolls up is drawn and clicked (shown only while there is more than the places hold).", "$ref": "#/$defs/box"},
+        "down": {"description": "The same for the arrow that scrolls down.", "$ref": "#/$defs/box"},
+        "arrow": {"description": "The colour of an arrow and of the outline of the place the pointer is on.", "$ref": "#/$defs/colour"},
+        "dim": {"description": "The colour of an arrow that can go no further.", "$ref": "#/$defs/colour"}
+      }
     },
     "leave_actions": {"description": "Input actions that leave the room as the back key does, such as the action that opens it from the cockpit (default none; at most 4; Alt held with the key does not count).", "type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/name"}},
     "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},
