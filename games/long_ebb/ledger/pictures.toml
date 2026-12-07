@@ -370,7 +370,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "fb510c122bd16de036f86ef5ade9cab36828c9b39fa536672c5ec50d413aa5f7"
+sha256 = "f17f3faf6becd9c3337fa054cab7e95ec126ceccbbffd1e503a288deb8a29f70"
 licence = "CC0-1.0"
 
 [[file]]
@@ -423,7 +423,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "70fcd346f8d731309a01c8c1bfcb21a85fe5d291bf4f17bff5909249d0e0c566"
+sha256 = "a2a8782de888f5ad9f0a11e427711395258087221d4d84dbe7ad1d8ecbbaa0f5"
 licence = "CC0-1.0"
 
 [[file]]

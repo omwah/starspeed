@@ -47,6 +47,7 @@ the group's size: 10, 12, 13, 13 and 7), drawn at `at`:
 | `checked` | stands at its list's still picture while it is not working |
 | `only_one` | shown only while the fitting is of kind 1 |
 | `ghost` | the picture (second sheet) left where the fitting was knocked out |
+| `broken` | optional: the pictures (first sheet) of the fitting broken, one for each kind (at most three, -1 for none). Where the fitting was knocked out, the one of the kind that was lost is drawn in place of `ghost`; of the first kind when the ship does not say which was lost. A place without it draws `ghost` |
 | `flash` | the place, 0 to 7, that can be lit up there: then `flash_pictures.lit` shows while it is lit, `flash_pictures.hit` when it is knocked out, and it cannot be filled while lit |
 | `line` | a line drawn after the place: `{"from": 100, "to": 110, "y": 77, "colour": 19}` |
 

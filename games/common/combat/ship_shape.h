@@ -156,6 +156,9 @@ struct declared_ship {
         int part = -1;        ///< the number of the item fitted (-1: none)
         bool working = false; ///< whether it works (a copy of `part >= 0` for the standard rules)
         bool hit = false;     ///< whether it was knocked out by a hit (an upset turns it back)
+        /// The number of the item a hit knocked out of it; it is read only while `hit` is set
+        /// (-1: not known, as in a ship saved before this was kept).
+        int lost = -1;
     };
     std::shared_ptr<const ship_layout> layout;
     std::vector<std::vector<socket_state>> bays;
@@ -209,7 +212,10 @@ int drive_working(const declared_ship& ship);
 } // namespace standard_ship
 
 /// A ship written as text (JSON): the id fitted in each socket, which were hit, the spares by id
-/// and the plating. It reads back what it wrote, and refuses text that does not fit the layout.
+/// and the plating; and, only when a hit knocked out a part that is not the first its socket
+/// takes, `lost`: the id each hit socket lost (a socket without one lost the first it takes, or
+/// what it lost is not known). It reads back what it wrote, and refuses text that does not fit
+/// the layout.
 std::string write_ship(const declared_ship& ship);
 core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                                       std::string_view text);

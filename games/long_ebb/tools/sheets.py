@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import binary_dilation, binary_erosion
 
+import broken_art
 import held_art
 import keepsake_art
 import places
@@ -273,7 +274,7 @@ def trade_sheet(src):
 
 
 def room_parts(src):
-    s = Sheet(800, held_art.HEIGHT)
+    s = Sheet(800, broken_art.HEIGHT)
     n = 0
     lists = {}
     board = {}
@@ -299,11 +300,15 @@ def room_parts(src):
     trade, traded = trade_sheet(src)
     for name, piece in held_art.pieces(trade.a, traded["cuts"]).items():
         s.put(name, held_art.PLACES[name][0], held_art.PLACES[name][1], piece)
+    # the wreck of each part, for a socket whose part was knocked out (broken_art.py), last of all
+    for name, piece in broken_art.pieces(s.a, s.cuts, lists).items():
+        s.put(name, broken_art.PLACES[name][0], broken_art.PLACES[name][1], piece)
     rec = s.record()
     rec["order"] = list(s.cuts)
     rec["lists"] = lists
     rec["fixed"] = board
     rec["spares"] = ["spare." + n_ for n_ in SPARES]
+    rec["broken"] = {part: "broken." + part for part in broken_art.PARTS}
     return s, rec
 
 

@@ -710,6 +710,9 @@ nlohmann::json to_json(const layout& l) {
             if (n >= 0)
                 lists.push_back(n);
         place["lists"] = lists;
+        // (Only a place that has them names its broken pictures.)
+        if (p.broken != std::array<int, 3>{-1, -1, -1})
+            place["broken"] = p.broken;
         if (p.rule)
             place["line"] = {{"from", p.rule->x0},
                              {"to", p.rule->x1},
@@ -2152,4 +2155,86 @@ TEST(engine_room_layout, parts_move_between_the_sockets_and_a_rack_that_closes_u
         EXPECT_TRUE(f.room.click(f.ship, f.an, at.x, at.y).empty());
     }
     EXPECT_EQ(games::combat::write_ship(f.ship), before);
+}
+
+TEST(engine_room_layout, a_part_knocked_out_shows_its_broken_picture_where_the_record_has_one) {
+    const auto data = own_ship_data();
+    const auto services = games::common::default_rules(nullptr, nullptr, nullptr, false);
+    games::combat::declared_ship_model model(
+        data.ship_layout, *ext::service_ref<games::hooks::ship_rules>(*services));
+    auto& ship = *model.declared();
+    // The drive's first socket takes a coil or a bell and has a broken picture of each; its
+    // second has none, as no place of a record written before there were any has.
+    auto l = ship_room_layout();
+    l.board[0].broken = {9, 10, -1};
+    const auto read =
+        sc::read_engine_room_layout(to_json(l).dump(), "layouts/engine_room.json", true);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    EXPECT_EQ(read->board[1].broken, (std::array<int, 3>{-1, -1, -1}));
+    const sc::engine_room room(loaded(l));
+    const auto drawn_now = [&] {
+        auto an = room.start();
+        recording_renderer r;
+        room.draw(r, ship, an, -100, -100);
+        return r.seen;
+    };
+    const auto has = [&](const std::vector<drawn>& seen, const drawn& d) {
+        return std::ranges::find(seen, d) != seen.end();
+    };
+    const auto ghost0 = picture_b(l, l.board[0].at, l.board[0].ghost);
+    // Whole, neither the broken pictures nor the outline are drawn.
+    auto seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 3)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 9)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 10)));
+    EXPECT_FALSE(has(seen, ghost0));
+    // A hit knocks out the drive's parts: the first socket lost a coil and shows the coil broken,
+    // and not the outline; the second, without a broken picture, shows its outline as before.
+    core::msc_lcg rng(3);
+    for (int tries = 0; tries < 200 && (ship.bays[0][0].part >= 0 || ship.bays[0][1].part >= 0);
+         ++tries)
+        games::combat::standard_ship::hit(ship, games::combat::hit_effect::breaks, 1, rng);
+    ASSERT_TRUE(ship.bays[0][0].hit);
+    ASSERT_TRUE(ship.bays[0][1].hit);
+    EXPECT_EQ(ship.bays[0][0].lost, 0);
+    EXPECT_EQ(ship.bays[0][1].lost, 1);
+    seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 9)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 10)));
+    EXPECT_FALSE(has(seen, ghost0));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 3)));
+    EXPECT_TRUE(has(seen, picture_b(l, l.board[1].at, l.board[1].ghost)));
+    // A bell lost there shows the bell broken.
+    ship.bays[0][0].lost = 1;
+    seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 10)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 9)));
+    // (What was lost is saved with the ship, when it is not the first part the socket takes.)
+    const auto back = games::combat::read_ship(data.ship_layout, games::combat::write_ship(ship));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->bays[0][0].lost, 1);
+    EXPECT_EQ(games::combat::write_ship(*back), games::combat::write_ship(ship));
+    // A ship that does not say what was lost (one saved before that was kept) shows the first
+    // part the socket takes, broken.
+    ship.bays[0][0].lost = -1;
+    seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 9)));
+    EXPECT_FALSE(has(seen, ghost0));
+    // Repaired (a spare coil clicked into the socket) it is the part whole again.
+    auto an = room.start();
+    EXPECT_EQ(click_pick(room, l, ship, an, 0, 0), games::cues::confirm);
+    seen = drawn_now();
+    EXPECT_TRUE(has(seen, picture_a(l, l.board[0].at, 3)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 9)));
+    EXPECT_FALSE(has(seen, picture_a(l, l.board[0].at, 10)));
+    EXPECT_FALSE(has(seen, ghost0));
+    // A broken picture that is none of the first sheet's is refused, and so are more than three.
+    auto bad = to_json(l);
+    bad["board"][0]["broken"] = {9, 4000};
+    EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
+    bad["board"][0]["broken"] = {9, static_cast<int>(l.cuts_a.size())};
+    EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
+    bad["board"][0]["broken"] = {9, 9, 9, 9};
+    EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
 }

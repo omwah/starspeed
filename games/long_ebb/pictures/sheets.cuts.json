@@ -251,7 +251,7 @@
   "room_parts": {
    "size": [
     800,
-    400
+    480
    ],
    "cuts": {
     "spin_coil.still": [
@@ -553,6 +553,60 @@
      336,
      64,
      64
+    ],
+    "broken.spin_coil": [
+     0,
+     400,
+     80,
+     80
+    ],
+    "broken.thrust_bell": [
+     80,
+     400,
+     80,
+     80
+    ],
+    "broken.lance_emitter": [
+     160,
+     400,
+     80,
+     80
+    ],
+    "broken.lance_lens": [
+     240,
+     400,
+     80,
+     80
+    ],
+    "broken.fore_screen": [
+     320,
+     400,
+     80,
+     80
+    ],
+    "broken.aft_screen": [
+     400,
+     400,
+     80,
+     80
+    ],
+    "broken.cell_stack": [
+     480,
+     400,
+     80,
+     80
+    ],
+    "broken.star_compass": [
+     560,
+     400,
+     80,
+     80
+    ],
+    "broken.range_eye": [
+     640,
+     400,
+     80,
+     80
     ]
    },
    "order": [
@@ -605,7 +659,16 @@
     "held.tide_chart",
     "held.keel_weld",
     "held.wake_line",
-    "held.ballast_ice"
+    "held.ballast_ice",
+    "broken.spin_coil",
+    "broken.thrust_bell",
+    "broken.lance_emitter",
+    "broken.lance_lens",
+    "broken.fore_screen",
+    "broken.aft_screen",
+    "broken.cell_stack",
+    "broken.star_compass",
+    "broken.range_eye"
    ],
    "lists": {
     "spin_coil": {
@@ -667,6 +730,17 @@
     "spare.range_eye",
     "spare.plating"
    ],
+   "broken": {
+    "spin_coil": "broken.spin_coil",
+    "thrust_bell": "broken.thrust_bell",
+    "lance_emitter": "broken.lance_emitter",
+    "lance_lens": "broken.lance_lens",
+    "fore_screen": "broken.fore_screen",
+    "aft_screen": "broken.aft_screen",
+    "cell_stack": "broken.cell_stack",
+    "star_compass": "broken.star_compass",
+    "range_eye": "broken.range_eye"
+   },
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },
   "room_marks": {

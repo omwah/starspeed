@@ -229,6 +229,7 @@ namespace {
 
 /// Takes the part out of a socket; `marked` says whether it counts as hit.
 void knock_out(declared_ship::socket_state& socket, bool marked) {
+    socket.lost = marked ? socket.part : -1;
     socket.part = -1;
     socket.working = false;
     socket.hit = marked;
@@ -295,6 +296,7 @@ int hit(declared_ship& ship, hit_effect effect, int amount, core::rng& rng) {
             open.erase(open.begin() + at);
             if (!socket.hit) {
                 if (socket.part >= 0) {
+                    socket.lost = socket.part;
                     socket.part = -1;
                     socket.hit = true;
                 }
@@ -404,20 +406,32 @@ int drive_working(const declared_ship& ship) {
 
 std::string write_ship(const declared_ship& ship) {
     json out;
-    json fitted = json::array(), hit = json::array();
-    for (const auto& bay : ship.bays) {
-        json ids = json::array(), marks = json::array();
-        for (const auto& socket : bay) {
+    json fitted = json::array(), hit = json::array(), lost = json::array();
+    bool any_lost = false; // (whether a hit took a part that is not the first its socket takes)
+    for (std::size_t b = 0; b < ship.bays.size(); ++b) {
+        json ids = json::array(), marks = json::array(), gone = json::array();
+        for (std::size_t s = 0; s < ship.bays[b].size(); ++s) {
+            const auto& socket = ship.bays[b][s];
             ids.push_back(socket.part >= 0
                               ? json(ship.layout->item_ids[static_cast<std::size_t>(socket.part)])
                               : json(nullptr));
             marks.push_back(socket.hit ? 1 : 0);
+            const auto& takes = ship.layout->bays[b].sockets[s].takes;
+            const bool known = socket.hit && socket.part < 0 &&
+                               std::find(takes.begin(), takes.end(), socket.lost) != takes.end();
+            gone.push_back(known
+                               ? json(ship.layout->item_ids[static_cast<std::size_t>(socket.lost)])
+                               : json(nullptr));
+            any_lost = any_lost || (known && socket.lost != takes.front());
         }
         fitted.push_back(std::move(ids));
         hit.push_back(std::move(marks));
+        lost.push_back(std::move(gone));
     }
     out["fitted"] = std::move(fitted);
     out["hit"] = std::move(hit);
+    if (any_lost)
+        out["lost"] = std::move(lost);
     json spares = json::object();
     for (std::size_t i = 0; i < ship.spares.size(); ++i)
         if (std::clamp(ship.spares[i], 0, ship_shape::most_count) != 0)
@@ -438,13 +452,15 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
         const auto in = json::parse(text);
         if (!in.is_object() || !in.contains("fitted") || !in.contains("hit") ||
             !in.contains("spares") || !in.contains("plating") || !in.contains("last_hit") ||
-            in.size() != 5)
-            return bad("it must hold fitted, hit, spares, plating and last_hit");
+            in.size() != (in.contains("lost") ? 6u : 5u))
+            return bad("it must hold fitted, hit, spares, plating and last_hit, and may hold lost");
         declared_ship ship = declared_ship::fresh(layout);
         const auto& fitted = in.at("fitted");
         const auto& hit = in.at("hit");
+        const auto lost = in.find("lost");
         if (!fitted.is_array() || fitted.size() != layout->bays.size() || !hit.is_array() ||
-            hit.size() != layout->bays.size())
+            hit.size() != layout->bays.size() ||
+            (lost != in.end() && (!lost->is_array() || lost->size() != layout->bays.size())))
             return bad("it does not have the ship's bays");
         for (std::size_t b = 0; b < layout->bays.size(); ++b) {
             const auto& ids = fitted[b];
@@ -475,6 +491,26 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                 if (socket.hit && socket.part >= 0)
                     return bad("a socket of bay \"" + layout->bays[b].name +
                                "\" holds a part and is marked as hit");
+                socket.lost = -1;
+                if (lost == in.end())
+                    continue;
+                const auto& gone = (*lost)[b];
+                if (!gone.is_array() || gone.size() != ids.size())
+                    return bad("bay \"" + layout->bays[b].name +
+                               "\" does not have the ship's sockets");
+                if (gone[s].is_null())
+                    continue;
+                const auto& takes = layout->bays[b].sockets[s].takes;
+                const auto found = gone[s].is_string()
+                                       ? std::find(layout->item_ids.begin(), layout->item_ids.end(),
+                                                   gone[s].get<std::string>())
+                                       : layout->item_ids.end();
+                const int number = static_cast<int>(found - layout->item_ids.begin());
+                if (!socket.hit || found == layout->item_ids.end() ||
+                    std::find(takes.begin(), takes.end(), number) == takes.end())
+                    return bad("a socket of bay \"" + layout->bays[b].name +
+                               "\" lost a part it does not take, or was not hit");
+                socket.lost = number;
             }
         }
         std::fill(ship.spares.begin(), ship.spares.end(), 0);

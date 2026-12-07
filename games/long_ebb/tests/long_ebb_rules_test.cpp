@@ -1697,6 +1697,154 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
     EXPECT_EQ(pixels_of(quiet, words_colour, l.tip.x, l.tip.y, l.tip.width, 140), 0);
 }
 
+TEST(long_ebb_rules, every_part_a_socket_takes_has_a_broken_picture_that_is_not_its_whole_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_broken_pictures");
+    ASSERT_TRUE(game.begin());
+    auto assets = games::common::engine_room_parts(game.run.game->content_of_game());
+    ASSERT_TRUE(assets) << assets.error().message;
+    const auto& l = *assets;
+    const auto* const ship = game.run.game->player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    ASSERT_NE(l.sheet_a, nullptr);
+    // What is drawn in a cut of the first sheet, and how many of its pixels are drawn.
+    const auto pixels = [&](int picture) {
+        const auto& c = l.cuts_a.at(static_cast<std::size_t>(picture));
+        std::vector<std::uint8_t> out;
+        for (int y = c.y; y < c.y + c.h; ++y)
+            for (int x = c.x; x < c.x + c.w; ++x)
+                out.push_back(l.sheet_a->pixels[static_cast<std::size_t>(y) *
+                                                    static_cast<std::size_t>(l.sheet_a->width) +
+                                                static_cast<std::size_t>(x)]);
+        return out;
+    };
+    std::map<int, int> broken_of; // the broken picture of each part, by the part's number
+    int places = 0;
+    for (const auto& place : l.board) {
+        const auto& takes = ship->layout->bays.at(static_cast<std::size_t>(place.group))
+                                .sockets.at(static_cast<std::size_t>(place.slot))
+                                .takes;
+        ASSERT_LE(takes.size(), 3u);
+        for (std::size_t k = 0; k < 3; ++k) {
+            if (k >= takes.size()) {
+                EXPECT_EQ(place.broken[k], -1);
+                continue;
+            }
+            const int broken = place.broken[k];
+            ASSERT_GE(broken, 0) << "a socket takes a part that has no broken picture";
+            const auto [at, fresh] = broken_of.emplace(takes[k], broken);
+            EXPECT_EQ(at->second, broken) << "a part has two broken pictures";
+            const auto& whole = l.lists.at(static_cast<std::size_t>(place.lists[k]));
+            const auto& cut = l.cuts_a.at(static_cast<std::size_t>(broken));
+            const auto& whole_cut = l.cuts_a.at(static_cast<std::size_t>(whole.still));
+            // (It is set in its well as the part whole is: the same size.)
+            EXPECT_EQ(cut.w, whole_cut.w);
+            EXPECT_EQ(cut.h, whole_cut.h);
+            if (!fresh)
+                continue;
+            const auto wreck = pixels(broken);
+            EXPECT_GT(std::ranges::count_if(wreck, [](std::uint8_t v) { return v != 0; }),
+                      cut.w * cut.h / 4)
+                << "a broken picture is too slight to read";
+            // It is none of the part's own frames, and a good share of it is drawn otherwise.
+            for (const int frame : whole.frames)
+                EXPECT_NE(frame, broken);
+            const auto sound = pixels(whole.still);
+            int changed = 0;
+            for (std::size_t i = 0; i < wreck.size(); ++i)
+                changed += wreck[i] != sound[i];
+            EXPECT_GT(changed, cut.w * cut.h / 4) << "a broken picture is too like the part whole";
+        }
+        ++places;
+    }
+    EXPECT_EQ(places, 28);
+    // The nine parts that go in a socket, each with a picture of its own.
+    EXPECT_EQ(broken_of.size(), 9u);
+    std::set<int> different;
+    for (const auto& [part, picture] : broken_of)
+        different.insert(picture);
+    EXPECT_EQ(different.size(), 9u);
+}
+
+TEST(long_ebb_rules,
+     a_part_knocked_out_is_drawn_broken_in_its_socket_and_whole_again_once_refitted) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_broken_drawn");
+    ASSERT_TRUE(game.begin());
+    auto assets = games::common::engine_room_parts(game.run.game->content_of_game());
+    ASSERT_TRUE(assets) << assets.error().message;
+    const games::screens::engine_room room(*assets);
+    const auto& l = room.data();
+    auto screen = game.run.game->make_named("engine_room", {});
+    ASSERT_NE(screen, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->feed({input::input_event::kind::pointer, {}, false, 1900, 1070});
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->picture().format, content::pixel_format::rgba8);
+    auto view = game.view();
+    auto* const ship = view.player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    // How many pixels of the place's well show a picture of the first sheet as it is (the drawn
+    // pixels of the cut, each in its colour), of those the cut draws.
+    const auto shows = [&](const games::screens::engine_room_layout::place& place, int picture) {
+        const auto& c = l.cuts_a.at(static_cast<std::size_t>(picture));
+        const auto& shown = game.walk->picture();
+        int same = 0, drawn = 0;
+        for (int y = 0; y < c.h; ++y)
+            for (int x = 0; x < c.w; ++x) {
+                const auto entry =
+                    l.sheet_a->pixels[static_cast<std::size_t>(c.y + y) *
+                                          static_cast<std::size_t>(l.sheet_a->width) +
+                                      static_cast<std::size_t>(c.x + x)];
+                if (entry == 0)
+                    continue;
+                ++drawn;
+                const auto colour = room.palette().colors[entry];
+                const auto at = (static_cast<std::size_t>(place.at.y + l.offset_a.y + y) *
+                                     static_cast<std::size_t>(shown.width) +
+                                 static_cast<std::size_t>(place.at.x + l.offset_a.x + x)) *
+                                4;
+                same += shown.pixels[at] == colour.r && shown.pixels[at + 1] == colour.g &&
+                        shown.pixels[at + 2] == colour.b;
+            }
+        return drawn == 0 ? 0.0 : static_cast<double>(same) / drawn;
+    };
+    // The first socket of the drive holds a spin coil and the second a thrust bell.
+    const auto place_of = [&](int group, int slot) {
+        const auto at = std::ranges::find_if(
+            l.board, [&](const auto& p) { return p.group == group && p.slot == slot; });
+        EXPECT_NE(at, l.board.end());
+        return *at;
+    };
+    for (const int slot : {0, 1}) {
+        const auto place = place_of(0, slot);
+        auto& socket = ship->bays[0][static_cast<std::size_t>(slot)];
+        const auto& takes = ship->layout->bays[0].sockets[static_cast<std::size_t>(slot)].takes;
+        const int part = socket.part;
+        ASSERT_GE(part, 0);
+        const auto kind = static_cast<std::size_t>(std::ranges::find(takes, part) - takes.begin());
+        ASSERT_EQ(kind, static_cast<std::size_t>(slot)) << "a coil, then a bell";
+        const int broken = place.broken[kind];
+        ASSERT_GE(broken, 0);
+        game.walk->run_ticks(2);
+        EXPECT_LT(shows(place, broken), 0.5) << "the part whole is drawn broken";
+        // Knocked out by a hit, the socket shows that part broken: every pixel of it, so that
+        // nothing (no outline) is drawn over it.
+        socket.lost = part;
+        socket.part = -1;
+        socket.hit = true;
+        ship->refresh();
+        game.walk->run_ticks(2);
+        EXPECT_EQ(shows(place, broken), 1.0) << "slot " << slot;
+        // A part fitted again is drawn whole.
+        socket.part = part;
+        socket.hit = false;
+        ship->refresh();
+        game.walk->run_ticks(2);
+        EXPECT_LT(shows(place, broken), 0.5) << "slot " << slot;
+    }
+}
+
 namespace {
 
 /// Writes the picture as `name`.png into the folder EBB_SHOTS names, if it names one.

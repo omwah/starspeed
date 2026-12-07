@@ -76,6 +76,8 @@ public:
         /// The column of spares the part fitted at a place belongs to (-1: none fitted, or the
         /// view does not say).
         virtual int part_column(int, int) const { return -1; }
+        /// The kind (1 to 3) a hit knocked out of a place (0: none, or the view does not say).
+        virtual int lost_kind(int, int) const { return 0; }
     };
 
     explicit engine_room(assets a);

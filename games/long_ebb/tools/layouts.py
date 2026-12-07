@@ -232,7 +232,9 @@ def engine_room():
             px, py = places.room_px(wx, wy)
             well = places.room_len(40)
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
-                          "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]]})
+                          "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]],
+                          # (a socket whose part was knocked out shows that part wrecked: broken_art.py)
+                          "broken": [index_a[sa["broken"][p]] for p in takes]})
             bay_picks.append({"area": [px, py, px + well - 1, py + well - 1], "slot": k, "column": -1})
         picks.append(bay_picks)
         zx, zy, zw, zh = r["zones"][b]

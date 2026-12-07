@@ -20,6 +20,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
     python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
+    python3 tools/broken_art.py .                              # each part wrecked, for a socket whose part was knocked out, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check; --preview out.png)
     python3 tools/held_art.py .                                # the engine room rack's pictures, from the trade sheet and the loans' drawings (--check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
@@ -752,6 +753,15 @@ planets are in 960 x 540 units.
   (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`. A part on
   the board is drawn on the seat of its kind of socket (a cradle, a rack's saddle, a six-sided pad, a tray, a
   gimbal's ring), so a fitted socket shows its mounting and an empty one only its well; a spare has no seat.
+- The engine room's pictures of a part broken (a socket whose part a hit knocked out shows that part wrecked on its
+  seat, in place of the outline `ghost.<part>`): nine cuts of `room_parts`, 80 x 80 each, `broken.<part>`, in a row
+  of their own under the row of what is held, after every other cut; `broken` names each part's. `tools/broken_art.py`
+  makes them from the part's own picture on the sheet (its still one): pieces broken off along ragged lines, turned
+  and shifted, a chunk knocked out and left lying, cracks with a little heat in them, soot, and everything that was
+  lit dead, the seat darkened with it; its `WRECKS` says where each part breaks. A repaint must keep each wreck
+  told from its part whole at the size of a socket, and told as which part it is. `tools/layouts.py` gives each
+  socket's place of `layouts/engine_room.json` its `broken`, one for each part the socket takes. Plating has no
+  socket, and a loose spare is only a count, so neither has one.
 - `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80).
 - The engine room's pictures of what is held that has no socket and no spare part's picture (they stand in the rack

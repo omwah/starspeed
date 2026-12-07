@@ -7,7 +7,8 @@
 No picture is new. A thing that is traded has the trade page's own picture of it (`pictures/trade_sheet.png`),
 cut to what is drawn in it, brought to fit 60 x 60 and mapped back onto the palette with no dither; the three
 loans have the drawings of keepsake_art.py, made at twice its size. tools/sheets.py lays the same when it
-packs the sheets anew. They come after every other cut of `room_parts`, so no cut's number changes. Needs
+packs the sheets anew. They come after every other cut of `room_parts` but the wrecks of broken_art.py, so no
+cut's number changes. Needs
 numpy, scipy and Pillow.
 """
 import json
@@ -90,7 +91,9 @@ def laid(sheet, record, trade, trade_cuts):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    assert record["order"][-len(PLACES):] == list(PLACES), "these come last, in their order"
+    # (broken_art.py's pictures, "broken.*", come after them)
+    own = [n for n in record["order"] if not n.startswith("broken.")]
+    assert own[-len(PLACES):] == list(PLACES), "these come last but for the wrecks, in their order"
     return grown, record
 
 

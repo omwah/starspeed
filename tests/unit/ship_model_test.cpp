@@ -661,6 +661,38 @@ TEST(ship_model, a_ship_is_written_and_read_back_whole_and_a_bad_text_is_refused
     EXPECT_NE(refused([](json& j) { j["plating"] = 40000; }).find("plating"), std::string::npos);
     EXPECT_NE(refused([](json& j) { j["last_hit"] = 4; }).find("last hit"), std::string::npos);
     EXPECT_NE(refused([](json& j) { j["extra"] = 1; }).find("must hold"), std::string::npos);
+    // What a hit socket lost may be told, by the id of a part the socket takes; of a socket that
+    // was not hit, or of a part it does not take, it is refused.
+    json none = json::array();
+    for (const auto& bay : base.at("hit"))
+        none.push_back(json::array_t(bay.size(), json(nullptr)));
+    std::size_t hit_bay = 0, hit_socket = 0, whole_bay = 0, whole_socket = 0;
+    for (std::size_t b = 0; b < base.at("hit").size(); ++b)
+        for (std::size_t s = 0; s < base.at("hit")[b].size(); ++s)
+            if (base.at("hit")[b][s] == 1)
+                hit_bay = b, hit_socket = s;
+            else
+                whole_bay = b, whole_socket = s;
+    ASSERT_EQ(base.at("hit")[hit_bay][hit_socket], 1);
+    const auto& takes = data.ship_layout->bays[hit_bay].sockets[hit_socket].takes;
+    const auto taken = data.ship_layout->item_ids[static_cast<std::size_t>(takes.back())];
+    auto told = base;
+    told["lost"] = none;
+    told["lost"][hit_bay][hit_socket] = taken;
+    const auto with_lost = combat::read_ship(data.ship_layout, told.dump());
+    ASSERT_TRUE(with_lost) << with_lost.error().message;
+    EXPECT_EQ(with_lost->bays[hit_bay][hit_socket].lost, takes.back());
+    EXPECT_NE(refused([&](json& j) {
+                  j["lost"] = none;
+                  j["lost"][whole_bay][whole_socket] = taken;
+              }).find("lost"),
+              std::string::npos);
+    EXPECT_NE(refused([&](json& j) {
+                  j["lost"] = none;
+                  j["lost"][hit_bay][hit_socket] = "nothing";
+              }).find("lost"),
+              std::string::npos);
+    EXPECT_NE(refused([&](json& j) { j["lost"] = json::array(); }).find("bays"), std::string::npos);
     EXPECT_FALSE(combat::read_ship(data.ship_layout, "not json"));
 }
 

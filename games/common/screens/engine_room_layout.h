@@ -65,6 +65,11 @@ struct engine_room_layout {
         int group = 0, slot = 0;
         point at;
         int ghost = 0; ///< the picture (second sheet) left where a fitting was knocked out
+        /// The pictures (first sheet) of the fitting broken, one for each kind (1 to 3): where
+        /// the fitting was knocked out the one of the kind that was lost is drawn in place of
+        /// `ghost` (of kind 1, when the ship does not say which was lost). -1: none, `ghost` is
+        /// drawn, as it is by a record without them.
+        std::array<int, 3> broken{-1, -1, -1};
         style how = style::animated;
         bool checked = false;  ///< stands at its still picture while it is not working
         bool only_one = false; ///< shown only while the fitting is of kind 1

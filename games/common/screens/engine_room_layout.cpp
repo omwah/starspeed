@@ -176,10 +176,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     if (!rd.list(in, "board", most_places, "", true, [&](const json& p, const std::string& at) {
             layout::place made;
             std::string how;
-            std::vector<int> lists;
+            std::vector<int> lists, broken;
             if (!r.keys(p,
-                        {"group", "slot", "at", "ghost", "style", "checked", "only_one", "flash",
-                         "lists", "picture", "line"},
+                        {"group", "slot", "at", "ghost", "broken", "style", "checked", "only_one",
+                         "flash", "lists", "picture", "line"},
                         at) ||
                 !r.number(p, "group", 0, (own_ship ? layout::most_groups : layout::groups) - 1,
                           made.group, at, true))
@@ -194,12 +194,18 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 !r.flag(p, "only_one", made.only_one, at) ||
                 !r.number(p, "flash", -1, layout::flash_places - 1, made.flash, at) ||
                 !rd.numbers(p, "lists", 0, -1, most_lists - 1, lists, at, false, 3) ||
+                !rd.numbers(p, "broken", 0, -1, most_pictures - 1, broken, at, false, 3) ||
                 !r.number(p, "picture", -1, most_pictures - 1, made.fixed, at))
                 return false;
             if (p.contains("ghost") && made.ghost >= 0 && !picture_of(made.ghost, b_count))
                 return r.fail(at, "'ghost' must be one of the pictures of 'cuts_b'");
             if (p.contains("picture") && made.fixed >= 0 && !picture_of(made.fixed, a_count))
                 return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
+            for (std::size_t i = 0; i < broken.size(); ++i) {
+                if (broken[i] >= 0 && !picture_of(broken[i], a_count))
+                    return r.fail(at, "'broken' must be of the pictures of 'cuts_a'");
+                made.broken[i] = broken[i];
+            }
             if (!p.contains("ghost"))
                 made.ghost = -1;
             if (!p.contains("picture"))

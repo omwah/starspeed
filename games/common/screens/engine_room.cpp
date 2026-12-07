@@ -66,6 +66,18 @@ struct declared_view final : engine_room::ship_view {
             .spares[static_cast<std::size_t>(ship.layout->parts[static_cast<std::size_t>(column)])];
     }
     int turning() const override { return column_count; }
+    int lost_kind(int g, int s) const override {
+        if (!in_range(g, s))
+            return 0;
+        const auto& socket = ship.bays[static_cast<std::size_t>(g)][static_cast<std::size_t>(s)];
+        const auto& takes = ship.layout->bays[static_cast<std::size_t>(g)]
+                                .sockets[static_cast<std::size_t>(s)]
+                                .takes;
+        const auto at = std::ranges::find(takes, socket.lost);
+        if (!socket.hit || socket.part >= 0 || socket.lost < 0 || at == takes.end())
+            return 0;
+        return 1 + static_cast<int>(at - takes.begin());
+    }
     int part_column(int g, int s) const override {
         if (!in_range(g, s))
             return -1;
@@ -251,8 +263,17 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                     sprite_b(r, assets_.flash_lit, s.at.x, s.at.y);
                 else if (hit)
                     sprite_b(r, assets_.flash_hit, s.at.x, s.at.y);
-            } else if (hit && (s.how != engine_room_layout::style::kinds || kind == 0))
-                sprite_b(r, s.ghost, s.at.x, s.at.y);
+            } else if (hit && (s.how != engine_room_layout::style::kinds || kind == 0)) {
+                // (The fitting broken, where the record has a picture of it: of the kind that
+                // was lost, or of the first when that is not known.)
+                const int lost = ship.lost_kind(s.group, s.slot);
+                const int wreck =
+                    s.broken[static_cast<std::size_t>(lost >= 1 && lost <= 3 ? lost - 1 : 0)];
+                if (wreck >= 0)
+                    sprite_a(r, wreck, s.at.x, s.at.y);
+                else
+                    sprite_b(r, s.ghost, s.at.x, s.at.y);
+            }
         } else if (s.how == engine_room_layout::style::fixed) {
             sprite_a(r, s.fixed, s.at.x, s.at.y);
         } else if (s.how == engine_room_layout::style::animated) {
