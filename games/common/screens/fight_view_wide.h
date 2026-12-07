@@ -54,14 +54,15 @@ void shrink_explosion_wide(seen_wide& item);
 
 /// The beams of the frame as seen from `eye` looking through `camera` (what
 /// `combat::wide_fight::projection` gives), over a view whose last column and row are `max_x` and
-/// `max_y`.
+/// `max_y`. `square_pixels` as for `flight::project_point`.
 std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight::matrix& camera,
-                                   int eye, int max_x, int max_y);
+                                   int eye, int max_x, int max_y, bool square_pixels = false);
 
 /// The ray `from` an enemy part on what is being flown: it runs from the part to a place by chance
 /// on one of the view's edges (`chance(n)` gives 0 to n - 1).
 beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
-                          int from, int max_x, int max_y, const std::function<int(int)>& chance);
+                          int from, int max_x, int max_y, const std::function<int(int)>& chance,
+                          bool square_pixels = false);
 
 /// The chosen target as the cockpit's display shows it (see `show_target`). The display stands four
 /// radii away: the numbers of its place are 16 bits, so a body of radius over 8191 is shown as far

@@ -30,19 +30,21 @@ using namespace long_ebb_tests;
 /// The view's window in the cockpit's picture (1920 x 1080): what is compared and counted.
 constexpr int view_left = 160, view_top = 40, view_right = 1760, view_bottom = 640;
 
-/// What of the view is lit: how many pixels, and the middle of them across.
+/// What of the view is lit: how many pixels, and the middle of them across and down.
 struct lit_pixels {
     int count = 0;
     int mean_x = 0;
+    int mean_y = 0;
 };
 
 /// A new game with a fight open in which one ship of the fleet stands ahead of the tug.
 struct staged_fight {
     explicit staged_fight(const std::string& saves) : run(fresh_dir(saves.c_str())) {}
 
-    /// Opens the fight against `species` and stands its first ship `away` units ahead of the tug;
-    /// the fleet's other ships are put far behind. @return what went wrong, or success.
-    ::testing::AssertionResult begin(int species, int level, int away) {
+    /// Opens the fight against `species` and stands its first ship `away` units ahead of the tug
+    /// and `up` units above its line of sight; the fleet's other ships are put far behind.
+    /// @return what went wrong, or success.
+    ::testing::AssertionResult begin(int species, int level, int away, int up = 0) {
         // (What is counted is the burst: the mark moves to the next ship as one is destroyed.)
         without_target_mark(run);
         if (auto ok = run.start(); !ok)
@@ -73,8 +75,10 @@ struct staged_fight {
             };
             if (victim < 0) {
                 victim = i;
-                o.at = {tug.at.x + along(1, away), tug.at.y + along(4, away),
-                        tug.at.z + along(7, away)};
+                // (The tug's up is the third column.)
+                o.at = {tug.at.x + along(1, away) + along(2, up),
+                        tug.at.y + along(4, away) + along(5, up),
+                        tug.at.z + along(7, away) + along(8, up)};
                 o.speed = o.want_speed = 0;
                 o.drift = {};
             } else {
@@ -158,13 +162,18 @@ struct staged_fight {
 /// What of `view` is lit that is not lit in `rest` (the same view with nothing in it but stars).
 lit_pixels over(const std::vector<std::uint8_t>& view, const std::vector<std::uint8_t>& rest) {
     lit_pixels out;
-    std::int64_t sum = 0;
+    std::int64_t sum = 0, down = 0;
     const int wide = view_right - view_left;
     for (std::size_t k = 0; k < view.size() && k < rest.size(); ++k)
-        if (view[k] && !rest[k])
-            ++out.count, sum += static_cast<int>(k % static_cast<std::size_t>(wide));
-    if (out.count > 0)
+        if (view[k] && !rest[k]) {
+            ++out.count;
+            sum += static_cast<int>(k % static_cast<std::size_t>(wide));
+            down += static_cast<int>(k / static_cast<std::size_t>(wide));
+        }
+    if (out.count > 0) {
         out.mean_x = static_cast<int>(sum / out.count);
+        out.mean_y = static_cast<int>(down / out.count);
+    }
     return out;
 }
 
@@ -211,6 +220,49 @@ void film(const char* name, int species, int away, int drift, int frames, int ra
 }
 
 } // namespace
+
+TEST(long_ebb_burst,
+     a_ships_flash_and_burst_are_where_the_ship_is_drawn_above_and_below_the_sight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const int up : {1300, -1300}) {
+        SCOPED_TRACE(up);
+        const std::string name = up > 0 ? "place_above" : "place_below";
+        staged_fight fight("starspeed_long_ebb_burst_" + name);
+        ASSERT_TRUE(fight.begin(4, 1, 6000, up));
+        fight.frame();
+        const auto ship_view = fight.view();
+        fight.keep((name + "_ship").c_str(), 0);
+        // A blow the world tells of, on the ship's middle.
+        games::combat::strike blow;
+        blow.victim = fight.victim;
+        blow.damage = 40;
+        wide_world_of(*fight.screen).strikes.push_back(blow);
+        fight.frame();
+        const auto struck_view = fight.view();
+        fight.keep((name + "_hit").c_str(), 0);
+        for (int f = 0; f < 30; ++f)
+            fight.frame();
+        fight.destroy();
+        fight.frame();
+        const auto burst_view = fight.view();
+        fight.keep((name + "_burst").c_str(), 0);
+        for (int f = 0; f < 40; ++f)
+            fight.frame();
+        const auto rest = fight.view();
+        const auto ship = over(ship_view, rest);
+        const auto flash = over(struck_view, ship_view);
+        const auto burst = over(burst_view, rest);
+        ASSERT_GT(ship.count, 40);
+        ASSERT_GT(flash.count, 20);
+        ASSERT_GT(burst.count, 400);
+        // (The ship is well off the middle row, so a place squashed toward it would be far off.)
+        ASSERT_GT(std::abs(ship.mean_y - (view_bottom - view_top) / 2), 120);
+        EXPECT_NEAR(flash.mean_x, ship.mean_x, 16);
+        EXPECT_NEAR(flash.mean_y, ship.mean_y, 16);
+        EXPECT_NEAR(burst.mean_x, ship.mean_x, 16);
+        EXPECT_NEAR(burst.mean_y, ship.mean_y, 16);
+    }
+}
 
 TEST(long_ebb_burst, a_hammer_breaks_up_with_small_flashes_a_flash_a_shell_and_pieces_and_is_gone) {
     SKIP_WITHOUT_LARGE_FILES();

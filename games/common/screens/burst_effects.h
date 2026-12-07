@@ -62,9 +62,10 @@ public:
     const std::vector<item>& items() const { return items_; }
 
     /// Draws the bursts as seen from `eye_at` (fine units) through `camera` in `window`, over
-    /// what is already drawn.
+    /// what is already drawn. `square_pixels` as for `flight::project_point`.
     void draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
-              const flight::matrix& camera, const space3d::view_window& window) const;
+              const flight::matrix& camera, const space3d::view_window& window,
+              bool square_pixels = false) const;
 
 private:
     std::shared_ptr<const combat::fight_effects> effects_;

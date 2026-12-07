@@ -123,8 +123,8 @@ std::int64_t root_of(std::int64_t n) {
 }
 } // namespace
 
-void sky::project(const matrix& camera, int focal, std::vector<mark>& out,
-                  const streak* going) const {
+void sky::project(const matrix& camera, int focal, std::vector<mark>& out, const streak* going,
+                  bool square_pixels) const {
     // The way the ship goes in the camera's own axes (right, up, ahead), brought down to a size
     // whose squares fit.
     camera_point way;
@@ -147,7 +147,7 @@ void sky::project(const matrix& camera, int focal, std::vector<mark>& out,
     for (const auto& s : stars_) {
         if (depth_of(camera, s.x, s.y, s.z) < least)
             continue;
-        const auto p = project_point(camera, s.x, s.y, s.z, 0, 0, focal);
+        const auto p = project_point(camera, s.x, s.y, s.z, 0, 0, focal, square_pixels);
         if (!p.in_front)
             continue;
         mark m{p.x, p.y, s.level, s.plus};
@@ -157,11 +157,13 @@ void sky::project(const matrix& camera, int focal, std::vector<mark>& out,
             if (length > 0) {
                 // Toward the point the ship goes for (where the picture plane takes it: the middle
                 // of the plane, half the focal length across for each unit of tangent, and three
-                // eighths down), by the share of the cosine of how far the way is off the line
-                // of sight, so that the vanishing point may be anywhere, behind or beside the view.
+                // eighths down, or half where the pixels are square), by the share of the cosine of
+                // how far the way is off the line of sight, so that the vanishing point may be
+                // anywhere, behind or beside the view.
                 const std::int64_t share = going->share;
                 const std::int64_t across = std::int64_t{focal} * way.right / 2 - p.x * way.ahead;
-                const std::int64_t down = -std::int64_t{focal} * way.up * 3 / 8 - p.y * way.ahead;
+                const std::int64_t down =
+                    -std::int64_t{focal} * way.up * (square_pixels ? 4 : 3) / 8 - p.y * way.ahead;
                 m.tx = p.x + static_cast<int>(across * share / (length * 10000));
                 m.ty = p.y + static_cast<int>(down * share / (length * 10000));
             }
@@ -208,7 +210,8 @@ void dust::advance(int dx, int dy, int dz) {
     }
 }
 
-void dust::project(const matrix& camera, int focal, std::vector<speck>& out) const {
+void dust::project(const matrix& camera, int focal, std::vector<speck>& out,
+                   bool square_pixels) const {
     const int levels = std::max(1, options_.levels);
     const int near_squared = options_.near * options_.near;
     // A speck in front, within about 63 degrees of the line of sight (so that its picture
@@ -223,7 +226,7 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out) con
             std::int64_t{p.x} * p.x + std::int64_t{p.y} * p.y + std::int64_t{p.z} * p.z;
         if (r2 < near_squared || !ahead(p.x, p.y, p.z))
             continue;
-        const auto here = project_point(camera, p.x, p.y, p.z, 0, 0, focal);
+        const auto here = project_point(camera, p.x, p.y, p.z, 0, 0, focal, square_pixels);
         if (!here.in_front)
             continue;
         speck s;
@@ -236,9 +239,9 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out) con
         if (options_.trail > 0 && !p.wrapped) {
             const int bx = p.x + move_[0], by = p.y + move_[1], bz = p.z + move_[2];
             if (ahead(bx, by, bz)) {
-                const auto was = project_point(camera, static_cast<std::int16_t>(bx),
-                                               static_cast<std::int16_t>(by),
-                                               static_cast<std::int16_t>(bz), 0, 0, focal);
+                const auto was = project_point(
+                    camera, static_cast<std::int16_t>(bx), static_cast<std::int16_t>(by),
+                    static_cast<std::int16_t>(bz), 0, 0, focal, square_pixels);
                 if (was.in_front) {
                     int ox = (was.x - here.x) * options_.trail / 100,
                         oy = (was.y - here.y) * options_.trail / 100;

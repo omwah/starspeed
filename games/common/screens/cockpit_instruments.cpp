@@ -149,28 +149,29 @@ void draw_target_mark(render::renderer& r, const render::view& window, const tar
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
                   const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch,
                   std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,
-                  int cy, int focal) {
+                  int cy, int focal, bool square_pixels) {
     const auto camera = flight::matrix_from_angles(math, heading, static_cast<std::uint16_t>(0 - pitch),
                                                    static_cast<std::uint16_t>(0 - roll));
-    const auto at = flight::project_point(camera, dx, dy, dz, cx, cy, focal);
+    const auto at = flight::project_point(camera, dx, dy, dz, cx, cy, focal, square_pixels);
     r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 
 void draw_bracket_wide(render::renderer& r, const render::view& window,
                        const content::image& bracket, const flight::flight_math& math,
                        std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll,
-                       std::int32_t dx, std::int32_t dy, std::int32_t dz, int cx, int cy,
-                       int focal) {
+                       std::int32_t dx, std::int32_t dy, std::int32_t dz, int cx, int cy, int focal,
+                       bool square_pixels) {
     const auto camera = flight::matrix_from_angles(
         math, heading, static_cast<std::uint16_t>(0 - pitch), static_cast<std::uint16_t>(0 - roll));
-    const auto at = flight::project_point_wide(camera, dx, dy, dz, cx, cy, focal);
+    const auto at = flight::project_point_wide(camera, dx, dy, dz, cx, cy, focal, square_pixels);
     r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 
 void draw_bracket_wide(render::renderer& r, const render::view& window,
                        const content::image& bracket, const flight::matrix& camera, std::int32_t dx,
-                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal) {
-    const auto at = flight::project_point_wide(camera, dx, dy, dz, cx, cy, focal);
+                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal,
+                       bool square_pixels) {
+    const auto at = flight::project_point_wide(camera, dx, dy, dz, cx, cy, focal, square_pixels);
     if (at.in_front)
         r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }

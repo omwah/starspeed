@@ -12,10 +12,12 @@ std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
 using i16 = std::int16_t;
 
 /// Where a thing at `at` (raised by `up`) shows to the one looking from `me`.
-std::array<i16, 2> shows_at(const flight::matrix& camera, const combat::object& me, const combat::object& at,
-                            int up, int max_x, int max_y) {
-    const auto p = flight::project_point(camera, w16(at.x - me.x), w16(at.y - me.y), w16(w16(at.z - me.z) + up),
-                                         max_x >> 1, max_y >> 1);
+std::array<i16, 2> shows_at(const flight::matrix& camera, const combat::object& me,
+                            const combat::object& at, int up, int max_x, int max_y,
+                            bool square_pixels) {
+    const auto p = flight::project_point(camera, w16(at.x - me.x), w16(at.y - me.y),
+                                         w16(w16(at.z - me.z) + up), max_x >> 1, max_y >> 1, 256,
+                                         square_pixels);
     return {p.x, p.y};
 }
 
@@ -253,14 +255,15 @@ formats::model_object box_shape(const formats::model_object& box, const combat::
     return shaped;
 }
 
-std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::matrix& camera, int eye,
-                                    int max_x, int max_y) {
+std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::matrix& camera,
+                                    int eye, int max_x, int max_y, bool square_pixels) {
     const auto me = world.eye_of(eye);
     std::vector<beam_shape> out;
     for (const auto& [from, to] : world.beams) {
         beam_shape s;
         s.colour = 0x0D;
-        s.at[0] = shows_at(camera, me, world.objects[static_cast<std::size_t>(from)], 0, max_x, max_y);
+        s.at[0] = shows_at(camera, me, world.objects[static_cast<std::size_t>(from)], 0, max_x,
+                           max_y, square_pixels);
         if (to == world.viewpoint) {
             // On what is flown: it spreads to the foot of the view.
             const i16 middle = w16(max_x >> 1);
@@ -268,8 +271,8 @@ std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::ma
             s.at[2] = {w16(middle + 10), w16(max_y)};
         } else {
             const auto& target = world.objects[static_cast<std::size_t>(to)];
-            s.at[1] = shows_at(camera, me, target, 0, max_x, max_y);
-            s.at[2] = shows_at(camera, me, target, 0x28, max_x, max_y);
+            s.at[1] = shows_at(camera, me, target, 0, max_x, max_y, square_pixels);
+            s.at[2] = shows_at(camera, me, target, 0x28, max_x, max_y, square_pixels);
         }
         out.push_back(s);
     }
@@ -277,11 +280,12 @@ std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::ma
 }
 
 beam_shape ray_shape(const combat::world& world, const flight::matrix& camera, int eye, int from,
-                     int max_x, int max_y, const std::function<int(int)>& chance) {
+                     int max_x, int max_y, const std::function<int(int)>& chance,
+                     bool square_pixels) {
     beam_shape s;
     s.colour = 0x10;
     s.at[0] = shows_at(camera, world.eye_of(eye), world.objects[static_cast<std::size_t>(from)], 0,
-                       max_x, max_y);
+                       max_x, max_y, square_pixels);
     const int edge = chance(4);
     if (edge == 1 || edge == 3) {
         const i16 y = edge == 1 ? w16(max_y) : i16{0};

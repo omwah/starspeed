@@ -19,7 +19,7 @@ std::int32_t divide(std::int32_t dividend, std::int16_t divisor) {
 } // namespace
 
 screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t dy, std::int16_t dz,
-                           int centre_x, int centre_y, int focal) {
+                           int centre_x, int centre_y, int focal, bool square_pixels) {
     // Each column of the matrix takes the point as (dx, dz, dy); the products are doubled (the
     // Q15 multiply) and summed in 32 bits.
     const std::int16_t v[3] = {dx, dz, dy};
@@ -54,12 +54,13 @@ screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t d
     };
     out.x = place(divide(x >> 8, d), centre_x);
     const std::int32_t y24 = y >> 8;
-    out.y = place(divide((y24 >> 2) - y24, d), centre_y);
+    out.y = place(divide(square_pixels ? -y24 : (y24 >> 2) - y24, d), centre_y);
     return out;
 }
 
 screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int32_t dy,
-                                std::int32_t dz, int centre_x, int centre_y, int focal) {
+                                std::int32_t dz, int centre_x, int centre_y, int focal,
+                                bool square_pixels) {
     // The same sums as `project_point`'s (the camera's columns take the point as (dx, dz, dy)),
     // but each product is kept whole: Q15 camera times offset, doubled, as a 64-bit number.
     const std::int64_t v[3] = {dx, dz, dy};
@@ -79,7 +80,7 @@ screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int3
     };
     const std::int64_t x = (p[0] >> 8) * focal / 256;
     const std::int64_t y24 = p[1] >> 8;
-    const std::int64_t y = ((y24 >> 2) - y24) * focal / 256;
+    const std::int64_t y = (square_pixels ? -y24 : (y24 >> 2) - y24) * focal / 256;
     screen_point out;
     out.in_front = true;
     out.x = fit(x / d + centre_x);

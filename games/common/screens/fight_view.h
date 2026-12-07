@@ -56,14 +56,15 @@ struct beam_shape {
 };
 
 /// The beams of the frame as seen from `eye` looking through `camera`, over a view whose last
-/// column and row are `max_x` and `max_y`.
-std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::matrix& camera, int eye,
-                                    int max_x, int max_y);
+/// column and row are `max_x` and `max_y`. `square_pixels` as for `flight::project_point`.
+std::vector<beam_shape> beam_shapes(const combat::world& world, const flight::matrix& camera,
+                                    int eye, int max_x, int max_y, bool square_pixels = false);
 
 /// The ray `from` an enemy part on what is being flown: it runs from the part to a place by
 /// chance on one of the view's edges (`chance(n)` gives 0 to n - 1).
 beam_shape ray_shape(const combat::world& world, const flight::matrix& camera, int eye, int from,
-                     int max_x, int max_y, const std::function<int(int)>& chance);
+                     int max_x, int max_y, const std::function<int(int)>& chance,
+                     bool square_pixels = false);
 
 /// Fills a three-cornered shape into a picture of bytes, `stride` wide, at the window whose top
 /// left byte is `origin` and whose last column and row are `max_x` and `max_y`, to the original's

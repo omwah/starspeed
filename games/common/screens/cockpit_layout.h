@@ -230,7 +230,9 @@ struct cockpit_layout {
     /// pixels, in the cockpit's view, the craft's and the target's display. The original games'
     /// pixels are taller than wide and the models are drawn a quarter lower to make up for it, so
     /// that a ball is a little flat on a picture whose pixels are square; with this set a ball is
-    /// round there. A layout of square pixels (`space.shape`) that draws its own meshes sets it.
+    /// round there. What is placed over or behind the models (hit flashes, bursts, beams, the
+    /// bracket and the mark, the stars, the dust and the far-off bodies) is projected the same
+    /// way. A layout of square pixels (`space.shape`) that draws its own meshes sets it.
     bool square_models = false;
     /// The mark on the chosen target, in a wide fight (off in the original games, which put the
     /// bracket of `cockpit_content::bracket_picture` on it): four corners round the ship at any

@@ -136,7 +136,8 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// drawn: only those two dials differ; and again when the four window lamps were made round,
 /// of dark amber glass: only those four lamps differ; the chart's hash was taken again when the
 /// navigator's dial under its fuel was given a clean face and the needle of the day: only that
-/// dial differs).
+/// dial differs; the cockpit's was taken again when the stars and the dust were put where the
+/// ships' square pixels have them: only they differ).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -147,7 +148,7 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.walk->picture_hash(), 15434498287864926065ULL) << "the cockpit";
+    EXPECT_EQ(game.walk->picture_hash(), 5882048111659079009ULL) << "the cockpit";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");

@@ -52,9 +52,10 @@ public:
     /// The stars that are in front of `camera` (the rotation the ships are drawn through), as they
     /// are seen through a picture plane `focal` away, relative to the view's middle. They are
     /// appended to `out`.
-    /// With `going`, each mark also has its line's start (`mark::tail`).
+    /// With `going`, each mark also has its line's start (`mark::tail`). `square_pixels` as for
+    /// `project_point`.
     void project(const matrix& camera, int focal, std::vector<mark>& out,
-                 const streak* going = nullptr) const;
+                 const streak* going = nullptr, bool square_pixels = false) const;
 
     /// Where a star is, a direction as three numbers of magnitude about `magnitude` (the game's
     /// axes: z up), and how bright it is.
@@ -96,8 +97,10 @@ public:
     /// The eye has moved by (dx, dy, dz): the specks move the other way, and one that leaves the
     /// cube comes in at the other side.
     void advance(int dx, int dy, int dz);
-    /// The specks in front of `camera` that are not too near, appended to `out`.
-    void project(const matrix& camera, int focal, std::vector<speck>& out) const;
+    /// The specks in front of `camera` that are not too near, appended to `out`. `square_pixels`
+    /// as for `project_point`.
+    void project(const matrix& camera, int focal, std::vector<speck>& out,
+                 bool square_pixels = false) const;
 
     struct point {
         std::int16_t x = 0, y = 0, z = 0;

@@ -264,3 +264,61 @@ TEST(dust, a_speck_that_leaves_the_cube_comes_in_at_the_other_side_and_none_is_n
     for (const auto& s : out)
         EXPECT_LT(std::abs(s.x), 5000);
 }
+
+// In a view whose models are drawn for square pixels the stars, their streaks and the dust are
+// where a thing in their direction is drawn, not a quarter nearer the middle row.
+TEST(sky, in_square_pixels_a_star_and_a_speck_are_where_a_thing_in_their_direction_is_drawn) {
+    constexpr int focal = 832;
+    // (A point as far up as another is across is as far off the middle.)
+    const auto level = camera_at(0, 0, 0);
+    const auto across = flight::project_point_wide(level, 1000, 4000, 0, 0, 0, focal, true);
+    const auto up = flight::project_point_wide(level, 0, 4000, 1000, 0, 0, focal, true);
+    EXPECT_NEAR(-up.y, across.x, 1);
+    EXPECT_NEAR(-flight::project_point(level, 0, 4000, 1000, 0, 0, focal, true).y, across.x, 2);
+    EXPECT_NEAR(-flight::project_point_wide(level, 0, 4000, 1000, 0, 0, focal).y, across.x * 3 / 4,
+                2)
+        << "the original games' pixels, as before";
+
+    const auto camera = camera_at(0x1000, 0x0300, 0x0200);
+    const auto drawn_at = [&](const auto& things, int x, int y) {
+        return std::ranges::any_of(things, [&](const auto& s) {
+            const auto p = flight::project_point_wide(camera, s.x, s.y, s.z, 0, 0, focal, true);
+            // (The narrow projection rounds at each step: some units at this focal length.)
+            return p.in_front && std::abs(p.x - x) <= 5 && std::abs(p.y - y) <= 5;
+        });
+    };
+    const auto sky = dense_sky();
+    std::vector<flight::sky::mark> marks;
+    sky.project(camera, focal, marks, nullptr, true);
+    int seen = 0;
+    for (const auto& m : marks) {
+        if (std::abs(m.x) > 416 || std::abs(m.y) > 165)
+            continue;
+        ++seen;
+        EXPECT_TRUE(drawn_at(sky.stars(), m.x, m.y)) << m.x << ", " << m.y;
+    }
+    EXPECT_GT(seen, 50);
+
+    flight::dust dust;
+    dust.scatter({.count = 200, .seed = 3, .box = 512, .near = 32, .trail = 0, .levels = 5});
+    std::vector<flight::dust::speck> specks;
+    dust.project(camera, focal, specks, true);
+    ASSERT_GT(specks.size(), 5u);
+    for (const auto& k : specks)
+        EXPECT_TRUE(drawn_at(dust.specks(), k.x, k.y)) << k.x << ", " << k.y;
+
+    // With the whole of the way drawn, every line starts where the way ahead is drawn.
+    const flight::sky::streak way{300, 4000, 900, 10000};
+    const auto ahead = flight::project_point_wide(level, way.x, way.y, way.z, 0, 0, focal, true);
+    marks.clear();
+    sky.project(level, focal, marks, &way, true);
+    int near = 0;
+    for (const auto& m : marks) {
+        if (std::abs(m.x - ahead.x) > 120 || std::abs(m.y - ahead.y) > 120)
+            continue;
+        ++near;
+        EXPECT_NEAR(m.tx, ahead.x, 12);
+        EXPECT_NEAR(m.ty, ahead.y, 12);
+    }
+    EXPECT_GT(near, 0);
+}

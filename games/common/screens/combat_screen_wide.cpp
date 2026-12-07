@@ -168,7 +168,7 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
             going = flight::sky::streak{way.x, way.y, way.z,
                                         std::max(0, streak_percent()) * l.sky.stretch};
         }
-        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr);
+        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr, l.square_models);
         // (The streaks run away from the point the body really goes toward, whatever pushes it: its
         // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
         int from_x = 0, from_y = 0;
@@ -179,8 +179,8 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
                 return static_cast<std::int32_t>(
                     std::clamp<std::int64_t>(n * 256ll, -1 << 30, 1 << 30));
             };
-            const auto heads =
-                flight::project_point_wide(camera, far(v.x), far(v.y), far(v.z), 0, 0, focal);
+            const auto heads = flight::project_point_wide(camera, far(v.x), far(v.y), far(v.z), 0,
+                                                          0, focal, l.square_models);
             if (heads.in_front)
                 from_x = std::clamp<int>(heads.x, -w, w), from_y = std::clamp<int>(heads.y, -h, h);
         }
@@ -190,7 +190,7 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
-        dust.project(camera, focal, dust_specks_);
+        dust.project(camera, focal, dust_specks_, l.square_models);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }
@@ -207,13 +207,14 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     const auto camera = fight.view_projection(from.eye);
     const int max_x = from.window.right - from.window.left,
               max_y = from.window.bottom - from.window.top;
-    view.beams = beams_wide(fight, camera, from.eye, max_x, max_y);
+    const bool square = assets_.layout.square_models;
+    view.beams = beams_wide(fight, camera, from.eye, max_x, max_y, square);
     if (fight.ray_struck())
         view.glare = true;
     else if (const auto ray = fight.ray(); ray && rays)
-        view.ray = ray_shape_wide(fight, camera, from.eye, *ray, max_x, max_y, [this](int n) {
-            return int{rng_.below(static_cast<std::int16_t>(n))};
-        });
+        view.ray = ray_shape_wide(
+            fight, camera, from.eye, *ray, max_x, max_y,
+            [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; }, square);
     return view;
 }
 
@@ -455,13 +456,13 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
     if (fight.view_window()) {
         const auto d = fight.view_from_eye(0, target_);
         draw_bracket_wide(r, window, *assets_.bracket, fight.view_projection(0), d[0], d[1], d[2],
-                          cx, cy, view_focal());
+                          cx, cy, view_focal(), assets_.layout.square_models);
         return;
     }
     const auto me = fight.look(0);
     const auto d = fight.from_eye(0, target_);
     draw_bracket_wide(r, window, *assets_.bracket, *assets_.math, me.heading, me.pitch, me.roll,
-                      d[0], d[1], d[2], cx, cy, view_focal());
+                      d[0], d[1], d[2], cx, cy, view_focal(), assets_.layout.square_models);
 }
 
 /// The chosen target as the display shows it, from the wide fight itself or (not settled yet) from

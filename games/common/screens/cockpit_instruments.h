@@ -55,25 +55,26 @@ target_mark_place place_target_mark(const flight::camera_point& seen, int radius
 void draw_target_mark(render::renderer& r, const render::view& window, const target_mark_place& at,
                       std::uint8_t colour, int arrow);
 
-/// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view with its
-/// centre at (cx, cy).
+/// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view
+/// with its centre at (cx, cy). `square_pixels` as for `flight::project_point`.
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
                   const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch,
                   std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,
-                  int cy, int focal = 256);
+                  int cy, int focal = 256, bool square_pixels = false);
 
 /// `draw_bracket` for a target of any distance (offsets of 32 bits, no cap).
 void draw_bracket_wide(render::renderer& r, const render::view& window,
                        const content::image& bracket, const flight::flight_math& math,
                        std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll,
                        std::int32_t dx, std::int32_t dy, std::int32_t dz, int cx, int cy,
-                       int focal = 256);
+                       int focal = 256, bool square_pixels = false);
 
 /// `draw_bracket_wide` through a camera that is given (a view out of a window): a target behind
 /// the camera has no bracket.
 void draw_bracket_wide(render::renderer& r, const render::view& window,
                        const content::image& bracket, const flight::matrix& camera, std::int32_t dx,
-                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal = 256);
+                       std::int32_t dy, std::int32_t dz, int cx, int cy, int focal = 256,
+                       bool square_pixels = false);
 
 /// The part of one of the five bars that goes dark.
 struct dark_bar {

@@ -66,9 +66,10 @@ public:
     int flash_left() const { return flash_left_; }
 
     /// Draws the flashes and sparks as seen from `eye_at` (fine units) through `camera` in
-    /// `window`, over what is already drawn.
+    /// `window`, over what is already drawn. `square_pixels` as for `flight::project_point`.
     void draw_flash(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
-                    const flight::matrix& camera, const space3d::view_window& window) const;
+                    const flight::matrix& camera, const space3d::view_window& window,
+                    bool square_pixels = false) const;
     /// Draws the window's flash and marks over `window`.
     void draw_window(render::renderer& r, const space3d::view_window& window) const;
 

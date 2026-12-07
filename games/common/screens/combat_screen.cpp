@@ -1303,14 +1303,14 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
     const auto& l = assets_.layout;
     if (sky_on()) {
         sky_marks_.clear();
-        sky_.project(camera, focal, sky_marks_);
+        sky_.project(camera, focal, sky_marks_, nullptr, l.square_models);
         // (The share of the push that is drawn, of the stretch the layout gives a star.)
         compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
                               top, w, h, std::max(0, streak_percent()) * l.sky.stretch);
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
-        dust.project(camera, focal, dust_specks_);
+        dust.project(camera, focal, dust_specks_, l.square_models);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }
@@ -1386,8 +1386,9 @@ void combat_screen::draw_scenery(const flight::attitude& look, int left, int top
         const auto part = [&](int n) {
             return static_cast<std::int32_t>(std::int64_t{n} * 30000 / most);
         };
-        const auto p = flight::project_point_wide(
-            projection, part(direction[0]), part(direction[1]), part(direction[2]), 0, 0, focal);
+        const auto p = flight::project_point_wide(projection, part(direction[0]),
+                                                  part(direction[1]), part(direction[2]), 0, 0,
+                                                  focal, assets_.layout.square_models);
         if (!p.in_front)
             return false;
         at = {p.x + (w.w - 1) / 2, p.y + (w.h - 1) / 2};
@@ -2287,7 +2288,8 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
     const auto me = dos_world().eye_of(0);
     const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
     draw_bracket(r, window, *assets_.bracket, *dos_world().env().math, me.heading, me.pitch,
-                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, view_focal());
+                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, view_focal(),
+                 assets_.layout.square_models);
 }
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
@@ -2335,12 +2337,14 @@ combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const
         flight::matrix_from_angles(*assets_.math, from.look->heading, neg(from.look->pitch), neg(from.look->roll));
     // (The last column and row of the view the shapes go over.)
     const int max_x = from.window.right - from.window.left, max_y = from.window.bottom - from.window.top;
-    view.beams = beam_shapes(world, camera, from.eye, max_x, max_y);
+    const bool square = assets_.layout.square_models;
+    view.beams = beam_shapes(world, camera, from.eye, max_x, max_y, square);
     if (world.ray == combat::world::ray_struck)
         view.glare = true;
     else if (world.ray && rays)
-        view.ray = ray_shape(world, camera, from.eye, *world.ray, max_x, max_y,
-                             [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; });
+        view.ray = ray_shape(
+            world, camera, from.eye, *world.ray, max_x, max_y,
+            [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; }, square);
     return view;
 }
 
@@ -2961,10 +2965,11 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
     const auto at = wide.world_ref().view_eye_at(eye);
     // (A destroyed body's burst is how the fight shows its end, not a blow's mark: the player's
     // switch does not take it away.)
-    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window);
+    const bool square = assets_.layout.square_models;
+    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
     if (!hit_effects_shown())
         return;
-    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window);
+    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
     // The window's own marks are on the ship's window only.
     if (eye == 0)
         blow_view_.draw_window(r, window);

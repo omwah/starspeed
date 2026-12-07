@@ -208,8 +208,10 @@ it. `focal` stays what the game's own view is, the setting's default.
 are concerned. The original games' pixels are taller than wide, and the renderer draws every model with its up axis
 three quarters as long to make up for it, so that on a picture of square pixels a ball is an oval three quarters as
 high as it is wide. With `square_models` the ships' meshes, the original models and the shield boxes are drawn
-as they are: a ball is round. It covers the cockpit's view, the craft's views and the target's display (the far-off
-bodies are drawn round already). Nothing of the fight depends on it.
+as they are: a ball is round. It covers the cockpit's view, the craft's views and the target's display. What is
+placed in those views by the same camera goes by the same heights, so that it stays on its ship: hit flashes, the
+bursts of destroyed ships, beams and rays, the target's bracket or mark, the star field and its streaks, the dust and
+the places of the far-off bodies. Nothing of the fight depends on it.
 
 ## A mark on the target
 

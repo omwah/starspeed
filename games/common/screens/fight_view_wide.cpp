@@ -16,10 +16,10 @@ i16 w16(int v) {
 
 /// Where the body `at` (raised by `up` units) shows to the one looking from `eye`.
 std::array<i16, 2> shows_at(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
-                            int at, int up, int max_x, int max_y) {
+                            int at, int up, int max_x, int max_y, bool square_pixels) {
     const auto d = fight.view_from_eye(eye, at);
-    const auto p =
-        flight::project_point_wide(camera, d[0], d[1], d[2] + up, max_x >> 1, max_y >> 1);
+    const auto p = flight::project_point_wide(camera, d[0], d[1], d[2] + up, max_x >> 1, max_y >> 1,
+                                              256, square_pixels);
     return {p.x, p.y};
 }
 
@@ -152,21 +152,21 @@ void shrink_explosion_wide(seen_wide& item) {
 }
 
 std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight::matrix& camera,
-                                   int eye, int max_x, int max_y) {
+                                   int eye, int max_x, int max_y, bool square_pixels) {
     const auto& world = fight.world_ref();
     std::vector<beam_shape> out;
     for (const auto& [from, to] : world.beams) {
         beam_shape s;
         s.colour = 0x0D;
-        s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y);
+        s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y, square_pixels);
         if (to == world.viewpoint) {
             // On what is flown: it spreads to the foot of the view.
             const i16 middle = w16(max_x >> 1);
             s.at[1] = {w16(middle - 10), w16(max_y)};
             s.at[2] = {w16(middle + 10), w16(max_y)};
         } else {
-            s.at[1] = shows_at(fight, camera, eye, to, 0, max_x, max_y);
-            s.at[2] = shows_at(fight, camera, eye, to, 0x28, max_x, max_y);
+            s.at[1] = shows_at(fight, camera, eye, to, 0, max_x, max_y, square_pixels);
+            s.at[2] = shows_at(fight, camera, eye, to, 0x28, max_x, max_y, square_pixels);
         }
         out.push_back(s);
     }
@@ -174,10 +174,11 @@ std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight
 }
 
 beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
-                          int from, int max_x, int max_y, const std::function<int(int)>& chance) {
+                          int from, int max_x, int max_y, const std::function<int(int)>& chance,
+                          bool square_pixels) {
     beam_shape s;
     s.colour = 0x10;
-    s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y);
+    s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y, square_pixels);
     const int edge = chance(4);
     if (edge == 1 || edge == 3) {
         const i16 y = edge == 1 ? w16(max_y) : i16{0};

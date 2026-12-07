@@ -117,8 +117,8 @@ int hit_effects::mark_window(const combat::strike& blow) {
 }
 
 void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
-                             const flight::matrix& camera,
-                             const space3d::view_window& window) const {
+                             const flight::matrix& camera, const space3d::view_window& window,
+                             bool square_pixels) const {
     if (!has_effects())
         return;
     brush draw(r, window);
@@ -131,7 +131,7 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             d[k] = static_cast<std::int32_t>((static_cast<std::int64_t>(it.where[k]) - eye_at[k]) >>
                                              8);
         const auto p = flight::project_point_wide(camera, d[0], d[1], d[2], window.centre_x,
-                                                  window.centre_y, window.focal);
+                                                  window.centre_y, window.focal, square_pixels);
         if (!p.in_front)
             continue;
         const std::int64_t ahead =

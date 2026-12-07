@@ -1703,7 +1703,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_burst_test.cpp"
 generator = "hand-written"
-sha256 = "1d8ceb61760178eada81c7fbb0e2dfdb0b3f3b8b54382606c65b8d4556a038e4"
+sha256 = "2332b732feebda57ec2e375f94f6fe786ab406c9deb34a0dbf6514c4712d074f"
 licence = "MIT"
 
 [[file]]
@@ -1793,7 +1793,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "dcc8bd2ce0a97ec9ee1c4212cdc6ffede4722121de81d76b99315c39658648e5"
+sha256 = "29e1b74d9e2af17745e377fcb991e3d58ecc6f2278369b24f6230c8bd9070da7"
 licence = "MIT"
 
 [[file]]
@@ -1871,7 +1871,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "06b91c2c33cd83af1c45224585bc733c9021a3364e60554f8b12dedae9024495"
+sha256 = "2eb120157c6fcdf0821a77fffb7e6640253f714ebf2af0a6001e31859a4c2714"
 licence = "MIT"
 
 [[file]]

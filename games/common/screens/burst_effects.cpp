@@ -142,7 +142,8 @@ void burst_effects::step(const std::vector<blast>& blasts) {
 }
 
 void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
-                         const flight::matrix& camera, const space3d::view_window& window) const {
+                         const flight::matrix& camera, const space3d::view_window& window,
+                         bool square_pixels) const {
     if (!effects_ || !effects_->given || items_.empty())
         return;
     brush draw(r, window);
@@ -159,7 +160,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
             d[k] = static_cast<std::int32_t>(
                 std::clamp<std::int64_t>(from_eye[k] >> 8, -(1 << 30), 1 << 30));
         const auto p = flight::project_point_wide(camera, d[0], d[1], d[2], window.centre_x,
-                                                  window.centre_y, window.focal);
+                                                  window.centre_y, window.focal, square_pixels);
         seen s;
         s.x = p.x, s.y = p.y;
         s.ahead =
