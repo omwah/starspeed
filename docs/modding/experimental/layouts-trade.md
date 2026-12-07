@@ -49,6 +49,12 @@ buttons' areas (as many as the page has buttons: six, or five), then each row of
 must be exactly 6 + 2 x `resources.rows` of them (5 + 2 x `resources.rows` without the values view). A click on the resources page is taken by these areas, and the mark is drawn round a row's area. (`hit`, a
 `[width, height]` from a row's place, must be given as well, but the rows are hit by their areas in `hits`.)
 
+## What the player's list holds
+
+The player's lists are of what the ship's hold counts: the loose parts (the spares of the engine room) and the goods
+carried. A part fitted in one of the ship's sockets is not in that count, so it is never listed or offered; taken off in
+the engine room, it is loose and listed. The tank's contents are never offered.
+
 ## Blinking
 
 The mark on the resting row blinks between `mark` and `mark_alternate`. The marked button blinks with it: the

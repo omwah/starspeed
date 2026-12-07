@@ -19,7 +19,9 @@
 #include <cstddef>
 #include <gtest/gtest.h>
 #include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -377,4 +379,49 @@ TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_seed_
     EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 20, rng), 40 * 16);
     EXPECT_EQ(declared->spares[gnats], 0);
     EXPECT_EQ(declared->spares[cases], 6) << "a seed case is never taken by a hit";
+}
+
+TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a_fitted_part) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_trade_loose");
+    ASSERT_TRUE(game.begin());
+    const auto& items = *game.run.host->data().items;
+    // What the player's lists of a people's page hold, both tables.
+    const auto offerable = [&](int species) {
+        games::hooks::screen_args args;
+        args.numbers["species"] = species;
+        auto screen = game.run.game->make_named("trade", args);
+        auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+        std::set<std::string> out;
+        if (!page) {
+            ADD_FAILURE() << "no trade page for the species " << species;
+            return out;
+        }
+        for (const int i : games::screens::trade_page::left_items(page->session()))
+            out.insert(items.at(i).id);
+        for (const int i : games::screens::trade_page::resource_items(page->session(), false))
+            out.insert(items.at(i).id);
+        return out;
+    };
+    // A new tug has parts of all nine kinds in its sockets and none loose: no page lists one.
+    const std::vector<std::string> parts{"spin_coil",  "thrust_bell",  "lance_emitter",
+                                         "lance_lens", "fore_screen",  "aft_screen",
+                                         "cell_stack", "star_compass", "range_eye"};
+    for (const int species : {2, 3, 4})
+        for (const auto& id : offerable(species)) {
+            EXPECT_EQ(std::ranges::count(parts, id), 0) << id << " is fitted, species " << species;
+            EXPECT_GT(game.held(id.c_str()), 0) << id;
+        }
+    // Taken off the board it is loose, and listed with the one that is loose.
+    ASSERT_EQ(game.held("cell_stack"), 0);
+    game.take_off("cell_stack", 1);
+    for (const int species : {2, 3, 4})
+        EXPECT_EQ(offerable(species).count("cell_stack"), 1u) << species;
+    games::hooks::screen_args args;
+    args.numbers["species"] = 2;
+    auto screen = game.run.game->make_named("trade", args);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+    ASSERT_NE(page, nullptr);
+    EXPECT_EQ(page->session().available(game.item("cell_stack")), 1)
+        << "the other two stay fitted and are not counted";
 }
