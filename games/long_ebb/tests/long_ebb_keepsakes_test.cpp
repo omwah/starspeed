@@ -133,7 +133,7 @@ TEST(long_ebb_keepsakes, the_record_has_a_box_for_each_loan_with_words_that_fit)
         EXPECT_LT(box[3], 1056);
     }
     // The three words of the console are in the rules' list, after the Ebb's.
-    ASSERT_EQ(rule_words().size(), 13u);
+    ASSERT_EQ(rule_words().size(), 14u);
     for (std::size_t i = 0; i < loans.size(); ++i) {
         EXPECT_LE(rule_words()[10 + i].size(), 50u);
         EXPECT_NE(rule_words()[10 + i].find("on loan"), std::string::npos);
