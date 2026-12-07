@@ -1558,6 +1558,8 @@ public:
 
 private:
     void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
+    std::array<std::int32_t, 3> target_from_view_wide() const;
+    std::optional<present::seen_extent> target_extent_wide() const;
     void draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left, int top, int w,
                        int h, int focal);
     /// The chosen target as the display shows it; `settled` says the fight itself may change doing

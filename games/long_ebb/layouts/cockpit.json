@@ -632,7 +632,10 @@
  "sight_colour": 224,
  "target_mark": {
   "colour": 221,
-  "least": 18,
+  "least": 16,
+  "most": 26,
+  "stroke": 5,
+  "padding": 5,
   "arrow": 16
  },
  "glare_colour": 14,

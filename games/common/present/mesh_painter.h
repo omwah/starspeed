@@ -86,6 +86,10 @@ struct mesh_placement {
 mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,
                           int per_unit);
 
+/// What `model` placed so covers of the picture, in units. A triangle that reaches nearer than the
+/// original draws is cut at that depth, as it is when drawn. None where all of it is nearer.
+std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_placement& place);
+
 /// The software painter: flat-shaded triangles in their base colours, with a depth test, on the
 /// target's RGBA picture. A part that is not whole triangles of its own points is left out (by
 /// both painters). Objects that are original models go to the original's renderer, on the

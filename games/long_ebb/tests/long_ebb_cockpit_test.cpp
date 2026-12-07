@@ -5950,6 +5950,62 @@ TEST(long_ebb_cockpit, a_far_target_is_marked_and_one_out_of_the_view_has_an_arr
     EXPECT_NEAR(red[2], f.seen(f.ships[0])[1], 3);
 }
 
+namespace {
+
+/// The box round the pixels of the view that are `colour`, and how many there are: left, top,
+/// right and bottom in pixels of the picture.
+std::array<int, 5> box_of(const content::image& picture, const rgb& colour) {
+    using f = marked_fight;
+    std::array<int, 5> box{1 << 20, 1 << 20, -1, -1, 0};
+    for (int y = 2 * f::top; y < 2 * (f::top + f::height); ++y)
+        for (int x = 2 * f::left; x < 2 * (f::left + f::width); ++x)
+            if (at(picture, x, y) == colour) {
+                box[0] = std::min(box[0], x), box[1] = std::min(box[1], y);
+                box[2] = std::max(box[2], x), box[3] = std::max(box[3], y), ++box[4];
+            }
+    return box;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, a_near_targets_mark_is_small_and_on_the_middle_of_what_is_seen_of_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // A kite side on, whose hull reaches further aft of its own middle than fore of it.
+    marked_fight f("starspeed_long_ebb_cockpit_mark_near");
+    ASSERT_TRUE(f.begin({{300, 2500, 0}}));
+    ASSERT_TRUE(f.choose(f.ships[0]));
+    const places at_;
+    const int most = at_.layout.at("target_mark").value("most", 26);
+    const rgb red = at_.entry(221);
+    const auto stood = [&](int ahead) {
+        f.stand({{300, ahead, 0}});
+        turn_body(wide_world_of(*f.screen), f.ships[0], 0x4000, 0, 0);
+        f.game.walk->run_ticks(12);
+        return f.shot();
+    };
+    const auto with = stood(2500);
+    shoot_full(with, "target_near_side_on.png");
+    const auto mark = box_of(with, red);
+    ASSERT_GT(mark[4], 0);
+    // (Two pixels to a unit; the corners are two units thick.)
+    EXPECT_LE(mark[2] - mark[0] + 1, 2 * (2 * most + 3));
+    EXPECT_LE(mark[3] - mark[1] + 1, 2 * (2 * most + 3));
+    // What is drawn of the ship: where the view differs from the same with the ship behind.
+    const auto without = stood(-2500);
+    int x0 = 1 << 20, y0 = 1 << 20, x1 = -1, y1 = -1;
+    for (int y = 2 * marked_fight::top; y < 2 * (marked_fight::top + marked_fight::height); ++y)
+        for (int x = 2 * marked_fight::left; x < 2 * (marked_fight::left + marked_fight::width);
+             ++x) {
+            const rgb a = at(with, x, y), b = at(without, x, y);
+            if (a == b || a == red || b == red || a == at_.entry(224) || b == at_.entry(224))
+                continue;
+            x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+        }
+    ASSERT_GT(x1 - x0, 200) << "the ship is large in the view";
+    EXPECT_NEAR(mark[0] + mark[2], x0 + x1, 2 * 2 * 3);
+    EXPECT_NEAR(mark[1] + mark[3], y0 + y1, 2 * 2 * 3);
+}
+
 TEST(long_ebb_cockpit, a_gnat_flies_to_the_marked_ship_and_not_to_a_nearer_one) {
     SKIP_WITHOUT_LARGE_FILES();
     marked_fight f("starspeed_long_ebb_cockpit_gnat");

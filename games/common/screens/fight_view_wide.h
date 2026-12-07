@@ -49,6 +49,10 @@ constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
                                       tipped_ships tipped = {});
 
+/// How a ship's body is turned where it is drawn: as it is, or nose down for one of the `tipped`
+/// owner.
+combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped);
+
 /// An explosion seen from `eye` is drawn as if the whole scene were smaller: where it is then.
 void shrink_explosion_wide(seen_wide& item);
 

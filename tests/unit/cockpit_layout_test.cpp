@@ -2367,13 +2367,16 @@ TEST(cockpit_layout, the_target_mark_is_read_and_written_and_off_by_default) {
     EXPECT_FALSE(games::screens::read_cockpit_layout("{}", "c.json")->target_mark.shown);
     auto varied = games::screens::original_cockpit_layout();
     EXPECT_EQ(games::screens::write_cockpit_layout(varied).find("target_mark"), std::string::npos);
-    varied.target_mark = {true, 221, 20, 12};
+    varied.target_mark = {true, 221, 20, 12, 40, 7, 3};
     const auto back =
         games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
     ASSERT_TRUE(back);
     EXPECT_EQ(back->target_mark, varied.target_mark);
     for (const char* bad : {R"({"target_mark": {}})", R"({"target_mark": {"colour": 256}})",
                             R"({"target_mark": {"colour": 1, "least": 3}})",
+                            R"({"target_mark": {"colour": 1, "most": 201}})",
+                            R"({"target_mark": {"colour": 1, "stroke": 1}})",
+                            R"({"target_mark": {"colour": 1, "padding": -1}})",
                             R"({"target_mark": {"colour": 1, "size": 3}})"}) {
         const auto read = games::screens::read_cockpit_layout(bad, "c.json");
         ASSERT_FALSE(read) << bad;

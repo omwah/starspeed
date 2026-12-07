@@ -716,13 +716,17 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         l.square_models = square->get<bool>();
     }
     if (const auto mark = at.find("target_mark"); mark != at.end()) {
-        if (!in.keys(*mark, {"colour", "least", "arrow"}, "target_mark"))
+        if (!in.keys(*mark, {"colour", "least", "arrow", "most", "stroke", "padding"},
+                     "target_mark"))
             return false;
         if (!mark->contains("colour"))
             return in.fail("target_mark", "'colour' is needed");
         if (!in.colour(*mark, "colour", l.target_mark.colour, "target_mark") ||
             !in.number(*mark, "least", 4, 200, l.target_mark.least, "target_mark") ||
-            !in.number(*mark, "arrow", 4, 64, l.target_mark.arrow, "target_mark"))
+            !in.number(*mark, "arrow", 4, 64, l.target_mark.arrow, "target_mark") ||
+            !in.number(*mark, "most", 4, 200, l.target_mark.most, "target_mark") ||
+            !in.number(*mark, "stroke", 2, 64, l.target_mark.stroke, "target_mark") ||
+            !in.number(*mark, "padding", 0, 64, l.target_mark.padding, "target_mark"))
             return false;
         l.target_mark.shown = true;
     }
@@ -1070,9 +1074,9 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     if (l.square_models)
         out["square_models"] = true;
     if (l.target_mark.shown)
-        out["target_mark"] = {{"colour", l.target_mark.colour},
-                              {"least", l.target_mark.least},
-                              {"arrow", l.target_mark.arrow}};
+        out["target_mark"] = {{"colour", l.target_mark.colour}, {"least", l.target_mark.least},
+                              {"arrow", l.target_mark.arrow},   {"most", l.target_mark.most},
+                              {"stroke", l.target_mark.stroke}, {"padding", l.target_mark.padding}};
     if (!(l.eye == cockpit_layout::eye_place{}))
         out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {

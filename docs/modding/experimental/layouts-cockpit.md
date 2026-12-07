@@ -219,12 +219,20 @@ The original games put the bracket cut from `bracket_picture` on the chosen targ
 instead, in a fight of the wide world:
 
 ```json
-"target_mark": {"colour": 221, "least": 18, "arrow": 16}
+"target_mark": {"colour": 221, "least": 16, "most": 26, "stroke": 5, "padding": 5, "arrow": 16}
 ```
 
-- Four corners go round the target at any range, as far from its middle as its radius shows, and never nearer than
-  `least` (default 18, which is outside the sight's box, so that both are read on one ship).
-- A target whose middle is not in the view has a filled arrow `arrow` long (default 14) at the view's edge, on the side
+- Four corners, two units thick, are put about the middle of what is seen of the target: the middle of the box round
+  its mesh as the view draws it, which for a hull that reaches further one way than the other is not the model's own
+  middle. A target that has no mesh has them about its own middle, as large as its radius shows.
+- Each side of the corners is `padding` (default 5) outside what is seen, but never nearer the mark's middle than
+  `least` (default 16), which frames a far ship, nor further from it than `most` (default 26, and never under
+  `least`): the corners of a near ship stay that size over the middle of its hull. All are in the space's units.
+- Each arm of a corner reaches `stroke` units back from it (default 5, at most two thirds of the distance from the
+  middle), so that the sides are open.
+- The sight is drawn over the mark. With the defaults a mark about the view's middle is wholly outside the sight's box,
+  so that both are read on one ship.
+- A target whose middle (of what is seen) is not in the view has a filled arrow `arrow` long (default 14) at the view's edge, on the side
   it is on: for one behind, the way to turn to it; for one dead astern, to the right. Out of a window both are as the
   target lies in that window's view.
 - The radar's box round the target is in `colour` too, drawn over the other marks, and a target past the radar's range

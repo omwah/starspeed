@@ -56,8 +56,10 @@ void draw_hull_bar(render::renderer& r, int hull, int damage_taken,
     line(place.middle - bar, place.middle + bar - 1, place.left_colour);
 }
 
-target_mark_place place_target_mark(const flight::camera_point& seen, int radius, int width,
-                                    int height, int focal, bool square_pixels, int least) {
+target_mark_place place_target_mark(const flight::camera_point& seen, int radius,
+                                    const std::optional<present::seen_extent>& drawn, int width,
+                                    int height, int focal, bool square_pixels,
+                                    const cockpit_layout::target_mark_style& style) {
     target_mark_place out;
     const int cx = (width - 1) / 2, cy = (height - 1) / 2;
     // The way to it across and down the view, in the picture's own proportions.
@@ -66,17 +68,30 @@ target_mark_place place_target_mark(const flight::camera_point& seen, int radius
         down = down * 3 / 4;
     // (One unit ahead is 65536 of the camera's sums.)
     if (seen.ahead >= 0x10000) {
-        const std::int64_t x = cx + across * focal / (2 * seen.ahead);
-        const std::int64_t y = cy + down * focal / (2 * seen.ahead);
-        if (x >= 0 && x < width && y >= 0 && y < height) {
-            const std::int64_t apparent =
-                std::int64_t{radius} * focal / (2 * (seen.ahead >> 16)) + 4;
+        const auto inside = [&](std::int64_t x, std::int64_t y) {
+            return x >= 0 && x < width && y >= 0 && y < height;
+        };
+        const std::int64_t own_x = cx + across * focal / (2 * seen.ahead);
+        const std::int64_t own_y = cy + down * focal / (2 * seen.ahead);
+        const std::int64_t x = drawn ? drawn->x : own_x, y = drawn ? drawn->y : own_y;
+        if (inside(x, y)) {
+            const std::int64_t size = drawn
+                                          ? std::max(drawn->half_w, drawn->half_h)
+                                          : std::int64_t{radius} * focal / (2 * (seen.ahead >> 16));
+            const int most =
+                std::max(style.least, std::min(style.most, std::min(width, height) / 2 - 4));
             out.in_view = true;
             out.x = static_cast<int>(x), out.y = static_cast<int>(y);
-            out.half = static_cast<int>(std::clamp<std::int64_t>(
-                apparent, least, std::max(least, std::min(width, height) / 2 - 4)));
+            out.half =
+                static_cast<int>(std::clamp<std::int64_t>(size + style.padding, style.least, most));
+            // (The sides stay open however long the arms are asked to be.)
+            out.stroke = std::min(style.stroke, out.half * 2 / 3);
             return out;
         }
+        // (The target's own middle is in the view and the middle of what is seen is not: the
+        // arrow is on the side of the latter.)
+        if (inside(own_x, own_y))
+            across = x - cx, down = y - cy;
     }
     // (Only the proportion counts: brought down to numbers whose squares add up.)
     const std::int64_t behind = seen.ahead < 0 ? -seen.ahead : 0;
@@ -115,13 +130,12 @@ void draw_target_mark(render::renderer& r, const render::view& window, const tar
     };
     if (at.in_view) {
         // Four corners, two units thick (the second outside the first), open between.
-        const int leg = std::max(3, at.half / 2);
         for (int thick = 0; thick < 2; ++thick)
             for (const int sx : {-1, 1})
                 for (const int sy : {-1, 1}) {
                     const int side_x = at.x + sx * (at.half + thick);
                     const int side_y = at.y + sy * (at.half + thick);
-                    for (int back = 0; back <= leg + thick; ++back) {
+                    for (int back = 0; back <= at.stroke + thick; ++back) {
                         put(side_x - sx * back, side_y);
                         put(side_x, side_y - sy * back);
                     }

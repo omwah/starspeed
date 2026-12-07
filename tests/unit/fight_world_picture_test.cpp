@@ -12,6 +12,8 @@
 #include "formats/original/model.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
+#include "games/common/present/mesh_painter.h"
+#include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -25,6 +27,7 @@
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -958,21 +961,146 @@ TEST(fight_target_mark, the_range_box_is_the_nearer_ships_and_the_mark_stays_on_
     EXPECT_GT(mark_in_view(f, f.picture()).count, 0);
 }
 
-TEST(fight_target_mark, the_corners_grow_with_the_ship_and_stay_outside_it) {
-    auto f = marked({place{0, 200, 0}});
-    f.world().bodies[2].radius = 40;
+namespace {
+
+/// The distance from the view's middle to the inner side of the mark's corners about a target dead
+/// ahead whose radius is `radius` at `depth` units: the mark's outermost pixel across, less the
+/// corners' second unit.
+int half_of(int radius, int depth) {
+    auto f = marked({place{0, depth, 0}});
+    f.world().bodies[2].radius = radius;
     f.frames(3);
     const auto pic = f.picture();
     const auto [mx, my] = middle_of(f);
-    const int apparent = 40 * 128 / 200;
-    int nearest = 1000;
     const auto& w = f.layout.window;
+    int furthest = -1;
     for (int y = w.y; y < w.y + w.h; ++y)
         for (int x = w.x; x < w.x + w.w; ++x)
             if (pixel(pic, x, y) == mark_colour)
-                nearest = std::min(nearest, std::max(std::abs(x - mx), std::abs(y - my)));
-    EXPECT_GE(nearest, apparent);
-    EXPECT_LT(nearest, apparent + 12);
+                furthest = std::max({furthest, std::abs(x - mx), std::abs(y - my)});
+    return furthest - 1;
+}
+
+} // namespace
+
+TEST(fight_target_mark, it_is_least_for_a_far_ship_follows_the_ship_as_seen_and_stops_at_most) {
+    // (`least` is 8 here, `padding` 5 and `most` 26; a radius shows as radius * 128 / depth.)
+    EXPECT_EQ(half_of(40, 20000), 8);
+    EXPECT_EQ(half_of(40, 640), 8 + 5);  // (shows 8)
+    EXPECT_EQ(half_of(40, 320), 16 + 5); // (shows 16)
+    EXPECT_EQ(half_of(40, 100), 26);     // (shows 51)
+    EXPECT_EQ(half_of(200, 100), 26);    // (shows 256: more than the view)
+}
+
+TEST(fight_target_mark, each_arm_of_a_corner_reaches_the_stroke_back_from_it) {
+    for (const int stroke : {3, 7}) {
+        auto f = flown({place{0, 100, 0}}, 0, 0, 0, true, true, {}, true, {},
+                       [=](screens::cockpit_layout& l) {
+                           l.target_mark = {true, mark_colour, 8, 8, 30, stroke, 5};
+                       });
+        f.frames(3);
+        const auto pic = f.picture();
+        const auto [mx, my] = middle_of(f);
+        // The inner line of the top left corner: along its top and down its side.
+        for (int back = 0; back <= 12; ++back) {
+            EXPECT_EQ(pixel(pic, mx - 30 + back, my - 30) == mark_colour, back <= stroke) << back;
+            EXPECT_EQ(pixel(pic, mx - 30, my - 30 + back) == mark_colour, back <= stroke) << back;
+        }
+    }
+}
+
+TEST(fight_target_mark, the_sights_box_is_whole_and_apart_from_the_mark_on_one_ship) {
+    // Dead ahead at several distances, with the Long Ebb's sizes, and then a little aside and up,
+    // where a corner crosses the box.
+    for (const place p :
+         {place{0, 100, 0}, place{0, 320, 0}, place{0, 900, 0}, place{75, 900, 45}}) {
+        auto f = flown({p}, 0, 0, 0, true, true, {}, true, {}, [](screens::cockpit_layout& l) {
+            l.sight_colour = own_sight_colour;
+            l.target_mark.shown = true;
+            l.target_mark.colour = mark_colour;
+        });
+        f.frames(3);
+        ASSERT_TRUE(range_box_shows(f)) << p.y;
+        const auto& w = f.layout.window;
+        const int mx = w.x + (w.w + 1) / 2, my = w.y + (w.h + 1) / 2;
+        content::image pic = f.picture();
+        for (int i = 0; i < 4 && pixel(pic, mx - 11, my - 11) != own_sight_colour; ++i) {
+            f.frames(1);
+            pic = f.picture();
+        }
+        for (int k = -11; k <= 9; ++k) {
+            EXPECT_EQ(pixel(pic, mx + k, my - 11), own_sight_colour) << p.x << " " << p.y;
+            EXPECT_EQ(pixel(pic, mx + k, my + 9), own_sight_colour) << p.x << " " << p.y;
+            EXPECT_EQ(pixel(pic, mx - 11, my + k), own_sight_colour) << p.x << " " << p.y;
+            EXPECT_EQ(pixel(pic, mx + 9, my + k), own_sight_colour) << p.x << " " << p.y;
+        }
+        int touching = 0, red = 0; // (of the mark: all, and inside the box's square)
+        for (int y = w.y; y < w.y + w.h; ++y)
+            for (int x = w.x; x < w.x + w.w; ++x)
+                if (pixel(pic, x, y) == mark_colour) {
+                    ++red;
+                    touching += x >= mx - 11 && x <= mx + 9 && y >= my - 11 && y <= my + 9;
+                }
+        EXPECT_GT(red, 20) << p.x << " " << p.y;
+        if (p.x == 0) {
+            EXPECT_EQ(touching, 0) << p.y;
+        } else {
+            EXPECT_GT(touching, 0) << "the corner does cross it";
+        }
+    }
+}
+
+TEST(fight_target_mark, it_is_about_the_middle_of_what_is_seen_and_not_the_models_own) {
+    const screens::cockpit_layout::target_mark_style style{true, 1, 16, 14, 26, 5, 5};
+    const int width = 832, height = 330, cx = 415, cy = 164;
+    // A target whose own middle is dead ahead and whose hull is seen reaching to the left of it.
+    const games::flight::camera_point ahead{0, 0, std::int64_t{1000} << 16};
+    const auto at = [&](std::optional<games::present::seen_extent> drawn,
+                        const games::flight::camera_point& seen) {
+        return screens::place_target_mark(seen, 100, drawn, width, height, 832, true, style);
+    };
+    auto m = at(games::present::seen_extent{cx - 40, cy + 12, 15, 6}, ahead);
+    EXPECT_TRUE(m.in_view);
+    EXPECT_EQ(m.x, cx - 40);
+    EXPECT_EQ(m.y, cy + 12);
+    EXPECT_EQ(m.half, 20); // (the larger half size and the padding)
+    EXPECT_EQ(m.stroke, 5);
+    EXPECT_EQ(at(games::present::seen_extent{cx, cy, 2, 1}, ahead).half, 16);
+    EXPECT_EQ(at(games::present::seen_extent{cx, cy, 900, 100}, ahead).half, 26);
+    // The middle of what is seen is out of the view, the model's own is not: the arrow, that way.
+    m = at(games::present::seen_extent{-300, cy, 500, 100}, ahead);
+    EXPECT_FALSE(m.in_view);
+    EXPECT_EQ(m.way_x, -1024);
+    EXPECT_EQ(m.way_y, 0);
+    // And the other way about: the corners, where what is seen is.
+    const games::flight::camera_point aside{std::int64_t{900} << 16, 0, std::int64_t{1000} << 16};
+    m = at(games::present::seen_extent{width - 20, cy, 300, 100}, aside);
+    EXPECT_TRUE(m.in_view);
+    EXPECT_EQ(m.x, width - 20);
+}
+
+TEST(fight_target_mark, a_meshs_extent_is_the_box_round_it_as_it_is_placed) {
+    // A triangle that reaches three times as far to the right of its model's middle as to the left,
+    // and only above it.
+    games::present::mesh_model model;
+    games::present::mesh_model::part part;
+    part.points.resize(3);
+    part.points[0].x = -100, part.points[1].x = 300, part.points[2].x = 100, part.points[2].y = 200;
+    part.indices = {0, 1, 2};
+    model.parts.push_back(part);
+    games::present::mesh_placement place;
+    place.axes = {{{1, 0, 0}, {0, -1, 0}, {0, 0, 1}}}; // (the model's up is the picture's up)
+    place.centre = {0, 0, 131072};
+    place.centre_x = 400, place.centre_y = 200;
+    place.focal = 1 << 17;
+    const auto seen = games::present::mesh_extent(model, place);
+    ASSERT_TRUE(seen);
+    EXPECT_EQ(seen->x, 500);
+    EXPECT_EQ(seen->y, 100);
+    EXPECT_EQ(seen->half_w, 200);
+    EXPECT_EQ(seen->half_h, 100);
+    place.centre = {0, 0, -131072}; // (behind the eye)
+    EXPECT_FALSE(games::present::mesh_extent(model, place));
 }
 
 TEST(fight_target_mark, a_target_out_of_the_view_has_an_arrow_at_the_edge_toward_it) {

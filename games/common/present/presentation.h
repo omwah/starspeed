@@ -89,6 +89,13 @@ inline draw_object object_of(const formats::model_catalog& catalog, std::size_t 
     return d;
 }
 
+/// What a model covers of a picture: the middle of the box round all of it that is not nearer than
+/// the original draws, and that box's half width and height, in units of the picture's space.
+struct seen_extent {
+    int x = 0, y = 0;
+    int half_w = 0, half_h = 0;
+};
+
 /// Draws 3D models into a picture.
 class model_painter {
 public:
@@ -102,6 +109,14 @@ public:
     virtual bool has_model(const model_ref& ref) const {
         (void)ref;
         return true;
+    }
+    /// Where on the picture the mesh of `object` is, placed as `draw` would place it in `view`
+    /// (whether or not it is inside the view's window). Nothing is drawn and nothing changes. None
+    /// where the painter has no mesh for it, or none of it is in front of the eye.
+    virtual std::optional<seen_extent> extent_of(const view3d& view,
+                                                 const draw_object& object) const {
+        (void)view, (void)object;
+        return std::nullopt;
     }
 };
 

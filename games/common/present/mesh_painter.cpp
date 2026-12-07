@@ -384,6 +384,16 @@ private:
     paint_target target_{};
 };
 
+/// What the mesh `meshes` has for `object` covers in `view`, if it has one.
+std::optional<seen_extent> extent_from(const mesh_source& meshes, const view3d& view,
+                                       const draw_object& object) {
+    const mesh_model* model = meshes ? meshes(object.model) : nullptr;
+    if (!model)
+        return std::nullopt;
+    // (The picture's size is only for the GPU's clip space, which is not used here.)
+    return mesh_extent(*model, place_mesh(view, object, 1, 1, 1));
+}
+
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
@@ -423,6 +433,11 @@ public:
     /// Whether the game has a mesh for the model.
     bool has_model(const model_ref& ref) const override {
         return meshes_ && meshes_(ref) != nullptr;
+    }
+
+    std::optional<seen_extent> extent_of(const view3d& view,
+                                         const draw_object& object) const override {
+        return extent_from(meshes_, view, object);
     }
 
 private:
@@ -531,6 +546,11 @@ public:
     /// Whether the game has a mesh for the model.
     bool has_model(const model_ref& ref) const override {
         return meshes_ && meshes_(ref) != nullptr;
+    }
+
+    std::optional<seen_extent> extent_of(const view3d& view,
+                                         const draw_object& object) const override {
+        return extent_from(meshes_, view, object);
     }
 
 private:
@@ -663,6 +683,54 @@ std::array<double, 3> mesh_placement::camera_of(const std::array<float, 3>& poin
 std::array<double, 3> mesh_placement::on_picture(const std::array<double, 3>& c) const {
     return {per_unit * (centre_x + focal * c[0] / c[2]),
             per_unit * (centre_y + focal * c[1] / c[2]), c[2]};
+}
+
+std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_placement& place) {
+    // (Held to what the whole numbers of the answer take: a point at the least depth can land very
+    // far off.)
+    constexpr double reach = 1 << 20;
+    double left = reach, top = reach, right = -reach, bottom = -reach;
+    bool any = false;
+    const auto take = [&](const std::array<double, 3>& camera) {
+        const auto at = place.on_picture(camera);
+        const double x = std::clamp(at[0] / place.per_unit, -reach, reach);
+        const double y = std::clamp(at[1] / place.per_unit, -reach, reach);
+        left = std::min(left, x), right = std::max(right, x);
+        top = std::min(top, y), bottom = std::max(bottom, y);
+        any = true;
+    };
+    for (const auto& part : model.parts) {
+        if (!well_formed(part))
+            continue;
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            std::array<std::array<double, 3>, 3> cam{};
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                cam[n] = place.camera_of({p.x, p.y, p.z});
+            }
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto &from = cam[n], &to = cam[(n + 1) % 3];
+                const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
+                if (from_in)
+                    take(from);
+                if (from_in != to_in) {
+                    const double k = (near_depth - from[2]) / (to[2] - from[2]);
+                    take({from[0] + k * (to[0] - from[0]), from[1] + k * (to[1] - from[1]),
+                          near_depth});
+                }
+            }
+        }
+    }
+    if (!any)
+        return std::nullopt;
+    // (A little over, so that a middle that falls on the line between two units, as a symmetric
+    // ship's dead ahead does, is not moved from one to the other by the last bit of a sum.)
+    seen_extent out;
+    out.x = static_cast<int>(std::floor((left + right) / 2 + 1.0 / 256));
+    out.y = static_cast<int>(std::floor((top + bottom) / 2 + 1.0 / 256));
+    out.half_w = static_cast<int>(std::ceil((right - left) / 2));
+    out.half_h = static_cast<int>(std::ceil((bottom - top) / 2));
+    return out;
 }
 
 std::optional<std::array<double, 3>>

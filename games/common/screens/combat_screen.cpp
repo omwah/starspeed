@@ -3156,12 +3156,21 @@ void combat_screen::draw_scene(screen_context& ctx) {
     } else if (assets_.cockpit && passing_ > 0) {
         draw_target_hull(r); // (no sight, bracket or radar)
     } else if (assets_.cockpit) {
-        draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0,
-                           assets_.numbers.hull_sight_range);
+        const auto sight = [&] {
+            draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0,
+                               assets_.numbers.hull_sight_range);
+        };
         render::view window;
         window.origin_x = w.x, window.origin_y = w.y;
         window.max_x = w.w - 1, window.max_y = w.h - 1;
+        // (A layout's own mark goes under the sight, so that the sight's box is whole where the
+        // two cross; the original games' bracket goes over it.)
+        const bool under = sim_->wide() && assets_.layout.target_mark.shown;
+        if (!under)
+            sight();
         draw_target_bracket(r, window, w.w / 2, w.h / 2);
+        if (under)
+            sight();
         draw_radar(r, 0, l.radar.x, l.radar.y, true);
         draw_target_hull(r);
     } else if (!assets_.cockpit) {

@@ -787,9 +787,11 @@ def cockpit(which=None):
         "blink_entries": {"flash": 225, "pulse": 226, "amber": 227, "blue": 228},
         "glow_first": 229,
         "sight_colour": MARK,
-        # (The chosen target has red corners round it at any range, or a red arrow toward it at the view's edge: unlike
-        # the sight's yellow box, which says the lance reaches what is ahead. The least size is outside that box.)
-        "target_mark": {"colour": STOP + 1, "least": 18, "arrow": 16},
+        # (The chosen target has red corners about the middle of what is seen of it, or a red arrow toward it at the
+        # view's edge: unlike the sight's yellow box, which says the lance reaches what is ahead. The least size is
+        # outside that box; the most is a sixth of the view's height, so that a near ship is not hidden.)
+        "target_mark": {"colour": STOP + 1, "least": 16, "most": 26, "stroke": 5, "padding": 5,
+                        "arrow": 16},
         "glare_colour": TEXT,
         "doors": [0, 0],
         "missile": {

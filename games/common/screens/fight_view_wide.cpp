@@ -34,6 +34,13 @@ std::uint64_t square_of(const std::array<std::int32_t, 3>& d) {
 }
 } // namespace
 
+combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped) {
+    if (b.owner != tipped.owner) // (some species' ships ride nose down)
+        return b.facing;
+    return combat::wide::turned(b.facing, 0, static_cast<combat::wide::angle>(tipped.pitch) << 16,
+                                0);
+}
+
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit,
                                       tipped_ships tipped) {
     auto& world = fight.world_ref();
@@ -88,9 +95,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
                 lit = flash != 0;
                 if (flash > 0)
                     --b.flash;
-                if (b.owner == tipped.owner) // (some species' ships ride nose down)
-                    facing = combat::wide::turned(
-                        facing, 0, static_cast<combat::wide::angle>(tipped.pitch) << 16, 0);
+                facing = drawn_facing(b, tipped);
             }
         }
         s.orientation = combat::orientation_of(facing);
