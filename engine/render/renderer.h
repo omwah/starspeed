@@ -25,7 +25,8 @@ struct pen {
 
 /// A drawing window on a page. Coordinates passed to drawing calls are
 /// relative to the origin; sprites and copies are clipped to
-/// `0..max_x`, `0..max_y` (relative to the origin).
+/// `0..max_x`, `0..max_y` (relative to the origin). Points and lines are
+/// clipped there only with `clip_lines`; without it only to the page.
 struct view {
     /// As `max_x` or `max_y`: as far as the page is wide or high.
     static constexpr int whole_page = std::numeric_limits<int>::max();
@@ -38,6 +39,15 @@ struct view {
     /// Spans of one pixel at x == 0 or x == skip_x are not filled (the
     /// original's polygon scan converter leaves them out).
     int skip_x = -1;
+    /// Points and lines (`plot`, `line`) too are cut to `0..max_x`, `0..max_y`: the pixels left
+    /// are the ones the uncut line has there. The original's driver did not clip them, so this is
+    /// asked for by what draws into a part of the screen that must not spill over the rest.
+    bool clip_lines = false;
+
+    /// Whether a point or a pixel of a line at (x, y), relative to the origin, is cut away.
+    constexpr bool cuts(int x, int y) const {
+        return clip_lines && (x < 0 || y < 0 || x > max_x || y > max_y);
+    }
 };
 
 struct rect {

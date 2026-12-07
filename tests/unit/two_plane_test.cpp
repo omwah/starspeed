@@ -536,3 +536,38 @@ TEST(two_plane,
     r.begin_frame({10, 10, core::layout_space::pixel_shape::square});
     EXPECT_EQ(r.pixels_per_unit(), 1);
 }
+
+TEST(two_plane, points_and_lines_are_cut_to_the_view_only_when_it_says) {
+    const core::layout_space space{40, 30};
+    indexed_renderer open(space), cut(space);
+    two_plane_renderer fine(1, space);
+    view v;
+    v.origin_x = 10, v.origin_y = 8, v.max_x = 14, v.max_y = 9;
+    const pen p{5, color_op::replace};
+    const auto draw = [&](renderer& r, const view& into) {
+        for (const auto& [x, y] : {std::pair{-3, 4}, {0, 0}, {14, 9}, {15, 9}, {14, 10}, {6, -1}})
+            r.plot(into, p, x, y);
+        r.line(into, p, -8, -6, 25, 19);
+        r.line(into, p, -4, 7, 19, 2);
+        r.line(into, p, 7, -9, 7, 22);
+    };
+    auto asked = v;
+    asked.clip_lines = true;
+    draw(open, v);
+    draw(cut, asked);
+    draw(fine, asked);
+    int spilled = 0, differing = 0, fine_differing = 0, inside_drawn = 0;
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 40; ++x) {
+            const bool inside = x >= 10 && x <= 24 && y >= 8 && y <= 17;
+            // (Cut: what the uncut drawing has inside the view, and nothing outside it.)
+            differing += cut.get_pixel(0, x, y) != (inside ? open.get_pixel(0, x, y) : 0);
+            fine_differing += fine.get_pixel(0, x, y) != cut.get_pixel(0, x, y);
+            spilled += !inside && open.get_pixel(0, x, y) != 0;
+            inside_drawn += cut.get_pixel(0, x, y) != 0;
+        }
+    EXPECT_EQ(differing, 0);
+    EXPECT_EQ(fine_differing, 0);
+    EXPECT_GT(spilled, 0) << "without it they go on to the page's edges";
+    EXPECT_GT(inside_drawn, 20);
+}

@@ -150,13 +150,18 @@ void indexed_renderer::put(page_data& pg, int x, int y, const pen& p) {
 }
 
 void indexed_renderer::plot(const view& v, const pen& p, int x, int y) {
-    put(page(v.page), x + v.origin_x, y + v.origin_y, p);
+    auto& pg = page(v.page);
+    if (!v.cuts(x, y))
+        put(pg, x + v.origin_x, y + v.origin_y, p);
 }
 
 void indexed_renderer::line(const view& v, const pen& p, int x0, int y0, int x1, int y1) {
     auto& pg = page(v.page);
     raster::line(x0 + v.origin_x, y0 + v.origin_y, x1 + v.origin_x, y1 + v.origin_y,
-                 [&](int x, int y) { put(pg, x, y, p); });
+                 [&](int x, int y) {
+                     if (!v.cuts(x - v.origin_x, y - v.origin_y))
+                         put(pg, x, y, p);
+                 });
 }
 
 void indexed_renderer::fill_spans(const view& v, color_index color, int y0, int y1,

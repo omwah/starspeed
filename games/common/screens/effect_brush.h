@@ -21,7 +21,8 @@ inline unsigned scatter(unsigned a, unsigned b) {
 }
 
 /// Draws into a window whose corner is at (`left`, `top`) and whose last column and row are
-/// `max_x` and `max_y`, with the colours as palette entries.
+/// `max_x` and `max_y`, with the colours as palette entries. Nothing it draws goes outside the
+/// window: points and lines are cut to it as sprites are, so no effect shows over a panel.
 struct brush {
     render::renderer& r;
     render::view v;
@@ -29,6 +30,7 @@ struct brush {
     brush(render::renderer& to, const space3d::view_window& w) : r(to), left(w.left), top(w.top) {
         v.origin_x = w.left, v.origin_y = w.top;
         v.max_x = w.right - w.left, v.max_y = w.bottom - w.top;
+        v.clip_lines = true;
     }
     void dot(int x, int y, int colour) {
         r.plot(v, {static_cast<render::color_index>(colour), render::color_op::replace}, x - left,

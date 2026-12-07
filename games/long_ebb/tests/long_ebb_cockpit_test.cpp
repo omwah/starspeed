@@ -4599,16 +4599,18 @@ TEST(long_ebb_cockpit, a_blow_is_seen_where_it_struck_in_a_look_for_each_weapon_
         const auto picture = picture_after(
             [&](games::combat::wide::wide_world& w, int ship) {
                 auto s = blow(k.how, k.what, k.ours ? 0 : ship, k.ours);
-                // (A blow on the tug is struck on its bow, in view of the ship ahead.)
+                // (A blow on the tug is struck above its bow, in view of the window: lower on
+                // the bow it is behind the console, and is not seen.)
                 if (k.ours)
-                    s.offset = {0, 700 * fine_units, 0};
+                    s.offset = {0, 700 * fine_units, 50 * fine_units};
                 w.strikes.push_back(s);
             },
             "starspeed_long_ebb_hit_look");
         shoot(picture, std::string("blow_") + k.name + ".png");
         const auto colour = p.entry(k.entry);
+        // (Counted in the glass and what is round it, above the console.)
         const int more =
-            count_of(picture, 0, 0, 960, 540, colour) - count_of(before, 0, 0, 960, 540, colour);
+            count_of(picture, 0, 0, 960, 352, colour) - count_of(before, 0, 0, 960, 352, colour);
         EXPECT_GT(more, 30) << k.name;
     }
     // The same blows on the tug from farther off, heavy ones too, for the shots only.

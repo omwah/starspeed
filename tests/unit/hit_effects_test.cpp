@@ -1020,3 +1020,183 @@ TEST(hit_effects, the_bursts_of_the_pack_file_are_read_and_bad_ones_refused) {
         "");
     EXPECT_EQ(art.lacks(e), (std::vector<std::string>{"strip plate.b", "strip ember"}));
 }
+
+namespace {
+
+/// A window in the middle of a 320 x 200 page, for an eye at the origin that looks along +y with
+/// +z up.
+constexpr space3d::view_window clip_window{110, 60, 209, 139, 160, 100, 256};
+
+/// The place (fine units) that shows `dx` across and `dy` down from the window's middle, 1280
+/// units ahead (ten units there to a pixel).
+std::array<std::int32_t, 3> shows(int dx, int dy) {
+    return {dx * 10 * 256, 1280 * 256, -dy * 10 * 256};
+}
+
+/// How many pixels are drawn outside the window, and inside it.
+std::pair<int, int> drawn(const render::indexed_renderer& r) {
+    int outside = 0, inside = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            if (r.get_pixel(0, x, y) == 0)
+                continue;
+            const bool in = x >= clip_window.left && x <= clip_window.right &&
+                            y >= clip_window.top && y <= clip_window.bottom;
+            ++(in ? inside : outside);
+        }
+    return {outside, inside};
+}
+
+/// Places on the window's four edges, in its corners and beyond them, from its middle.
+constexpr std::array<std::array<int, 2>, 16> edge_places{{{0, 39},
+                                                          {0, 46},
+                                                          {-30, 42},
+                                                          {30, 40},
+                                                          {0, -40},
+                                                          {-25, -46},
+                                                          {49, 0},
+                                                          {56, -10},
+                                                          {-50, 0},
+                                                          {-57, 12},
+                                                          {49, 39},
+                                                          {-50, -40},
+                                                          {51, -41},
+                                                          {-52, 41},
+                                                          {20, 52},
+                                                          {-70, -30}}};
+
+} // namespace
+
+TEST(hit_effects, no_flash_spark_or_sprite_of_a_blow_is_drawn_outside_its_window) {
+    const core::layout_space space{320, 200};
+    const auto camera = flight::identity();
+    for (const bool pictures : {false, true}) {
+        screens::hit_effects shown;
+        auto effects = std::make_shared<fight_effects>(*test_effects());
+        if (pictures)
+            for (auto& by_weapon : effects->dealt)
+                for (auto& look : by_weapon)
+                    look.picture = "spark";
+        shown.set_effects(effects);
+        shown.set_art(test_art());
+        for (const auto& p : edge_places) {
+            strike blow;
+            blow.how = strike::weapon::missile, blow.what = strike::result::hull;
+            const auto at = shows(p[0], p[1]);
+            blow.offset = {at[0], at[1], at[2]};
+            shown.add(blow, {0, 0, 0});
+        }
+        render::indexed_renderer r(space);
+        int inside = 0;
+        for (int age = 0; age < 6; ++age) {
+            r.clear(0, 0);
+            shown.draw_flash(r, {0, 0, 0}, camera, clip_window, true);
+            const auto [out, in] = drawn(r);
+            EXPECT_EQ(out, 0) << "age " << age << " pictures " << pictures;
+            inside += in;
+            shown.step();
+        }
+        EXPECT_GT(inside, 500);
+    }
+}
+
+TEST(hit_effects, no_mark_or_crack_on_the_window_is_drawn_outside_it) {
+    const core::layout_space space{320, 200};
+    constexpr std::array<std::array<int, 2>, 8> ways{
+        {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}}};
+    for (const auto& way : ways) {
+        screens::hit_effects shown;
+        shown.set_effects(test_effects());
+        strike blow;
+        blow.what = strike::result::hull, blow.ours = true, blow.victim = 0, blow.damage = 80;
+        blow.box = 4;
+        blow.direction = {way[0] * 100000, 0, way[1] * 100000};
+        for (int k = 0; k < 6; ++k)
+            shown.mark_window(blow);
+        render::indexed_renderer r(space);
+        shown.draw_window(r, clip_window);
+        const auto [out, in] = drawn(r);
+        EXPECT_EQ(out, 0) << way[0] << ", " << way[1];
+        EXPECT_GT(in, 100);
+    }
+}
+
+TEST(hit_effects, no_layer_of_a_burst_is_drawn_outside_its_window) {
+    const core::layout_space space{320, 200};
+    const auto camera = flight::identity();
+    // (Every layer, small flashes before the main one and among the pieces too; without art the
+    // pieces and embers are dots, with it sprites.)
+    auto look = test_burst();
+    look.before = 3, look.pops_before = 3, look.pop_size = 400;
+    look.pop_count = 4, look.pop_frames = 4;
+    look.flash_size = 800;
+    auto effects = std::make_shared<fight_effects>();
+    effects->given = true;
+    effects->destroyed = {look};
+    for (const bool art : {false, true}) {
+        // (A radius so small that its flashes are a pixel or two, and larger ones.)
+        for (const int radius : {3, 60, 300}) {
+            screens::burst_effects shown;
+            shown.set_effects(effects);
+            if (art)
+                shown.set_art(test_art());
+            std::vector<screens::burst_effects::blast> blasts;
+            for (std::size_t i = 0; i < edge_places.size(); ++i)
+                blasts.push_back({static_cast<int>(i) + 2,
+                                  20,
+                                  shows(edge_places[i][0], edge_places[i][1]),
+                                  {0, 0, 0},
+                                  radius});
+            render::indexed_renderer r(space);
+            int inside = 0;
+            for (int age = 0; age < look.life; ++age) {
+                shown.step(blasts);
+                for (auto& blast : blasts)
+                    --blast.timer;
+                r.clear(0, 0);
+                shown.draw(r, {0, 0, 0}, camera, clip_window, true);
+                const auto [out, in] = drawn(r);
+                EXPECT_EQ(out, 0) << "age " << age << " radius " << radius << " art " << art;
+                inside += in;
+            }
+            EXPECT_GT(inside, 20) << "radius " << radius;
+        }
+    }
+}
+
+// (Beams and rays are filled by the original's own clipper, not by the effects' brush: shapes of
+// any corners stay in their window.)
+TEST(hit_effects, no_beam_or_ray_shape_is_filled_outside_its_window) {
+    constexpr int stride = 320, width = 100, height = 80, left = 110, top = 60;
+    std::vector<std::uint8_t> page(stride * 200, 0);
+    core::msc_lcg chance{11};
+    int inside = 0;
+    for (int n = 0; n < 20000; ++n) {
+        screens::beam_shape shape;
+        shape.colour = 5;
+        // (Corners near the window's edges, far outside it, and as far as the numbers go.)
+        const int reach = n % 3 == 0 ? 130 : n % 3 == 1 ? 2000 : 32000;
+        for (auto& corner : shape.at) {
+            const auto any = [&] {
+                return static_cast<std::int16_t>(chance.below(static_cast<std::int16_t>(reach)) *
+                                                     (chance.below(2) ? 1 : -1) +
+                                                 40);
+            };
+            corner = {any(), any()};
+        }
+        screens::fill_shape(page.data() + top * stride + left, stride, width - 1, height - 1,
+                            shape);
+        int outside = 0;
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < stride; ++x) {
+                auto& pixel = page[static_cast<std::size_t>(y * stride + x)];
+                if (pixel == 0)
+                    continue;
+                const bool in = x >= left && x < left + width && y >= top && y < top + height;
+                ++(in ? inside : outside);
+                pixel = 0;
+            }
+        ASSERT_EQ(outside, 0) << "shape " << n;
+    }
+    EXPECT_GT(inside, 100000);
+}

@@ -122,12 +122,10 @@ target_mark_place place_target_mark(const flight::camera_point& seen, int radius
 void draw_target_mark(render::renderer& r, const render::view& window, const target_mark_place& at,
                       std::uint8_t colour, int arrow) {
     const render::pen pen{colour, render::color_op::replace};
-    // (A view's last column and row clip pictures but not points and lines: the mark is cut to the
-    // view here, so that nothing of it goes over the panel round it.)
-    const auto put = [&](int x, int y) {
-        if (x >= 0 && y >= 0 && x <= window.max_x && y <= window.max_y)
-            r.plot(window, pen, x, y);
-    };
+    // (The mark is cut to the view, so that nothing of it goes over the panel round it.)
+    auto cut = window;
+    cut.clip_lines = true;
+    const auto put = [&](int x, int y) { r.plot(cut, pen, x, y); };
     if (at.in_view) {
         // Four corners, two units thick (the second outside the first), open between.
         for (int thick = 0; thick < 2; ++thick)

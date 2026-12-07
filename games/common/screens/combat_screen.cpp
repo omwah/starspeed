@@ -2772,14 +2772,15 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false))
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
-    // The frame of a craft that has one (a canopy's struts, a shell's plates) is over the view.
-    if (slot >= 0)
-        if (const auto& frame = assets_.craft_art[static_cast<std::size_t>(slot)].frame; frame)
-            r.draw_sprite({}, 0, 0, *frame);
     // What the blows did, over the ships (and over their meshes).
     if (flying && !leaving)
         draw_hit_effects(r, sim_->viewpoint(),
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal});
+    // The frame of a craft that has one (a canopy's struts, a shell's plates) is over the view, and
+    // so over all that is seen in it.
+    if (slot >= 0)
+        if (const auto& frame = assets_.craft_art[static_cast<std::size_t>(slot)].frame; frame)
+            r.draw_sprite({}, 0, 0, *frame);
     if (!turret && !leaving && place.show_name && system_name_clock_ > 0 &&
         ship_->last_hit() >= 0 && ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
         draw_system_name(r, {},

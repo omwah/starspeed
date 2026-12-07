@@ -1707,9 +1707,15 @@ sha256 = "2332b732feebda57ec2e375f94f6fe786ab406c9deb34a0dbf6514c4712d074f"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_clip_test.cpp"
+generator = "hand-written"
+sha256 = "e98dc1c1c73240303e994ef1dea3d8bcd090e4ea512cc628222f8dc182900657"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "ea86f111497c883990d42423a27cbf256511c11b287ba55be68f96a452338676"
+sha256 = "2548a850099e0dbc4e085caa61a7971e66fd592eb86ad4595aa1eed62caf5eb4"
 licence = "MIT"
 
 [[file]]
