@@ -1263,6 +1263,56 @@ TEST(long_ebb_hail, a_warning_saved_before_the_fleet_engages_engages_after_a_loa
     EXPECT_TRUE(game.holding()->meeting_now()->engaged);
 }
 
+TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_warning_keeps_the_drives_hum_and_no_fall) {
+    SKIP_WITHOUT_LARGE_FILES();
+    struct opened {
+        const char *name, *key;
+        bool alt;
+    };
+    for (const auto& o : {opened{"pause", "key:escape", false}, opened{"save", "key:g", true},
+                          opened{"load", "key:l", true}}) {
+        SCOPED_TRACE(o.name);
+        hail_game game((std::string("starspeed_long_ebb_hail_warn_hum_") + o.name).c_str());
+        ASSERT_TRUE(game.begin());
+        warn_first(game, true);
+        // The game's own cues over its own recordings: the hum goes round until it is stopped, and
+        // everything else the drive and the warning sound is over in two seconds.
+        games::hooks::game_data data;
+        std::vector<std::string> warnings;
+        ASSERT_TRUE(games::pack::read_pack_cues(game.run.files, data, warnings));
+        klaxon_ears::quiet_driver driver;
+        audio::mixer mixed;
+        audio::cue_player player(data.cues, driver);
+        player.set_stop("control.stop");
+        player.play_recordings(mixed,
+                               [&](std::string_view path) { return game.run.files.read(path); });
+        game.run.session->set_sound(&player);
+        const auto listen = [&](int milliseconds) {
+            std::vector<std::int16_t> out(2 * 22050 / 1000 *
+                                          static_cast<std::size_t>(milliseconds));
+            mixed.render(out, 22050);
+            return mixed.effects_playing();
+        };
+        ASSERT_TRUE(game.depart(3, 2));
+        ASSERT_TRUE(warned(game));
+        game.walk->run_ticks(10);
+        ASSERT_NE(warning_of(game), nullptr);
+        EXPECT_EQ(listen(3000), 1) << "the hum alone is left of what sounds";
+        if (o.alt)
+            with_alt(game, o.key);
+        else
+            ASSERT_TRUE(press(*game.walk, o.key));
+        game.walk->run_ticks(2);
+        ASSERT_EQ(warning_of(game), nullptr) << "a page is over the cockpit";
+        EXPECT_EQ(listen(100), 1) << "no fall is heard beside the hum";
+        EXPECT_EQ(listen(3000), 1) << "the hum goes on under the page";
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        game.walk->run_ticks(4);
+        ASSERT_NE(warning_of(game), nullptr) << "the warning goes on";
+        EXPECT_EQ(listen(3000), 1) << "and so does one hum";
+    }
+}
+
 // ---- One drop-out, with the fleet in view ----
 
 namespace {

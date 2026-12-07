@@ -1745,7 +1745,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "458d8cc2303810d28621aa8810b2774205fa88f05432a235d5edc8b3f16e1a54"
+sha256 = "c474f4d5236c563b2cfd8648233722520adf5d0390dccdc35005484b2595a107"
 licence = "MIT"
 
 [[file]]

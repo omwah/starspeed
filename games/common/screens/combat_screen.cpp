@@ -1674,9 +1674,13 @@ screen_action combat_screen::update(screen_context& ctx) {
     auto action = step(ctx);
     tell_of_hostilities();
     // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
-    // has been stopped.
-    const bool fall = humming && (drive_left_ <= 0 || action.what != screen_action::kind::none) &&
-                      end_drive_hum(ctx);
+    // has been stopped. (A page opened over the cockpit leaves the ship in the drive.)
+    const bool covering = action.what == screen_action::kind::push;
+    const bool left = action.what != screen_action::kind::none && !covering;
+    const bool fall = humming && (drive_left_ <= 0 || left) && end_drive_hum(ctx);
+    // (The pause stops every sound as it opens: the hum is begun again under it.)
+    if (covering && humming && drive_left_ > 0)
+        hum_the_drive(ctx);
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
         ctx.play(cues::stop);
