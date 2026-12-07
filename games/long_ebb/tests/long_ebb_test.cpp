@@ -185,7 +185,7 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
           "effect.cockpit.main_gun", "effect.cockpit.explosion", "effect.cockpit.launch",
           "effect.cockpit.hit", "effect.cockpit.system_damaged", "effect.ui.confirm"})
         EXPECT_TRUE(data.cues.find(name)) << name;
-    for (const int number : {5, 6, 9, 10, 15})
+    for (const int number : {3, 5, 6, 9, 10, 15})
         EXPECT_TRUE(data.cues.by_number(number)) << number;
     // Two hulls bumping (10 and 15: `bump_sound` and `heavy_sound` of rules/fight_world.json) have
     // sounds of their own, not the blow of a shot on the tug, and each is a recording that is among
@@ -199,6 +199,9 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     };
     EXPECT_EQ(recording_of(10), "audio/bump.wav");
     EXPECT_EQ(recording_of(15), "audio/bump_heavy.wav");
+    // A craft's blasters (3) and the tug's gun (6) are two sounds.
+    EXPECT_EQ(recording_of(3), "audio/blaster.wav");
+    EXPECT_EQ(recording_of(6), "audio/lance.wav");
 }
 
 TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {

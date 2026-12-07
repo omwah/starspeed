@@ -98,6 +98,16 @@ def lance():
         * (1.0 - np.exp(-t / 0.0015))
 
 
+def blaster():
+    """A craft's blasters (a hornet's): a quick falling zap with a low knock under it."""
+    t = seconds(0.26)
+    turn = 2.0 * np.pi * np.cumsum(1700.0 * (380.0 / 1700.0) ** (1.0 - (1.0 - t / t[-1]) ** 2.0)) / RATE
+    zap = (np.sin(turn) + np.sin(3.0 * turn) / 3.0 + np.sin(5.0 * turn) / 5.0) * decay(t, 0.36)
+    knock = sweep(t, 190.0, 75.0, 2.0) * decay(t, 0.26)
+    tick = filtered(noise(len(t), 71), 3500.0, 0.9, "high") * decay(t, 0.02)
+    return shaped(0.8 * zap + 0.8 * knock + 0.5 * tick, 1.3) * (1.0 - np.exp(-t / 0.0015))
+
+
 def struck(t, start, tones):
     """Dull tones struck together at `start` seconds: each is (Hz, loudness, seconds to die)."""
     local = np.maximum(t - start, 0.0)
@@ -355,6 +365,7 @@ EFFECTS = {
     "launch": launch,
     "hail": hail,
     "klaxon": klaxon,
+    "blaster": blaster,
     "bump": bump,
     "bump_heavy": bump_heavy,
     "menu_move": menu_move,

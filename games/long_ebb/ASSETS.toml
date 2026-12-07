@@ -15,7 +15,15 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "03799c91e6213594d29625bfec10467caf47fa23bafb7b41df7a054e415d9fd9"
+sha256 = "86d7e57baa8e2116f0824681c98bb865dbbe363e3546fa147c18180904a2cca7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/blaster.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py blaster"
+seed = 71
+sha256 = "d77216e3deec7858f9951ab5c05e8718e24034524b08a9a4e5f47455e350feda"
 licence = "CC0-1.0"
 
 [[file]]
@@ -228,7 +236,7 @@ path = "cues.json"
 generator = "tools/cues_merge.py"
 command = "python3 tools/cues_merge.py"
 inputs = ["tools/cues.fragment.json"]
-sha256 = "731d4e335d44610fb629bc1e0e0c81ebe5d3ca0759fbb2d105fbc95d055c477e"
+sha256 = "ed6589f5d66987c686cf1d6a055e6b15ccbbef70421433563abc98ec1c4c76ed"
 licence = "CC0-1.0"
 
 [[file]]
@@ -433,7 +441,7 @@ licence = "CC0-1.0"
 path = "ledger/audio.toml"
 generator = "tools/check_ledger_audio.py"
 command = "python3 tools/check_ledger_audio.py --update"
-sha256 = "fe0d4400030259ed070cdf6ddc8ba68b82dfbb602123928034d2383ae07c90f3"
+sha256 = "4ad0f9d13dac2610ba87c4db21dcdeb1281647de27de78e8d58cfb5c1b869a5b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1845,7 +1853,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_test.cpp"
 generator = "hand-written"
-sha256 = "24cd805da78a01295ed3e517cf987517cec5afda0edbab65ea1a88b4c38b25e1"
+sha256 = "01f2a668e00ca9ed86a2b6c4c698c76b96bad4b5f2185705ea9b5611be603185"
 licence = "MIT"
 
 [[file]]
@@ -1887,7 +1895,7 @@ licence = "MIT"
 [[file]]
 path = "tools/audio.md"
 generator = "hand-written"
-sha256 = "5c154a1a70a6f32a7e440256b650977bc0004be2d3c144da49134503c5972604"
+sha256 = "330dcce838b10a074faee2b4d2ff91c7eb7f8ca47349e3abb48bebd8c4a28e5a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1983,7 +1991,7 @@ licence = "MIT"
 [[file]]
 path = "tools/check_levels.py"
 generator = "hand-written"
-sha256 = "7f7e9912259938def37c36f10f5f35f6521497ac68a89ebd22122d3cc3d169b9"
+sha256 = "2568e79c7ad8e9666e949f0ce4e6b58765efec83709179bf9d79ff6a8d9bee35"
 licence = "MIT"
 
 [[file]]
@@ -2043,13 +2051,13 @@ licence = "MIT"
 [[file]]
 path = "tools/cues.fragment.json"
 generator = "hand-written"
-sha256 = "8641249c55b658bb6f9a66cd7b23ddfb651a483899efc54146c574be3e2ce724"
+sha256 = "ce763f13dd39d01867a54df5b3ee8816d316b3a09b5cef6f665a8ff468f06341"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/cues_merge.py"
 generator = "hand-written"
-sha256 = "bacfdbceecb7695519f1bf29e1497526769c390162b3f819b8a8bdbdc714e3b5"
+sha256 = "fdbca471936ae2262e7823fb8aaf327a8277f2d2beaf97eda6df7d83850d4b06"
 licence = "MIT"
 
 [[file]]
@@ -2249,7 +2257,7 @@ licence = "MIT"
 [[file]]
 path = "tools/sfx.py"
 generator = "hand-written"
-sha256 = "4937414f3bf2e64cec1d6d08d61f9ef2322e2f2d430d093167d32f1153d976bd"
+sha256 = "9e691a662561575bee081221484d1f77c890ecd98584a06026d2435dc660eb11"
 licence = "MIT"
 
 [[file]]

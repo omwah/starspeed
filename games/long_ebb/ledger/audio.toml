@@ -11,6 +11,15 @@ sha256 = "982d0d34b32ec93f4dcd6f5de73d52ddd4744641e46e652e3fb6cf62e4bedbec"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/blaster.wav"
+generator = "tools/sfx.py"
+command = "python3 tools/sfx.py blaster"
+inputs = []
+seed = 71
+sha256 = "d77216e3deec7858f9951ab5c05e8718e24034524b08a9a4e5f47455e350feda"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/hit_taken.wav"
 generator = "tools/sfx.py"
 command = "python3 tools/sfx.py hit_taken"

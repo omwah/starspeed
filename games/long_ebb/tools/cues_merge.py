@@ -31,8 +31,10 @@ RENAMES = {
 # sounds the game has are given (the game's other `effect.fight.*` and `effect.trade.*` sounds are asked
 # for by name). Every number names a cue. In this game's fights the numbers 10 and 15 are sent only by
 # two hulls bumping (`bump_sound` and `heavy_sound` of rules/fight_world.json), so they play the bump
-# and the heavy bump; a shot that lands on the tug is asked for by name (`effect.cockpit.hit`).
+# and the heavy bump; a shot that lands on the tug is asked for by name (`effect.cockpit.hit`). The
+# number 3 is a bolt leaving a barrel: a craft's blasters (the hornet's), and the turret's.
 NUMBERS = {
+    "3": "effect.fight.blaster",
     "5": "effect.cockpit.launch",
     "6": "effect.cockpit.main_gun",
     "9": "effect.cockpit.explosion",

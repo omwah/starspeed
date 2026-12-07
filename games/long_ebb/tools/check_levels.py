@@ -64,7 +64,8 @@ OPEN_END = {UP, LOOP, RUN}
 LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2),
            "klaxon.wav": (0.4, 0.6),   # (sounded again every second: half of it is the gap)
-           "lance.wav": (0.3, 0.7)}    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
+           "lance.wav": (0.3, 0.7),    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
+           "blaster.wav": (0.15, 0.4)}  # (a craft's blasters fire again after 12 frames: 0.8 s)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
 SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
@@ -77,7 +78,9 @@ DULL_HZ = 500.0
 
 # A gun has weight and a crack: at least the first share of its energy lies below the first frequency
 # and at least the second share above the second.
-GUNS = {"lance.wav": ((250.0, 0.20), (2000.0, 0.08))}
+GUNS = {"lance.wav": ((250.0, 0.20), (2000.0, 0.08)), "blaster.wav": ((250.0, 0.20), (2000.0, 0.05))}
+# A craft's gun is lighter than the tug's: shorter, and with less of its energy below this.
+DEEP_HZ = 150.0
 
 # Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
 PLAYS = {"effect.cockpit.klaxon": "klaxon.wav"}
@@ -263,6 +266,11 @@ def main(argv):
     if "seconds" in measured.get("bump.wav", {}) and "seconds" in measured.get("bump_heavy.wav", {}) \
             and measured["bump_heavy.wav"]["seconds"] <= measured["bump.wav"]["seconds"]:
         faults.append("bump_heavy.wav: is not longer than bump.wav")
+    if "below" in measured.get("lance.wav", {}) and "below" in measured.get("blaster.wav", {}):
+        tug, craft = measured["lance.wav"], measured["blaster.wav"]
+        if craft["seconds"] >= tug["seconds"] or craft["below"](DEEP_HZ) >= tug["below"](DEEP_HZ):
+            faults.append("blaster.wav: is not lighter than lance.wav (shorter, and less of it below "
+                          f"{DEEP_HZ:.0f} Hz)")
     more, joins = drive_faults(measured, None if arguments else CUES)
     faults += more
     if not arguments:

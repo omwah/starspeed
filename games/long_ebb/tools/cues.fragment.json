@@ -21,6 +21,7 @@
       {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
 
     "effect.fight.lance": {"priority": 3, "sources": [{"recording": "audio/lance.wav"}]},
+    "effect.fight.blaster": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/blaster.wav"}]},
     "effect.cockpit.system_damaged": {"priority": 5, "sources": [{"recording": "audio/hit_taken.wav"}]},
     "effect.fight.bump": {"priority": 4, "volume": 0.7, "sources": [{"recording": "audio/bump.wav"}]},
     "effect.fight.bump_heavy": {"priority": 5, "sources": [{"recording": "audio/bump_heavy.wav"}]},

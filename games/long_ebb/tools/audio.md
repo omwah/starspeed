@@ -29,6 +29,7 @@ runs `check_levels.py`.
 | File | What it is | How it is built |
 |---|---|---|
 | `lance.wav` | the tug's gun | a thump falling from 150 to 42 Hz, a crack of bright noise (above 3000 Hz, seed 11, gone in 0.05 s) with a band of noise about 1800 Hz (seed 13), a body of three partials falling from 1200 to 140 Hz, a tail of noise that darkens from 2050 to 250 Hz (seed 17), all pressed hard against a soft limit |
+| `blaster.wav` | a craft's blasters (the hornet's) | a zap of three odd partials falling from 1700 to 380 Hz, a knock falling from 190 to 75 Hz, a tick of bright noise (above 3500 Hz, seed 71), pressed lightly against the soft limit |
 | `hit_taken.wav` | a blow on the tug | a thud falling from 110 Hz, four plate tones, low noise (seed 23) |
 | `bump.wav` | two hulls touching | a boom falling from 74 to 40 Hz, a knock falling from 120 Hz, six dull plate tones from 137 to 443 Hz (two of them 2.5 Hz apart, so they beat), a rumble of noise that darkens from 880 to 180 Hz (seed 73), all pressed against a soft limit |
 | `bump_heavy.wav` | two massive hulls ramming | a boom falling from 66 to 30 Hz that takes a second to die, a knock falling from 105 Hz, a second blow 0.11 s after the first, eight dull plate tones from 97 to 478 Hz (two pairs beating), a crunch of noise that darkens from 1470 to 170 Hz (seed 79), pressed harder against the limit |
@@ -162,6 +163,7 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 
 | File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| blaster.wav | 0.260 | -6.00 | -19.6 | -20.9 | -13.1 | 0 | 0.1 | 4.8 | 1209 | 0.0000 | 0.0000 |
 | bump.wav | 0.600 | -6.00 | -20.4 | -34.4 | -11.9 | 0 | 0.2 | 4.6 | 117 | 0.0000 | 0.0000 |
 | bump_heavy.wav | 1.050 | -6.00 | -22.1 | -33.1 | -11.8 | 0 | 0.2 | 9.6 | 168 | 0.0000 | 0.0000 |
 | deal.wav | 1.000 | -6.00 | -19.5 | -20.2 | -13.8 | 0 | 0.2 | 11.9 | 888 | 0.0000 | 0.0000 |
@@ -217,6 +219,12 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   when it was two falling sines, and as the ear weighs it the new one is 3.6 dB quieter in the mean at the same
   peak, most of it being low. `check_levels.py` holds its length (0.3 to 0.7 s) and wants a fifth of its energy
   below 250 Hz and a twelfth above 2000 Hz.
+- The blasters: `effect.fight.blaster` (`blaster.wav`, at 0.8 with priority 3), which the fight asks for by the
+  number 3 (a bolt leaving a barrel). The game had no sound for that number before. The turret's bolts send the
+  same number, so a turret would sound the same. It is 0.26 s and a craft fires again after 0.8 s
+  (`blaster_delay`, 12 frames); a craft with two barrels sends the number twice in one frame and is heard once.
+  `check_levels.py` holds its length (0.15 to 0.4 s), wants a fifth of its energy below 250 Hz and a twentieth
+  above 2000 Hz, and wants it shorter than the lance and with less of its energy below 150 Hz.
 - The bumps: `effect.fight.bump` (`bump.wav`, at 0.7 with priority 4) and `effect.fight.bump_heavy`
   (`bump_heavy.wav`, at full volume with priority 5). The fight says which by the blow's impulse
   (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
@@ -234,7 +242,7 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
 
 ## Choices made here
 
-- Effect file names: `lance`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `klaxon`, `menu_move`, `menu_confirm`,
+- Effect file names: `lance`, `blaster`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `klaxon`, `menu_move`, `menu_confirm`,
   `deal`, and `drive_spin_up`, `drive_loop`, `drive_spin_down`, `drive_run`.
 - The drive's note is 147 Hz, not D3's 146.83 Hz (1.9 cents sharp), so that a cycle is 150 whole frames and the
   loop needs no cross-fade.
@@ -253,6 +261,8 @@ its join is not felt as a stumble; that the middle voice's off-beat figure does 
 lance is big and not a thud with a hiss on it, and that its tail is not a smear (it is 0.5 s long and the gun
 fires again after 1.6 s at the soonest: `gun_delay` less 12 frames an emitter, at 15 frames a second); that the blow on the tug can be heard on small speakers (most
 of its energy is below 300 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
+Of the blasters: that they are a small craft's guns, lighter than the lance and not puny, that the two cannot be
+mistaken for one another, and that 0.8 beside the lance's full volume is the right balance.
 Of the bumps: that they sound like two massive things striking and not like a drum, that the light one can be
 heard at all on small speakers (nearly all of both is below 500 Hz), and that a ram that costs something, which
 the program also answers with the blow on the tug (`effect.cockpit.hit`, `hit_taken.wav`, asked for by name),
