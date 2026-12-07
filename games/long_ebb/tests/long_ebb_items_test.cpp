@@ -432,14 +432,14 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
     ASSERT_TRUE(game.begin());
     games::hooks::screen_args args;
     args.numbers["species"] =
-        2; // the Vellid, who buy hornets and berth chits of the starting stores
+        2; // the Vellid, who buy hornets and seed cases of the starting stores
     auto screen = game.run.game->make_named("trade", args);
     auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
     ASSERT_NE(page, nullptr);
     std::vector<std::string> rows;
     for (const int i : page->player_rows(false))
         rows.push_back(game.run.host->data().items->at(i).id);
-    EXPECT_EQ(rows, (std::vector<std::string>{"hornet", "berth_chit", "gnat", "maul", "scoop_pod",
+    EXPECT_EQ(rows, (std::vector<std::string>{"hornet", "seed_case", "gnat", "maul", "scoop_pod",
                                               "hail_buoy", "plating"}));
     auto& session = const_cast<games::trade::session&>(page->session());
     EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
@@ -475,7 +475,7 @@ TEST(long_ebb_items, every_item_has_a_line_on_the_trade_page_that_fits_the_messa
         EXPECT_LE(measure.text_width(assets.label_font, line), assets.layout.caption.width - 32);
         if (line == "Seed case: living seed from the ark's gardens.") {
             ++seed_cases;
-            EXPECT_TRUE(item.id == "berth_chit" || item.id == "seed_case");
+            EXPECT_TRUE(item.id == "seed_case");
         } else {
             EXPECT_TRUE(line.starts_with(item.name + ": "));
         }
