@@ -1,6 +1,5 @@
 """Paints the sprites of a blow: what is shown where a shot, a missile or a ram strikes (the tug's own
-hull and screens, and the hulls and screens of what the tug strikes) and the marks a blow leaves on the
-cockpit's window.
+hull and screens, and the hulls and screens of what the tug strikes).
 
     damage_art.py <game dir>           # pictures/hit_effects.png and pictures/hit_effects.cuts.json
     damage_art.py <game dir> --check   # exits 1 if the two files are not what this would write
@@ -18,9 +17,8 @@ blow in the middle of each, entry 0 clear round what is drawn:
   dealt.spark, dealt.breach, dealt.shield   the same done to another ship, in the ember's golds, bare
                  steel and the cold light of ice
   dealt.glance   a shot turned aside by armour: a grey flash, chips off to one side and the scuff
-  mark.scorch.0 to 3, mark.crack.0 to 3   soot and cracks for the cockpit's window
 
-`rules/fight_effects.json` may name a strip as a look's `picture` (and the marks as the window's);
+`rules/fight_effects.json` may name a strip as a look's `picture`;
 tools/pictures.md, "The sprites of a blow", says which strip is meant for which look, and what a repaint
 must keep. Needs numpy and Pillow.
 """
@@ -37,7 +35,7 @@ from PIL import Image, ImageDraw
 import quantise as Q
 
 P = Q.pal()
-SHEET_W, SHEET_H = 1024, 672
+SHEET_W, SHEET_H = 1024, 576
 FRAMES = 8
 BAYER = (Q.BAYER8 + 0.5) / 64.0
 
@@ -355,53 +353,6 @@ def glance_strip(seed):
     return out
 
 
-def scorch_mark(seed):
-    """Soot on the window, 96 x 96: thick at the middle, thin and smeared at its edge, the view showing through."""
-    n = 96
-    rng = np.random.default_rng(seed)
-    x, y = grid(n)
-    deep = blot(n, rng, 30.0 + rng.random() * 8.0, (4 + seed % 3, 9))
-    smear = rng.random() * 6.28
-    along = x * math.cos(smear) + y * math.sin(smear)
-    across = -x * math.sin(smear) + y * math.cos(smear)
-    tail = np.clip(1.0 - np.abs(across) / 14.0, 0, 1) * np.clip(1.0 - np.abs(along - 16.0) / 28.0, 0, 1) * 0.5
-    streaks = 0.75 + 0.25 * np.sin(across * 1.3 + rng.random() * 6.28)
-    cover = np.clip(np.maximum(deep * 1.25, tail * streaks), 0, 1) * 0.8
-    a = np.zeros((n, n), dtype=np.uint8)
-    put_veil(a, cover, [ramp("grey", 1), ramp("glow", 3), ramp("grey", 3), ramp("glow", 5), ramp("grey", 4)], np.clip(deep * 1.5, 0, 1))
-    return frame_clear(a)
-
-
-def crack_mark(seed):
-    """Cracks in the window, 96 x 96: a chip where the blow came, cracks running out of it and a few across."""
-    n = 96
-    rng = np.random.default_rng(seed)
-    count = 5 + seed % 3
-    turn = rng.random() * 6.28
-    main = [jagged(rng, turn + k * 6.2832 / count + (rng.random() - 0.5) * 0.6, 20.0 + rng.random() * 22.0, 6.5, 0.4, 2.5)
-            for k in range(count)]
-    bright, dim, shade = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
-    for k, c in enumerate(main):
-        stroke(bright, c, 1.0, 1.0)
-        stroke(shade, [(px + 1, py + 1) for px, py in c], 1.0, 1.0)
-        if len(c) > 3:  # a twig off it, and a crack across to the next
-            at = c[len(c) // 2]
-            twig = jagged(rng, math.atan2(at[1], at[0]) + (0.8 if k % 2 else -0.8), 6.0 + rng.random() * 8.0, 4.0, 0.4)
-            stroke(dim, [at] + [(at[0] + px, at[1] + py) for px, py in twig[1:]], 1.0, 1.0)
-            other = main[(k + 1) % count]
-            if k % 2 == 0 and len(other) > 2:
-                stroke(dim, [c[2], ((c[2][0] + other[2][0]) * 0.55, (c[2][1] + other[2][1]) * 0.55), other[2]], 1.0, 1.0)
-    a = np.zeros((n, n), dtype=np.uint8)
-    a[shade > 0] = ramp("grey", 3)
-    a[dim > 0] = ramp("grey", 9)
-    a[bright > 0] = ramp("grey", 13)
-    x, y = grid(n)
-    r = np.hypot(x, y)
-    a[r < 3.2] = ramp("grey", 15)
-    a[r < 1.8] = ramp("grey", 2)
-    return frame_clear(a)
-
-
 # name, the frames' side, where the strip starts on the sheet, how it is made, whether it turns round
 STRIPS = (
     ("taken.spark", 64, (0, 0), lambda: spark_strip(HOT_TAKEN, 11), False),
@@ -413,9 +364,6 @@ STRIPS = (
     ("taken.breach", 128, (0, 320), lambda: breach_strip(HOT_TAKEN, PAINT, 57), False),
     ("dealt.breach", 128, (0, 448), lambda: breach_strip(HOT_DEALT, STEEL, 71), False),
 )
-MARKS = tuple(("mark.scorch.%d" % k, (768 + (k % 2) * 96, 128 + (k // 2) * 96), lambda k=k: scorch_mark(90 + k))
-              for k in range(4)) + \
-    tuple(("mark.crack.%d" % k, (k * 96, 576), lambda k=k: crack_mark(120 + k)) for k in range(4))
 # Which strip is meant for which look of rules/fight_effects.json (side.weapon.result), for the game to take up.
 LOOKS = {
     "taken": {"bolt": {"hull": "taken.spark", "shield": "taken.shield"},
@@ -428,7 +376,6 @@ LOOKS = {
               "missile": {"hull": "dealt.breach", "shield": "dealt.shield", "turned": "dealt.glance"},
               "ram": {"hull": "dealt.breach", "shield": "dealt.shield"}},
 }
-MOST_COVER = {"mark.scorch": 0.45, "mark.crack": 0.12}  # the share of a mark that may be drawn: the view shows through
 
 
 def make():
@@ -451,19 +398,12 @@ def make():
             put("%s.%d" % (name, k), x + k * side, y, f)
         strips[name] = {"frames": ["%s.%d" % (name, k) for k in range(FRAMES)], "frame": [side, side],
                         "centre": [side // 2, side // 2], "loops": loops}
-    for name, (x, y), maker in MARKS:
-        piece = maker()
-        cover = np.count_nonzero(piece) / float(piece.size)
-        assert 0.01 < cover <= MOST_COVER[name.rsplit(".", 1)[0]], "%s covers %.3f" % (name, cover)
-        put(name, x, y, piece)
     cycled = [e for n in P["cycled"] for e in range(P["ramps"][n][0], P["ramps"][n][0] + P["ramps"][n][1])]
     assert not np.isin(sheet, cycled).any(), "a cycled entry is named"
     assert sheet.max() <= P["last"], "an entry past the game's colours is named"
     doc = {"about": "The sprites of a blow (tools/damage_art.py). Cuts are [x, y, width, height] in the sheet's own "
                     "pixels; a strip is its frames in order, the place of the blow at 'centre' of each; entry 0 is clear.",
            "sheet": "hit_effects", "size": [SHEET_W, SHEET_H], "cuts": cuts, "order": list(cuts), "strips": strips,
-           "marks": {"scorch": ["mark.scorch.%d" % k for k in range(4)], "crack": ["mark.crack.%d" % k for k in range(4)],
-                     "centre": [48, 48]},
            "looks": LOOKS, "entries": sorted(int(e) for e in np.unique(sheet) if e)}
     return sheet, json.dumps(doc, indent=1) + "\n"
 

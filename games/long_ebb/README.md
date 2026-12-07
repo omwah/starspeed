@@ -139,14 +139,14 @@ detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airp
 **Where a blow struck.** A hit that does harm shows where it struck: a flash and sparks at the place (warm for what
 your lance, missiles and craft do to a ship, cool where its shields took it, grey where its armour turned the bolt aside,
 red for what is done to the tug and its craft, pale blue where the tug's shields took it), seen from the cockpit and from
-a craft that looks back at the tug. When a hit harms the tug's hull the cockpit's window takes soot and cracks (the
-cabin's box in full, the rest of the hull a quarter as much) that stay about a minute and a half and then fade, with a
-flash across the glass. Bolts, missiles, rays and beams also shake the picture by their damage (up to a 120-point blow) and
-push the tug a little. The flashes and marks can be turned off in the Settings, Display, Hit effects. The pack's numbers
+a craft that looks back at the tug. When a hit harms the tug's hull the view from the cockpit breaks into a moment of
+static (longer for a heavier blow; the cabin's box counts in full, the rest of the hull a quarter as much), and nothing
+stays on the window after it. Bolts, missiles, rays and beams also shake the picture by their damage (up to a 120-point blow) and
+push the tug a little. The flashes and the static can be turned off in the Settings, Display, Hit effects. The pack's numbers
 are `hit_effects`, `hit_shake` and `hit_nudge` in `rules/fight_world.json` and the looks are in `rules/fight_effects.json`
 (see [docs/modding/experimental/fight-world.md](../../docs/modding/experimental/fight-world.md#what-a-blow-shows)); the
 looks are drawn shapes in palette entries with the sprites of `pictures/hit_effects.png` over them: each look names the
-strip meant for it as its `picture` and the window its marks.
+strip meant for it as its `picture`.
 
 **Meeting a fleet.** A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
 in `game.json`). The stars keep rushing, the console says who is near (the `warning` hail lines of

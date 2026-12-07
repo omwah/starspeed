@@ -495,7 +495,7 @@ path = "pictures/hit_effects.png"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "4eb50b94e45413fdaf1b88b8997fd97e518e44ff0825d1669843fb2517e6f8a1"
+sha256 = "7e7ded47ca3d76972520bce5666170adcc418883f0134b030e5ed02a0a4ad915"
 licence = "CC0-1.0"
 
 [[file]]
@@ -503,7 +503,7 @@ path = "pictures/hit_effects.cuts.json"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "0f1099bb376faaf28907fbc8fc429be064ad4af1fd29516b1ec63035d98bcfa0"
+sha256 = "b33b08aa32b6fbca6158a99c85c4537a6aee04dc0951726eeeba58458182947c"
 licence = "CC0-1.0"
 
 [[file]]

@@ -260,14 +260,8 @@
   "cabin_box": 4,
   "other_per_mille": 250,
   "damage_per_mark": 40,
-  "most_marks": 8,
-  "life_frames": 1500,
-  "fade_frames": 600,
   "flash_colour": 223,
-  "flash_frames": 5,
-  "scorch_colour": 66,
-  "crack_colour": 14,
-  "picture": "marks"
+  "flash_frames": 5
  },
  "sheet": "hit_effects"
 }

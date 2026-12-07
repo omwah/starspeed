@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "86d7e57baa8e2116f0824681c98bb865dbbe363e3546fa147c18180904a2cca7"
+sha256 = "a4a3a6df77409366371288605c078920f4da256149f2046ec3b9a55d682d7297"
 licence = "CC0-1.0"
 
 [[file]]
@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "7dac1fd2cc942f45532b7c53a90a23d0b782ea92c167ca2ef2c4bf77fbd8c46c"
+sha256 = "e7b8b896effdd5aa709df404450fa3e67dd7e4500831a317bf0c611357b4ba9b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1112,7 +1112,7 @@ path = "pictures/hit_effects.cuts.json"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "0f1099bb376faaf28907fbc8fc429be064ad4af1fd29516b1ec63035d98bcfa0"
+sha256 = "b33b08aa32b6fbca6158a99c85c4537a6aee04dc0951726eeeba58458182947c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1120,7 +1120,7 @@ path = "pictures/hit_effects.png"
 generator = "tools/damage_art.py"
 command = "python3 tools/damage_art.py ."
 inputs = ["tools/quantise.py", "tools/palette.json"]
-sha256 = "4eb50b94e45413fdaf1b88b8997fd97e518e44ff0825d1669843fb2517e6f8a1"
+sha256 = "7e7ded47ca3d76972520bce5666170adcc418883f0134b030e5ed02a0a4ad915"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1370,7 +1370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_effects.json"
 generator = "hand-written"
-sha256 = "1164903f120b7077a6d752fdea8d85f8b467cb160106d9a2c4e4e3f634cd35c3"
+sha256 = "150544926407c44835f4b52614696bae7a1ec5ca2da6955e264d1caaca23b1dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1703,7 +1703,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "0fb7aa0c754da82d4e3459cfafedc09ab298c7bec50321a9288da9652ef12422"
+sha256 = "5cafe5c0d60070099991485496d51a438d8e951fc4e6351f3e36c6362497f8a1"
 licence = "MIT"
 
 [[file]]
@@ -1787,7 +1787,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "39705ba5bd9a971d382a19cc3df43791c93fd6ab2367ac08c0cf56d8a1bc17ed"
+sha256 = "a899db01186bc5907cf3096c3cac516f5b66132e75a964aa4255da9ca5e0c0bc"
 licence = "MIT"
 
 [[file]]
@@ -2063,7 +2063,7 @@ licence = "MIT"
 [[file]]
 path = "tools/damage_art.py"
 generator = "hand-written"
-sha256 = "db09a10419617671bbee968890199debc04e33acac0d37b4effd9107a628c664"
+sha256 = "a3a81f8b706a2092fdc3958747b2f241c20b5d17f286d16b51578851e264e60a"
 licence = "MIT"
 
 [[file]]
@@ -2178,7 +2178,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "07d9cf73cdef6787bbf533ee2795283b8049362fe179190cba80daf171537924"
+sha256 = "8967e89caeb6b27fc04545607a53f9c37a98e53a33235fd4c72c795062b415ee"
 licence = "CC0-1.0"
 
 [[file]]

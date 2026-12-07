@@ -90,7 +90,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
-| `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square) and eight marks for the cockpit's window (96 x 96), colour 0 clear (see "The sprites of a blow") |
+| `pictures/hit_effects.png` | 1024 x 576 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
@@ -150,15 +150,14 @@ If the places must move, change `places.CRAFTS` and run `layouts.py` and `craft_
 ## The sprites of a blow (`tools/damage_art.py`, `pictures/hit_effects.png`, `pictures/hit_effects.cuts.json`)
 
 What a blow shows where it strikes, as pictures: sprites for the looks of `rules/fight_effects.json` (each look may
-name a `picture`, and the window's marks one of their own) in place of the discs and lines the game draws from the
+name a `picture`) in place of the discs and lines the game draws from the
 looks' colours. **The game draws them**: `rules/fight_effects.json` names the sheet (`"sheet": "hit_effects"`), each look's
-`picture` is the strip meant for it (as `looks` below says) and the viewport's `picture` is `marks`; a strip is drawn over
-the look's flash and sparks, frame by frame through the look's life, as wide as the flash is across (the look's `size`), and
-the window's marks lay a scorch and a crack over the drawn ones, scaled by the mark's size and fading with it
-(`docs/modding/experimental/fight-world.md`). The sheet is drawn in code, straight onto the
+`picture` is the strip meant for it (as `looks` below says); a strip is drawn over
+the look's flash and sparks, frame by frame through the look's life, as wide as the flash is across (the look's `size`)
+(`docs/modding/experimental/fight-world.md`). The cockpit's window has no sprites: it flashes and takes no marks. The sheet is drawn in code, straight onto the
 palette (no renders; two runs give the same bytes), and `hit_effects.cuts.json` says where everything is: `cuts`
 (`[x, y, width, height]` by name), `strips` (each strip's `frames` in order, the `frame`'s size, the `centre` of a
-frame, which is the place of the blow, and whether it `loops`), `marks` (the window's), `looks` (which strip is
+frame, which is the place of the blow, and whether it `loops`), `looks` (which strip is
 meant for which look, by side, weapon and what the blow did) and `entries` (the palette entries the sheet names).
 
 | Strip | Frame | What it is | Meant for |
@@ -169,8 +168,6 @@ meant for which look, by side, weapon and what the blow did) and `entries` (the 
 | `taken.shield` | 96 x 96, 8 | the tug's screen taking a blow: a ring of the interface's cyan running out from the place, the screen's facets lit behind it | `taken` on the shield, every weapon |
 | `dealt.spark`, `dealt.breach`, `dealt.shield` | as above | the same done to another ship: the ember's golds for the heat, chips of bare steel, the cold light of ice for a screen | `dealt` on the hull and the shield |
 | `dealt.glance` | 64 x 64, 8 | a shot the armour turned: a grey flash, chips off to one side and the bright scuff | `dealt` turned |
-| `mark.scorch.0` to `.3` | 96 x 96 | soot on the cockpit's window: thick at the middle, smeared to one side, an ordered pattern of drawn and clear pixels so that the view shows through (a sixth of the square at most is drawn) | `viewport` |
-| `mark.crack.0` to `.3` | 96 x 96 | cracks in the window: a chip where the blow came, five to seven cracks running out of it with twigs and a few across, a dark line under each | `viewport` |
 
 The tug's side is told from the other by its colours, as the drawn looks are: what strikes the tug burns down into the
 `stop` reds (entries 217 to 223) and throws off the tug's own `paint`; what the tug strikes burns in the `glow` run alone and
@@ -180,9 +177,7 @@ throws off `steel`. A screen is `signal` for the tug's and `ice` for another's.
 by the same script), eight frames to a strip with the place of the blow at the middle of each, entry 0 clear wherever
 nothing is drawn and along the outermost row and column of every frame (so that a frame drawn larger shows no edge of
 its neighbour), only the palette's steady entries (never 176 to 191: a fight is shown over the cockpit, whose colours
-may be turned) and none past 224. A mark for the window must stay mostly clear (the script stops if soot covers more
-than 45 in 100 of its square or a crack more than 12): the pilot has to see through it. The script checks all of
-this as it draws.
+may be turned) and none past 224. The script checks all of this as it draws.
 
 ## The tide over the chart (`tools/tide_art.py`)
 

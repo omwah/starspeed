@@ -454,6 +454,19 @@ TEST(hit_effects, the_window_takes_a_share_of_blows_on_other_boxes_by_the_pack_a
     EXPECT_EQ(marked(1000, strike::result::shield, 4), 0) << "the shields took it";
 }
 
+TEST(hit_effects, a_window_that_holds_no_marks_still_flashes) {
+    auto effects = std::make_shared<fight_effects>(*test_effects());
+    effects->viewport.most_marks = 0, effects->viewport.life_frames = 0;
+    screens::hit_effects fx;
+    fx.set_effects(effects);
+    strike blow;
+    blow.what = strike::result::hull, blow.ours = true, blow.victim = 0;
+    blow.damage = 60, blow.box = effects->viewport.cabin_box;
+    EXPECT_EQ(fx.mark_window(blow), 60);
+    EXPECT_GT(fx.flash_left(), 0) << "the window flashes";
+    EXPECT_TRUE(fx.marks().empty()) << "and takes no mark";
+}
+
 TEST(hit_effects, marks_are_made_in_the_ships_cockpit_only_and_with_the_pack_and_the_switch) {
     for (const auto& o :
          {options{false, true, true}, options{true, false, true}, options{true, true, false}}) {
@@ -549,12 +562,21 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
     EXPECT_EQ(e.sheet, "blows");
     EXPECT_EQ(e.viewport.cabin_box, 4);
     EXPECT_TRUE(e.viewport.shown());
+    // A window that only flashes names no number or life of marks.
+    hooks::game_data flashing;
+    ASSERT_EQ(read_says(flashing, R"({"viewport": {"damage_per_mark": 20, "flash_colour": 95,
+                                                  "flash_frames": 6}})"),
+              "");
+    EXPECT_TRUE(flashing.fight_effects.viewport.shown());
+    EXPECT_EQ(flashing.fight_effects.viewport.most_marks, 0);
     for (
         const char* bad :
         {R"({"mystery": 1})", R"({"dealt": {"club": {}}})",
          R"({"dealt": {"bolt": {"hull": {"life": 5}}}})",
          R"({"dealt": {"bolt": {"hull": {"colours": [300], "life": 5}}}})",
          R"({"viewport": {"most_marks": 1}})",
+         R"({"viewport": {"damage_per_mark": 20, "most_marks": 1}})",
+         R"({"viewport": {"damage_per_mark": 20, "life_frames": 900}})",
          R"({"taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "x"}}}})",
          R"({"sheet": "blows", "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "A b"}}}})"}) {
         hooks::game_data other;

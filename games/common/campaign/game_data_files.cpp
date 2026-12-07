@@ -820,17 +820,20 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
     }
     if (entry.contains("viewport")) {
         const auto& v = entry.at("viewport");
-        fields_of(v, "viewport", {"damage_per_mark", "most_marks", "life_frames"},
-                  {"cabin_box", "other_per_mille", "flash_colour", "flash_frames", "scorch_colour",
-                   "crack_colour", "fade_frames", "picture"});
+        fields_of(v, "viewport", {"damage_per_mark"},
+                  {"most_marks", "life_frames", "cabin_box", "other_per_mille", "flash_colour",
+                   "flash_frames", "scorch_colour", "crack_colour", "fade_frames", "picture"});
         auto& out = made.viewport;
         out.damage_per_mark = whole(v.at("damage_per_mark"), "damage_per_mark", 1, 32767);
-        out.most_marks = whole(v.at("most_marks"), "most_marks", 1, 64);
-        out.life_frames = whole(v.at("life_frames"), "life_frames", 1, 100000);
+        // (A window that only flashes gives neither of the two.)
+        if (v.contains("most_marks") != v.contains("life_frames"))
+            throw std::runtime_error("\"most_marks\" and \"life_frames\" need each other");
         const auto opt = [&](const char* key, int& into, int least, int most) {
             if (v.contains(key))
                 into = whole(v.at(key), key, least, most);
         };
+        opt("most_marks", out.most_marks, 1, 64);
+        opt("life_frames", out.life_frames, 1, 100000);
         opt("cabin_box", out.cabin_box, -1, 63);
         opt("other_per_mille", out.other_per_mille, 0, 1000);
         opt("flash_colour", out.flash_colour, 0, 255);

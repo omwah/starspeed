@@ -4542,9 +4542,15 @@ TEST(long_ebb_cockpit, the_pack_has_the_tug_show_a_blow_where_it_struck_by_its_o
             for (const auto& look : weapon)
                 for (const int c : look.colours)
                     EXPECT_TRUE(in_palette(c)) << c;
-    for (const int c : {effects.viewport.flash_colour, effects.viewport.scorch_colour,
-                        effects.viewport.crack_colour})
-        EXPECT_TRUE(in_palette(c)) << c;
+    EXPECT_TRUE(in_palette(effects.viewport.flash_colour)) << effects.viewport.flash_colour;
+    // The window gives static only: it holds no marks, and the sheet ships no art for them.
+    EXPECT_GT(effects.viewport.flash_frames, 0);
+    EXPECT_EQ(effects.viewport.most_marks, 0);
+    EXPECT_TRUE(effects.viewport.picture.empty());
+    const auto cuts = json_of("pictures/hit_effects.cuts.json");
+    EXPECT_FALSE(cuts.contains("marks"));
+    for (const auto& [name, box] : cuts.at("cuts").items())
+        EXPECT_NE(name.rfind("mark.", 0), 0u) << name;
     // The tug's cabin is the last of its five boxes.
     const auto boxes = json_of("content/hit_boxes.json");
     EXPECT_EQ(static_cast<int>(boxes.at("player").at(1).size()), effects.viewport.cabin_box + 1);
@@ -4612,35 +4618,35 @@ TEST(long_ebb_cockpit, a_blow_is_seen_where_it_struck_in_a_look_for_each_weapon_
     }
 }
 
-TEST(long_ebb_cockpit, a_blow_on_the_cabin_marks_the_window_with_soot_and_cracks_that_last) {
+TEST(long_ebb_cockpit, a_blow_on_the_cabin_gives_the_window_static_and_leaves_no_mark) {
     SKIP_WITHOUT_LARGE_FILES();
     using weapon = games::combat::strike::weapon;
     using result = games::combat::strike::result;
     const places p;
-    const auto before = picture_after({}, "starspeed_long_ebb_hit_window_base");
-    const auto blown = [&](int box) {
+    // The window shortly after a blow on the cabin, and long after it (or at the same times with
+    // no blow).
+    const auto flown = [&](bool struck) {
         cockpit_game game("starspeed_long_ebb_hit_window");
         EXPECT_TRUE(game.begin());
         auto* const screen = game.fight(3, 1, 30);
         EXPECT_NE(screen, nullptr);
-        cockpit_game::world_of(*screen).strikes.push_back(
-            blow(weapon::bolt, result::hull, 0, true, 80, box));
+        if (struck)
+            cockpit_game::world_of(*screen).strikes.push_back(
+                blow(weapon::bolt, result::hull, 0, true, 80, 4));
         game.walk->run_ticks(8);
-        shoot(game.walk->picture(), "window_first_" + std::to_string(box) + ".png");
+        const auto first = game.walk->picture();
+        shoot(first, struck ? "window_first.png" : "window_first_none.png");
         game.walk->run_ticks(200);
-        shoot(game.walk->picture(), "window_later_" + std::to_string(box) + ".png");
-        return game.walk->picture();
+        shoot(game.walk->picture(), struck ? "window_later.png" : "window_later_none.png");
+        return std::pair{first, game.walk->picture()};
     };
-    const auto cabin = blown(4);
-    const auto elsewhere = blown(0);
-    const auto soot = p.entry(66), crack = p.entry(14);
-    const auto marks = [&](const content::image& picture) {
-        return count_of(picture, 0, 0, 960, 540, soot) + count_of(picture, 0, 0, 960, 540, crack);
-    };
-    const int base = marks(before);
-    EXPECT_GT(marks(cabin), base + 60) << "the cabin's blow marks the window and the marks last";
-    EXPECT_GT(marks(elsewhere), base) << "a blow on another box marks it by the pack's share";
-    EXPECT_GT(marks(cabin), marks(elsewhere)) << "the cabin's blow marks it more";
+    const auto [first, later] = flown(true);
+    const auto [first_none, later_none] = flown(false);
+    const auto grain = p.entry(223);
+    EXPECT_GT(count_of(first, 0, 0, 960, 540, grain),
+              count_of(first_none, 0, 0, 960, 540, grain) + 10000)
+        << "the static over the window";
+    EXPECT_EQ(later.pixels, later_none.pixels) << "nothing of the blow stays on the window";
 }
 
 TEST(long_ebb_cockpit, a_blow_on_the_tug_is_seen_from_a_craft_that_looks_back_at_it) {

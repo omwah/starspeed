@@ -28,7 +28,7 @@ struct hit_look {
     bool shown() const { return life > 0 && !colours.empty(); }
 };
 
-/// The marks a blow on the ship's hull leaves on the cockpit's window.
+/// What a blow on the ship's hull does to the cockpit's window: a flash, and marks that stay.
 struct viewport_look {
     /// The box of the ship's model whose blows count in full (the cabin's); -1: none does.
     int cabin_box = -1;
@@ -38,14 +38,15 @@ struct viewport_look {
     int flash_frames = 0;    ///< how long the flash lasts for the heaviest blow (0: no flash)
     int scorch_colour = 0;   ///< the soot
     int crack_colour = 0;    ///< the cracks
-    int damage_per_mark = 0; ///< damage that makes one more mark (0: the window takes no marks)
-    int most_marks = 0;      ///< the marks the window holds at most
+    int damage_per_mark = 0; ///< damage that makes one more mark (0: the window shows nothing)
+    int most_marks = 0;      ///< the marks the window holds at most (0: it only flashes)
     int life_frames = 0;     ///< how long a mark stays in full
     int fade_frames = 0;     ///< how long it then takes to go
     /// Non-empty: each mark also lays a scorch and a crack of the sheet's `marks` over the window
     /// (over the drawn ones); the name is the cuts file's `marks`.
     std::string picture;
-    bool shown() const { return damage_per_mark > 0 && most_marks > 0 && life_frames > 0; }
+    bool holds_marks() const { return most_marks > 0 && life_frames > 0; }
+    bool shown() const { return damage_per_mark > 0 && (holds_marks() || flash_frames > 0); }
 };
 
 struct fight_effects {

@@ -25,7 +25,7 @@ namespace starspeed::settings {
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
 ///                            # have a fixed view)
-///     hit_effects = true     # the flashes, sparks and marks on the window where a blow strikes,
+///     hit_effects = true     # the flashes, sparks and what the window shows when a blow strikes,
 ///                            # in a game that has them (written only when false)
 ///
 ///     [audio]

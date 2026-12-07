@@ -683,12 +683,13 @@ The screen shows what a pack's `rules/fight_effects.json` says
   colours, the brightest in the middle; a spark is a short line from the place, in the colours as they dim. The look
   follows the body that was struck while it lasts. A look may name a `picture`: a strip of the file's `sheet` (see below), drawn over
   the flash and sparks.
-- `viewport` marks the cockpit's window when the ship's own hull is harmed and the view is from the ship: a blow on
+- `viewport` flashes and marks the cockpit's window when the ship's own hull is harmed and the view is from the ship: a blow on
   the box `cabin_box` of the ship's model counts in full, a blow on any other box by `other_per_mille`; every
   `damage_per_mark` of what counts makes a mark (one at least; the window holds at most `most_marks`, the oldest goes
   first): soot of `scorch_colour` and cracks of `crack_colour`, bigger for a heavier blow, on the side of the window the
   blow came to. The window also flashes in `flash_colour` for up to `flash_frames` (a blow of twice `damage_per_mark` or
-  more flashes for all of it). A mark stays `life_frames` and then fades over `fade_frames`. The marks are kept for the
+  more flashes for all of it). `most_marks` and `life_frames` go together: a `viewport` that gives neither only flashes
+  the window, and no mark is made or kept. A mark stays `life_frames` and then fades over `fade_frames`. The marks are kept for the
   fight only; a new fight starts with a clean window. A shield that took the blow marks nothing. With `picture` (and the
   file's `sheet`) each mark also lays a sprite of soot and one of cracks over the window, over the drawn ones.
 - `sheet` names a picture of the pack's (`pictures/<sheet>.png`, a palette picture whose colour 0 is clear) with

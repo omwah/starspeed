@@ -3,7 +3,7 @@
  "sheet": "hit_effects",
  "size": [
   1024,
-  672
+  576
  ],
  "cuts": {
   "taken.spark.0": [
@@ -389,54 +389,6 @@
    448,
    128,
    128
-  ],
-  "mark.scorch.0": [
-   768,
-   128,
-   96,
-   96
-  ],
-  "mark.scorch.1": [
-   864,
-   128,
-   96,
-   96
-  ],
-  "mark.scorch.2": [
-   768,
-   224,
-   96,
-   96
-  ],
-  "mark.scorch.3": [
-   864,
-   224,
-   96,
-   96
-  ],
-  "mark.crack.0": [
-   0,
-   576,
-   96,
-   96
-  ],
-  "mark.crack.1": [
-   96,
-   576,
-   96,
-   96
-  ],
-  "mark.crack.2": [
-   192,
-   576,
-   96,
-   96
-  ],
-  "mark.crack.3": [
-   288,
-   576,
-   96,
-   96
   ]
  },
  "order": [
@@ -503,15 +455,7 @@
   "dealt.breach.4",
   "dealt.breach.5",
   "dealt.breach.6",
-  "dealt.breach.7",
-  "mark.scorch.0",
-  "mark.scorch.1",
-  "mark.scorch.2",
-  "mark.scorch.3",
-  "mark.crack.0",
-  "mark.crack.1",
-  "mark.crack.2",
-  "mark.crack.3"
+  "dealt.breach.7"
  ],
  "strips": {
   "taken.spark": {
@@ -683,24 +627,6 @@
    "loops": false
   }
  },
- "marks": {
-  "scorch": [
-   "mark.scorch.0",
-   "mark.scorch.1",
-   "mark.scorch.2",
-   "mark.scorch.3"
-  ],
-  "crack": [
-   "mark.crack.0",
-   "mark.crack.1",
-   "mark.crack.2",
-   "mark.crack.3"
-  ],
-  "centre": [
-   48,
-   48
-  ]
- },
  "looks": {
   "taken": {
    "bolt": {
@@ -748,7 +674,6 @@
   1,
   2,
   3,
-  4,
   5,
   6,
   7,
@@ -769,8 +694,6 @@
   40,
   43,
   46,
-  67,
-  69,
   71,
   73,
   75,
