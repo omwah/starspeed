@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "a0d18e10fc9e3ab96d91ee11a3c40706bc5b6762a5042491041f40ea1ab7f425"
+sha256 = "21ddeb9f2698940b2fde398339de35e5af0dcaf5465a90ae0c45a39fe810d944"
 licence = "CC0-1.0"
 
 [[file]]
@@ -461,7 +461,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "f99788b6c8a0f4e451ab542b96ede77057d9e5457fece083e5d39fc97c2275f5"
+sha256 = "1c973e9eb636d608f4e8c35bf917b4b529ead79fd1c5d4cce54ad12844bdecd1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2117,7 +2117,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "919415c684ad55395983c629c328d9e7d1d7bdb685bdf1eff21ef5d03927fb0a"
+sha256 = "888c8216f26f752a522db47b4588de3ec62732f498f9700e6b07215aeea77890"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2397,7 +2397,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "f4fb62b9b09b124563dc487980d413cd412558bf1910a43faf26ba4fd760ed81"
+sha256 = "be4d09614f56d315d27e59523762c78b72ad36f25198b5af0f188cdb569a456f"
 licence = "CC0-1.0"
 
 [[file]]
