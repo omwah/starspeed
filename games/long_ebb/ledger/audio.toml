@@ -7,7 +7,7 @@ generator = "tools/sfx.py"
 command = "python3 tools/sfx.py lance"
 inputs = []
 seed = 11
-sha256 = "bd3420633dbeb1c11a7a866960af5dbd90df62fa45d93d4253056887d0903c2c"
+sha256 = "982d0d34b32ec93f4dcd6f5de73d52ddd4744641e46e652e3fb6cf62e4bedbec"
 licence = "CC0-1.0"
 
 [[file]]

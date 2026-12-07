@@ -86,11 +86,16 @@ def shaped(signal, drive):
 
 
 def lance():
-    """The tug's gun: a falling beam with a hiss at its start."""
-    t = seconds(0.34)
-    beam = sweep(t, 2100.0, 260.0, 1.6) + 0.45 * sweep(t, 4200.0, 520.0, 1.6)
-    hiss = filtered(noise(len(t), 11), 3200.0, 1.2, "band") * decay(t, 0.09)
-    return (beam * decay(t, 0.44) + 0.5 * hiss) * (1.0 - np.exp(-t / 0.002))
+    """The tug's gun: a low thump with a bright crack on it, a short falling body and a tail."""
+    t = seconds(0.50)
+    thump = sweep(t, 150.0, 42.0, 2.0) * decay(t, 0.38)
+    crack = filtered(noise(len(t), 11), 3000.0, 0.9, "high") * decay(t, 0.05) \
+        + 0.8 * filtered(noise(len(t), 13), 1800.0, 1.2, "band") * decay(t, 0.16)
+    turn = 2.0 * np.pi * np.cumsum(1200.0 * (140.0 / 1200.0) ** (1.0 - (1.0 - t / t[-1]) ** 2.2)) / RATE
+    body = (np.sin(turn) + 0.5 * np.sin(2.0 * turn) + 0.33 * np.sin(3.0 * turn)) * decay(t, 0.42)
+    tail = filtered(noise(len(t), 17), 1800.0 * np.exp(-t / 0.2) + 250.0, 0.8, "low") * decay(t, 1.0)
+    return shaped(1.0 * thump + 1.3 * crack + 1.0 * body + 1.0 * tail, 2.2) \
+        * (1.0 - np.exp(-t / 0.0015))
 
 
 def struck(t, start, tones):

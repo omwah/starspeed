@@ -9,7 +9,7 @@
     "music.ending.outcome_1": {"closing": true, "volume": 0.9, "sources": [{"midi": "music/ebb.mid", "length_ticks": 2800}, {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
     "music.ending.outcome_2": {"closing": true, "volume": 0.9, "sources": [{"midi": "music/ebb.mid", "length_ticks": 2800}, {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
     "music.ending.outcome_3": {"closing": true, "volume": 0.9, "sources": [{"midi": "music/ebb.mid", "length_ticks": 2800}, {"recording": "audio/ebb.wav", "length_ticks": 2800}]},
-    "effect.cockpit.main_gun": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/lance.wav"}]},
+    "effect.cockpit.main_gun": {"priority": 3, "sources": [{"recording": "audio/lance.wav"}]},
     "effect.cockpit.system_damaged": {"priority": 5, "sources": [{"recording": "audio/hit_taken.wav"}]},
     "effect.fight.bump": {"priority": 4, "volume": 0.7, "sources": [{"recording": "audio/bump.wav"}]},
     "effect.fight.bump_heavy": {"priority": 5, "sources": [{"recording": "audio/bump_heavy.wav"}]},

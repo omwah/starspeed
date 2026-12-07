@@ -63,7 +63,8 @@ OPEN_START = {LOOP, DOWN}
 OPEN_END = {UP, LOOP, RUN}
 LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "bump.wav": (0.3, 0.8), "bump_heavy.wav": (0.7, 1.2),
-           "klaxon.wav": (0.4, 0.6)}   # (sounded again every second: half of it is the gap)
+           "klaxon.wav": (0.4, 0.6),   # (sounded again every second: half of it is the gap)
+           "lance.wav": (0.3, 0.7)}    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
 SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
@@ -73,6 +74,10 @@ SHARED_BELOW_DB = 3.0                 # and none of the others more than this be
 # lie above DULL_HZ, and the heavy bump is the longer of the two.
 DULL = {"bump.wav": 0.10, "bump_heavy.wav": 0.10}
 DULL_HZ = 500.0
+
+# A gun has weight and a crack: at least the first share of its energy lies below the first frequency
+# and at least the second share above the second.
+GUNS = {"lance.wav": ((250.0, 0.20), (2000.0, 0.08))}
 
 # Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
 PLAYS = {"effect.cockpit.klaxon": "klaxon.wav"}
@@ -120,6 +125,7 @@ def measure(path):
         "trail_ms": 1000.0 * ((len(x) - 1 - loud[-1]) if len(loud) else len(x)) / form[0],
         "centroid_hz": float(np.sum(frequencies * spectrum) / np.sum(spectrum)),
         "bright": float(np.sum(spectrum[frequencies > DULL_HZ]) / np.sum(spectrum)),
+        "below": lambda hz: float(np.sum(spectrum[frequencies < hz]) / np.sum(spectrum)),
         "first": float(x[0]),
         "last": float(x[-1]),
         "mean": float(np.mean(x)),
@@ -151,6 +157,14 @@ def faults_of(name, m):
     if name in DULL and m["bright"] > DULL[name]:
         faults.append(f"{name}: {100.0 * m['bright']:.0f} per cent of it is above {DULL_HZ:.0f} Hz, "
                       f"more than {100.0 * DULL[name]:.0f}")
+    if name in GUNS:
+        (low_hz, low), (high_hz, high) = GUNS[name]
+        if m["below"](low_hz) < low:
+            faults.append(f"{name}: {100.0 * m['below'](low_hz):.0f} per cent of it is below "
+                          f"{low_hz:.0f} Hz, less than {100.0 * low:.0f}: it has no weight")
+        if 1.0 - m["below"](high_hz) < high:
+            faults.append(f"{name}: {100.0 * (1.0 - m['below'](high_hz)):.0f} per cent of it is above "
+                          f"{high_hz:.0f} Hz, less than {100.0 * high:.0f}: it has no crack")
     if not tune:
         if m["lead_ms"] > MOST_LEAD_MS:
             faults.append(f"{name}: {m['lead_ms']:.1f} ms of silence before it")
