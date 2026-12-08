@@ -339,7 +339,7 @@ ROOM_KINDS = (("spin_coil", "thrust_bell") * 4,
 # bed: the case machines.py builds round it, the black the picture has in it, and (room_hull(), in the picture's
 # pixels) the row of lamps, the number under them and the box that is pointed at and clicked. Move the bed and all
 # of it moves; the pipes that come to the case are machines.py's (its plumbing() says which).
-ROOM_HULL = (361, 368, 66, 50)
+ROOM_HULL = (_BANK_X + 20 - 33, 368, 66, 50)  # (in the middle under the cell bank and its line)
 ROOM_HULL_CASE = 5       # how far the case stands out round the bed, in units
 ROOM_HULL_LAMPS = 10     # lamps in the row
 ROOM_HULL_LOW = 30       # the hundredths at which, and under which, the gauge warns

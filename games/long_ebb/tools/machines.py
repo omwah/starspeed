@@ -395,8 +395,7 @@ def plumbing(K, L):
                    (L["sockets"][2][3][0] + 20, L["sockets"][2][3][1] + 20)):
         K.pipe([(mx, my + 30), (mx, tank_y - 16)], 4, 6, M["steel_light"], flange=M["brass"])
     # under the bank, the gauge of the hull: a cast case round the bed the game draws the gauge in, bolted to the
-    # deck, with the sensing line that comes down to it from the bank. The tanks' line ends at the small dial
-    # beside it, which reads them (it met the pump that stood here)
+    # deck, with the sensing line that comes down to it from the bank: the only line that comes to it
     px = bank_x + 20
     hx, hy, hw, hh = places.ROOM_HULL
     out = places.ROOM_HULL_CASE
@@ -411,9 +410,6 @@ def plumbing(K, L):
         P.stud(bx, hy - out / 2, 13, 1.2, M["iron_light"])
         P.stud(bx, hy + hh + out / 2, 13, 1.2, M["iron_light"])
     K.pipe([(px, bank_bottom + 12), (px, hy - out + 1)], 5, 8, M["steel_light"], flange=M["brass"])
-    dial = hx + hw + out + 13
-    K.pipe([(sx_ - 112, 398), (dial, 398), (dial, 381)], 4.5, 7, M["steel_light"], flange=M["brass"])
-    K.gauge(dial, 372, 9, 130)
     # two upright accumulators and a pipe to the ring
     dx, dy = L["drive"]["at"]
     for ax, ay in ((dx + 88, 42), (dx + 132, 50)):

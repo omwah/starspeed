@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "518d6ad2c264e68fcb8146ade2863ee0aa9ee77017ee6c8c99bde2601a21b934"
+sha256 = "23755aea601f5266f89342a5c956324151c3359e152f29a822fbd9e07726685b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "7227c319a5a553d32c4e3eeb3e78a9d0e9b2c931f60866166a1e4885ff9f0370"
+sha256 = "3a5192f2d1c6ec5f76e161130c418eefe0869aad3616cbe804644215774fa15f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1147,7 +1147,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 941
-sha256 = "621281fcda30f47f2b01297dd4ab0cd26e0190a03c54356df60dd2599c1a93d4"
+sha256 = "66f59a599f41e1f0e5b7725374654ec662d1249609fa150d4f6268a7b4586d3f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2246,7 +2246,7 @@ licence = "MIT"
 [[file]]
 path = "tools/machines.py"
 generator = "hand-written"
-sha256 = "4fd8a1a244945a2d0f3403c4e77f4c266476fbf9818eca7ffd8f6d92fb6f2c33"
+sha256 = "6945ac6c2d5ef0f3fc5f3b8a2ac3e09f37e131bd142684197b2e35ba7b38fdf0"
 licence = "MIT"
 
 [[file]]
@@ -2295,7 +2295,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "0bbac224bb72ef611926aa2480a864f97a4ce4baf304c212186463421ade9797"
+sha256 = "28cfcdc5d834cd8f2cd4d2d386f1a0122fd788ba30f6cf2e84c24979a24f200d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2313,7 +2313,7 @@ licence = "MIT"
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "5897bb7a4b89795447f1b2d305d7da252c227f61a8345f712fb1b8a8c04366da"
+sha256 = "f67a86ebd172237bb16c2ce781f1cfabf100f0a3afc6376e55aa20d901c09b1f"
 licence = "MIT"
 
 [[file]]

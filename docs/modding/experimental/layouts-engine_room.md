@@ -151,7 +151,7 @@ dark bed for it:
 |---|---|
 | `area` | the box it is pointed at and clicked in; its frame, two units wide, is drawn just inside it |
 | `bar`, `segments`, `gap` | the row of lamps (default 10, 2 units apart). As many are lit as the hundredths come to, rounded up: any hull at all lights one, and none is lit at 0 |
-| `number` | `{"x": 698, "width": 139, "y": 827}`: the number with a `%`, centred across `width` |
+| `number` | `{"x": 711, "width": 139, "y": 827}`: the number with a `%`, centred across `width` |
 | `low` | at this many hundredths and under it warns (default 30): the lit lamps, the number and the frame turn `warn` |
 | `fill`, `warn`, `dim`, `frame`, `point`, `armed`, `text` | palette entries: a lit lamp, the warning, an unlit lamp, the frame, the frame while it is pointed at, the frame while a click would mend the hull, and the number |
 | `label`, `about` | what the tip says while it is pointed at: the label and the number, then the words |
