@@ -381,6 +381,7 @@ TEST(long_ebb_practice, every_socket_can_be_filled_from_the_stock) {
 TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_midfight");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.to_practice());
     ASSERT_TRUE(game.to_fight(2));
@@ -481,6 +482,7 @@ TEST(long_ebb_practice, what_a_fight_breaks_is_mended_only_with_spares_and_nothi
 TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_effects");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.to_practice());
     struct numbers {
@@ -637,6 +639,7 @@ TEST(long_ebb_practice, what_a_fight_breaks_and_spends_is_there_for_the_next) {
 TEST(long_ebb_practice, a_button_in_the_room_makes_the_tug_new_again) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_reset");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.to_practice());
     const auto as_new = game.written();
@@ -683,6 +686,7 @@ TEST(long_ebb_practice, a_button_in_the_room_makes_the_tug_new_again) {
 TEST(long_ebb_practice, the_room_of_a_game_has_no_such_button_and_changes_the_ship_in_flight) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_practice_campaign_room");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto screen = game.run.game->make_combat(2, 0, false);
     auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());

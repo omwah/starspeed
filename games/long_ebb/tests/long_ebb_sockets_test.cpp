@@ -327,6 +327,7 @@ TEST(long_ebb_sockets, the_practice_tug_has_spares_for_every_socket) {
 TEST(long_ebb_sockets, the_tug_at_its_best_speed_strikes_a_ship_in_its_way_and_does_not_pass_it) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_sockets_fast");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto screen = game.run.game->make_combat(3, 0, false);
     auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());

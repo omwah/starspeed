@@ -208,6 +208,7 @@ int kite_at(wide_world& world, int x, int y, int z) {
 TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_leaves_it) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_launch");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     const char* const keys[3] = {"key:m", "key:g", "key:h"};
     struct attitude {
@@ -1605,6 +1606,7 @@ TEST(long_ebb_feel, a_craft_recalled_with_the_key_flies_into_its_bay_and_is_take
 TEST(long_ebb_feel, a_craft_flown_out_of_range_is_told_so_on_the_console_once) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_leash");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 0, 4);
     ASSERT_NE(screen, nullptr);

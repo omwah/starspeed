@@ -616,6 +616,7 @@ void keep_picture(const content::image& image, const std::string& name) {
 TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_fight) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_drive_parts");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_EQ(game.held("spin_coil"), 0);
     ASSERT_EQ(game.held("thrust_bell"), 0);

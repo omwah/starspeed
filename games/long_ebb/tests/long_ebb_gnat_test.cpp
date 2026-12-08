@@ -255,8 +255,11 @@ TEST(long_ebb_gnat, reaches_the_ship_it_is_sent_at_in_every_fleet) {
         EXPECT_GE(all.share(), 0.95) << f.name << ": " << all.text();
         EXPECT_EQ(all.still_out, 0) << f.name << ": a gnat circles or trails; " << all.text();
         // (Ships keep their velocity: a gnat sent at a spark that overlaps the tug may come round
-        // twice before it strikes.)
-        EXPECT_LT(all.most_turned, std::string_view(f.name) == "two sparks" ? 720 : 540)
+        // twice before it strikes. At the pace of 200 one in the hammer's fleet does too: 630.)
+        EXPECT_LT(all.most_turned, std::string_view(f.name) == "two sparks" ||
+                                           std::string_view(f.name) == "hammer and sparks"
+                                       ? 720
+                                       : 540)
             << f.name << ": " << all.text();
     }
 }

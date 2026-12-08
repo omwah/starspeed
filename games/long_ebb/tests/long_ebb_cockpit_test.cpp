@@ -900,6 +900,7 @@ TEST(long_ebb_cockpit,
      the_tugs_top_speed_is_forty_five_for_each_working_cell_and_the_slider_shows_its_share) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_top_speed");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(3, 1, 30);
     ASSERT_NE(screen, nullptr);
@@ -1244,6 +1245,7 @@ TEST(long_ebb_cockpit, the_compass_reads_the_system_chosen_on_the_chart_in_the_s
 TEST(long_ebb_cockpit, a_working_range_eye_lengthens_the_radars_reach_by_a_half) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_range_eye");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(3, 1, 30);
     ASSERT_NE(screen, nullptr);
@@ -2427,15 +2429,16 @@ TEST(long_ebb_cockpit,
         EXPECT_LT(nearest - least, 64 * 256);
         // The tug's own top speed carried it: well under the world's radius a frame.
         EXPECT_LT(fastest, std::int64_t{5000} * 256 / 100);
-        // The sun is a thousand thousand units off, 68,000 across: the engines at the best speed
-        // would need more than an hour of frames to reach its surface.
+        // The sun is a thousand thousand units off, 68,000 across: at the pack's pace of 200 the
+        // engines of this tug at its best speed need more than 39 minutes of frames to reach its
+        // surface.
         const auto sun_gap =
             games::combat::wide::length({std::int64_t{sun_at.x} - world.bodies[0].at.x,
                                          std::int64_t{sun_at.y} - world.bodies[0].at.y,
                                          std::int64_t{sun_at.z} - world.bodies[0].at.z});
-        const std::int64_t hour_of_frames = 60 * 60 * 17;
+        const std::int64_t frames_of_39_minutes = 39 * 60 * 17;
         EXPECT_GT((sun_gap - std::int64_t{68000} * 256) / std::max<std::int64_t>(1, fastest),
-                  hour_of_frames);
+                  frames_of_39_minutes);
         if (std::getenv("EBB_PROBE_REPORT"))
             std::fprintf(stderr,
                          "PROBE %s: surface after %d frames, top pace %lld fine a frame, sun %lld "
@@ -3907,16 +3910,16 @@ TEST(long_ebb_cockpit, the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_
         EXPECT_EQ(marks[i].category, ships[i].category);
     }
     const auto& ark = marks[ships.size()];
-    // (She stands 38,000 units off, past the 6,400 the radar sees at its middle level and the
-    // 16,384 of its widest: a dot at the rim like the others; in range she is the blip of a ship,
-    // below.)
+    // (She stands 38,000 units off, a dot at the rim like the others: past what the radar sees at
+    // its middle level, but at the pack's pace of 200 it sees twice as far, and at its widest she
+    // is in range. In range she is the blip of a ship, below.)
     EXPECT_TRUE(ark.dot);
     EXPECT_TRUE(ark.clamp);
     EXPECT_FALSE(cockpit->radar().sees(ark));
     {
         auto wider = cockpit->radar();
         wider.zoom_out();
-        EXPECT_FALSE(wider.sees(ark));
+        EXPECT_TRUE(wider.sees(ark));
     }
     int ark_index = -1;
     for (int i = 0; i < world.count; ++i)
@@ -5487,6 +5490,7 @@ TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_rea
         // the rows over and under it are its ring.
         const std::string saves = std::string("starspeed_long_ebb_craft_bars_") + item;
         cockpit_game game(saves.c_str());
+        at_a_pace_of_100(game.run);
         ASSERT_TRUE(game.begin());
         auto* const screen = game.fight(2, 1, 4);
         ASSERT_NE(screen, nullptr);

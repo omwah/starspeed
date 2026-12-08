@@ -113,6 +113,7 @@ struct thrust_game {
 TEST(long_ebb_thrust, the_pack_gives_the_tug_its_thrusters_their_momentum_and_a_gentle_throttle) {
     SKIP_WITHOUT_LARGE_FILES();
     thrust_game game;
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open(2, 1));
     const auto& n = game.world().numbers();
     EXPECT_EQ(n.thruster_sway, 12288);
@@ -146,6 +147,7 @@ TEST(long_ebb_thrust, the_pack_gives_the_tug_thrust_scaled_by_its_power_cells) {
 TEST(long_ebb_thrust, the_tug_is_a_quarter_faster_than_its_power_and_slow_to_get_there) {
     SKIP_WITHOUT_LARGE_FILES();
     thrust_game game;
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open(2, 1));
     const auto& n = game.world().numbers();
     EXPECT_EQ(n.player_speed_percent, 125);
@@ -257,6 +259,7 @@ TEST(long_ebb_thrust, a_ram_at_full_speed_slows_the_tug_and_the_engines_take_it_
     const bool report = std::getenv("EBB_THRUST_REPORT") != nullptr;
     for (const bool assist : {true, false}) {
         thrust_game game;
+        at_a_pace_of_100(game.run);
         ASSERT_TRUE(game.open(2, 1));
         auto& w = game.world();
         int kite = -1;
@@ -381,6 +384,7 @@ TEST(long_ebb_thrust, losing_a_power_cell_at_speed_leaves_the_tug_its_velocity_t
     SKIP_WITHOUT_LARGE_FILES();
     for (const bool assist : {true, false}) {
         thrust_game game;
+        at_a_pace_of_100(game.run);
         ASSERT_TRUE(game.open(2, 1));
         const int top = game.world().bodies[0].top_speed;
         ASSERT_EQ(top, 90);

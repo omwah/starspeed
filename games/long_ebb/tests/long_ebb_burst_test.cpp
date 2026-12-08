@@ -229,6 +229,10 @@ TEST(long_ebb_burst,
         const std::string name = up > 0 ? "place_above" : "place_below";
         staged_fight fight("starspeed_long_ebb_burst_" + name);
         ASSERT_TRUE(fight.begin(4, 1, 6000, up));
+        // (The victim is held where it was stood: its fleet would fly it off before its burst,
+        // which is looked for where the ship was first drawn.)
+        auto& held = wide_world_of(*fight.screen).bodies[static_cast<std::size_t>(fight.victim)];
+        held.speed = held.want_speed = held.top_speed = held.accel = 0;
         fight.frame();
         const auto ship_view = fight.view();
         fight.keep((name + "_ship").c_str(), 0);

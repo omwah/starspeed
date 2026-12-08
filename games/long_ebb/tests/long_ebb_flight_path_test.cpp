@@ -177,6 +177,7 @@ int slider_row(int reading) {
 TEST(long_ebb_flight_path, a_tug_that_is_almost_still_has_no_marker) {
     SKIP_WITHOUT_LARGE_FILES();
     path_game game("starspeed_long_ebb_path_still");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     EXPECT_FALSE(game.cockpit->flight_path_now());
     EXPECT_EQ(blues(game.walk->picture()), 0);
@@ -329,6 +330,7 @@ TEST(long_ebb_flight_path, the_turret_has_no_marker) {
 TEST(long_ebb_flight_path, the_slider_stands_at_the_true_speed_with_a_mark_at_the_part_ahead) {
     SKIP_WITHOUT_LARGE_FILES();
     path_game game("starspeed_long_ebb_path_slider");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     const auto slider = json_of("layouts/cockpit.json").at("slider");
     const auto mark = entry(slider.at("true_speed").at("colour").get<int>());
@@ -448,6 +450,7 @@ int tick_units(const content::image& picture) {
 TEST(long_ebb_flight_path, the_throttles_tick_stays_where_it_is_asked_while_the_speed_comes_to_it) {
     SKIP_WITHOUT_LARGE_FILES();
     path_game game("starspeed_long_ebb_path_tick");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     // At rest with nothing asked: all three at the column's foot, and the tick is seen.
     auto read = game.cockpit->instruments();

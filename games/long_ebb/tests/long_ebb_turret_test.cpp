@@ -341,6 +341,7 @@ TEST(long_ebb_turret, the_mark_in_the_turrets_view_follows_the_chosen_target) {
 TEST(long_ebb_turret, the_sights_box_in_the_turrets_view_says_what_the_bolts_reach) {
     SKIP_WITHOUT_LARGE_FILES();
     turret_fight fight("starspeed_long_ebb_turret_box");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     fight.only(1);
     fight.stand(0, 0, 4000, 0);
@@ -537,6 +538,7 @@ struct hornet_fight : turret_fight {
 TEST(long_ebb_hornet, both_barrels_bolts_fly_well_past_where_the_sights_box_first_shows) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_reach");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     ASSERT_TRUE(fight.launch());
     ASSERT_TRUE(fight.volley());
@@ -553,6 +555,7 @@ TEST(long_ebb_hornet, both_barrels_bolts_fly_well_past_where_the_sights_box_firs
 TEST(long_ebb_hornet, the_sights_box_shows_within_2400_of_what_is_ahead_and_not_beyond) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_box");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     ASSERT_TRUE(fight.launch());
     const int radius = fight.body(fight.ships[0]).radius;
@@ -620,6 +623,7 @@ TEST(long_ebb_hornet, a_shot_at_the_boxs_edge_lands_on_every_fleets_hull_from_ev
 TEST(long_ebb_hornet, a_skiff_crossing_at_its_top_speed_is_hit_when_it_is_led_and_only_then) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_lead");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     ASSERT_TRUE(fight.launch());
     const int ship = fight.ships[0];
@@ -707,6 +711,7 @@ TEST(long_ebb_hornet, every_bolt_of_a_volley_takes_the_hornets_whole_velocity) {
 TEST(long_ebb_hornet, a_game_that_does_not_say_so_keeps_the_short_bolts) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_off");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin(fleet_species, false, [](games::hooks::game_data& data) {
         data.fight_numbers.blaster_life_extra = 0;
         data.fight_numbers.blaster_sight_range = 0;
@@ -721,6 +726,7 @@ TEST(long_ebb_hornet, a_game_that_does_not_say_so_keeps_the_short_bolts) {
 TEST(long_ebb_hornet, a_volley_kicks_the_hornet_back_only_a_little) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_kick");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     ASSERT_TRUE(fight.launch());
     ASSERT_TRUE(fight.volley());
@@ -740,6 +746,7 @@ TEST(long_ebb_hornet, a_volley_kicks_the_hornet_back_only_a_little) {
 TEST(long_ebb_hornet, after_six_volleys_at_rest_a_shot_at_the_boxs_edge_still_lands) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_drift");
+    at_a_pace_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     ASSERT_TRUE(fight.launch());
     const auto way = [&] { return fight.world().velocity_of(fight.body(fight.hornet)).y; };

@@ -248,6 +248,7 @@ TEST(long_ebb_surplus, a_wait_shortens_by_the_rate_and_by_a_tick_at_least_for_ea
 TEST(long_ebb_surplus, a_new_tug_flies_and_fights_as_it_did) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_new");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     EXPECT_EQ(game.tug().main_gun_delay(), 24);
     EXPECT_EQ(game.tug().main_gun_damage(), 150);
@@ -316,6 +317,7 @@ TEST(long_ebb_surplus, a_third_screen_turns_more_of_that_sides_hits_aside) {
 TEST(long_ebb_surplus, a_fourth_thrust_bell_adds_to_top_speed_and_thrust) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_bells");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     const std::array<int, 5> tops{90, 90, 90, 90, 103};
     const std::array<int, 5> thrusts{64, 64, 64, 64, 73};
@@ -383,6 +385,7 @@ TEST(long_ebb_surplus, the_coils_turn_the_tug_faster_under_the_quick_controls_to
 TEST(long_ebb_surplus, the_power_and_the_drive_parts_work_together) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_cells");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     game.fill(drive, "thrust_bell", 4);
     for (int cells = 0; cells <= 4; ++cells) {
@@ -402,6 +405,7 @@ TEST(long_ebb_surplus, the_power_and_the_drive_parts_work_together) {
 TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_hit");
+    at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
     game.fill(drive, "thrust_bell", 4);
     game.fill(lance, "lance_emitter", 3);
@@ -508,6 +512,7 @@ TEST(long_ebb_surplus, a_ship_that_gives_no_above_count_has_nothing_past_a_new_t
     SKIP_WITHOUT_LARGE_FILES();
     const auto copy = copy_of_the_game("starspeed_long_ebb_surplus_none_pack");
     surplus_game game("starspeed_long_ebb_surplus_none");
+    at_a_pace_of_100(game.run);
     with_ship_file(game.run, copy, [](nlohmann::json& ship) { ship.erase("above_count"); });
     ASSERT_TRUE(game.open());
     game.fill(lance, "lance_emitter", 3);

@@ -1712,7 +1712,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tests/long_ebb_burst_test.cpp"
 generator = "hand-written"
-sha256 = "2332b732feebda57ec2e375f94f6fe786ab406c9deb34a0dbf6514c4712d074f"
+sha256 = "079cf6ff4aa162875c7c686c60eccc40416ec3e745855466bd922ff2bfc47307"
 licence = "MIT"
 
 [[file]]
@@ -1724,7 +1724,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "7eebb930e2fdcc0d82ee544f93c0f4ce1029e93994d9152be82e4241e295c26f"
+sha256 = "346fcaf2b24cf175bb5cf064282b810930c979369521de1dd4c1edb8e52088bb"
 licence = "MIT"
 
 [[file]]
@@ -1748,7 +1748,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "6683c446949b51243ac9ddd67d09c719cff914fbb4eb301d5e349551c142e097"
+sha256 = "874a12c2573a43d8a2b9a6f3e826b48c0e8a0956ef47dc1285b5a3c10144dad6"
 licence = "MIT"
 
 [[file]]
@@ -1760,7 +1760,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flight_path_test.cpp"
 generator = "hand-written"
-sha256 = "daa5e8a717b91b6fbabd9af4c9ed4e29deb0f8e82a60047fc4522b1e2dec5bea"
+sha256 = "401dec9362830fb15130dc790049d02598c8d55c096c9bd6bdaac1b83cf4d72e"
 licence = "MIT"
 
 [[file]]
@@ -1772,7 +1772,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_gnat_test.cpp"
 generator = "hand-written"
-sha256 = "c470fadd9e2a319aa70ee6d9db09a58bc845b7eab1882ceebaeaf1aaa3a968bc"
+sha256 = "dff37b864b29aaad949eebf2189630451bc2781e4b65c3e806c2d0bf8fcc18b4"
 licence = "MIT"
 
 [[file]]
@@ -1808,7 +1808,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "600cb21f9d16af739dc0019d686b970377ccdf0a1312b123660b09060946ed6f"
+sha256 = "2e77462ccced1a756dab68a4f6a01e5011fdfb9cf630d04df69084b1ad5c8025"
 licence = "MIT"
 
 [[file]]
@@ -1886,7 +1886,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_practice_test.cpp"
 generator = "hand-written"
-sha256 = "98bd2c899e87d4fc9b77c6c66398c4453339f2d065461c33650a43aa1fbaaac6"
+sha256 = "8f3a0b012b9be1d5ec4fc43dc3288e0f8c093fab6e4197301c81d0862ce3c3c2"
 licence = "MIT"
 
 [[file]]
@@ -1898,7 +1898,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_run.h"
 generator = "hand-written"
-sha256 = "c751d57bd2a46df3b585df6bc6dd7fb3d9616c122949862af4c34eb36727d760"
+sha256 = "c2b43eb411d02acf2ccc5c070eec14b3f0abb9b9142be7eb53a56ea3cc0b8478"
 licence = "MIT"
 
 [[file]]
@@ -1922,7 +1922,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_sockets_test.cpp"
 generator = "hand-written"
-sha256 = "7585ba801a77971ca559aa59ab0cfd61799567473dda41255df8245099668d68"
+sha256 = "f633d356e8f3bf3e514c4d195f91fbdab5858cbe0a87943690f886751d8c33b1"
 licence = "MIT"
 
 [[file]]
@@ -1940,7 +1940,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_surplus_test.cpp"
 generator = "hand-written"
-sha256 = "7d5bce20890cd57c345c2f3f9ed33639bf3634114205061a91048bbf5605990a"
+sha256 = "23e41c5a686ce1402f7a33f09cd1bfc52f9584af8f8d737d1f4e112063671703"
 licence = "MIT"
 
 [[file]]
@@ -1958,7 +1958,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_thrust_test.cpp"
 generator = "hand-written"
-sha256 = "a35c24fdf977cb2db6f8bb83948e35026ac6be218e179770eeb9db3fa59700e3"
+sha256 = "c3893a8993531fc9219e95e1ed49d7273711e47ddac33129aeb6475d0f842bf3"
 licence = "MIT"
 
 [[file]]
@@ -1976,13 +1976,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_turret_test.cpp"
 generator = "hand-written"
-sha256 = "0be8d776c2ff9a8c6b2eb0122a9b016d9d6f8c978514bdae3bc1095c27e0ec92"
+sha256 = "35254405dc0b9fcd5403322b21c63f40e7f0bfc8256b1bfa1191f84cc04675ed"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_wingman_test.cpp"
 generator = "hand-written"
-sha256 = "73787682d60e77d7e27bc764a3b89201580e34cb5dc257b74a5e930db9c5df89"
+sha256 = "f1bce4f3155d5beb6e4176ca0a58a40b252c4fc65f2c9bfe74f3a0e4686d3506"
 licence = "MIT"
 
 [[file]]

@@ -77,6 +77,8 @@ struct long_ebb_run {
     games::common::campaign* game = nullptr;
     /// The player's settings as the game holds them (a test changes them as the Settings do).
     std::shared_ptr<games::preferences> preferences;
+    /// The pace of the fights, where a test flies them at its own (see `at_a_pace_of_100`).
+    std::optional<int> pace;
 
     explicit long_ebb_run(std::filesystem::path saves) : saves_(std::move(saves)) {
         auto source = vfs::directory_source::open(game_dir);
@@ -115,6 +117,8 @@ struct long_ebb_run {
         // (What the launcher reads into the game's data before the modules load.)
         if (auto numbers = games::pack::read_pack_numbers(files, host->data_to_set()); !numbers)
             return ::testing::AssertionFailure() << numbers.error().message;
+        if (pace)
+            host->data_to_set().fight_world.pace_percent = *pace;
         if (auto fields = games::pack::read_pack_species_fields(files, host->data_to_set());
             !fields)
             return ::testing::AssertionFailure() << fields.error().message;
@@ -163,6 +167,13 @@ inline void without_target_mark(long_ebb_run& run) {
     auto source = std::make_unique<vfs::memory_source>();
     source->add("layouts/cockpit.json", layout.dump());
     run.files.mount("unmarked", std::move(source));
+}
+
+/// Flies the game's fights at a pace of 100, said before the game is started: for a test whose
+/// speeds and distances are those the pack's files and its fight script write. The game itself
+/// flies at `pace_percent` of `rules/fight_world.json` (`long_ebb_pace_test.cpp` tests that).
+inline void at_a_pace_of_100(long_ebb_run& run) {
+    run.pace = 100;
 }
 
 /// Presses a key for a tick and lets it go, then runs one more tick.
