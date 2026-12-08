@@ -181,7 +181,14 @@ void wide_world::blast_from(int victim) {
             continue;
         // (A blast at a body's very middle pushes it up: a direction it has to have.)
         const vec dir = gap > 0 ? unit30(away) : vec{0, 0, one};
-        const i64 size = scaled(whole, radius - gap, radius);
+        i64 size = scaled(whole, radius - gap, radius);
+        if (numbers_.blast_by_size != 0) {
+            // (A body takes of the blast by the area it shows it: no body more than the whole.)
+            const i64 own = std::max(o.radius, 0);
+            const i64 players = std::max(env_.numbers.player_radius, 1);
+            if (own < players)
+                size = scaled(size, own * own, players * players);
+        }
         push_body(i, {narrow(best.x), narrow(best.y), narrow(best.z)},
                   {mul30(size, dir.x), mul30(size, dir.y), mul30(size, dir.z)});
     }

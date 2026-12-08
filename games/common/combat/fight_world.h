@@ -228,6 +228,11 @@ struct fight_world {
     /// so it turns a body as well as moving it. 0: no blast pushes. Needs `blast_radius`.
     int blast_impulse = 0;
     int blast_radius = 0; ///< whole units; 0: no blast pushes
+    /// 1: a blast gives a body the share of its push that the body's size takes of it: the square
+    /// of its radius against the square of the player's ship's (`player_radius`), and never more
+    /// than the whole, so that the player's ship and any body as large or larger are pushed as
+    /// with 0, and a smaller one less. 0: every body the same push, whatever its size.
+    int blast_by_size = 0;
     /// 1: a ram costs damage by the energy its bump takes out of the two bodies (what the normal
     /// impulse of the bump takes out along the normal: `(1 - e) * J * closing / 2` for the
     /// impulse `J`), against the energy the reference ram (`damage_ref_mass` at

@@ -315,6 +315,44 @@ TEST(wide_impulse, a_blast_pushes_by_distance_away_from_itself_and_nothing_beyon
     EXPECT_EQ(off.at(n2).drift, (wide::vec{}));
 }
 
+TEST(wide_impulse, a_game_may_have_a_blast_push_a_small_body_less_by_the_square_of_its_size) {
+    // Four bodies of one mass at one distance, on four sides of the blast: of half, once and
+    // twice the player's radius, and the player's ship itself.
+    const auto flown = [](int by_size) {
+        auto n = base_numbers();
+        n.blast_impulse = 2000;
+        n.blast_radius = 1000;
+        n.blast_by_size = by_size;
+        arena a(n);
+        const int players = a.at(0).radius;
+        EXPECT_GT(players, 1);
+        const int victim = a.ship(1, 3200, {0, 0, 0});
+        const int half = a.ship(1, 1000, {500 * 256, 0, 0});
+        const int equal = a.ship(1, 1000, {-500 * 256, 0, 0});
+        const int twice = a.ship(1, 1000, {0, 0, 500 * 256});
+        a.at(half).radius = players / 2;
+        a.at(equal).radius = players;
+        a.at(twice).radius = players * 2;
+        a.at(0).at = a.at(0).previous = {0, 500 * 256, 0};
+        a.w.explode(victim);
+        const double share = static_cast<double>(players / 2) * (players / 2) /
+                             (static_cast<double>(players) * players);
+        return std::array<double, 5>{static_cast<double>(a.at(half).drift.x),
+                                     static_cast<double>(-a.at(equal).drift.x),
+                                     static_cast<double>(a.at(twice).drift.z),
+                                     static_cast<double>(a.at(0).drift.y), share};
+    };
+    const auto off = flown(0), on = flown(1);
+    ASSERT_GT(off[0], 100);
+    EXPECT_EQ(off[0], off[1]) << "without the number, size is nothing to a blast";
+    EXPECT_NEAR(on[0], off[0] * on[4], 2) << "half the radius, about a quarter of the push";
+    EXPECT_EQ(on[1], off[1]) << "a body of the player's size, as before";
+    EXPECT_EQ(on[2], off[2]) << "a larger body, no more than the whole";
+    EXPECT_EQ(on[3], off[3]) << "the player's ship, as before";
+    EXPECT_GT(on[3], 0);
+    EXPECT_EQ(fight_world{}.blast_by_size, 0);
+}
+
 TEST(wide_impulse, a_blast_beside_a_long_ship_turns_it_as_well_as_pushing_it) {
     auto n = base_numbers();
     n.blast_impulse = 20000;

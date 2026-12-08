@@ -91,6 +91,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `craft_recoil_centre` | 1: the recoil of the guns of a launched craft that is flown (a fighter) acts through its centre of mass, so it pushes the craft back along its nose and does not turn it; a ship's and the player's recoil stays where the shot is made. 0: all at the muzzle | 0 or 1 | 0 |
 | `blast_impulse` | a destroyed body pushes the bodies near it away: at its middle its mass times this many thousandths of a speed unit. Needs `blast_radius`. 0: none | 0 to 100000 | 0 |
 | `blast_radius` | the reach of that push, in whole units | 0 to 32767 | 0 |
+| `blast_by_size` | 1: a body smaller than the player's ship takes less of a blast, by the square of its radius | 0, 1 | 0 |
 | `damage_by_energy` | 1: a ram costs by the energy its bump takes out of the pair (see "Shots, blasts and recoil"). 0: by the closing speed squared and the reduced mass | 0 to 1 | 0 |
 | `gravity_constant` | the constant of gravity in thousandths, in whole units, mass units and frames (see "Gravity"): a body pulls another by `constant / 1000 * mass / distance^2`. 0: no gravity | 0 to 1000000 | 0 |
 | `gravity_feel` | with `gravity_constant`: which bodies feel the pull, the bits added: 1 ships (the player's too), 2 craft, 4 shots | 0 to 7 | 3 |
@@ -802,6 +803,11 @@ ships, craft and the player's ship within `blast_radius` units of it away (a lau
 body's mass times `blast_impulse` thousandths of a speed unit; it falls in proportion to the distance to nothing at the
 radius. It acts at the middle of the nearest box of the body that is pushed, away from the blast, so a blast beside a
 ship turns it too. Parts, shots and scenery are not pushed.
+
+Without more, every body takes the same push whatever its size, so a light one is flung far. With `blast_by_size` 1 a
+body takes the share that the area it shows takes: the square of its radius against the square of the player's ship's
+(`player_radius` of the fight's numbers), and never more than the whole. The player's ship, and any body as large or
+larger, is pushed as without it; a smaller one less, a launched craft (radius `missile_radius`) as a rule very little.
 
 With `damage_by_energy` 1 a ram costs by the kinetic energy its bump takes out of the two bodies along the normal,
 `(1 - e) * J * closing / 2` for the normal impulse `J` and the restitution `e`, against the energy that the reference
