@@ -164,7 +164,7 @@ another file is named:
 
 | Key | Now | What it does |
 |---|---|---|
-| `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (36 for each working cell stack, `numbers.power_per_cell` of `rules/ship.json`). Two stacks, as a new tug has: 90; three: 135; four: 180. The speed slider follows by itself. |
+| `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (36 for each working cell stack, `numbers.power_per_cell` of `rules/ship.json`). Two stacks, as a new tug has: 90; three: 135; four: 180. The speed slider follows by itself (it stands at the true speed). |
 | `thrust_accel` | 64 | **Acceleration**: the most the engines change the velocity in a frame, 32 being a speed of 1. At 64, 0 to 90 takes about 48 frames (3.2 s). It also bends the tug's path in a turn and burns off the drift of a ram. |
 | `throttle_spool` | 6 | Frames over which the thrust builds up when more speed is asked. |
 | `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (6 s). |
@@ -253,6 +253,13 @@ hit shoves what it strikes as little; the damage is the same whatever the bolt w
 takes the kick off at once; at a dead stop nothing does and the kicks add up (some 60 after six volleys, 200 after
 twenty), and the bolts fired later carry that backward way, so that a shot at the far edge of the box at a deep hull can
 then fall short.
+
+**Seeing where the tug goes.** The blue ring with wings is the flight path marker: the point the tug is really moving
+toward. Flying straight it sits on the sight; turn, and it stays behind on the side you turned from until the engines
+have dragged the tug round. When it is out of the window two blue chevrons at the view's edge point to it (the red arrow
+is the target's). The speed slider stands at the tug's true speed, whichever way she goes, and the pale mark across it
+is the part of that along the nose, which is what the throttle asks for with the flight assist on. The turret and the
+launched craft have neither.
 
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in

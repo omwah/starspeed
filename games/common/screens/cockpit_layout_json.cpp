@@ -677,6 +677,40 @@ bool read_sky_and_dust(reader& in, const json& at, cockpit_layout& l) {
     return true;
 }
 
+/// The flight path marker, where the record has it.
+bool read_flight_path(reader& in, const json& at, cockpit_layout::flight_path_style& f) {
+    if (!in.keys(at, {"colour", "rgb", "radius", "wing", "fin", "arrow", "inset", "least_speed"},
+                 "flight_path"))
+        return false;
+    if (!at.contains("colour"))
+        return in.fail("flight_path", "'colour' is needed");
+    if (!in.colour(at, "colour", f.colour, "flight_path") ||
+        !in.number(at, "radius", 2, 64, f.radius, "flight_path") ||
+        !in.number(at, "wing", 0, 64, f.wing, "flight_path") ||
+        !in.number(at, "fin", 0, 64, f.fin, "flight_path") ||
+        !in.number(at, "arrow", 3, 64, f.arrow, "flight_path") ||
+        !in.number(at, "inset", 0, 200, f.inset, "flight_path") ||
+        !in.number(at, "least_speed", 1, most_speed, f.least_speed, "flight_path"))
+        return false;
+    if (const auto rgb = at.find("rgb"); rgb != at.end()) {
+        const auto bad = [&] {
+            return in.fail("flight_path", "'rgb' must be three whole numbers from 0 to 255");
+        };
+        if (!rgb->is_array() || rgb->size() != 3)
+            return bad();
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto& value = (*rgb)[i];
+            if (!value.is_number_integer() || value.get<long long>() < 0 ||
+                value.get<long long>() > 255)
+                return bad();
+            f.rgb[i] = value.get<std::uint8_t>();
+        }
+        f.has_rgb = true;
+    }
+    f.shown = true;
+    return true;
+}
+
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (!in.keys(at,
                  {"space",
@@ -715,7 +749,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "eye",
                   "windows",
                   "indicators",
-                  "target_mark"},
+                  "target_mark",
+                  "flight_path"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -783,6 +818,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             return false;
         l.target_mark.shown = true;
     }
+    if (const auto path = at.find("flight_path");
+        path != at.end() && !read_flight_path(in, *path, l.flight_path))
+        return false;
     if (const auto streak = at.find("streak"); streak != at.end()) {
         if (!in.keys(*streak, {"sublight", "light"}, "streak") ||
             !in.number(*streak, "sublight", 0, 100, l.streak_sublight, "streak") ||
@@ -845,7 +883,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
-        if (!in.keys(*s, {"x", "top", "w", "h", "cut", "max_y", "travel", "full"}, "slider") ||
+        if (!in.keys(*s, {"x", "top", "w", "h", "cut", "max_y", "travel", "full", "true_speed"},
+                     "slider") ||
             !in.number(*s, "x", 0, most_units, b.x, "slider") ||
             !in.number(*s, "top", 0, most_units, b.top, "slider") ||
             !in.number(*s, "w", 1, most_units, b.w, "slider") ||
@@ -855,6 +894,18 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             !in.number(*s, "travel", 0, most_units, b.travel, "slider") ||
             !in.number(*s, "full", 0, most_speed, b.full, "slider"))
             return false;
+        if (const auto t = s->find("true_speed"); t != s->end()) {
+            auto& mark = b.true_speed;
+            if (!in.keys(*t, {"colour", "edge", "overhang"}, "slider.true_speed"))
+                return false;
+            if (!t->contains("colour") || !t->contains("edge"))
+                return in.fail("slider.true_speed", "'colour' and 'edge' are needed");
+            if (!in.colour(*t, "colour", mark.colour, "slider.true_speed") ||
+                !in.colour(*t, "edge", mark.edge, "slider.true_speed") ||
+                !in.number(*t, "overhang", 0, 64, mark.overhang, "slider.true_speed"))
+                return false;
+            mark.shown = true;
+        }
     }
     if (const auto f = at.find("fuel"); f != at.end()) {
         auto& b = l.fuel;
@@ -960,6 +1011,9 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     if (!inside({s.x, s.top, s.w, s.h}, w, h) || !inside({s.cut_x, s.cut_y, s.w, s.h}, w, h) ||
         s.max_y >= h)
         return outside("'slider'");
+    if (s.true_speed.shown &&
+        !inside({s.x - s.true_speed.overhang, s.top, s.w + 2 * s.true_speed.overhang, s.h}, w, h))
+        return outside("'slider.true_speed.overhang'");
     const auto& f = l.fuel;
     if (!inside({f.x, s.top, f.w, f.h}, w, h) || !inside({f.x, s.top, f.cut_w, 1}, w, h) ||
         !inside({f.cut_x, s.cut_y, f.cut_w, f.h}, w, h) || f.line_x >= w || f.max_y >= h)
@@ -1136,6 +1190,17 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                               {"stroke", l.target_mark.stroke}, {"padding", l.target_mark.padding}};
     if (l.target_mark.shown && l.target_mark.turret)
         out["target_mark"]["turret"] = true;
+    if (const auto& f = l.flight_path; f.shown) {
+        out["flight_path"] = {{"colour", f.colour},
+                              {"radius", f.radius},
+                              {"wing", f.wing},
+                              {"fin", f.fin},
+                              {"arrow", f.arrow},
+                              {"inset", f.inset},
+                              {"least_speed", f.least_speed}};
+        if (f.has_rgb)
+            out["flight_path"]["rgb"] = json::array({f.rgb[0], f.rgb[1], f.rgb[2]});
+    }
     if (!(l.eye == cockpit_layout::eye_place{}))
         out["eye"] = {{"x", l.eye.x}, {"y", l.eye.y}, {"z", l.eye.z}};
     const auto layer_json = [](json& into, const layer_colours& c) {
@@ -1182,6 +1247,9 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                      {"travel", l.slider.travel}};
     if (l.slider.full > 0)
         out["slider"]["full"] = l.slider.full;
+    if (const auto& t = l.slider.true_speed; t.shown)
+        out["slider"]["true_speed"] = {
+            {"colour", t.colour}, {"edge", t.edge}, {"overhang", t.overhang}};
     out["fuel"] = {
         {"x", l.fuel.x},         {"w", l.fuel.w},           {"h", l.fuel.h},
         {"cut_x", l.fuel.cut_x}, {"cut_w", l.fuel.cut_w},   {"line_x", l.fuel.line_x},

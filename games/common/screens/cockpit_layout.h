@@ -267,6 +267,27 @@ struct cockpit_layout {
         friend constexpr bool operator==(const target_mark_style&,
                                          const target_mark_style&) = default;
     } target_mark;
+    /// The flight path marker, in a wide fight (none in the original games): a ring with short
+    /// wings and a fin drawn where the view has the point the ship is really going toward, by its
+    /// whole velocity and through the view's own camera. It is drawn first, so that the sight and
+    /// the target's mark are over it wherever they cross. Where that point is out of the view, or
+    /// behind, two open chevrons near the view's edge point the way to it. Nothing is drawn for a
+    /// ship slower than `least_speed`. It only shows the fight: nothing of the fight reads it.
+    struct flight_path_style {
+        bool shown = false;
+        std::uint8_t colour = 0;
+        /// The colour put in that palette entry while the cockpit is shown, where `has_rgb`.
+        bool has_rgb = false;
+        std::array<std::uint8_t, 3> rgb{};
+        int radius = 8;      ///< the ring's
+        int wing = 7;        ///< how far each wing reaches out from the ring
+        int fin = 5;         ///< how far the fin reaches up from it
+        int arrow = 8;       ///< how far each arm of a chevron reaches back and out from its point
+        int inset = 20;      ///< how far inside the view's edge the point of the arrow is
+        int least_speed = 4; ///< in the fight's speed units
+        friend constexpr bool operator==(const flight_path_style&,
+                                         const flight_path_style&) = default;
+    } flight_path;
     /// The stars' field: the last column and row the stars of a view wrap at.
     int star_field_w = 255, star_field_h = 105;
     /// How many stars the view has (30 in the original games; at most 64).
@@ -363,6 +384,19 @@ struct cockpit_layout {
         /// The speed at which the piece is at the top of its column (0: 64, which is where the
         /// original games' best engines take it): a ship whose best speed is another has its own.
         int full = 0;
+        /// Where `shown` (not in the original games) and the fight tells the ship's whole motion
+        /// (a wide fight), the piece stands at the size of the ship's velocity, whichever way it
+        /// goes, and not at its speed along the nose; a mark across the column shows how much of
+        /// it is along the nose: two rows of `colour` between two rows of `edge`, reaching
+        /// `overhang` units past each side of the column. Going backward the mark is at the
+        /// column's rest. Both stop at the top of the column.
+        struct true_speed_style {
+            bool shown = false;
+            std::uint8_t colour = 0, edge = 0;
+            int overhang = 3;
+            friend constexpr bool operator==(const true_speed_style&,
+                                             const true_speed_style&) = default;
+        } true_speed;
         friend constexpr bool operator==(const slider_place&, const slider_place&) = default;
     } slider;
     /// The fuel gauge: the piece at (`cut_x`, the slider's `cut_y`), `cut_w` x `h`, cleared over

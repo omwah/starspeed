@@ -143,7 +143,8 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// and again when the plate gave way to a window painted in the panel's foot, the word HULL
 /// over it and the number in its middle: only the panel's lower part differs; and again when
 /// the three switches were taken off that panel and the word HULL moved down to stand over
-/// its window: only the space between the craft's well and the window differs).
+/// its window: only the space between the craft's well and the window differs; and again when
+/// the speed slider came to show the true speed: only the mark across it, at rest, differs).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -154,7 +155,7 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.walk->picture_hash(), 9317254011727995102ULL) << "the cockpit";
+    EXPECT_EQ(game.walk->picture_hash(), 17229338601911459942ULL) << "the cockpit";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");

@@ -120,9 +120,24 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // speed, where it stays for anything faster.
     const auto& s = l.slider;
     const int best = s.full > 0 ? s.full : speed_range;
-    const int down = (best - std::clamp(readings.speed, 0, best)) * s.travel / best;
+    const auto down_at = [&](int speed) {
+        return (best - std::clamp(speed, 0, best)) * s.travel / best;
+    };
+    // (A slider of the true speed stands at the size of the velocity, with a mark across it at the
+    // part along the nose.)
+    const auto* const motion =
+        s.true_speed.shown && readings.true_speed ? &*readings.true_speed : nullptr;
+    const int down = down_at(motion ? motion->speed : readings.speed);
     fill(s.x, s.top, s.w, s.h, 0);
     put(cockpit, s.cut_x, s.cut_y, s.w, s.h, s.x, down + s.top, s.max_y);
+    if (motion) {
+        const auto& mark = s.true_speed;
+        const int x = s.x - mark.overhang, across = s.w + 2 * mark.overhang;
+        const int y = s.top + down_at(motion->ahead);
+        fill(x, y - 1, across, 1, mark.edge);
+        fill(x, y, across, 2, mark.colour);
+        fill(x, y + 2, across, 1, mark.edge);
+    }
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
     const auto& f = l.fuel;
     const int fuel = std::clamp(readings.fuel, 0, full_tank);

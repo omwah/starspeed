@@ -481,6 +481,22 @@ void combat_screen::draw_target_mark_wide(render::renderer& r, const render::vie
                      mark.colour, mark.arrow);
 }
 
+/// The flight path marker's place: the velocity of the ship's centre through the camera of the view
+/// that is drawn (a window's, where the view looks out of one). It only reads the fight.
+std::optional<flight_path_place> combat_screen::flight_path_now() const {
+    const auto& l = assets_.layout;
+    const auto* const fight = sim_->wide();
+    if (!l.flight_path.shown || !fight)
+        return std::nullopt;
+    const auto& world = fight->world_ref();
+    if (world.motion_by_nose(0).speed < l.flight_path.least_speed)
+        return std::nullopt;
+    const auto v = world.velocity_of(world.bodies[0]);
+    const auto going = flight::camera_vector(fight->view_projection(0), v.x, v.y, v.z);
+    return place_flight_path(going, l.window.w, l.window.h, view_focal(), l.square_models,
+                             l.flight_path.inset);
+}
+
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.
 void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::view& window,
                                              int cx, int cy) {

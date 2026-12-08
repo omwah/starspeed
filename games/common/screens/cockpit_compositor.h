@@ -7,12 +7,14 @@
 #include "games/common/flight/sky.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/instruments.h"
 #include "render/renderer.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -52,6 +54,8 @@ public:
         /// The delay of the shot the wait is the rest of (0: not told); a layout with a
         /// `meter_full` drains the meter in proportion to it.
         int gun_delay = 0;
+        /// What a slider with `true_speed` shows in place of `speed` (none: `speed`).
+        std::optional<true_speed_reading> true_speed{};
     };
     /// The speed at the top of the slider's column where a layout does not say (`slider.full`).
     static constexpr int speed_range = 64;

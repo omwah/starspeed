@@ -207,6 +207,13 @@ public:
     vec velocity_of(const body& o) const;
     /// The same of the body at `index` in speed units, as `x`, `y`, `z` of the world.
     std::array<std::int32_t, 3> velocity_in_speed_units(int index) const;
+    /// How the body at `index` is moving, in speed units to the nearest: the size of its whole
+    /// velocity, and the part of it along its nose (less than 0 going backward). For what shows
+    /// the motion; the fight itself does not read it.
+    struct nose_motion {
+        std::int32_t speed = 0, ahead = 0;
+    };
+    nose_motion motion_by_nose(int index) const;
     /// Whether a body's drift is exempt from the end-of-frame decays (an inheriting shot, a blast
     /// that keeps its victim's velocity).
     bool keeps_drift(const body& o) const;

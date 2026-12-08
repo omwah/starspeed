@@ -216,6 +216,8 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.target_mark.turret = true;               // (in the turret's view too, with its line)
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
+    moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
+    moved.flight_path.shown = true, moved.flight_path.has_rgb = true;
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
     moved.sky.colours.has_rgb = true;
@@ -2451,6 +2453,129 @@ TEST(cockpit_layout, the_target_mark_is_read_and_written_and_off_by_default) {
         const auto read = games::screens::read_cockpit_layout(bad, "c.json");
         ASSERT_FALSE(read) << bad;
         EXPECT_NE(read.error().message.find("target_mark"), std::string::npos) << bad;
+    }
+}
+
+TEST(cockpit_layout, the_flight_path_marker_is_read_and_written_and_off_by_default) {
+    EXPECT_FALSE(games::screens::read_cockpit_layout("{}", "c.json")->flight_path.shown);
+    auto varied = games::screens::original_cockpit_layout();
+    EXPECT_FALSE(varied.flight_path.shown);
+    EXPECT_EQ(games::screens::write_cockpit_layout(varied).find("flight_path"), std::string::npos);
+    varied.flight_path = {true, 239, true, {64, 144, 255}, 9, 6, 4, 10, 30, 7};
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->flight_path, varied.flight_path);
+    for (const char* bad : {R"({"flight_path": {}})", R"({"flight_path": {"colour": 256}})",
+                            R"({"flight_path": {"colour": 1, "radius": 1}})",
+                            R"({"flight_path": {"colour": 1, "arrow": 2}})",
+                            R"({"flight_path": {"colour": 1, "least_speed": 0}})",
+                            R"({"flight_path": {"colour": 1, "rgb": [0, 0]}})",
+                            R"({"flight_path": {"colour": 1, "rgb": [0, 0, 256]}})",
+                            R"({"flight_path": {"colour": 1, "size": 3}})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("flight_path"), std::string::npos) << bad;
+    }
+}
+
+TEST(cockpit_layout, a_slider_of_the_true_speed_is_read_and_written_and_off_by_default) {
+    auto varied = games::screens::original_cockpit_layout();
+    EXPECT_FALSE(varied.slider.true_speed.shown);
+    EXPECT_EQ(games::screens::write_cockpit_layout(varied).find("true_speed"), std::string::npos);
+    varied.slider.true_speed = {true, 16, 1, 2};
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->slider, varied.slider);
+    for (const char* bad :
+         {R"({"slider": {"true_speed": {}}})", R"({"slider": {"true_speed": {"colour": 1}}})",
+          R"({"slider": {"true_speed": {"colour": 1, "edge": 256}}})",
+          R"({"slider": {"true_speed": {"colour": 1, "edge": 2, "overhang": 65}}})",
+          R"({"slider": {"true_speed": {"colour": 1, "edge": 2, "size": 3}}})",
+          R"({"slider": {"x": 1, "true_speed": {"colour": 1, "edge": 2}}})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("true_speed"), std::string::npos) << bad;
+    }
+}
+
+TEST(cockpit_layout, a_slider_without_the_true_speed_pays_no_heed_to_a_reading_of_it) {
+    const auto l = games::screens::original_cockpit_layout();
+    content::image cockpit;
+    cockpit.width = l.space.width, cockpit.height = l.space.height;
+    cockpit.pixels.assign(static_cast<std::size_t>(cockpit.width * cockpit.height), 0x55);
+    const cockpit_compositor::light_colours lights{1, 2, 3, 4};
+    cockpit_compositor plain(l), told(l);
+    cockpit_compositor::panel_readings readings;
+    readings.speed = 20;
+    plain.compose_panel(cockpit.pixels, cockpit, readings, lights);
+    readings.true_speed = games::screens::true_speed_reading{60, 5};
+    told.compose_panel(cockpit.pixels, cockpit, readings, lights);
+    EXPECT_EQ(plain.picture(), told.picture());
+}
+
+TEST(cockpit_flight_path, the_place_is_the_velocitys_own_point_of_the_view_to_the_nearest_unit) {
+    // A view of 832 by 330 with a picture plane 832 away: its middle is (415, 164).
+    const auto place = [](std::int64_t right, std::int64_t up, std::int64_t ahead) {
+        return games::screens::place_flight_path({right << 16, up << 16, ahead << 16}, 832, 330,
+                                                 832, true, 20);
+    };
+    EXPECT_TRUE(place(0, 0, 2000).in_view);
+    // A unit of the view is 1 in 416: less than half of one either way is the middle.
+    for (const int off : {-2, -1, 0, 1, 2}) {
+        EXPECT_EQ(place(off, off, 2000).x, 415) << off;
+        EXPECT_EQ(place(off, off, 2000).y, 164) << off;
+    }
+    EXPECT_EQ(place(3, 0, 2000).x, 416);
+    EXPECT_EQ(place(-3, 0, 2000).x, 414);
+    EXPECT_EQ(place(500, 0, 2000).x, 415 + 104);
+    EXPECT_EQ(place(0, 500, 2000).y, 164 - 104) << "up is up";
+    // Out of the view, and behind: the arrow, on that side, inside the edge.
+    const auto right = place(2000, 0, 1000);
+    EXPECT_FALSE(right.in_view);
+    EXPECT_EQ(right.x, 415 + 395);
+    EXPECT_EQ(right.y, 164);
+    EXPECT_EQ(right.way_x, 1024);
+    EXPECT_EQ(right.way_y, 0);
+    const auto behind_left = place(-500, 0, -2000);
+    EXPECT_FALSE(behind_left.in_view);
+    EXPECT_EQ(behind_left.x, 20);
+    const auto astern = place(3, -3, -2000);
+    EXPECT_EQ(astern.x, 415);
+    EXPECT_EQ(astern.y, 164 + 144);
+    EXPECT_EQ(astern.way_y, 1024);
+    const auto beside = place(0, -2000, 0);
+    EXPECT_FALSE(beside.in_view);
+    EXPECT_EQ(beside.way_y, 1024);
+}
+
+TEST(cockpit_flight_path, the_sight_drawn_after_the_marker_is_whole_where_they_cross) {
+    const core::layout_space space{64, 64, core::layout_space::pixel_shape::square};
+    constexpr std::uint8_t sight = 7, blue = 9;
+    cockpit_layout::flight_path_style style;
+    style.shown = true, style.colour = blue;
+    const games::screens::flight_path_place at{true, 31, 31, 0, 0};
+    for (const bool box : {false, true}) {
+        render::indexed_renderer marker(space), alone(space), both(space);
+        for (auto* const r : {&marker, &alone, &both})
+            r->clear(0, 0);
+        games::screens::draw_flight_path(marker, {}, at, style);
+        // (As the screen draws them: the sight about the unit below and right of its middle.)
+        games::screens::draw_sight(alone, {}, 32, 32, box, 1, sight);
+        games::screens::draw_flight_path(both, {}, at, style);
+        games::screens::draw_sight(both, {}, 32, 32, box, 1, sight);
+        int crossed = 0, shown = 0;
+        for (std::size_t i = 0; i < both.pixels(0).size(); ++i) {
+            if (alone.pixels(0)[i] == sight) {
+                EXPECT_EQ(both.pixels(0)[i], sight) << i;
+                crossed += marker.pixels(0)[i] == blue;
+            }
+            shown += both.pixels(0)[i] == blue;
+        }
+        EXPECT_GT(crossed, 0) << "they do overlap";
+        EXPECT_GT(shown, 40) << "and most of the marker is seen";
+        EXPECT_EQ(both.pixels(0)[31 * 64 + 31], 0) << "the middle is clear";
     }
 }
 

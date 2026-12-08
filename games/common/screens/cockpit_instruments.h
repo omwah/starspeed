@@ -68,6 +68,29 @@ target_mark_place place_target_mark(const flight::camera_point& seen, int radius
 void draw_target_mark(render::renderer& r, const render::view& window, const target_mark_place& at,
                       std::uint8_t colour, int arrow);
 
+/// Where the flight path marker goes in a view, in the view's own units from its top left corner
+/// (see `cockpit_layout::flight_path`).
+struct flight_path_place {
+    /// The point the ship goes toward is in the view: `x`, `y` is that point. Otherwise `x`, `y`
+    /// is the point of the arrow, `inset` inside the view's edge, and (`way_x`, `way_y`) the way
+    /// it points, in 1024ths.
+    bool in_view = false;
+    int x = 0, y = 0;
+    int way_x = 0, way_y = 0;
+};
+
+/// The marker's place for a velocity seen at `going` (`flight::camera_vector` of the velocity), in
+/// a view as `place_target_mark` has it. The place is the nearest unit, so that a ship that goes
+/// where it points has it on the view's middle. A velocity out of the view, or behind the camera,
+/// has the arrow on its side; one within a few degrees of dead astern, at the foot of the view.
+flight_path_place place_flight_path(const flight::camera_point& going, int width, int height,
+                                    int focal, bool square_pixels, int inset);
+
+/// The marker at `at`: the ring, its wings and fin, or two open chevrons. Lines of one unit, as
+/// the sight's. Nothing goes outside `window`.
+void draw_flight_path(render::renderer& r, const render::view& window, const flight_path_place& at,
+                      const cockpit_layout::flight_path_style& style);
+
 /// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view
 /// with its centre at (cx, cy). `square_pixels` as for `flight::project_point`.
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,

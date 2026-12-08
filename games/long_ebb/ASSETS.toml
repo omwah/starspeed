@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "b83bb6a744a313001aa61c5456c48e7403fb63f32749eb14c57999b29c6e478e"
+sha256 = "dbbcdad8bd5d65702ba261ebe145210f841b810e7367861e83767cf3e9765e2c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -395,7 +395,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "5af6cb73c6623ed83801b45f74cd110544515bb27c29773ce30012376892d0ff"
+sha256 = "14ce48553a6b54ffa75c01c497dd0c32c3e793a4941dae9b1aef413e86ae98ba"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1758,6 +1758,12 @@ sha256 = "d761b6252c765d9ebc00424416b0bf811001f18273ae5ad3edc100916c8abc40"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_flight_path_test.cpp"
+generator = "hand-written"
+sha256 = "7d46a1201059513244d7466a518e9b2f9ba6fe33fc32478082f402d52fd6486e"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
 sha256 = "0b78371359a0e36823b8962c414e5543614174ced8bc8936fed7e1121ce2fa0a"
@@ -1856,7 +1862,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "9fc804ee81b9a9a7d4d4ea52917d8575b6d9107c7b8f8a565bcc55703721d4cc"
+sha256 = "d0b3cccbc736079141308a367cf8b221b75c28a4df36a6085e1bd09089e537b4"
 licence = "MIT"
 
 [[file]]
@@ -1952,7 +1958,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "6140ff68119e7e9c98bbef43dbeaf04b211e9e04c36eaeb7832ee255e8c13a0a"
+sha256 = "6fc3b0c0db55f4e1e2776a4d79869dc1379bb5b1955753ce8b9c6dd4350976c0"
 licence = "MIT"
 
 [[file]]
@@ -2126,7 +2132,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "5af6cb73c6623ed83801b45f74cd110544515bb27c29773ce30012376892d0ff"
+sha256 = "14ce48553a6b54ffa75c01c497dd0c32c3e793a4941dae9b1aef413e86ae98ba"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2246,7 +2252,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "e4bc9c6ef24132fae2feed489aa122b910d7f30d30fa4a14c3773eeaedc4d5d6"
+sha256 = "5d082cab084d5b3d1c917268b762fd21e0a68d20fd6d102933b523e5ecfb4b13"
 licence = "MIT"
 
 [[file]]

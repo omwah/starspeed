@@ -28,6 +28,7 @@
 #include "games/common/screens/blow_art.h"
 #include "games/common/screens/burst_effects.h"
 #include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/fight_view_wide.h"
@@ -1190,6 +1191,9 @@ public:
     instrument_readings instruments() const;
     /// What the compass dial reads now (no place chosen: not `chosen`).
     compass_reading compass_reading_now() const;
+    /// Where the cockpit's view has the flight path marker now: none where the layout has none,
+    /// the fight is not a wide one or the ship is almost still.
+    std::optional<flight_path_place> flight_path_now() const;
     /// Lets another see this cockpit for as long as it exists.
     std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
@@ -1595,6 +1599,10 @@ private:
     bool covered_ = false;        ///< a page was opened over this cockpit since it last drew
     std::shared_ptr<combat_screen* const> self_ = std::make_shared<combat_screen* const>(this);
     int slider_speed() const; ///< the speed the slider shows
+    bool surging_out() const; ///< the ship is still surging out of the bay
+    /// What a slider of the true speed shows: none where the layout has no such slider or the
+    /// fight does not tell the ship's whole motion.
+    std::optional<true_speed_reading> true_speed_now() const;
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes

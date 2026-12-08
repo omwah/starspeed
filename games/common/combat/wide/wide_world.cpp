@@ -228,6 +228,18 @@ std::array<std::int32_t, 3> wide_world::velocity_in_speed_units(int index) const
     return {v.x / unit, v.y / unit, v.z / unit};
 }
 
+wide_world::nose_motion wide_world::motion_by_nose(int index) const {
+    const body& o = bodies[static_cast<std::size_t>(index)];
+    const vec v = velocity_of(o);
+    const i64 unit = std::max(1, to_fine_speed(1));
+    const i64 along = mul30(v.x, o.facing[1]) + mul30(v.y, o.facing[4]) + mul30(v.z, o.facing[7]);
+    const i64 whole = length({v.x, v.y, v.z});
+    const auto nearest = [unit](i64 fine) {
+        return narrow((fine < 0 ? fine - unit / 2 : fine + unit / 2) / unit);
+    };
+    return {nearest(whole), nearest(along)};
+}
+
 /// Whether a body's drift is left alone at the end of a frame (no thrust cancelling, no decay):
 /// a shot in flight when `shots_inherit_velocity` is on (it carries its shooter's velocity for its
 /// life; a guided craft, which has an engine of its own, is not one of those: it starts with the

@@ -158,6 +158,93 @@ void draw_target_mark(render::renderer& r, const render::view& window, const tar
         }
 }
 
+flight_path_place place_flight_path(const flight::camera_point& going, int width, int height,
+                                    int focal, bool square_pixels, int inset) {
+    flight_path_place out;
+    const int cx = (width - 1) / 2, cy = (height - 1) / 2;
+    std::int64_t across = going.right, down = -going.up;
+    if (!square_pixels)
+        down = down * 3 / 4;
+    if (going.ahead >= 0x10000) {
+        // (To the nearest unit, the same either side of the middle.)
+        const auto nearest = [](std::int64_t n, std::int64_t d) {
+            return (n < 0 ? n - d / 2 : n + d / 2) / d;
+        };
+        const std::int64_t x = cx + nearest(across * focal, 2 * going.ahead);
+        const std::int64_t y = cy + nearest(down * focal, 2 * going.ahead);
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            out.in_view = true;
+            out.x = static_cast<int>(x), out.y = static_cast<int>(y);
+            return out;
+        }
+    }
+    // (Only the proportion counts: brought down to numbers whose squares add up.)
+    const std::int64_t behind = going.ahead < 0 ? -going.ahead : 0;
+    std::int64_t most = std::max({std::abs(across), std::abs(down), behind});
+    while (most >= (std::int64_t{1} << 20))
+        across /= 2, down /= 2, most /= 2;
+    // (Near dead astern the side the velocity is on is down to its last units: the arrow stays at
+    // the view's foot.)
+    const std::int64_t aft = going.ahead < 0 ? most / 16 : 0;
+    if (std::abs(across) <= aft && std::abs(down) <= aft)
+        across = 0, down = 1;
+    const std::int64_t inset_x = std::max(0, cx - inset), inset_y = std::max(0, cy - inset);
+    std::int64_t x = 0, y = 0;
+    if (std::abs(across) * inset_y >= std::abs(down) * inset_x) {
+        x = across > 0 ? inset_x : -inset_x;
+        y = across != 0 ? down * inset_x / std::abs(across) : 0;
+    } else {
+        y = down > 0 ? inset_y : -inset_y;
+        x = across * inset_y / std::abs(down);
+    }
+    out.x = static_cast<int>(cx + x), out.y = static_cast<int>(cy + y);
+    const std::int64_t a = across * 1024, d = down * 1024;
+    const auto length = std::max<std::int64_t>(1, static_cast<std::int64_t>(combat::wide::isqrt64(
+                                                      static_cast<std::uint64_t>(a * a + d * d))));
+    out.way_x = static_cast<int>(a * 1024 / length);
+    out.way_y = static_cast<int>(d * 1024 / length);
+    return out;
+}
+
+void draw_flight_path(render::renderer& r, const render::view& window, const flight_path_place& at,
+                      const cockpit_layout::flight_path_style& style) {
+    const render::pen pen{style.colour, render::color_op::replace};
+    auto cut = window;
+    cut.clip_lines = true;
+    const auto put = [&](int x, int y) { r.plot(cut, pen, x, y); };
+    if (at.in_view) {
+        // The ring: the units whose middles are within half a unit of the radius.
+        const int n = style.radius;
+        for (int y = -n; y <= n; ++y)
+            for (int x = -n; x <= n; ++x)
+                if (const int square = x * x + y * y; square > n * n - n && square <= n * n + n)
+                    put(at.x + x, at.y + y);
+        for (int out = n + 1; out <= n + style.wing; ++out) {
+            put(at.x - out, at.y);
+            put(at.x + out, at.y);
+        }
+        for (int out = n + 1; out <= n + style.fin; ++out)
+            put(at.x, at.y - out);
+        return;
+    }
+    // Two open chevrons, one behind the other, each two units thick.
+    const auto along = [](int way, int length) {
+        const int n = way * length;
+        return (n < 0 ? n - 512 : n + 512) / 1024;
+    };
+    const int arm = style.arrow;
+    for (const int back : {0, 1, arm - 1, arm}) {
+        const int tip_x = at.x - along(at.way_x, back), tip_y = at.y - along(at.way_y, back);
+        for (const int side : {-1, 1}) {
+            const int end_x = tip_x - along(at.way_x, arm) - side * along(at.way_y, arm);
+            const int end_y = tip_y - along(at.way_y, arm) + side * along(at.way_x, arm);
+            const int steps = std::max({1, std::abs(end_x - tip_x), std::abs(end_y - tip_y)});
+            for (int k = 0; k <= steps; ++k)
+                put(tip_x + (end_x - tip_x) * k / steps, tip_y + (end_y - tip_y) * k / steps);
+        }
+    }
+}
+
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
                   const flight::flight_math& math, std::uint16_t heading, std::uint16_t pitch,
                   std::uint16_t roll, std::int16_t dx, std::int16_t dy, std::int16_t dz, int cx,

@@ -85,6 +85,20 @@ works as the original games' does.
   of its column. Left out (0) it is 64, where the original games' best engines take it; a ship that can go faster, or
   never as fast, says its own, so that its fastest speed fills the column.
 
+`slider.true_speed` is for a ship that can go another way than it points, in a fight of the wide world:
+
+```json
+"slider": {..., "full": 166, "true_speed": {"colour": 16, "edge": 1, "overhang": 3}}
+```
+
+The piece then stands at the size of the ship's whole velocity, and a mark across the column shows how much of it is
+along the nose: two rows of `colour` between two rows of `edge`, reaching `overhang` units (default 3) past each side.
+Flying straight the mark is at the piece's top; in a turn it falls under it; going sideways or backward it is at the
+column's rest. Above the column's top (`full`) the piece and the mark stop there. Without the key the piece stands at
+the speed along the nose, as the original games'. Nothing else that reads the speed (the bars and dials of source
+`speed`, the engines' sound, a meeting that is flown) is changed by it. The cockpit has no mark for the throttle's
+setting: with the flight assist on, the speed along the nose settles at it.
+
 ## Larger screens
 
 The radar and the target's display are 100 x 75 units in the original games. Two optional keys let a pack give them
@@ -255,6 +269,25 @@ instead, in a fight of the wide world:
 - With `"turret": true` (default false) the view from the ship's blaster turret has the mark and the arrow as well, from
   the turret's own aim. A game may also have the lines the ship says put up there (`message.turret`, where a line starts
   before it is centred; default none).
+
+## The flight path marker
+
+A layout may show where the ship is really going, in a fight of the wide world:
+
+```json
+"flight_path": {"colour": 239, "rgb": [64, 144, 255], "radius": 8, "wing": 7, "fin": 5,
+                "arrow": 8, "inset": 20, "least_speed": 4}
+```
+
+- A ring of `radius` with two wings and a fin, in lines of one unit as the sight's, is put at the point of the view the
+  ship's whole velocity heads for, to the nearest unit. Flying straight that is the view's middle, on the sight.
+- It is drawn first of what is over the view: the target's mark and the sight are over it wherever they cross.
+- Where that point is out of the view, or behind, two open chevrons are put `inset` inside the view's edge, pointing
+  the way to it; for a velocity within a few degrees of dead astern, at the foot of the view.
+- A ship slower than `least_speed` has none.
+- Out of a window it is as that window sees it. The turret's view and the craft's views have none.
+- `rgb`, where given, is put in the palette entry `colour` while the cockpit is shown, as the sky's colours are.
+- It only shows the fight: nothing of the fight reads it.
 
 ## A sky and dust
 

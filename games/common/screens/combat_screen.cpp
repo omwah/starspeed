@@ -3087,16 +3087,42 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     }
 }
 
+bool combat_screen::surging_out() const {
+    return assets_.doors && !assets_.arrival_banner.empty() &&
+           arrival_updates_ < (58 + 53) * 700000 / 182065;
+}
+
 int combat_screen::slider_speed() const {
     // (While the ship surges out of the bay the original leaves the slider where it was.)
-    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
-                         arrival_updates_ < (58 + 53) * 700000 / 182065;
+    const bool surging = surging_out();
     // (The slider's column ends at the layout's best speed, where it says one.)
     const int best = assets_.layout.slider.full > 0 ? assets_.layout.slider.full
                                                     : cockpit_compositor::speed_range;
     // (The column's best is in the engines' power: a speed is shown at the share of it that the
     // game's speed percent makes, so the slider reads full at the best engines' top speed.)
     return surging ? 0 : std::clamp<int>(sim_->at(0).speed * 100 / speed_percent(), 0, best);
+}
+
+// The ship's whole motion in the slider's units, which are `slider_speed`'s.
+std::optional<true_speed_reading> combat_screen::true_speed_now() const {
+    if (!assets_.layout.slider.true_speed.shown || !sim_->wide())
+        return std::nullopt;
+    if (surging_out())
+        return true_speed_reading{};
+    // (While a meeting is flown or the ship comes out of the drive the world stands: the ship
+    // goes by its speed alone, whatever drift its body was left with.)
+    if (passing_ > 0 || coming_in_ > 0)
+        return true_speed_reading{slider_speed(), slider_speed()};
+    const auto motion = sim_->wide()->world_ref().motion_by_nose(0);
+    const int percent = speed_percent();
+    const auto shown = [percent](int speed) {
+        return static_cast<int>(std::max(0LL, speed * 100LL / percent));
+    };
+    true_speed_reading out;
+    out.ahead = shown(motion.ahead);
+    // (The two are rounded apart: the whole is never shown under its part.)
+    out.speed = std::max(shown(motion.speed), out.ahead);
+    return out;
 }
 
 // Where the chosen destination lies from the ship, as the compass reads it: its direction in the
@@ -3144,6 +3170,7 @@ instrument_readings combat_screen::instruments() const {
     now.model = &*ship_;
     now.missiles = carried_craft();
     now.speed = slider_speed();
+    now.true_speed = true_speed_now();
     now.gun_wait = fire_clock_;
     now.gun_delay = fire_delay_;
     return now;
@@ -3155,6 +3182,7 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
     now.gun_delay = fire_delay_;
     now.missiles = carried_craft();
     now.speed = slider_speed();
+    now.true_speed = true_speed_now();
     now.fuel = assets_.fuel ? assets_.fuel() : cockpit_compositor::full_tank;
     return now;
 }
@@ -3354,6 +3382,10 @@ void combat_screen::apply_palettes(screen_context& ctx) {
             r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
         }
         apply_sky_colours(r);
+        if (const auto& f = assets_.layout.flight_path; f.shown && f.has_rgb) {
+            const content::rgb colour{f.rgb[0], f.rgb[1], f.rgb[2]};
+            r.set_palette(f.colour, std::span<const content::rgb>(&colour, 1));
+        }
     }
 }
 
@@ -3454,6 +3486,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
         render::view window;
         window.origin_x = w.x, window.origin_y = w.y;
         window.max_x = w.w - 1, window.max_y = w.h - 1;
+        // (The flight path marker is first: the target's mark and the sight are over it.)
+        if (const auto path = flight_path_now())
+            draw_flight_path(r, window, *path, l.flight_path);
         // (A layout's own mark goes under the sight, so that the sight's box is whole where the
         // two cross; the original games' bracket goes over it.)
         const bool under = sim_->wide() && assets_.layout.target_mark.shown;

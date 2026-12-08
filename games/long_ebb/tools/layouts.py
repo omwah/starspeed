@@ -35,6 +35,8 @@ TEXT, DIM, MARK, MARK_ALT, BLACK = 14, 9, 224, 171, 1
 STEEL = 24
 SIGNAL = 168
 GO, STOP = 212, 220
+WHITE = 16
+FLIGHT_PATH = 239  # (free: 225 to 238 are the blinking lights', the glow's and the sky's)
 
 
 def d(n):
@@ -840,9 +842,12 @@ def cockpit(which=None):
                     "colour": TEXT, "turret": [c["message"][0] + 4, TURRET_LINE_Y]},
         "meter": dict(zip("xywh", c["meter"]), full=FULL_GUN_WAIT),
         "crosses": dict(zip("xywh", c["crosses"])),
+        # (The slider stands at the tug's true speed, whichever way it goes; the pale mark across it is the part of
+        # that along the nose.)
         "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
                    "cut": [c["slider_piece"][0], c["slider_piece"][1]], "max_y": c["slider"][1] + c["slider"][3],
-                   "travel": c["slider"][3] - 20, "full": FULL_SPEED},
+                   "travel": c["slider"][3] - 20, "full": FULL_SPEED,
+                   "true_speed": {"colour": WHITE, "edge": BLACK, "overhang": 3}},
         "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},
@@ -857,6 +862,11 @@ def cockpit(which=None):
         "blink_entries": {"flash": 225, "pulse": 226, "amber": 227, "blue": 228},
         "glow_first": 229,
         "sight_colour": MARK,
+        # (The blue flight path marker shows where the tug is really going: on the sight while it goes where it
+        # points, off toward the way it still slides in a turn, and two chevrons at the view's edge when that is out
+        # of sight. Its blue is put in entry 239, which nothing is drawn in. The sight is over it.)
+        "flight_path": {"colour": FLIGHT_PATH, "rgb": [64, 144, 255], "radius": 8, "wing": 7, "fin": 5,
+                        "arrow": 8, "inset": 20, "least_speed": 4},
         # (The chosen target has red corners about the middle of what is seen of it, or a red arrow toward it at the
         # view's edge: unlike the sight's yellow box, which says the lance reaches what is ahead. The least size is
         # outside that box; the most is a sixth of the view's height, so that a near ship is not hidden.)

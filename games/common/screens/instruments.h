@@ -3,6 +3,7 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 
+#include <optional>
 #include <string>
 
 namespace starspeed::games::screens {
@@ -25,6 +26,14 @@ struct clock_reading {
     friend constexpr bool operator==(const clock_reading&, const clock_reading&) = default;
 };
 
+/// What a speed slider that shows the true speed reads of the ship, both in the slider's units.
+struct true_speed_reading {
+    int speed = 0; ///< the size of the whole velocity
+    int ahead = 0; ///< the part of it along the nose (0 going backward), never more than `speed`
+    friend constexpr bool operator==(const true_speed_reading&,
+                                     const true_speed_reading&) = default;
+};
+
 /// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
 /// the menus) read what the cockpit under them does.
 struct instrument_readings {
@@ -40,6 +49,8 @@ struct instrument_readings {
     compass_reading compass; ///< what the compass dial shows
     clock_reading clock;     ///< what a dial of the source `ebb_days` shows
     int thrust_use = 0;      ///< what a dial of the source `thrusters` shows (0 to 1000)
+    /// What a slider with `true_speed` shows (none: the slider shows `speed` and no mark).
+    std::optional<true_speed_reading> true_speed;
 };
 
 } // namespace starspeed::games::screens

@@ -178,7 +178,12 @@
   ],
   "max_y": 500,
   "travel": 100,
-  "full": 166
+  "full": 166,
+  "true_speed": {
+   "colour": 16,
+   "edge": 1,
+   "overhang": 3
+  }
  },
  "fuel": {
   "x": 60,
@@ -668,6 +673,20 @@
  },
  "glow_first": 229,
  "sight_colour": 224,
+ "flight_path": {
+  "colour": 239,
+  "rgb": [
+   64,
+   144,
+   255
+  ],
+  "radius": 8,
+  "wing": 7,
+  "fin": 5,
+  "arrow": 8,
+  "inset": 20,
+  "least_speed": 4
+ },
  "target_mark": {
   "colour": 221,
   "least": 16,
