@@ -717,3 +717,54 @@ TEST(long_ebb_hornet, a_game_that_does_not_say_so_keeps_the_short_bolts) {
     EXPECT_GT(reach, 1500) << "fifteen frames of 125";
     EXPECT_LT(reach, 1900);
 }
+
+TEST(long_ebb_hornet, a_volley_kicks_the_hornet_back_only_a_little) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_kick");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    ASSERT_TRUE(fight.volley());
+    // (32 fine units a frame are a unit of speed.) A fiftieth of a mass unit leaves each barrel of
+    // a craft of four at 1000.
+    const auto back = -fight.world().velocity_of(fight.body(fight.hornet)).y;
+    EXPECT_GE(back, 9 * 32);
+    EXPECT_LE(back, 11 * 32);
+    const auto bolts = fight.flying();
+    ASSERT_EQ(bolts.size(), 2u);
+    for (const int bolt : bolts) {
+        EXPECT_EQ(fight.body(bolt).shot_mass, 20);
+        EXPECT_EQ(fight.body(bolt).damage_dealt, 10);
+    }
+}
+
+TEST(long_ebb_hornet, after_six_volleys_at_rest_a_shot_at_the_boxs_edge_still_lands) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_drift");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    const auto way = [&] { return fight.world().velocity_of(fight.body(fight.hornet)).y; };
+    // The key is held until six volleys have left: each is a step backward.
+    fight.walk->feed(key("key:return", true));
+    int volleys = 0;
+    for (auto last = way(); volleys < 6;) {
+        fight.walk->run_ticks(1);
+        if (way() < last)
+            ++volleys;
+        last = way();
+    }
+    fight.walk->feed(key("key:return", false));
+    const auto drift = fight.body(fight.hornet).drift;
+    EXPECT_GE(-way(), 57 * 32);
+    EXPECT_LE(-way(), 63 * 32) << "under half the hornet's top speed of 150";
+    for (int f = 0; f < 100; ++f)
+        fight.frame(); // (the bolts are gone and the charge is back)
+    EXPECT_EQ(fight.body(fight.hornet).drift.y, drift.y) << "at no throttle nothing takes it off";
+    fight.park();
+    fight.body(fight.hornet).drift = drift;
+    const int ship = fight.ships[0];
+    fight.ahead(0, 0, fight.body(ship).radius + 2390, 0);
+    fight.body(ship).damage_taken = 0;
+    ASSERT_TRUE(fight.volley());
+    fight.flight();
+    EXPECT_GT(fight.body(ship).damage_taken, 0);
+}

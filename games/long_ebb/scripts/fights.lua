@@ -29,20 +29,22 @@ local ss = starspeed
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
 -- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
 -- fifteen), size, top speed, how fast it turns (the most of a turn it makes in a frame is a fifteenth of this), and its mass
--- (what a bump weighs it at: the tug is 512). The mass is kept apart from the hull: a skiff is as heavy in a bump as it
--- was when its hull was 1700. The sizes are those of the models (`models/fleet.*.json`). The tug's gun carries about 1000
--- units, and a ship asked to turn is steered by a small part of what it is asked each frame, so a ship that must come
--- round asks for one or two times the angle that is left (`urge`). A bolt of the tug's hits a ship's own boxes (the fight
--- is flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would be, and it takes
--- more shots to break than its hull alone says. With these numbers a tug that sits and shoots, turning to the ship in
--- its sights, wins in some twenty seconds against two sparks, forty against the hammer and its sparks and twenty
--- against two or three skiffs (they run when the first is lost), and loses some eight of its 22 parts to the
--- hammer and two or three to the sparks, one or two to the skiffs (`tests/long_ebb_pacing_test.cpp` flies it and checks).
+-- (what a bump, a shot and a blast weigh it at, read as tonnes: the tug is 512). The mass is kept apart from the hull:
+-- a spark and a skiff are small light craft that take many hits to break. `hold_mass` is the mass a ship's attitude
+-- hold is sized for (`hold_mass_ref` in `rules/fight_world.json`): the kite, spark and skiff give their earlier,
+-- heavier weights, so that being light does not make them stop a spin any faster. The sizes are those of the models
+-- (`models/fleet.*.json`). A ship asked to turn is steered by a small part of what it is asked each frame, so a ship
+-- that must come round asks for one or two times the angle that is left (`urge`). A bolt of the tug's hits a ship's own
+-- boxes (the fight is flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would
+-- be, and it takes more shots to break than its hull alone says. With these numbers a tug that sits and shoots,
+-- turning to the ship in its sights, wins in some twenty seconds against two sparks, forty against the hammer and its
+-- sparks and twenty to thirty against two or three skiffs (they run when the first is lost), and loses some six of its
+-- 22 parts to the hammer and one to four to the sparks or the skiffs (`tests/long_ebb_pacing_test.cpp` flies it).
 local ships = {
-  kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100, mass = 900 },
+  kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100, mass = 400, hold_mass = 900 },
   hammer = { hull = 3200, radius = 1812, top_speed = 280, turn_rate = 0x1000, model = 0x100, mass = 3200 },
-  spark = { hull = 1100, radius = 338, top_speed = 225, turn_rate = 0x2000, model = 0x101, mass = 1100 },
-  skiff = { hull = 1250, radius = 410, top_speed = 575, turn_rate = 0x3000, model = 0x100, mass = 1700 },
+  spark = { hull = 1100, radius = 338, top_speed = 225, turn_rate = 0x2000, model = 0x101, mass = 25, hold_mass = 1100 },
+  skiff = { hull = 1250, radius = 410, top_speed = 575, turn_rate = 0x3000, model = 0x100, mass = 40, hold_mass = 1700 },
 }
 
 -- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
@@ -90,6 +92,7 @@ local function ship_at(kind, species, x, y, z, heading)
   s.category, s.owner, s.model = 5, species, stats.model
   s.hull, s.radius, s.top_speed, s.turn_rate = stats.hull, stats.radius, stats.top_speed, stats.turn_rate
   s.mass = stats.mass
+  s.hold_mass = stats.hold_mass or 0
   s.accel = stats.top_speed // ACCEL_FRAMES
   s.bank_gain, s.bank_limit = BANK_GAIN, BANK_LIMIT
   s.x, s.y, s.z = x, y, z

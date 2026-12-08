@@ -289,14 +289,15 @@ TEST(long_ebb_thrust, a_ram_at_full_speed_slows_the_tug_and_the_engines_take_it_
             }
         }
         ASSERT_GE(met, 0) << "the tug runs into the kite";
-        // (The figures combat_feel.md gives: slowed to 16 of 90, never thrown astern, and back at
-        // its top speed about 90 frames on, whether the assist is on or off.)
-        EXPECT_GE(slowest / 32, 8) << "assist " << assist;
-        EXPECT_LE(slowest / 32, 28) << "the ram slows the tug a great deal, assist " << assist;
+        // (The figures combat_feel.md gives: slowed to about 40 of 90, as momentum has it with a
+        // kite of 400 against the tug's 512, never thrown astern, and back at its top speed about
+        // 30 frames on, whether the assist is on or off.)
+        EXPECT_GE(slowest / 32, 32) << "assist " << assist;
+        EXPECT_LE(slowest / 32, 48) << "the ram slows the tug a great deal, assist " << assist;
         EXPECT_GE(backward, -32.0) << "it is slowed, not thrown astern, assist " << assist;
         ASSERT_GE(again, 0) << "the engines take it up to speed again, assist " << assist;
-        EXPECT_GE(again, 75) << "assist " << assist;
-        EXPECT_LE(again, 105) << "assist " << assist;
+        EXPECT_GE(again, 20) << "assist " << assist;
+        EXPECT_LE(again, 45) << "assist " << assist;
         if (report)
             std::fprintf(stderr,
                          "RAM assist %d: met at frame %d, slowest %.0f of %d, fastest backward "

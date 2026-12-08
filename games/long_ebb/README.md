@@ -145,6 +145,15 @@ another file is named:
 as soon as it opens. The 24 of a cell stack is the game's code (`power_per_cell` in `long_ebb_rules.h`). Enemy ships'
 speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`.
 
+## Masses
+
+A mass unit is a tonne. The tug weighs 512 (`player_mass`), a hammer 3200, a kite 400, a skiff 40 and a spark 25
+(`scripts/fights.lua`); the drones the tug sends out weigh 12 (the maul), 4 (the hornet) and 1 (the gnat), each its
+`missile_mass` in `rules/fight_shape.json`, in thousandths. A bolt weighs 0.7 (`bolt_mass`), and a bolt of the fighter's
+blasters 0.02 (`blaster_bolt_mass`). Mass decides what a bump, a shot and a blast do to a body's motion and what a ram
+costs; it does not change a ship's hull, a weapon's damage or anyone's speed or turning. The kite, skiff and spark are
+given a `hold_mass` as well, their earlier weights, so that being light does not make them stop a tumble any faster.
+
 ## Tuning the gnat
 
 The gnat is faster than every ship it can be sent at and hard to shake off. Its numbers are on its line of
@@ -154,6 +163,7 @@ spark's 225), and there are 17.5 frames a second.
 | Key | Now | What it does |
 |---|---|---|
 | `speed` | 255 | The speed it leaves the magazine at, which is what the tug's recoil is of. |
+| `missile_mass` | 1000 | Its mass in thousandths of a unit (1 tonne): the tug's recoil and the shove it gives follow. |
 | `top_speed`, `accel` | 900, 40 | **Speed**: its own drive adds `accel` a frame up to `top_speed`, reached in 17 frames (about a second). |
 | `steer_after` | 4 | The frames it flies straight out of the magazine before it steers, so that it does not turn back through the tug. |
 | `turn_rate` | 32768 | **Turning**: at most a fifteenth of this in a frame, 12 degrees (a skiff turns 4.5). At its top speed it turns in a circle of about 540 units (22 m) radius. |
@@ -201,9 +211,12 @@ its own: no charge, no part lights, no thrusters. The gnat and the turret keep t
 box shows with a ship within 2400 (`blaster_sight_range` of `rules/fight.json`), as the lance's and the turret's do, and
 the bolts fly 33 frames, some 4000 units and a little over two seconds (`blaster_life_extra`): far enough that a shot taken
 with the box lit reaches the deepest hull of the three fleets, the hammer from below. A bolt takes the fighter's velocity,
-and a ship that is crossing has to be led. Each volley also kicks the fighter back, by some 117 speed units. With any
-throttle on, the drive takes that off at once; at a dead stop nothing does, the kicks add up, and the bolts fired later,
-which carry the fighter's backward way, fall short.
+and a ship that is crossing has to be led. The fighter's bolts are light, 0.02 mass units (`blaster_bolt_mass` of
+`rules/fight_world.json`, against the 0.7 of the other guns), so a volley kicks it back by only some 10 speed units and a
+hit shoves what it strikes as little; the damage is the same whatever the bolt weighs. With any throttle on, the drive
+takes the kick off at once; at a dead stop nothing does and the kicks add up (some 60 after six volleys, 200 after
+twenty), and the bolts fired later carry that backward way, so that a shot at the far edge of the box at a deep hull can
+then fall short.
 
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in

@@ -58,6 +58,7 @@
  "part_mass": 1,
  "damage_by_energy": 1,
  "bolt_mass": 700,
+ "blaster_bolt_mass": 20,
  "missile_mass": 12000,
  "recoil_fraction": 1000,
  "craft_recoil_centre": 1,

@@ -822,7 +822,7 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
         cost[k] = met.cost;
         game.run.session->screens().pop();
     }
-    // A kite is under a third of the hammer's mass, and the same ram by it costs less (compared at
+    // A kite is an eighth of the hammer's mass, and the same ram by it costs less (compared at
     // 260, as the charge's cost is held to the cap for both).
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);
@@ -839,8 +839,8 @@ TEST(long_ebb_feel, a_bump_costs_in_proportion_to_how_hard_the_ships_met) {
     EXPECT_EQ(cost[2], 120) << "the hammer's charge, held to the cap";
     // 80 * (260 / 330)^2 is 49.7 for the hammer's reduced mass of 441.
     EXPECT_NEAR(cost[1], 80 * (260.0 / 330) * (260.0 / 330), 3);
-    // (The reduced masses: 512 with 900 is 326, with 3200 is 441.)
-    EXPECT_NEAR(by_kite.cost, cost[1] * 326.0 / 441, 3);
+    // (The reduced masses: 512 with 400 is 224, with 3200 is 441.)
+    EXPECT_NEAR(by_kite.cost, cost[1] * 224.0 / 441, 3);
 }
 
 namespace {
