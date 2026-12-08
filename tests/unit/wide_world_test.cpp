@@ -563,11 +563,13 @@ TEST(wide_world, a_head_on_ram_throws_the_tug_back_and_slows_the_hammer) {
 TEST(wide_world, a_glancing_ram_keeps_the_forward_way_and_scrapes) {
     rig r(toy_lists());
     auto w = make_world(r);
-    // The tug moves ahead at 40; a heavy ship comes in at 20 degrees to its side at 20: slid along.
-    w->bodies[0].speed = 80;
-    const int ship = ship_at(*w, 0, 700, -200, 0);
+    // The tug moves ahead at 160; a heavy ship, clear of it to begin with, comes in from its side
+    // at 60, its nose 19 degrees toward the tug's. They slide along each other at about 140, faster
+    // than the 90 above which a bump scrapes.
+    w->bodies[0].speed = 160;
+    const int ship = ship_at(*w, 0, 1200, 400, 0);
     w->bodies[static_cast<std::size_t>(ship)].mass = 3200;
-    aim_along(*w, ship, {700 * 256, -200 * 256, 0}, {120 * 256, 0, 0}, 60);
+    aim_along(*w, ship, {1200 * 256, 400 * 256, 0}, {620 * 256, 600 * 256, 0}, 60);
     bool scraped = false;
     for (int f = 0; f < 40; ++f) {
         frame(*w);
@@ -578,8 +580,8 @@ TEST(wide_world, a_glancing_ram_keeps_the_forward_way_and_scrapes) {
     EXPECT_TRUE(scraped) << "the tug's record says the two slid along each other";
     // The tug is still moving forward at most of its speed (its own velocity is its nose's plus
     // the drift's).
-    const i64 forward = static_cast<i64>(80) * 32 + w->bodies[0].drift.y;
-    EXPECT_GT(forward, 80 * 32 * 6 / 10);
+    const i64 forward = static_cast<i64>(160) * 32 + w->bodies[0].drift.y;
+    EXPECT_GT(forward, 160 * 32 * 6 / 10);
 }
 
 TEST(wide_world, a_bump_kicks_the_spin_within_the_cap_and_it_dies_away) {
