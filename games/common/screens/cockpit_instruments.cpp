@@ -254,6 +254,8 @@ int reading_of(bar_source source, int index, std::string_view item, const combat
         return days;
     case bar_source::thrusters:
         return thrust_use;
+    case bar_source::hull:
+        return declared && declared->layout && declared->layout->hull ? declared->hull : 0;
     case bar_source::integrity: {
         int working = 0;
         if (declared)
@@ -316,7 +318,7 @@ dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fu
         const auto& d = layout.dials[static_cast<std::size_t>(i)];
         cockpit_compositor::dial_state s;
         s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
-        if (d.what == cockpit_dial::kind::gauge) {
+        if (d.what != cockpit_dial::kind::compass) {
             s.reading =
                 ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day, thrust_use)
                      : 0;

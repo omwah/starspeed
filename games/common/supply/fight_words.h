@@ -60,6 +60,13 @@ struct fight_words {
     /// What the console says when the ship docks at a docking place of the system's scenery (empty:
     /// nothing is said).
     std::string docked;
+    /// A ship with a hull (`rules/ship.json`): the console's line the first time in a fight that a
+    /// hit wears it, its warning when it first falls low ("%d" for the percent left) and its last
+    /// line as the ship breaks up (each empty: nothing is said).
+    std::string hull_hit, hull_low, hull_breached;
+    /// The page after the ship is destroyed: its title, and its rows that load a game, go to the
+    /// main menu and quit (each empty: English).
+    std::string destroyed_title, destroyed_load, destroyed_menu, destroyed_quit;
     /// The line for each window of the ship's cockpit (`windows` of the cockpit layout, in its
     /// order) when the view goes to it; the window numbered past the list says nothing, and a game
     /// with none says nothing.

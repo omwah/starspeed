@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "baca7a2d1663c027a519c96742de69e6181268830a1f1f1f23b0d419ad7477cf"
+sha256 = "fc06d40439699d16a6957bdc022103b38e044a0e8fd690bcc1d990f8fb51a7fb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -172,13 +172,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "31bb6d810a75224ae33f5ccc23bcd7e49f35f0746e1c3cbc8509e9c7a1cc8854"
+sha256 = "9e106a2ee2215bfc76221b258aa5fc3035e99aa4e79bfbbd5a024f0111baa170"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "764b55e14c25a68484856a4d164b3f5bde8e2a79421eead47fe82f36fc2924aa"
+sha256 = "72b1de51bef169437e256e44e6e9d107353ece4ee12b91df64149c3abdc6d882"
 licence = "CC0-1.0"
 
 [[file]]
@@ -192,7 +192,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "9845de01a9435bdd03db0a03ac969c2cf3925ec1f9057907d5a90434870de6d7"
+sha256 = "82afe07044650b08d8e0a3874c0d0bc3c31a3da2b4bf4a6b3e203bc1f2f656cd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -395,7 +395,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "79afd7bf3513e514e17399e3bb8398a4ea9ae9bead13b261cca32f925336124e"
+sha256 = "675c274302a2203e81bf51d6df6cf71b5d7b7fae890098b13b47d5c7c52cf00b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "23755aea601f5266f89342a5c956324151c3359e152f29a822fbd9e07726685b"
+sha256 = "7eb92eb49a98d654c19a67d190f4f7c4016981795e0483ac973465dd11774998"
 licence = "CC0-1.0"
 
 [[file]]
@@ -428,7 +428,7 @@ licence = "CC0-1.0"
 path = "layouts/trade.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "2725e73c5d097f1dde0f3be66b6fd7dea23f9e19a66633a70e65c0a95eece892"
+sha256 = "8450a577866492d680a07408c01764ca0aaf98e268d29f94ead0498799df7863"
 licence = "CC0-1.0"
 
 [[file]]
@@ -461,7 +461,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "2180ee094ed27611719c35019c9ea79d47fca63e789053ce0b8491f29a7396c5"
+sha256 = "732fdb9f3eeb611580667844b9460a2a017cddd126ef0d405153a4208f29e24d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -529,7 +529,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "03c17e62b8d464c5834d6c722746b92a7ddcb1721815de4115edb873cb0e75b1"
+sha256 = "0fd4712ec0ab2e53e16e3fdc2903745f7d7c2b18b49286ed7ebbc06eb6a1ce04"
 licence = "MIT"
 
 [[file]]
@@ -541,13 +541,13 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_story.cpp"
 generator = "hand-written"
-sha256 = "7a01421a6f57afd5f74ce011e21d6fd99f2f5bc982081391c076a33e8f75cfe6"
+sha256 = "83808c4b8fcbfd496ddf1489eda43f17c59fd1f0035ddeeaa6da914dbf76d948"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_story.h"
 generator = "hand-written"
-sha256 = "29617d330812b318a12c072f8d6d95261c56da2424d3d6b835a13b6f7171a2a8"
+sha256 = "1be2f0cf319404e6c29a14f8b2f95e6f5d3db3cc6854f4b978a7a8a0b28245fc"
 licence = "MIT"
 
 [[file]]
@@ -1415,7 +1415,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/ship.json"
 generator = "hand-written"
-sha256 = "a62c323cb42bc46af45672e43e2ed15bec3fd9b4c0c17c6b13367ceff492fd77"
+sha256 = "ccd309bc27f0d057a777bcf99f73a843b71ab96ad6bc3ee02c39af30aca0f10a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1724,7 +1724,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "2be32efe8629525491ccca39305e1d1523a7e3f457880c670bad838bd8b3021e"
+sha256 = "a764e96e123db62c395f2fb2540a3eab52757b9d083b4e01c32eece83e73c182"
 licence = "MIT"
 
 [[file]]
@@ -1778,7 +1778,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "124ecd637798ab295c710324e46d468a3d3140efac349cac5dc4a02653306830"
+sha256 = "6dcf41aeee361e268e484901ce91a7934daa3209ada401582522dbacea9f5892"
 licence = "MIT"
 
 [[file]]
@@ -1794,21 +1794,27 @@ sha256 = "0afa324d14b98a243c91bd58ebb416c912683dc7956926095d04edcee097d9f1"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_hull_test.cpp"
+generator = "hand-written"
+sha256 = "6f92ae3defe11345f48fed56a327bf87e9fa9a2a59af41d9a13ddbcf72d176ac"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "5ed83b5acde82e4b25418392936479abb3a6cc97178c201cc6e34894b5e8a814"
+sha256 = "600cb21f9d16af739dc0019d686b970377ccdf0a1312b123660b09060946ed6f"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_journeys_test.cpp"
 generator = "hand-written"
-sha256 = "f0901b36406531b188ed80719c73be1e67c7a2e93828b471516ffdd731627127"
+sha256 = "08142c5cdfcae51556ec5effa3b8233a66fa427975aa2a3c5e30585759ed43c1"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_keepsakes_test.cpp"
 generator = "hand-written"
-sha256 = "2c6456590458dd67e580ec767c0fc28137882cc9ad327b2d44496ad9a8334e2f"
+sha256 = "4c8de7b279e5e90253c34e4078846ade3622207dc42ee9b30dc59bc47fba637f"
 licence = "MIT"
 
 [[file]]
@@ -1832,7 +1838,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "3268fe1c29c667734c4b055b7d6200dc8b5380dc476cbf7414eac3212267e2f9"
+sha256 = "cee103ef4ea2adceb5d79dad93ee1d0d9468529636df48d258c2ea2d0069ba73"
 licence = "MIT"
 
 [[file]]
@@ -1844,13 +1850,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pilot.h"
 generator = "hand-written"
-sha256 = "b459e0d2c2f9282441f66e95780905f785afe86f0cd90d4ba7e14f247fbe348c"
+sha256 = "104c12d930909ca31d5a4fe5509230a96aca7596341f0212512dd6f6683e963e"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "905d183d34de7752d0a66225f61ae2d148f862ca38598e439d2d83514f94f47b"
+sha256 = "30bbaf841e904316bda8ddcb4e38341ddfd6f7eb2e05f9c669888cb725d1c86d"
 licence = "MIT"
 
 [[file]]
@@ -1868,13 +1874,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_practice_test.cpp"
 generator = "hand-written"
-sha256 = "27fca5f6b0260be4ac7ca2c45bcc234d670a44b928440844017df2d6ebf74e2a"
+sha256 = "cb2ab444c72bdd9d7e53ca31acd14c767623e2f2315d040b9e1dcff1d9a2cf3c"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "6ee45c731611546b1d8eda419b5dfbd022f8bd648f91cc4ecd391006e904d3ac"
+sha256 = "2a34910081bc1265cbb2182b1d0caca6f2dfb275070072bb689ee7d049972411"
 licence = "MIT"
 
 [[file]]
@@ -1946,7 +1952,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "f2125e3a960a2713d1592deb3ba02852b5c99bf99bf4498d0ccb1b9f8cdf22c6"
+sha256 = "62b9758fc4b6d8f64c438bc67b48e57a7c5fc196a92e42b1e559179ecbc5a857"
 licence = "MIT"
 
 [[file]]
@@ -2114,7 +2120,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "79afd7bf3513e514e17399e3bb8398a4ea9ae9bead13b261cca32f925336124e"
+sha256 = "675c274302a2203e81bf51d6df6cf71b5d7b7fae890098b13b47d5c7c52cf00b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2234,7 +2240,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "23d44c7ce2234ef229be1c98dbb94c7c6e9b8867aac8f98bc0a35c9c7fc52998"
+sha256 = "8802a8333e68e8443a1b0098594b36fef25b906ae6784fcf09777a210c67ede9"
 licence = "MIT"
 
 [[file]]
@@ -2313,7 +2319,7 @@ licence = "MIT"
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "f67a86ebd172237bb16c2ce781f1cfabf100f0a3afc6376e55aa20d901c09b1f"
+sha256 = "805af43f174cf18c513f618709dc045debba1dc7806fece68d79546477f13b48"
 licence = "MIT"
 
 [[file]]
@@ -2514,7 +2520,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "3d4ec3e1cea5d232a9146b377d7c3f0edac0ce37d9427172aacafa7cc8af108a"
+sha256 = "af043336a0be3db989902f22e83fe68ddcf4742f5d5b52211a1034e0c3538a33"
 licence = "CC0-1.0"
 
 [[file]]

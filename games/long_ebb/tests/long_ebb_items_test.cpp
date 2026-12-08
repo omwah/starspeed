@@ -346,7 +346,7 @@ TEST(long_ebb_items, a_craft_let_go_is_home_in_the_hold_when_the_tug_sets_out_on
     EXPECT_EQ(game.held("hornet"), 1) << "the craft is home, not lost with the cockpit it flew in";
 }
 
-TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_seed_case) {
+TEST(long_ebb_items, a_demand_takes_the_plating_first_and_a_hit_takes_no_spare) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_plating");
     ASSERT_TRUE(game.begin());
@@ -375,7 +375,7 @@ TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_seed_
     EXPECT_EQ(declared->spares[gnats], 0);
     EXPECT_EQ(declared->spares[cases], 6);
     EXPECT_EQ(ship.fitted_count(), fitted - 3);
-    // A hit that finds the bay without a working part passes to the plating before the rest.
+    // A hit that finds no working part wears the hull: no plating and no spare goes.
     for (int bay = 0; bay < declared->bay_count(); ++bay)
         for (auto& socket : declared->bays[static_cast<std::size_t>(bay)]) {
             socket.part = -1;
@@ -383,12 +383,11 @@ TEST(long_ebb_items, a_hit_and_a_demand_take_the_plating_first_and_never_a_seed_
         }
     declared->spares[plating] = 2;
     declared->spares[gnats] = 4;
-    EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 2, rng), 0);
-    EXPECT_EQ(declared->spares[plating], 0);
+    EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 2, rng), 40 * 2);
+    EXPECT_EQ(declared->hull, 90);
+    EXPECT_EQ(declared->spares[plating], 2);
     EXPECT_EQ(declared->spares[gnats], 4);
-    EXPECT_EQ(ship.hit(games::hooks::hit_effect::breaks, 40 * 20, rng), 40 * 16);
-    EXPECT_EQ(declared->spares[gnats], 0);
-    EXPECT_EQ(declared->spares[cases], 6) << "a seed case is never taken by a hit";
+    EXPECT_EQ(declared->spares[cases], 6);
 }
 
 TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a_fitted_part) {

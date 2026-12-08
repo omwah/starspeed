@@ -57,6 +57,12 @@ void restock_buoys(hooks::campaign_view& view, entt::entity system, bool departi
 /// What the cockpit says once of the buoys restocked since the last one (empty: nothing).
 std::string buoy_notice(hooks::campaign_view& view);
 
+/// The tug is at `system`, as `restock_buoys` is told: at Harbour its hull is mended to whole.
+/// What was done is said by the next cockpit (`hull_notice`), unless it was done on departing.
+void mend_at_harbour(hooks::campaign_view& view, entt::entity system, bool departing);
+/// What the cockpit says once of the hull mended since the last one (empty: nothing).
+std::string hull_notice(hooks::campaign_view& view);
+
 /// The variables that tell the Log how the Ebb stands where the tug is: `ebb.stage_here` (a
 /// `tide_stage`, 0 to 3) and `ebb.days_here` (the days left).
 inline constexpr const char* stage_here_variable = "ebb.stage_here";

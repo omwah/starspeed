@@ -977,7 +977,8 @@ TEST(long_ebb_cockpit,
     const auto read = games::screens::read_cockpit_layout(text_of("layouts/cockpit.json"),
                                                           "layouts/cockpit.json");
     ASSERT_TRUE(read) << read.error().message;
-    ASSERT_EQ(read->dial_count, 3) << "the Ebb clock, the thrusters and the working parts";
+    ASSERT_EQ(read->dial_count, 4)
+        << "the Ebb clock, the thrusters, the working parts and the hull's plate";
     const auto& clock = read->dials[0];
     const auto& thrusters = read->dials[1];
     const auto& integrity = read->dials[2];

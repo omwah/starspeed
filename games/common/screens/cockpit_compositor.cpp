@@ -245,6 +245,10 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
                     lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at.x,
                     d.plate.at.y, height_ - 1);
         };
+        if (d.what == cockpit_dial::kind::plate) {
+            plate(s.fitted);
+            continue;
+        }
         if (d.what == cockpit_dial::kind::gauge) {
             // (A gauge of a part that is not fitted and working shows its seat and a dark plate.)
             if (!s.fitted) {

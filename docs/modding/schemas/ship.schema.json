@@ -112,9 +112,21 @@
       "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 32767}
     },
     "hit_table": {
-      "description": "Which bay each value of a draw takes a hit to, by name: a bay that occurs more often is hit more often. Left out, every bay is as likely as another.",
+      "description": "Which bay each value of a draw takes a hit to, by name: a bay that occurs more often is hit more often. Left out, every bay is as likely as another. In a file that gives a hull, the name \"hull\" is the bare hull: a hit there breaks no part.",
       "type": "array", "minItems": 1, "maxItems": 64,
       "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
+    },
+    "hull": {
+      "description": "Gives the ship a hull integrity from 100 percent down to 0, kept between fights and in saves. What a hit does not spend on breaking a part wears it, at 0 the ship is destroyed, and no hit takes the plating or a spare. No bay may then be named hull. Left out, the ship has no hull.",
+      "type": "object",
+      "required": ["points_per_percent", "plating", "plating_percent"],
+      "properties": {
+        "points_per_percent": {"description": "The points of a hit that wear one percent of the hull (rounded to the nearest percent).", "type": "integer", "minimum": 1, "maximum": 32767},
+        "low": {"description": "At this percent or under, a fight warns of the hull (default 30; 0: it never does).", "type": "integer", "minimum": 0, "maximum": 99},
+        "plating": {"description": "The id of the item a piece of which mends the hull in the engine room (an item of kind fitted, never the currency).", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+        "plating_percent": {"description": "The percent one piece mends.", "type": "integer", "minimum": 1, "maximum": 100}
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,

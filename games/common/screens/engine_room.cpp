@@ -571,12 +571,15 @@ void engine_room::draw_rack(render::renderer& r, const ship_view& ship, const an
         r.fill_rect(v, pen, {c.x0, c.y0, thick, h});
         r.fill_rect(v, pen, {c.x1 - thick + 1, c.y0, thick, h});
     };
-    // The part chosen, if it stands in view.
-    for (std::size_t i = 0; rack.choose >= 0 && i < rack.cells.size(); ++i) {
+    // The part chosen, if it stands in view: what mends the hull in the colour of a gauge that a
+    // click would mend.
+    const int chosen_colour =
+        an.mend_column >= 0 && an.chosen == an.mend_column ? assets_.hull.armed : rack.choose;
+    for (std::size_t i = 0; chosen_colour >= 0 && i < rack.cells.size(); ++i) {
         const auto at = static_cast<std::size_t>(an.scroll) + i;
         if (at < an.racked.size() && an.racked[at].what == target::kind::spares &&
             an.racked[at].column == an.chosen)
-            outline(rack.cells[i], rack.choose, 3);
+            outline(rack.cells[i], chosen_colour, 3);
     }
     // The place the pointer is on, so that the keys can be seen where they are.
     if (const int on = rack_cell(pointer_x, pointer_y); on >= 0)
@@ -872,6 +875,10 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
             an.chosen = -1;
         return cues::confirm;
     }
+    if (hit.what == target::kind::spares && an.mend_column >= 0 && hit.column == an.mend_column) {
+        an.chosen = an.chosen == hit.column ? -1 : hit.column;
+        return cues::confirm;
+    }
     if (hit.what == target::kind::spares && assets_.rack.choose >= 0 && hit.column >= 0 &&
         hit.column < static_cast<int>(ship.layout->parts.size())) {
         // (Only a part some socket takes is there to be chosen: the plating is not.)
@@ -909,6 +916,18 @@ engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room,
     } else if (declared_) {
         room_->turn_spares(*declared_, animation_);
     }
+}
+
+void engine_room_screen::set_hull(std::function<int()> value, std::function<cues::name()> mend,
+                                  std::function<bool()> armed, int with_item) {
+    hull_ = std::move(value), mend_hull_ = std::move(mend), hull_armed_ = std::move(armed);
+    mend_item_ = with_item;
+    animation_.mend_column = -1;
+    if (with_item < 0 || !declared_ || !declared_->layout)
+        return;
+    const auto& parts = declared_->layout->parts;
+    if (const auto at = std::ranges::find(parts, with_item); at != parts.end())
+        animation_.mend_column = static_cast<int>(at - parts.begin());
 }
 
 ui::screen_action engine_room_screen::leave() {
@@ -965,7 +984,7 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         } else if (room_->at(pointer_x_, pointer_y_, animation_).what ==
                    engine_room::target::kind::hull) {
             // (The gauge's click is the game's: the room knows no hull.)
-            if (mend_hull_)
+            if (mend_hull_ && mending_chosen())
                 sound = mend_hull_();
         } else {
             sound = ship_ ? room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_)
@@ -990,7 +1009,13 @@ void engine_room_screen::turn() {
 void engine_room_screen::read_held() {
     const auto& slots = room_->data().keepsakes.slots;
     animation_.hull = hull_ ? std::clamp(hull_(), 0, 100) : 100;
-    animation_.hull_armed = hull_armed_ && hull_armed_();
+    // (The choice of what mends goes with the last of it.)
+    if (mend_item_ >= 0 && declared_ &&
+        static_cast<std::size_t>(mend_item_) < declared_->spares.size() &&
+        declared_->spares[static_cast<std::size_t>(mend_item_)] <= 0 && animation_.chosen >= 0 &&
+        animation_.chosen == animation_.mend_column)
+        animation_.chosen = -1;
+    animation_.hull_armed = mending_chosen() && hull_armed_ && hull_armed_();
     animation_.kept.assign(slots.size(), false);
     animation_.counts.assign(slots.size(), 0);
     if (held_)

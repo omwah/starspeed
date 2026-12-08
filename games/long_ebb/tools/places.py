@@ -51,6 +51,8 @@ COCKPIT_NEXT = {
     "compass_plate": (100, 452, 88, 22),
     "gauge_speed": (104, 482, 36, 36),
     "gauge_integrity": (148, 482, 36, 36),
+    # the plate of words that says how sound the hull is, under the craft's bars (over the panel's painted switches)
+    "hull_plate": (770, 486, 88, 22),
 }
 
 # The cockpit's ship lights and bars are laid over its picture as fills of palette colours (no art is made
@@ -90,7 +92,7 @@ COCKPIT, VENT_BARS, CRAFT_BARS = ((COCKPIT_NEXT, VENT_BARS_NEXT, CRAFT_BARS_NEXT
 # The runtime places of a cockpit: the ones the game draws in or reads each frame, which must lie apart. (The
 # pieces `slider_piece` and `fuel_piece` are only cut from, and the lights are a sheet of their own.)
 RUNTIME = ("message", "hull_bar", "display", "radar", "meter", "power_bar", "crosses", "slider", "fuel", "compass",
-           "compass_plate", "gauge_speed", "gauge_integrity")
+           "compass_plate", "gauge_speed", "gauge_integrity", "hull_plate")
 
 
 def cockpit_problems(c, vent, craft):

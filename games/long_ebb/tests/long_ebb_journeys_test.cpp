@@ -308,12 +308,12 @@ void keep(play& game, const std::string& name) {
 
 } // namespace
 
-// Disabled until the balance pass: it needs a skiff fight that costs no drive part. Measured with
-// pilot 2: the fight is won, two parts are lost, one of them a thrust bell, so a leg burns 55 with
-// 40 in the tank and the rest of the way is refused.
+// (It needs a skiff fight that costs no drive part: a coil or a bell gone leaves a leg that burns
+// 55 with 40 in the tank at the end, and the rest of the way is refused. With the drive hit one
+// time in ten, pilot 2's fight costs none.)
 TEST(
     long_ebb_journeys,
-    DISABLED_the_shortest_hand_over_is_nine_legs_eighteen_days_and_a_whole_tank_and_the_skiffs_cost_neither) {
+    the_shortest_hand_over_is_nine_legs_eighteen_days_and_a_whole_tank_and_the_skiffs_cost_neither) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_shortest");
     ASSERT_TRUE(game.begin());

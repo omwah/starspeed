@@ -116,6 +116,34 @@
       "description": "The console line the first time in a fight that the turret fires by itself (`gunner_reach` of the wide fights), with `%s` for the name of the part that does. Nothing is said if absent.",
       "type": "string"
     },
+    "hull_hit": {
+      "description": "A ship with a hull (`hull` in rules/ship.json): the console line the first time in a fight that a hit wears it. Nothing is said if absent.",
+      "type": "string"
+    },
+    "hull_low": {
+      "description": "The console warning when the hull first falls low in a fight, with `%d` for the percent left. Nothing is said if absent.",
+      "type": "string"
+    },
+    "hull_breached": {
+      "description": "The console line as the ship breaks up. Nothing is said if absent.",
+      "type": "string"
+    },
+    "destroyed_title": {
+      "description": "The title of the page after the ship is destroyed. English if absent.",
+      "type": "string"
+    },
+    "destroyed_load": {
+      "description": "That page's row that opens the load dialog. English if absent.",
+      "type": "string"
+    },
+    "destroyed_menu": {
+      "description": "That page's row that goes to the main menu. English if absent.",
+      "type": "string"
+    },
+    "destroyed_quit": {
+      "description": "That page's row that quits the program. English if absent.",
+      "type": "string"
+    },
     "docked": {
       "description": "The console line when the ship docks at a docking place of the system's scenery (`scenery.second` place with `dock`; wide fights). Nothing is said if absent.",
       "type": "string"

@@ -816,7 +816,7 @@ TEST(long_ebb_rules, the_engine_room_opens_with_the_new_ship_and_draws) {
 }
 
 TEST(long_ebb_rules,
-     a_hit_knocks_out_one_working_part_for_each_forty_points_and_passes_on_what_a_bay_cannot_give) {
+     a_hit_knocks_out_one_working_part_for_each_forty_points_and_the_rest_wears_the_hull) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_hits");
     ASSERT_TRUE(game.begin());
@@ -825,34 +825,34 @@ TEST(long_ebb_rules,
     auto& rng = view.random();
     ASSERT_EQ(ship.fitted_count(), 18);
     const auto effect = games::hooks::hit_effect::breaks;
+    auto* const declared = ship.declared();
     // Under forty points nothing breaks, and all of it is left over (the fight counts a hit's
-    // points less what is left over as what the ship took).
+    // points less what is left over as what the ship took): it wears the hull, to the nearest of
+    // eight points a percent.
     EXPECT_EQ(ship.hit(effect, 39, rng), 39);
     EXPECT_EQ(ship.hit(effect, 0, rng), 0);
     EXPECT_EQ(ship.fitted_count(), 18);
-    // Forty breaks one, and a hit of 119 takes two more things and leaves its 39 over: the working
-    // parts of the bay it falls on, and the plating once that bay has none left to give.
-    const auto left_to_take = [&] {
-        return ship.fitted_count() +
-               ship.declared()
-                   ->spares[static_cast<std::size_t>(game.run.host->data().items->find("plating"))];
-    };
-    const int before = left_to_take();
-    EXPECT_EQ(ship.hit(effect, 40, rng), 0);
-    EXPECT_EQ(left_to_take(), before - 1);
-    EXPECT_EQ(ship.hit(effect, 119, rng), 39);
-    EXPECT_EQ(left_to_take(), before - 3);
+    EXPECT_EQ(declared->hull, 95);
+    // Forty breaks one part where it lands, or, on the bare hull, wears five percent. No plating
+    // and no spare goes either way.
+    const auto spares = declared->spares;
+    for (int i = 0; i < 6; ++i) {
+        const int fitted = ship.fitted_count(), hull = declared->hull;
+        const int left = ship.hit(effect, 40, rng);
+        EXPECT_EQ(ship.fitted_count(), left == 0 ? fitted - 1 : fitted);
+        EXPECT_EQ(declared->hull, left == 0 ? hull : hull - 5);
+    }
+    // A hit of thirty parts takes every working part of the bay it fell on and says in points how
+    // much it could not find, which the hull takes: here more than there is of it.
     const int fitted = ship.fitted_count();
-    // A hit of thirty parts takes every part of the bay it fell on, then the plating and the
-    // spares, and says in points how much it could not find: a multiple of forty, since the hit is.
     const int left = ship.hit(effect, 40 * 30, rng);
-    EXPECT_GT(left, 0);
-    EXPECT_EQ(left % 40, 0);
-    EXPECT_LE(left, 40 * 30);
-    EXPECT_LT(ship.fitted_count(), fitted);
+    EXPECT_EQ(left, 40 * (30 - (fitted - ship.fitted_count())));
+    EXPECT_GT(left, 800);
+    EXPECT_EQ(declared->hull, 0);
+    EXPECT_EQ(declared->spares, spares);
 }
 
-TEST(long_ebb_rules, the_hit_picks_its_bay_evenly_from_the_five) {
+TEST(long_ebb_rules, the_hit_is_dealt_to_the_five_bays_and_the_bare_hull_as_the_ship_file_says) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_bays");
     ASSERT_TRUE(game.begin());
@@ -864,10 +864,14 @@ TEST(long_ebb_rules, the_hit_picks_its_bay_evenly_from_the_five) {
         ship->hit(games::hooks::hit_effect::breaks, 40, rng);
         ++seen[ship->last_hit()];
     }
-    ASSERT_EQ(seen.size(), 5u);
+    // The drive, lance, screens, power and eyes, then the bare hull: of 500 hits 50, 75, 100, 50,
+    // 75 and 150 are to be looked for (the generator is the game's own).
+    ASSERT_EQ(seen.size(), 6u);
+    const int expected[] = {50, 75, 100, 50, 75, 150};
     for (const auto& [bay, count] : seen) {
-        EXPECT_GT(count, 50) << bay;
-        EXPECT_LT(count, 150) << bay;
+        ASSERT_LT(bay, 6);
+        EXPECT_GT(count, expected[bay] / 2) << bay;
+        EXPECT_LT(count, expected[bay] * 3 / 2) << bay;
     }
 }
 

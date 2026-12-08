@@ -436,6 +436,9 @@ void campaign::load_ship_assets() {
     recall_failed_text_ = fight.recall_failed;
     gunner_text_ = fight.gunner;
     docked_text_ = fight.docked;
+    hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,
+                  fight.destroyed_title, fight.destroyed_load, fight.destroyed_menu,
+                  fight.destroyed_quit};
     window_view_text_ = fight.window_views;
     const auto& screen_words = content_->screens();
     menu_words_ = screen_words.menus.cockpit;

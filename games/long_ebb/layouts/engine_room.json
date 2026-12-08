@@ -1588,7 +1588,7 @@
      "many": "Plating"
     }
    ],
-   "about": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack."
+   "about": "Mends the hull, 10 percent a piece. In the engine room, pick it in the rack, then click the hull gauge."
   },
   {},
   {
@@ -2442,7 +2442,7 @@
    "y": 827
   },
   "label": "Hull",
-  "about": "How sound the tug's hull is, in hundredths: whole at 100, and at 30 and under the gauge warns.",
+  "about": "Pick plating in the rack, then click here to mend 10 percent.",
   "fill": 213,
   "warn": 220,
   "dim": 20,

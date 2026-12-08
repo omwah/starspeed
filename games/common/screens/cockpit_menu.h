@@ -77,8 +77,14 @@ public:
     void set_departure(departure d) { departure_ = d; }
     /// Does `action`, which starts a game, once the menu has been left.
     screen_action leave_for(screen_action action);
+    /// What is done with a screen the menu leaves for (without it, it is put over the menu).
+    using arrival = std::function<screen_action(std::unique_ptr<screen>)>;
     /// Leaves for the screen that appears in `sink` (a saved game, taken in a dialog over the menu).
-    void leave_for_what_comes(std::shared_ptr<std::unique_ptr<screen>> sink) { sink_ = std::move(sink); }
+    void leave_for_what_comes(std::shared_ptr<std::unique_ptr<screen>> sink,
+                              arrival how = nullptr) {
+        sink_ = std::move(sink);
+        arrival_ = std::move(how);
+    }
     /// Whether the menu is on its way to a game (one chosen, or one just read from a saved game).
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
@@ -147,6 +153,7 @@ private:
     std::size_t first_shown() const { return selected_ / page_ * page_; }
     std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last
     std::shared_ptr<std::unique_ptr<screen>> sink_;
+    arrival arrival_;
     screen_action after_;    ///< what to do once the stars have stopped
     bool departing_ = false; ///< `after_` waits to be started
     int rush_frame_ = -1;    ///< frames of the rush so far, or -1

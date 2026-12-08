@@ -148,11 +148,16 @@ public:
     }
     int hit(declared_ship& ship, hooks::hit_effect effect, int amount,
             core::rng& rng) const override {
-        // (A hit is worth one part for each `points_per_part` points of it; the bay is drawn
-        // evenly, and what a bay has no part left to give passes to the plating, then the spares.)
+        // (A hit is worth one part for each `points_per_part` points of it. With a hull the
+        // table of `rules/ship.json` says where it lands, and what breaks no part wears the
+        // hull. A ship file with none is dealt it as follows: the bay is drawn evenly, and what a
+        // bay has no part left to give passes to the plating, then the spares.)
         // (What is returned is the points that broke nothing, which the fight counts as taken by
         // the ship's plating: all of a hit that is under a part, and what the parts asked for did
         // not find, with the points that were less than a part.)
+        if (ship.layout && ship.layout->hull)
+            return combat::standard_ship::hit_with_hull(ship, effect, amount,
+                                                        ship_numbers::points_per_part, rng);
         const int parts = amount / ship_numbers::points_per_part;
         if (parts <= 0)
             return amount;
@@ -348,6 +353,7 @@ public:
     }
     void at_system(hooks::campaign_view& view, entt::entity system, bool departing) override {
         story::restock_buoys(view, system, departing);
+        story::mend_at_harbour(view, system, departing);
         // (Being at Harbour is enough: no talk with the Warden is needed.)
         const int home = view.species_of("warden");
         if (home != hooks::no_species && view.world().get<star_system_info>(system).species == home)
@@ -357,6 +363,8 @@ public:
         if (auto said = story::loan_notice(view); !said.empty())
             return said;
         if (auto said = story::buoy_notice(view); !said.empty())
+            return said;
+        if (auto said = story::hull_notice(view); !said.empty())
             return said;
         return story::gunner_notice(view);
     }

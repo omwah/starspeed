@@ -37,7 +37,7 @@ is not yet surveyed. Both the visit and the scan are kept in the saved game. Not
 change hands only in a conversation (a talk's offers open the trade screen over it). Leaving the page, or ending a
 talk begun from it, goes back to the cockpit; Escape on the chart goes to the cockpit too (its own menu, `Escape`,
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
-with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape). Under the cell bank a gauge shows the hull from 100 down to 0 in a hundred, in ten lamps and a number, red at 30 and under (it stands at 100 until the rules give the tug a hull to wear). Its three vent fans turn while it is open, and each socket is outlined in the colour of the one kind of part it is for. Its three vent fans turn while it is open.
+with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape). Under the cell bank a gauge shows the hull from 100 down to 0 percent, in ten lamps and a number, red at 30 and under (see "The hull" below). Its three vent fans turn while it is open, and each socket is outlined in the colour of the one kind of part it is for.
 
 **Hail buoys.** Every probe spends one hail buoy, and with none the key says there is none aboard (`probes_always_spend`
 in `game.json`). The tug starts with six, and being at Harbour makes it up to six again (a tug with more keeps them): as
@@ -60,8 +60,8 @@ new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) 
 Wingman to fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
 fitted, with its craft and plating and without the spare parts. Tab in the fight opens the engine room with the spares to
 hand, and the fight holds still: click an empty socket to give it its part, or a fitted part to take it out. Escape, the right button or Tab goes back to the same fight, and the tug flies as it is now fitted. A part
-the fight has broken is seen as broken and is mended only with a spare; the plating, the craft spent and the rest of the
-harm stay as they are (a screen has no charge to fill: it counts from the first hit after it is fitted). What was moved
+the fight has broken is seen as broken and is mended only with a spare; the plating (which mends the hull
+there as in a game), the craft spent and the rest of the harm stay as they are (a screen has no charge to fill: it counts from the first hit after it is fitted). What was moved
 stays fitted for the next fight; nothing broken or spent carries over. Refit as a new tug, the button at the room's top
 left, fits the sockets as a new tug's from the spares and makes the practice tug and its stock as at first. The tug is
 kept until the program ends. Both
@@ -126,6 +126,26 @@ parts' words in `words/screens.json` must then be changed with them):
 | cell stack | 45 to top speed (90, then 135 and 180); no thrust | 4 | 180 |
 | thrust bell | 15 percent to top speed and main drive thrust | 4 | 115 percent, 207 with four stacks |
 | spin coil | 15 percent to the turn rate | 4 | 115 percent |
+
+**The hull.** The tug's hull is sound from 100 percent down to 0 (`rules/ship.json`, `hull` and `hit_table`). It is kept between
+fights and in saved games (a game saved before there was a hull loads at 100).
+
+A hit the screen on its side does not turn aside lands by chance: the bare hull 30 percent, the screens 20, the eyes 15,
+the lance 15, power 10 and the drive 10. A bay hit loses any one of its working parts, a part for each whole 40 points.
+The bare hull has no part to break, and neither has a bay with none left working: such a hit wears the hull, a percent
+for each 8 points, to the nearest (5 for a light bolt, 10 for a heavy one). So do the points over whole parts, and a
+knock under 40, such as a light ram; a point or two, as the emergency spindrive deals, wears nothing. No hit takes
+plating or a spare. The Sesh's hits, which upset parts, wear the hull by the same rule. A fleet's demand takes plating
+first, as before, and does not touch the hull.
+
+The cockpit's right panel says "HULL 100%", in red at 30 and under. The console says "Hit on the hull." the first time
+a fight wears it, and warns the first time it is at 30 or lower. At 0 the tug breaks up: the burst of a ship destroyed
+is seen from the cockpit or the turret (a drone's link is lost), and a page offers to load a saved game, go to the main
+menu or quit. Nothing is saved of a tug destroyed. In practice combat the end goes back to the practice page. The
+escape pod, launched while there is hull left, is the way out.
+
+Harbour mends the hull to 100 whenever the tug is there, and the console says so. Anywhere else a piece of plating mends
+10 percent: in the engine room (in a fight too), click the plating in the rack, then the hull gauge, once a piece.
 
 A part a hit knocks out loses its share at once. The shield bars on the console show what is past two screens as a white
 strip over them. With one emitter the lance waits 42 ticks between shots and with none 60. Nothing is lost by flying

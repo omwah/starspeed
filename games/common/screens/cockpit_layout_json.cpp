@@ -242,9 +242,9 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
 }
 
 /// The names a bar's `source` may take, in the order of `bar_source`.
-constexpr std::array<std::string_view, 12> bar_source_names{
-    "gauge", "power", "shield_front", "shield_back", "drive",    "plating",
-    "fuel",  "item",  "speed",        "integrity",   "ebb_days", "thrusters"};
+constexpr std::array<std::string_view, 13> bar_source_names{
+    "gauge", "power", "shield_front", "shield_back", "drive",     "plating", "fuel",
+    "item",  "speed", "integrity",    "ebb_days",    "thrusters", "hull"};
 
 /// Whether `id` is a plain id of an item: letters, digits, '_' and '-', not empty.
 bool plain_id(const std::string& id) {
@@ -304,8 +304,8 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
         const auto found = std::ranges::find(bar_source_names, std::string_view(wanted));
         if (found == bar_source_names.end())
             return in.fail(w, "'source' must be one of gauge, power, shield_front, shield_back, "
-                              "drive, plating, fuel, item, speed, integrity, ebb_days and "
-                              "thrusters");
+                              "drive, plating, fuel, item, speed, integrity, ebb_days, "
+                              "thrusters and hull");
         bar.from = static_cast<bar_source>(found - bar_source_names.begin());
         if (const auto grows = one.find("grows"); grows != one.end()) {
             if (*grows == "up")
@@ -429,36 +429,55 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
                  w))
         return false;
     const auto kind = one.find("kind");
-    if (kind == one.end() || !kind->is_string() || (*kind != "compass" && *kind != "gauge"))
-        return in.fail(w, "'kind' must be \"compass\" or \"gauge\"");
-    dial.what = *kind == "gauge" ? cockpit_dial::kind::gauge : cockpit_dial::kind::compass;
-    for (const char* key : {"at", "picture", "needles", "face"})
-        if (!one.contains(key))
-            return in.fail(w, std::string("'") + key + "' is needed");
-    if (!in.pair(one, "at", 0, most_units, dial.at.x, dial.at.y, w))
-        return false;
+    if (kind == one.end() || !kind->is_string() ||
+        (*kind != "compass" && *kind != "gauge" && *kind != "plate"))
+        return in.fail(w, "'kind' must be \"compass\", \"gauge\" or \"plate\"");
+    dial.what = *kind == "gauge"   ? cockpit_dial::kind::gauge
+                : *kind == "plate" ? cockpit_dial::kind::plate
+                                   : cockpit_dial::kind::compass;
+    // (A plate is words alone: it has no dial, so none of a dial's frames.)
+    const bool words_only = dial.what == cockpit_dial::kind::plate;
+    if (words_only) {
+        for (const char* key : {"at", "frame", "needles", "face", "face_dim", "stowed", "pip",
+                                "socket", "elevations"})
+            if (one.contains(key))
+                return in.fail(w, std::string("'") + key + "' is not for a plate");
+        for (const char* key : {"picture", "plate"})
+            if (!one.contains(key))
+                return in.fail(w, std::string("'") + key + "' is needed");
+    } else {
+        for (const char* key : {"at", "picture", "needles", "face"})
+            if (!one.contains(key))
+                return in.fail(w, std::string("'") + key + "' is needed");
+        if (!in.pair(one, "at", 0, most_units, dial.at.x, dial.at.y, w))
+            return false;
+    }
     const auto picture = one["picture"];
     if (!picture.is_string() || !plain_id(picture.get<std::string>()))
         return in.fail(w, "'picture' must be the plain name of a picture of the pack (up to " +
                               std::to_string(cockpit_dial::most_name) +
                               " letters, digits, '_' and '-')");
     std::ranges::copy(picture.get<std::string>(), dial.sheet.begin());
-    if (!in.pair(one, "frame", 1, most_frame, dial.frame_w, dial.frame_h, w))
-        return false;
-    const auto& needles = one["needles"];
-    if (!in.keys(needles, {"count", "columns", "cut"}, w + ".needles") ||
-        !in.number(needles, "count", 1, most_needles, dial.needles, w + ".needles") ||
-        !in.number(needles, "columns", 1, most_needles, dial.needle_columns, w + ".needles") ||
-        !in.pair(needles, "cut", 0, most_units, dial.needle_cut.x, dial.needle_cut.y,
-                 w + ".needles"))
-        return false;
-    dial.needle_columns = std::min(dial.needle_columns, dial.needles);
-    if (!in.pair(one, "face", 0, most_units, dial.face.x, dial.face.y, w) ||
-        !read_point(in, one, "face_dim", dial.face_dim, w) ||
-        !read_point(in, one, "stowed", dial.stowed, w) ||
-        !read_point(in, one, "pip", dial.pip, w) || !read_point(in, one, "socket", dial.socket, w))
-        return false;
-    const bool gauge = dial.what == cockpit_dial::kind::gauge;
+    if (!words_only) {
+        if (!in.pair(one, "frame", 1, most_frame, dial.frame_w, dial.frame_h, w))
+            return false;
+        const auto& needles = one["needles"];
+        if (!in.keys(needles, {"count", "columns", "cut"}, w + ".needles") ||
+            !in.number(needles, "count", 1, most_needles, dial.needles, w + ".needles") ||
+            !in.number(needles, "columns", 1, most_needles, dial.needle_columns, w + ".needles") ||
+            !in.pair(needles, "cut", 0, most_units, dial.needle_cut.x, dial.needle_cut.y,
+                     w + ".needles"))
+            return false;
+        dial.needle_columns = std::min(dial.needle_columns, dial.needles);
+        if (!in.pair(one, "face", 0, most_units, dial.face.x, dial.face.y, w) ||
+            !read_point(in, one, "face_dim", dial.face_dim, w) ||
+            !read_point(in, one, "stowed", dial.stowed, w) ||
+            !read_point(in, one, "pip", dial.pip, w) ||
+            !read_point(in, one, "socket", dial.socket, w))
+            return false;
+    }
+    // (A gauge and a plate both show a reading; only a compass points somewhere.)
+    const bool gauge = dial.what != cockpit_dial::kind::compass;
     if (gauge) {
         for (const char* key : {"face_dim", "stowed", "elevations"})
             if (one.contains(key))
@@ -471,8 +490,8 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
         const auto found = std::ranges::find(bar_source_names, std::string_view(wanted));
         if (found == bar_source_names.end())
             return in.fail(w, "'source' must be one of gauge, power, shield_front, shield_back, "
-                              "drive, plating, fuel, item, speed, integrity, ebb_days and "
-                              "thrusters");
+                              "drive, plating, fuel, item, speed, integrity, ebb_days, "
+                              "thrusters and hull");
         dial.source = static_cast<bar_source>(found - bar_source_names.begin());
         if (dial.source == bar_source::item)
             return in.fail(w, "'source' item is for a bar: a dial reads no one kind of spare");
@@ -508,10 +527,10 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
         const std::string pw = w + ".plate";
         auto& plate = dial.plate;
         plate.has = true;
-        if (!in.keys(
-                *p,
-                {"at", "cut", "cut_dim", "size", "text", "colour", "dim_colour", "idle", "format"},
-                pw))
+        if (!in.keys(*p,
+                     {"at", "cut", "cut_dim", "size", "text", "colour", "dim_colour", "idle",
+                      "format", "warn_at", "warn_colour"},
+                     pw))
             return false;
         for (const char* key : {"at", "cut", "cut_dim", "size"})
             if (!p->contains(key))
@@ -538,6 +557,12 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
                                        std::to_string(plate.format.size() - 1) + " characters");
             std::ranges::copy(format->get<std::string>(), plate.format.begin());
         }
+        if (p->contains("warn_at") != p->contains("warn_colour"))
+            return in.fail(pw, "'warn_at' and 'warn_colour' are given together");
+        if (p->contains("warn_at") &&
+            (!gauge || !in.number(*p, "warn_at", 0, 32767, plate.warn_at, pw) ||
+             !in.colour(*p, "warn_colour", plate.warn_colour, pw)))
+            return gauge ? false : in.fail(pw, "'warn_at' is for a reading's plate");
     }
     return true;
 }
@@ -1207,16 +1232,20 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         json dials = json::array();
         for (int i = 0; i < l.dial_count; ++i) {
             const auto& d = l.dials[static_cast<std::size_t>(i)];
-            json one = {{"kind", d.what == cockpit_dial::kind::gauge ? "gauge" : "compass"},
-                        {"at", point_json(d.at)},
-                        {"picture", std::string(d.sheet_name())},
-                        {"frame", {d.frame_w, d.frame_h}},
-                        {"needles",
-                         {{"count", d.needles},
-                          {"columns", d.needle_columns},
-                          {"cut", point_json(d.needle_cut)}}},
-                        {"face", point_json(d.face)}};
-            const bool gauge = d.what == cockpit_dial::kind::gauge;
+            const bool words_only = d.what == cockpit_dial::kind::plate;
+            json one = {{"kind", words_only                            ? "plate"
+                                 : d.what == cockpit_dial::kind::gauge ? "gauge"
+                                                                       : "compass"},
+                        {"picture", std::string(d.sheet_name())}};
+            if (!words_only) {
+                one["at"] = point_json(d.at);
+                one["frame"] = {d.frame_w, d.frame_h};
+                one["needles"] = {{"count", d.needles},
+                                  {"columns", d.needle_columns},
+                                  {"cut", point_json(d.needle_cut)}};
+                one["face"] = point_json(d.face);
+            }
+            const bool gauge = d.what != cockpit_dial::kind::compass;
             if (gauge) {
                 one["source"] = bar_source_names[static_cast<std::size_t>(d.source)];
                 one["index"] = d.index;
@@ -1246,6 +1275,10 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                     one["plate"]["idle"] = std::string(d.idle_words());
                 if (!d.plate_format().empty())
                     one["plate"]["format"] = std::string(d.plate_format());
+                if (p.warn_at >= 0) {
+                    one["plate"]["warn_at"] = p.warn_at;
+                    one["plate"]["warn_colour"] = p.warn_colour;
+                }
             }
             dials.push_back(one);
         }

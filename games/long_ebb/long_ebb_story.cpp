@@ -33,7 +33,7 @@ constexpr const char* fallback_drowned_name = "Drowned";
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
                       too_late = 5, loan_told = 10, late_arrival = 13, buoys_filled = 14,
-                      gunner_sent = 15;
+                      gunner_sent = 15, hull_mended = 16;
 // (Places 6 to 9 held the words the chart once wrote by a system; it writes none now, and the
 // places stay so that the loans' keep theirs.)
 } // namespace rule_word
@@ -316,6 +316,8 @@ namespace {
 
 /// The variable that keeps, until the cockpit says it, that the buoys were made up.
 constexpr const char* buoys_filled_variable = "mod.long-ebb.buoys_filled";
+/// The same for the hull mended.
+constexpr const char* hull_mended_variable = "mod.long-ebb.hull_mended";
 
 } // namespace
 
@@ -336,6 +338,25 @@ void restock_buoys(hooks::campaign_view& view, entt::entity system, bool departi
 std::string buoy_notice(hooks::campaign_view& view) {
     if (view.vars().erase(buoys_filled_variable) != 0)
         return rule_text(view, rule_word::buoys_filled);
+    return {};
+}
+
+void mend_at_harbour(hooks::campaign_view& view, entt::entity system, bool departing) {
+    const int home = view.species_of("warden");
+    if (home == hooks::no_species || view.world().get<star_system_info>(system).species != home)
+        return;
+    auto* const ship = view.player_model().declared();
+    if (!ship || !ship->layout || !ship->layout->hull ||
+        ship->hull >= combat::ship_shape::full_hull)
+        return;
+    ship->hull = combat::ship_shape::full_hull;
+    if (!departing)
+        view.vars()[hull_mended_variable] = 1;
+}
+
+std::string hull_notice(hooks::campaign_view& view) {
+    if (view.vars().erase(hull_mended_variable) != 0)
+        return rule_text(view, rule_word::hull_mended);
     return {};
 }
 

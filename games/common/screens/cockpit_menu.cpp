@@ -54,8 +54,10 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (panel_)
         panel_->tick();
     const auto& in = ctx.input;
-    if (sink_ && *sink_)
-        leave_for(screen_action::push(std::move(*std::exchange(sink_, nullptr))));
+    if (sink_ && *sink_) {
+        auto next = std::move(*std::exchange(sink_, nullptr));
+        leave_for(arrival_ ? arrival_(std::move(next)) : screen_action::push(std::move(next)));
+    }
     if (departing_) {
         if (rush_frame_ < 0) {
             ctx.play(departure_.cue);

@@ -58,6 +58,7 @@ optional `frame` of one unit:
 | `item` | how many of the spares are of the item named by `item` (its id): a kind of craft, plating |
 | `speed`, `integrity` | the ship's speed now; how many of the ship's fitted parts work |
 | `ebb_days` | the day of the run, as the game's rules give it (a game with a clock; 0 where there is none) |
+| `hull` | how sound the ship's hull is, 0 to 100 ([a ship with a hull](packs.md#the-ship); 0 for one with none) |
 | `thrusters` | how much the maneuvering thrusters are used, in thousandths: 1000 is the whole force on all four axes at once (surge, sway, heave and roll), so one axis alone is 500; it rises with the thrusters' ease-in; while a craft is flown it reads that craft's own thrusters (the `craft_thruster_*` forces) the same way |
 
 A `shield_front` or `shield_back` bar may also give `over`, a `full` and a `colour`: what the ship turns aside over and
@@ -109,7 +110,7 @@ Every dial has a `picture` (the plain name of one of the pack's pictures), a `fr
 over another, so the pictures use colour 0 for what lets the one below show.
 
 - A `gauge` (`"kind": "gauge"`) lays its face and the needle frame its reading gives: `source` is what it reads
-  (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, and also `speed`, the ship's speed
+  (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, hull, and also `speed`, the ship's speed
   now, and `integrity`, how many of the ship's fitted parts work; not item) and `full` the reading at which the needle
   is at its last frame. The frame is `(reading * (count - 1) * 2 + full) / (2 * full)` with the reading kept from 0 to
   `full`. A gauge may also have an `item` (the id of an item that must be fitted and working: while it is not, the gauge
@@ -119,6 +120,9 @@ over another, so the pictures use colour 0 for what lets the one below show.
   `full`, such as `"DAY {}/{full}"` (up to 31 characters). The plate of a gauge is lit while it works. A gauge reading
   `thrusters` shows what the ship's thrusters are asked for; its needle rises at once and eases back after the key is
   let go. A gauge with none of these keys is drawn as before.
+- A `plate` (`"kind": "plate"`) has no dial: it writes a reading in words on a plate, which is always lit. It takes
+  `picture`, `source`, `full` and `plate`, and nothing else of a dial. A gauge's or a plate's `plate` may have
+  `warn_at` and `warn_colour` (given together): at that reading or under, the words are written in `warn_colour`.
 - A `compass` (`"kind": "compass"`) points at the system chosen on the chart, in a game that has bodies of its own
   to show (a far-off body in a direction of the world, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
   it lays depends on three states:

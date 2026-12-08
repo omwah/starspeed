@@ -139,7 +139,7 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// dial differs; the cockpit's was taken again when the stars and the dust were put where the
 /// ships' square pixels have them: only they differ; and again when a socket came to take one
 /// kind of part: the new tug's power bar is of four cells and the lamps of its empty sockets are
-/// dark).
+/// dark; and again when the hull's plate was put on the right panel: only that plate differs).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -150,7 +150,7 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.walk->picture_hash(), 151862685896472865ULL) << "the cockpit";
+    EXPECT_EQ(game.walk->picture_hash(), 2410878817615364786ULL) << "the cockpit";
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");
@@ -187,8 +187,8 @@ TEST(long_ebb_tide, the_numbers_of_the_stages_are_the_scripts) {
 
 TEST(long_ebb_tide, the_words_of_the_stages_are_there_in_ascii_and_fit_a_console_line) {
     // (The ten of the Ebb's stages, the three of the loans that come aboard, the late arrival's,
-    // then the hail buoys' and the Warden's Gunner's.)
-    ASSERT_EQ(rule_words().size(), 16u);
+    // then the hail buoys', the Warden's Gunner's and the hull mended.)
+    ASSERT_EQ(rule_words().size(), 17u);
     for (const auto& word : rule_words()) {
         EXPECT_LE(word.size(), 50u) << word;
         EXPECT_TRUE(std::all_of(word.begin(), word.end(), [](unsigned char c) {

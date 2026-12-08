@@ -306,8 +306,7 @@ def engine_room():
     hull = {"area": list(gauge["area"]), "bar": list(gauge["bar"]), "segments": places.ROOM_HULL_LAMPS, "gap": gauge["gap"],
             "low": places.ROOM_HULL_LOW,
             "number": {"x": gauge["number"][0], "width": gauge["number"][1], "y": gauge["number"][2]},
-            "label": "Hull", "about": "How sound the tug's hull is, in hundredths: whole at 100, and at 30 and under the gauge "
-                                      "warns.",
+            "label": "Hull", "about": "Pick plating in the rack, then click here to mend 10 percent.",
             "fill": GO + 1, "warn": STOP, "dim": STEEL - 4, "frame": STEEL, "point": MARK, "armed": GO, "text": TEXT}
     return {
         "space": [1920, 1080],
@@ -670,6 +669,14 @@ def panel_dials(c):
                     "needles": {"count": gauges["needles"], "columns": gauges["columns"],
                                 "cut": gauges["cuts"]["needle_0"][:2]},
                     "face": gauges["cuts"]["face_" + face][:2], "source": source, "full": full})
+    # How sound the hull is, in words on a plate of the Ebb clock's kind (no dial): red once it is low.
+    if "hull_plate" in c:
+        out.append({"kind": "plate", "picture": cuts["sheet"], "source": "hull", "full": 100,
+                    "plate": {"at": c["hull_plate"][:2], "cut": cut["strip"][:2], "cut_dim": cut["strip_dim"][:2],
+                              "size": cut["strip"][2:],
+                              "text": [cuts["strip"]["well"][0], cuts["strip"]["well"][1]],
+                              "colour": TEXT, "dim_colour": 8, "format": "HULL {}%",
+                              "warn_at": SHIP["hull"]["low"], "warn_colour": STOP}})
     return out
 
 

@@ -229,7 +229,8 @@ one that gives none is listed by `campaign::inherited_rules()` as still having t
 `sockets`, 256 sockets in all), which items each socket `takes` (ids of items of kind `fitted` in the game's
 [list of items](items.md); `repeat` writes a run of sockets alike), what a `new_ship` is fitted with (`fitted`, by bay name,
 an item id or null for each socket in turn), carries (`spares`, counts by item id) and its `plating`, and a `hit_table`, the
-names of the bays a hit goes to (a bay named more often is hit more often; without a table every bay is as likely as another).
+names of the bays a hit goes to (a bay named more often is hit more often; without a table every bay is as likely as another;
+a ship with a `hull`, below, may name that too).
 The file is read after the list of items, whose ids it uses. A game that gives none has the original games' ship, with their
 routines.
 
@@ -279,6 +280,20 @@ A part broken in the fight is seen as broken and is mended only with a spare; th
 stay as they are. The layout may give the room a [button](layouts-engine_room.md#the-button-of-a-practice-fights-room)
 that fits the ship as new. A game without `practice` has no such room in a practice fight, and its practice fights fly a
 new ship.
+
+A game with `own_rules = true` may give `hull`, which gives the ship a hull integrity from 100 percent down to 0, kept
+between fights and in saves (a save made without it loads at 100). The `hit_table` may then name `hull`, the bare hull,
+as well as bays (no bay may be named so). A hit that gets past the screens is dealt to what the table draws: a bay loses
+one of its working parts for each of the hit's parts, each picked at random among them, and every point that broke no part
+(all of a hit on the bare hull, what a bay had nothing left to give, and the points short of a whole part) wears the hull,
+one percent for each `points_per_percent` points, to the nearest percent. A hit that turns parts over instead of breaking
+them draws among the bay's working parts and those a hit knocked out, and wears the hull for what finds neither. No hit
+takes the plating or a spare. At `low` percent or under (default 30) the fight warns once; at 0 the ship explodes and the
+game is over (a practice fight goes back to its menu), and nothing of that ship is saved. The escape pod, once launched,
+carries the player away whatever the hull comes to. One piece of the item `plating` names mends `plating_percent` percent:
+in the engine room the player picks it in the rack and then clicks the room's hull gauge
+([layout](layouts-engine_room.md)). What else mends the hull is the game's own rules' to say. A game without `hull` has
+none of this.
 
 The file is refused, naming it and the place, for an unknown key, a count out of range, a bay named twice, an id that is no
 item or no fitted item (or the currency), a `fitted` key that names no bay, a part fitted in a socket that does not take it, or a table that names no bay. Only the pack's own file

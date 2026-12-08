@@ -725,11 +725,28 @@ campaign::engine_room_screen_over(combat::ship_model& ship, std::function<void()
                                                          std::move(on_leave));
 }
 
+namespace {
+
+/// A room's gauge of the hull, for a ship that has one: it shows the ship's, and a click mends it
+/// with a piece of the ship's plating once that is chosen in the rack.
+void give_hull_to(screens::engine_room_screen& room, combat::declared_ship* ship) {
+    if (!ship || !ship->layout || !ship->layout->hull)
+        return;
+    room.set_hull(
+        [ship] { return ship->hull; },
+        [ship] { return combat::standard_ship::mend_hull(*ship) ? cues::confirm : cues::name{}; },
+        [ship] { return combat::standard_ship::can_mend_hull(*ship); },
+        ship->layout->hull->plating);
+}
+
+} // namespace
+
 std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
                                                        std::function<void()> on_leave) {
     auto room = engine_room_screen_over(ship, on_leave);
     if (!room)
         return nullptr;
+    give_hull_to(*room, ship.declared());
     // (What the record shows as kept is what the ship holds of those items: a loose part of a ship
     // of the game's own shape is in its spares, which the hold may lag behind in a fight, and the
     // tank's item is the fuel aboard.)
@@ -818,6 +835,7 @@ campaign::make_practice_fight_room(combat::ship_model& flown,
         return nullptr;
     }
     room->set_name("practice_engine_room");
+    give_hull_to(*room, ship);
     // (Only what the ship flown holds is shown: nothing of a game's hold or tank.)
     if (!ship_part().engine_room->data().keepsakes.slots.empty())
         room->set_keepsakes([this, ship](const std::string& id) {
@@ -833,6 +851,7 @@ campaign::make_practice_fight_room(combat::ship_model& flown,
         ship_part().practice_ship.reset();
         practice_ship();
         combat::refit_as_new(*ship);
+        ship->hull = combat::ship_shape::full_hull;
         *before = *ship;
     });
     return room;

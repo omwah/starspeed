@@ -1088,7 +1088,7 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
     using combat::ship_shape;
     fields_of(entry, "the file", {"bays"},
               {"new_ship", "hit_table", "roles", "practice", "above_count", "refit_saved_ships",
-               "numbers"});
+               "numbers", "hull"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
@@ -1235,6 +1235,22 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                 whole(one.at("percent"), "percent", 0, ship_shape::most_surplus_percent);
         }
     }
+    if (entry.contains("hull")) {
+        const auto& in = entry.at("hull");
+        fields_of(in, "\"hull\"", {"points_per_percent", "plating", "plating_percent"}, {"low"});
+        ship_shape::hull_rules hull;
+        hull.points_per_percent =
+            whole(in.at("points_per_percent"), "points_per_percent", 1, ship_shape::most_count);
+        if (in.contains("low"))
+            hull.low = whole(in.at("low"), "low", 0, ship_shape::full_hull - 1);
+        hull.plating = item_id_of(in.at("plating"), "plating");
+        hull.plating_percent =
+            whole(in.at("plating_percent"), "plating_percent", 1, ship_shape::full_hull);
+        for (const auto& bay : made.bays)
+            if (bay.name == "hull")
+                throw std::runtime_error("a ship with a \"hull\" may have no bay of that name");
+        made.hull = std::move(hull);
+    }
     if (entry.contains("hit_table")) {
         const auto& table = entry.at("hit_table");
         if (!table.is_array() || table.empty() ||
@@ -1244,7 +1260,9 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         for (const auto& name : table) {
             if (!name.is_string())
                 throw std::runtime_error("\"hit_table\" must list the names of bays");
-            made.hit_table.push_back(bay_number(name.get<std::string>()));
+            made.hit_table.push_back(made.hull && name.get<std::string>() == "hull"
+                                         ? ship_shape::bare_hull
+                                         : bay_number(name.get<std::string>()));
         }
     }
     if (entry.contains("roles")) {

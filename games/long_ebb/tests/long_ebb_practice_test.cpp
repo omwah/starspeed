@@ -724,6 +724,47 @@ std::string bytes_of(const std::filesystem::path& file) {
     return out.str();
 }
 
+TEST(long_ebb_practice, a_tug_that_explodes_in_practice_goes_back_to_the_practice_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_practice_explodes");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.to_practice());
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_EQ(game.aboard().hull, 100);
+    const auto saved = game.run.game->saved_names();
+    game.aboard().hull = 0;
+    game.walk->run_ticks(8);
+    ASSERT_TRUE(game.flying->exploding());
+    game.walk->run_ticks(400);
+    ASSERT_EQ(game.walk->screen_name(), "practice");
+    EXPECT_EQ(game.run.game->saved_names(), saved);
+    // The next fight has a whole tug.
+    ASSERT_TRUE(game.to_fight());
+    EXPECT_EQ(game.aboard().hull, 100);
+    EXPECT_FALSE(game.flying->exploding());
+}
+
+TEST(long_ebb_practice, plating_mends_the_practice_tug_in_a_fight_and_the_next_has_it_whole) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_practice_mends");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.to_practice());
+    ASSERT_TRUE(game.to_fight());
+    game.aboard().hull = 40;
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.click_in_rack("plating"));
+    const auto gauge = middle(room_record().at("hull").at("area").get<box>());
+    game.click_at(gauge);
+    EXPECT_EQ(game.aboard().hull, 50);
+    EXPECT_EQ(game.spare("plating"), stocked_plating - 1);
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(game.aboard().hull, 50);
+    ASSERT_TRUE(game.leave_fight());
+    ASSERT_TRUE(game.to_fight());
+    EXPECT_EQ(game.aboard().hull, 100);
+    EXPECT_EQ(game.spare("plating"), stocked_plating);
+}
+
 TEST(long_ebb_practice, the_room_and_its_fights_leave_the_game_and_its_saves_as_they_were) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_practice_save");

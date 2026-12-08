@@ -670,8 +670,10 @@ TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table
     EXPECT_GT(content->stars->colours[4], content->stars->colours[0])
         << "stars have more than one brightness";
     EXPECT_NE(content->stars->speeds[8], 0) << "a moving ship pushes the stars";
-    ASSERT_EQ(content->system_names.size(), 5u) << "one name for each of the ship's bays";
+    ASSERT_EQ(content->system_names.size(), 6u)
+        << "one name for each of the ship's bays, and one for the hull";
     EXPECT_EQ(content->system_names[0], "Drive");
+    EXPECT_EQ(content->system_names[5], "Hull");
     // The stars are drawn: the top corner of the view, where no ship is, is not all black.
     hail_game game("starspeed_long_ebb_hail_stars");
     ASSERT_TRUE(game.begin());

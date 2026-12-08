@@ -766,6 +766,13 @@ public:
         /// Called once, when there is shooting: as the enemy opens fire or the player does, or as
         /// the cockpit first moves if they already have.
         std::function<void()> on_hostilities;
+        /// The console's lines of a ship with a hull (`fight_words`; each empty: nothing is
+        /// said): the first time in a fight that a hit wears it, when it first falls low ("%d"
+        /// for the percent left), and as the ship breaks up.
+        std::string hull_hit, hull_low, hull_breached;
+        /// What follows a ship destroyed (a hull worn to nothing), in place of every screen; null,
+        /// or none made, goes back where the fight began, as a practice fight always does.
+        std::function<std::unique_ptr<screen>()> on_destroyed;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
         /// What follows the pod's end instead of going back where the fight began (the ship's
@@ -1207,6 +1214,13 @@ public:
     }
     /// The ship, whatever shape it is.
     const combat::ship_model& ship_model() const { return *ship_; }
+    /// Whether the ship's hull is worn to nothing and it is breaking up: the fight takes no more
+    /// orders, and the cockpit is left when the burst has been seen.
+    bool exploding() const { return dying_ >= 0; }
+    /// The bursts shown of the ship as it breaks up.
+    const burst_effects& death_bursts() const { return death_burst_; }
+    /// How many game frames the breaking up is shown for.
+    static constexpr int death_frames = 48;
     int hits_taken() const { return hits_; }
     /// The radar as the cockpit draws it (its range, which the ship's fittings may lengthen).
     const flight::radar& radar() const { return radar_; }
@@ -1465,6 +1479,23 @@ private:
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;
     bool pod_done_ = false;
+    int pod_ = -1; ///< the body of the escape pod launched (-1: none was)
+    /// The frames since the ship broke up (-1: it has not), the bursts of it, and whether this
+    /// fight has said that the hull was hit and that it is low.
+    int dying_ = -1;
+    burst_effects death_burst_;
+    bool hull_hit_told_ = false, hull_low_told_ = false;
+    /// The ship, if it is one with a hull (else null).
+    const combat::declared_ship* hulled_ship() const;
+    bool hull_gone() const;
+    /// Whether the escape pod is away: what becomes of the ship no longer ends the game.
+    bool pod_away() const;
+    /// The console's lines for a hit that has just worn the hull.
+    void tell_of_the_hull();
+    void begin_explosion();
+    screen_action death_step(screen_context& ctx);
+    void death_frame();
+    void draw_death(render::renderer& r, const space3d::view_window& window) const;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for

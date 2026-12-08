@@ -158,7 +158,10 @@ dark bed for it:
 
 The room knows no hull. The game's code tells the room's screen (`engine_room_screen::set_hull`) three things: the
 number to show, asked before each drawing (the gauge stands at 100 until it is told); what a click on the gauge does,
-and the sound it makes; and whether a click would mend the hull now, which the frame shows. The pointer reaches the
+and the sound it makes; and whether a click would mend the hull now, which the frame shows. It may also name the item
+that mends: a click on that item in the rack then chooses it (its cell is outlined in `armed`; a second click lets it
+go), and the gauge mends and shows `armed` only while it is chosen. A ship [with a hull](packs.md#the-ship) is given
+all of this by the program, with the hull's plating as the item. The pointer reaches the
 gauge as it reaches a socket, with the mouse or with the keys and the pad, and the choosing key clicks it.
 
 ## Fans

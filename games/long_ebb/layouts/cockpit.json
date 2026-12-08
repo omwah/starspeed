@@ -438,6 +438,39 @@
    ],
    "source": "integrity",
    "full": 28
+  },
+  {
+   "kind": "plate",
+   "picture": "compass_sheet",
+   "source": "hull",
+   "full": 100,
+   "plate": {
+    "at": [
+     770,
+     486
+    ],
+    "cut": [
+     832,
+     256
+    ],
+    "cut_dim": [
+     832,
+     280
+    ],
+    "size": [
+     88,
+     22
+    ],
+    "text": [
+     4,
+     2
+    ],
+    "colour": 14,
+    "dim_colour": 8,
+    "format": "HULL {}%",
+    "warn_at": 30,
+    "warn_colour": 220
+   }
   }
  ],
  "indicators": [

@@ -140,13 +140,29 @@ struct ship_shape {
     roles role;
     surplus_roles above;                    ///< default: no part adds anything above any count
     std::optional<practice_stock> practice; ///< default: no practice engine room
+    /// A ship's hull: how sound it is, from `full_hull` percent down to 0, kept between fights and
+    /// in saves. What a hit does not spend on breaking a part wears it, and no hit takes the
+    /// plating or a spare (`standard_ship::hit_with_hull`). A ship destroyed has none left.
+    struct hull_rules {
+        int points_per_percent = 1; ///< the points of a hit that wear one percent
+        int low = 30;               ///< at this percent or under a fight warns of it
+        std::string plating;        ///< the id of the item a piece of which mends it
+        int plating_percent = 1;    ///< the percent a piece mends
+        friend bool operator==(const hull_rules&, const hull_rules&) = default;
+    };
+    static constexpr int full_hull = 100;
+    /// What `hit_table` holds for the bare hull, which has no part to break.
+    static constexpr int bare_hull = -1;
+
     /// What a new ship is fitted with: for each bay, the id fitted in each socket in turn (empty:
     /// none). A bay's list may be shorter than its sockets: the rest are empty.
     std::vector<std::vector<std::string>> fitted;
     std::map<std::string, int> spares; ///< what a new ship carries as spares, by the item's id
     int plating = 0;                   ///< what a new ship carries as plating
-    /// Which bay each value of a draw picks for a hit; empty: every bay is as likely as another.
+    /// Which bay each value of a draw picks for a hit (or `bare_hull`, for a ship with a hull);
+    /// empty: every bay is as likely as another.
     std::vector<int> hit_table;
+    std::optional<hull_rules> hull; ///< default: the ship has no hull
     /// Whether a saved ship made for another arrangement of what the sockets take is refitted as
     /// it is read (see `read_ship`), instead of being refused.
     bool refit_saved = false;
@@ -176,6 +192,14 @@ struct ship_layout {
     std::vector<int> new_spares; ///< a new ship's spares by item number
     int plating = 0;
     std::vector<int> hit_table;
+    /// The shape's `hull`, with the plating resolved to the number of the game's item.
+    struct hull_rules {
+        int points_per_percent = 1;
+        int low = 30;
+        int plating = -1;
+        int plating_percent = 1;
+    };
+    std::optional<hull_rules> hull;
     /// The roles, with the ids resolved to the numbers of the game's items.
     ship_shape::roles role;
     std::vector<int> heavy_parts, refit_spares;
@@ -231,7 +255,11 @@ struct declared_ship {
     std::vector<std::vector<socket_state>> bays;
     std::vector<int> spares; ///< by item number
     int plating = 0;
-    /// What took the last hit: a bay's number, or the number of bays for the plating and spares.
+    /// How sound the hull is, in percent: `ship_shape::full_hull` for a new ship, 0 for one that is
+    /// destroyed. Only a layout with a `hull` ever changes it.
+    int hull = ship_shape::full_hull;
+    /// What took the last hit: a bay's number, or the number of bays for the plating and spares
+    /// (and, for a ship with a hull, for the hull itself).
     int last_hit = 0;
 
     /// A new ship of the layout: what the layout fits, its spares and plating.
@@ -288,12 +316,28 @@ void refit_as_new(declared_ship& ship);
 /// What a ship of a declared layout does when its game gives no rules of its own: simple arithmetic
 /// that reads only how many sockets hold a working part.
 namespace standard_ship {
-/// The bay a hit is dealt to.
+/// The bay a hit is dealt to (`ship_shape::bare_hull` where the table says the bare hull).
 int pick_bay(const declared_ship& ship, core::rng& rng);
 /// A hit: `amount` points knock out that many parts, one each, from a bay picked as above, then
 /// plating, then the spares. Returns what found nothing to break. An `upsets` hit turns `amount`
-/// parts of the bay over instead and returns `amount`.
+/// parts of the bay over instead and returns `amount`. A ship with a hull is dealt it by
+/// `hit_with_hull`, a point to a part.
 int hit(declared_ship& ship, hit_effect effect, int amount, core::rng& rng);
+/// A hit of `points` on a ship whose layout has a hull (else nothing happens and `points` is
+/// returned), worth one part for each `points_per_part` of them. What the table draws takes it: a
+/// bay loses that many working parts, each drawn among those left; an `upsets` hit draws as many
+/// of the bay's working parts and of those a hit knocked out, and turns each over. Every point
+/// that found no part (on the bare hull, in a bay with nothing left, or short of a whole part)
+/// wears the hull, a percent for each `points_per_percent`, to the nearest. The plating and the
+/// spares are never touched. A hit that is under a part and wears nothing draws no number.
+/// Returns the points that broke nothing (all of them for an `upsets` hit).
+int hit_with_hull(declared_ship& ship, hit_effect effect, int points, int points_per_part,
+                  core::rng& rng);
+/// Whether a piece of plating would mend the hull: the layout has one, the hull is worn and not
+/// gone, and the ship holds a piece.
+bool can_mend_hull(const declared_ship& ship);
+/// Spends a piece of plating on the hull, if `can_mend_hull`; returns whether it did.
+bool mend_hull(declared_ship& ship);
 /// Gives up `count` parts on demand (not marked as hit): plating and spares first, then parts of a
 /// bay picked evenly. Returns how many could not be found.
 int demand(declared_ship& ship, int count, core::rng& rng);
@@ -318,7 +362,8 @@ int drive_working(const declared_ship& ship);
 } // namespace standard_ship
 
 /// A ship written as text (JSON): the id fitted in each socket, which were hit, the spares by id
-/// and the plating; and, only when a hit knocked out a part that is not the first its socket
+/// and the plating; `hull`, only for a ship with a hull that is worn (a ship read without it is
+/// whole); and, only when a hit knocked out a part that is not the first its socket
 /// takes, `lost`: the id each hit socket lost (a socket without one lost the first it takes, or
 /// what it lost is not known). It reads back what it wrote, and refuses text that does not fit
 /// the layout. A layout with `refit_saved` does not refuse a part in a socket that does not take

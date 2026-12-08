@@ -609,6 +609,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.lights = fights_part().lights;
     a.glow_shades = fights_part().glow_shades;
     a.blink_tables = fights_part().blink_tables;
+    a.hull_hit = hull_text_.hit;
+    a.hull_low = hull_text_.low;
+    a.hull_breached = hull_text_.breached;
+    a.on_destroyed = [this] { return make_destroyed_page(); };
     a.on_pod = [this] { bring_pod_home(); };
     // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
     // destroyed or abandoned goes on to the home base's arrival).
@@ -794,6 +798,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (!at.numbers.empty()) {
                 resume_point site{"cockpit", std::move(at)};
                 save_site_ = std::move(site);
+            }
+        }
+        // (A ship with a hull is saved as this cockpit has it now: what has worn it since the
+        // last fight ended is not left out.)
+        if (saving) {
+            const auto* const mine = self.ship_model().declared();
+            if (mine && mine->layout && mine->layout->hull) {
+                ships().player_model() = combat::ship_holder(self.ship_model().clone());
+                spares_into_hold();
             }
         }
         auto dialog = file_dialog_page(saving, std::move(sink));
@@ -1005,6 +1018,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (A fight that leaves nothing: what it does to the ship, the hold, the world and the
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
+        a.on_destroyed = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
         // it; a saved game may still be loaded.)
@@ -1264,6 +1278,53 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
             .systems(); // (a menu over a cockpit shows that cockpit's readings instead)
     a.instruments.model = &*ships().escape_model();
     return true;
+}
+
+std::unique_ptr<ui::screen> campaign::make_destroyed_page() {
+    // (The game that was is gone at once: nothing of the destroyed ship can be saved.)
+    forget_game();
+    screens::cockpit_menu_screen::assets a;
+    if (!menu_assets(a))
+        return title_page();
+    const auto said = [](const std::string& words, const char* otherwise) {
+        return words.empty() ? std::string(otherwise) : words;
+    };
+    std::vector<screens::cockpit_menu_screen::item> items{
+        {said(hull_text_.load, "Load game"), true},
+        {said(hull_text_.menu, "Main menu"), true},
+        {said(hull_text_.quit, "Quit game"), true}};
+    auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "destroyed", std::move(a), said(hull_text_.title, "Your ship is destroyed."),
+        std::move(items),
+        [this, self](std::size_t i) -> ui::screen_action {
+            if (i == 1)
+                return ui::screen_action::restart(title_page());
+            if (i == 2)
+                return ui::ask_to_quit(false, content_->window_pages().prompt);
+            auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
+            auto dialog = file_dialog_page(false, sink);
+            if (!dialog)
+                return ui::screen_action::none();
+            // (A game read takes this page's place, with the main menu under it as the main
+            // menu's own loading has it.)
+            (*self)->leave_for_what_comes(std::move(sink), [this](
+                                                               std::unique_ptr<ui::screen> loaded) {
+                auto title = title_page();
+                if (auto* const main = dynamic_cast<screens::cockpit_menu_screen*>(title.get())) {
+                    auto read = std::make_shared<std::unique_ptr<ui::screen>>(std::move(loaded));
+                    main->leave_for_what_comes(std::move(read));
+                    return ui::screen_action::restart(std::move(title));
+                }
+                return ui::screen_action::restart(std::make_unique<then_screen>(
+                    std::move(loaded), [this] { return title_page(); }));
+            });
+            return ui::screen_action::push(std::move(dialog));
+        },
+        rng_);
+    menu->set_back(ui::screen_action::quit()); // (as the main menu has it: asked about first)
+    *self = menu.get();
+    return menu;
 }
 
 // The first menu of the game: the cockpit's view with the title,

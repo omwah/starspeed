@@ -510,6 +510,9 @@ private:
     cockpit_access& cockpits() const { return fights_part(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
+    /// What follows a ship destroyed: the game is forgotten, and a page offers to load a saved
+    /// one, to go to the main menu or to quit. Never null.
+    std::unique_ptr<ui::screen> make_destroyed_page();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
     std::unique_ptr<ui::screen> make_settings_menu();
     /// The opening's credits: the cockpit as the bay's doors open, then the pages. Null if the copy lacks them.
@@ -699,6 +702,10 @@ private:
         recall_failed_text_;               ///< the craft leash's and recall's lines
     std::string gunner_text_;              ///< what the console says as the turret's mind fires
     std::string docked_text_;              ///< what the console says on docking
+    /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
+    struct hull_words {
+        std::string hit, low, breached, title, load, menu, quit;
+    } hull_text_;
     std::vector<std::string> window_view_text_; ///< what it says as the view goes to each window
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems

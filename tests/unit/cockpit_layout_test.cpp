@@ -1676,7 +1676,8 @@ TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) 
               "layouts/cockpit.json: lights: there is nothing called 'glow'");
     EXPECT_EQ(refused(bar(R"("source": "mana", "full": 3)")),
               "layouts/cockpit.json: bars[0]: 'source' must be one of gauge, power, shield_front, "
-              "shield_back, drive, plating, fuel, item, speed, integrity, ebb_days and thrusters");
+              "shield_back, drive, plating, fuel, item, speed, integrity, ebb_days, thrusters and "
+              "hull");
     EXPECT_EQ(refused(bar(R"("source": "power")")),
               "layouts/cockpit.json: bars[0]: 'full' is needed: the reading at which the bar is "
               "full");
@@ -2320,6 +2321,51 @@ TEST(cockpit_layout, a_panel_composed_for_a_page_shows_the_clock_and_the_thruste
     a.layout.dials[0].source = games::screens::bar_source::thrusters;
     a.layout.dials[0].full = 1000;
     EXPECT_NE(picture_of(0, 0), picture_of(0, 800)) << "the use moves the thrusters' needle";
+}
+
+TEST(cockpit_layout, a_plate_is_a_dial_of_words_alone_with_a_colour_for_a_low_reading) {
+    const std::string plate = R"({"kind": "plate", "picture": "sheet", "source": "hull",
+      "full": 100, "plate": {"at": [40, 10], "cut": [0, 20], "cut_dim": [4, 20], "size": [4, 4],
+      "text": [1, 1], "colour": 14, "dim_colour": 8, "format": "HULL {}%", "warn_at": 30,
+      "warn_colour": 4}})";
+    const auto read = [](const std::string& dial) {
+        return games::screens::read_cockpit_layout(
+            R"({"space": [320, 200], "dials": [)" + dial + "]}", "c.json");
+    };
+    const auto l = read(plate);
+    ASSERT_TRUE(l) << l.error().message;
+    ASSERT_EQ(l->dial_count, 1);
+    const auto& d = l->dials[0];
+    EXPECT_EQ(d.what, games::screens::cockpit_dial::kind::plate);
+    EXPECT_EQ(d.source, games::screens::bar_source::hull);
+    EXPECT_EQ(d.plate.warn_at, 30);
+    EXPECT_EQ(d.plate.warn_colour, 4);
+    EXPECT_EQ(games::screens::gauge_plate_words(d, 55), "HULL 55%");
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*l), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(*back, *l);
+    const auto refused = [&](const std::string& from, const std::string& to) {
+        std::string text = plate;
+        text.replace(text.find(from), from.size(), to);
+        const auto r = read(text);
+        return r ? std::string() : r.error().message;
+    };
+    const auto names = [](const std::string& message, const char* what) {
+        EXPECT_NE(message.find(what), std::string::npos) << message;
+    };
+    names(refused("\"source\"", "\"face\": [0, 0], \"source\""), "'face' is not for a plate");
+    names(refused("\"picture\": \"sheet\", ", ""), "'picture' is needed");
+    names(refused("\"full\": 100, ", ""), "'source' and 'full' are needed");
+    names(refused(", \"warn_at\": 30", ""), "'warn_at' and 'warn_colour' are given together");
+    // A compass reads nothing, so its plate has no reading to warn of.
+    std::string compass = compass_json;
+    compass.replace(compass.find("\"item\""), 6,
+                    "\"plate\": {\"at\": [0, 0], \"cut\": [0, 0], \"cut_dim\": [0, 0], "
+                    "\"size\": [4, 4], \"warn_at\": 3, \"warn_colour\": 4}, \"item\"");
+    const auto bad = read(compass);
+    ASSERT_FALSE(bad);
+    names(bad.error().message, "'warn_at' is for a reading's plate");
 }
 
 TEST(cockpit_layout, the_schema_names_the_keys_of_the_dials_the_writer_has) {

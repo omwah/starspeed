@@ -84,7 +84,8 @@ enum class bar_source : std::uint8_t {
     speed,        ///< the ship's speed (a bar has no reading of it where nothing says it)
     integrity,    ///< how many of the ship's fitted parts work
     ebb_days,     ///< the day of a run that has a last day (the game's clock; 0 where it has none)
-    thrusters     ///< how much the maneuvering thrusters are used, in thousandths (0 to 1000)
+    thrusters,    ///< how much the maneuvering thrusters are used, in thousandths (0 to 1000)
+    hull          ///< how sound the ship's hull is, in percent (0 for a ship with none)
 };
 
 /// One bar on the cockpit's panel: a place that fills from one end in step with a reading of the
@@ -153,13 +154,14 @@ constexpr int gauge_needle_frame(int reading, int full, int needles) {
 /// A dial on the cockpit's panel: a face with a needle, drawn from frames cut from one sheet (a
 /// picture of the pack's) and laid at one place, which of them being a whole number worked out
 /// from a reading. Nothing is turned or scaled as it is drawn. Either the compass (the way to a
-/// chosen place, as a needle and a bead for how far above or below the nose it lies) or a gauge
-/// (a reading of the ship, as a needle that sweeps with it).
+/// chosen place, as a needle and a bead for how far above or below the nose it lies), a gauge
+/// (a reading of the ship, as a needle that sweeps with it) or a plate (a reading of the ship in
+/// words alone, with no dial).
 struct cockpit_dial {
     /// The most characters of a sheet's name, and the most dials a layout has.
     static constexpr std::size_t most_name = 31;
     static constexpr std::size_t most = 4;
-    enum class kind : std::uint8_t { compass, gauge };
+    enum class kind : std::uint8_t { compass, gauge, plate };
     kind what = kind::compass;
     cockpit_point at; ///< where the frames' top left corner is laid
     std::array<char, most_name + 1>
@@ -198,6 +200,9 @@ struct cockpit_dial {
         /// A gauge's words: this, with "{}" put for its reading and "{full}" for its `full`
         /// (empty: the plate has `idle`, or none).
         std::array<char, 32> format{};
+        /// A reading at or under `warn_at` is written in `warn_colour` (-1: none is).
+        int warn_at = -1;
+        std::uint8_t warn_colour = 14;
         friend constexpr bool operator==(const plate_place&, const plate_place&) = default;
     } plate;
 

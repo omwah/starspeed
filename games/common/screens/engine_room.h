@@ -70,8 +70,12 @@ public:
         /// ship and `kept` had it when last looked at, and how many places it is scrolled down.
         std::vector<target> racked;
         int scroll = 0;
-        /// With a rack to choose from: the column of the part chosen in it (-1: none).
+        /// The column of the part chosen in the rack (-1: none).
         int chosen = -1;
+        /// The column of what mends the hull, which a click on it in the rack chooses, with or
+        /// without a rack to choose parts from, and which has to be chosen for a click on the
+        /// gauge to mend (-1: the gauge needs nothing chosen).
+        int mend_column = -1;
         /// Whether the record's button that fits the ship as new is there (set by the screen).
         bool refit = false;
         /// What the record's gauge of the hull shows, 0 to 100 (set by the screen before each
@@ -146,6 +150,7 @@ public:
     /// part chosen in the rack if the socket takes it, else the first part it takes that the hold
     /// has), and refuses one it does not take or has none of (the refusal's sound). In a rack to
     /// choose from, a click on a part some socket takes chooses it, and a second click lets it go.
+    /// What mends the hull (`animation::mend_column`) is chosen and let go the same way.
     /// A column of spares is turned as before (one row has nothing to turn).
     cues::name click(combat::declared_ship& ship, animation& a, int x, int y) const;
     /// The words broken into lines no wider than `width` (a word wider than that stands alone).
@@ -228,12 +233,12 @@ public:
     /// Tells the room's gauge of the hull what to show and do (a record without one shows none):
     /// `value` gives how sound the hull is, 0 to 100, asked before each drawing; `mend` is what
     /// a click on the gauge does, returning the sound to make (none: the click does nothing);
-    /// `armed` says whether a click would mend it now, for the gauge's frame to show. Without
-    /// this the gauge stands at 100 and takes no click.
+    /// `armed` says whether a click would mend it now, for the gauge's frame to show. With
+    /// `with_item` (the number of an item of the game, for a ship of the game's own shape) the
+    /// player first chooses that item in the rack: only then does a click on the gauge mend, or
+    /// its frame say that it would. Without this the gauge stands at 100 and takes no click.
     void set_hull(std::function<int()> value, std::function<cues::name()> mend = nullptr,
-                  std::function<bool()> armed = nullptr) {
-        hull_ = std::move(value), mend_hull_ = std::move(mend), hull_armed_ = std::move(armed);
-    }
+                  std::function<bool()> armed = nullptr, int with_item = -1);
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -251,6 +256,7 @@ private:
     std::function<int()> hull_;
     std::function<cues::name()> mend_hull_;
     std::function<bool()> hull_armed_;
+    int mend_item_ = -1; ///< what has to be chosen for the gauge to mend (-1: nothing)
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
     int pointer_x_ = 0, pointer_y_ = 0;
@@ -259,6 +265,11 @@ private:
     void read_held();
     /// Turns the columns of spares and looks again at the rack.
     void turn();
+    /// Whether the gauge may mend: what it mends with is chosen, or it needs nothing.
+    bool mending_chosen() const {
+        return mend_item_ < 0 ||
+               (animation_.mend_column >= 0 && animation_.chosen == animation_.mend_column);
+    }
 };
 
 } // namespace starspeed::games::screens

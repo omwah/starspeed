@@ -48,6 +48,8 @@ struct fight_record {
     int enemy_shots = 0;    ///< bolts the fleet fired
     int hits = 0;           ///< points of damage that reached the ship
     int parts_lost = 0;     ///< working parts of the ship that were broken or upset
+    int hull_lost = 0;      ///< percent of the hull worn away
+    bool exploded = false;  ///< the hull was worn to nothing: the pilot stops as the tug breaks up
     int ships = 0;          ///< ships of the fleet at the start
     int closest = 1 << 30;  ///< the least gap between a ship of the fleet and the tug
     std::vector<int> kills; ///< the tick each ship of the fleet was gone at
@@ -217,7 +219,13 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     // The screen is destroyed the moment it is popped, so everything read from it is read while the
     // watch token is live and kept here for after the fight.
     bool won = false;
-    int hits = 0, parts_lost = 0;
+    int hits = 0, parts_lost = 0, hull_lost = 0;
+    bool exploded = false;
+    const auto hull_of = [cockpit] {
+        const auto* const ship = cockpit->ship_model().declared();
+        return ship ? ship->hull : 100;
+    };
+    const int hull_at_start = hull_of();
     int last_contact = -(1 << 20);
     int bumped_before = 1 << 20;
     std::vector<int> heading_was(slots, -1);
@@ -302,6 +310,10 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                 }
         }
         parts_lost = working_at_start - working_parts(cockpit->ship_model());
+        hull_lost = hull_at_start - hull_of();
+        exploded = cockpit->exploding();
+        if (exploded)
+            break;
         int left = 0;
         for (int i = 2; i < sim.count(); ++i) {
             const auto o = sim.at(i);
@@ -322,7 +334,9 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
             shot_slot[i] = mine;
         }
     }
-    out.timed_out = !watching.expired() && !won;
+    out.timed_out = !watching.expired() && !won && !exploded;
+    out.hull_lost = hull_lost;
+    out.exploded = exploded;
     out.won = won;
     out.hits = hits;
     out.parts_lost = parts_lost;

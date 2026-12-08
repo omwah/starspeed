@@ -94,8 +94,19 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
     out.plating = shape.plating;
     out.refit_saved = shape.refit_saved;
     out.numbers = shape.numbers;
+    if (shape.hull) {
+        auto number = fitted_item(items, shape.hull->plating, "the hull's plating");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        if (shape.hull->points_per_percent < 1 || shape.hull->plating_percent < 1)
+            return core::fail(core::errc::invalid,
+                              "the hull's points and what a piece mends must be above 0");
+        out.hull = ship_layout::hull_rules{shape.hull->points_per_percent, shape.hull->low, *number,
+                                           shape.hull->plating_percent};
+    }
     for (const int bay : shape.hit_table)
-        if (bay < 0 || bay >= static_cast<int>(out.bays.size()))
+        if (!(bay == ship_shape::bare_hull && shape.hull) &&
+            (bay < 0 || bay >= static_cast<int>(out.bays.size())))
             return core::fail(core::errc::invalid, "the table of hits names bay " +
                                                        std::to_string(bay) +
                                                        ", which the ship does not have");
@@ -473,7 +484,86 @@ int pick_bay(const declared_ship& ship, core::rng& rng) {
     return table[rng.next15() % table.size()];
 }
 
+namespace {
+
+/// Turns a socket over, as an `upsets` hit does: a part there is knocked out and marked, and a
+/// socket marked as hit is given back the first part it takes.
+void turn_over(declared_ship& ship, int bay, std::size_t at) {
+    auto& socket = ship.bays[static_cast<std::size_t>(bay)][at];
+    if (!socket.hit) {
+        if (socket.part >= 0) {
+            socket.lost = socket.part;
+            socket.part = -1;
+            socket.hit = true;
+        }
+    } else {
+        // (A part marked hit is put back: the first one the socket takes.)
+        const auto& takes = ship.layout->bays[static_cast<std::size_t>(bay)].sockets[at].takes;
+        if (!takes.empty())
+            socket.part = takes.front();
+        socket.hit = false;
+    }
+}
+
+} // namespace
+
+int hit_with_hull(declared_ship& ship, hit_effect effect, int points, int points_per_part,
+                  core::rng& rng) {
+    if (!ship.layout || !ship.layout->hull || points <= 0 || points_per_part <= 0)
+        return points;
+    const int per_percent = ship.layout->hull->points_per_percent;
+    const auto wear_of = [per_percent](int left) {
+        return static_cast<int>((static_cast<std::int64_t>(left) + per_percent / 2) / per_percent);
+    };
+    const int parts = points / points_per_part;
+    if (parts <= 0 && wear_of(points) <= 0)
+        return points;
+    // (A hit short of a whole part can break none, wherever it lands: it is the hull's.)
+    const int bay = parts > 0 ? pick_bay(ship, rng) : ship_shape::bare_hull;
+    int found = 0;
+    if (bay >= 0) {
+        auto& list = ship.bays[static_cast<std::size_t>(bay)];
+        std::vector<std::size_t> open;
+        for (std::size_t s = 0; s < list.size(); ++s)
+            if (list[s].working ||
+                (effect == hit_effect::upsets && list[s].hit && list[s].part < 0))
+                open.push_back(s);
+        for (; found < parts && !open.empty(); ++found) {
+            const auto at = rng.below(static_cast<std::int16_t>(open.size()));
+            if (effect == hit_effect::upsets)
+                turn_over(ship, bay, open[at]);
+            else
+                knock_out(list[open[at]], true);
+            open.erase(open.begin() + at);
+        }
+        ship.refresh();
+    }
+    // (A hit that found no part in its bay is the hull's, and is told as one.)
+    ship.last_hit = found > 0 ? bay : ship.bay_count();
+    const int left = points - found * points_per_part;
+    ship.hull = std::max(0, ship.hull - wear_of(left));
+    return effect == hit_effect::upsets ? points : left;
+}
+
+bool can_mend_hull(const declared_ship& ship) {
+    if (!ship.layout || !ship.layout->hull)
+        return false;
+    const auto item = static_cast<std::size_t>(ship.layout->hull->plating);
+    return ship.hull > 0 && ship.hull < ship_shape::full_hull && item < ship.spares.size() &&
+           ship.spares[item] > 0;
+}
+
+bool mend_hull(declared_ship& ship) {
+    if (!can_mend_hull(ship))
+        return false;
+    --ship.spares[static_cast<std::size_t>(ship.layout->hull->plating)];
+    ship.hull = std::min(ship_shape::full_hull, ship.hull + ship.layout->hull->plating_percent);
+    return true;
+}
+
 int hit(declared_ship& ship, hit_effect effect, int amount, core::rng& rng) {
+    if (ship.layout->hull)
+        return hit_with_hull(ship, effect, amount, 1, rng);
     const int bay = pick_bay(ship, rng);
     ship.last_hit = bay;
     auto& list = ship.bays[static_cast<std::size_t>(bay)];
@@ -483,23 +573,8 @@ int hit(declared_ship& ship, hit_effect effect, int amount, core::rng& rng) {
         std::iota(open.begin(), open.end(), std::size_t{0});
         for (int i = 0; i < amount && !open.empty(); ++i) {
             const auto at = rng.below(static_cast<std::int16_t>(open.size()));
-            auto& socket = list[open[at]];
+            turn_over(ship, bay, open[at]);
             open.erase(open.begin() + at);
-            if (!socket.hit) {
-                if (socket.part >= 0) {
-                    socket.lost = socket.part;
-                    socket.part = -1;
-                    socket.hit = true;
-                }
-            } else {
-                // (A part marked hit is put back: the first one the socket takes.)
-                const auto& takes = ship.layout->bays[static_cast<std::size_t>(bay)]
-                                        .sockets[static_cast<std::size_t>(&socket - list.data())]
-                                        .takes;
-                if (!takes.empty())
-                    socket.part = takes.front();
-                socket.hit = false;
-            }
         }
         ship.refresh();
         return amount;
@@ -631,6 +706,8 @@ std::string write_ship(const declared_ship& ship) {
     out["spares"] = std::move(spares);
     out["plating"] = std::clamp(ship.plating, 0, ship_shape::most_count);
     out["last_hit"] = ship.last_hit;
+    if (ship.layout->hull && ship.hull < ship_shape::full_hull)
+        out["hull"] = std::max(ship.hull, 0);
     return out.dump();
 }
 
@@ -643,8 +720,12 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
         const auto in = json::parse(text);
         if (!in.is_object() || !in.contains("fitted") || !in.contains("hit") ||
             !in.contains("spares") || !in.contains("plating") || !in.contains("last_hit") ||
-            in.size() != (in.contains("lost") ? 6u : 5u))
-            return bad("it must hold fitted, hit, spares, plating and last_hit, and may hold lost");
+            in.size() != 5u + (in.contains("lost") ? 1u : 0u) +
+                             (layout->hull && in.contains("hull") ? 1u : 0u))
+            return bad(layout->hull ? "it must hold fitted, hit, spares, plating and last_hit, and "
+                                      "may hold lost and hull"
+                                    : "it must hold fitted, hit, spares, plating and last_hit, and "
+                                      "may hold lost");
         declared_ship ship = declared_ship::fresh(layout);
         const auto& fitted = in.at("fitted");
         const auto& hit = in.at("hit");
@@ -759,6 +840,13 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
             last.get<long long>() > static_cast<long long>(layout->bays.size()))
             return bad("the last hit is not a bay");
         ship.last_hit = last.get<int>();
+        if (const auto hull = in.find("hull"); hull != in.end()) {
+            // (A destroyed ship is never saved, so none is read.)
+            if (!hull->is_number_integer() || hull->get<long long>() < 1 ||
+                hull->get<long long>() > ship_shape::full_hull)
+                return bad("the hull is not a percent from 1 to 100");
+            ship.hull = hull->get<int>();
+        }
         ship.refresh();
         return ship;
     } catch (const std::exception& e) {

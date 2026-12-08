@@ -63,6 +63,15 @@
       "eyes": ["range_eye", null, "star_compass", null]
     }
   },
+  "hit_table": [
+    "hull", "hull", "hull", "hull", "hull", "hull",
+    "screens", "screens", "screens", "screens",
+    "eyes", "eyes", "eyes",
+    "lance", "lance", "lance",
+    "power", "power",
+    "drive", "drive"
+  ],
+  "hull": {"points_per_percent": 8, "low": 30, "plating": "plating", "plating_percent": 10},
   "refit_saved_ships": true,
   "numbers": {
     "gun_delay": 60,

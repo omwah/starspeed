@@ -29,6 +29,8 @@ constexpr int bump_ticks = 0x14;
 // A craft's blasters: the wait between bursts, the least charge they fire with, what a burst costs
 // and the most they hold; and how long the flash over the view lasts when a missile flown hits.
 constexpr int flash_ticks = 15;
+/// The sound of a thing blown apart, by the number the fight makes it with.
+constexpr int explosion_sound = 9;
 // The original times each frame against its 60 Hz clock and never lets one be shorter than 4 ticks;
 // that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
 // tick in seven, as the original's does on a 70 Hz display).
@@ -372,6 +374,9 @@ void combat_screen::tell_of_hostilities() {
 }
 
 void combat_screen::end_fight() {
+    // (A ship that has broken up is handed back to nobody: nothing of it is kept or saved.)
+    if (dying_ >= 0)
+        return;
     // A game whose craft are items of the ship (the spares) takes back what is still flying as
     // the cockpit gives way to another screen, so that a craft let go is home in the hold and not
     // lost with the world it flew in. (The original games count their craft in the one store, and
@@ -421,8 +426,145 @@ bool combat_screen::refuse_save_underway(screen_context& ctx) {
 }
 
 bool combat_screen::can_pause() const {
-    return assets_.on_pause && drive_hits_.empty() && passing_ == 0 && coming_in_ == 0 && drive_left_ <= 0 &&
-           flash_clock_ == 0 && pod_phase_ < 0 && !over_;
+    return assets_.on_pause && drive_hits_.empty() && passing_ == 0 && coming_in_ == 0 &&
+           drive_left_ <= 0 && flash_clock_ == 0 && pod_phase_ < 0 && dying_ < 0 && !over_;
+}
+
+const combat::declared_ship* combat_screen::hulled_ship() const {
+    const auto* const ship = std::as_const(*ship_).declared();
+    return ship && ship->layout && ship->layout->hull ? ship : nullptr;
+}
+
+bool combat_screen::hull_gone() const {
+    const auto* const ship = hulled_ship();
+    return ship && ship->hull <= 0;
+}
+
+bool combat_screen::pod_away() const {
+    if (pod_phase_ >= 0)
+        return true;
+    if (pod_ < 0)
+        return false;
+    const auto pod = sim_->at(pod_);
+    return pod.state() != 0 && pod.state() != 0x8000 && pod.category == 4 && pod.owner == 1;
+}
+
+void combat_screen::tell_of_the_hull() {
+    const auto* const ship = hulled_ship();
+    // (The line a fight ends with is not written over.)
+    if (!ship || ship->hull <= 0 || ends_with_banner_)
+        return;
+    if (ship->hull <= ship->layout->hull->low && !hull_low_told_) {
+        hull_low_told_ = hull_hit_told_ = true;
+        auto words = assets_.hull_low;
+        if (const auto at = words.find("%d"); at != std::string::npos)
+            words.replace(at, 2, std::to_string(ship->hull));
+        if (!words.empty()) {
+            banner_ = std::move(words);
+            banner_clock_ = 3 * 15;
+        }
+    } else if (!hull_hit_told_) {
+        // (Said once, and not over another line.)
+        hull_hit_told_ = true;
+        if (!assets_.hull_hit.empty() && banner_clock_ <= 0) {
+            banner_ = assets_.hull_hit;
+            banner_clock_ = 3 * 15;
+        }
+    }
+}
+
+namespace {
+/// The bursts of a ship breaking up, as the eye sees them: from which frame each is, and where its
+/// middle is in thousandths of the ship's radius (right, ahead, up).
+struct death_place {
+    int from, right, ahead, up;
+};
+constexpr std::array<death_place, 4> death_places{
+    {{1, 0, 3200, 0}, {7, -2300, 4200, 500}, {12, 2100, 3600, -400}, {17, 200, 2600, 200}}};
+} // namespace
+
+void combat_screen::begin_explosion() {
+    dying_ = 0;
+    // (A craft's link dies with the ship: the end is seen from the ship, or from its turret.)
+    if (sim_->viewpoint() >= 2)
+        leave_missile(false);
+    cues_.clear();
+    cues_.push_back(cues::stop);
+    cues_.push_back(cues::hit);
+    cues_.push_back(explosion_sound);
+    banner_ = assets_.hull_breached;
+    banner_clock_ = death_frames + 1;
+    view_clock_ = 0;
+    ends_with_banner_ = false;
+    flash_clock_ = 0;
+    system_name_clock_ = 0;
+    // (Nothing is told of the fight any more: the game it belonged to is over.)
+    assets_.on_hostilities = {};
+    death_burst_ = burst_view_;
+    death_burst_.clear();
+    impact_shake_.left = impact_shake_.total = death_frames / 2;
+    impact_shake_.amplitude = std::max(24, 2 * assets_.world_numbers.shake_most);
+    impact_shake_.step = 0;
+    impact_shake_.sign_x = impact_shake_.sign_y = 1;
+    view_stale_ = true;
+}
+
+void combat_screen::death_frame() {
+    ++dying_;
+    ++frames_;
+    view_stale_ = true;
+    if (assets_.cockpit)
+        glow_.step();
+    refresh_lights();
+    if (impact_shake_.left > 0)
+        --impact_shake_.left, ++impact_shake_.step;
+    const auto* const wide = sim_->wide();
+    const int radius = wide ? std::max<int>(1, wide->world_ref().bodies[0].radius) : 1;
+    std::vector<burst_effects::blast> blasts;
+    for (std::size_t i = 0; i < death_places.size(); ++i) {
+        const auto& p = death_places[i];
+        if (dying_ < p.from)
+            continue;
+        const auto fine = [radius](int per_mille) {
+            return static_cast<std::int32_t>(std::int64_t{radius} * per_mille / 1000 * 256);
+        };
+        blasts.push_back({static_cast<int>(i),
+                          death_frames - dying_,
+                          {fine(p.right), fine(p.ahead), fine(p.up)},
+                          {},
+                          radius});
+        if (dying_ == p.from && i > 0)
+            cues_.push_back(explosion_sound);
+    }
+    death_burst_.step(blasts);
+}
+
+screen_action combat_screen::death_step(screen_context& ctx) {
+    // (No order is taken: the burst is seen out, on the game's clock, and the cockpit is left.)
+    if (assets_.cockpit)
+        blink_.step();
+    if (++clock_skip_ >= ticks_per_skip)
+        clock_skip_ = 0;
+    else if (++frame_clock_ >= ticks_per_frame) {
+        frame_clock_ = 0;
+        death_frame();
+    }
+    play_waiting(ctx);
+    if (dying_ < death_frames)
+        return screen_action::none();
+    palette_.restore(ctx.renderer);
+    if (!practice_ && assets_.on_destroyed)
+        if (auto next = assets_.on_destroyed())
+            return screen_action::restart(std::move(next));
+    return screen_action::pop();
+}
+
+void combat_screen::draw_death(render::renderer& r, const space3d::view_window& window) const {
+    if (dying_ < 0 || !assets_.math)
+        return;
+    // (The bursts are placed before the eye, whichever way it looks.)
+    death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
+                      assets_.layout.square_models);
 }
 
 // The probe's time is up: a system in reach opens, one with a species answers unless fighting has begun, and
@@ -1026,7 +1168,7 @@ void combat_screen::frame() {
                                assets_.world_numbers.hit_effects != 0;
     std::size_t blows_seen = 0;
     const auto events = sim_->events();
-    for (std::size_t at = 0; at < events.size(); ++at) {
+    for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
         const auto& e = events[at];
         switch (e.what) {
         case combat::event::kind::impact: {
@@ -1120,10 +1262,14 @@ void combat_screen::frame() {
                 hits_ += amount;
                 const auto effect =
                     assets_.empty ? combat::hit_effect::breaks : assets_.traits.hits;
+                const auto* const hulled = hulled_ship();
+                const int hull_before = hulled ? hulled->hull : 0;
                 const int left = assets_.systems_hit
                                      ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
                                      : ship_->hit(effect, amount, rng_);
                 sim_->absorb(amount - left);
+                if (hulled && hulled_ship()->hull < hull_before)
+                    tell_of_the_hull();
             }
             system_name_clock_ = 3 * timing.rate;
             break;
@@ -1170,6 +1316,11 @@ void combat_screen::frame() {
     sim_->clear_events();
     sim_->clear_impacts();
     sim_->clear_strikes();
+    // (The end of the ship comes before the end of the fight: a ship destroyed wins nothing.)
+    if (hull_gone() && !pod_away()) {
+        begin_explosion();
+        return;
+    }
     settle_win();
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
@@ -1718,6 +1869,8 @@ screen_action combat_screen::update(screen_context& ctx) {
 }
 
 screen_action combat_screen::step(screen_context& ctx) {
+    if (dying_ >= 0)
+        return death_step(ctx);
     // (The save key in the drive, going into it or coming out of it takes no dialog: it says why.
     // A key in the passage by a world ends the passage.)
     if (passing_ == 0)
@@ -1842,6 +1995,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_ = refusal;
             banner_clock_ = banner_seconds * 15;
         } else if (const int pod = sim_->launch_pod(); pod >= 0) {
+            pod_ = pod;
             fly_missile(pod);
         }
     }
@@ -1850,7 +2004,8 @@ screen_action combat_screen::step(screen_context& ctx) {
             // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
-        } else if (asked.save_game && assets_.save_at_rest_only && (underway() || craft_out())) {
+        } else if (asked.save_game && assets_.save_at_rest_only &&
+                   (underway() || craft_out() || hull_gone())) {
             // (A game that says where it may be saved does not save in the drive, nor while a craft
             // or a probe it has sent out is out: the save would keep the craft spent.)
             banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here
@@ -1869,7 +2024,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (auto page = assets_.on_status())
             return open_over(std::move(page));
     if (asked.engine_room && (!practice_ || assets_.room_in_practice) && assets_.on_engine_room &&
-        pod_phase_ < 0 && sim_->viewpoint() < 2) {
+        pod_phase_ < 0 && sim_->viewpoint() < 2 && !hull_gone()) {
+        // (A tug with no hull left, behind a pod that has got away, has no room to go to: nothing
+        // of it is to be kept.)
         if (auto room = assets_.on_engine_room(*ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);
@@ -2845,6 +3002,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (flying && !leaving)
         draw_hit_effects(r, sim_->viewpoint(),
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal});
+    draw_death(r, {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal});
     // The frame of a craft that has one (a canopy's struts, a shell's plates) is over the view, and
     // so over all that is seen in it.
     if (slot >= 0)
@@ -3245,12 +3403,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
     // What the blows did, over the ships, and the marks on the window over that.
     if (passing_ == 0 && !driving())
         draw_hit_effects(r, 0, scene_window());
+    draw_death(r, scene_window());
     // The sight.
     // (While the bay's doors open and the refit line is up the sight and the radar are not yet
     // drawn, nor are they while the spindrive runs.)
     const bool leaving_bay =
         !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
-    if (assets_.cockpit && (leaving_bay || driving())) {
+    if (assets_.cockpit && (leaving_bay || driving() || exploding())) {
         // (nothing over the view or in the displays)
     } else if (assets_.cockpit && passing_ > 0) {
         draw_target_hull(r); // (no sight, bracket or radar)
@@ -3295,14 +3454,17 @@ void combat_screen::draw_scene(screen_context& ctx) {
                 const auto& state = states[static_cast<std::size_t>(i)];
                 if (!d.plate.has || !state.fitted)
                     continue;
-                const bool gauge = d.what == cockpit_dial::kind::gauge;
+                const bool gauge = d.what != cockpit_dial::kind::compass;
                 const std::string words = gauge            ? gauge_plate_words(d, state.reading)
                                           : compass.chosen ? compass.name
                                                            : std::string(d.idle_words());
                 if (words.empty())
                     continue;
                 render::text_style st;
-                st.fg = gauge || compass.chosen ? d.plate.colour : d.plate.dim_colour;
+                st.fg = gauge && d.plate.warn_at >= 0 && state.reading <= d.plate.warn_at
+                            ? d.plate.warn_colour
+                        : gauge || compass.chosen ? d.plate.colour
+                                                  : d.plate.dim_colour;
                 ctx.renderer.draw_text({}, font, st, d.plate.at.x + d.plate.text.x,
                                        d.plate.at.y + d.plate.text.y, words);
             }
