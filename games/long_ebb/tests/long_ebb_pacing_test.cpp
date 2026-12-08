@@ -289,10 +289,8 @@ TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) 
     EXPECT_GE(mean_of(hammers, lost), 3);
     for (const auto& f : hammers)
         EXPECT_LE(f.parts_lost, 14) << line_of(f);
-    // It charges the tug and goes by close (the surfaces of the spheres round the two lie across
-    // each other), without a contact.
-    for (const auto& f : hammers)
-        EXPECT_LT(f.closest, 400) << line_of(f);
+    // (That it charges and goes by close is asked below, of a tug that sits still for longer than
+    // these fights last: this pilot destroys the hammer before it has made its first charge.)
     // The skiffs hit now and then, and the fight does not leave the tug in pieces.
     EXPECT_GT(mean_of(skiffs, [](const auto& f) { return f.hits; }), 0);
     EXPECT_GT(mean_of(skiffs, [](const auto& f) { return f.enemy_shots; }), 1.5);
@@ -358,13 +356,13 @@ TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_its_turn_rate_over_th
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_turns");
     ASSERT_TRUE(game.begin());
-    // A frame's turn is `turn_rate / frame_ticks` (the world's frame_ticks is 15: a hammer's 0x1000
-    // is some 26 degrees a second, a skiff's 0x3000 some 79). The heading read from a ship's
+    // A frame's turn is `turn_rate / frame_ticks` (the world's frame_ticks is 15: a hammer's 0x0800
+    // is some 11 degrees a second, a skiff's 0x3000 some 67). The heading read from a ship's
     // attitude moves by at most that in a frame, a bump left out (a blow turns a ship of itself),
     // and a little more when the ship is banked, as its yaw is then read slantwise: a share of 1.52
     // at the most is measured (a banked spark with no bump and no spin), so one and six tenths is
-    // the bound, and it would be broken by a turn rate that was taken for a quarter of what it is. The two ships that turn hard turn at their
-    // rate at times.
+    // the bound, and it would be broken by a turn rate that was taken for a quarter of what it is.
+    // The two ships that turn hard turn at their rate at times.
     const auto& all = five_seeds_of_each_fleet(game).all;
     for (const auto& fights : all)
         for (const auto& f : fights)
@@ -402,10 +400,8 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,
     // five or more bolts in all (six until the ships were weighed in tonnes: with the fleet's
     // sparks light, seeds 2 and 7 give five, and the owner accepted the lower bound), holds off a
-    // handful of times and does not flip its mode every frame. (A hammer that had the still tug
-    // inside its turning circle circled it for ever, and one that chased a tug thrown from a ram at
-    // nearly its own speed fired without a pause: the script ends a charge whose gap has stopped
-    // falling, and comes about only with room to line up, by the hammer's turning circle.)
+    // handful of times and does not flip its mode every frame. (The script ends a charge by taking
+    // a line past the tug, and comes about once the tug is behind that line and far enough off.)
     const bool report = std::getenv("EBB_PACING_REPORT") != nullptr;
     for (std::uint32_t seed = 1; seed <= 8; ++seed) {
         const auto r = game.sit(3, 1, 120, seed);
@@ -428,6 +424,75 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     }
 }
 
+TEST(long_ebb_pacing,
+     the_hammer_makes_one_pass_after_another_for_ten_minutes_and_never_touches_a_still_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    pacing_game game("starspeed_long_ebb_pacing_passes");
+    ASSERT_TRUE(game.begin());
+    constexpr int seconds = 600;
+    for (std::uint32_t seed = 1; seed <= 3; ++seed) {
+        SCOPED_TRACE(::testing::Message() << "seed " << seed);
+        game.mend();
+        game.run.host->random().seed(seed);
+        auto screen = game.run.game->make_combat(3, 1, false);
+        auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+        ASSERT_NE(cockpit, nullptr);
+        const auto watching = cockpit->watch();
+        game.run.session->screens().push(std::move(screen));
+        int passes = 0, contacts = 0, mode = 0, cooldown = 0, bolts = 0;
+        int started = 0, nearest = 1 << 30, ended = 0;
+        for (int tick = 0; tick < seconds * ticks_a_second; ++tick) {
+            // (The tug is made good every second, so that the fight does not end it.)
+            if (tick % ticks_a_second == 0) {
+                auto& ship =
+                    *const_cast<games::combat::declared_ship*>(cockpit->ship_model().declared());
+                ship.hull = 100;
+                for (auto& bay : ship.bays)
+                    for (auto& socket : bay)
+                        socket.hit = false;
+                ship.refresh();
+            }
+            game.walk->tick();
+            ASSERT_FALSE(watching.expired());
+            if (tick % 4 != 0)
+                continue;
+            const auto& world = cockpit->sim().wide()->world_ref();
+            int hammer = -1;
+            for (int i = 2; i < world.count; ++i) {
+                const auto& b = world.bodies[static_cast<std::size_t>(i)];
+                if (b.category == 5 && b.owner == 3 && b.radius > 1000)
+                    hammer = i;
+            }
+            ASSERT_GE(hammer, 2);
+            const auto& b = world.bodies[static_cast<std::size_t>(hammer)];
+            contacts += world.bumped_by == hammer && world.bumped_frames == 1;
+            bolts += b.cooldown > cooldown;
+            cooldown = b.cooldown;
+            nearest = std::min(nearest, world.aim_at(0, hammer).gap);
+            if (b.mode == 1 && mode != 1) {
+                started = tick;
+                // Each charge has fired before the hammer takes its line.
+                EXPECT_GE(bolts, 2) << "charge " << passes + 1;
+                bolts = 0;
+            }
+            if (b.mode == 0 && mode == 1) {
+                ++passes;
+                ended = tick;
+                // It goes by close, and the pass ends because it has got clear, well before the
+                // longest a pass is let last (750 frames, fifty seconds).
+                EXPECT_LT(nearest, 900) << "pass " << passes;
+                EXPECT_LT((tick - started) * 15 / ticks_a_second, 600) << "pass " << passes;
+                nearest = 1 << 30;
+            }
+            mode = b.mode;
+        }
+        EXPECT_GE(passes, 8);
+        EXPECT_GT(ended, (seconds - 100) * ticks_a_second) << "it is still at it at the end";
+        EXPECT_EQ(contacts, 0);
+        game.run.session->screens().pop();
+    }
+}
+
 TEST(long_ebb_pacing, a_skiffs_pass_shows_in_its_bank_and_no_ship_banks_past_sixty_degrees) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_bank");
@@ -438,13 +503,14 @@ TEST(long_ebb_pacing, a_skiffs_pass_shows_in_its_bank_and_no_ship_banks_past_six
         for (const auto& f : fights)
             EXPECT_LE(f.most_bank, limit + 8) << line_of(f);
     // A skiff that breaks away from the tug turns hard: it leans into it by more than 20 degrees
-    // at its most (the gain of 6 on a frame's turn: 23 to 26 degrees measured), and the hammer,
-    // that turns slower, by more than 11 (18 measured).
+    // at its most (the gain of 6 on a frame's turn: 23 to 26 degrees measured). The hammer turns
+    // too slowly to lean more than 4 or 5 degrees (6 times its 136 units a frame), so its fleet's
+    // most is a spark's, more than 7 degrees (9 to 10 measured).
     for (const std::size_t k : {2u, 3u})
         for (const auto& f : all[k])
             EXPECT_GT(f.most_bank, 0x0E00) << line_of(f);
     for (const auto& f : all[1])
-        EXPECT_GT(f.most_bank, 0x0800) << line_of(f);
+        EXPECT_GT(f.most_bank, 0x0500) << line_of(f);
 }
 
 TEST(long_ebb_pacing, a_tug_that_has_lost_its_lenses_can_still_hurt_the_big_hulls) {

@@ -469,6 +469,35 @@ TEST_F(lua_wide, answer_how_far_how_fast_and_what_struck_with_the_wide_worlds_nu
     EXPECT_EQ(log_[4], "3\t40\t2\t2\tfalse");
 }
 
+TEST_F(lua_wide, answer_a_ships_velocity_and_how_it_sees_a_place_and_set_it_to_fly_by_thrust) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {think = function(base, i)
+        local v = fight.velocity(i)
+        print(v.x, v.y, v.z)
+        local s = fight.object(i)
+        local there = fight.object(0)
+        local a, b = fight.aim_point(i, there.x, there.y, there.z), fight.aim_at(i, 0)
+        print(a.yaw_error == b.yaw_error, a.pitch_error == b.pitch_error, a.distance, fight.distance(i, 0))
+        print(pcall(fight.aim_point, i, 4194304, 0, 0))
+        print(s.thrust_flight)
+        s.thrust_flight = 1
+        print(s.thrust_flight, pcall(function() s.thrust_flight = 2 end))
+    end}))"));
+    auto w = world_with_a_ship();
+    auto& o = w->bodies[2];
+    o.set_angles(0x80000000u, 0, 0); // (facing the player's ship)
+    o.speed = 100;
+    o.drift = {7 * 32, 0, -3 * 32};
+    species(2)->think_wide(*w, 2, {});
+    ASSERT_FALSE(switched_off()) << log_.back();
+    ASSERT_EQ(log_.size(), 5u);
+    EXPECT_EQ(log_[0], "7\t-100\t-3");
+    EXPECT_EQ(log_[1], "true\ttrue\t3000\t3000");
+    EXPECT_NE(log_[2].find("a place"), std::string::npos) << log_[2];
+    EXPECT_EQ(log_[3], "0");
+    EXPECT_EQ(log_[4].find("1\tfalse"), 0u) << log_[4];
+    EXPECT_EQ(o.thrust_flight, 1);
+}
+
 TEST_F(lua_wide, give_the_wide_fights_functions_their_own_ranges_and_a_full_table_minus_one) {
     ASSERT_TRUE(load_one(R"(starspeed.species(2, {think = function(base, i)
         print(pcall(fight.remove, 1))

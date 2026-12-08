@@ -3,7 +3,8 @@
 // speed along the nose and the engines push the velocity toward it, by at most the thrust, from
 // any direction; with it off the throttle is a share of the thrust, the ship coasts, and turning
 // it does not turn its velocity. The thrust goes with the working power cells, nothing is added to
-// a fight with no thrust, and the other ships fly as they did.
+// a fight with no thrust, and the other ships fly as they did, but for a ship whose script has it
+// fly by thrust (`thrust_flight`), which flies as the player's does with the assist on.
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/combat/wide/wide_world.h"
 
@@ -300,4 +301,96 @@ TEST(wide_thrust, a_throttle_above_the_top_speed_asks_the_assist_for_no_more_tha
     for (int i = 0; i < 400; ++i)
         g.frame(80);
     EXPECT_EQ(speed_of(g.velocity()), 20 * g.fps());
+}
+
+namespace {
+
+/// A ship of an enemy fleet far ahead of the player, pointing along +y, flying at `speed`.
+int fleet_ship(sortie& f, bool by_thrust, int speed, int accel, int top) {
+    const int n = f.w.allocate();
+    auto& o = f.w.bodies[static_cast<std::size_t>(n)];
+    o.set_state(0x205);
+    o.at = o.previous = {0, 100000 * 256, 0};
+    o.hull = 500, o.radius = 60;
+    o.speed = o.want_speed = speed;
+    o.accel = accel, o.top_speed = top;
+    o.thrust_flight = by_thrust ? 1 : 0;
+    return n;
+}
+
+wide::vec64 velocity_of_body(const sortie& f, int i) {
+    const wide::vec v = f.w.velocity_of(f.w.bodies[static_cast<std::size_t>(i)]);
+    return {v.x, v.y, v.z};
+}
+
+std::int64_t change(const wide::vec64& a, const wide::vec64& b) {
+    return wide::length({a.x - b.x, a.y - b.y, a.z - b.z});
+}
+
+} // namespace
+
+TEST(wide_thrust, a_fleets_ship_by_thrust_keeps_its_velocity_as_it_turns_and_changes_it_by_accel) {
+    sortie f(thrust_numbers(96), 80);
+    const int n = fleet_ship(f, true, 100, 2, 100);
+    ASSERT_GE(n, 2);
+    auto& o = f.w.bodies[static_cast<std::size_t>(n)];
+    const std::int64_t fps = f.fps();
+    // Turned a quarter turn at once, with its way left where it was.
+    o.set_angles(0x40000000u, 0, 0);
+    o.speed = 0;
+    o.drift = {0, static_cast<std::int32_t>(100 * fps), 0};
+    wide::vec64 was = velocity_of_body(f, n);
+    f.frame(0);
+    wide::vec64 now = velocity_of_body(f, n);
+    // One frame of the engines: the velocity moved by `accel` speed units toward the new nose.
+    EXPECT_NEAR(change(now, was), 2 * fps, 2);
+    EXPECT_GT(now.y, 97 * fps) << "most of its way is still the old one";
+    // It comes to its nose times the speed asked for, never changing faster than that.
+    for (int i = 0; i < 200; ++i) {
+        was = now;
+        f.frame(0);
+        now = velocity_of_body(f, n);
+        ASSERT_LE(change(now, was), 2 * fps + 2) << i;
+    }
+    EXPECT_NEAR(now.x, wide::mul30(100 * fps, o.facing[1]), fps);
+    EXPECT_NEAR(now.y, wide::mul30(100 * fps, o.facing[4]), fps);
+    EXPECT_NEAR(o.speed, 100, 1);
+}
+
+TEST(wide_thrust, a_ship_by_thrust_is_held_to_its_top_speed_and_may_back_off) {
+    sortie f(thrust_numbers(96), 80);
+    const int n = fleet_ship(f, true, 0, 5, 50);
+    auto& o = f.w.bodies[static_cast<std::size_t>(n)];
+    o.want_speed = 900;
+    for (int i = 0; i < 40; ++i)
+        f.frame(0);
+    EXPECT_EQ(o.speed, 50);
+    o.want_speed = -30;
+    f.frame(0);
+    EXPECT_EQ(o.speed, 45) << "5 a frame down";
+    for (int i = 0; i < 40; ++i)
+        f.frame(0);
+    // (Way backward is all drift.)
+    EXPECT_EQ(o.speed, 0);
+    EXPECT_NEAR(velocity_of_body(f, n).y, -30 * f.fps(), 2);
+}
+
+TEST(wide_thrust, a_ship_without_the_flag_turns_its_way_with_its_nose_as_before) {
+    sortie f(thrust_numbers(96), 80);
+    const int n = fleet_ship(f, false, 100, 2, 100);
+    auto& o = f.w.bodies[static_cast<std::size_t>(n)];
+    o.set_angles(0x40000000u, 0, 0);
+    f.frame(0);
+    const wide::vec64 now = velocity_of_body(f, n);
+    EXPECT_NEAR(now.x, wide::mul30(100 * f.fps(), o.facing[1]), 2);
+    EXPECT_NEAR(now.y, wide::mul30(100 * f.fps(), o.facing[4]), 2);
+}
+
+TEST(wide_thrust, a_ship_by_thrust_is_told_apart_in_the_hash) {
+    sortie f(thrust_numbers(96), 80), g(thrust_numbers(96), 80);
+    fleet_ship(f, false, 0, 2, 100);
+    const int n = fleet_ship(g, false, 0, 2, 100);
+    EXPECT_EQ(f.w.hash(), g.w.hash());
+    g.w.bodies[static_cast<std::size_t>(n)].thrust_flight = 1;
+    EXPECT_NE(f.w.hash(), g.w.hash());
 }

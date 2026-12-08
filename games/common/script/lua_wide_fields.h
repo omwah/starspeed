@@ -37,6 +37,15 @@ void write_wide_field(lua_State* l, combat::wide::wide_world& w, int index, int 
 /// its shape) overlap.
 bool wide_paths_cross(const combat::wide::wide_world& w, int a, int b);
 
+/// Pushes the velocity of the body at `index` (its nose times its speed, plus its drift): a table
+/// of `x`, `y`, `z` in speed units, world axes.
+void push_wide_velocity(lua_State* l, const combat::wide::wide_world& w, int index);
+
+/// Pushes how the body at `index` sees the place whose three whole-unit numbers begin at `x_at`:
+/// a table of `yaw_error`, `pitch_error` and `distance` (from its middle, whole units). Raises a
+/// Lua error for a place outside the world.
+void push_wide_aim_point(lua_State* l, const combat::wide::wide_world& w, int index, int x_at);
+
 /// Pushes what the last bump did to the body at `index`: nil if none struck it lately, else a
 /// table of `strength` (0 to 255), `frames` (since it happened), `scrape` and `damaging`
 /// (booleans), `other` (what it bumped, -1: nothing) and `nx`, `ny`, `nz` (the way it was pushed,

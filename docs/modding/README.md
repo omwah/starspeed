@@ -345,6 +345,7 @@ An object also has:
 | `x_fine`, `y_fine`, `z_fine` | the place in fine units, 256 to a whole unit (-1073741824 to 1073741823) |
 | `vx`, `vy`, `vz` | the drift: velocity apart from the nose's, fine units a frame (-16777216 to 16777216); a bump changes it, thrust cancels it |
 | `want_speed`, `accel` | the speed the ship chases (-1048576 to 1048576), by `accel` a frame (0 to 1048576); an `accel` of 0 leaves `speed` as set |
+| `thrust_flight` | 0 or 1 (0 unless set): 1 gives a ship (category 5) with `accel` and `top_speed` above 0 a velocity of its own, which its engines move by at most `accel` a frame toward its nose times `want_speed`; turning does not turn it ([more](experimental/fight-world.md#ships-that-fly-by-thrust)) |
 | `mass` | 0 to 65535; 0 takes the hull's |
 | `hold_mass` | 0 to 65535; the mass the attitude hold's torque is worked out against, 0 the ship's own |
 | `bank_gain`, `bank_limit`, `bank` | the ship rolls into its turns: toward `bank_gain` times the yaw turned in a frame, held to `bank_limit`; `bank` is the roll it has banked now (each -32768 to 32767) |
@@ -358,6 +359,8 @@ and `fight` also has:
 | `fight.distance(i, j)` | the distance between their centres in whole units, exact |
 | `fight.turret(i)` | one frame of the turret at `i`: a part that wears down the player's missiles and craft in its reach (its `top_speed` times 16 units) and cone (its `turn_rate`, a cosine in Q15); true if it worked on a target. An error unless the pack gives `turret_damage` (see "Turrets" in the fight-world page) |
 | `fight.closing(i, j)` | how fast they are coming together, in speed units; negative while they draw apart |
+| `fight.velocity(i)` | the velocity of `i` (its nose times its speed, plus its drift): `x`, `y`, `z` in speed units, along the world's axes |
+| `fight.aim_point(i, x, y, z)` | how `i` sees a place (whole units, within the world): `yaw_error`, `pitch_error` and `distance` from its middle |
 
 ### Events
 

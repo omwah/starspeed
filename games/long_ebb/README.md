@@ -174,7 +174,8 @@ another file is named:
 `player_top_speed` in `rules/fight.json` does not set the tug's speed: the cockpit puts the power's speed in its place
 as soon as it opens. The 36 of a cell stack is `numbers.power_per_cell` of `rules/ship.json`. Cell stacks past two raise
 the top speed and add no thrust, so the faster tug takes as much longer to reach it, and to stop. Enemy ships'
-speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`.
+speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`. The enemy ships fly by thrust, as
+the tug does: turning leaves a ship's velocity where it was, and it takes its engines (`accel`) to change it.
 
 ## Masses
 
@@ -192,7 +193,7 @@ Mauls and gnats are not pushed by blasts.
 ## Tuning the gnat
 
 The gnat is faster than every ship it can be sent at and hard to shake off. Its numbers are on its line of
-`rules/fight_shape.json`; a speed of 900 is about 82 metres a second (a skiff's top speed is 575, a hammer's 280 and a
+`rules/fight_shape.json`; a speed of 900 is about 82 metres a second (a skiff's top speed is 575, a hammer's 120 and a
 spark's 225), and there are 17.5 frames a second.
 
 | Key | Now | What it does |

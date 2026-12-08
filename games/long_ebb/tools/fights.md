@@ -18,14 +18,15 @@ differ from what it would write. After a model changes, run `tools/models_ledger
 The fleets:
 
 - The Vellid's kites hold station and never fire; the Vellid forbid combat, so the fight cannot be opened by the player.
-- The Orrow's hammer charges the tug and fires heavy bolts (two parts a hit), stops charging at a gap of 1800 and passes the
-  tug at an offset (a near miss the first time) and comes about; its sparks hold formation on it and chase the craft the tug
-  launches.
+- The Orrow's hammer charges the tug and fires heavy bolts (two parts a hit); at a gap of 1400 it takes a line that passes
+  the tug at an offset (a near miss the first time) and holds it, whatever the tug does; once the tug is behind it and
+  1500 off it comes about for another charge. Its sparks hold formation on it and chase the craft the tug launches.
 - The Sesh's skiffs circle the tug at a set gap, dart in one at a time, break away to one side at a gap of 1400 (after firing), run when
   the first of them is destroyed, and upset the tug's controls with a hit.
-- The ships fly like ships: a speed they ask for (`want_speed`) and reach in about 2.3 seconds (`accel`), slow turn rates,
-  a lean into turns (`bank_gain`, `bank_limit`), and every ship turns away from what it has bumped. How and why is in
-  [how the fights feel](combat_feel.md).
+- The ships fly by thrust, as the tug does: a ship's velocity is its own, turning leaves it where it was, and its
+  engines move it by at most its `accel` a frame toward its nose times the speed it asks for (`thrust_flight`). Slow turn
+  rates, a lean into turns (`bank_gain`, `bank_limit`), and every ship turns away from what it has bumped. A ship steers
+  aside from another ship, or the tug, that it would run into. How and why is in [how the fights feel](combat_feel.md).
 
 A bolt's damage is in points, and the tug's ship rules take a part for each 40 of them.
 
@@ -65,38 +66,33 @@ How long a fight lasts (flown by `tests/long_ebb_pacing_test.cpp`, which steers 
 with the keys: it stands still, turns to the ship nearest its sights, leads it and fires; the seed sets its reaction
 time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the table written there):
 
-| Fleet | Length (seconds) | Parts lost of the tug's 22 | Notes |
+| Fleet | Length (seconds) | Parts lost of the tug's 22 (mean) | Notes |
 |---|---|---|---|
-| two sparks (the Orrow's small size) | 17 to 25 | 1 to 5 | they start 7000 units off, come in at 225 (20 m/s), turn at 0x2000 and ease off to 1500 short and fire every 40 frames; 6 to 8 bolts in a fight; the first hit comes at 8.6 to 12 seconds |
-| hammer and two sparks | 36 to 45 | 4 to 10 (6.6 on the mean) | the hammer starts 9000 off (its sparks behind it, 9400), flies at the tug at its own top speed (280, 25 m/s) firing heavy bolts from 4000 off, stops charging at a gap of 1800 when the tug is within 0x2000 of its nose and goes by (the first pass a near miss, a radius off), holding off for 135 frames at most (it comes about once the tug is behind it and further off than the diameter of its turning circle, worked out from its speed and turn rate, 2700 units, and the hold-off gap; a charge whose gap has not fallen by 100 units in a half turn and a half again, 180 frames, ends in a hold-off as it is, so that it neither circles a still tug nor chases a thrown one without a pause), then comes about (turn rate 0x1000: a half turn in some seven seconds); 10 to 16 bolts in a fight; the first hit at 6.4 to 10 seconds; no contact with a tug that holds still; the hard one |
-| two skiffs (the gauntlet) | 19 to 21 | 0 to 4 | the first two start 8500 ahead (5000 to either side) and dart in one at a time (turn rate 0x3000, at half speed until the tug is within 0x1000 of the nose), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 6 bolts in a fight; the first hit at 5.8 to 7.1 seconds |
-| three skiffs | 20 to 21.5 | 0 to 2 | the third comes in from 9800 off to the left and behind (9300, -3000); the nuisance: their hits upset the controls |
+| two sparks (the Orrow's small size) | 17 to 25 (19) | 2.5 | they start 7000 units off, come in at 225 (20 m/s), turn at 0x2000, slow to a stand-off 1500 short and fire every 40 frames; 6 bolts in a fight |
+| hammer and two sparks | 36 to 81 (46) | 8.0 | the hammer starts 9000 off (its sparks behind it, 9400) and comes at 120 (11 m/s) firing heavy bolts from 4000 off; the pilot, which stands still and shoots, destroys it first, at about 20 seconds, before it has reached the tug in 21 fights of 24; then the sparks fight on by themselves; 17 bolts in a fight; the tug ended once in 24 |
+| two skiffs (the gauntlet) | 20 to 22 (21) | 1.8 | the first two start 8500 ahead (5000 to either side) and dart in one at a time (turn rate 0x3000; half speed until the tug is within 0x1000 of the nose, then three quarters of the top speed), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 5 bolts in a fight |
+| three skiffs | 28 to 30 (29) | 2.7 | the third comes in from 9800 off to the left and behind (9300, -3000); the nuisance: their hits upset the controls; 9 bolts in a fight |
 | kites | none | none | they never fire, and a fight cannot be opened against them |
 
-(Five seeds of each, as the table's runs flew them: the numbers are not a promise of any one fight. The lengths, parts
-lost and first hits are those of the ships' masses now; the other figures of the notes and of the next paragraph were
-taken when the ships were heavier.)
+(24 seeds of each, with the starting tug: the numbers are not a promise of any one fight, and the difficulty is not tuned
+yet: the speeds and engines are new, and the damage, hulls and weapons are as they were.)
 
-A ram costs a good deal now (`damage_ref_speed` 330: a hammer at its top speed on a still tug costs 58 points, on a tug
-flying at it at its top speed of 90, 101: one and a half to two and a half parts) and a struck ship that cannot thrust (a kite, or the tug once its power cells
-are gone) drifts on for ever at the speed it was thrown, as it should: there is no timeout and no automatic brake. The
-pacing pilot, which keeps the hammer's passes clear of the tug, has almost no contact (0 to 0.2 bumps a fight), so the
-lengths, parts lost and first hits of the table above did not move at all (the hammer fleet 36.2 to 56 seconds, 8.2 parts
-on the mean, the first hit 5.8 to 10.3 seconds; the skiffs 19.9 to 23.7 seconds). A tug that holds still or turns on the
-spot meets more rams than the pacing pilot does, and loses more parts to them: in 120 seconds a still tug lost 8.4 parts
-to the hammer fleet before and 10.2 now (4 to 13 before, 3 to 15 now), 8.0 and 7.1 to the small skiff fleet, 8.6 and 9.5 to
-the full one (a skiff that circles a still tug bumps it often: some 260 bumps in 120 seconds, most of them below the 220 under
-which a bump costs nothing); a tug turning in place lost 3.4 and 3.6 (hammers), 4.9 and 4.5, 7.2 and 7.2.
+The hammer's passes are seen against a tug that lasts longer than the pacing pilot's fights do. With a tug that sits still
+and is kept whole it makes some twelve passes in ten minutes (about 30 seconds from taking its line to coming about, and
+three or four bolts in each charge) and never touches it. A tug that flies across its path at full speed the whole time
+runs into the hammer's line about twice in three minutes; one that steps aside only while the hammer comes at it, about
+once in eight minutes.
+
+A ram is cheaper than it was. `damage_floor_speed` is 220 (below it a ram costs nothing) and the hammer's top speed is
+now 120, so a hammer at its own speed costs nothing, on a still tug or on one flying at it (210): to be looked at with the
+difficulty. A struck ship that cannot thrust (a kite, or the tug once its power cells are gone) drifts on for ever at the
+speed it was thrown, as it should: there is no timeout and no automatic brake.
 
 A bolt or a missile leaves with the velocity of the ship that fired it plus its own (`shots_inherit_velocity` is 1 in
-`rules/fight_world.json`), so a bolt from a ship under way flies faster over the field than 1000 a second: a hammer's
-(speed 280) at 1280 along its nose, a skiff's (575) at 1575. That brought the skiffs' first hit down to 5.2 seconds, under
-the 5.5 second bound, so the first two skiffs start 8500 ahead (they started 8000) and the third 9300 behind and to the left
-(it started 8500); nothing else was changed. The ships fire only when the tug is in their sights and their drift is
-cancelled by their engines, and a ship that has been bumped draws off and does not fire: the deviation of an enemy bolt from
-the ship's nose, measured over five seeds of every fleet, is 0.2 degrees at most (about 10 units at 3000 off, against hit
-boxes of hundreds), so the enemy script does not lead by its own sideways drift. The sights and aim of the enemies stay
-geometric.
+`rules/fight_world.json`), and a ship drifts. So a ship does not point at the tug to fire: it points where its bolt, with
+the ship's own velocity added, goes to the tug (`bolt_place` in the script). It leads none of the tug's own way
+(`TARGET_LEAD` 0, as before: the ships pointed at where the tug was), so a tug that keeps moving gets out from under the
+bolts; with the whole of it led, a tug that flies across the hammer's path would take some four times the damage.
 
 The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in
 `scripts/fights.lua` (the fleets' starts and hold-off gaps too), and `gun_life_ticks` (how far the tug's gun carries) and `heavy_hit` (the least damage that hurts a

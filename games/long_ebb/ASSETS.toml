@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a541411217a82500635863fc230a313943a47ee0937f704f0a2412865f06f4b9"
+sha256 = "b83bb6a744a313001aa61c5456c48e7403fb63f32749eb14c57999b29c6e478e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1682,7 +1682,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/fights.lua"
 generator = "hand-written"
-sha256 = "b347459414cdce66eec3f1fcd66fe7d4c71a5e4e62fcaebc2f7302d7568c6333"
+sha256 = "a368b062ebf09fb56d34901cbb54f8adb849d83195c63bd19dee461b182eedc3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1748,7 +1748,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_feel_test.cpp"
 generator = "hand-written"
-sha256 = "b5ad172f98bf111664f566270dad381f4338e6afcb0a4e3bdcec47be3599992f"
+sha256 = "6683c446949b51243ac9ddd67d09c719cff914fbb4eb301d5e349551c142e097"
 licence = "MIT"
 
 [[file]]
@@ -1838,7 +1838,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "f4ebedaacc35267757cde0670815f6f1e2db0a2bf7b91eacd08a41dbdd69f119"
+sha256 = "54acaa90a13e2c80c69319ffd9a6eeaf8904d42aab5e40f5073e698609bef6a4"
 licence = "MIT"
 
 [[file]]
@@ -1856,7 +1856,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "6abcc1ae996cc65c0f4798b299c5ee9898e182f121523ca9425dece9447466f6"
+sha256 = "9fc804ee81b9a9a7d4d4ea52917d8575b6d9107c7b8f8a565bcc55703721d4cc"
 licence = "MIT"
 
 [[file]]
@@ -2138,7 +2138,7 @@ licence = "MIT"
 [[file]]
 path = "tools/combat_feel.md"
 generator = "hand-written"
-sha256 = "f56e382e30340a795234a3e0d6c80df793785163c007afa4bbe75ea7b1a7c32f"
+sha256 = "e74c2dbe0d71075b02086db9a294c0dbfe10b0547890521b30377d7106b3c0af"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2204,7 +2204,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "bc8632fa379360a80d272b82c304de614fde1b5d656cdf1feaabd916400f99e5"
+sha256 = "5444d88ea9381d17186dc7276fc49246e79e0eba980bb9d06ad2b1109165cd8c"
 licence = "CC0-1.0"
 
 [[file]]

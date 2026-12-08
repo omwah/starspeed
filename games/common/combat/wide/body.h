@@ -82,6 +82,10 @@ struct body {
     std::uint8_t category = 0;
     std::uint8_t owner = 0;    ///< which side (1 the player's); bit 7: being destroyed
     std::uint8_t flag_36 = 0, mode = 0, light = 0, flash = 0, weapons = 0, kind = 0;
+    /// For a ship (category 5): 1 when its velocity is its own and its engines change it by at
+    /// most `accel` speed units a frame toward `want_speed` along its nose, so that a turn leaves
+    /// the velocity where it was. 0: speed-set flight (`speed` chases `want_speed` along the nose).
+    std::uint8_t thrust_flight = 0;
     std::int8_t launch_type = -1; ///< for a craft the player launched: which kind
     std::int32_t grace = 0;       ///< frames in which a craft just launched passes through its ship
     /// 1 once the player has been told that the craft strayed out of range (until it comes back).

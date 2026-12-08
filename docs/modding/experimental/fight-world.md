@@ -409,8 +409,8 @@ fight today, so that part is not used outside the unit tests.)
 
 ## Thrust and the flight assist
 
-With `thrust_accel` above 0 the player's ship (only that one: the other ships keep their speed-set flight, and so does
-every ship of a fight with no thrust) has a velocity of its own that only its engines and impacts change. Turning the
+With `thrust_accel` above 0 the player's ship (this number is for that one alone: another ship flies by thrust only when
+its script says so, see "Ships that fly by thrust") has a velocity of its own that only its engines and impacts change. Turning the
 ship turns its nose and leaves its velocity where it was. Each frame the world holds the velocity whole while the ship
 moves and bumps, and at the end of the frame the engines act on it, and it is put back as a speed along the nose
 (forward, to the whole speed) and a drift (the rest).
@@ -436,6 +436,20 @@ it. With `thrust_accel` 0 (the default) nothing is added to a fight or its hash,
 flown as they were; with thrust, a fight with the assist off adds one word to its hash. The words of the key's banner
 are `assist_on` and `assist_off` in `fight_words.json` (English if absent), and the key is listed on the Keys page only
 in a game whose fight numbers have thrust.
+
+## Ships that fly by thrust
+
+A species' script can give a ship of its fleet the same kind of flight: with the object's `thrust_flight` set to 1, and
+`accel` and `top_speed` above 0, a ship (category 5, not the player's) has a velocity of its own. Turning it turns its
+nose and leaves its velocity where it was. Each frame the world holds the velocity whole while the ship moves and bumps,
+and at the end of the frame its engines move it toward the nose times `want_speed` (held to the top speed either way; a
+`want_speed` below 0 backs off) by at most `accel` speed units, whatever the direction, as the player's engines do with
+the flight assist on. `thrust_cancel` and the drift decays do not act on such a ship, and `speed` is not stepped toward
+`want_speed`: it reads, as the player's, the part of the velocity along the nose, forward, and `vx`, `vy`, `vz` the rest.
+`fight.velocity(i)` gives the whole. The field is 0 unless a script sets it, and a fight in which none does is flown,
+and hashed, as before. A script has to steer such a ship for its drift: point off it to fire (a bolt takes the ship's
+velocity where `shots_inherit_velocity` is 1), slow early enough, and keep it clear of what it would run into;
+`fight.velocity` and `fight.aim_point` are for that.
 
 ## Maneuvering thrusters
 
@@ -668,13 +682,14 @@ A species written in Lua that flies the wide world has the same fields and funct
 angles in 16 bits, and `speed` as it was. A wide fight gives more: the exact place and the drift (`x_fine`, `vx`, ...),
 `want_speed` (-1048576 to 1048576) and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a
 bank (`bank_gain`, `bank_limit`, and `bank`, the roll it has banked now), `hold_mass` (0 to 65535: the mass the
-attitude hold's torque is worked out against in place of the ship's own; 0, its own), and the functions `impact(i)`,
-`distance(i, j)`, `closing(i, j)` and `turret(i)` (one frame of the turret at `i`, true if it worked on a target; an
+attitude hold's torque is worked out against in place of the ship's own; 0, its own), `thrust_flight` (see "Ships that
+fly by thrust"), and the functions `impact(i)`, `distance(i, j)`, `closing(i, j)`, `velocity(i)`,
+`aim_point(i, x, y, z)` and `turret(i)` (one frame of the turret at `i`, true if it worked on a target; an
 error unless the pack gives `turret_damage`; see "Turrets"). The table holds at most 64 objects, and `allocate()` gives -1 when it is full.
 
 The full list of an object's fields in a wide fight is the flat world's (`model`, `x`, `y`, `z`, `previous_x`, ...,
 `part_offset`) and `x_fine`, `y_fine`, `z_fine`, `vx`, `vy`, `vz`, `want_speed`, `accel`, `mass`, `hold_mass`,
-`bank_gain`, `bank_limit` and `bank`.
+`thrust_flight`, `bank_gain`, `bank_limit` and `bank`.
 
 Things to know when a script writes:
 

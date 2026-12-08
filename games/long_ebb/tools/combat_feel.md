@@ -96,10 +96,11 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   1.6 to 3.9 seconds; a ship that is rammed hard takes up to 5.7 seconds (a spark; `EBB_HOLD_REPORT` prints the table).
   A shot off its middle turns a light ship too, a spark or a skiff by about half a degree a second, which its hold stops
   at once. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
-  hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. The hammer's fight is sensitive
-  to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
-  than this one breaks `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
-  it away at `thrust_cancel` 800, about 40 metres a second each second. A ship that cannot thrust at all (its top speed
+  hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. Before the ships flew by thrust the
+  hammer's fight was sensitive to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
+  than this one breaks `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts. The tug and the enemy
+  ships take a blow's speed away with their own engines (see below); `thrust_cancel` 800 is for a ship that does not fly
+  by thrust. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
   cannot cancel its drift, and nothing else takes it away: after a ram it drifts on for ever at the speed it was thrown
   (`unpowered_drift_decay`, which brought such a ship to a stop in a few seconds, is not set for this game, though the
@@ -117,8 +118,8 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   though no rule of the game takes one off yet.
   The tug flies by thrust (`thrust_accel` 64 fine units a frame; `thrust_power_ref` 72, the power of its three working
   cells; `player_speed_percent` 125, which makes the top speed a quarter more than the power, 90 with three cells: the
-  thrust is `64 * min(power, 72) / 72`, so it goes with the cells, and `thrust_cancel` no longer acts on the tug,
-  only on the other ships). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.
+  thrust is `64 * min(power, 72) / 72`, so it goes with the cells, and `thrust_cancel` does not act on the tug, nor on
+  an enemy ship that flies by thrust). Its velocity is its own: a ram or a turn leaves it where it was and the engines then act on it.
   With the flight assist on (the start of every fight; Alt-B) the throttle is a speed along the nose and the engines push
   the velocity toward it by at most the thrust, in any direction, so a speed change, a stop and the burning off of a ram's
   drift take `distance / thrust` frames. With the assist off the throttle is a share of the thrust along the nose, nothing
@@ -224,40 +225,57 @@ percent of the layout's width (13 pixels of 960; 1.6 percent against a tug flyin
 which sets the meeting up by hand. In a fight the hammer does not charge into the tug: see below. A tug that holds still, or
 one that drifts after a ram, is a target the hammer's passes can now hit, and a ram that comes costs more: see `fights.md`.
 
+(Since then the hammer's top speed is 120, under `damage_floor_speed`: a ram at its own speed costs nothing until the
+difficulty is tuned again, and that test is disabled. The numbers of this section are those of a hammer at 280.)
+
 ## How the enemies fly
 
 The owner's wish was that the enemies fly like ships and not like darts, and that the tug's true inertia is kept. The
 numbers are in `scripts/fights.lua`; the feel of them is not verified by anyone playing yet.
 
-- A ship asks for a speed with `want_speed` and its engines take it there at `accel`, a fortieth of its top speed a frame:
-  some 2.3 seconds from rest to the top speed (hammer 280, spark 225, skiff 575). The speeds that were rushed from far off
-  are gone (`rush` is removed).
-- A ship asks for a turn each frame of one or two times what is left to turn (`urge` 1 to 2: it was 4), and the world takes
-  a fifteenth of the ship's `turn_rate` at most in a frame (the frame has fifteen shares: `turn_rate` is a turn a frame
-  over `frame_ticks`, and a frame is a seventeenth of a second and a half). The turn rates are the hammer's 0x1000 (some 26
-  degrees a second: half a turn in seven seconds), the spark's 0x2000 (52 degrees a second) and the skiff's 0x3000 (79
-  degrees a second). They were 0x0400 (6.5 degrees a second: half a turn took the hammer nearly half a minute, so that
-  it charged once and spent the rest of the fight on its turning circle), 0x0C00 and 0x1800.
+- A ship flies by thrust (`thrust_flight`, a field the script sets): its velocity is its own, as the tug's is, and each
+  frame its engines move it by at most `accel` toward its nose times `want_speed` (held to the top speed), in whatever
+  direction that is. Turning does not turn the velocity, so a ship drifts and overshoots, and changing its way costs it
+  time. (Before, the velocity followed the nose, and what drift a bump gave was taken off at `thrust_cancel`, 25 units of
+  speed a frame; `thrust_cancel` no longer acts on these ships.) The numbers, with the tug's for comparison:
+
+  | Ship | Top speed | `accel` (a frame) | Rest to top speed | Turn rate |
+  |---|---|---|---|---|
+  | hammer | 120 | 1 | 120 frames, 8 s | 0x0800, 11 degrees a second |
+  | spark | 225 | 4 | 56 frames, 3.8 s | 0x2000, 45 degrees a second |
+  | skiff | 575 | 14 | 41 frames, 2.7 s | 0x3000, 67 degrees a second |
+  | the tug | 90 | 2 | about 48 frames, 3.2 s | 45 degrees a second |
+
+  (The hammer was 280, 7 and 0x1000; a spark's `accel` was 5.)
+- A ship asks for a turn each frame of one or two times what is left to turn (`urge` 1 to 2), and the world takes a
+  fifteenth of the ship's `turn_rate` at most in a frame, at 15 frames a second.
 - Every ship leans into a turn: `bank_gain` 6 and `bank_limit` 0x2AAA (60 degrees). The gain acts on the turn made in a
-  frame, which is small, so the lean is gentle: at most about 26 degrees for a skiff, 18 for the hammer (the faster turn rates lean them more).
+  frame, which is small, so the lean is gentle: at most about 26 degrees for a skiff, 4 or 5 for the hammer (the faster turn rates lean them more).
   A larger `bank_gain` leans them more.
 - A ship that has a mark behind it (more than 70 degrees round) levels its pitch while it comes round, and does not climb or
   dive after it: turning in its own axes with a yaw and a pitch asked at once sent a skiff up or down in a spiral.
-- The hammer charges at its top speed, fires its heavy bolts from a gap of 4000 (every 30 frames), and at a gap of 1800
-  stops charging, when the tug is within 0x2000 of its nose: it turns to a line that passes the tug at an offset and holds it,
-  for 120 frames (seven seconds) at most, so that a tug that drifts beside it does not keep it holding a heading that points away. The offset is a radius of the hammer for
-  the first pass of a fight (the scripted close pass: the whole tug goes by with the hammer's flank 1100 units to spare, a
-  near miss that fills the window), and a radius and a half for the rest. When the tug is well behind it comes about for
-  another charge. A pilot that stands still is not touched; a tug flown into its way still is, and rams are rare.
-- A skiff darts at the tug, fires from a gap of 2400 (every 6 frames, it was 10 and from 2800), and breaks away at a gap of 1400 once it has fired (below 900 whatever it has done; it flies at half speed until the tug is
-  within 0x1000 of its nose, so that it comes round before it flies past), turning round to one side (a little
-  over a quarter of a turn) so that it goes by the tug well clear and leaning into the turn, and then circles again.
-- A spark eases in to its stand-off of 1500 by `want_speed` (it slows over the last 2000 units) and turns away from the tug
-  if it comes within 900; its light bolt comes every 40 frames (it was 90), so that the sparks add a part or two in a fight.
+- The hammer charges with its nose where its bolt meets the tug, and fires its heavy bolts from a gap of 4000 (every 30
+  frames). With the tug further than 0x1800 off its nose it asks for a quarter of its speed, so that it brakes the way that
+  takes it off and turns short. At a gap of 1400, with the tug within 0x2000 of its nose, it takes a line that passes the
+  tug at an offset (a radius of the hammer for the first pass of a fight, a radius and a half for the rest) and holds it,
+  whatever the tug does: a tug that gets out of the line has dodged it. The pass is over when the tug is behind the line and
+  1500 off (750 frames at the most, for a tug that follows it); it then comes about, braking some 900 units further as it
+  turns, and charges again. A gap under 500 that it is not lined up for starts a pull-away too, as the end of a ram does.
+  (Before, it held off for 135 frames at the most, which ran out before it was far enough, so that it looped close round
+  the tug.)
+- A spark with no hammer slows so that it can stop at its stand-off of 1500 (`slowing`), and turns away from the tug if it
+  comes within 900. In formation it wants the hammer's velocity, and a speed toward the hammer while it is further than
+  1400 off it. Its light bolt comes every 40 frames.
+- A skiff circles with its nose along the circle, leaning in while it is wide of the gap of 2600. It darts at the tug at
+  three quarters of its top speed (at the top speed it could not get out of the tug's way again), fires from a gap of 2400
+  (every 6 frames), and breaks away at a gap of 1400 once it has fired (below 900 whatever it has done), turning round to
+  one side, and then circles again.
+- A spark or a skiff that would run into a ship of a fleet or the tug, at the velocities both have, within the next 12 to 40
+  frames, steers away from where the other will be (`steer_clear`). The hammer does not give way.
 - Every ship reads `fight.impact(i)`: after a bump (a scrape too) it turns away from what it struck (backing off while it still faces it, then at its top speed) for
   45 frames and then goes back to what it was doing (`every_kind_of_ship_turns_away_from_the_tug_after_a_ram`).
 
-The pacing test checks what these do to a fight (`long_ebb_pacing`): fights of 19 to 45 seconds, the hammer costing 6 to 10
+The pacing test checked what these did to a fight before the ships flew by thrust (`long_ebb_pacing`): fights of 19 to 45 seconds, the hammer costing 6 to 10
 parts (7.6 on the mean) and the sparks and skiffs no more than it, the first hit not before 5.5 seconds (5.7 measured), no contacts with a
 tug that stands still, no ship turning its heading in a frame by more than one and a half times its `turn_rate` over the frame ticks (the most
  measured is 1.31, in a bank), every fleet firing on a tug that sits still for a minute and the hammer holding off a few times in

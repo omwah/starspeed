@@ -222,6 +222,12 @@ vec wide_world::velocity_of(const body& o) const {
             narrow(mul30(sp, o.facing[7]) + o.drift.z)};
 }
 
+std::array<std::int32_t, 3> wide_world::velocity_in_speed_units(int index) const {
+    const vec v = velocity_of(bodies[static_cast<std::size_t>(index)]);
+    const std::int32_t unit = std::max(1, to_fine_speed(1));
+    return {v.x / unit, v.y / unit, v.z / unit};
+}
+
 /// Whether a body's drift is left alone at the end of a frame (no thrust cancelling, no decay):
 /// a shot in flight when `shots_inherit_velocity` is on (it carries its shooter's velocity for its
 /// life; a guided craft, which has an engine of its own, is not one of those: it starts with the
@@ -640,6 +646,13 @@ wide_aim wide_world::aim_at(int from, int to) const {
 wide_aim wide_world::aim_from_eye(int from, int to) const {
     const auto& f = bodies[static_cast<std::size_t>(from)];
     return aim_between(eye_at(from), f.facing, f.radius, bodies[static_cast<std::size_t>(to)]);
+}
+
+wide_aim wide_world::aim_at_place(int from, const vec& place) const {
+    const auto& f = bodies[static_cast<std::size_t>(from)];
+    body mark;
+    mark.at = place;
+    return aim_between(f.at, f.facing, f.radius, mark);
 }
 
 std::array<std::int32_t, 3> wide_world::offset(int from, int to) const {
@@ -1262,14 +1275,50 @@ void wide_world::thrust_player() {
                                 : numbers_.drift_decay);
         v = widen(held);
     }
-    // The speed along the nose, forward and to the nearest whole speed; the rest is the drift
-    // (motion backward, or sideways, is all drift).
+    split_velocity(o, v);
+}
+
+/// The speed along the nose, forward and to the nearest whole speed; the rest is the drift (motion
+/// backward, or sideways, is all drift).
+void wide_world::split_velocity(body& o, const vec64& v) {
+    const i64 fps = to_fine_speed(1);
+    const vec64 nose{o.facing[1], o.facing[4], o.facing[7]};
     const i64 along = mul30(v.x, nose.x) + mul30(v.y, nose.y) + mul30(v.z, nose.z);
     const i64 speed = along > 0 ? (along + fps / 2) / fps : 0;
     const i64 sp = speed * fps;
     o.speed = narrow(speed);
     o.drift = {narrow(v.x - mul30(sp, nose.x)), narrow(v.y - mul30(sp, nose.y)),
                narrow(v.z - mul30(sp, nose.z))};
+}
+
+bool wide_world::ship_by_thrust(int index) const {
+    if (index < 2 || index >= count)
+        return false;
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    return o.thrust_flight != 0 && o.category == 5 && (o.owner & 0x80) == 0 && o.accel > 0 &&
+           o.top_speed > 0;
+}
+
+/// A fleet's ship that flies by thrust: its velocity moves toward its nose times the speed asked
+/// for (held to the top speed; backward when the speed asked for is below 0) by at most `accel`
+/// speed units, whatever the direction, as the player's does with the flight assist on.
+void wide_world::thrust_ship_toward(body& ship) {
+    const i64 fps = to_fine_speed(1);
+    const i64 top = ship.top_speed;
+    const i64 want = std::clamp<i64>(ship.want_speed, -top, top) * fps;
+    const vec64 goal{mul30(want, ship.facing[1]), mul30(want, ship.facing[4]),
+                     mul30(want, ship.facing[7])};
+    vec64 v = widen(ship.drift);
+    const vec64 gap{goal.x - v.x, goal.y - v.y, goal.z - v.z};
+    const i64 reach = static_cast<i64>(ship.accel) * fps;
+    const i64 len = length(gap);
+    if (len <= reach) {
+        v = goal;
+        ship.drift_frac = {}; // (the velocity is the goal's, whole)
+    } else {
+        v = {v.x + gap.x * reach / len, v.y + gap.y * reach / len, v.z + gap.z * reach / len};
+    }
+    split_velocity(ship, v);
 }
 
 /// The body as the contact library sees it: its velocity (the nose's and the drift), its spin, its
@@ -1694,6 +1743,13 @@ void wide_world::move_all() {
         o.drift = velocity_of(o);
         o.speed = 0;
     }
+    // (The same for each ship of a fleet that flies by thrust.)
+    for (int i = 2; i < count; ++i)
+        if (ship_by_thrust(i)) {
+            auto& o = bodies[static_cast<std::size_t>(i)];
+            o.drift = velocity_of(o);
+            o.speed = 0;
+        }
     if (scenery_ > 0 || !sky_.empty())
         turn_scenery();
     if (numbers_.gravity_constant > 0)
@@ -1933,6 +1989,8 @@ void wide_world::move_all() {
             // (The engines' work, or the decay when they do none: the pack's thrust cancelling
             // belongs to the speed-set flight.)
             thrust_player();
+        } else if (ship_by_thrust(i)) {
+            thrust_ship_toward(o);
         } else if (keeps_drift(o)) {
             // (a shot or blast that carries its launcher's or victim's velocity)
         } else if (thrusting)
@@ -3535,8 +3593,9 @@ void wide_world::think_all() {
                 remove(i);
         }
         auto& after = bodies[static_cast<std::size_t>(i)];
-        if (after.state() != 0 && after.accel > 0) {
-            // The speed chases what it is asked for.
+        if (after.state() != 0 && after.accel > 0 && !ship_by_thrust(i)) {
+            // The speed chases what it is asked for. (A ship that flies by thrust has its velocity
+            // moved by its engines in `move_all` instead.)
             if (after.speed < after.want_speed)
                 after.speed = std::min(after.want_speed, after.speed + after.accel);
             else if (after.speed > after.want_speed)
@@ -3687,6 +3746,8 @@ std::uint64_t wide_world::hash() const {
         add(h, o.last_bump.strength), add(h, o.last_bump.other), add(h, o.last_bump.frames);
         add(h, o.category), add(h, o.owner), add(h, o.flag_36), add(h, o.mode), add(h, o.light);
         add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
+        if (o.thrust_flight != 0) // (only a ship by thrust, so other fights hash the same)
+            add(h, 0x54485253), add(h, o.thrust_flight);
         if (o.recall != 0) // (only a craft being recalled, so other fights hash as they did)
             add(h, o.recall), add(h, o.recall_stage);
         // (Only a craft that was flown and has been left: while it has the view the flag says

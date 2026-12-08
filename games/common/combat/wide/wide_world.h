@@ -205,6 +205,8 @@ public:
     void explode(int victim);
     /// A body's velocity in fine units a frame (its nose times its speed, plus its drift).
     vec velocity_of(const body& o) const;
+    /// The same of the body at `index` in speed units, as `x`, `y`, `z` of the world.
+    std::array<std::int32_t, 3> velocity_in_speed_units(int index) const;
     /// Whether a body's drift is exempt from the end-of-frame decays (an inheriting shot, a blast
     /// that keeps its victim's velocity).
     bool keeps_drift(const body& o) const;
@@ -265,6 +267,9 @@ public:
     wide_aim aim_at(int from, int to) const;
     /// As `aim_at`, but from where the eye of `from` is (see `eye_offset`).
     wide_aim aim_from_eye(int from, int to) const;
+    /// How the body at `from` sees a place (fine units): `gap` is the distance to the place less
+    /// the body's own size.
+    wide_aim aim_at_place(int from, const vec& place) const;
     /// Where the eye of `index` is (fine units): the ship's place moved by `eye_offset` along its
     /// own axes for the player's ship, the body's place for anything else.
     vec eye_at(int index) const;
@@ -632,6 +637,13 @@ private:
     std::int32_t to_fine_speed(std::int32_t speed) const;
     bool thrust_flown() const;
     void thrust_player();
+    /// Whether the body at `index` is a ship that flies by thrust (`body::thrust_flight`) and has
+    /// engines to do it with (`accel` and `top_speed` above 0).
+    bool ship_by_thrust(int index) const;
+    /// The engines' work on such a ship's velocity, held whole in its drift, at the end of a frame.
+    void thrust_ship_toward(body& ship);
+    /// A velocity held whole put back as a speed along the nose and a drift.
+    void split_velocity(body& o, const vec64& v);
     /// A power the pack names for the player's ship as the top speed it makes.
     std::int64_t as_top_speed(std::int32_t power) const;
     /// The player's top speed as its power alone makes it (`player_drive_percent` taken out).

@@ -405,6 +405,19 @@ const fight_function wide_only_functions[] = {
          lua_pushinteger(s, w.closing(a, b));
          return 1;
      }},
+    {"velocity", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         const auto& w = wide_of(s, weak);
+         push_wide_velocity(s, w, index_at(s, w, 1));
+         return 1;
+     }},
+    {"aim_point", nullptr,
+     [](lua_State* s, const std::weak_ptr<binding>& weak, int) -> int {
+         const auto& w = wide_of(s, weak);
+         const int i = index_at(s, w, 1);
+         push_wide_aim_point(s, w, i, 2);
+         return 1;
+     }},
 };
 const fight_function fight_functions[] = {
     {"object",

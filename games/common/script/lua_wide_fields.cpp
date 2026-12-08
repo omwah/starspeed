@@ -102,6 +102,7 @@ const wide_field wide_fields[] = {
     {"accel", &body::accel, 0, fastest},
     {"mass", &body::mass, 0, 0xFFFF},
     {"hold_mass", &body::hold_mass, 0, 0xFFFF},
+    {"thrust_flight", &body::thrust_flight, 0, 1},
     {"bank_gain", &body::bank_gain, -0x8000, 0x7FFF},
     {"bank_limit", &body::bank_limit, -0x8000, 0x7FFF},
     {"bank", &body::bank, -0x8000, 0x7FFF},
@@ -222,6 +223,33 @@ bool wide_paths_cross(const wide::wide_world& w, int a, int b) {
             return false;
     }
     return true;
+}
+
+void push_wide_velocity(lua_State* l, const wide::wide_world& w, int index) {
+    const auto v = w.velocity_in_speed_units(index);
+    lua_createtable(l, 0, 3);
+    const std::pair<const char*, std::int32_t> values[] = {{"x", v[0]}, {"y", v[1]}, {"z", v[2]}};
+    for (const auto& [name, value] : values) {
+        lua_pushinteger(l, value);
+        lua_setfield(l, -2, name);
+    }
+}
+
+void push_wide_aim_point(lua_State* l, const wide::wide_world& w, int index, int x_at) {
+    std::int32_t at[3] = {};
+    for (int axis = 0; axis < 3; ++axis)
+        at[axis] = static_cast<std::int32_t>(
+            number_between(l, x_at + axis, -edge, edge - 1, "a place") * 256);
+    const auto a = w.aim_at_place(index, {at[0], at[1], at[2]});
+    lua_createtable(l, 0, 3);
+    const std::pair<const char*, std::int32_t> values[] = {
+        {"yaw_error", a.yaw_error},
+        {"pitch_error", a.pitch_error},
+        {"distance", static_cast<std::int32_t>(a.distance >> 8)}};
+    for (const auto& [name, value] : values) {
+        lua_pushinteger(l, value);
+        lua_setfield(l, -2, name);
+    }
 }
 
 void push_wide_impact(lua_State* l, const wide::wide_world& w, int index) {
