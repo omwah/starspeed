@@ -59,6 +59,9 @@ struct fight_setup {
 /// What a frame brings in from the ship.
 struct frame_input {
     int shield_front = 0, shield_back = 0;
+    /// The percent of all hits from ahead, and from astern, turned aside over and above what the
+    /// shields do (the wide world only; 0: none).
+    int shield_front_extra = 0, shield_back_extra = 0;
     std::uint8_t fifth_group_third = 0;
     bool power = true; ///< the ship moves (the approach warns only a moving ship)
 };
@@ -67,6 +70,7 @@ struct frame_input {
 struct fight_status {
     int phase = 2, level = 2, score = 0, absorbed = 0, last_struck = 0, system_number = 0;
     int shield_front = 0, shield_back = 0, alarm_frames = 0, fade_stretch = 0;
+    int shield_front_extra = 0, shield_back_extra = 0; ///< as `frame_input`'s
     std::array<std::int16_t, 2> fade_level{-1, -1};
     std::uint16_t beat = 0xFFFF;
     bool held = false, over = false, fired_now = false, probe_out = false;

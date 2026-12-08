@@ -1289,6 +1289,7 @@ private:
     /// A game frame's turn by what the mouse has moved since the last.
     void steer();
     int engines_ = -1; ///< what `apply_engines` last gave
+    int drive_percent_ = 100, turn_percent_ = 100; ///< and the percents it gave them at
     /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
     /// it off and on again for the rest of the fight, and it is not saved).
     bool hold_on_ = true;
@@ -1608,6 +1609,7 @@ private:
     int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
+    std::vector<int> bar_overs_;    ///< and what is laid over them
     int window_now_ = -1;    ///< the window the view looks out of (-1: from the layout's eye)
     int window_synced_ = -1; ///< the window the dust has followed
     std::vector<int> indicator_values_; ///< what the panel's lamps read this frame

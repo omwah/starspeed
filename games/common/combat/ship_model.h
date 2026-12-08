@@ -123,6 +123,14 @@ public:
     virtual int radar_reach() const { return 100; }
     virtual int shield_front() const = 0;
     virtual int shield_back() const = 0;
+    /// The top speed with the main drive's acceleration, and the turn rate, as percents of what
+    /// they are with no part above its count (100: nothing is added).
+    virtual int drive_percent() const { return 100; }
+    virtual int turn_percent() const { return 100; }
+    /// The percent of all hits from ahead, and from astern, that parts above their count turn
+    /// aside, over and above what the shields do.
+    virtual int shield_front_extra() const { return 0; }
+    virtual int shield_back_extra() const { return 0; }
     /// How many working parts the drive has: what the fuel of a leg is asked by.
     virtual int drive_working() const = 0;
     /// The fuel a leg takes when the ship's own rules say (empty: the game's travel rules do, from
@@ -243,12 +251,17 @@ public:
     bool is_working(int bay, int socket) const override;
     bool was_hit(int bay, int socket) const override;
     int fitted_count() const override { return ship_.fitted_count(); }
-    int main_gun_delay() const override { return rules_->gun_delay(ship_); }
+    /// The rules' delay, shortened by the parts above their count (`quicker_delay`).
+    int main_gun_delay() const override;
     int main_gun_damage() const override { return rules_->gun_damage(ship_); }
     int power_capacity() const override { return rules_->power_capacity(ship_); }
     int radar_reach() const override { return rules_->radar_reach(ship_); }
     int shield_front() const override { return rules_->shield_front(ship_); }
     int shield_back() const override { return rules_->shield_back(ship_); }
+    int drive_percent() const override;
+    int turn_percent() const override;
+    int shield_front_extra() const override;
+    int shield_back_extra() const override;
     int drive_working() const override { return rules_->drive_working(ship_); }
     std::optional<int> fuel_for(int length) const override {
         return rules_->fuel_for(ship_, length);

@@ -239,6 +239,21 @@ for each working part of the last bay (five at most), its damage 150 and 50 for 
 if there are fewer), the power gauge 5 for each working part, the shields one for each working part of the second bay (even
 sockets the front, odd ones the back, eight at most), and the drive the working parts of the fourth bay (eight at most).
 
+A game with `own_rules = true` may give `above_count`, which says what working parts past a count add on top of what its
+rules make of the ship. Each of its entries is optional and names a `part` (an item id), the count it is `above` and the
+`percent` each working part past that count adds (0 to 100):
+
+| entry | what it adds, with n working parts past the count |
+|---|---|
+| `gun_rate` | the gun fires faster: its wait, a whole number of ticks, is the rules' wait times 100 / (100 + n x percent), to the nearest tick and at least one tick shorter for each of the n |
+| `drive` | top speed and the main drive's thrust, each times (100 + n x percent) / 100; the attitude hold and the maneuvering and roll thrusters go by the power alone |
+| `turn` | the turn rate, times (100 + n x percent) / 100; a steering key asks for as much more, so that the keys turn faster too |
+| `shield_front`, `shield_back` | n x percent of every hundred hits from that side turned aside over and above the shield, out of those the shield lets by |
+
+Only fitted parts that work count, so a hit that knocks a part out takes its share with it at once. The ebb of fuel on a
+journey, the turret's barrels and everything else a part does are not changed by it. Thrust, the turn rate and the hits
+turned aside are of the wide world's fights. A game that gives no `above_count` is as it would be without these parts.
+
 A game with `own_rules = true` may give `practice`, which makes it a practice engine room (the screen
 `practice_engine_room`, which a menu line may open; with `{"reset": 1}` its ship is made new first). The room's ship
 starts as a new game's, with the loose things a new game starts with, and is stocked besides with spares of every part

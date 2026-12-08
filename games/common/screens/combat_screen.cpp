@@ -457,12 +457,23 @@ bool combat_screen::thrust_fight() const {
 void combat_screen::apply_engines() {
     // (The radar's range goes with the fittings too.)
     radar_.set_reach(ship_->radar_reach());
+    // (Parts above their count turn a ship of the wide world faster.)
+    if (const int turn = ship_->turn_percent(); turn != turn_percent_) {
+        turn_percent_ = turn;
+        if (auto* const wide = sim_->wide())
+            wide->world_ref().set_player_turn_percent(turn);
+    }
     const int power = ship_->power_capacity();
-    if (power == engines_)
+    const int drive = ship_->drive_percent();
+    if (power == engines_ && drive == drive_percent_)
         return;
     engines_ = power;
+    drive_percent_ = drive;
+    if (auto* const wide = sim_->wide())
+        wide->world_ref().player_drive_percent = drive;
     // (A game can give its ship a top speed above or below what its power is.)
-    const int engines_top = std::min(power * speed_percent() / 100, 32767);
+    const int engines_top = static_cast<int>(std::min<long long>(
+        static_cast<long long>(power) * speed_percent() * drive / 10000, 32767));
     sim_->set_top_speed(0, engines_top);
     // A ship that flies by thrust keeps the velocity it has (it coasts, and the engines work it
     // toward the new top speed); only the throttle is brought down to what the engines can give.
@@ -960,6 +971,8 @@ void combat_screen::frame() {
         combat::frame_input in;
         in.shield_front = ship_->shield_front();
         in.shield_back = ship_->shield_back();
+        in.shield_front_extra = ship_->shield_front_extra();
+        in.shield_back_extra = ship_->shield_back_extra();
         in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         in.power = sim_->at(0).speed != 0;
         if (thrust_fight()) {
@@ -3128,7 +3141,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
         if (assets_.layout.bar_count > 0) {
             bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
                          clock_now().day, thrust_needle_);
-            compositor_.draw_bars(bar_values_);
+            bar_overs(assets_.layout, *ship_, bar_overs_);
+            compositor_.draw_bars(bar_values_, bar_overs_);
         }
         if (assets_.layout.indicator_count > 0) {
             indicator_values_.assign(static_cast<std::size_t>(assets_.layout.indicator_count), 0);
@@ -3259,12 +3273,17 @@ void combat_screen::draw_scene(screen_context& ctx) {
         if (o.state() != 0 && is_enemy_ship(o) && !(o.owner & 0x80))
             ++enemies;
     }
-    draw_text(ctx, p.text_x, p.view_h + p.lines[0],
-              "SPEED " + std::to_string(me.speed) + "  SHIELD " +
-                  std::to_string(status.shield_front) + "/" + std::to_string(status.shield_back) +
-                  "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name +
-                  " " + std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
-              palette_.highlight);
+    draw_text(
+        ctx, p.text_x, p.view_h + p.lines[0],
+        "SPEED " + std::to_string(me.speed) + "  SHIELD " + std::to_string(status.shield_front) +
+            (status.shield_front_extra > 0 ? "+" + std::to_string(status.shield_front_extra) + "%"
+                                           : std::string()) +
+            "/" + std::to_string(status.shield_back) +
+            (status.shield_back_extra > 0 ? "+" + std::to_string(status.shield_back_extra) + "%"
+                                          : std::string()) +
+            "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name + " " +
+            std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
+        palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
               "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
     if (won_)

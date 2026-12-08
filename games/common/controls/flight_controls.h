@@ -53,6 +53,9 @@ struct flight_situation {
     bool airplane = false; ///< the player has chosen airplane control (up and down the other way round)
     int craft_turn = 0;    ///< what is flown can turn this much a second in the original (65536 to a full turn)
     bool held = false;     ///< a beam holds what is flown: the turn asked for in this frame is not made
+    /// How much more than usual a steering key asks, in percent: over 100 for a ship that turns
+    /// faster than it did (parts above their count), whose keys would else ask for no more.
+    int key_percent = 100;
 };
 
 /// What a layer's `take_turn` answers with.

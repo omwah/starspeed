@@ -170,7 +170,7 @@ void cockpit_compositor::fill_light(std::span<std::uint8_t> panel, int x, int y,
         }
 }
 
-void cockpit_compositor::draw_bars(std::span<const int> readings) {
+void cockpit_compositor::draw_bars(std::span<const int> readings, std::span<const int> overs) {
     for (int i = 0; i < layout_.bar_count && i < static_cast<int>(cockpit_bar::most); ++i) {
         const auto& bar = layout_.bars[static_cast<std::size_t>(i)];
         const auto& a = bar.area;
@@ -184,17 +184,23 @@ void cockpit_compositor::draw_bars(std::span<const int> readings) {
                               : 0;
         const int length = bar.upright ? inner_h : inner_w;
         // (A bar that reads anything shows at least one unit; one that reads its full count, all.)
-        const int lit =
-            value <= 0 ? 0
-            : value >= bar.full
-                ? length
-                : std::max(1, static_cast<int>(static_cast<long long>(length) * value / bar.full));
-        if (lit <= 0)
-            continue;
-        if (bar.upright)
-            fill(a.x + border, a.y + border + inner_h - lit, inner_w, lit, bar.colour);
-        else
-            fill(a.x + border, a.y + border, lit, inner_h, bar.colour);
+        const auto lay = [&](int reading, int full, std::uint8_t colour) {
+            if (reading <= 0 || full <= 0)
+                return;
+            const int lit = reading >= full
+                                ? length
+                                : std::max(1, static_cast<int>(static_cast<long long>(length) *
+                                                               reading / full));
+            if (lit <= 0)
+                return;
+            if (bar.upright)
+                fill(a.x + border, a.y + border + inner_h - lit, inner_w, lit, colour);
+            else
+                fill(a.x + border, a.y + border, lit, inner_h, colour);
+        };
+        lay(value, bar.full, bar.colour);
+        if (static_cast<std::size_t>(i) < overs.size())
+            lay(overs[static_cast<std::size_t>(i)], bar.over_full, bar.over_colour);
     }
 }
 

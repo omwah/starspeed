@@ -60,6 +60,10 @@ optional `frame` of one unit:
 | `ebb_days` | the day of the run, as the game's rules give it (a game with a clock; 0 where there is none) |
 | `thrusters` | how much the maneuvering thrusters are used, in thousandths: 1000 is the whole force on all four axes at once (surge, sway, heave and roll), so one axis alone is 500; it rises with the thrusters' ease-in; while a craft is flown it reads that craft's own thrusters (the `craft_thruster_*` forces) the same way |
 
+A `shield_front` or `shield_back` bar may also give `over`, a `full` and a `colour`: what the ship turns aside over and
+above that shield (the [ship's `above_count`](packs.md#the-ship), a percent of all hits) is laid over the bar from the
+same end in that colour, the whole bar at `full`. A ship with nothing over its shield draws the bar as without `over`.
+
 A bar that reads anything shows at least one unit; one that reads its full count or more is whole. The lights and the
 bars are drawn on the cockpit's picture, so they show on the pages drawn over it too (the bars' fuel reading is the
 full tank there).

@@ -179,6 +179,37 @@ std::unique_ptr<ship_model> declared_ship_model::gifted() const {
     return made;
 }
 
+namespace {
+/// What the working parts above a bonus's count add, in percent.
+int added_by(const declared_ship& ship, const ship_layout::surplus& bonus) {
+    return ship.working_above(bonus) * bonus.percent;
+}
+} // namespace
+
+int declared_ship_model::main_gun_delay() const {
+    const int delay = rules_->gun_delay(ship_);
+    if (!ship_.layout)
+        return delay;
+    const auto& bonus = ship_.layout->above.gun_rate;
+    return quicker_delay(delay, ship_.working_above(bonus), bonus.percent);
+}
+
+int declared_ship_model::drive_percent() const {
+    return 100 + (ship_.layout ? added_by(ship_, ship_.layout->above.drive) : 0);
+}
+
+int declared_ship_model::turn_percent() const {
+    return 100 + (ship_.layout ? added_by(ship_, ship_.layout->above.turn) : 0);
+}
+
+int declared_ship_model::shield_front_extra() const {
+    return ship_.layout ? std::min(100, added_by(ship_, ship_.layout->above.shield_front)) : 0;
+}
+
+int declared_ship_model::shield_back_extra() const {
+    return ship_.layout ? std::min(100, added_by(ship_, ship_.layout->above.shield_back)) : 0;
+}
+
 int declared_ship_model::socket_count(int bay) const {
     return bay >= 0 && bay < ship_.bay_count() ? ship_.layout->socket_count(bay) : 0;
 }

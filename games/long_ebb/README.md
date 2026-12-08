@@ -93,6 +93,22 @@ empty socket that takes it is then given that one. Nothing else in the column ta
 socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
+The empty sockets are worth filling. A new tug has three coils, three bells, three emitters and two screens a side, and
+every working part past those helps in a fight (`rules/ship.json`, `above_count`, where each number can be changed; the
+parts' words in `words/screens.json` must then be changed with them):
+
+| part past a new tug's | each adds | most that fit | with all of them |
+|---|---|---|---|
+| lance emitter | about 10 percent to the lance's rate of fire (24 ticks between shots, then 22, 20, 18) | 6 | 18 ticks |
+| fore or aft screen | one hit in ten from that side turned aside (50 in 100, then 60, 70, 80, 90) | 6 on one side | 90 in 100, and none the other way |
+| thrust bell | 8 percent to top speed and main drive thrust | 8 | 140 percent |
+| spin coil | 8 percent to the turn rate | 8 | 140 percent |
+
+A part a hit knocks out loses its share at once. The shield bars on the console show what is past two screens as a white
+strip over them. Nothing is lost by flying with fewer parts than a new tug that was not lost before. Coils and bells are
+sold by nobody and none are spare at the start, so in a run they can only be moved between bays that take them; practice
+combat's stock has them.
+
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
 

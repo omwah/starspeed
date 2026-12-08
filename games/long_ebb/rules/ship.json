@@ -102,6 +102,13 @@
       ]
     }
   },
+  "above_count": {
+    "gun_rate": {"part": "lance_emitter", "above": 3, "percent": 10},
+    "drive": {"part": "thrust_bell", "above": 3, "percent": 8},
+    "turn": {"part": "spin_coil", "above": 3, "percent": 8},
+    "shield_front": {"part": "fore_screen", "above": 2, "percent": 10},
+    "shield_back": {"part": "aft_screen", "above": 2, "percent": 10}
+  },
   "practice": {
     "craft": 20,
     "stores": {

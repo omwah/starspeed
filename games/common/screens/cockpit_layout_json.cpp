@@ -289,9 +289,10 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
     for (std::size_t i = 0; i < at.size(); ++i) {
         const std::string w = "bars[" + std::to_string(i) + "]";
         const auto& one = at[i];
-        if (!in.keys(
-                one,
-                {"area", "grows", "source", "index", "item", "full", "colour", "back", "frame"}, w))
+        if (!in.keys(one,
+                     {"area", "grows", "source", "index", "item", "full", "colour", "back", "frame",
+                      "over"},
+                     w))
             return false;
         cockpit_bar bar;
         if (!one.contains("area") || !one.contains("source"))
@@ -340,6 +341,18 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
             std::ranges::copy(id, bar.item.begin());
         } else if (one.contains("item")) {
             return in.fail(w, "'item' is for a bar whose source is item");
+        }
+        if (const auto over = one.find("over"); over != one.end()) {
+            if (bar.from != bar_source::shield_front && bar.from != bar_source::shield_back)
+                return in.fail(w, "'over' is for a bar whose source is shield_front or "
+                                  "shield_back");
+            if (!in.keys(*over, {"full", "colour"}, w + ".over"))
+                return false;
+            if (!over->contains("full") || !over->contains("colour"))
+                return in.fail(w + ".over", "'full' and 'colour' are needed");
+            if (!in.number(*over, "full", 1, 32767, bar.over_full, w + ".over") ||
+                !in.colour(*over, "colour", bar.over_colour, w + ".over"))
+                return false;
         }
         l.bars[i] = bar;
     }
@@ -1160,6 +1173,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                         {"back", bar.back}};
             if (bar.frame)
                 one["frame"] = *bar.frame;
+            if (bar.over_full > 0)
+                one["over"] = {{"full", bar.over_full}, {"colour", bar.over_colour}};
             if (bar.from == bar_source::item)
                 one["item"] = std::string(bar.item_id());
             bars.push_back(one);

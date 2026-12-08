@@ -110,8 +110,27 @@ struct ship_shape {
         friend bool operator==(const practice_stock&, const practice_stock&) = default;
     };
 
+    /// What each working part of one item above a count adds: `percent` for each. The default (an
+    /// empty `part`) adds nothing.
+    struct surplus {
+        std::string part;
+        int above = 0;   ///< the working parts of the item that add nothing
+        int percent = 0; ///< what each one above that adds
+        friend bool operator==(const surplus&, const surplus&) = default;
+    };
+    /// The most of a `surplus`'s percent.
+    static constexpr int most_surplus_percent = 100;
+    /// What parts above a count add in a fight, over the ship's arithmetic: the main gun's rate of
+    /// fire, the top speed with the main drive's acceleration, the turn rate, and the share of
+    /// hits from ahead and from astern that are turned aside.
+    struct surplus_roles {
+        surplus gun_rate, drive, turn, shield_front, shield_back;
+        friend bool operator==(const surplus_roles&, const surplus_roles&) = default;
+    };
+
     std::vector<bay> bays;
     roles role;
+    surplus_roles above;                    ///< default: no part adds anything above any count
     std::optional<practice_stock> practice; ///< default: no practice engine room
     /// What a new ship is fitted with: for each bay, the id fitted in each socket in turn (empty:
     /// none). A bay's list may be shorter than its sockets: the rest are empty.
@@ -154,6 +173,15 @@ struct ship_layout {
         std::vector<std::pair<int, int>> stores; ///< item number, count
     };
     std::optional<practice_stock> practice;
+    /// The shape's `above`, with each part resolved to the number of the game's item (-1: none).
+    struct surplus {
+        int part = -1;
+        int above = 0;
+        int percent = 0;
+    };
+    struct surplus_roles {
+        surplus gun_rate, drive, turn, shield_front, shield_back;
+    } above;
 
     /// The layout the shape gives, or why it does not fit the list: an id that is no item, a socket
     /// that takes an item the ship does not fit (an item of a kind that is not `fitted`), a part
@@ -194,7 +222,15 @@ struct declared_ship {
     int fitted_count() const;
     /// How many of the spares and plating there are in all.
     int reserves() const;
+    /// How many sockets hold a working part of the bonus's item above the count that adds nothing
+    /// (0 for a bonus that names no part).
+    int working_above(const ship_layout::surplus& bonus) const;
 };
+
+/// The delay between shots with `extra` parts each adding `percent` to the rate of fire: `delay`
+/// times 100 over (100 + extra * percent), to the nearest whole tick, but at least a tick less for
+/// each of them (so that no part is lost to rounding) and never under one.
+int quicker_delay(int delay, int extra, int percent);
 
 /// Adds to the spares what a practice engine room holds: of every part some socket takes, as many
 /// as there are sockets that take it (so that any of them can fill every place it goes in); of
@@ -205,6 +241,20 @@ void stock_for_practice(declared_ship& ship, const std::vector<int>& craft);
 /// Takes every spare of a part some socket takes out of the ship: what is left is what is carried
 /// besides (craft, plating and other things).
 void leave_spare_parts_behind(declared_ship& ship);
+
+/// The ship's spares by item number, with nothing for an item no socket takes.
+std::vector<int> spare_parts_of(const declared_ship& ship);
+
+/// Puts `parts` (as `spare_parts_of` gives them) in the ship's spares of every item some socket
+/// takes; the spares of other items are left as they are.
+void lend_spare_parts(declared_ship& ship, const std::vector<int>& parts);
+
+/// Keeps in `kept` a refit made on a copy of it: every socket that `after` has otherwise than
+/// `before` (another part, none, or a broken one put right) becomes in `kept` what `after` has;
+/// a socket left as it was stays as `kept` had it, whatever had become of it in the copy. The
+/// spare parts of `kept` are then what it does not fit of what it owned before, so that nothing is
+/// made or lost. All three are ships of one layout.
+void keep_refit(declared_ship& kept, const declared_ship& before, const declared_ship& after);
 
 /// What a ship of a declared layout does when its game gives no rules of its own: simple arithmetic
 /// that reads only how many sockets hold a working part.

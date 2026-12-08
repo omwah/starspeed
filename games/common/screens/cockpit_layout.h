@@ -101,6 +101,10 @@ struct cockpit_bar {
     std::uint8_t colour = 0, back = 0;
     std::optional<std::uint8_t> frame;      ///< a border a unit wide, inside `area`
     std::array<char, most_item + 1> item{}; ///< the id of the item, for `item`
+    /// For a shield's bar: what is turned aside over and above the shield (a percent of all hits)
+    /// is laid over the bar from its start, full at `over_full` (0: not shown).
+    int over_full = 0;
+    std::uint8_t over_colour = 0;
 
     /// The item's id.
     std::string_view item_id() const { return std::string_view(item.data()); }

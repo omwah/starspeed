@@ -343,7 +343,8 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     EXPECT_EQ(as_new.reach, 150);
     EXPECT_EQ(as_new.barrels, 4);
 
-    // Maxed out: three emitters and three lenses, three screens a side, every cell and eye.
+    // Maxed out: pairs in the whole drive, three emitters and three lenses, three screens a side,
+    // every cell and eye.
     for (std::size_t s = 0; s < 8; ++s)
         game.fit(drive, s, s % 2 ? "thrust_bell" : "spin_coil");
     for (std::size_t s = 0; s < 6; ++s) {
@@ -355,7 +356,7 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
         game.fit(eyes, s, "range_eye");
     }
     const auto maxed = flown("fight_maxed");
-    EXPECT_EQ(maxed.delay, 24) << "three emitters are the most that count";
+    EXPECT_EQ(maxed.delay, 24) << "three emitters, as a new tug has";
     EXPECT_EQ(maxed.damage, 180);
     EXPECT_EQ(maxed.power, 96);
     EXPECT_EQ(maxed.front, 4);
@@ -386,13 +387,33 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     EXPECT_LT(bare.top, as_new.top);
     EXPECT_EQ(bare.barrels, 1);
 
-    // The drive's parts give nothing in a fight: all coils flies as three pairs do.
+    // No bell is needed for speed: all coils flies as fast as three pairs do (they turn faster).
+    // (The drive still has the four bells of the maxed tug above, one past the count.)
+    EXPECT_EQ(bare.top, 24 * 125 * 108 / 10000);
     for (std::size_t s = 0; s < 8; ++s)
         game.fit(drive, s, "spin_coil");
     const auto coils = flown("fight_coils");
-    EXPECT_EQ(coils.top, bare.top);
+    EXPECT_EQ(coils.top, 24 * 125 / 100);
     EXPECT_EQ(coils.power, bare.power);
     EXPECT_EQ(coils.delay, bare.delay);
+
+    // Past a new tug's counts, in a practice fight as in a game: five emitters, five fore screens.
+    for (std::size_t s = 0; s < 6; ++s) {
+        game.fit(lance, s, s < 5 ? "lance_emitter" : "lance_lens");
+        game.fit(screens_bay, s, s < 5 ? "fore_screen" : "aft_screen");
+    }
+    for (std::size_t s = 0; s < 8; ++s)
+        game.fit(drive, s, "thrust_bell");
+    EXPECT_TRUE(game.pick(0));
+    ASSERT_EQ(game.walk->screen_name(), "practice_fight");
+    game.walk->run_ticks(30);
+    ASSERT_NE(game.fight(), nullptr);
+    const auto& over = game.fight()->ship_model();
+    EXPECT_EQ(over.main_gun_delay(), 20);
+    EXPECT_EQ(over.shield_front_extra(), 30);
+    EXPECT_EQ(over.shield_back_extra(), 0);
+    EXPECT_EQ(over.drive_percent(), 140);
+    EXPECT_EQ(game.fight()->sim().at(0).top_speed, 24 * 125 * 140 / 10000);
 }
 
 TEST(long_ebb_practice, what_a_fight_breaks_and_spends_is_there_for_the_next) {

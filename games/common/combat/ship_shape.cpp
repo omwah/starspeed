@@ -171,6 +171,20 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
             return core::fail(number.error().code, number.error().message);
         out.refit_spares.push_back(*number);
     }
+    const std::pair<const ship_shape::surplus*, ship_layout::surplus*> bonuses[] = {
+        {&shape.above.gun_rate, &out.above.gun_rate},
+        {&shape.above.drive, &out.above.drive},
+        {&shape.above.turn, &out.above.turn},
+        {&shape.above.shield_front, &out.above.shield_front},
+        {&shape.above.shield_back, &out.above.shield_back}};
+    for (const auto& [given, made] : bonuses) {
+        if (given->part.empty())
+            continue;
+        auto number = fitted_item(items, given->part, "the parts above a count");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        *made = {*number, given->above, given->percent};
+    }
     if (shape.practice) {
         ship_layout::practice_stock stock;
         stock.craft = shape.practice->craft;
@@ -234,6 +248,28 @@ int declared_ship::reserves() const {
     return plating + std::accumulate(spares.begin(), spares.end(), 0);
 }
 
+int declared_ship::working_above(const ship_layout::surplus& bonus) const {
+    if (bonus.part < 0)
+        return 0;
+    int working = 0;
+    for (const auto& bay : bays)
+        for (const auto& socket : bay)
+            working += socket.working && socket.part == bonus.part;
+    return std::max(0, working - bonus.above);
+}
+
+int quicker_delay(int delay, int extra, int percent) {
+    if (percent <= 0 || delay <= 1)
+        return delay;
+    int now = delay;
+    for (int k = 1; k <= extra; ++k) {
+        const long long rate = 100 + static_cast<long long>(k) * percent;
+        const auto nearest = static_cast<int>((delay * 100LL + rate / 2) / rate);
+        now = std::max(1, std::min(nearest, now - 1));
+    }
+    return now;
+}
+
 namespace {
 
 /// For each item, how many sockets of the layout take it.
@@ -267,12 +303,58 @@ void stock_for_practice(declared_ship& ship, const std::vector<int>& craft) {
 }
 
 void leave_spare_parts_behind(declared_ship& ship) {
+    lend_spare_parts(ship, {});
+}
+
+std::vector<int> spare_parts_of(const declared_ship& ship) {
+    std::vector<int> parts(ship.spares.size(), 0);
+    if (!ship.layout)
+        return parts;
+    const auto places = places_for(*ship.layout);
+    for (std::size_t item = 0; item < places.size() && item < ship.spares.size(); ++item)
+        if (places[item] > 0)
+            parts[item] = ship.spares[item];
+    return parts;
+}
+
+void lend_spare_parts(declared_ship& ship, const std::vector<int>& parts) {
     if (!ship.layout)
         return;
     const auto places = places_for(*ship.layout);
     for (std::size_t item = 0; item < places.size() && item < ship.spares.size(); ++item)
         if (places[item] > 0)
-            ship.spares[item] = 0;
+            ship.spares[item] = item < parts.size() ? parts[item] : 0;
+}
+
+void keep_refit(declared_ship& kept, const declared_ship& before, const declared_ship& after) {
+    if (!kept.layout || before.bays.size() != kept.bays.size() ||
+        after.bays.size() != kept.bays.size())
+        return;
+    const auto fitted = [&kept] {
+        std::vector<int> count(kept.spares.size(), 0);
+        for (const auto& bay : kept.bays)
+            for (const auto& socket : bay)
+                if (socket.part >= 0 && static_cast<std::size_t>(socket.part) < count.size())
+                    ++count[static_cast<std::size_t>(socket.part)];
+        return count;
+    };
+    // What is owned of each item: what is fitted and what is spare.
+    auto owned = fitted();
+    for (std::size_t item = 0; item < owned.size(); ++item)
+        owned[item] += kept.spares[item];
+    for (std::size_t b = 0; b < kept.bays.size(); ++b)
+        for (std::size_t s = 0; s < kept.bays[b].size(); ++s) {
+            const auto& was = before.bays[b].at(s);
+            const auto& is = after.bays[b].at(s);
+            if (was.part != is.part || was.hit != is.hit)
+                kept.bays[b][s] = is;
+        }
+    const auto now = fitted();
+    const auto places = places_for(*kept.layout);
+    for (std::size_t item = 0; item < places.size() && item < kept.spares.size(); ++item)
+        if (places[item] > 0)
+            kept.spares[item] = std::max(0, owned[item] - now[item]);
+    kept.refresh();
 }
 
 namespace standard_ship {

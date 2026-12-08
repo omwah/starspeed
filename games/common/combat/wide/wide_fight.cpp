@@ -126,6 +126,7 @@ fight_status wide_fight::status() const {
     s.phase = w_.phase, s.level = w_.level, s.score = w_.score, s.absorbed = w_.absorbed;
     s.last_struck = w_.last_struck, s.system_number = w_.system_number;
     s.shield_front = w_.shield_front, s.shield_back = w_.shield_back;
+    s.shield_front_extra = w_.shield_front_extra, s.shield_back_extra = w_.shield_back_extra;
     s.alarm_frames = w_.alarm_frames, s.fade_stretch = w_.fade_stretch;
     s.fade_level = w_.fade_level;
     s.beat = w_.beat;

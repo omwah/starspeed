@@ -1068,7 +1068,8 @@ std::string item_id_of(const json& value, const std::string& field) {
 void read_ship_shape(const json& entry, const trade::item_table& items, combat::ship_shape& shape,
                      std::shared_ptr<const combat::ship_layout>& layout) {
     using combat::ship_shape;
-    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table", "roles", "practice"});
+    fields_of(entry, "the file", {"bays"},
+              {"new_ship", "hit_table", "roles", "practice", "above_count"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
@@ -1171,6 +1172,27 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             }
         }
         made.practice = std::move(stock);
+    }
+    if (entry.contains("above_count")) {
+        const auto& in = entry.at("above_count");
+        fields_of(in, "\"above_count\"", {},
+                  {"gun_rate", "drive", "turn", "shield_front", "shield_back"});
+        const std::pair<const char*, ship_shape::surplus*> bonuses[] = {
+            {"gun_rate", &made.above.gun_rate},
+            {"drive", &made.above.drive},
+            {"turn", &made.above.turn},
+            {"shield_front", &made.above.shield_front},
+            {"shield_back", &made.above.shield_back}};
+        for (const auto& [name, into] : bonuses) {
+            if (!in.contains(name))
+                continue;
+            const auto& one = in.at(name);
+            fields_of(one, name, {"part", "above", "percent"});
+            into->part = item_id_of(one.at("part"), "part");
+            into->above = whole(one.at("above"), "above", 0, ship_shape::most_sockets);
+            into->percent =
+                whole(one.at("percent"), "percent", 0, ship_shape::most_surplus_percent);
+        }
     }
     if (entry.contains("hit_table")) {
         const auto& table = entry.at("hit_table");

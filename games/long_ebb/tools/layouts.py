@@ -532,6 +532,9 @@ def talk():
 # hit; and the bars' back and frame.
 PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
 BAR_BACK, BAR_FRAME = 2, 8
+# What the screens past two on a side turn aside is laid over that side's bar from its start (rules/ship.json,
+# above_count): the whole bar at four such screens' tenths, which is all six sockets given to one side.
+SHIELD_OVER = {"over": {"full": 40, "colour": TEXT}}
 
 
 # The tug's best engines: 24 points of power for each of the four cells of its power bay (long_ebb_rules.h's
@@ -550,7 +553,7 @@ def panel_bars(upright_power=None, vent=None, craft=None):
     own (`upright_power`, a place) and the four others in a well."""
     vent = places.VENT_BARS if vent is None else vent
     craft = places.CRAFT_BARS if craft is None else craft
-    readings = (("drive", {}, 4, 212), ("shield_front", {}, 4, 169), ("shield_back", {}, 4, 169),
+    readings = (("drive", {}, 4, 212), ("shield_front", SHIELD_OVER, 4, 169), ("shield_back", SHIELD_OVER, 4, 169),
                 ("item", {"item": "plating"}, 8, 44))
     if upright_power is None:
         readings = (("power", {}, FULL_POWER, 173),) + readings

@@ -35,7 +35,7 @@ controls::flight_situation combat_screen::situation_wide() const {
     const auto& world = sim_->wide()->world_ref();
     const auto flown = static_cast<std::size_t>(world.viewpoint);
     return {world.viewpoint, assets_.airplane_control && *assets_.airplane_control,
-            world.bodies[flown].turn_rate, world.held};
+            world.bodies[flown].turn_rate, world.held, flown == 0 ? turn_percent_ : 100};
 }
 
 /// The turn this frame asks for, made as the original's is (a share of a second's turn, or the

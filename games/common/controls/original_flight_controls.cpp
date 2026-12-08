@@ -1,5 +1,6 @@
 #include "games/common/controls/original_flight_controls.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace starspeed::games::controls {
@@ -157,8 +158,14 @@ throttle_orders original_flight_controls::fly(const input::input_state& in, cons
 
 flight::asked_turn original_flight_controls::take_turn(const flight_situation& now) {
     const int dx = std::exchange(mouse_dx_, 0), dy = std::exchange(mouse_dy_, 0);
-    const auto keys = std::exchange(keys_, {});
+    auto keys = std::exchange(keys_, {});
     key_taken_ = false;
+    if (now.key_percent > 100) {
+        const auto more = [&](int asked) {
+            return std::clamp(asked * now.key_percent / 100, -0x7FFF, 0x7FFF);
+        };
+        keys = {more(keys.yaw), more(keys.pitch), more(keys.roll)};
+    }
     return flight::original_asks(dx, dy, mouse_rolls_, now.airplane, keys,
                                  flight::stick_asks(stick_x_, stick_y_, stick_rolls_));
 }

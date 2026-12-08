@@ -1139,12 +1139,12 @@
    "Ballast ice"
   ],
   "about": [
-   "Spin coil: half a drive pair, with a bell.",
-   "Thrust bell: half a drive pair, with a coil.",
-   "Lance emitter: makes the lance fire sooner.",
+   "Spin coil: drive pair half; extras turn faster.",
+   "Thrust bell: drive pair half; extras add speed.",
+   "Lance emitter: each makes the lance fire sooner.",
    "Lance lens: makes the lance hit harder.",
-   "Fore screen: may turn aside hits from ahead.",
-   "Aft screen: may turn aside hits from astern.",
+   "Fore screen: each turns more hits aside, ahead.",
+   "Aft screen: each turns more hits aside, astern.",
    "Cell stack: power for speed in a fight.",
    "Ebb clock: shows the days of the Ebb.",
    "Range eye: lengthens the radar's reach.",

@@ -78,8 +78,10 @@ public:
 
     /// The layout's bars drawn on the picture, each as full as its reading (one for each of
     /// `layout().bar_count`; a missing one reads nothing) says: its back colour and frame, then
-    /// the part of its length that the reading is of its full one.
-    void draw_bars(std::span<const int> readings);
+    /// the part of its length that the reading is of its full one. Over that, a bar with an
+    /// `over_full` shows in its `over_colour` the part of its length that its entry of `overs` is
+    /// of it (nothing for 0 or a missing one).
+    void draw_bars(std::span<const int> readings, std::span<const int> overs = {});
 
     /// The layout's indicator lamps drawn on the picture (one for each of
     /// `layout().indicator_count`): each its `on` colour where its reading is not 0, its `off`

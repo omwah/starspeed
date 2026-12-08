@@ -188,6 +188,20 @@ void draw_bracket_wide(render::renderer& r, const render::view& window,
         r.draw_sprite(window, w16(at.x - 8), w16(at.y - 5), bracket);
 }
 
+void bar_overs(const cockpit_layout& layout, const combat::ship_model& ship,
+               std::vector<int>& out) {
+    out.clear();
+    for (int i = 0; i < layout.bar_count; ++i) {
+        const auto& bar = layout.bars[static_cast<std::size_t>(i)];
+        int over = 0;
+        if (bar.over_full > 0)
+            over = bar.from == bar_source::shield_front  ? ship.shield_front_extra()
+                   : bar.from == bar_source::shield_back ? ship.shield_back_extra()
+                                                         : 0;
+        out.push_back(over);
+    }
+}
+
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
                                 const combat::ship_model& ship) {
     std::vector<dark_bar> out;

@@ -875,6 +875,22 @@ std::int64_t wide_world::as_top_speed(std::int32_t power) const {
     return std::max<i64>(1, i64{power} * numbers_.player_speed_percent / 100);
 }
 
+/// The top speed was made as the powered one times the percent, rounded down, so that dividing
+/// rounded up gives the powered one back exactly (a percent of 100 or more).
+std::int64_t wide_world::powered_top() const {
+    const i64 top = count > 0 ? bodies[0].top_speed : 0;
+    if (player_drive_percent <= 100 || top <= 0)
+        return top;
+    return (top * 100 + player_drive_percent - 1) / player_drive_percent;
+}
+
+void wide_world::set_player_turn_percent(std::int32_t percent) {
+    if (count <= 0)
+        return;
+    const i64 rate = i64{env_.numbers.player_turn_rate} * std::max(0, percent) / 100;
+    bodies[0].turn_rate = narrow(std::min<i64>(rate, 0xFFFF));
+}
+
 /// The most the attitude hold changes the spin of the body at `index` about one axis in a frame.
 /// The pack's torque (in sixteenths of a 16-bit angle unit) is made an angle's units, scaled by the
 /// ship's mass (and, for the player's ship, by its power), and cut down to whole angle units.
@@ -890,7 +906,7 @@ std::int32_t wide_world::hold_torque_of(int index) const {
             return 0;
         if (numbers_.hold_power_ref > 0) {
             const i64 full = as_top_speed(numbers_.hold_power_ref);
-            torque = torque * std::clamp<i64>(o.top_speed, 0, full) / full;
+            torque = torque * std::clamp<i64>(powered_top(), 0, full) / full;
         }
     }
     return narrow(std::min<i64>(torque, 0x7FFFFFFF));
@@ -904,7 +920,10 @@ std::int32_t wide_world::thrust_of_player() const {
     i64 thrust = numbers_.thrust_accel;
     if (numbers_.thrust_power_ref > 0) {
         const i64 full = as_top_speed(numbers_.thrust_power_ref);
-        thrust = thrust * std::clamp<i64>(bodies[0].top_speed, 0, full) / full;
+        thrust =
+            thrust * std::clamp<i64>(powered_top(), 0, full) * player_drive_percent / (full * 100);
+    } else {
+        thrust = thrust * player_drive_percent / 100;
     }
     return narrow(thrust);
 }
@@ -917,7 +936,7 @@ std::int32_t wide_world::thruster_accel_of(std::int32_t force) const {
     i64 f = force;
     if (numbers_.thrust_power_ref > 0) {
         const i64 full = as_top_speed(numbers_.thrust_power_ref);
-        f = f * std::clamp<i64>(bodies[0].top_speed, 0, full) / full;
+        f = f * std::clamp<i64>(powered_top(), 0, full) / full;
     }
     return narrow(f / mass_of(0));
 }
@@ -1718,7 +1737,7 @@ void wide_world::move_all() {
             i64 torque = static_cast<i64>(numbers_.thruster_roll) << 12;
             if (numbers_.thrust_power_ref > 0) {
                 const i64 full = as_top_speed(numbers_.thrust_power_ref);
-                torque = torque * std::clamp<i64>(o.top_speed, 0, full) / full;
+                torque = torque * std::clamp<i64>(powered_top(), 0, full) / full;
             }
             const i64 cap = static_cast<i64>(contact_numbers_of().spin_cap);
             const i64 now = o.spin.y;
@@ -2355,11 +2374,18 @@ vec wide_world::along_path(const vec& from, const vec& to, std::uint32_t t) {
 
 void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
     emit(event::kind::player_struck, damage);
-    const auto roll = static_cast<std::uint8_t>(env_.rng->next15());
+    const auto draw = env_.rng->next15();
+    const auto roll = static_cast<std::uint8_t>(draw);
     const int size = static_cast<std::int16_t>(from < 0 ? -from : from);
     const int shield = size < 0x4000 ? shield_front : shield_back;
     auto& p = bodies[0];
-    const bool shielded = shield > (roll & 7);
+    // The shield turns aside `shield` in eight. What is turned aside over and above that is a
+    // percent of all hits, taken out of those the eighths let by with the draw's high bits, which
+    // the eighths do not read: a fight with none goes as it did.
+    const int extra = size < 0x4000 ? shield_front_extra : shield_back_extra;
+    const int high = (draw >> 8) & 127;
+    const bool shielded = shield > (roll & 7) ||
+                          (extra > 0 && shield < 8 && high * 100 * (8 - shield) < extra * 128 * 8);
     // What struck, where it is told; else a beam, at the nose or the stern by the side it came
     // from.
     blow_cause cause = std::exchange(cause_, blow_cause{});
@@ -3084,6 +3110,8 @@ void wide_world::think_all() {
 void wide_world::step(const frame_input& in, const enemy_species* species) {
     shield_front = in.shield_front;
     shield_back = in.shield_back;
+    shield_front_extra = in.shield_front_extra;
+    shield_back_extra = in.shield_back_extra;
     fifth_group_third = in.fifth_group_third;
     approach.power = in.power;
     approach_step();
@@ -3153,6 +3181,8 @@ std::uint64_t wide_world::hash() const {
         add(h, 0x484F4C44); // (the player's hold is off)
     if (!assist_player && numbers_.thrust_accel > 0)
         add(h, 0x41535354); // (the player's flight assist is off)
+    if (player_drive_percent != 100)
+        add(h, 0x44525650), add(h, player_drive_percent);
     // (The thrusters' momentum, only where there is some, so that a fight without hashes as it
     // did.)
     for (const auto level : thruster_level_)

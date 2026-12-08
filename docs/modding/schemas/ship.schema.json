@@ -40,6 +40,18 @@
       },
       "additionalProperties": false
     },
+    "above_count": {
+      "description": "What working parts add above a count, for a game with own_rules. Each entry names a part (an item id some socket takes), the count it is above and what each working part past that count adds, in percent. Only parts that are fitted and working count, so a hit that knocks one out takes its share with it. Every entry is optional; left out, parts past the game's own counts add nothing.",
+      "type": "object",
+      "properties": {
+        "gun_rate": {"description": "The main gun's rate of fire: with n parts past the count the wait between shots, which is a whole number of ticks, is the wait the game's rules give times 100 / (100 + n x percent), to the nearest tick, and at least one tick shorter for each of the n.", "$ref": "#/$defs/surplus"},
+        "drive": {"description": "The ship's top speed and its main drive's thrust: each is what its power makes it times (100 + n x percent) / 100. The attitude hold and the maneuvering and roll thrusters go by the power alone. Thrust is a thing of the wide world.", "$ref": "#/$defs/surplus"},
+        "turn": {"description": "The ship's turn rate, times (100 + n x percent) / 100 (the wide world).", "$ref": "#/$defs/surplus"},
+        "shield_front": {"description": "Hits from ahead turned aside over and above what the shields do: n x percent in every hundred of all hits from ahead, taken from those the shields let by, up to all of them (the wide world).", "$ref": "#/$defs/surplus"},
+        "shield_back": {"description": "The same for hits from astern.", "$ref": "#/$defs/surplus"}
+      },
+      "additionalProperties": false
+    },
     "practice": {
       "description": "Gives the game a practice engine room (the screen practice_engine_room), for a game with own_rules. Its ship starts as a new game's, with the new game's loose things, and is stocked besides with spares of every part some socket takes (as many of each as there are sockets that take it), at least 'craft' of each item the fight's launched craft are, and at least what 'stores' counts. A practice fight then flies a copy of that ship as fitted, leaving the spare parts behind. Left out, there is no such room and a practice fight flies a new ship.",
       "type": "object",
@@ -91,5 +103,17 @@
       "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "surplus": {
+      "type": "object",
+      "required": ["part", "above", "percent"],
+      "properties": {
+        "part": {"description": "The id of the item whose working parts are counted.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+        "above": {"description": "The count the bonus starts past.", "type": "integer", "minimum": 0, "maximum": 256},
+        "percent": {"description": "What each part past it adds.", "type": "integer", "minimum": 0, "maximum": 100}
+      },
+      "additionalProperties": false
+    }
+  }
 }

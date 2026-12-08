@@ -1612,7 +1612,9 @@ const char* const bars_record = R"({
      "colour": 100, "back": 101},
     {"area": {"x": 40, "y": 100, "w": 6, "h": 22}, "grows": "up", "source": "power", "full": 40,
      "colour": 100, "back": 101},
-    {"area": {"x": 60, "y": 100, "w": 20, "h": 4}, "source": "fuel", "colour": 100, "back": 101}
+    {"area": {"x": 60, "y": 100, "w": 20, "h": 4}, "source": "fuel", "colour": 100, "back": 101},
+    {"area": {"x": 60, "y": 110, "w": 20, "h": 4}, "source": "shield_front", "full": 4,
+     "colour": 100, "back": 101, "over": {"full": 40, "colour": 103}}
   ]})";
 
 /// How many pixels of the picture's part `r` are `colour`.
@@ -1633,11 +1635,14 @@ TEST(cockpit_layout, the_lights_and_bars_are_read_written_and_read_back) {
     EXPECT_TRUE(read->lights.fill);
     ASSERT_TRUE(read->lights.colours);
     EXPECT_EQ(*read->lights.colours, (std::array<std::uint8_t, 4>{10, 11, 12, 13}));
-    ASSERT_EQ(read->bar_count, 4);
+    ASSERT_EQ(read->bar_count, 5);
     EXPECT_EQ(read->bars[0].from, games::screens::bar_source::gauge);
     EXPECT_EQ(read->bars[0].index, 2);
     ASSERT_TRUE(read->bars[0].frame);
     EXPECT_EQ(*read->bars[0].frame, 102);
+    EXPECT_EQ(read->bars[4].over_full, 40);
+    EXPECT_EQ(read->bars[4].over_colour, 103);
+    EXPECT_EQ(read->bars[0].over_full, 0) << "nothing is laid over a bar that does not say";
     EXPECT_EQ(read->bars[1].item_id(), "part");
     EXPECT_TRUE(read->bars[2].upright);
     EXPECT_EQ(read->bars[3].full, 500) << "a tank is full at 500 unless the record says";

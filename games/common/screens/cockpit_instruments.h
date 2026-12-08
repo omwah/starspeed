@@ -111,6 +111,9 @@ std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_m
 /// vector and does not allocate each time.
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
                   std::vector<int>& out, int speed = 0, int days = 0, int thrust_use = 0);
+/// What is laid over each bar of `layout` that says so (`cockpit_bar::over_full`), put into `out`:
+/// what the ship turns aside over and above that shield, in percent; 0 for every other bar.
+void bar_overs(const cockpit_layout& layout, const combat::ship_model& ship, std::vector<int>& out);
 
 /// How many sockets of the ship hold a working part of the item with this id (0 for a ship that
 /// is not declared, or an id it has not).

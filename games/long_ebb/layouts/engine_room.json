@@ -1126,7 +1126,7 @@
      "many": "Spin coils"
     }
    ],
-   "about": "Half of a drive pair, with a thrust bell. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells coils."
+   "about": "Half a drive pair, with a bell: three pairs burn 40 fuel a leg, two 55, one 80, none cannot leave. Each coil past three turns her 8 percent faster in a fight. None are sold."
   },
   {
    "cells": [
@@ -1140,7 +1140,7 @@
      "many": "Thrust bells"
     }
    ],
-   "about": "Half of a drive pair, with a spin coil. Three working pairs burn 40 fuel a leg, two 55, one 80; with no pair the Marrow cannot leave, and nobody in the Shoal sells bells."
+   "about": "Half a drive pair, with a coil: three pairs burn 40 fuel a leg, two 55, one 80, none cannot leave. Each bell past three adds 8 percent to speed and thrust in fights. None are sold."
   },
   {
    "cells": [
@@ -1154,7 +1154,7 @@
      "many": "Lance emitters"
     }
    ],
-   "about": "Feeds the lance. Each working emitter, up to three, makes it fire faster; with none the lance still fires, at less than half the pace of three."
+   "about": "Feeds the lance. Each working emitter makes it fire faster; each past three adds about a tenth to the rate. With none it still fires, at under half the pace of three."
   },
   {
    "cells": [
@@ -1182,7 +1182,7 @@
      "many": "Fore screens"
     }
    ],
-   "about": "Each working fore screen turns aside one hit in four from ahead, and two turn aside one in two; a third adds nothing. With none, every shot from ahead gets through."
+   "about": "Each working fore screen turns aside one hit in four from ahead, two one in two, and each past two one in ten more. With none, every shot from ahead gets through."
   },
   {
    "cells": [
@@ -1196,7 +1196,7 @@
      "many": "Aft screens"
     }
    ],
-   "about": "Each working aft screen turns aside one hit in four from astern, and two turn aside one in two; a third adds nothing. With none, every shot from astern gets through."
+   "about": "Each working aft screen turns aside one hit in four from astern, two one in two, and each past two one in ten more. With none, every shot from astern gets through."
   },
   {
    "cells": [

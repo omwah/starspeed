@@ -327,6 +327,13 @@ public:
     /// Whether the player's ship (index 0) has its attitude hold on. The ships of the fight
     /// always have theirs.
     bool hold_player = true;
+    /// What the player's top speed and the main drive's thrust are as a percent of what its power
+    /// makes them (100: the same; more with drive parts above their count). Set by the cockpit,
+    /// which gives the body its top speed with the percent already in it. The attitude hold and
+    /// the maneuvering thrusters go by the power alone.
+    std::int32_t player_drive_percent = 100;
+    /// Gives the player's ship the percent of the pack's `player_turn_rate` it turns at.
+    void set_player_turn_percent(std::int32_t percent);
     /// Whether the player's ship has its flight assist on (with `thrust_accel` in the pack's
     /// numbers: the throttle is a speed along the nose and the engines push the velocity toward it;
     /// off, the throttle is the thrust setting and the ship coasts). The cockpit sets it each frame
@@ -382,6 +389,8 @@ public:
     /// How well the player's ship is shielded against a hit from the front and from behind, and how
     /// much damage makes one point of ship damage.
     int shield_front = 0, shield_back = 0, damage_unit = 0x40;
+    /// The percent of all hits from ahead and from behind turned aside over and above the shields.
+    int shield_front_extra = 0, shield_back_extra = 0;
     std::uint8_t fifth_group_third = 0;
     int fade_stretch = 0;
     std::array<std::int16_t, 2> fade_level{-1, -1};
@@ -584,6 +593,8 @@ private:
     void thrust_player();
     /// A power the pack names for the player's ship as the top speed it makes.
     std::int64_t as_top_speed(std::int32_t power) const;
+    /// The player's top speed as its power alone makes it (`player_drive_percent` taken out).
+    std::int64_t powered_top() const;
     /// Moves each thruster's ease-in level (`thruster_ramp`) a step toward its order, or to 0.
     void advance_thruster_levels(bool flown);
     /// The share of a thruster's whole force it has this frame, signed, in the ramp's frames (the
