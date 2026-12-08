@@ -1814,7 +1814,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_mass_test.cpp"
 generator = "hand-written"
-sha256 = "f1b2ee24b24252276473a6714f8872a5f72d2da6f79f023d4a446321af34018b"
+sha256 = "267af4ae380638487d8c519d69d70271223604c00d8b1c33880c5282c18bdac4"
 licence = "MIT"
 
 [[file]]
@@ -1826,13 +1826,13 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_outlines_test.cpp"
 generator = "hand-written"
-sha256 = "19314dff8e8e791b7294fa2e5bc63521ed7cda6d5cc264e1337ab50dff51f535"
+sha256 = "fd0deeeedd1ef59c3ffc0112dd42a6de4d862f40d7ef18b2d6051d997434169b"
 licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_pacing_test.cpp"
 generator = "hand-written"
-sha256 = "c7f4f6db75a842632fa7a7a014e49fdb515f99f765e7032990ce2c5800503d8f"
+sha256 = "3268fe1c29c667734c4b055b7d6200dc8b5380dc476cbf7414eac3212267e2f9"
 licence = "MIT"
 
 [[file]]
