@@ -186,6 +186,18 @@
      0,
      16,
      612
+    ],
+    "gun_mind": [
+     480,
+     192,
+     96,
+     96
+    ],
+    "wing_mind": [
+     576,
+     192,
+     96,
+     96
     ]
    },
    "items": [
@@ -209,7 +221,9 @@
     "tide_chart",
     "keel_weld",
     "wake_line",
-    "ballast_ice"
+    "ballast_ice",
+    "gun_mind",
+    "wing_mind"
    ],
    "item_names": [
     "Spin coil",
@@ -232,7 +246,9 @@
     "Tide chart",
     "Keel weld",
     "Wake line",
-    "Ballast ice"
+    "Ballast ice",
+    "Gunner",
+    "Wingman"
    ],
    "blink_area": [
     4,
@@ -251,7 +267,7 @@
   "room_parts": {
    "size": [
     800,
-    480
+    560
    ],
    "cuts": {
     "spin_coil.still": [
@@ -607,6 +623,42 @@
      400,
      80,
      80
+    ],
+    "gun_mind": [
+     0,
+     480,
+     80,
+     80
+    ],
+    "wing_mind": [
+     80,
+     480,
+     80,
+     80
+    ],
+    "broken.gun_mind": [
+     160,
+     480,
+     80,
+     80
+    ],
+    "broken.wing_mind": [
+     240,
+     480,
+     80,
+     80
+    ],
+    "spare.gun_mind": [
+     320,
+     480,
+     80,
+     64
+    ],
+    "spare.wing_mind": [
+     400,
+     480,
+     80,
+     64
     ]
    },
    "order": [
@@ -668,7 +720,13 @@
     "broken.aft_screen",
     "broken.cell_stack",
     "broken.star_compass",
-    "broken.range_eye"
+    "broken.range_eye",
+    "gun_mind",
+    "wing_mind",
+    "broken.gun_mind",
+    "broken.wing_mind",
+    "spare.gun_mind",
+    "spare.wing_mind"
    ],
    "lists": {
     "spin_coil": {
@@ -716,7 +774,9 @@
     "fore_screen": "fore_screen",
     "aft_screen": "aft_screen",
     "star_compass": "star_compass",
-    "range_eye": "range_eye"
+    "range_eye": "range_eye",
+    "gun_mind": "gun_mind",
+    "wing_mind": "wing_mind"
    },
    "spares": [
     "spare.spin_coil",
@@ -728,7 +788,9 @@
     "spare.cell_stack",
     "spare.star_compass",
     "spare.range_eye",
-    "spare.plating"
+    "spare.plating",
+    "spare.gun_mind",
+    "spare.wing_mind"
    ],
    "broken": {
     "spin_coil": "broken.spin_coil",
@@ -739,14 +801,16 @@
     "aft_screen": "broken.aft_screen",
     "cell_stack": "broken.cell_stack",
     "star_compass": "broken.star_compass",
-    "range_eye": "broken.range_eye"
+    "range_eye": "broken.range_eye",
+    "gun_mind": "broken.gun_mind",
+    "wing_mind": "broken.wing_mind"
    },
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },
   "room_marks": {
    "size": [
     480,
-    160
+    240
    ],
    "cuts": {
     "ghost.spin_coil": [
@@ -820,6 +884,18 @@
      80,
      80,
      80
+    ],
+    "ghost.gun_mind": [
+     0,
+     160,
+     80,
+     80
+    ],
+    "ghost.wing_mind": [
+     80,
+     160,
+     80,
+     80
     ]
    },
    "order": [
@@ -834,7 +910,9 @@
     "ghost.range_eye",
     "knocked_out",
     "lit",
-    "hit"
+    "hit",
+    "ghost.gun_mind",
+    "ghost.wing_mind"
    ],
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },

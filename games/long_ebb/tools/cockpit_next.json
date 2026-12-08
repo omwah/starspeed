@@ -178,7 +178,7 @@
   ],
   "max_y": 500,
   "travel": 100,
-  "full": 96
+  "full": 166
  },
  "fuel": {
   "x": 60,
@@ -210,7 +210,7 @@
    },
    "grows": "up",
    "source": "power",
-   "full": 96,
+   "full": 144,
    "colour": 173,
    "back": 2,
    "frame": 8
@@ -243,7 +243,7 @@
    "back": 2,
    "frame": 8,
    "over": {
-    "full": 40,
+    "full": 10,
     "colour": 14
    }
   },
@@ -261,7 +261,7 @@
    "back": 2,
    "frame": 8,
    "over": {
-    "full": 40,
+    "full": 10,
     "colour": 14
    }
   },

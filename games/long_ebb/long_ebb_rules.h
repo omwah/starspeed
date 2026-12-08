@@ -11,8 +11,10 @@
 
 namespace starspeed::games::long_ebb {
 
-/// The numbers of the ship's arithmetic (the same as `numbers.lua` gives the scripts): fuel for a
-/// leg by the working pairs of coil and bell, the gun, the screens and the power.
+/// The numbers of the ship's arithmetic: fuel for a leg by the working pairs of coil and bell, the
+/// gun, the screens and the power. `rules/ship.json` may give `gun_delay`, `delay_per_emitter`,
+/// `most_emitters`, `power_per_cell` and `radar_percent_per_eye` under `numbers`; these stand where
+/// it does not.
 namespace ship_numbers {
 inline constexpr int fuel_three_pairs = 40, fuel_two_pairs = 55, fuel_one_pair = 80;
 /// A journey is one leg for each started so many units of its length.
@@ -21,12 +23,12 @@ inline constexpr int leg_length = 60;
 inline constexpr int harbour_buoys = 6;
 /// A fuel no tank holds: with no working pair the tug cannot leave.
 inline constexpr int fuel_no_pairs = 65535;
-inline constexpr int gun_delay = 60, delay_per_emitter = 12, most_emitters = 3;
+inline constexpr int gun_delay = 60, delay_per_emitter = 18, most_emitters = 2;
 inline constexpr int gun_damage = 90, damage_per_lens = 30;
 inline constexpr int screen_per_working = 2, most_screen = 4;
-inline constexpr int power_per_cell = 24;
+inline constexpr int power_per_cell = 36;
 /// How much further the radar sees for each working range eye, in percent of its usual range.
-inline constexpr int radar_percent_per_eye = 25;
+inline constexpr int radar_percent_per_eye = 50;
 /// A hit knocks out one working part for each this many points of damage.
 inline constexpr int points_per_part = 40;
 /// The day the Ebb comes: a tug that is lost reaches Harbour on it.

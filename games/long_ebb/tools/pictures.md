@@ -22,6 +22,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
     python3 tools/broken_art.py .                              # each part wrecked, for a socket whose part was knocked out, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check; --preview out.png)
     python3 tools/held_art.py .                                # the engine room rack's pictures, from the trade sheet and the loans' drawings (--check)
+    python3 tools/mind_art.py .                                # the Gunner's and the Wingman's pictures (placeholders), laid into the trade sheet and the engine room's two sheets (no Blender; --check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml

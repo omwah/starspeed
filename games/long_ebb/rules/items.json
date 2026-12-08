@@ -128,6 +128,20 @@
       "family": "cargo",
       "kind": "carried",
       "name": "Ballast ice"
+    },
+    {
+      "id": "gun_mind",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Gunner",
+      "added_later": true
+    },
+    {
+      "id": "wing_mind",
+      "family": "ship",
+      "kind": "fitted",
+      "name": "Wingman",
+      "added_later": true
     }
   ]
 }

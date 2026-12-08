@@ -1030,7 +1030,7 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
     // than 5 units. Each fleet is flown by several pilots (the seed gives the pilot's aim). Only
     // some of them touch the hammer at all (the others destroy it first, coming no nearer than a
     // pass), so the seeds here are ones that do, and each of them is asked to.
-    constexpr std::array<int, 6> pilots{2, 6, 8, 12, 17, 27};
+    constexpr std::array<int, 6> pilots{2, 6, 10, 17, 21, 28};
     struct fleet {
         int species, level;
         const char* name;

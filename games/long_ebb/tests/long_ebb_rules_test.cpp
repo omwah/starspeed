@@ -117,14 +117,14 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     ASSERT_TRUE(game.begin());
     const auto& data = game.run.host->data();
     EXPECT_TRUE(data.program.own_rules);
-    // Twenty-one items: nine parts, seven stores, the fuel and four goods, in the order of the
-    // pictures' sheet; one table, one family, no money.
-    ASSERT_EQ(data.items->size(), 21u);
+    // Twenty-three items: nine parts, seven stores, the fuel and four goods, in the order of the
+    // pictures' sheet, and the two minds after them; one table, one family, no money.
+    ASSERT_EQ(data.items->size(), 23u);
     const std::vector<std::string> ids{
         "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
         "cell_stack", "star_compass", "range_eye",     "gnat",       "hornet",      "maul",
         "scoop_pod",  "hail_buoy",    "plating",       "seed_case",  "fuel",        "tide_chart",
-        "keel_weld",  "wake_line",    "ballast_ice"};
+        "keel_weld",  "wake_line",    "ballast_ice",   "gun_mind",   "wing_mind"};
     for (std::size_t i = 0; i < ids.size(); ++i)
         EXPECT_EQ(data.items->at(static_cast<int>(i)).id, ids[i]) << i;
     EXPECT_TRUE(data.items->is_tank(data.items->find("fuel")));
@@ -135,7 +135,7 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     EXPECT_EQ(data.numbers.craft_store, 6);
     EXPECT_EQ(data.numbers.component_places, 6);
     EXPECT_EQ(data.numbers.starting_pods, 0);
-    // Its ship: five bays of 8, 6, 6, 4 and 4 sockets, twenty-two of them fitted.
+    // Its ship: five bays of 8, 6, 6, 4 and 4 sockets, eighteen of them fitted.
     ASSERT_NE(data.ship_layout, nullptr);
     ASSERT_EQ(data.ship_layout->bays.size(), 5u);
     const std::array<int, 5> sockets{8, 6, 6, 4, 4};
@@ -144,7 +144,7 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     EXPECT_EQ(data.ship_layout->total_sockets(), 28);
     auto view = game.view();
     auto& ship = view.player_model();
-    EXPECT_EQ(ship.fitted_count(), 22);
+    EXPECT_EQ(ship.fitted_count(), 18);
     EXPECT_EQ(ship.bay_count(), 5);
 }
 
@@ -154,13 +154,13 @@ TEST(long_ebb_rules,
     started_game game("starspeed_long_ebb_rules_new_game");
     ASSERT_TRUE(game.begin());
     auto view = game.view();
-    // The tug: three coil and bell pairs, three emitters and two lenses, two screens a side, three
-    // cell stacks, two Ebb clocks and two range eyes; nothing it can cut in a spare.
+    // The tug: three coil and bell pairs, two emitters and two lenses, two screens a side, two
+    // cell stacks, an Ebb clock and a range eye, with a second of each loose.
     auto& ship = view.player_model();
     EXPECT_EQ(ship.drive_working(), 3);
-    EXPECT_EQ(ship.main_gun_delay(), 60 - 3 * 12);
+    EXPECT_EQ(ship.main_gun_delay(), 60 - 2 * 18);
     EXPECT_EQ(ship.main_gun_damage(), 90 + 2 * 30);
-    EXPECT_EQ(ship.power_capacity(), 3 * 24);
+    EXPECT_EQ(ship.power_capacity(), 2 * 36);
     EXPECT_EQ(ship.shield_front(), 4);
     EXPECT_EQ(ship.shield_back(), 4);
     EXPECT_EQ(ship.fuel_for(60), std::optional<int>(40));
@@ -168,9 +168,10 @@ TEST(long_ebb_rules,
     const auto& cargo = view.cargo();
     (void)cargo;
     const std::map<std::string, long long> holds{
-        {"gnat", 4},      {"hornet", 1},    {"maul", 1},       {"hail_buoy", 6},
-        {"plating", 6},   {"seed_case", 6}, {"scoop_pod", 2},  {"tide_chart", 0},
-        {"keel_weld", 0}, {"wake_line", 0}, {"ballast_ice", 0}};
+        {"gnat", 4},      {"hornet", 1},        {"maul", 1},        {"hail_buoy", 6},
+        {"plating", 6},   {"seed_case", 6},     {"scoop_pod", 2},   {"tide_chart", 0},
+        {"keel_weld", 0}, {"wake_line", 0},     {"ballast_ice", 0}, {"star_compass", 1},
+        {"range_eye", 1}, {"lance_emitter", 0}, {"cell_stack", 0},  {"gun_mind", 0}};
     for (const auto& [item, count] : holds)
         EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
     // The speakers: the three peoples and the ark, each with its standing from its entry.
@@ -217,19 +218,19 @@ TEST(long_ebb_rules, its_prices_are_the_games_table) {
         EXPECT_EQ(orrow.buys[at(id)], 2) << id;
     }
     EXPECT_EQ(sesh.sells[at("fuel")], 2);
-    // Selling everything the Vellid buy raises 115, thirty of it the six seed cases and
+    // Selling everything the Vellid buy raises 112, thirty of it the six seed cases and
     // thirty-two the hornet, and the chart costs fourteen: no way is free.
     int total = 0;
     const std::map<std::string, int> have{{"lance_lens", 2}, {"fore_screen", 2},  {"aft_screen", 2},
-                                          {"cell_stack", 3}, {"star_compass", 2}, {"range_eye", 2},
+                                          {"cell_stack", 2}, {"star_compass", 2}, {"range_eye", 2},
                                           {"hornet", 1},     {"seed_case", 6}};
     for (const auto& [item, count] : have)
         total += count * vellid.buys[at(item.c_str())];
-    EXPECT_EQ(total, 4 + 6 + 6 + 9 + 16 + 12 + 32 + 30);
+    EXPECT_EQ(total, 4 + 6 + 6 + 6 + 16 + 12 + 32 + 30);
     // Nothing is sold that the page has no picture for, and no row is longer than the list.
     for (const auto* row : {&vellid, &orrow, &sesh}) {
-        EXPECT_EQ(row->sells.size(), 21u);
-        EXPECT_EQ(row->buys.size(), 21u);
+        EXPECT_EQ(row->sells.size(), 23u);
+        EXPECT_EQ(row->buys.size(), 23u);
         for (const auto price : row->sells)
             EXPECT_LE(price, 127);
     }
@@ -703,7 +704,8 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     session.cancel(games::trade::category::resources);
     game.run.session->screens().pop();
     // Through the offer the same loan is paid with parts, two Ebb clocks (ten) for the chart
-    // (nine), and settles whole: the hold shows the loan and no Ebb clocks.
+    // (nine), and settles whole: the hold shows the loan and, of the three Ebb clocks it had, the
+    // one over.
     auto* const offer = open_trade(game, 2, "vellid_chart");
     ASSERT_NE(offer, nullptr);
     auto& joined = const_cast<games::trade::session&>(offer->session());
@@ -715,7 +717,7 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     game.walk->run_ticks(2);
     const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
-    EXPECT_EQ(game.run.game->hold_count_of("star_compass"), std::optional<long long>(0));
+    EXPECT_EQ(game.run.game->hold_count_of("star_compass"), std::optional<long long>(1));
     EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
 }
 
@@ -821,26 +823,33 @@ TEST(long_ebb_rules,
     auto view = game.view();
     auto& ship = view.player_model();
     auto& rng = view.random();
-    ASSERT_EQ(ship.fitted_count(), 22);
+    ASSERT_EQ(ship.fitted_count(), 18);
     const auto effect = games::hooks::hit_effect::breaks;
     // Under forty points nothing breaks, and all of it is left over (the fight counts a hit's
     // points less what is left over as what the ship took).
     EXPECT_EQ(ship.hit(effect, 39, rng), 39);
     EXPECT_EQ(ship.hit(effect, 0, rng), 0);
-    EXPECT_EQ(ship.fitted_count(), 22);
-    // Forty breaks one, and a hit of 119 breaks two more and leaves its 39 over.
+    EXPECT_EQ(ship.fitted_count(), 18);
+    // Forty breaks one, and a hit of 119 takes two more things and leaves its 39 over: the working
+    // parts of the bay it falls on, and the plating once that bay has none left to give.
+    const auto left_to_take = [&] {
+        return ship.fitted_count() +
+               ship.declared()
+                   ->spares[static_cast<std::size_t>(game.run.host->data().items->find("plating"))];
+    };
+    const int before = left_to_take();
     EXPECT_EQ(ship.hit(effect, 40, rng), 0);
-    EXPECT_EQ(ship.fitted_count(), 21);
+    EXPECT_EQ(left_to_take(), before - 1);
     EXPECT_EQ(ship.hit(effect, 119, rng), 39);
-    EXPECT_EQ(ship.fitted_count(), 19);
-    // A hit of thirty parts takes every part of the bay it fell on, finds no plating or spare to
-    // pass on to (those are in the hold until the engine room opens), and says in points how
-    // much it could not find: a multiple of forty, since the hit is.
+    EXPECT_EQ(left_to_take(), before - 3);
+    const int fitted = ship.fitted_count();
+    // A hit of thirty parts takes every part of the bay it fell on, then the plating and the
+    // spares, and says in points how much it could not find: a multiple of forty, since the hit is.
     const int left = ship.hit(effect, 40 * 30, rng);
     EXPECT_GT(left, 0);
     EXPECT_EQ(left % 40, 0);
     EXPECT_LE(left, 40 * 30);
-    EXPECT_LT(ship.fitted_count(), 19);
+    EXPECT_LT(ship.fitted_count(), fitted);
 }
 
 TEST(long_ebb_rules, the_hit_picks_its_bay_evenly_from_the_five) {
@@ -1586,7 +1595,7 @@ int pixels_of(const content::image& picture, const content::rgb& colour, int x, 
 
 TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_beyond_its_name) {
     const auto words = read_item_words();
-    ASSERT_EQ(words.ids.size(), 21u);
+    ASSERT_EQ(words.ids.size(), 23u);
     // One description for each item, and no other.
     std::vector<std::string> described;
     for (const auto& [id, text] : words.about)
@@ -1640,7 +1649,7 @@ TEST(long_ebb_rules, the_engine_rooms_spare_columns_carry_the_words_of_their_ite
         EXPECT_EQ(columns[c].at("tiers").at(0).at("one").get<std::string>(),
                   words.singular.at(words.fitted[c]));
     }
-    EXPECT_EQ(shown, 10); // the nine parts and the plating
+    EXPECT_EQ(shown, 12); // the nine parts, the plating and the two minds
 }
 
 TEST(long_ebb_rules, the_tip_box_holds_the_longest_words_and_is_no_larger_than_they_need) {
@@ -1742,7 +1751,13 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
             const int x = (pick.area.x0 + pick.area.x1) / 2, y = (pick.area.y0 + pick.area.y1) / 2;
             const auto& socket = ship->bays[g][static_cast<std::size_t>(pick.slot)];
             if (socket.part < 0) {
-                check(x, y, l.tip.empty_about, "an empty socket");
+                // (An empty socket says what it takes.)
+                const auto place = std::ranges::find_if(l.board, [&](const auto& p) {
+                    return p.group == static_cast<int>(g) && p.slot == pick.slot;
+                });
+                ASSERT_NE(place, l.board.end());
+                ASSERT_FALSE(place->empty_about.empty());
+                check(x, y, place->empty_about, "an empty socket");
                 ++empty;
             } else {
                 const auto& column = l.columns[static_cast<std::size_t>(
@@ -1752,21 +1767,24 @@ TEST(long_ebb_rules, pointing_at_a_part_a_spare_or_an_empty_socket_writes_its_na
                 ++fitted;
             }
         }
-    EXPECT_EQ(fitted, 22);
-    EXPECT_EQ(empty, 6);
+    EXPECT_EQ(fitted, 18);
+    EXPECT_EQ(empty, 10);
     // Every spare in the rack (and the plating) by its column: with one of each loose they stand
-    // in its cells from the top, in the columns' order.
+    // in its cells from the top, in the columns' order, the last of them a step down the rack for
+    // each past its cells.
     std::size_t spares = 0;
     for (const auto& column : l.columns) {
         if (!column.cells.front())
             continue;
-        ASSERT_LT(spares, l.rack.cells.size());
-        const auto& cell = l.rack.cells[spares];
+        if (spares >= l.rack.cells.size())
+            click(*game.walk,
+                  {(l.rack.down.x0 + l.rack.down.x1) / 2, (l.rack.down.y0 + l.rack.down.y1) / 2});
+        const auto& cell = l.rack.cells[std::min(spares, l.rack.cells.size() - 1)];
         check((cell.x0 + cell.x1) / 2, (cell.y0 + cell.y1) / 2, column.about,
               column.tiers.at(0).one);
         ++spares;
     }
-    EXPECT_EQ(spares, 10u);
+    EXPECT_EQ(spares, 12u);
     // With the pointer on nothing, nothing is written.
     game.walk->feed({input::input_event::kind::pointer, {}, false, 1900, 1070});
     game.walk->run_ticks(2);
@@ -1836,12 +1854,12 @@ TEST(long_ebb_rules, every_part_a_socket_takes_has_a_broken_picture_that_is_not_
         ++places;
     }
     EXPECT_EQ(places, 28);
-    // The nine parts that go in a socket, each with a picture of its own.
-    EXPECT_EQ(broken_of.size(), 9u);
+    // The eleven things that go in a socket, each with a picture of its own.
+    EXPECT_EQ(broken_of.size(), 11u);
     std::set<int> different;
     for (const auto& [part, picture] : broken_of)
         different.insert(picture);
-    EXPECT_EQ(different.size(), 9u);
+    EXPECT_EQ(different.size(), 11u);
 }
 
 TEST(long_ebb_rules,
@@ -1887,7 +1905,8 @@ TEST(long_ebb_rules,
             }
         return drawn == 0 ? 0.0 : static_cast<double>(same) / drawn;
     };
-    // The first socket of the drive holds a spin coil and the second a thrust bell.
+    // The first socket of the drive holds a spin coil and the second a thrust bell, each the only
+    // kind its socket takes.
     const auto place_of = [&](int group, int slot) {
         const auto at = std::ranges::find_if(
             l.board, [&](const auto& p) { return p.group == group && p.slot == slot; });
@@ -1901,7 +1920,9 @@ TEST(long_ebb_rules,
         const int part = socket.part;
         ASSERT_GE(part, 0);
         const auto kind = static_cast<std::size_t>(std::ranges::find(takes, part) - takes.begin());
-        ASSERT_EQ(kind, static_cast<std::size_t>(slot)) << "a coil, then a bell";
+        ASSERT_EQ(takes.size(), 1u);
+        ASSERT_EQ(ship->layout->item_ids[static_cast<std::size_t>(part)],
+                  slot == 0 ? "spin_coil" : "thrust_bell");
         const int broken = place.broken[kind];
         ASSERT_GE(broken, 0);
         game.walk->run_ticks(2);

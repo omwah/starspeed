@@ -181,8 +181,8 @@ def laid(sheet, record):
         if name not in record["order"]:
             record["order"].append(name)
     # (held_art.py's pictures, "held.*", come after them)
-    # (and broken_art.py's, "broken.*", after those)
-    own = [n for n in record["order"] if not n.startswith(("held.", "broken."))]
+    # (and broken_art.py's, "broken.*", after those, and mind_art.py's, of the two minds, after all)
+    own = [n for n in record["order"] if not n.startswith(("held.", "broken.")) and not n.endswith("_mind")]
     assert own[-len(NAMES):] == list(NAMES), "the three come last of the room's own, in their order"
     return sheet, record
 

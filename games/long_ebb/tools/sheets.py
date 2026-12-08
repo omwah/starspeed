@@ -22,6 +22,7 @@ from scipy.ndimage import binary_dilation, binary_erosion
 import broken_art
 import held_art
 import keepsake_art
+import mind_art
 import places
 import quantise as Q
 
@@ -34,6 +35,8 @@ NAMES = ["Spin coil", "Thrust bell", "Lance emitter", "Lance lens", "Fore screen
          "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Seed case",
          "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice"]
 PARTS = ITEMS[:9]
+# (The two minds, after these in rules/items.json, have no render: mind_art.py draws them and lays them in
+# after the sheets are packed.)
 MOVING = ("spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "cell_stack")
 SPARES = PARTS + ["plating"]
 STARS = ["Harbour", "Margin", "Lectern", "Anvil", "Slag", "Shepherd", "Lowwater"]
@@ -389,12 +392,17 @@ def bodies(src):
 def main():
     src, game = sys.argv[1], sys.argv[2]
     out = os.path.join(game, "pictures")
-    made = {}
+    made, packed = {}, {}
     for name, (sheet, rec) in (("trade_sheet", trade_sheet(src)), ("room_parts", room_parts(src)),
                                ("room_marks", room_marks(src)), ("talk_buttons", talk_buttons()),
                                ("cockpit_sheet", cockpit_sheet())):
-        Q.write_indexed(os.path.join(out, name + ".png"), sheet.a, P)
-        made[name] = rec
+        packed[name], made[name] = sheet.a, rec
+    # the two minds' pictures, under all the others
+    minds, doc_with = mind_art.laid(packed, {"sheets": made}, game)
+    packed.update(minds)
+    made = doc_with["sheets"]
+    for name, a in packed.items():
+        Q.write_indexed(os.path.join(out, name + ".png"), a, P)
     stars, srec, planets, prec = bodies(src)
     Q.write_indexed(os.path.join(out, "stars_sheet.png"), stars.a, P)
     Q.write_indexed(os.path.join(out, "planets_sheet.png"), planets.a, P)

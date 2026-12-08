@@ -393,16 +393,16 @@ TEST(long_ebb_thrust, losing_a_power_cell_at_speed_leaves_the_tug_its_velocity_t
         game.lose_a_cell();
         game.frame();
         game.frame();
-        // (A cell is a third of the speed, 960 fine units a frame: all that is lost in a frame is
+        // (A cell is a half of the speed, 1440 fine units a frame: all that is lost in a frame is
         // what the thrust takes, and the throttle is brought down to what the cells give.)
         EXPECT_GT(game.pace(), before - 3 * game.world().thrust_of_player() - 1)
             << "assist " << assist;
-        EXPECT_EQ(game.world().bodies[0].top_speed, 60);
-        EXPECT_EQ(game.cockpit->throttle(), 60);
+        EXPECT_EQ(game.world().bodies[0].top_speed, 45);
+        EXPECT_EQ(game.cockpit->throttle(), 45);
         for (int f = 0; f < 200; ++f)
             game.frame();
         if (assist)
-            EXPECT_NEAR(game.pace(), 60 * 32, 2) << "the engines bring it down to what they give";
+            EXPECT_NEAR(game.pace(), 45 * 32, 2) << "the engines bring it down to what they give";
         else
             EXPECT_NEAR(game.pace(), before, 2) << "with the assist off it coasts for ever";
     }

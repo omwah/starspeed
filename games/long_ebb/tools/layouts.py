@@ -203,6 +203,17 @@ def trade():
     return record
 
 
+def takes_words(item):
+    """What the tip says of an empty socket for this part."""
+    name = {i["id"]: i["name"] for i in ITEMS}[item]
+    if item not in ("gun_mind", "wing_mind"):  # (the minds' names are names: the others are things)
+        name = ("an " if name[0] in "AEIOU" else "a ") + name[0].lower() + name[1:]
+    else:
+        name = "the " + name
+    name = name.replace("ebb clock", "Ebb clock")
+    return "This socket takes %s. Click to fit a spare." % name
+
+
 def engine_room():
     r = places.ROOM
     sa, sb = CUTS["sheets"]["room_parts"], CUTS["sheets"]["room_marks"]
@@ -236,6 +247,8 @@ def engine_room():
             well = places.room_len(40)
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
                           "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]],
+                          # (a socket takes one kind of part, whose faint shape it shows while it is empty)
+                          "empty": index_b["ghost." + takes[0]], "empty_about": takes_words(takes[0]),
                           # (a socket whose part was knocked out shows that part wrecked: broken_art.py)
                           "broken": [index_a[sa["broken"][p]] for p in takes]})
             bay_picks.append({"area": [px, py, px + well - 1, py + well - 1], "slot": k, "column": -1})
@@ -254,12 +267,14 @@ def engine_room():
     for item in columns_of:
         cell = "spare." + item
         if cell in index_a:
-            wx, wy = r["spare_cells"][spare_names.index(cell)]
-            at = list(places.room_px(wx, wy))
-            at = [at[0] + (places.room_len(40) - 80) // 2, at[1] + (places.room_len(32) - 64) // 2]
             one, many = plural[item]
-            # (the cell of the rack this spare's drawing was made for; the rack says what stands in it)
-            rack_cells.append([at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65])
+            # (the cells of the rack are the ones its first drawings were made for; the rack says what stands
+            # in them, and scrolls when more is held than it has cells)
+            if spare_names.index(cell) < len(r["spare_cells"]):
+                wx, wy = r["spare_cells"][spare_names.index(cell)]
+                at = list(places.room_px(wx, wy))
+                at = [at[0] + (places.room_len(40) - 80) // 2, at[1] + (places.room_len(32) - 64) // 2]
+                rack_cells.append([at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65])
             columns.append({"cells": [{"picture": index_a[cell]}],
                             "tiers": [{"one": one, "many": many}], "about": about[item]})
         else:
@@ -287,7 +302,7 @@ def engine_room():
                     "separator": "  "},
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
-                "empty_about": "Nothing is fitted here. Click to fit a spare; to say which, choose it in the rack first."},
+                "empty_about": "Nothing is fitted here. Click to fit a spare."},
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
@@ -301,7 +316,7 @@ def engine_room():
 
 # The rack: the one column of cells down the right of the room's picture, in which everything loose stands, the
 # spare parts first. An arrow goes in the rail over the first cell and one in the rail under the last; they are
-# shown when more is held than there are cells. A click on a spare part chooses it for the empty sockets.
+# shown when more is held than there are cells.
 ARROW_HEIGHT = 26
 
 # The button of a practice fight's room (the program shows it in no other), over the grille at the room's top left.
@@ -316,7 +331,7 @@ def rack(cells):
     left, right = cells[0][0] - 13, cells[0][2] + 14
     top, bottom = cells[0][1] - 1, cells[-1][3] + 1
     return {"cells": cells, "up": [left, top - ARROW_HEIGHT + 1, right, top],
-            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM, "choose": GO}
+            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM}
 
 
 # What the tug holds that has no socket and no spare part's picture, in the order of rules/items.json, which is
@@ -543,14 +558,17 @@ def talk():
 PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
 BAR_BACK, BAR_FRAME = 2, 8
 # What the screens past two on a side turn aside is laid over that side's bar from its start (rules/ship.json,
-# above_count): the whole bar at four such screens' tenths, which is all six sockets given to one side.
-SHIELD_OVER = {"over": {"full": 40, "colour": TEXT}}
+# above_count): the whole bar at the tenth the third screen of a side, its last socket, adds.
+SHIELD_OVER = {"over": {"full": 10, "colour": TEXT}}
 
 
-# The tug's best engines: 24 points of power for each of the four cells of its power bay (long_ebb_rules.h's
-# power_per_cell), which is its top speed, and so the speed at which the slider stands at the top of its column; and
-# the delay of its lance with no emitter working (gun_delay), the wait that darkens the whole of its meter.
-FULL_POWER = 24 * 4
+# The tug's best engines: 36 points of power for each of the four cells of its power bay (rules/ship.json,
+# power_per_cell), which fills the power bar; the fastest she goes, that power with what a fourth bell adds
+# (above_count: 15 percent), at the top of whose reading the slider stands at the top of its column (the slider
+# reads speed in power's units); and the delay of its lance with no emitter working (gun_delay), the wait that
+# darkens the whole of its meter.
+FULL_POWER = 36 * 4
+FULL_SPEED = (FULL_POWER * 115 + 99) // 100
 FULL_GUN_WAIT = 60
 # The row of the line put up in the view from the blaster turret, under the radar it has there.
 TURRET_LINE_Y = 512
@@ -787,7 +805,7 @@ def cockpit(which=None):
         "crosses": dict(zip("xywh", c["crosses"])),
         "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
                    "cut": [c["slider_piece"][0], c["slider_piece"][1]], "max_y": c["slider"][1] + c["slider"][3],
-                   "travel": c["slider"][3] - 20, "full": FULL_POWER},
+                   "travel": c["slider"][3] - 20, "full": FULL_SPEED},
         "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},

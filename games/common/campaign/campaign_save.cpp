@@ -305,7 +305,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         const auto parts = subsystems_.names();
         const auto mine = has_own_description(data(), parts.size()) ? describe_game(data(), parts)
                                                                     : nlohmann::json::object();
-        const auto saved =
+        auto saved =
             doc->contains(description_key) ? doc->at(description_key) : nlohmann::json::object();
         // (The subsystems a saved game lists are not compared: a part the game leaves out is
         // dropped from the saved game, and a part it has that the saved game lacks begins as a new
@@ -325,6 +325,8 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                     "warning: the saved game has no part '%s', which this game has; it begins "
                     "as in a new game\n",
                     name.c_str());
+        // (A game may read what was saved before it added an item or rearranged the ship.)
+        accept_earlier(saved, mine, data());
         if (const auto differ =
                 description_differences(without_subsystems(saved), without_subsystems(mine));
             !differ.empty()) {
@@ -429,7 +431,10 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         for (std::size_t row = 0; row < price_rows.size(); ++row) {
             const auto f = it->find(std::to_string(row));
             if (f != it->end() && f->is_object()) { // (by the ids of the game's items)
-                auto parsed = price_row_from_ids(*f, *data().items);
+                const auto& first = trade_part().first_prices;
+                const trade::price_row* const own =
+                    first && row < first->size() ? &(*first)[row] : &trading().prices()[row];
+                auto parsed = price_row_from_ids(*f, *data().items, own);
                 if (!parsed)
                     return fail(errc::invalid, "saved prices, row " + std::to_string(row) + ": " +
                                                    parsed.error().message);
@@ -446,6 +451,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         }
     }
     std::optional<combat::declared_ship> declared_read;
+    std::vector<int> loose; // (parts a refitted ship found no socket for)
     if (const auto it = doc->find("ship");
         it != doc->end() && it->is_object() && has_subsystem(subsystem_names::ship)) {
         if (const auto* const own = ships().player_model().declared()) {
@@ -453,7 +459,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             auto read = saved == it->end()
                             ? core::result<combat::declared_ship>(fail(
                                   errc::invalid, "the saved game has no ship of this game's shape"))
-                            : combat::read_ship(own->layout, saved->dump());
+                            : combat::read_ship(own->layout, saved->dump(), &loose);
             if (!read)
                 return fail(errc::invalid, read.error().message);
             declared_read = std::move(*read);
@@ -494,6 +500,13 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             // (A game without a ship has none to read: what a saved game holds of one is dropped.)
         } else if (auto* const own = ships().player_model().declared()) {
             *own = std::move(*declared_read);
+            // (The hold's counts are the loose parts: what found no socket goes there.)
+            for (const int part : loose)
+                for (const auto p : world_.view<player_tag>())
+                    if (auto* const cargo = world_.try_get<trade::ship_cargo>(p))
+                        if (const auto slot = static_cast<std::size_t>(data().items->slot_of(part));
+                            slot < cargo->goods.components.size())
+                            ++cargo->goods.components[slot];
         } else {
             fill("raw", ships().player_ship().raw);
             fill("kinds", ships().player_ship().kind_counts);

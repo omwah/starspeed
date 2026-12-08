@@ -32,6 +32,9 @@ struct item {
     /// The ids the item had before: a saved game that names one of them is read as naming this
     /// item.
     std::vector<std::string> formerly = {};
+    /// The item was added to the list after games had been saved: a saved game with no count or
+    /// price of it is read with none held and the list's own price.
+    bool added_later = false;
 
     friend bool operator==(const item&, const item&) = default;
 };

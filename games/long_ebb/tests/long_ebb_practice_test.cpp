@@ -24,6 +24,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -155,10 +156,10 @@ struct front {
     /// Clicks the cell of the rack that holds the part `id`, scrolling to it.
     ::testing::AssertionResult click_in_rack(const std::string& id) {
         static const std::vector<std::string> order{
-            "spin_coil",   "thrust_bell", "lance_emitter", "lance_lens",
-            "fore_screen", "aft_screen",  "cell_stack",    "star_compass",
-            "range_eye",   "plating",     "gnat",          "hornet",
-            "maul",        "scoop_pod",   "hail_buoy",     "seed_case"};
+            "spin_coil",  "thrust_bell", "lance_emitter", "lance_lens", "fore_screen",
+            "aft_screen", "cell_stack",  "star_compass",  "range_eye",  "plating",
+            "gun_mind",   "wing_mind",   "gnat",          "hornet",     "maul",
+            "scoop_pod",  "hail_buoy",   "seed_case"};
         std::size_t index = 0;
         for (const auto& other : order) {
             if (other == id)
@@ -177,21 +178,25 @@ struct front {
         click_at(middle(cells[cell]));
         return ::testing::AssertionSuccess();
     }
-    /// With the room open: takes every part out of the bay and fills each socket with `id`, by
-    /// choosing it in the rack and clicking the sockets.
+    /// With the room open: takes the part out of every socket of the bay that takes `id` and
+    /// fills each with it, by clicking the sockets.
     ::testing::AssertionResult fill_bay(std::size_t bay, const std::string& id) {
-        const std::size_t sockets = aboard().bays[bay].size();
-        for (std::size_t s = 0; s < sockets; ++s)
+        const int part = item(id.c_str());
+        std::vector<std::size_t> takes;
+        for (std::size_t s = 0; s < aboard().bays[bay].size(); ++s)
+            if (aboard().layout->bays[bay].sockets[s].takes.front() == part)
+                takes.push_back(s);
+        for (const auto s : takes)
             if (aboard().bays[bay][s].part >= 0)
                 click_at(socket_at(bay, s));
-        if (auto ok = click_in_rack(id); !ok)
-            return ok;
-        for (std::size_t s = 0; s < sockets; ++s)
+        for (const auto s : takes)
             click_at(socket_at(bay, s));
-        for (std::size_t s = 0; s < sockets; ++s)
-            if (aboard().bays[bay][s].part != item(id.c_str()))
+        for (const auto s : takes)
+            if (aboard().bays[bay][s].part != part)
                 return ::testing::AssertionFailure()
                        << "bay " << bay << " socket " << s << " did not take " << id;
+        if (takes.empty())
+            return ::testing::AssertionFailure() << "no socket of bay " << bay << " takes " << id;
         return ::testing::AssertionSuccess();
     }
     /// The same without the screen, for a test of the fight.
@@ -257,7 +262,7 @@ TEST(long_ebb_practice, the_room_is_opened_in_a_practice_fight_and_left_for_the_
     EXPECT_EQ(wide_world_of(*game.flying).hash(), held);
     EXPECT_EQ(game.flying->frames(), frames);
     game.point_at(socket_at(lance, 4));
-    game.point_at(socket_at(lance, 5)); // (an empty socket, whose words say how to choose)
+    game.point_at(socket_at(lance, 5)); // (an empty socket, whose words say what it takes)
     keep(game.walk->picture(), "practice_room_empty_socket");
     ASSERT_TRUE(game.close_room());
     EXPECT_GT(game.flying->frames(), frames) << "the same fight goes on";
@@ -321,9 +326,15 @@ TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) 
         for (const auto& socket : bay.sockets)
             for (const int part : socket.takes)
                 ++places[part];
-    EXPECT_EQ(places.size(), 9u);
-    for (const auto& [part, count] : places)
-        EXPECT_EQ(tug.spares[static_cast<std::size_t>(part)], count) << layout->item_ids[part];
+    // (To what the new game has loose, the second Ebb clock and range eye, a spare is added for
+    // every socket; no Wingman is stocked.)
+    EXPECT_EQ(places.size(), 11u);
+    for (const auto& [part, count] : places) {
+        const auto& id = layout->item_ids[static_cast<std::size_t>(part)];
+        const int loose = id == "star_compass" || id == "range_eye" ? 1 : 0;
+        EXPECT_EQ(tug.spares[static_cast<std::size_t>(part)], id == "wing_mind" ? 0 : count + loose)
+            << id;
+    }
     const std::map<std::string, int> carried{{"gnat", stocked_craft}, {"hornet", stocked_craft},
                                              {"maul", stocked_craft}, {"plating", stocked_plating},
                                              {"hail_buoy", 6},        {"seed_case", 6},
@@ -332,7 +343,7 @@ TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) 
         EXPECT_EQ(tug.spares[static_cast<std::size_t>(game.item(id.c_str()))], count) << id;
 }
 
-TEST(long_ebb_practice, every_socket_can_be_filled_with_any_part_it_takes) {
+TEST(long_ebb_practice, every_socket_but_the_wingmans_can_be_filled_from_the_stock) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_fill");
     ASSERT_TRUE(game.begin());
@@ -342,28 +353,18 @@ TEST(long_ebb_practice, every_socket_can_be_filled_with_any_part_it_takes) {
     ASSERT_TRUE(game.open_room());
     EXPECT_EQ(game.aboard().spares, stocked) << "the practice tug's spares are to hand";
     const auto layout = game.run.host->data().ship_layout;
-    for (std::size_t bay = 0; bay < layout->bays.size(); ++bay)
-        for (const int part : layout->bays[bay].sockets.front().takes)
-            EXPECT_TRUE(game.fill_bay(bay, layout->item_ids[static_cast<std::size_t>(part)]));
-    // A whole drive of bells, a lance of lenses: what the first part each socket takes would
-    // not give. Then a part is chosen, and its outline is seen.
-    ASSERT_TRUE(game.fill_bay(drive, "thrust_bell"));
-    ASSERT_TRUE(game.fill_bay(lance, "lance_lens"));
-    ASSERT_TRUE(game.click_in_rack("lance_emitter"));
-    game.point_at(socket_at(lance, 5));
-    keep(game.walk->picture(), "practice_room_chosen");
-    // The choice is only for a socket that takes it: a drive socket still takes its own.
-    game.click_at(socket_at(drive, 0));
-    game.click_at(socket_at(drive, 0));
-    EXPECT_GE(game.aboard().bays[drive][0].part, 0);
-    EXPECT_NE(game.aboard().bays[drive][0].part, game.item("lance_emitter"));
-    // A second click lets the choice go: an empty socket takes the first part there is.
-    ASSERT_TRUE(game.click_in_rack("lance_emitter"));
-    ASSERT_TRUE(game.click_in_rack("lance_lens"));
-    ASSERT_TRUE(game.click_in_rack("lance_lens"));
-    game.click_at(socket_at(lance, 0));
-    game.click_at(socket_at(lance, 0));
-    EXPECT_EQ(game.aboard().bays[lance][0].part, game.item("lance_emitter"));
+    for (std::size_t bay = 0; bay < layout->bays.size(); ++bay) {
+        std::set<int> kinds;
+        for (const auto& socket : layout->bays[bay].sockets)
+            kinds.insert(socket.takes.front());
+        for (const int part : kinds)
+            if (part != game.item("wing_mind"))
+                EXPECT_TRUE(game.fill_bay(bay, layout->item_ids[static_cast<std::size_t>(part)]));
+    }
+    EXPECT_EQ(game.aboard().fitted_count(), 27);
+    EXPECT_EQ(game.aboard().bays[eyes][3].part, -1);
+    game.point_at(socket_at(eyes, 3));
+    keep(game.walk->picture(), "practice_room_filled");
     // What was set is the practice tug's, and is there in the room again and in the next fight.
     const auto left = fitting(game.aboard());
     ASSERT_TRUE(game.close_room());
@@ -400,32 +401,31 @@ TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     ASSERT_TRUE(game.close_room());
     EXPECT_EQ(game.flying->sim().count(), objects) << "the fight was not begun again";
     EXPECT_GE(game.flying->hits_taken(), hits);
-    EXPECT_EQ(ship.main_gun_delay(), 18);
-    EXPECT_EQ(ship.main_gun_damage(), 90) << "no lens is left";
+    EXPECT_EQ(ship.main_gun_delay(), 20);
+    EXPECT_EQ(ship.main_gun_damage(), 150) << "its two lenses stay";
     EXPECT_EQ(ship.shield_front(), 4);
-    EXPECT_EQ(ship.shield_front_extra(), 40);
-    EXPECT_EQ(ship.shield_back(), 0);
-    EXPECT_EQ(ship.drive_percent(), 140);
-    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 30 * 140 / 100);
-    EXPECT_EQ(game.flying->radar().reach(), 200);
+    EXPECT_EQ(ship.shield_front_extra(), 10);
+    EXPECT_EQ(ship.shield_back(), 4);
+    EXPECT_EQ(ship.drive_percent(), 115);
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 45 * 115 / 100);
+    EXPECT_EQ(game.flying->radar().reach(), 150);
     EXPECT_EQ(ship.turret().barrels.size(), 4u);
     EXPECT_TRUE(ship.turret().barrels[3].present);
     auto& world = wide_world_of(*game.flying);
-    EXPECT_EQ(world.shield_front_extra, 40);
-    EXPECT_EQ(world.player_drive_percent, 140);
-    EXPECT_EQ(world.thrust_of_player(), 64 * 140 / 100);
+    EXPECT_EQ(world.shield_front_extra, 10);
+    EXPECT_EQ(world.player_drive_percent, 115);
+    EXPECT_EQ(world.thrust_of_player(), 64 * 115 / 100);
     // The lance fires at its new pace, and the coils turn the tug faster.
     game.walk->run_ticks(100);
     game.walk->feed(key("key:return", true));
     game.walk->run_ticks(20);
     game.walk->feed(key("key:return", false));
-    EXPECT_EQ(game.flying->instruments().gun_delay, 18);
+    EXPECT_EQ(game.flying->instruments().gun_delay, 20);
     keep(game.walk->picture(), "practice_fight_refitted");
     ASSERT_TRUE(game.open_room());
     ASSERT_TRUE(game.fill_bay(drive, "spin_coil"));
     ASSERT_TRUE(game.close_room());
-    EXPECT_EQ(world.bodies[0].turn_rate, 8192 * 140 / 100);
-    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 30) << "and the bells are out";
+    EXPECT_EQ(world.bodies[0].turn_rate, 8192 * 115 / 100);
 }
 
 TEST(long_ebb_practice, what_a_fight_breaks_is_mended_only_with_spares_and_nothing_else_is) {
@@ -477,7 +477,7 @@ TEST(long_ebb_practice, what_a_fight_breaks_is_mended_only_with_spares_and_nothi
     ASSERT_TRUE(game.open_room());
     EXPECT_EQ(game.spare("gnat"), stocked_craft);
     EXPECT_EQ(game.spare("plating"), stocked_plating);
-    EXPECT_EQ(game.aboard().fitted_count(), 22);
+    EXPECT_EQ(game.aboard().fitted_count(), 18);
 }
 
 TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
@@ -527,26 +527,26 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     EXPECT_EQ(as_new.reach, 150);
     EXPECT_EQ(as_new.barrels, 4);
 
-    // Maxed out: pairs in the whole drive, three emitters and three lenses, three screens a side,
-    // every cell and eye.
+    // Maxed out: every socket but the wingman's holds its part.
     for (std::size_t s = 0; s < 8; ++s)
         game.fit(drive, s, s % 2 ? "thrust_bell" : "spin_coil");
     for (std::size_t s = 0; s < 6; ++s) {
         game.fit(lance, s, s < 3 ? "lance_emitter" : "lance_lens");
         game.fit(screens_bay, s, s % 2 ? "aft_screen" : "fore_screen");
     }
-    for (std::size_t s = 0; s < 4; ++s) {
+    for (std::size_t s = 0; s < 4; ++s)
         game.fit(power, s, "cell_stack");
-        game.fit(eyes, s, "range_eye");
-    }
+    const std::array<const char*, 4> every_eye{"range_eye", "gun_mind", "star_compass", nullptr};
+    for (std::size_t s = 0; s < 4; ++s)
+        game.fit(eyes, s, every_eye[s]);
     const auto maxed = flown("fight_maxed");
-    EXPECT_EQ(maxed.delay, 24) << "three emitters, as a new tug has";
+    EXPECT_EQ(maxed.delay, 20);
     EXPECT_EQ(maxed.damage, 180);
-    EXPECT_EQ(maxed.power, 96);
+    EXPECT_EQ(maxed.power, 144);
     EXPECT_EQ(maxed.front, 4);
     EXPECT_EQ(maxed.back, 4);
-    EXPECT_EQ(maxed.reach, 200);
-    EXPECT_GT(maxed.top, as_new.top);
+    EXPECT_EQ(maxed.reach, 150);
+    EXPECT_EQ(maxed.top, 207);
     EXPECT_EQ(maxed.barrels, 4);
     for (std::size_t i = 0; i < 5; ++i)
         EXPECT_GE(maxed.gauges[i], as_new.gauges[i]) << "gauge " << i;
@@ -554,7 +554,7 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
 
     // Stripped: one lens as the whole lance, no screens, one cell, no eyes.
     for (std::size_t s = 0; s < 6; ++s) {
-        game.fit(lance, s, s == 0 ? "lance_lens" : nullptr);
+        game.fit(lance, s, s == 3 ? "lance_lens" : nullptr);
         game.fit(screens_bay, s, nullptr);
     }
     for (std::size_t s = 0; s < 4; ++s) {
@@ -564,40 +564,40 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     const auto bare = flown("fight_bare");
     EXPECT_EQ(bare.delay, 60);
     EXPECT_EQ(bare.damage, 120);
-    EXPECT_EQ(bare.power, 24);
+    EXPECT_EQ(bare.power, 36);
     EXPECT_EQ(bare.front, 0);
     EXPECT_EQ(bare.back, 0);
     EXPECT_EQ(bare.reach, 100);
     EXPECT_LT(bare.top, as_new.top);
     EXPECT_EQ(bare.barrels, 1);
 
-    // No bell is needed for speed: all coils flies as fast as three pairs do (they turn faster).
+    // No bell is needed for speed: coils alone fly as fast as three pairs do.
     // (The drive still has the four bells of the maxed tug above, one past the count.)
-    EXPECT_EQ(bare.top, 24 * 125 * 108 / 10000);
+    EXPECT_EQ(bare.top, 45 * 115 / 100);
     for (std::size_t s = 0; s < 8; ++s)
-        game.fit(drive, s, "spin_coil");
+        game.fit(drive, s, s % 2 ? nullptr : "spin_coil");
     const auto coils = flown("fight_coils");
-    EXPECT_EQ(coils.top, 24 * 125 / 100);
+    EXPECT_EQ(coils.top, 45);
     EXPECT_EQ(coils.power, bare.power);
     EXPECT_EQ(coils.delay, bare.delay);
 
-    // Past a new tug's counts, in a practice fight as in a game: five emitters, five fore screens.
+    // Past a new tug's counts, in a practice fight as in a game.
     for (std::size_t s = 0; s < 6; ++s) {
-        game.fit(lance, s, s < 5 ? "lance_emitter" : "lance_lens");
-        game.fit(screens_bay, s, s < 5 ? "fore_screen" : "aft_screen");
+        game.fit(lance, s, s < 3 ? "lance_emitter" : "lance_lens");
+        game.fit(screens_bay, s, s % 2 ? "aft_screen" : "fore_screen");
     }
     for (std::size_t s = 0; s < 8; ++s)
-        game.fit(drive, s, "thrust_bell");
+        game.fit(drive, s, s % 2 ? "thrust_bell" : "spin_coil");
     EXPECT_TRUE(game.pick(0));
     ASSERT_EQ(game.walk->screen_name(), "practice_fight");
     game.walk->run_ticks(30);
     ASSERT_NE(game.fight(), nullptr);
     const auto& over = game.fight()->ship_model();
     EXPECT_EQ(over.main_gun_delay(), 20);
-    EXPECT_EQ(over.shield_front_extra(), 30);
-    EXPECT_EQ(over.shield_back_extra(), 0);
-    EXPECT_EQ(over.drive_percent(), 140);
-    EXPECT_EQ(game.fight()->sim().at(0).top_speed, 24 * 125 * 140 / 10000);
+    EXPECT_EQ(over.shield_front_extra(), 10);
+    EXPECT_EQ(over.shield_back_extra(), 10);
+    EXPECT_EQ(over.drive_percent(), 115);
+    EXPECT_EQ(game.fight()->sim().at(0).top_speed, 45 * 115 / 100);
 }
 
 TEST(long_ebb_practice, what_a_fight_breaks_and_spends_is_there_for_the_next) {
@@ -712,8 +712,8 @@ TEST(long_ebb_practice, the_room_of_a_game_has_no_such_button_and_changes_the_sh
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
     game.walk->run_ticks(10);
-    EXPECT_EQ(ship.main_gun_delay(), 36);
-    EXPECT_EQ(cockpit->sim().at(0).top_speed, 60);
+    EXPECT_EQ(ship.main_gun_delay(), 42);
+    EXPECT_EQ(cockpit->sim().at(0).top_speed, 45);
 }
 
 /// The bytes of a file.

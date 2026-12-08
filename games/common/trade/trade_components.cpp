@@ -51,11 +51,12 @@ std::vector<std::int32_t> counts_from_ids(const json& j, const item_table& table
         out[static_cast<std::size_t>(slot)] = value.get<std::int32_t>();
         seen[static_cast<std::size_t>(slot)] = true;
     }
-    for (std::size_t slot = 0; slot < size; ++slot)
-        if (!seen[slot])
-            throw std::runtime_error(
-                "the saved game has no count of '" +
-                table.at(fitted ? table.fitted_item(slot) : table.carried_item(slot)).id + "'");
+    for (std::size_t slot = 0; slot < size; ++slot) {
+        const auto& item = table.at(fitted ? table.fitted_item(slot) : table.carried_item(slot));
+        // (An item added to the list since the game was saved: none of it is held.)
+        if (!seen[slot] && !item.added_later)
+            throw std::runtime_error("the saved game has no count of '" + item.id + "'");
+    }
     return out;
 }
 

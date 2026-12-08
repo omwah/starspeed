@@ -33,6 +33,10 @@
             "type": "array", "maxItems": 4,
             "items": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" }
           },
+          "added_later": {
+            "description": "The item was added to the list after games had been saved (default false): a saved game with no count or price of it is read with none held and the game's own price.",
+            "type": "boolean"
+          },
           "currency": {
             "description": "Whether every species buys the item, so that it is in effect the money (default false). At most one item is, and not the tank's.",
             "type": "boolean"

@@ -217,8 +217,8 @@ TEST(item_table, the_schema_names_the_keys_the_reader_has) {
     for (const auto& [key, rule] : one.at("properties").items())
         keys.push_back(key);
     std::sort(keys.begin(), keys.end());
-    EXPECT_EQ(keys,
-              (std::vector<std::string>{"currency", "family", "formerly", "id", "kind", "name"}));
+    EXPECT_EQ(keys, (std::vector<std::string>{"added_later", "currency", "family", "formerly", "id",
+                                              "kind", "name"}));
     EXPECT_EQ(schema.at("properties").at("items").at("maxItems").get<std::size_t>(),
               trade::item_table::largest);
     // Every kind the schema lists is read, and no other.

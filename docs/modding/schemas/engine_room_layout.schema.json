@@ -64,6 +64,8 @@
           "slot": {"description": "Below the group's size (10, 12, 13, 13 and 7 slots), or below the bay's sockets (at most 64) for a ship of the game's own shape.", "type": "integer", "minimum": 0, "maximum": 63},
           "at": {"$ref": "#/$defs/point"},
           "ghost": {"description": "The picture (second sheet) left where the fitting was knocked out (-1 or none: nothing).", "type": "integer", "minimum": -1, "maximum": 1023},
+          "empty": {"description": "The picture (second sheet) drawn in the place while its socket is empty and no hit emptied it: the faint shape of what goes there (-1 or none: nothing).", "type": "integer", "minimum": -1, "maximum": 1023},
+          "empty_about": {"description": "What the tip says of this socket while it is empty, in place of the tip's 'empty_about'.", "type": "string", "maxLength": 1000},
           "broken": {"description": "The pictures (first sheet) of the fitting broken, one for each kind: where the fitting was knocked out the one of the kind lost is drawn in place of 'ghost' (of the first kind when the ship does not say which, or the kind lost has none). With neither (-1 or none): 'ghost' is drawn.", "type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": -1, "maximum": 1023}},
           "style": {"description": "animated: moves through its list; kinds: through the list of the kind fitted (1 to 3); fixed: one picture.", "enum": ["animated", "kinds", "fixed"]},
           "checked": {"description": "Stands at its list's still picture while it is not working (default false).", "type": "boolean"},
@@ -210,7 +212,7 @@
       }
     },
     "tip": {
-      "description": "What the pointer is on, told in words: a part in its socket, or a column of spares, is named and its column's 'about' written under in lines wrapped to 'width' (at most 'lines'); an empty socket says 'empty' and 'empty_about'. The name is at 'x', 'y', after its bay's name and 'joiner'; each line is a 'step' lower.",
+      "description": "What the pointer is on, told in words: a part in its socket, or a column of spares, is named and its column's 'about' written under in lines wrapped to 'width' (at most 'lines'); an empty socket says 'empty' and 'empty_about' (or the place's own 'empty_about'). The name is at 'x', 'y', after its bay's name and 'joiner'; each line is a 'step' lower.",
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y", "width", "step", "lines", "name_colour", "colour"],

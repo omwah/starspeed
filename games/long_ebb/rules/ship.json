@@ -3,109 +3,78 @@
     {
       "name": "drive",
       "sockets": [
-        {
-          "takes": [
-            "spin_coil",
-            "thrust_bell"
-          ],
-          "repeat": 8
-        }
+        {"takes": ["spin_coil"]},
+        {"takes": ["thrust_bell"]},
+        {"takes": ["spin_coil"]},
+        {"takes": ["thrust_bell"]},
+        {"takes": ["spin_coil"]},
+        {"takes": ["thrust_bell"]},
+        {"takes": ["spin_coil"]},
+        {"takes": ["thrust_bell"]}
       ]
     },
     {
       "name": "lance",
       "sockets": [
-        {
-          "takes": [
-            "lance_emitter",
-            "lance_lens"
-          ],
-          "repeat": 6
-        }
+        {"takes": ["lance_emitter"]},
+        {"takes": ["lance_emitter"]},
+        {"takes": ["lance_emitter"]},
+        {"takes": ["lance_lens"]},
+        {"takes": ["lance_lens"]},
+        {"takes": ["lance_lens"]}
       ]
     },
     {
       "name": "screens",
       "sockets": [
-        {
-          "takes": [
-            "fore_screen",
-            "aft_screen"
-          ],
-          "repeat": 6
-        }
+        {"takes": ["fore_screen"]},
+        {"takes": ["aft_screen"]},
+        {"takes": ["fore_screen"]},
+        {"takes": ["aft_screen"]},
+        {"takes": ["fore_screen"]},
+        {"takes": ["aft_screen"]}
       ]
     },
     {
       "name": "power",
       "sockets": [
-        {
-          "takes": [
-            "cell_stack"
-          ],
-          "repeat": 4
-        }
+        {"takes": ["cell_stack"]},
+        {"takes": ["cell_stack"]},
+        {"takes": ["cell_stack"]},
+        {"takes": ["cell_stack"]}
       ]
     },
     {
       "name": "eyes",
       "sockets": [
-        {
-          "takes": [
-            "star_compass",
-            "range_eye"
-          ],
-          "repeat": 4
-        }
+        {"takes": ["range_eye"]},
+        {"takes": ["gun_mind"]},
+        {"takes": ["star_compass"]},
+        {"takes": ["wing_mind"]}
       ]
     }
   ],
   "new_ship": {
     "fitted": {
-      "drive": [
-        "spin_coil",
-        "thrust_bell",
-        "spin_coil",
-        "thrust_bell",
-        "spin_coil",
-        "thrust_bell",
-        null,
-        null
-      ],
-      "lance": [
-        "lance_emitter",
-        "lance_emitter",
-        "lance_emitter",
-        "lance_lens",
-        "lance_lens",
-        null
-      ],
-      "screens": [
-        "fore_screen",
-        "aft_screen",
-        "fore_screen",
-        "aft_screen",
-        null,
-        null
-      ],
-      "power": [
-        "cell_stack",
-        "cell_stack",
-        "cell_stack",
-        null
-      ],
-      "eyes": [
-        "star_compass",
-        "range_eye",
-        "star_compass",
-        "range_eye"
-      ]
+      "drive": ["spin_coil", "thrust_bell", "spin_coil", "thrust_bell", "spin_coil", "thrust_bell", null, null],
+      "lance": ["lance_emitter", "lance_emitter", null, "lance_lens", "lance_lens", null],
+      "screens": ["fore_screen", "aft_screen", "fore_screen", "aft_screen", null, null],
+      "power": ["cell_stack", "cell_stack", null, null],
+      "eyes": ["range_eye", null, "star_compass", null]
     }
   },
+  "refit_saved_ships": true,
+  "numbers": {
+    "gun_delay": 60,
+    "delay_per_emitter": 18,
+    "most_emitters": 2,
+    "power_per_cell": 36,
+    "radar_percent_per_eye": 50
+  },
   "above_count": {
-    "gun_rate": {"part": "lance_emitter", "above": 3, "percent": 10},
-    "drive": {"part": "thrust_bell", "above": 3, "percent": 8},
-    "turn": {"part": "spin_coil", "above": 3, "percent": 8},
+    "gun_rate": {"part": "lance_emitter", "above": 2, "percent": 20},
+    "drive": {"part": "thrust_bell", "above": 3, "percent": 15},
+    "turn": {"part": "spin_coil", "above": 3, "percent": 15},
     "shield_front": {"part": "fore_screen", "above": 2, "percent": 10},
     "shield_back": {"part": "aft_screen", "above": 2, "percent": 10}
   },
@@ -113,7 +82,8 @@
     "craft": 20,
     "stores": {
       "plating": 24
-    }
+    },
+    "without": ["wing_mind"]
   },
   "roles": {
     "gauges": [
@@ -126,7 +96,8 @@
     "turret": {
       "bay": "lance",
       "volley": 2,
-      "cooled": false
+      "cooled": false,
+      "sockets": [0, 1, 3, 4]
     }
   }
 }

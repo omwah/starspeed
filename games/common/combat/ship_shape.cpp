@@ -92,6 +92,8 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
         out.new_spares[static_cast<std::size_t>(*number)] = count;
     }
     out.plating = shape.plating;
+    out.refit_saved = shape.refit_saved;
+    out.numbers = shape.numbers;
     for (const int bay : shape.hit_table)
         if (bay < 0 || bay >= static_cast<int>(out.bays.size()))
             return core::fail(core::errc::invalid, "the table of hits names bay " +
@@ -126,16 +128,24 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
     if (role.turret) {
         if (auto ok = bay_ok(role.turret->bay, "the turret"); !ok)
             return std::unexpected(ok.error());
+        for (const int socket : role.turret->sockets)
+            if (auto ok = place_ok({role.turret->bay, socket}, "a barrel of the turret"); !ok)
+                return std::unexpected(ok.error());
         for (const auto& id : role.turret->heavy) {
             auto number = fitted_item(items, id, "the turret's heavy parts");
             if (!number)
                 return core::fail(number.error().code, number.error().message);
-            // (The heavy bolt is fired by a part a barrel holds: one of the first four sockets.)
+            // (The heavy bolt is fired by a part a barrel holds: one of the barrels' sockets.)
             const auto& sockets = out.bays[static_cast<std::size_t>(role.turret->bay)].sockets;
+            const auto& named = role.turret->sockets;
             bool takes = false;
-            for (std::size_t s = 0; s < sockets.size() && s < 4; ++s)
-                takes = takes || std::find(sockets[s].takes.begin(), sockets[s].takes.end(),
-                                           *number) != sockets[s].takes.end();
+            for (std::size_t s = 0; s < sockets.size(); ++s) {
+                const bool barrel =
+                    named.empty() ? s < 4
+                                  : std::ranges::find(named, static_cast<int>(s)) != named.end();
+                takes = takes || (barrel && std::ranges::find(sockets[s].takes, *number) !=
+                                                sockets[s].takes.end());
+            }
             if (!takes)
                 return core::fail(
                     core::errc::invalid,
@@ -193,6 +203,12 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
             if (!number)
                 return core::fail(number.error().code, number.error().message);
             stock.stores.emplace_back(*number, count);
+        }
+        for (const auto& id : shape.practice->without) {
+            auto number = fitted_item(items, id, "what the practice stock leaves out");
+            if (!number)
+                return core::fail(number.error().code, number.error().message);
+            stock.without.push_back(*number);
         }
         out.practice = std::move(stock);
     }
@@ -295,7 +311,8 @@ void stock_for_practice(declared_ship& ship, const std::vector<int>& craft) {
     };
     const auto places = places_for(*ship.layout);
     for (std::size_t item = 0; item < places.size() && item < ship.spares.size(); ++item)
-        ship.spares[item] = std::min(ship.spares[item] + places[item], ship_shape::most_count);
+        if (std::ranges::find(stock.without, static_cast<int>(item)) == stock.without.end())
+            ship.spares[item] = std::min(ship.spares[item] + places[item], ship_shape::most_count);
     for (const int item : craft)
         at_least(item, stock.craft);
     for (const auto& [item, count] : stock.stores)
@@ -612,7 +629,7 @@ std::string write_ship(const declared_ship& ship) {
 }
 
 core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
-                                      std::string_view text) {
+                                      std::string_view text, std::vector<int>* loose) {
     const auto bad = [](const std::string& why) {
         return core::fail(core::errc::invalid, "the saved ship: " + why);
     };
@@ -630,6 +647,8 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
             hit.size() != layout->bays.size() ||
             (lost != in.end() && (!lost->is_array() || lost->size() != layout->bays.size())))
             return bad("it does not have the ship's bays");
+        // (What is held by a socket that does not take it: the bay and the part.)
+        std::vector<std::pair<std::size_t, int>> displaced;
         for (std::size_t b = 0; b < layout->bays.size(); ++b) {
             const auto& ids = fitted[b];
             const auto& marks = hit[b];
@@ -646,17 +665,23 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                                                  ids[s].get<std::string>());
                     const int number = static_cast<int>(found - layout->item_ids.begin());
                     const auto& takes = layout->bays[b].sockets[s].takes;
-                    if (found == layout->item_ids.end() ||
-                        std::find(takes.begin(), takes.end(), number) == takes.end())
+                    const bool taken = found != layout->item_ids.end() &&
+                                       std::ranges::find(takes, number) != takes.end();
+                    if (!taken &&
+                        !(layout->refit_saved &&
+                          std::ranges::find(layout->parts, number) != layout->parts.end()))
                         return bad("a socket of bay \"" + layout->bays[b].name +
                                    "\" holds a part it does not take");
-                    socket.part = number;
+                    if (taken)
+                        socket.part = number;
+                    else
+                        displaced.emplace_back(b, number);
                 }
                 if (!marks[s].is_number_integer() || marks[s].get<long long>() < 0 ||
                     marks[s].get<long long>() > 1)
                     return bad("a mark of a hit is not 0 or 1");
                 socket.hit = marks[s].get<long long>() == 1;
-                if (socket.hit && socket.part >= 0)
+                if (socket.hit && !ids[s].is_null())
                     return bad("a socket of bay \"" + layout->bays[b].name +
                                "\" holds a part and is marked as hit");
                 socket.lost = -1;
@@ -674,11 +699,16 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                                                    gone[s].get<std::string>())
                                        : layout->item_ids.end();
                 const int number = static_cast<int>(found - layout->item_ids.begin());
+                const bool taken = found != layout->item_ids.end() &&
+                                   std::ranges::find(takes, number) != takes.end();
                 if (!socket.hit || found == layout->item_ids.end() ||
-                    std::find(takes.begin(), takes.end(), number) == takes.end())
+                    (!taken && !layout->refit_saved))
                     return bad("a socket of bay \"" + layout->bays[b].name +
                                "\" lost a part it does not take, or was not hit");
-                socket.lost = number;
+                if (taken)
+                    socket.lost = number;
+                else
+                    socket.hit = false; // (another socket's part: the mark has nothing to say)
             }
         }
         std::fill(ship.spares.begin(), ship.spares.end(), 0);
@@ -694,6 +724,24 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                 count.get<long long>() > ship_shape::most_count)
                 return bad("the spares of \"" + id + "\" are not a count of an item");
             ship.spares[static_cast<std::size_t>(number)] = count.get<int>();
+        }
+        for (const auto& [b, part] : displaced) {
+            const auto& sockets = layout->bays[b].sockets;
+            std::size_t to = sockets.size();
+            for (const bool hit_too : {false, true})
+                for (std::size_t s = 0; s < sockets.size() && to == sockets.size(); ++s)
+                    if (ship.bays[b][s].part < 0 && ship.bays[b][s].hit == hit_too &&
+                        std::ranges::find(sockets[s].takes, part) != sockets[s].takes.end())
+                        to = s;
+            if (to < sockets.size()) {
+                ship.bays[b][to] = {};
+                ship.bays[b][to].part = part;
+                continue;
+            }
+            auto& count = ship.spares[static_cast<std::size_t>(part)];
+            count = std::min(count + 1, ship_shape::most_count);
+            if (loose)
+                loose->push_back(part);
         }
         const auto& plating = in.at("plating");
         if (!plating.is_number_integer() || plating.get<long long>() < 0 ||

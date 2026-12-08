@@ -506,7 +506,7 @@ TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to
         ASSERT_NE(fight, nullptr);
         const auto* const ship = fight->ship_model().declared();
         ASSERT_NE(ship, nullptr);
-        EXPECT_EQ(ship->fitted_count(), 22);
+        EXPECT_EQ(ship->fitted_count(), 18);
         const auto& items = *game.run.host->data().items;
         for (const auto& [id, count] : std::vector<std::pair<const char*, int>>{
                  {"gnat", 20}, {"hornet", 20}, {"maul", 20}, {"hail_buoy", 6}, {"plating", 24}})

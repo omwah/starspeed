@@ -276,6 +276,8 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                     sprite_a(r, wreck, s.at.x, s.at.y);
                 else
                     sprite_b(r, s.ghost, s.at.x, s.at.y);
+            } else if (!hit && kind == 0 && s.empty >= 0) {
+                sprite_b(r, s.empty, s.at.x, s.at.y); // (the faint shape of what goes here)
             }
         } else if (s.how == engine_room_layout::style::fixed) {
             sprite_a(r, s.fixed, s.at.x, s.at.y);
@@ -617,6 +619,9 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
         } else {
             what = tip.empty;
             about = tip.empty_about;
+            for (const auto& s : assets_.board)
+                if (s.group == here.group && s.slot == here.slot && !s.empty_about.empty())
+                    about = s.empty_about;
         }
         write(0, bay.empty() ? what : (what.empty() ? bay : bay + tip.joiner + what),
               tip.name_colour);

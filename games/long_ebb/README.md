@@ -56,11 +56,10 @@ model's own turn waits while the button is down and goes on from the angle it wa
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
 each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in the practice tug; it
 leaves the saved game, the hold and the story as they were. The practice tug starts fitted as a new game's, with the
-new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) with enough spares of every part to
-fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
+new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) with enough spares of every part but the
+Wingman to fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
 fitted, with its craft and plating and without the spare parts. Tab in the fight opens the engine room with the spares to
-hand, and the fight holds still: click a part in the rack to choose it, then an empty socket; a click on a fitted part
-takes it out. Escape, the right button or Tab goes back to the same fight, and the tug flies as it is now fitted. A part
+hand, and the fight holds still: click an empty socket to give it its part, or a fitted part to take it out. Escape, the right button or Tab goes back to the same fight, and the tug flies as it is now fitted. A part
 the fight has broken is seen as broken and is mended only with a spare; the plating, the craft spent and the rest of the
 harm stay as they are (a screen has no charge to fill: it counts from the first hit after it is fitted). What was moved
 stays fitted for the next fight; nothing broken or spent carries over. Refit as a new tug, the button at the room's top
@@ -98,30 +97,39 @@ how many (a loan says 1), the spare parts and the plating first, then gnats, the
 buoys, seed cases, fuel, the three loans and ballast ice, filled from the top with no gaps. With more kinds than cells the
 column scrolls: the arrows over and under it, the mouse's wheel over it, or the up and down keys moving along it. Pointing
 at a cell tells what is in it, in the words of `words/screens.json`. A click on a socket moves a part between it and the
-column. An empty socket takes the first spare it can; a click on a part in the column chooses it (it is outlined), and an
-empty socket that takes it is then given that one. Nothing else in the column takes a click, and what is no part of a
-socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
+column. Each socket takes one kind of part, and an empty one shows that part's shape, dimmed (`empty` of its socket in
+`layouts/engine_room.json`); a click on it fits a spare of the kind. What is no part of a socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
 The trade page's two lists show six rows each. A list that holds more has an arrow over and under it, lit where there is
 more that way (`scroll_arrows` of `layouts/trade.json`), and scrolls a row by a click on an arrow, by a notch of the
 mouse's wheel over it, or by the keys or a pad walking past its first or last row.
 
-The empty sockets are worth filling. A new tug has three coils, three bells, three emitters and two screens a side, and
-every working part past those helps in a fight (`rules/ship.json`, `above_count`, where each number can be changed; the
+Each socket takes one kind of part (`rules/ship.json`). In the drive coils and bells take turns; in the lance the three
+sockets on the left take emitters and the three on the right lenses; fore and aft screens take turns; the power bay takes
+cell stacks; and the eyes, drawn as a diamond, take the range eye at the top, the Gunner on the right, the Ebb clock at the
+bottom and the Wingman on the left (no way to get a Wingman is made yet). A new tug has three coils, three bells, two
+emitters, two lenses, two screens a side, two cell stacks, a range eye and an Ebb clock, with a second range eye and Ebb
+clock loose. A game saved before the sockets took one kind loads with each part that is now in a wrong socket moved to a
+free right one, or else into the hold (`refit_saved_ships`).
+
+The empty sockets are worth filling (`rules/ship.json`, `numbers` and `above_count`, where each number can be changed; the
 parts' words in `words/screens.json` must then be changed with them):
 
-| part past a new tug's | each adds | most that fit | with all of them |
+| part past a new tug's | adds | most that fit | with all of them |
 |---|---|---|---|
-| lance emitter | about 10 percent to the lance's rate of fire (24 ticks between shots, then 22, 20, 18) | 6 | 18 ticks |
-| fore or aft screen | one hit in ten from that side turned aside (50 in 100, then 60, 70, 80, 90) | 6 on one side | 90 in 100, and none the other way |
-| thrust bell | 8 percent to top speed and main drive thrust | 8 | 140 percent |
-| spin coil | 8 percent to the turn rate | 8 | 140 percent |
+| lance emitter | about 20 percent to the lance's rate of fire (24 ticks between shots, then 20) | 3 | 20 ticks |
+| lance lens | 30 to the lance's damage (150, then 180) | 3 | 180 |
+| fore or aft screen | one hit in ten from that side turned aside (50 in 100, then 60) | 3 a side | 60 in 100 |
+| cell stack | 45 to top speed (90, then 135 and 180); no thrust | 4 | 180 |
+| thrust bell | 15 percent to top speed and main drive thrust | 4 | 115 percent, 207 with four stacks |
+| spin coil | 15 percent to the turn rate | 4 | 115 percent |
 
 A part a hit knocks out loses its share at once. The shield bars on the console show what is past two screens as a white
-strip over them. Nothing is lost by flying with fewer parts than a new tug that was not lost before. None are spare at the start: in a
-run the Orrow sell coils and bells, the Sesh emitters and the Vellid screens (`prices.json`), and practice combat's stock
-has them all. A fourth coil and a fourth bell make a fourth drive pair, which burns no less fuel than three.
+strip over them. With one emitter the lance waits 42 ticks between shots and with none 60. Nothing is lost by flying
+with fewer parts than a new tug that was not lost before. No coils or bells are spare at the start: in a run the Orrow
+sell coils and bells, the Sesh emitters and the Vellid screens (`prices.json`), and practice combat's stock has them
+all. A fourth coil and a fourth bell make a fourth drive pair, which burns no less fuel than three.
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.
@@ -134,15 +142,16 @@ another file is named:
 
 | Key | Now | What it does |
 |---|---|---|
-| `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (24 for each working cell stack). Three stacks, as a new tug has: 90; four: 120. The speed slider follows by itself. |
+| `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (36 for each working cell stack, `numbers.power_per_cell` of `rules/ship.json`). Two stacks, as a new tug has: 90; three: 135; four: 180. The speed slider follows by itself. |
 | `thrust_accel` | 64 | **Acceleration**: the most the engines change the velocity in a frame, 32 being a speed of 1. At 64, 0 to 90 takes about 48 frames (3.2 s). It also bends the tug's path in a turn and burns off the drift of a ram. |
 | `throttle_spool` | 6 | Frames over which the thrust builds up when more speed is asked. |
 | `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (6 s). |
-| `thrust_power_ref` | 72 | The power at which the engines have the whole thrust; with less the thrust is less in proportion. Leave it at three stacks' power. |
+| `thrust_power_ref` | 72 | The power at which the engines have the whole thrust; with less the thrust is less in proportion. Leave it at two stacks' power. |
 | `thruster_sway`, `thruster_heave`, `thruster_surge`, `thruster_top` | 12288, 12288, 12288, 20 | The maneuvering thrusters (WASD, QE, Space and Ctrl) and the most speed they give. The numbers above do not change them. |
 
 `player_top_speed` in `rules/fight.json` does not set the tug's speed: the cockpit puts the power's speed in its place
-as soon as it opens. The 24 of a cell stack is the game's code (`power_per_cell` in `long_ebb_rules.h`). Enemy ships'
+as soon as it opens. The 36 of a cell stack is `numbers.power_per_cell` of `rules/ship.json`. Cell stacks past two raise
+the top speed and add no thrust, so the faster tug takes as much longer to reach it, and to stop. Enemy ships'
 speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`.
 
 ## Masses
@@ -243,8 +252,8 @@ detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airp
 [docs/controls.md](../../docs/controls.md#the-long-ebb).
 
 **The blaster turret.** `Space` goes from the cockpit to the turret (the whole screen, its own aim, the tug holding its
-course). Its barrels are the first four sockets of the lance's bay (`turret` of `rules/ship.json`): a working part there is a
-working barrel. `Return` fires them two at a time; a barrel holds three shots, none as a fight begins, and takes one back
+course). Its barrels are the first and second sockets of each side of the lance's bay (`turret` of `rules/ship.json`,
+`sockets`): a working part there is a working barrel. `Return` fires them two at a time; a barrel holds three shots, none as a fight begins, and takes one back
 every eighth beat. A bolt does 20, with the sound of the blasters, and flies 31 frames, some 3750 units
 (`cannon_life_extra` of `rules/fight.json`); the sight's box shows within 2400 (`turret_sight_range`). The turret has the
 chosen target's red corners and edge arrow, `T` chooses the next target, the radar is at the bottom, and `G` lets a gnat go

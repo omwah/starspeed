@@ -48,8 +48,19 @@ inline constexpr std::size_t most_difference_lines = 8;
 nlohmann::json price_row_by_id(const trade::price_row& row, const trade::item_table& items);
 
 /// The row of a saved object of that form: an id the list does not have, or one it has and the
-/// object lacks, or a price that is not a whole number from 0 to 255, is refused naming it.
+/// object lacks, or a price that is not a whole number from 0 to 255, is refused naming it. An item
+/// `added_later` that the object lacks is not refused: it has the price `own` gives it (nothing
+/// without `own`).
 core::result<trade::price_row> price_row_from_ids(const nlohmann::json& saved,
-                                                  const trade::item_table& items);
+                                                  const trade::item_table& items,
+                                                  const trade::price_row* own = nullptr);
+
+/// Brings a description saved before the game's last changes up to what the game says, where the
+/// game allows it, so that the two compare as the same: an item the game marks as added later and
+/// the saved description lacks is put in it; and where the game refits a saved ship as it reads it
+/// (`ship_shape::refit_saved`), a saved ship of the same bays with as many sockets in each is given
+/// the game's lists of what the sockets take. Anything else still differs.
+void accept_earlier(nlohmann::json& saved, const nlohmann::json& game,
+                    const hooks::game_data& data);
 
 } // namespace starspeed::games::common

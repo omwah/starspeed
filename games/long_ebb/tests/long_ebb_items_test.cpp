@@ -412,10 +412,11 @@ TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a
                 out.insert(items.at(i).id);
         return out;
     };
-    // A new tug has parts of all nine kinds in its sockets and none loose: no page lists one.
-    const std::vector<std::string> parts{"spin_coil",  "thrust_bell",  "lance_emitter",
-                                         "lance_lens", "fore_screen",  "aft_screen",
-                                         "cell_stack", "star_compass", "range_eye"};
+    // A new tug has parts of all nine kinds in its sockets, and of them only a second Ebb clock
+    // and range eye loose: no page lists any other.
+    const std::vector<std::string> parts{"spin_coil",  "thrust_bell", "lance_emitter",
+                                         "lance_lens", "fore_screen", "aft_screen",
+                                         "cell_stack"};
     for (const int species : {2, 3, 4})
         for (const auto& id : offerable(species)) {
             EXPECT_EQ(std::ranges::count(parts, id), 0) << id << " is fitted, species " << species;
@@ -432,7 +433,7 @@ TEST(long_ebb_items, the_trade_page_lists_only_what_is_loose_in_the_hold_never_a
     auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
     ASSERT_NE(page, nullptr);
     EXPECT_EQ(page->session().available(game.item("cell_stack")), 1)
-        << "the other two stay fitted and are not counted";
+        << "the other one stays fitted and is not counted";
 }
 
 TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bought_last) {
@@ -448,8 +449,9 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
     std::vector<std::string> rows;
     for (const int i : page->player_rows(false))
         rows.push_back(game.run.host->data().items->at(i).id);
-    EXPECT_EQ(rows, (std::vector<std::string>{"hornet", "seed_case", "gnat", "maul", "scoop_pod",
-                                              "hail_buoy", "plating"}));
+    EXPECT_EQ(rows,
+              (std::vector<std::string>{"star_compass", "range_eye", "hornet", "seed_case", "gnat",
+                                        "maul", "scoop_pod", "hail_buoy", "plating"}));
     auto& session = const_cast<games::trade::session&>(page->session());
     EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
     const auto words = json_of("layouts/trade.json").at("words");
@@ -676,10 +678,10 @@ TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_f
     auto* const fight = open_fight(game);
     ASSERT_NE(fight, nullptr);
     game.walk->run_ticks(12);
-    EXPECT_EQ(fight->ship_model().drive_percent(), 108);
-    EXPECT_EQ(fight->ship_model().turn_percent(), 108);
+    EXPECT_EQ(fight->ship_model().drive_percent(), 115);
+    EXPECT_EQ(fight->ship_model().turn_percent(), 115);
     const auto& tug = wide_world_of(*fight).bodies[0];
-    EXPECT_EQ(tug.top_speed, 97);
+    EXPECT_EQ(tug.top_speed, 103);
     EXPECT_GT(tug.turn_rate, 8192);
     // A leg burns what it did with three pairs.
     EXPECT_EQ(fight->ship_model().fuel_for(60), fight->ship_model().fuel_for(1));

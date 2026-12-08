@@ -47,6 +47,8 @@ the group's size: 10, 12, 13, 13 and 7), drawn at `at`:
 | `checked` | stands at its list's still picture while it is not working |
 | `only_one` | shown only while the fitting is of kind 1 |
 | `ghost` | the picture (second sheet) left where the fitting was knocked out |
+| `empty` | optional: the picture (second sheet) drawn while the socket is empty and no hit emptied it, such as a faint shape of what goes there |
+| `empty_about` | optional: what the tip says of this socket while it is empty, in place of the tip's `empty_about` |
 | `broken` | optional: the pictures (first sheet) of the fitting broken, one for each kind (at most three, -1 for none). Where the fitting was knocked out, the one of the kind that was lost is drawn in place of `ghost`; of the first kind when the ship does not say which was lost or the kind lost has none. A place without it, or with neither, draws `ghost` |
 | `flash` | the place, 0 to 7, that can be lit up there: then `flash_pictures.lit` shows while it is lit, `flash_pictures.hit` when it is knocked out, and it cannot be filled while lit |
 | `line` | a line drawn after the place: `{"from": 100, "to": 110, "y": 77, "colour": 19}` |
@@ -89,7 +91,7 @@ what the part is and does. With a tip, a part pointed at in its socket is writte
 `" - "`) and its name (the column's first tier, less any padding spaces), at `x`, `y` in `name_colour`; under it, a
 `step` lower each, its column's `about` is written in `colour`, wrapped into lines no wider than `width`, at most `lines`
 of them. A column of spares pointed at keeps its listing line (put it at the same place) and has its `about` written under
-as well. An empty socket reads `empty` and then `empty_about`. A record without a `tip` names only the bay, as before. The
+as well. An empty socket reads `empty` and then `empty_about`, or the place's own `empty_about`. A record without a `tip` names only the bay, as before. The
 parts a game's ship has are found by the column: a part with no column has no words.
 
 ## Keepsakes

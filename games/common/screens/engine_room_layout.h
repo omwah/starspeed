@@ -70,6 +70,11 @@ struct engine_room_layout {
         /// `ghost` (of kind 1, when the ship does not say which was lost). -1: none, `ghost` is
         /// drawn, as it is by a record without them.
         std::array<int, 3> broken{-1, -1, -1};
+        /// The picture (second sheet) of an empty socket that no hit emptied: the faint shape of
+        /// what it takes (-1: none, only the socket is seen).
+        int empty = -1;
+        /// What the tip says of this socket while it is empty (empty: the tip's `empty_about`).
+        std::string empty_about;
         style how = style::animated;
         bool checked = false;  ///< stands at its still picture while it is not working
         bool only_one = false; ///< shown only while the fitting is of kind 1

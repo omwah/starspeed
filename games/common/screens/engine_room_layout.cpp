@@ -178,7 +178,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             std::vector<int> lists, broken;
             if (!r.keys(p,
                         {"group", "slot", "at", "ghost", "broken", "style", "checked", "only_one",
-                         "flash", "lists", "picture", "line"},
+                         "flash", "lists", "picture", "line", "empty", "empty_about"},
                         at) ||
                 !r.number(p, "group", 0, (own_ship ? layout::most_groups : layout::groups) - 1,
                           made.group, at, true))
@@ -194,8 +194,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 !r.number(p, "flash", -1, layout::flash_places - 1, made.flash, at) ||
                 !rd.numbers(p, "lists", 0, -1, most_lists - 1, lists, at, false, 3) ||
                 !rd.numbers(p, "broken", 0, -1, most_pictures - 1, broken, at, false, 3) ||
-                !r.number(p, "picture", -1, most_pictures - 1, made.fixed, at))
+                !r.number(p, "picture", -1, most_pictures - 1, made.fixed, at) ||
+                !r.number(p, "empty", -1, most_pictures - 1, made.empty, at) ||
+                !r.words(p, "empty_about", made.empty_about, at, false))
                 return false;
+            if (made.empty >= 0 && !picture_of(made.empty, b_count))
+                return r.fail(at, "'empty' must be one of the pictures of 'cuts_b'");
             if (p.contains("ghost") && made.ghost >= 0 && !picture_of(made.ghost, b_count))
                 return r.fail(at, "'ghost' must be one of the pictures of 'cuts_b'");
             if (p.contains("picture") && made.fixed >= 0 && !picture_of(made.fixed, a_count))

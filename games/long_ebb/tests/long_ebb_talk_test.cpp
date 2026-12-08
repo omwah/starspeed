@@ -699,8 +699,9 @@ TEST(long_ebb_talk, where_says_where_the_talk_is_the_day_and_what_the_tug_holds)
     act(game, 5, "ebb", "where");
     EXPECT_EQ(vars["ebb.day"], 40);
     EXPECT_EQ(vars["have.tide_chart"], 0);
-    EXPECT_EQ(vars["have.spares"], 26) << "the starting hold: four gnats, a hornet, a maul, six "
-                                          "buoys, six plating, six seed cases and two pods";
+    EXPECT_EQ(vars["have.spares"], 28) << "the starting hold: four gnats, a hornet, a maul, six "
+                                          "buoys, six plating, six seed cases, two pods, an Ebb "
+                                          "clock and a range eye";
     EXPECT_FALSE(vars.contains("have.fuel")) << "the tank is not a thing held";
 }
 
@@ -927,35 +928,36 @@ TEST(long_ebb_talk, the_tug_counts_the_ebb_clocks_that_work_as_the_dial_does) {
         act(game, 2, "ebb", "where");
         return vars["have.working.star_compass"];
     };
-    // The starting tug has two Ebb clocks in its eyes' bay, both working.
-    EXPECT_EQ(count(), 2);
+    // The starting tug has one Ebb clock in its eyes' bay, working, and one loose: that one can go.
+    EXPECT_EQ(count(), 1);
     EXPECT_EQ(vars["have.star_compass"], 2);
-    // One that does not work, fitted but not counted by the dial (as the rules read a part that
-    // is there and not working), is aboard and does not count.
+    EXPECT_EQ(vars["have.giveable.star_compass"], 1);
+    // Another loose in the hold is not the dial's either, but it can be given.
+    view.cargo().add(compass, 1);
+    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(vars["have.star_compass"], 3);
+    EXPECT_EQ(vars["have.giveable.star_compass"], 2);
+    // The fitted one not working (as the rules read a part that is there and not working) is
+    // aboard and does not count, and with none that works none can go.
     int first = -1;
     for (std::size_t i = 0; i < ship->bays[4].size() && first < 0; ++i)
         if (ship->bays[4][i].part == compass)
             first = static_cast<int>(i);
     ASSERT_GE(first, 0);
     ship->bays[4][static_cast<std::size_t>(first)].working = false;
-    EXPECT_EQ(count(), 1);
-    EXPECT_EQ(vars["have.star_compass"], 2);
-    EXPECT_EQ(vars["have.giveable.star_compass"], 0) << "the one that works must stay";
-    // One loose in the hold is not the dial's either, but it can be given.
-    view.cargo().add(compass, 1);
-    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(count(), 0);
     EXPECT_EQ(vars["have.star_compass"], 3);
-    EXPECT_EQ(vars["have.giveable.star_compass"], 1);
-    // A hit takes a part out of its socket: it is gone from both counts.
+    EXPECT_EQ(vars["have.giveable.star_compass"], 0);
+    // A hit takes a part out of its socket: it is gone from the count of what is aboard too.
     ship->bays[4][static_cast<std::size_t>(first)].part = -1;
     ship->bays[4][static_cast<std::size_t>(first)].hit = true;
-    EXPECT_EQ(count(), 1);
+    EXPECT_EQ(count(), 0);
     EXPECT_EQ(vars["have.star_compass"], 2);
-    // Fitted again: two work.
+    // Fitted again: it works.
     ship->bays[4][static_cast<std::size_t>(first)].part = compass;
     ship->bays[4][static_cast<std::size_t>(first)].hit = false;
     ship->refresh();
-    EXPECT_EQ(count(), 2);
+    EXPECT_EQ(count(), 1);
 }
 
 namespace {

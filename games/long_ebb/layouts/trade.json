@@ -219,6 +219,18 @@
     192,
     96,
     96
+   ],
+   [
+    480,
+    192,
+    96,
+    96
+   ],
+   [
+    576,
+    192,
+    96,
+    96
    ]
   ],
   "pictures": [
@@ -242,7 +254,9 @@
    17,
    18,
    19,
-   20
+   20,
+   21,
+   22
   ]
  },
  "page": {
@@ -1141,16 +1155,18 @@
    "Tide chart",
    "Keel weld",
    "Wake line",
-   "Ballast ice"
+   "Ballast ice",
+   "Gunner",
+   "Wingman"
   ],
   "about": [
-   "Spin coil: drive pair half; extras turn faster.",
-   "Thrust bell: drive pair half; extras add speed.",
-   "Lance emitter: each makes the lance fire sooner.",
+   "Spin coil: drive pair half; a fourth turns faster.",
+   "Thrust bell: drive pair half; a fourth adds speed.",
+   "Lance emitter: two give full pace, three more.",
    "Lance lens: makes the lance hit harder.",
    "Fore screen: blocks some hits from the front.",
    "Aft screen: blocks some hits from behind.",
-   "Cell stack: power for speed in a fight.",
+   "Cell stack: each adds speed in a fight.",
    "Ebb clock: shows the days of the Ebb.",
    "Range eye: lengthens the radar's reach.",
    "Gnat: a small craft that homes on a ship.",
@@ -1164,7 +1180,9 @@
    "Tide chart: the Vellid's way out of the Shoal.",
    "Keel weld: Orrow work to hold the ark's spine.",
    "Wake line: Sesh line to pull the ark clear.",
-   "Ballast ice: mined ice, good for trade."
+   "Ballast ice: mined ice, good for trade.",
+   "Gunner: a mind for the blaster turret.",
+   "Wingman: a mind to fly the Hornet."
   ],
   "refusals": {
    "nothing": "The table is bare.",

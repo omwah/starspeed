@@ -77,15 +77,26 @@ struct surplus_game {
     /// clock that misses one in seven).
     void settle() { walk->run_ticks(12); }
 
-    /// The bay holds `count` of the item from its first socket, and nothing else.
+    /// The first `count` of the bay's sockets that take the item hold it and the others of them
+    /// nothing; the bay's other sockets are left as they are.
     void fill(std::size_t bay, const char* id, int count) {
         auto& sockets = ship().bays[bay];
+        const int part = item(id);
         for (std::size_t s = 0; s < sockets.size(); ++s) {
-            sockets[s].part = static_cast<int>(s) < count ? item(id) : -1;
+            if (ship().layout->bays[bay].sockets[s].takes.front() != part)
+                continue;
+            sockets[s].part = count-- > 0 ? part : -1;
             sockets[s].hit = false;
         }
         ship().refresh();
         settle();
+    }
+    /// How many of the item are fitted in the bay and working.
+    int working(std::size_t bay, const char* id) {
+        int n = 0;
+        for (const auto& socket : ship().bays[bay])
+            n += socket.working && socket.part == item(id);
+        return n;
     }
     /// The bays as a new tug has them.
     void as_new() {
@@ -252,13 +263,13 @@ TEST(long_ebb_surplus, a_new_tug_flies_and_fights_as_it_did) {
     EXPECT_EQ(game.world().thrust_of_player(), 64);
 }
 
-TEST(long_ebb_surplus, each_lance_emitter_past_three_fires_the_lance_faster) {
+TEST(long_ebb_surplus, a_third_lance_emitter_fires_the_lance_faster) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_gun");
     ASSERT_TRUE(game.open());
-    const std::array<int, 7> waits{60, 48, 36, 24, 22, 20, 18};
+    const std::array<int, 4> waits{60, 42, 24, 20};
     int before = 0;
-    for (int n = 0; n <= 6; ++n) {
+    for (int n = 0; n <= 3; ++n) {
         game.fill(lance, "lance_emitter", n);
         EXPECT_EQ(game.tug().main_gun_delay(), waits[static_cast<std::size_t>(n)]) << n;
         const int fired = game.shots(2520);
@@ -270,14 +281,15 @@ TEST(long_ebb_surplus, each_lance_emitter_past_three_fires_the_lance_faster) {
     }
 }
 
-TEST(long_ebb_surplus, every_screen_past_two_turns_more_of_that_sides_hits_aside) {
+TEST(long_ebb_surplus, a_third_screen_turns_more_of_that_sides_hits_aside) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_screens");
     ASSERT_TRUE(game.open());
-    const std::array<int, 7> expected{0, 250, 500, 600, 700, 800, 900};
-    for (int n = 0; n <= 6; ++n) {
+    const std::array<int, 4> expected{0, 250, 500, 600};
+    for (int n = 0; n <= 3; ++n) {
         const auto want = expected[static_cast<std::size_t>(n)];
         game.fill(screens_bay, "fore_screen", n);
+        game.fill(screens_bay, "aft_screen", 0);
         const int ahead = game.turned_aside(0);
         const int astern_of_fore = game.turned_aside(0x7000);
         game.fill(screens_bay, "aft_screen", n);
@@ -290,14 +302,14 @@ TEST(long_ebb_surplus, every_screen_past_two_turns_more_of_that_sides_hits_aside
     }
 }
 
-TEST(long_ebb_surplus, each_thrust_bell_past_three_adds_to_top_speed_and_thrust) {
+TEST(long_ebb_surplus, a_fourth_thrust_bell_adds_to_top_speed_and_thrust) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_bells");
     ASSERT_TRUE(game.open());
-    const std::array<int, 9> tops{90, 90, 90, 90, 97, 104, 111, 118, 126};
-    const std::array<int, 9> thrusts{64, 64, 64, 64, 69, 74, 79, 84, 89};
+    const std::array<int, 5> tops{90, 90, 90, 90, 103};
+    const std::array<int, 5> thrusts{64, 64, 64, 64, 73};
     double early_before = 0, top_before = 0;
-    for (int n = 0; n <= 8; ++n) {
+    for (int n = 0; n <= 4; ++n) {
         game.fill(drive, "thrust_bell", n);
         game.frame();
         const auto at = static_cast<std::size_t>(n);
@@ -320,13 +332,13 @@ TEST(long_ebb_surplus, each_thrust_bell_past_three_adds_to_top_speed_and_thrust)
     }
 }
 
-TEST(long_ebb_surplus, each_spin_coil_past_three_turns_the_tug_faster) {
+TEST(long_ebb_surplus, a_fourth_spin_coil_turns_the_tug_faster) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_coils");
     ASSERT_TRUE(game.open());
-    const std::array<int, 9> rates{8192, 8192, 8192, 8192, 8847, 9502, 10158, 10813, 11468};
+    const std::array<int, 5> rates{8192, 8192, 8192, 8192, 9420};
     double before = 0;
-    for (int n = 0; n <= 8; ++n) {
+    for (int n = 0; n <= 4; ++n) {
         game.fill(drive, "spin_coil", n);
         game.frame();
         EXPECT_EQ(game.world().bodies[0].turn_rate, rates[static_cast<std::size_t>(n)]) << n;
@@ -350,27 +362,27 @@ TEST(long_ebb_surplus, the_coils_turn_the_tug_faster_under_the_quick_controls_to
     ASSERT_TRUE(game.enter());
     game.fill(drive, "spin_coil", 3);
     const double three = game.turn_rate();
-    game.fill(drive, "spin_coil", 8);
-    const double eight = game.turn_rate();
-    report("quick controls: coils 3 turn " + std::to_string(three) + ", coils 8 turn " +
-           std::to_string(eight));
-    EXPECT_NEAR(eight / three, 1.4, 0.03);
+    game.fill(drive, "spin_coil", 4);
+    const double four = game.turn_rate();
+    report("quick controls: coils 3 turn " + std::to_string(three) + ", coils 4 turn " +
+           std::to_string(four));
+    EXPECT_NEAR(four / three, 1.15, 0.03);
 }
 
 TEST(long_ebb_surplus, the_power_and_the_drive_parts_work_together) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_cells");
     ASSERT_TRUE(game.open());
-    game.fill(drive, "thrust_bell", 8);
+    game.fill(drive, "thrust_bell", 4);
     for (int cells = 0; cells <= 4; ++cells) {
         game.fill(power, "cell_stack", cells);
         game.frame();
         game.frame();
-        EXPECT_EQ(game.world().bodies[0].top_speed, cells * 30 * 140 / 100) << cells;
+        EXPECT_EQ(game.world().bodies[0].top_speed, cells * 45 * 115 / 100) << cells;
         // (The thrust is capped at a new tug's power, and the bells are over the cap.)
-        EXPECT_EQ(game.world().thrust_of_player(), 64 * std::min(cells * 30, 90) * 140 / (90 * 100))
+        EXPECT_EQ(game.world().thrust_of_player(), 64 * std::min(cells * 45, 90) * 115 / (90 * 100))
             << cells;
-        report("8 bells, cells " + std::to_string(cells) + ": top " +
+        report("4 bells, cells " + std::to_string(cells) + ": top " +
                std::to_string(game.world().bodies[0].top_speed) + ", thrust " +
                std::to_string(game.world().thrust_of_player()));
     }
@@ -380,33 +392,30 @@ TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_hit");
     ASSERT_TRUE(game.open());
-    const auto working = [&](std::size_t bay) {
-        return game.ship().working_in(static_cast<int>(bay));
-    };
-    game.fill(drive, "thrust_bell", 8);
-    game.fill(lance, "lance_emitter", 6);
-    game.fill(screens_bay, "fore_screen", 6);
+    game.fill(drive, "thrust_bell", 4);
+    game.fill(lance, "lance_emitter", 3);
+    game.fill(screens_bay, "fore_screen", 3);
     game.frame();
-    ASSERT_EQ(game.tug().main_gun_delay(), 18);
-    ASSERT_EQ(game.tug().shield_front_extra(), 40);
-    ASSERT_EQ(game.world().bodies[0].top_speed, 126);
-    // Hits that land, as the fight gives them to the ship, until each of the three bays has lost
-    // a part.
+    ASSERT_EQ(game.tug().main_gun_delay(), 20);
+    ASSERT_EQ(game.tug().shield_front_extra(), 10);
+    ASSERT_EQ(game.world().bodies[0].top_speed, 103);
+    const auto bells = [&] { return game.working(drive, "thrust_bell"); };
+    const auto emitters = [&] { return game.working(lance, "lance_emitter"); };
+    const auto fores = [&] { return game.working(screens_bay, "fore_screen"); };
+    // Hits that land, as the fight gives them to the ship, until one of each of the three kinds
+    // has been lost.
     core::msc_lcg rng(7);
-    for (int i = 0;
-         i < 400 && (working(drive) == 8 || working(lance) == 6 || working(screens_bay) == 6); ++i)
+    for (int i = 0; i < 400 && (bells() == 4 || emitters() == 3 || fores() == 3); ++i)
         game.tug().hit(games::combat::hit_effect::breaks, 40, rng);
-    ASSERT_LT(working(drive), 8);
-    ASSERT_LT(working(lance), 6);
-    ASSERT_LT(working(screens_bay), 6);
+    ASSERT_LT(bells(), 4);
+    ASSERT_LT(emitters(), 3);
+    ASSERT_LT(fores(), 3);
     game.settle();
     const auto above = [](int count, int part) { return std::max(0, count - part); };
-    EXPECT_EQ(game.tug().main_gun_delay(),
-              working(lance) >= 3 ? games::combat::quicker_delay(24, working(lance) - 3, 10)
-                                  : 60 - 12 * working(lance));
-    EXPECT_EQ(game.tug().shield_front_extra(), above(working(screens_bay), 2) * 10);
-    EXPECT_EQ(game.world().shield_front_extra, above(working(screens_bay), 2) * 10);
-    EXPECT_EQ(game.tug().drive_percent(), 100 + above(working(drive), 3) * 8);
+    EXPECT_EQ(game.tug().main_gun_delay(), emitters() >= 2 ? 24 : 60 - 18 * emitters());
+    EXPECT_EQ(game.tug().shield_front_extra(), above(fores(), 2) * 10);
+    EXPECT_EQ(game.world().shield_front_extra, above(fores(), 2) * 10);
+    EXPECT_EQ(game.tug().drive_percent(), 100 + above(bells(), 3) * 15);
     EXPECT_EQ(game.world().player_drive_percent, game.tug().drive_percent());
 }
 
@@ -423,7 +432,7 @@ TEST(long_ebb_surplus, the_consoles_shield_bars_show_what_is_past_two_screens) {
             bars.push_back({a.at("x").get<int>(), a.at("y").get<int>(), a.at("w").get<int>(),
                             a.at("h").get<int>()});
             colour = bar.at("over").at("colour").get<int>();
-            EXPECT_EQ(bar.at("over").at("full").get<int>(), 40);
+            EXPECT_EQ(bar.at("over").at("full").get<int>(), 10);
         }
     ASSERT_EQ(bars.size(), 2u);
     const auto palette = json_of("tools/palette.json").at("colours").at(colour);
@@ -450,21 +459,17 @@ TEST(long_ebb_surplus, the_consoles_shield_bars_show_what_is_past_two_screens) {
     EXPECT_EQ(laid(1), 0);
     game.keep("bars_new_tug");
     const int length = bars[0][2] - 2; // (the frame)
-    for (int n = 3; n <= 6; ++n) {
-        game.fill(screens_bay, "fore_screen", n);
-        game.frame();
-        game.frame();
-        EXPECT_EQ(laid(0), length * (n - 2) * 10 / 40) << n;
-        EXPECT_EQ(laid(1), 0) << n;
-    }
-    game.keep("bars_six_fore");
-    for (std::size_t s = 0; s < 6; ++s)
-        game.ship().bays[screens_bay][s].part = game.item(s < 3 ? "fore_screen" : "aft_screen");
-    game.ship().refresh();
+    game.fill(screens_bay, "fore_screen", 3);
     game.frame();
     game.frame();
-    EXPECT_EQ(laid(0), length * 10 / 40);
-    EXPECT_EQ(laid(1), length * 10 / 40);
+    EXPECT_EQ(laid(0), length);
+    EXPECT_EQ(laid(1), 0);
+    game.keep("bars_three_fore");
+    game.fill(screens_bay, "aft_screen", 3);
+    game.frame();
+    game.frame();
+    EXPECT_EQ(laid(0), length);
+    EXPECT_EQ(laid(1), length);
     game.keep("bars_three_a_side");
 }
 
@@ -494,15 +499,15 @@ TEST(long_ebb_surplus, a_ship_that_gives_no_above_count_has_nothing_past_a_new_t
     surplus_game game("starspeed_long_ebb_surplus_none");
     with_ship_file(game.run, copy, [](nlohmann::json& ship) { ship.erase("above_count"); });
     ASSERT_TRUE(game.open());
-    game.fill(lance, "lance_emitter", 6);
-    game.fill(screens_bay, "fore_screen", 6);
-    game.fill(drive, "thrust_bell", 8);
+    game.fill(lance, "lance_emitter", 3);
+    game.fill(screens_bay, "fore_screen", 3);
+    game.fill(drive, "thrust_bell", 4);
     EXPECT_EQ(game.tug().main_gun_delay(), 24);
     EXPECT_EQ(game.tug().shield_front_extra(), 0);
     EXPECT_EQ(game.tug().drive_percent(), 100);
     EXPECT_EQ(game.world().bodies[0].top_speed, 90);
     EXPECT_NEAR(game.turned_aside(0), 500, 12);
-    game.fill(drive, "spin_coil", 8);
+    game.fill(drive, "spin_coil", 4);
     EXPECT_EQ(game.world().bodies[0].turn_rate, 8192);
 }
 
@@ -517,8 +522,8 @@ TEST(long_ebb_surplus, the_numbers_are_the_ship_files_and_a_wrong_one_is_refused
         });
         ASSERT_TRUE(game.open());
         EXPECT_EQ(game.tug().drive_percent(), 115);
-        game.fill(lance, "lance_emitter", 5);
-        EXPECT_EQ(game.tug().main_gun_delay(), 12);
+        game.fill(lance, "lance_emitter", 3);
+        EXPECT_EQ(game.tug().main_gun_delay(), 16);
     }
     for (const auto& wrong :
          {nlohmann::json{{"gun_rate", {{"part", "no_such_part"}, {"above", 3}, {"percent", 1}}}},

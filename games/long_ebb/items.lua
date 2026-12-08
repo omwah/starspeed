@@ -23,4 +23,6 @@ return {
   "keel_weld",
   "wake_line",
   "ballast_ice",
+  "gun_mind",
+  "wing_mind",
 }

@@ -56,9 +56,9 @@ using box = std::array<int, 4>;
 /// as the spares always stood, then everything else.
 const std::vector<std::string> rack_order{
     "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
-    "cell_stack", "star_compass", "range_eye",     "plating",    "gnat",        "hornet",
-    "maul",       "scoop_pod",    "hail_buoy",     "seed_case",  "fuel",        "tide_chart",
-    "keel_weld",  "wake_line",    "ballast_ice"};
+    "cell_stack", "star_compass", "range_eye",     "plating",    "gun_mind",    "wing_mind",
+    "gnat",       "hornet",       "maul",          "scoop_pod",  "hail_buoy",   "seed_case",
+    "fuel",       "tide_chart",   "keel_weld",     "wake_line",  "ballast_ice"};
 
 /// The rack's cells, from the record.
 std::vector<box> rack_cells() {
@@ -216,6 +216,17 @@ void notch(play& game, const char* code) {
     game.walk->feed(key(code, true));
     game.walk->feed(key(code, false));
     game.walk->run_ticks(2);
+}
+
+/// The room opened with the rack wound down to what stands last in it (a new tug holds nearly as
+/// much as the rack has cells), the pointer then off every part.
+content::image open_room_at_end(play& game) {
+    open_room(game);
+    point_at(game, middle(rack_cells()[4]));
+    for (int i = 0; i < 30; ++i)
+        notch(game, "mouse:wheel_down");
+    point_away(game);
+    return game.walk->picture();
 }
 
 games::screens::engine_room_screen* room_on_top(play& game) {
@@ -542,7 +553,7 @@ TEST(long_ebb_keepsakes, parts_move_between_the_sockets_and_the_rack_and_nothing
     for (int i = 0; i < 30; ++i)
         notch(game, "mouse:wheel_down");
     const int most = screen->rack_scroll();
-    EXPECT_EQ(most, 10);
+    EXPECT_EQ(most, 12);
     click_at(game, second);
     EXPECT_EQ(screen->rack_scroll(), most);
     point_at(game, middle(cells[4]));
@@ -585,13 +596,13 @@ TEST(long_ebb_keepsakes, the_room_shows_a_loan_in_the_rack_only_once_it_is_aboar
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_room");
     ASSERT_TRUE(game.begin());
-    const auto bare = open_room(game);
+    const auto bare = open_room_at_end(game);
     keep(bare, "engine_room_no_loans");
     close_room(game);
     content::image before = bare;
     for (const auto& id : loans) {
         lend(game, id);
-        const auto shown = open_room(game);
+        const auto shown = open_room_at_end(game);
         keep(shown, "engine_room_" + id);
         EXPECT_GT(differing(before, shown, whole_rack), 200) << id;
         EXPECT_EQ(differing(bare, shown, machines), 0) << id;
@@ -604,7 +615,7 @@ TEST(long_ebb_keepsakes, the_room_shows_a_loan_in_the_rack_only_once_it_is_aboar
         for (const auto& id : loans)
             view.cargo().add(game.item(id.c_str()), -1);
     }
-    const auto& gone = open_room(game);
+    const auto gone = open_room_at_end(game);
     EXPECT_EQ(differing(bare, gone, {0, 0, 1919, 1079}), 0);
     close_room(game);
 }
@@ -617,7 +628,7 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_ice");
     ASSERT_TRUE(game.begin());
-    const auto bare = open_room(game);
+    const auto bare = open_room_at_end(game);
     keep(bare, "engine_room_no_ice");
     close_room(game);
     const auto before = game.held("ballast_ice");
@@ -627,7 +638,7 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
         view.cargo().add(game.item("ballast_ice"), 1);
     }
     EXPECT_EQ(game.held("ballast_ice"), before + 1);
-    const auto one = open_room(game);
+    const auto one = open_room_at_end(game);
     keep(one, "engine_room_one_ice");
     EXPECT_GT(differing(bare, one, whole_rack), 200);
     EXPECT_EQ(differing(bare, one, machines), 0);
@@ -636,7 +647,7 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
         auto view = game.view();
         view.cargo().add(game.item("ballast_ice"), 2);
     }
-    const auto three = open_room(game);
+    const auto three = open_room_at_end(game);
     keep(three, "engine_room_three_ice");
     EXPECT_GT(differing(one, three, whole_rack), 0) << "the count changes the cell";
     close_room(game);
@@ -648,7 +659,7 @@ TEST(long_ebb_keepsakes, mined_ice_is_shown_in_the_room_with_its_count_and_a_sav
     }
     ASSERT_TRUE(game.run.game->load_from(file));
     EXPECT_EQ(game.held("ballast_ice"), before + 3);
-    const auto loaded = open_room(game);
+    const auto loaded = open_room_at_end(game);
     EXPECT_EQ(differing(three, loaded, {0, 0, 1919, 1079}), 0);
     close_room(game);
     std::filesystem::remove(file);

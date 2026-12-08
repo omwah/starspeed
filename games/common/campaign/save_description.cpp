@@ -146,6 +146,30 @@ json describe_game(const hooks::game_data& data, std::span<const std::string_vie
     return out;
 }
 
+/// An earlier description, brought up to the game's where the game allows it.
+void accept_earlier(json& saved, const json& game, const hooks::game_data& data) {
+    if (!saved.is_object() || !game.is_object())
+        return;
+    if (data.items && saved.contains("items") && saved.at("items").is_object() &&
+        game.contains("items"))
+        for (const auto& item : data.items->items())
+            if (item.added_later && !saved.at("items").contains(item.id) &&
+                game.at("items").contains(item.id))
+                saved["items"][item.id] = game.at("items").at(item.id);
+    if (!data.ship.refit_saved || !saved.contains("ship") || !game.contains("ship"))
+        return;
+    const auto sockets_of = [](const json& ship) {
+        std::vector<std::pair<std::string, std::size_t>> out;
+        if (ship.is_object() && ship.contains("bays") && ship.at("bays").is_object())
+            for (const auto& [name, sockets] : ship.at("bays").items())
+                out.emplace_back(name, sockets.is_array() ? sockets.size() : 0);
+        return out;
+    };
+    if (const auto here = sockets_of(game.at("ship"));
+        !here.empty() && sockets_of(saved.at("ship")) == here)
+        saved["ship"] = game.at("ship");
+}
+
 /// The differences of two descriptions, named.
 std::vector<std::string> description_differences(const json& saved, const json& game) {
     std::vector<std::string> out;
@@ -181,7 +205,8 @@ namespace {
 
 /// One side of a row, by ids.
 core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const char* side,
-                                                      const trade::item_table& items) {
+                                                      const trade::item_table& items,
+                                                      const std::vector<std::uint8_t>* own) {
     if (!saved.contains(side) || !saved.at(side).is_object())
         return core::fail(core::errc::invalid,
                           std::string("a saved price row has no object of '") + side + "'");
@@ -199,24 +224,29 @@ core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const c
         out[static_cast<std::size_t>(number)] = static_cast<std::uint8_t>(value.get<int>());
         seen[static_cast<std::size_t>(number)] = true;
     }
-    for (std::size_t i = 0; i < items.size(); ++i)
-        if (!seen[i])
-            return core::fail(core::errc::invalid, "the saved prices have none of '" +
-                                                       items.at(static_cast<int>(i)).id + "'");
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (seen[i])
+            continue;
+        const auto& item = items.at(static_cast<int>(i));
+        if (!item.added_later)
+            return core::fail(core::errc::invalid,
+                              "the saved prices have none of '" + item.id + "'");
+        out[i] = own && i < own->size() ? (*own)[i] : 0;
+    }
     return out;
 }
 
 } // namespace
 
 /// A row from ids.
-core::result<trade::price_row> price_row_from_ids(const json& saved,
-                                                  const trade::item_table& items) {
+core::result<trade::price_row> price_row_from_ids(const json& saved, const trade::item_table& items,
+                                                  const trade::price_row* own) {
     if (!saved.is_object())
         return core::fail(core::errc::invalid, "a saved price row is not an object");
-    auto sells = side_from_ids(saved, "sells", items);
+    auto sells = side_from_ids(saved, "sells", items, own ? &own->sells : nullptr);
     if (!sells)
         return std::unexpected(sells.error());
-    auto buys = side_from_ids(saved, "buys", items);
+    auto buys = side_from_ids(saved, "buys", items, own ? &own->buys : nullptr);
     if (!buys)
         return std::unexpected(buys.error());
     return trade::price_row(std::move(*sells), std::move(*buys));

@@ -306,11 +306,18 @@ turret_barrels declared_ship_model::turret() const {
     out.mode = role->volley;
     const auto& list = ship_.bays[static_cast<std::size_t>(role->bay)];
     const auto& heavy = ship_.layout->heavy_parts;
-    for (std::size_t k = 0; k < 4 && k < list.size(); ++k) {
-        out.barrels[k].present = list[k].working;
+    for (std::size_t k = 0; k < 4; ++k) {
+        // (A barrel is the socket the shape names for it, or the one of its own number.)
+        const std::size_t at = role->sockets.empty() ? k
+                               : k < role->sockets.size()
+                                   ? static_cast<std::size_t>(role->sockets[k])
+                                   : list.size();
+        if (at >= list.size())
+            continue;
+        out.barrels[k].present = list[at].working;
         out.barrels[k].cooled = role->cooled;
-        out.barrels[k].heavy =
-            list[k].part >= 0 && std::find(heavy.begin(), heavy.end(), list[k].part) != heavy.end();
+        out.barrels[k].heavy = list[at].part >= 0 &&
+                               std::find(heavy.begin(), heavy.end(), list[at].part) != heavy.end();
     }
     return out;
 }

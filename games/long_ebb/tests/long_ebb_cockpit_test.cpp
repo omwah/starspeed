@@ -414,12 +414,13 @@ TEST(long_ebb_cockpit, a_lights_colour_follows_its_socket_as_the_ship_changes) {
     bays.refresh();
     EXPECT_EQ(shown(8), empty);
     EXPECT_EQ(shown(9), working);
-    // The last light is the eyes' last socket.
-    EXPECT_EQ(shown(27), working);
-    bays.bays[4][3].part = -1;
-    bays.bays[4][3].hit = true;
+    // The last four lights are the eyes' sockets: the Ebb clock is in the third.
+    EXPECT_EQ(shown(27), empty) << "the wingman's socket holds nothing";
+    EXPECT_EQ(shown(26), working);
+    bays.bays[4][2].part = -1;
+    bays.bays[4][2].hit = true;
     bays.refresh();
-    EXPECT_EQ(shown(27), hit);
+    EXPECT_EQ(shown(26), hit);
     shoot(game.walk->picture(), "lights_changed.png");
 }
 
@@ -448,7 +449,7 @@ TEST(long_ebb_cockpit, each_bar_is_as_long_as_the_tugs_reading_of_it) {
                gnat = static_cast<std::size_t>(game.item("gnat")),
                hornet = static_cast<std::size_t>(game.item("hornet")),
                maul = static_cast<std::size_t>(game.item("maul"));
-    // The tug as the game gives it: three cells of the four, three coils and three bells, both
+    // The tug as the game gives it: two cells of the four, three coils and three bells, both
     // screens in full, six plates, four gnats, a hornet and a maul.
     EXPECT_EQ(declared.spares[plating], 6);
     EXPECT_EQ(declared.spares[gnat], 4);
@@ -463,7 +464,7 @@ TEST(long_ebb_cockpit, each_bar_is_as_long_as_the_tugs_reading_of_it) {
     declared.bays[2][0].part = -1;
     declared.refresh();
     auto after = lengths();
-    EXPECT_EQ(after[0], expected(0, 48));
+    EXPECT_EQ(after[0], expected(0, 36));
     EXPECT_LT(after[0], first[0]);
     EXPECT_EQ(after[2], expected(2, 2));
     EXPECT_LT(after[2], first[2]);
@@ -882,12 +883,13 @@ TEST(long_ebb_cockpit, the_lances_meter_drains_in_proportion_whatever_the_guns_d
 TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     const composed_panel p;
-    // Four cells give the tug a power of 96 (24 each): the slider's column ends at that, as its
-    // power bar does (the speed it is given is the tug's less the pack's speed percent).
-    ASSERT_EQ(p.layout.slider.full, 96);
-    EXPECT_EQ(p.layout.slider.full, p.layout.bars.at(0).full);
-    auto top = p.compose({.speed = 96});
-    auto half = p.compose({.speed = 48});
+    // Four cells give the tug a power of 144 (36 each), which fills its power bar. A fourth bell
+    // adds 15 percent of speed: the slider's column ends at that, 166 (the speed it is given is the
+    // tug's less the pack's speed percent).
+    ASSERT_EQ(p.layout.slider.full, 166);
+    EXPECT_EQ(p.layout.bars.at(0).full, 144);
+    auto top = p.compose({.speed = 166});
+    auto half = p.compose({.speed = 83});
     auto stopped = p.compose({.speed = 0});
     EXPECT_EQ(p.slider_row(top), p.layout.slider.top);
     EXPECT_EQ(p.slider_row(half), p.layout.slider.top + p.layout.slider.travel / 2);
@@ -895,32 +897,39 @@ TEST(long_ebb_cockpit, the_speed_slider_stands_at_the_top_at_the_best_engines_sp
 }
 
 TEST(long_ebb_cockpit,
-     the_tugs_top_speed_is_thirty_for_each_working_cell_and_the_slider_shows_its_share) {
+     the_tugs_top_speed_is_forty_five_for_each_working_cell_and_the_slider_shows_its_share) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_top_speed");
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(3, 1, 30);
     ASSERT_NE(screen, nullptr);
     auto& declared = *cockpit_game::tug(*screen).declared();
-    // Three cells of the four, as the game gives the tug: a power of 72 and, at the pack's 125
+    // Two cells of the four, as the game gives the tug: a power of 72 and, at the pack's 125
     // percent, a top speed of 90.
     EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 90);
-    // The slider stands by the share of the best engines: at three cells' top speed, three
-    // quarters of its column.
+    // The slider stands by the share of the best engines.
     cockpit_game::world_of(*screen).bodies[0].speed = 90;
     EXPECT_EQ(screen->instruments().speed, 72);
-    // The fourth cell, fitted and working: the best the tug can have.
+    // The third and fourth cells, fitted and working, and the fourth bell: the best the tug can
+    // have, 207, at which the slider is at the top of its column.
+    declared.bays[3][2].part = game.item("cell_stack");
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 120);
-    cockpit_game::world_of(*screen).bodies[0].speed = 120;
-    EXPECT_EQ(screen->instruments().speed, 96) << "full at the best engines' top speed";
-    // A cell lost: 30 the less.
-    declared.bays[3][0].part = -1;
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 180);
+    declared.bays[0][7].part = game.item("thrust_bell");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 90);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 207);
+    cockpit_game::world_of(*screen).bodies[0].speed = 207;
+    EXPECT_EQ(screen->instruments().speed, 165) << "full at the best the tug can do";
+    // The bell and three cells lost: 45.
+    declared.bays[0][7].part = -1;
+    for (int s = 1; s < 4; ++s)
+        declared.bays[3][static_cast<std::size_t>(s)].part = -1;
+    declared.refresh();
+    game.walk->run_ticks(6);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 45);
 }
 
 TEST(long_ebb_cockpit, the_clock_dial_works_only_while_an_ebb_clock_is_fitted_and_working) {
@@ -941,26 +950,18 @@ TEST(long_ebb_cockpit, the_clock_dial_works_only_while_an_ebb_clock_is_fitted_an
     const auto fitted = [&] {
         return games::screens::dial_states(*read, &ship, 0, 0, chosen)[0].fitted;
     };
-    // The tug starts with two Ebb clocks in the eyes' bay (and two range eyes).
+    // The tug starts with one Ebb clock, in the bottom socket of the eyes' bay.
     EXPECT_TRUE(fitted());
-    const int compass = game.item("star_compass");
-    int first = -1, second = -1;
-    for (std::size_t s = 0; s < declared.bays[4].size(); ++s)
-        if (declared.bays[4][s].part == compass)
-            (first < 0 ? first : second) = static_cast<int>(s);
-    ASSERT_GE(second, 0);
-    // One destroyed, the other still works.
-    declared.bays[4][static_cast<std::size_t>(first)].working = false;
-    EXPECT_TRUE(fitted());
-    // Both destroyed: the empty seat.
-    declared.bays[4][static_cast<std::size_t>(second)].working = false;
+    const auto compass = static_cast<std::size_t>(2);
+    ASSERT_EQ(declared.bays[4][compass].part, game.item("star_compass"));
+    // Destroyed: the empty seat.
+    declared.bays[4][compass].working = false;
     EXPECT_FALSE(fitted());
-    // One taken out and put back working.
-    declared.bays[4][static_cast<std::size_t>(second)].working = true;
+    // Working again.
+    declared.bays[4][compass].working = true;
     EXPECT_TRUE(fitted());
-    // Both taken out: the same.
-    declared.bays[4][static_cast<std::size_t>(first)].part = -1;
-    declared.bays[4][static_cast<std::size_t>(second)].part = -1;
+    // Taken out: the same.
+    declared.bays[4][compass].part = -1;
     declared.refresh();
     EXPECT_FALSE(fitted());
 }
@@ -1239,7 +1240,7 @@ TEST(long_ebb_cockpit, the_compass_reads_the_system_chosen_on_the_chart_in_the_s
     EXPECT_EQ(after.name, before.name);
 }
 
-TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_quarter) {
+TEST(long_ebb_cockpit, a_working_range_eye_lengthens_the_radars_reach_by_a_half) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_range_eye");
     ASSERT_TRUE(game.begin());
@@ -1252,31 +1253,23 @@ TEST(long_ebb_cockpit, each_working_range_eye_lengthens_the_radars_reach_by_a_qu
         game.walk->run_ticks(6);
         return std::pair{screen->ship_model().radar_reach(), screen->radar().range()};
     };
-    // The starting tug has two range eyes (and two Ebb clocks) in the eyes' bay: a reach of 150
+    // The starting tug has its one range eye, in the top socket of the eyes' bay: a reach of 150
     // percent, the radar's middle level of 6400 seen to 9600.
     ASSERT_EQ(declared.bays[4].size(), static_cast<std::size_t>(eyes));
+    ASSERT_EQ(declared.bays[4][0].part, range_eye);
     EXPECT_EQ(reach(), (std::pair{150, 9600}));
-    // One knocked out by a hit still stands in its socket but does not work: it gives nothing.
-    int hit_one = -1;
-    for (int i = 0; i < eyes; ++i)
-        if (declared.bays[4][static_cast<std::size_t>(i)].part == range_eye && hit_one < 0)
-            hit_one = i;
-    ASSERT_GE(hit_one, 0);
-    declared.bays[4][static_cast<std::size_t>(hit_one)].hit = true;
-    declared.bays[4][static_cast<std::size_t>(hit_one)].working = false;
-    EXPECT_EQ(screen->ship_model().radar_reach(), 125);
+    // Knocked out by a hit it still stands in its socket but does not work: it gives nothing.
+    declared.bays[4][0].hit = true;
+    declared.bays[4][0].working = false;
+    EXPECT_EQ(screen->ship_model().radar_reach(), 100);
     game.walk->run_ticks(6);
-    EXPECT_EQ(screen->radar().range(), 8000);
-    // Taken out of its socket: the same, and with the other one gone too, the usual reach.
-    declared.bays[4][static_cast<std::size_t>(hit_one)].part = -1;
-    for (auto& socket : declared.bays[4])
-        if (socket.part == range_eye)
-            socket.part = -1;
+    EXPECT_EQ(screen->radar().range(), 6400);
+    // Taken out of its socket: the same.
+    declared.bays[4][0].part = -1;
+    declared.bays[4][0].hit = false;
     EXPECT_EQ(reach(), (std::pair{100, 6400}));
-    // All four sockets fitted with range eyes: twice the reach.
-    for (auto& socket : declared.bays[4])
-        socket.part = range_eye;
-    EXPECT_EQ(reach(), (std::pair{200, 12800}));
+    declared.bays[4][0].part = range_eye;
+    EXPECT_EQ(reach(), (std::pair{150, 9600}));
 }
 
 namespace {

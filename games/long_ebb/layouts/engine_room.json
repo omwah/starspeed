@@ -368,6 +368,42 @@
    400,
    80,
    80
+  ],
+  [
+   0,
+   480,
+   80,
+   80
+  ],
+  [
+   80,
+   480,
+   80,
+   80
+  ],
+  [
+   160,
+   480,
+   80,
+   80
+  ],
+  [
+   240,
+   480,
+   80,
+   80
+  ],
+  [
+   320,
+   480,
+   80,
+   64
+  ],
+  [
+   400,
+   480,
+   80,
+   64
   ]
  ],
  "cuts_b": [
@@ -442,6 +478,18 @@
    80,
    80,
    80
+  ],
+  [
+   0,
+   160,
+   80,
+   80
+  ],
+  [
+   80,
+   160,
+   80,
+   80
   ]
  ],
  "lists": [
@@ -508,6 +556,18 @@
    "frames": [
     23
    ]
+  },
+  {
+   "still": 59,
+   "frames": [
+    59
+   ]
+  },
+  {
+   "still": 60,
+   "frames": [
+    60
+   ]
   }
  ],
  "board": [
@@ -521,13 +581,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
-    1
+    0
    ],
    "ghost": 0,
+   "empty": 0,
+   "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50,
-    51
+    50
    ]
   },
   {
@@ -540,12 +600,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
     1
    ],
-   "ghost": 0,
+   "ghost": 1,
+   "empty": 1,
+   "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    50,
     51
    ]
   },
@@ -559,13 +619,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
-    1
+    0
    ],
    "ghost": 0,
+   "empty": 0,
+   "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50,
-    51
+    50
    ]
   },
   {
@@ -578,12 +638,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
     1
    ],
-   "ghost": 0,
+   "ghost": 1,
+   "empty": 1,
+   "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    50,
     51
    ]
   },
@@ -597,13 +657,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
-    1
+    0
    ],
    "ghost": 0,
+   "empty": 0,
+   "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50,
-    51
+    50
    ]
   },
   {
@@ -616,12 +676,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
     1
    ],
-   "ghost": 0,
+   "ghost": 1,
+   "empty": 1,
+   "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    50,
     51
    ]
   },
@@ -635,13 +695,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
-    1
+    0
    ],
    "ghost": 0,
+   "empty": 0,
+   "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50,
-    51
+    50
    ]
   },
   {
@@ -654,12 +714,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    0,
     1
    ],
-   "ghost": 0,
+   "ghost": 1,
+   "empty": 1,
+   "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    50,
     51
    ]
   },
@@ -673,13 +733,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
-    3
+    2
    ],
    "ghost": 2,
+   "empty": 2,
+   "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52,
-    53
+    52
    ]
   },
   {
@@ -692,13 +752,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
-    3
+    2
    ],
    "ghost": 2,
+   "empty": 2,
+   "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52,
-    53
+    52
    ]
   },
   {
@@ -711,13 +771,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
-    3
+    2
    ],
    "ghost": 2,
+   "empty": 2,
+   "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52,
-    53
+    52
    ]
   },
   {
@@ -730,12 +790,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
     3
    ],
-   "ghost": 2,
+   "ghost": 3,
+   "empty": 3,
+   "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    52,
     53
    ]
   },
@@ -749,12 +809,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
     3
    ],
-   "ghost": 2,
+   "ghost": 3,
+   "empty": 3,
+   "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    52,
     53
    ]
   },
@@ -768,12 +828,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    2,
     3
    ],
-   "ghost": 2,
+   "ghost": 3,
+   "empty": 3,
+   "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    52,
     53
    ]
   },
@@ -787,13 +847,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
-    6
+    5
    ],
    "ghost": 4,
+   "empty": 4,
+   "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54,
-    55
+    54
    ]
   },
   {
@@ -806,12 +866,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
     6
    ],
-   "ghost": 4,
+   "ghost": 5,
+   "empty": 5,
+   "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    54,
     55
    ]
   },
@@ -825,13 +885,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
-    6
+    5
    ],
    "ghost": 4,
+   "empty": 4,
+   "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54,
-    55
+    54
    ]
   },
   {
@@ -844,12 +904,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
     6
    ],
-   "ghost": 4,
+   "ghost": 5,
+   "empty": 5,
+   "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    54,
     55
    ]
   },
@@ -863,13 +923,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
-    6
+    5
    ],
    "ghost": 4,
+   "empty": 4,
+   "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54,
-    55
+    54
    ]
   },
   {
@@ -882,12 +942,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    5,
     6
    ],
-   "ghost": 4,
+   "ghost": 5,
+   "empty": 5,
+   "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    54,
     55
    ]
   },
@@ -904,6 +964,8 @@
     4
    ],
    "ghost": 6,
+   "empty": 6,
+   "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
     56
    ]
@@ -921,6 +983,8 @@
     4
    ],
    "ghost": 6,
+   "empty": 6,
+   "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
     56
    ]
@@ -938,6 +1002,8 @@
     4
    ],
    "ghost": 6,
+   "empty": 6,
+   "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
     56
    ]
@@ -955,6 +1021,8 @@
     4
    ],
    "ghost": 6,
+   "empty": 6,
+   "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
     56
    ]
@@ -969,12 +1037,12 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    7,
     8
    ],
-   "ghost": 7,
+   "ghost": 8,
+   "empty": 8,
+   "empty_about": "This socket takes a range eye. Click to fit a spare.",
    "broken": [
-    57,
     58
    ]
   },
@@ -988,13 +1056,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    7,
-    8
+    9
    ],
-   "ghost": 7,
+   "ghost": 12,
+   "empty": 12,
+   "empty_about": "This socket takes the Gunner. Click to fit a spare.",
    "broken": [
-    57,
-    58
+    61
    ]
   },
   {
@@ -1007,13 +1075,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    7,
-    8
+    7
    ],
    "ghost": 7,
+   "empty": 7,
+   "empty_about": "This socket takes an Ebb clock. Click to fit a spare.",
    "broken": [
-    57,
-    58
+    57
    ]
   },
   {
@@ -1026,13 +1094,13 @@
    "style": "kinds",
    "checked": true,
    "lists": [
-    7,
-    8
+    10
    ],
-   "ghost": 7,
+   "ghost": 13,
+   "empty": 13,
+   "empty_about": "This socket takes the Wingman. Click to fit a spare.",
    "broken": [
-    57,
-    58
+    62
    ]
   }
  ],
@@ -1126,7 +1194,7 @@
      "many": "Spin coils"
     }
    ],
-   "about": "Half of a drive pair, with a thrust bell. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. Each coil past three turns her 8 percent faster in a fight."
+   "about": "Half of a drive pair, with a thrust bell. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. A fourth coil turns her 15 percent faster in a fight."
   },
   {
    "cells": [
@@ -1140,7 +1208,7 @@
      "many": "Thrust bells"
     }
    ],
-   "about": "Half of a drive pair, with a spin coil. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. Each bell past three adds 8 percent to speed and thrust in a fight."
+   "about": "Half of a drive pair, with a spin coil. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. A fourth bell adds 15 percent to speed and thrust in a fight."
   },
   {
    "cells": [
@@ -1154,7 +1222,7 @@
      "many": "Lance emitters"
     }
    ],
-   "about": "Makes the lance fire faster. With none it still fires, slowly. Three fire two and a half times as fast as none, and each one past three adds about 10 percent more."
+   "about": "Makes the lance fire faster. With none it still fires, slowly. Two fire two and a half times as fast as none, and a third adds 20 percent more. The first two also work the turret."
   },
   {
    "cells": [
@@ -1168,7 +1236,7 @@
      "many": "Lance lenses"
     }
    ],
-   "about": "Makes the lance hit harder: a shot does 90, and 30 more for each working lens."
+   "about": "Makes the lance hit harder: a shot does 90, and 30 more for each working lens. The first two also work the turret."
   },
   {
    "cells": [
@@ -1182,7 +1250,7 @@
      "many": "Fore screens"
     }
    ],
-   "about": "Blocks some hits from the front. More screens block more: one stops 25 percent, two 50 percent, three 60 percent, four 70 percent, five 80 percent, six 90 percent."
+   "about": "Blocks some hits from the front. More screens block more: one stops 25 percent, two 50 percent, three 60 percent."
   },
   {
    "cells": [
@@ -1196,7 +1264,7 @@
      "many": "Aft screens"
     }
    ],
-   "about": "Blocks some hits from behind. More screens block more: one stops 25 percent, two 50 percent, three 60 percent, four 70 percent, five 80 percent, six 90 percent."
+   "about": "Blocks some hits from behind. More screens block more: one stops 25 percent, two 50 percent, three 60 percent."
   },
   {
    "cells": [
@@ -1210,7 +1278,7 @@
      "many": "Cell stacks"
     }
    ],
-   "about": "Power for a fight: each working stack gives 24 of power and 30 of top speed, so with none she cannot move. The drive between systems does not need them."
+   "about": "Powers her in a fight; with none she cannot move. Each working stack adds 45 to top speed. Two give full thrust, and more add speed only."
   },
   {
    "cells": [
@@ -1224,7 +1292,7 @@
      "many": "Ebb clocks"
     }
    ],
-   "about": "While one works, the console's clock shows the Ebb's days."
+   "about": "While it works, the console's clock shows the Ebb's days. A second is only a spare."
   },
   {
    "cells": [
@@ -1238,7 +1306,7 @@
      "many": "Range eyes"
     }
    ],
-   "about": "Lengthens the radar: each working eye adds a quarter to its reach."
+   "about": "Makes the radar reach half as far again. A second is only a spare."
   },
   {},
   {},
@@ -1259,7 +1327,35 @@
    ],
    "about": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack."
   },
-  {}
+  {},
+  {
+   "cells": [
+    {
+     "picture": 63
+    }
+   ],
+   "tiers": [
+    {
+     "one": "Gunner",
+     "many": "Gunners"
+    }
+   ],
+   "about": "A gunner's mind. It goes in the right socket of the eyes."
+  },
+  {
+   "cells": [
+    {
+     "picture": 64
+    }
+   ],
+   "tiers": [
+    {
+     "one": "Wingman",
+     "many": "Wingmen"
+    }
+   ],
+   "about": "A wingman's mind. It goes in the left socket of the eyes."
+  }
  ],
  "picks": [
   [
@@ -1626,7 +1722,7 @@
   "colour": 14,
   "joiner": " - ",
   "empty": "Empty socket",
-  "empty_about": "Nothing is fitted here. Click to fit a spare; to say which, choose it in the rack first."
+  "empty_about": "Nothing is fitted here. Click to fit a spare."
  },
  "keepsakes": {
   "frame": 168,
@@ -1804,8 +1900,7 @@
    898
   ],
   "arrow": 224,
-  "dim": 9,
-  "choose": 212
+  "dim": 9
  },
  "refit": {
   "area": [

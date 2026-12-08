@@ -29,9 +29,9 @@ CHOICES = ["What do we need?", "What can I pay with?", "How long?", "Fuel", "Cas
            "Then we are even."]
 ITEMS = ["Spin coil", "Thrust bell", "Lance emitter", "Lance lens", "Fore screen", "Aft screen", "Cell stack",
          "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Seed case",
-         "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice"]
+         "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice", "Gunner", "Wingman"]
 PLURALS = ["Spin coils", "Thrust bells", "Lance emitters", "Lance lenses", "Fore screens", "Aft screens",
-           "Cell stacks", "Ebb clocks", "Range eyes", "Plating"]
+           "Cell stacks", "Ebb clocks", "Range eyes", "Plating", "Gunners", "Wingmen"]
 NAMES = ["Vellid", "Orrow", "Sesh", "Warden", "Harbour", "Margin", "Lectern", "Anvil", "Slag", "Shepherd", "Lowwater",
          "Patient Hand", "Marrow", "Fair wind", "Cast off", "Wintering", "The Long Ebb"]
 ZONES = ["DRIVE", "LANCE", "SCREENS", "POWER", "EYES"]

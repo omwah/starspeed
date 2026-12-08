@@ -256,11 +256,21 @@ Only fitted parts that work count, so a hit that knocks a part out takes its sha
 journey, the turret's barrels and everything else a part does are not changed by it. Thrust, the turn rate and the hits
 turned aside are of the wide world's fights. A game that gives no `above_count` is as it would be without these parts.
 
+Two more keys of the file are for a game that has changed. `refit_saved_ships` (default false) lets a saved game made when
+the sockets took other parts be read: each part in a socket that no longer takes it moves to an empty socket of its bay
+that does (one never hit before one that was), or else is held loose, and nothing is made or lost; the mark of a hit that
+broke a part the socket does not take is dropped. The bays and the number of sockets in each must be the same as before.
+Without it such a save is refused as of another description. `numbers` gives numbers by name to a game's own ship rules
+(the program's rules read none): The Long Ebb takes `gun_delay`, `delay_per_emitter`, `most_emitters` (the gun's wait in
+ticks is the first less the second for each working emitter up to the third), `power_per_cell` and
+`radar_percent_per_eye` from it.
+
 A game with `own_rules = true` may give `practice`, which gives it a practice ship with an engine room of its own, opened
 from inside a practice fight by the key that opens the engine room in a game. The practice ship starts as a new game's,
 with the loose things a new game starts with, and is stocked besides with spares of every part some socket takes (as many
 of each as there are sockets that take it), at least `craft` of each item the fight's launched craft are, and at least
-what `stores` counts by item id (items a ship fits, as `new_ship`'s spares are). It is kept while the program runs and is
+what `stores` counts by item id (items a ship fits, as `new_ship`'s spares are); the parts `without` lists are not
+stocked. It is kept while the program runs and is
 no part of a game: nothing done with it is saved or touches a game's ship, hold or story. A practice fight flies a copy of
 it as it is fitted, with the craft and other things it carries but not its spare parts. In the fight the room has those
 spare parts to hand while the fight holds still; what is moved there changes the ship flown at once and stays fitted in
@@ -278,9 +288,9 @@ the game's own shape is written by item id, not by position (the schema of the s
 `roles` says which place does what where the cockpit and the talks read the ship, each part with a default: `navigator`
 (a bay and a socket; the emergency spindrive needs its part to work; default none), `gauges` (the bay each bar of the cockpit's
 gauges shows, null for none; default bar i shows bay i), `lights` (the socket each light of the panels shows; default the
-sockets in order), `turret` (a `bay` whose first four sockets are the barrels, a `volley` of 1 to 3, `cooled`, and `heavy` parts;
+sockets in order), `turret` (a `bay` whose first four sockets are the barrels, or the four `sockets` names, a `volley` of 1 to 3, `cooled`, and `heavy` parts;
 default no turret), `weapon_jam` (a socket and the part that jams a species' weapons while it is fitted; default none) and
-`refit` (`bays` and `spares` that a refit clears in what a conversation counts as carried and not fitted; default nothing). A list of `lights`, `heavy` parts, or the `refit`'s `bays` or `spares` names each place or item once (a repeat is refused as given twice); the part of `weapon_jam` must be one its socket takes, and a `heavy` part one that one of the turret's first four sockets takes.
+`refit` (`bays` and `spares` that a refit clears in what a conversation counts as carried and not fitted; default nothing). A list of `lights`, `heavy` parts, or the `refit`'s `bays` or `spares` names each place or item once (a repeat is refused as given twice); the part of `weapon_jam` must be one its socket takes, and a `heavy` part one that one of the turret's barrel sockets takes.
 A game with its own ship has an engine room only if it gives a [layout record](layouts-engine_room.md#a-ship-of-the-games-own-shape)
 laid out for it (a group for each bay, a column of spares for each part); the launcher refuses a record that does not fit the ship.
 `ship_rules` is listed as inherited only for a game that gives a ship. The money (the item marked `currency`) is a store of the

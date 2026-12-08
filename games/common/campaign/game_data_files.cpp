@@ -416,7 +416,8 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
                                  std::to_string(trade::item_table::largest) + " items");
     std::vector<trade::item> items;
     for (const auto& one : list) {
-        fields_of(one, "an item", {"id", "family", "kind"}, {"name", "currency", "formerly"});
+        fields_of(one, "an item", {"id", "family", "kind"},
+                  {"name", "currency", "formerly", "added_later"});
         trade::item it;
         const auto text = [&](const char* key, std::size_t longest) {
             const auto& v = one.at(key);
@@ -441,6 +442,8 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
         it.kind = one_of(one.at("kind"), "kind", kinds);
         if (one.contains("currency"))
             it.currency = true_or_false(one.at("currency"), "currency");
+        if (one.contains("added_later"))
+            it.added_later = true_or_false(one.at("added_later"), "added_later");
         if (one.contains("formerly")) {
             const auto& former = one.at("formerly");
             if (!former.is_array() || former.size() > 4 ||
@@ -1075,7 +1078,8 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                      std::shared_ptr<const combat::ship_layout>& layout) {
     using combat::ship_shape;
     fields_of(entry, "the file", {"bays"},
-              {"new_ship", "hit_table", "roles", "practice", "above_count"});
+              {"new_ship", "hit_table", "roles", "practice", "above_count", "refit_saved_ships",
+               "numbers"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
@@ -1162,9 +1166,23 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         if (fresh.contains("plating"))
             made.plating = whole(fresh.at("plating"), "plating", 0, ship_shape::most_count);
     }
+    if (entry.contains("numbers")) {
+        const auto& in = entry.at("numbers");
+        if (!in.is_object() || in.size() > static_cast<std::size_t>(ship_shape::most_numbers))
+            throw std::runtime_error("\"numbers\" must be an object of at most " +
+                                     std::to_string(ship_shape::most_numbers) + " numbers");
+        for (const auto& [name, value] : in.items()) {
+            if (name.empty() || name.size() > trade::item_table::longest_id)
+                throw std::runtime_error(
+                    "\"numbers\" names a number with no name or too long a one");
+            made.numbers[name] = whole(value, name, 0, ship_shape::most_count);
+        }
+    }
+    if (entry.contains("refit_saved_ships"))
+        made.refit_saved = true_or_false(entry.at("refit_saved_ships"), "refit_saved_ships");
     if (entry.contains("practice")) {
         const auto& in = entry.at("practice");
-        fields_of(in, "\"practice\"", {}, {"craft", "stores"});
+        fields_of(in, "\"practice\"", {}, {"craft", "stores", "without"});
         ship_shape::practice_stock stock;
         if (in.contains("craft"))
             stock.craft = whole(in.at("craft"), "craft", 0, ship_shape::most_count);
@@ -1176,6 +1194,14 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                     throw std::runtime_error("\"stores\" names an id that is too long");
                 stock.stores[id] = whole(count, id, 0, ship_shape::most_count);
             }
+        }
+        if (in.contains("without")) {
+            const auto& list = in.at("without");
+            if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_takes))
+                throw std::runtime_error("\"without\" must list at most " +
+                                         std::to_string(ship_shape::most_takes) + " items");
+            for (const auto& id : list)
+                stock.without.push_back(item_id_of(id, "without"));
         }
         made.practice = std::move(stock);
     }
@@ -1260,7 +1286,7 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         }
         if (in.contains("turret")) {
             const auto& t = in.at("turret");
-            fields_of(t, "\"turret\"", {"bay"}, {"volley", "cooled", "heavy"});
+            fields_of(t, "\"turret\"", {"bay"}, {"volley", "cooled", "heavy", "sockets"});
             ship_shape::roles::turret_roles turret;
             turret.bay = bay_number(name_of(t.at("bay"), "bay"));
             if (t.contains("volley"))
@@ -1282,6 +1308,18 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                         1)
                         throw std::runtime_error("the heavy part \"" + turret.heavy.back() +
                                                  "\" is given twice");
+                }
+            }
+            if (t.contains("sockets")) {
+                const auto& list = t.at("sockets");
+                if (!list.is_array() || list.empty() || list.size() > 4)
+                    throw std::runtime_error("\"sockets\" of the turret must list 1 to 4 sockets");
+                for (const auto& socket : list) {
+                    turret.sockets.push_back(
+                        whole(socket, "sockets", 0, ship_shape::most_sockets_in_bay - 1));
+                    if (std::count(turret.sockets.begin(), turret.sockets.end(),
+                                   turret.sockets.back()) > 1)
+                        throw std::runtime_error("the turret names a socket twice");
                 }
             }
             roles.turret = std::move(turret);

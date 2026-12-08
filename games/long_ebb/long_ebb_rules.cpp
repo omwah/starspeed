@@ -53,6 +53,12 @@ int working_of(const declared_ship& ship, std::string_view id) {
     return found;
 }
 
+/// A number of the ship's arithmetic: what `rules/ship.json` gives under `numbers`, or the game's
+/// own where it gives none.
+int number_of(const declared_ship& ship, const char* name, int otherwise) {
+    return ship.layout ? ship.layout->number(name, otherwise) : otherwise;
+}
+
 /// The spares of the item with this id, or null where the ship has none of that name.
 int* spares_of(declared_ship& ship, std::string_view id) {
     if (!ship.layout)
@@ -93,19 +99,26 @@ template <class Deal> int with_plating_first(declared_ship& ship, Deal&& deal) {
 class ebb_ship_rules final : public hooks::ship_rules {
 public:
     int gun_delay(const declared_ship& ship) const override {
+        // (Emitters past the most counted here add to the rate by the shape's `above_count`.)
         const int emitters =
-            std::min(working_of(ship, "lance_emitter"), ship_numbers::most_emitters);
-        return ship_numbers::gun_delay - ship_numbers::delay_per_emitter * emitters;
+            std::min(working_of(ship, "lance_emitter"),
+                     number_of(ship, "most_emitters", ship_numbers::most_emitters));
+        return std::max(1,
+                        number_of(ship, "gun_delay", ship_numbers::gun_delay) -
+                            number_of(ship, "delay_per_emitter", ship_numbers::delay_per_emitter) *
+                                emitters);
     }
     int gun_damage(const declared_ship& ship) const override {
         return ship_numbers::gun_damage +
                ship_numbers::damage_per_lens * working_of(ship, "lance_lens");
     }
     int power_capacity(const declared_ship& ship) const override {
-        return ship_numbers::power_per_cell * working_of(ship, "cell_stack");
+        return number_of(ship, "power_per_cell", ship_numbers::power_per_cell) *
+               working_of(ship, "cell_stack");
     }
     int radar_reach(const declared_ship& ship) const override {
-        return 100 + ship_numbers::radar_percent_per_eye * working_of(ship, "range_eye");
+        return 100 + number_of(ship, "radar_percent_per_eye", ship_numbers::radar_percent_per_eye) *
+                         working_of(ship, "range_eye");
     }
     int shield_front(const declared_ship& ship) const override {
         return std::min(ship_numbers::screen_per_working * working_of(ship, "fore_screen"),

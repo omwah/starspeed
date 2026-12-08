@@ -181,10 +181,11 @@ def dulled(rgb, keep, light):
     return (grey + (rgb - grey) * keep) * light
 
 
-def wreck(part, whole, seat):
-    """A part's picture on its seat (palette entries) as its wreck."""
-    spec = WRECKS[part]
-    rng = np.random.default_rng(1000 + PARTS.index(part))
+def wreck(part, whole, seat, spec=None, seed=None):
+    """A part's picture on its seat (palette entries) as its wreck. `spec` and `seed` are given for a part
+    that is not one of PARTS (mind_art.py's)."""
+    spec = spec or WRECKS[part]
+    rng = np.random.default_rng(1000 + PARTS.index(part) if seed is None else seed)
     colours = np.array(P["colours"], dtype=np.float32) / 255.0
     # what is drawn of the part itself: where the picture is not its seat's, and what that closes round
     body = binary_fill_holes(whole != seat) & (whole != 0)
@@ -294,10 +295,12 @@ def laid(sheet, record):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    assert record["order"][-len(PLACES):] == list(PLACES), "these come last, in their order"
+    # (mind_art.py's pictures, of the two minds, come after them)
+    own = [n for n in record["order"] if not n.endswith("_mind")]
+    assert own[-len(PLACES):] == list(PLACES), "these come last but for the minds', in their order"
     # (which wreck is which part's, where tools/sheets.py says it: before the sheet's units)
     units = record.pop("drawn_in", None)
-    record["broken"] = {part: "broken." + part for part in PARTS}
+    record["broken"] = dict(record.get("broken", {}), **{part: "broken." + part for part in PARTS})
     if units is not None:
         record["drawn_in"] = units
     return grown, record
